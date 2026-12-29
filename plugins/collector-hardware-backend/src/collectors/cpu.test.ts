@@ -65,6 +65,18 @@ describe("CpuCollector", () => {
       expect(result.result.usagePercent).toBeLessThanOrEqual(100);
     });
 
+    it.each([
+      ["a host without /proc/stat", { exitCode: 1, stdout: "", stderr: "cat: /proc/stat: No such file or directory" }, "No such file or directory"],
+      ["counters that do not move", { exitCode: 0, stdout: "cpu 0 0 0 0 0 0 0 0 0 0", stderr: "" }, "Could not read the CPU usage"],
+    ])("fails when nothing was measured: %s", async (_name, output, expected) => {
+      const outcome = await new CpuCollector().execute({
+        config: { includeLoadAverage: true, includeCoreCount: true },
+        client: { exec: async () => output },
+        pluginId: "test",
+      });
+      expect(outcome.error).toContain(expected);
+    });
+
     it("should include load averages when configured", async () => {
       const collector = new CpuCollector();
       const client = createMockClient({

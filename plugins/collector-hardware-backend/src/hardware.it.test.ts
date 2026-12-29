@@ -12,7 +12,7 @@ import { diskResultContract } from "./collectors/disk";
 import { memoryResultContract } from "./collectors/memory";
 
 // The hardware collectors gather host metrics by running `cat /proc/stat`,
-// `free -m`, `df -BG` ... over SSH. They are driven here through the REAL SSH
+// `free -m`, `df -Pk` ... over SSH. They are driven here through the REAL SSH
 // strategy against the OpenSSH container, so the parsers see genuine Linux
 // output (the container's cgroup-visible host kernel numbers).
 //
@@ -103,7 +103,7 @@ describeItService("ssh", "hardware collectors over a real SSH connection", () =>
     }
   });
 
-  it("disk: / usage parses from real `df -BG` output and assertions evaluate on it", async () => {
+  it("disk: / usage parses from real `df -Pk` output and assertions evaluate on it", async () => {
     const out = await new DiskCollector().execute({
       config: { mountPoint: "/" },
       client: connected.client,
@@ -131,14 +131,13 @@ describeItService("ssh", "hardware collectors over a real SSH connection", () =>
     }
   });
 
-  it("disk: a mount point that does not exist is not parsed into fake usage numbers", async () => {
+  it("disk: a mount point that does not exist is an error, not fake usage numbers", async () => {
     const out = await new DiskCollector().execute({
       config: { mountPoint: "/it-no-such-mount" },
       client: connected.client,
       pluginId: "collector-hardware",
     });
-    expect(out.result.usedPercent).toBe(0);
-    expect(out.result.totalGb).toBe(0);
+    expect(out.error).toContain("/it-no-such-mount");
   });
 
   it("disk: a shell-injection mount point is refused before anything runs (config error)", async () => {

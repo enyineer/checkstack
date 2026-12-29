@@ -20,6 +20,7 @@ import {
   sshTransportPlugin,
   type SshTransportClient,
 } from "@checkstack/healthcheck-ssh-common";
+import { noMeasurementError } from "./no-measurement";
 
 // ============================================================================
 // CONFIGURATION SCHEMA
@@ -190,18 +191,31 @@ export class DiskCollector implements CollectorStrategy<
       };
     }
 
-    // Use df with specific mount point, output in 1G blocks
+    // POSIX output in 1K blocks: one line per filesystem, however long its
+    // name, on every kind of host.
     // SECURITY: Use shell-escaped single quotes to prevent injection
     const escapedMountPoint = config.mountPoint.replaceAll(
       "'",
       String.raw`'\''`,
     );
-    const dfResult = await client.exec(
-      `df -BG '${escapedMountPoint}' | tail -1`,
-    );
-    const parsed = this.parseDfOutput(dfResult.stdout, config.mountPoint);
+    const command = `df -Pk '${escapedMountPoint}'`;
+    const dfResult = await client.exec(command);
+    const measured = this.parseDfOutput(dfResult.stdout);
+    if (!measured) {
+      return {
+        result: {
+          filesystem: "unknown",
+          totalGb: 0,
+          usedGb: 0,
+          availableGb: 0,
+          usedPercent: 0,
+          mountPoint: config.mountPoint,
+        },
+        error: noMeasurementError({ what: "disk usage", command, result: dfResult }),
+      };
+    }
 
-    return { result: parsed };
+    return { result: { ...measured, mountPoint: config.mountPoint } };
   }
 
   mergeResult(
@@ -223,30 +237,27 @@ export class DiskCollector implements CollectorStrategy<
   // PARSING HELPERS
   // ============================================================================
 
-  private parseGb(val: string | undefined): number {
-    // Remove 'G' suffix and parse. `df` prints nothing on stdout for a mount
-    // point that does not exist, so a missing column must read as 0, not throw.
-    return Number.parseInt(val?.replace(/G$/i, "") ?? "", 10) || 0;
-  }
-
-  private parseDfOutput(output: string, mountPoint: string): DiskResult {
-    // Format: Filesystem     1G-blocks  Used Available Use% Mounted on
-    //         /dev/sda1          100G   45G       55G  45% /
-    const parts = output.trim().split(/\s+/);
-
-    const filesystem = parts[0] || "unknown";
-    const totalGb = this.parseGb(parts[1]);
-    const usedGb = this.parseGb(parts[2]);
-    const availableGb = this.parseGb(parts[3]);
-    const usedPercent = Number.parseInt(parts[4]?.replace(/%$/, ""), 10) || 0;
-
+  private parseDfOutput(
+    output: string,
+  ): Omit<DiskResult, "mountPoint"> | undefined {
+    // Format: Filesystem     1024-blocks      Used Available Capacity Mounted on
+    //         /dev/sda1        104857600  47185920  57671680      45% /
+    // A pseudo filesystem without a size shows "-" as its capacity.
+    const row = output.trim().split("\n").at(-1)?.trim() ?? "";
+    const match = /\s(\d+)\s+(\d+)\s+(-?\d+)\s+(\d+)%\s/.exec(row);
+    if (!match) return undefined;
+    const [, total, used, available, percent] = match;
+    if (Number(total) === 0) return undefined;
+    // Rounded up, as df itself does for larger units.
+    const toGb = (kilobytes: string | undefined) =>
+      Math.ceil(Number(kilobytes) / (1024 * 1024));
     return {
-      filesystem,
-      totalGb,
-      usedGb,
-      availableGb,
-      usedPercent,
-      mountPoint,
+      // The name may contain spaces, so it is everything before the numbers.
+      filesystem: row.slice(0, match.index).trim(),
+      totalGb: toGb(total),
+      usedGb: toGb(used),
+      availableGb: toGb(available),
+      usedPercent: Number(percent),
     };
   }
 

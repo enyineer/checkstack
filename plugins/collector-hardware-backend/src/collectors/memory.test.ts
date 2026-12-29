@@ -34,6 +34,16 @@ Swap:          4096         512        3584`,
       expect(result.result.usedPercent).toBe(25);
     });
 
+    it("fails when nothing was measured", async () => {
+      const outcome = await new MemoryCollector().execute({
+        config: { includeSwap: true, includeBuffersCache: false },
+        client: { exec: async () => ({ exitCode: 127, stdout: "", stderr: "sh: free: not found" }) },
+        pluginId: "test",
+      });
+      expect(outcome.error).toContain("exit code 127");
+      expect(outcome.error).toContain("free: not found");
+    });
+
     it("should include swap when configured", async () => {
       const collector = new MemoryCollector();
       const client = createMockClient();

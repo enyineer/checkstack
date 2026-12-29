@@ -16,6 +16,7 @@ import {
   sshTransportPlugin,
   type SshTransportClient,
 } from "@checkstack/healthcheck-ssh-common";
+import { noMeasurementError } from "./no-measurement";
 
 // ============================================================================
 // CONFIGURATION SCHEMA
@@ -190,7 +191,8 @@ export class MemoryCollector implements CollectorStrategy<
     pluginId: string;
   }): Promise<CollectorResult<MemoryResult>> {
     // Use free -m for memory in megabytes
-    const freeResult = await client.exec("free -m");
+    const command = "free -m";
+    const freeResult = await client.exec(command);
     const parsed = this.parseFreeOutput(freeResult.stdout);
 
     const result: MemoryResult = {
@@ -199,6 +201,13 @@ export class MemoryCollector implements CollectorStrategy<
       freeMb: parsed.freeMb,
       usedPercent: parsed.usedPercent,
     };
+
+    if (parsed.totalMb === 0) {
+      return {
+        result,
+        error: noMeasurementError({ what: "memory usage", command, result: freeResult }),
+      };
+    }
 
     if (config.includeSwap && parsed.swapTotalMb > 0) {
       result.swapTotalMb = parsed.swapTotalMb;
