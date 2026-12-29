@@ -22,7 +22,7 @@ import {
   dependencyHooks,
   DerivedStateSchema,
 } from "@checkstack/dependency-common";
-import type { DerivedState } from "@checkstack/dependency-common";
+import type { Dependency, DerivedState } from "@checkstack/dependency-common";
 import { DEPENDENCY_WARNINGS_CHANGED } from "@checkstack/dependency-common";
 import type { DependencyService } from "./services/dependency-service";
 import type {
@@ -143,6 +143,29 @@ export function buildNotificationBody({
  */
 const IMPACT_EVALUATION_LOCK = "dependency.impact-evaluation";
 
+type ImpactLock = Pick<AdvisoryLockService, "withXactLock">;
+
+/**
+ * Lets the evaluations of one pod queue up in memory instead of on the lock.
+ * Everybody who waits for an advisory lock holds a connection of the small
+ * lock pool, which health writes need too. This way a mass outage takes one of
+ * them per pod. The lock itself still serializes across pods.
+ */
+export function createImpactEvaluationLock({
+  advisoryLock,
+}: {
+  advisoryLock: ImpactLock;
+}): ImpactLock {
+  let last: Promise<unknown> = Promise.resolve();
+  return {
+    withXactLock: (args) => {
+      const run = last.then(() => advisoryLock.withXactLock(args));
+      last = run.catch(() => {});
+      return run;
+    },
+  };
+}
+
 type ImpactClients = {
   maintenanceClient: Pick<
     InferClient<typeof MaintenanceApi>,
@@ -160,7 +183,7 @@ function findDownstreamSystemIds({
   dependencies,
 }: {
   changedSystemId: string;
-  dependencies: Awaited<ReturnType<DependencyService["getAllDependencies"]>>;
+  dependencies: Dependency[];
 }): string[] {
   const found = new Set<string>();
   const queue = dependencies
@@ -177,6 +200,33 @@ function findDownstreamSystemIds({
     }
   }
   return [...found];
+}
+
+/**
+ * The systems whose health decides the impact on `systemIds`: those they depend
+ * on, and theirs along transitive edges.
+ */
+function findUpstreamSystemIds({
+  systemIds,
+  dependencies,
+}: {
+  systemIds: string[];
+  dependencies: Dependency[];
+}): Set<string> {
+  const upstreams = new Set<string>();
+  const visited = new Set<string>();
+  const queue = [...systemIds];
+  while (queue.length > 0) {
+    const systemId = queue.pop()!;
+    if (visited.has(systemId)) continue;
+    visited.add(systemId);
+    for (const dep of dependencies) {
+      if (dep.sourceSystemId !== systemId) continue;
+      upstreams.add(dep.targetSystemId);
+      if (dep.transitive) queue.push(dep.targetSystemId);
+    }
+  }
+  return upstreams;
 }
 
 /** Whether a maintenance or an incident on the upstream asks for silence. */
@@ -232,7 +282,8 @@ export async function evaluateAndNotifyDownstream({
 }: ImpactClients & {
   changedSystemId: string;
   db: Db;
-  advisoryLock: Pick<AdvisoryLockService, "withXactLock">;
+  /** See {@link createImpactEvaluationLock}. */
+  advisoryLock: ImpactLock;
   dependencyService: Pick<DependencyService, "getAllDependencies">;
   warningService: WarningEvaluationService;
   /** Throws when health cannot be read: unknown is not "recovered". */
@@ -248,12 +299,9 @@ export async function evaluateAndNotifyDownstream({
    */
   occurredAt: Date;
 }): Promise<void> {
-  const allDeps = await dependencyService.getAllDependencies();
-  const downstreamIds = findDownstreamSystemIds({
-    changedSystemId,
-    dependencies: allDeps,
-  });
-  if (downstreamIds.length === 0) return;
+  // Most systems have no dependents: they never wait for the lock.
+  const knownDeps = await dependencyService.getAllDependencies();
+  if (!knownDeps.some((dep) => dep.targetSystemId === changedSystemId)) return;
 
   const suppressed = await isUpstreamSuppressed({
     systemId: changedSystemId,
@@ -265,17 +313,27 @@ export async function evaluateAndNotifyDownstream({
     since: occurredAt,
     staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS,
   });
-  const involvedIds = [
-    ...new Set([
-      ...downstreamIds,
-      ...allDeps.flatMap((dep) => [dep.sourceSystemId, dep.targetSystemId]),
-    ]),
-  ];
 
   const changedIds = await advisoryLock.withXactLock({
     key: IMPACT_EVALUATION_LOCK,
     fn: async (): Promise<string[]> => {
-      const statuses = await fetchSystemStatuses(involvedIds);
+      // Edges and health are read under the lock: with older ones, a run that
+      // waited would overwrite what a newer run has just stored.
+      const allDeps = await dependencyService.getAllDependencies();
+      const downstreamIds = findDownstreamSystemIds({
+        changedSystemId,
+        dependencies: allDeps,
+      });
+      if (downstreamIds.length === 0) return [];
+      const statuses = await fetchSystemStatuses([
+        ...new Set([
+          ...downstreamIds,
+          ...findUpstreamSystemIds({
+            systemIds: downstreamIds,
+            dependencies: allDeps,
+          }),
+        ]),
+      ]);
       const warnings = warningService.evaluateWarnings({
         systemIds: downstreamIds,
         allDependencies: allDeps,

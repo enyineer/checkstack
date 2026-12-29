@@ -56,6 +56,7 @@ import {
   classifyHealthChange,
 } from "@checkstack/healthcheck-backend-api";
 import {
+  createImpactEvaluationLock,
   evaluateAndNotifyDownstream,
   sendImpactNotification,
 } from "./notifications";
@@ -336,6 +337,8 @@ export default createBackendPlugin({
           },
         });
 
+        const impactLock = createImpactEvaluationLock({ advisoryLock });
+
         // Once per cluster (`work-queue`): telling the dependents is a side effect.
         //
         // Any change of an upstream's status can move the impact on its
@@ -353,7 +356,7 @@ export default createBackendPlugin({
             await evaluateAndNotifyDownstream({
               changedSystemId: systemId,
               db: typedDb,
-              advisoryLock,
+              advisoryLock: impactLock,
               dependencyService: service,
               warningService,
               fetchSystemStatuses,
