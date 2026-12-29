@@ -14,6 +14,7 @@ import {
   toJsonSchema,
 } from "@checkstack/common";
 import { z } from "zod";
+import type { AuthorizeSettings } from "@checkstack/secrets-backend-api";
 import type { VoiceProvider } from "@checkstack/voice-backend-api";
 import type { ProviderRegistry } from "./provider-registry";
 
@@ -28,9 +29,9 @@ const versionedOf = ({ provider }: { provider: VoiceProvider }) =>
   provider.config as Versioned<Record<string, unknown>>;
 
 /**
- * What a save stores: the stored settings with the submitted ones on top. A
- * blank or absent secret keeps its stored value, at any depth, and the clear
- * sentinel removes it; a blank other field keeps its stored value too.
+ * What a save stores: the submitted settings, which are complete. Only a secret
+ * cannot be read back, so a blank or absent one keeps its stored value, at any
+ * depth, and the clear sentinel removes it. Any other blank field is empty.
  */
 export function mergeProviderInput({
   schema,
@@ -48,7 +49,7 @@ export function mergeProviderInput({
   );
   return mergeConfigSecrets({
     schema,
-    incoming: { ...stored, ...provided },
+    incoming: provided,
     stored,
   });
 }
@@ -232,16 +233,17 @@ export function createProviderConfigService({
     async save({
       providerId,
       input,
+      authorize,
     }: {
       providerId: string;
       input: Record<string, unknown>;
+      authorize?: AuthorizeSettings;
     }): Promise<void> {
       const provider = requireProvider({ providerId });
-      const merged = mergeProviderInput({
-        schema: provider.config.schema,
-        stored: await load({ providerId }),
-        input,
-      });
+      const { schema } = provider.config;
+      const stored = await load({ providerId });
+      await authorize?.({ schema, stored, incoming: input });
+      const merged = mergeProviderInput({ schema, stored, input });
       const parsed = provider.config.safeValidate(merged);
       if (!parsed.success) {
         throw new ORPCError("BAD_REQUEST", {

@@ -34,7 +34,9 @@ You need a SIP trunk or PBX extension that:
 | Ring timeout | Hang up (SIP `CANCEL`) when nobody answers within this many seconds. |
 | Maximum call length | Safety limit for a single call. |
 
-Use **Test** on the provider to check the setup: with no phone number it sends a SIP `OPTIONS` probe (any answer, even `401`, proves the trunk is reachable); with a number it places a short test call.
+To keep a saved password or token, leave its field blank. When you change the address it is sent to, Checkstack asks for it again, unless you may use secrets.
+
+Use **Test** on the provider to check the setup: with no phone number it sends a SIP `OPTIONS` probe (any answer, even `401`, proves the trunk is reachable); with a number it places a short test call, at most one every half minute.
 
 ## Firewall and NAT
 
@@ -47,7 +49,7 @@ Checkstack  <=== UDP 20000-20099 (RTP, both ways) ===>  trunk
 ```
 
 - Allow outbound UDP to the trunk and **inbound UDP on the RTP port range** from the trunk. Without the inbound rule you get one-way audio (the callee hears nothing, or Checkstack never sees key presses).
-- Behind NAT, set **Public address** to the externally visible address and forward the RTP range to the Checkstack host. Checkstack also answers the address the audio actually arrives from (symmetric RTP), which fixes most NAT setups where the trunk is also behind NAT.
+- Behind NAT, set **Public address** to the externally visible address and forward the RTP range to the Checkstack host. Checkstack answers the port the audio actually arrives from (symmetric RTP), which fixes most NAT setups where the trunk is also behind NAT. It only accepts audio and key presses from the trunk's own address and from the address the trunk names for the call, so a trunk with a separate media server has to name that server's public address.
 - In a container, publish the RTP range one-to-one (`-p 20000-20099:20000-20099/udp`) so the port in the SDP matches the host port.
 - Run Checkstack with a host network or fixed port mapping on every pod that can place calls. Calls are placed by whichever pod handles the job; each pod needs the same firewall rules.
 

@@ -85,7 +85,7 @@ Checkstack is licensed Elastic-2.0 and never ships software under an incompatibl
 
 ## Connect your own speech server
 
-On the card **Your own speech server**, open **Set up the connection** and enter the server address (for example `http://gpu-box:8000/v1`), the model and voice, and the **API key** (pick a stored secret, or create one there). Click **Test**: Checkstack speaks "Press one to acknowledge", transcribes it back and reports what it heard and how long each step took. Calls to the server use your outbound network settings (proxy, trusted certificates).
+On the card **Your own speech server**, open **Set up the connection** and enter the server address (for example `http://gpu-box:8000/v1`), the model and voice, and the **API key** (pick a stored secret, or create one there). Choosing a secret, or changing the address a saved key is sent to, needs the right to use secrets. Click **Test**: Checkstack speaks "Press one to acknowledge", transcribes it back and reports what it heard and how long each step took. Calls to the server use your outbound network settings (proxy, trusted certificates).
 
 Example servers you can run yourself (reference only, Checkstack does not include them). Licenses verified on their GitHub pages: speaches (formerly faster-whisper-server) is MIT, Kokoro-FastAPI and the Kokoro-82M model are Apache-2.0. openedai-speech is AGPL-3.0: it runs as your own separate server, but check that license fits your use before you choose it. Check the license of any model you choose too.
 

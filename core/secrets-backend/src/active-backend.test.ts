@@ -1,4 +1,5 @@
 import { describe, it, expect } from "bun:test";
+import { internalSecretName } from "@checkstack/secrets-common";
 import { createSecretBackendRegistry } from "./secret-backend-registry";
 import { createActiveBackendStore } from "./active-backend";
 import {
@@ -42,6 +43,18 @@ describe("createActiveBackendStore", () => {
     await expect(store.resolve("absent")).rejects.toThrow(
       "Secret not found: absent",
     );
+  });
+
+  it("treats a reserved platform name as missing, alone and in a batch", async () => {
+    const name = internalSecretName("some-plugin", "config-key");
+    const registry = createSecretBackendRegistry();
+    registry.register({ backend: fakeBackend("local", { [name]: "hidden", A: "a" }), owner: { pluginId: TEST_PLUGIN_ID } });
+    const store = createActiveBackendStore({
+      backends: registry,
+      getActiveBackendId: async () => testBackendId("local"),
+    });
+    await expect(store.resolve(name)).rejects.toThrow(`Secret not found: ${name}`);
+    await expect(store.resolveMany!(["A", name])).rejects.toThrow(`Secret not found: ${name}`);
   });
 
   describe("resolveMany", () => {

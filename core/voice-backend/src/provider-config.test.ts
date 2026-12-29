@@ -89,6 +89,7 @@ describe("mergeProviderInput", () => {
         schema,
         stored,
         input: {
+          host: "h",
           password: SECRET_CLEAR_SENTINEL,
           auth: { user: "new", token: "" },
         },
@@ -96,14 +97,23 @@ describe("mergeProviderInput", () => {
     ).toEqual({ host: "h", auth: { user: "new", token: "t" } });
   });
 
-  it("keeps the stored value for a blank or missing field (a secret is never re-sent)", () => {
+  it("keeps the stored secret for a blank one (a secret is never re-sent)", () => {
     expect(
       mergeProviderInput({
         schema,
         stored: { host: "old", password: "s3cret", port: 5060 },
-        input: { host: "new", password: "", port: undefined },
+        input: { host: "new", password: "", port: 5061 },
       }),
-    ).toEqual({ host: "new", password: "s3cret", port: 5060 });
+    ).toEqual({ host: "new", password: "s3cret", port: 5061 });
+  });
+
+  it("empties a field that is not a secret when it is submitted blank or left out", () => {
+    const stored = { host: "h", port: 5060, auth: { user: "u", token: "t" } };
+    for (const port of ["", null, undefined]) {
+      expect(
+        mergeProviderInput({ schema, stored, input: { host: "h", port } }),
+      ).not.toHaveProperty("port");
+    }
   });
 
   it("works without a stored config", () => {
@@ -167,7 +177,7 @@ describe("provider config service", () => {
       true,
     );
     // Saving stamps the current version.
-    await service.save({ providerId: "voice-sip.sip", input: { port: 5070 } });
+    await service.save({ providerId: "voice-sip.sip", input: { host: "old.example.com", port: 5070 } });
     expect(rows.get("provider.voice-sip.sip")).toEqual({
       version: 2,
       data: { host: "old.example.com", port: 5070 },

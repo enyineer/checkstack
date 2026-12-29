@@ -41,6 +41,12 @@ import {
   VoiceProviderInfoSchema,
 } from "./schemas";
 
+/** Enforced in the handlers; pinned by voice-backend's `settings-secret-access.test.ts`. */
+const SECRET_USE_NOTE = {
+  summary:
+    "Using a secret needs more than voice.provider.manage. A saved secret that would go to a changed address must be entered again or cleared, unless the caller holds secrets.secret-reference.operate. Naming a new secret needs that rule and read access to the secret. Trusted services are exempt.",
+};
+
 const FLOW_NOT_FOUND = {
   code: "NOT_FOUND" as const,
   when: "No call flow has this id.",
@@ -235,15 +241,19 @@ export const voiceContract = {
     userType: "authenticated",
     access: [voiceAccess.provider],
     instanceAccess: { by: "global" },
+    accessNote: SECRET_USE_NOTE,
     docs: {
       summary: "Save a provider's settings.",
+      description:
+        "Send the complete settings: a field left out or blank is emptied. Only a blank secret keeps its stored value.",
       sideEffects: ["Stores the config; a blank secret keeps the stored one."],
       idempotent: true,
     },
     ai: {
       label: "Set provider config",
       effect: "mutate",
-      description: "Save the settings of a phone provider.",
+      description:
+        "Save the complete settings of a phone provider: read the current ones with {{tool:voice.getProviderConfig}} first, because a field left out is emptied. Leave a secret blank to keep it.",
     },
   })
     .input(
@@ -365,6 +375,7 @@ export const voiceContract = {
     userType: "authenticated",
     access: [voiceAccess.provider],
     instanceAccess: { by: "global" },
+    accessNote: SECRET_USE_NOTE,
     docs: {
       summary: "Save the connection of a self-hosted or cloud speech server.",
       description:
@@ -385,6 +396,7 @@ export const voiceContract = {
     userType: "authenticated",
     access: [voiceAccess.provider],
     instanceAccess: { by: "global" },
+    accessNote: SECRET_USE_NOTE,
     docs: {
       sideEffects: ["Contacts the configured or given address; nothing is stored."],
       summary:

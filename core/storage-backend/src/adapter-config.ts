@@ -19,7 +19,7 @@ import {
   type StorageSizeClass,
 } from "@checkstack/storage-common";
 import type { AdapterRegistry } from "./adapter-registry";
-import type { AdapterSettingsChange } from "./adapter-secret-access";
+import type { AuthorizeSettings } from "@checkstack/secrets-backend-api";
 
 /**
  * Where the settings live, all in Postgres through the platform config service
@@ -68,15 +68,6 @@ export function mergeAdapterInput({
     stored,
   });
 }
-
-/**
- * Rejects when the caller may not make this change. It runs on the very saved
- * settings the input is completed with, so a save in between cannot slip past.
- * Every call on behalf of a person passes it.
- */
-export type AuthorizeSettings = (
-  change: AdapterSettingsChange,
-) => Promise<void>;
 
 export interface AdapterConfigStore {
   /** The adapter a size class stores on, and why it is (not) usable. */

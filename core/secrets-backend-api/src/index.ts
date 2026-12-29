@@ -17,3 +17,10 @@ export {
   collectSecretReferenceCandidates,
   findSecretReferencePaths,
 } from "./reference-candidates";
+export {
+  assertSettingsSecretUse,
+  decideSettingsSecretUse,
+  type AuthorizeSettings,
+  type SettingsChange,
+  type SettingsSecretVerdict,
+} from "./settings-secret-access";

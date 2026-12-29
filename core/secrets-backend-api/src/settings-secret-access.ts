@@ -22,16 +22,17 @@ import {
 import type { z } from "zod";
 
 /**
- * Who may save or test storage settings that make Checkstack send a secret.
+ * Who may save or test connection settings (a storage, a phone provider, a
+ * speech server) that make Checkstack send a secret.
  *
- * The settings decide where the secrets go, and `storage.manage` does not
- * include using secrets. So naming a secret, or using a saved one at another
- * address, needs `secrets.secret-reference.operate`. Without it the caller
- * enters the value again.
+ * The settings decide where the secrets go, and the rule that lets a caller
+ * change them does not include using secrets. So naming a secret, or using a
+ * saved one at another address, needs `secrets.secret-reference.operate`.
+ * Without it the caller enters the value again.
  */
 
 /** The settings before and after a save or a test. */
-export interface AdapterSettingsChange {
+export interface SettingsChange {
   schema: z.ZodType;
   /** The saved settings, decrypted. Undefined when nothing was saved yet. */
   stored: Record<string, unknown> | undefined;
@@ -39,7 +40,14 @@ export interface AdapterSettingsChange {
   incoming: Record<string, unknown>;
 }
 
-export type AdapterSecretVerdict =
+/**
+ * Rejects when the caller may not make this change. A store runs it on the very
+ * saved settings the input is completed with, so a save in between cannot slip
+ * past. Every call on behalf of a person passes one.
+ */
+export type AuthorizeSettings = (change: SettingsChange) => Promise<void>;
+
+export type SettingsSecretVerdict =
   | { allowed: true }
   | { allowed: false; reason: "forbidden" | "unreadable"; message: string }
   /** Saved secrets the caller has to enter again (or clear). */
@@ -51,7 +59,7 @@ const SCOPE = "settings";
 const withoutTypedSecrets = ({
   schema,
   stored,
-}: Pick<AdapterSettingsChange, "schema" | "stored">): Promise<unknown> =>
+}: Pick<SettingsChange, "schema" | "stored">): Promise<unknown> =>
   visitConfigSecrets({
     schema,
     data: stored,
@@ -59,18 +67,18 @@ const withoutTypedSecrets = ({
       collectSecretNames({ value }).length > 0 ? value : "\u0000stored",
   });
 
-/** The decision, pinned per kind of caller by `adapter-secret-access.test.ts`. */
-export async function decideAdapterSecretUse({
+/** The decision, pinned per kind of caller by the tests of its users. */
+export async function decideSettingsSecretUse({
   principal,
   secretReadScope,
   schema,
   stored,
   incoming,
-}: AdapterSettingsChange & {
+}: SettingsChange & {
   principal: SecretReferencePrincipal | undefined;
   /** The secrets the caller may read. */
   secretReadScope: ReadScope;
-}): Promise<AdapterSecretVerdict> {
+}): Promise<SettingsSecretVerdict> {
   const references = authorizeSecretReferences({
     principal,
     holdsGlobalManage: false,
@@ -117,11 +125,11 @@ export async function decideAdapterSecretUse({
 }
 
 /** Refuse a save or a test the caller may not make with the secrets in it. */
-export async function assertAdapterSecretUse({
+export async function assertSettingsSecretUse({
   context,
   what,
   ...change
-}: AdapterSettingsChange & {
+}: SettingsChange & {
   context: Pick<RpcContext, "auth" | "user">;
   /** Names the settings in the error, e.g. "S3 settings". */
   what: string;
@@ -130,7 +138,7 @@ export async function assertAdapterSecretUse({
     previous: change.stored,
     next: change.incoming,
   });
-  const verdict = await decideAdapterSecretUse({
+  const verdict = await decideSettingsSecretUse({
     ...change,
     principal: context.user,
     secretReadScope:
