@@ -1,6 +1,33 @@
 import { isInternalSecretName } from "@checkstack/secrets-common";
 import type { SecretBackend } from "@checkstack/secrets-backend-api";
 import { listAllSecretMetadata } from "./list-all";
+import type { SecretBackendRegistry } from "./secret-backend-registry";
+
+/**
+ * The name lookup behind `secrets.secret` team grants. Bound to the registry
+ * itself, so a store registered later is asked too.
+ */
+export function createExistingSecretsLookup({
+  backends,
+  getActiveBackendId,
+  loadChosenBackendId,
+}: {
+  backends: Pick<SecretBackendRegistry, "list" | "has">;
+  /** The store in use: the chosen one, or the default while that is missing. */
+  getActiveBackendId: () => Promise<string>;
+  /** The store that was saved, installed or not. */
+  loadChosenBackendId: () => Promise<string | undefined>;
+}): (names: readonly string[]) => Promise<Set<string>> {
+  return async (names) => {
+    const chosen = await loadChosenBackendId();
+    return findExistingSecretNames({
+      names,
+      backends: backends.list(),
+      activeBackendId: await getActiveBackendId(),
+      missingBackendId: chosen && !backends.has(chosen) ? chosen : undefined,
+    });
+  };
+}
 
 /**
  * Which of `names` exist in ANY registered store. Switching the store neither

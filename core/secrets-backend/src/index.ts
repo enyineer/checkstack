@@ -33,7 +33,7 @@ import {
 import type { SecretWriteLifecycle } from "./admin-service";
 import { createSecretBackendRegistry } from "./secret-backend-registry";
 import { createBackendConfigValidator } from "./backend-config-input";
-import { findExistingSecretNames } from "./existing-secrets";
+import { createExistingSecretsLookup } from "./existing-secrets";
 import { createSecretResolverService } from "./resolver-service";
 import { createSecretAdminService } from "./admin-service";
 import { createInternalSecretsService } from "./internal-secrets-service";
@@ -234,20 +234,21 @@ export default createBackendPlugin({
           },
         };
 
+        const findExisting = createExistingSecretsLookup({
+          backends,
+          getActiveBackendId,
+          loadChosenBackendId: async () => {
+            const stored = await resolvedConfigStore.loadRedacted();
+            return stored?.activeBackend;
+          },
+        });
+
         // Team grants are stored as opaque secrets.secret:<name> rows; let the
         // Teams admin UI render and search them by name.
         secretsRegistration.provide({
           resolver: {
           resolve: async ({ ids }) => {
-            const stored = await resolvedConfigStore.loadRedacted();
-            const persisted = stored?.activeBackend;
-            const known = await findExistingSecretNames({
-              names: ids,
-              backends: backends.list(),
-              activeBackendId: await getActiveBackendId(),
-              missingBackendId:
-                persisted && !backends.has(persisted) ? persisted : undefined,
-            });
+            const known = await findExisting(ids);
             return namesToResources({
               names: new Map([...known].map((name) => [name, name])),
             });
