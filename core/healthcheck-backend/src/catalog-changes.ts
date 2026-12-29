@@ -4,7 +4,9 @@ import { healthCheckResourceTypes } from "@checkstack/healthcheck-common";
 /**
  * Reactions to catalog changes that decide where health checks run. A check
  * runs once per environment of its system, so the schedule follows the system's
- * environments. The status cache is dropped too: which slices count changed.
+ * environments. The reconcile's catalog read also remembers the new environments
+ * and updates the status of each system they changed for, because an
+ * environment a system has left no longer counts (system-environments.ts).
  *
  * Both listeners are durable work-queue subscriptions: a failed reconcile
  * throws and the delivery is retried. Repeating one is harmless.

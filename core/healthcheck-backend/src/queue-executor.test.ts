@@ -1564,7 +1564,7 @@ describe("recomputeSystemRollupHealth", () => {
     });
 
     expect(getSystemHealthStatus).toHaveBeenCalledTimes(1);
-    expect(getSystemHealthStatus).toHaveBeenCalledWith("sys-1");
+    expect(getSystemHealthStatus).toHaveBeenCalledWith("sys-1", undefined);
   });
 
   it("swallows a recompute failure so the pause/resume RPC never throws", async () => {

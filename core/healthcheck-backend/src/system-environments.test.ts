@@ -14,14 +14,20 @@ describe("trackSystemEnvironments", () => {
   }) {
     let known: { systemId: string; environmentIds: string[] } | undefined;
     const changed: string[] = [];
+    const written = async () => [{ systemId: "shop" }];
     const db = {
       select: () => ({ from: () => ({ where: async () => (known ? [known] : []) }) }),
       insert: () => ({
-        values: (row: { systemId: string; environmentIds: string[] }) => ({
-          onConflictDoUpdate: async () => {
-            known = row;
-          },
-        }),
+        values: (row: { systemId: string; environmentIds: string[] }) => {
+          known = row;
+          return { onConflictDoNothing: () => ({ returning: written }) };
+        },
+      }),
+      update: () => ({
+        set: ({ environmentIds }: { environmentIds: string[] }) => {
+          known = { systemId: "shop", environmentIds };
+          return { where: () => ({ returning: written }) };
+        },
       }),
       delete: () => ({
         where: async () => {

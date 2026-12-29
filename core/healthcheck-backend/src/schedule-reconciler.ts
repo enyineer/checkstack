@@ -18,6 +18,10 @@
  * self-healing: a lost event, a failed read or a queue that lost its data costs
  * at most a minute.
  *
+ * The catalog client it is given remembers each system's environments
+ * (`trackSystemEnvironments`), so a reconcile also updates the status of a
+ * system that joined or left one.
+ *
  * A failed read is never "nothing there": when the catalog or the database does
  * not answer, the reconcile throws before it changed anything and the next run
  * tries again.

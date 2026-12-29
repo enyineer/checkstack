@@ -2,6 +2,7 @@ export { healthCheckHooks } from "./hooks";
 export {
   HEALTH_ENTITY_KIND,
   classifyHealthChange,
+  isDownHealthStatus,
   type HealthChangeClassification,
 } from "./health-entity";
 export {

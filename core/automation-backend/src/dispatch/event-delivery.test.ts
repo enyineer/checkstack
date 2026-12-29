@@ -49,6 +49,8 @@ const systemEntity = defineEntityType({
   kind: entityKind("sys"),
   state: z.object({ status: z.string() }),
 });
+const isDown = ({ status }: { status: string }) =>
+  status === "degraded" || status === "unhealthy";
 const degraded = defineEntityTrigger({
   category: "Test",
   entity: systemEntity,
@@ -58,9 +60,8 @@ const degraded = defineEntityTrigger({
   payloadSchema: z.object({ systemId: z.string(), limit: z.number() }),
   toPayload: (changed) => ({ systemId: changed.id, limit: 300 }),
   contextKey: ({ payload }) => payload.systemId,
-  when: (changed) =>
-    changed.next !== null && changed.next.status !== "healthy",
-  stillHolds: ({ state }) => state.status !== "healthy",
+  when: (changed) => changed.next !== null && isDown(changed.next),
+  stillHolds: ({ state }) => isDown(state),
 });
 
 /** Entity-driven automations with a `for:`, fed through Stage 1 and Stage 2. */
@@ -189,6 +190,17 @@ describe("a trigger with a duration on an entity", () => {
     expect(armedAt(t)).toEqual([at(4)]);
   });
 
+  it("ends when nothing measures the system any more", async () => {
+    const t = setup();
+    at(0);
+    await t.change("unhealthy");
+    expect(t.dwells.dwells.size).toBe(1);
+    at(1);
+    await t.change("unknown");
+    expect(t.dwells.dwells.size).toBe(0);
+    expect(t.values()).toEqual([]);
+  });
+
   it("does not count the time before a recovery that was delivered late", async () => {
     const t = setup();
     at(0);
@@ -211,8 +223,8 @@ describe("a trigger with a duration on an entity", () => {
     expect(t.dwells.dwells.size).toBe(0);
   });
 
-  it("does not fire for a system that recovered or is gone", async () => {
-    for (const end of ["healthy", undefined]) {
+  it("does not fire for a system that recovered, is not measured or is gone", async () => {
+    for (const end of ["healthy", "unknown", undefined]) {
       const t = setup();
       await t.change("degraded");
       if (end) t.states.s1 = { status: end };

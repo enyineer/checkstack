@@ -308,7 +308,9 @@ describe("selectEffectiveRunSlices", () => {
       selectEffectiveRunSlices({ ...base, environmentIds: null, presentSlices, ...extra });
     expect(select({ systemEnvironmentIds: ["prod"] })).toEqual([{ environmentId: "prod", sourceId: null }]);
     expect(select({})).toHaveLength(3);
-    // Asked for by name, it is still shown.
-    expect(select({ systemEnvironmentIds: ["prod"], environmentScope: "old" })).toHaveLength(2);
+    // Asked for by name, too: a wait or a dashboard on it must not see an old outage.
+    expect(select({ systemEnvironmentIds: ["prod"], environmentScope: "old" })).toEqual([]);
+    expect(select({ systemEnvironmentIds: ["prod"], environmentScope: "prod" })).toHaveLength(1);
+    expect(select({ environmentScope: "old" })).toHaveLength(2);
   });
 });

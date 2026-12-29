@@ -164,7 +164,9 @@ export function sourceCoversEnvironment({
  * environment (the per-environment view); only the source dimension is filtered,
  * because the pinned environment is the user's explicit choice rather than
  * something to re-derive. A satellite narrowed away from that environment is
- * dropped with it: its last runs there would fail the check forever.
+ * dropped with it: its last runs there would fail the check forever. So is
+ * everything of an environment the system has left (`systemEnvironmentIds`),
+ * also when it is asked for by name.
  */
 export function selectEffectiveRunSlices({
   environmentIds,
@@ -180,7 +182,7 @@ export function selectEffectiveRunSlices({
   /**
    * The environments the system belongs to now. A slice of any other
    * environment is dropped: nothing checks it any more, so its last result
-   * must not speak for the system. `undefined` when they are not known, which
+   * must not speak for the system nor for that environment. `undefined` when they are not known, which
    * drops nothing.
    */
   systemEnvironmentIds?: readonly string[] | undefined;
@@ -193,7 +195,6 @@ export function selectEffectiveRunSlices({
     if (environmentScope !== undefined && slice.environmentId !== environmentScope)
       continue;
     if (
-      environmentScope === undefined &&
       systemEnvironmentIds &&
       slice.environmentId !== null &&
       !systemEnvironmentIds.includes(slice.environmentId)

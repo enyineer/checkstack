@@ -64,7 +64,7 @@ import {
   SystemHealthStatusSchema,
 } from "@checkstack/healthcheck-common";
 
-import { classifyHealthChange, healthCheckHooks } from "@checkstack/healthcheck-backend-api";
+import { classifyHealthChange, healthCheckHooks, isDownHealthStatus } from "@checkstack/healthcheck-backend-api";
 import {
   healthChangeToPayload,
   healthEntity,
@@ -261,8 +261,8 @@ export const systemDegradedTrigger = defineEntityTrigger({
   toPayload: healthTransitionPayload,
   when: healthBecameDegraded,
   // Also once it got worse: a system that goes from degraded to down has not
-  // recovered.
-  stillHolds: ({ state }) => state.status !== "healthy",
+  // recovered. Not when nothing measures it any more.
+  stillHolds: ({ state }) => isDownHealthStatus(state.status),
 });
 
 export const systemHealthyTrigger = defineEntityTrigger({

@@ -24,6 +24,7 @@ import {
   systemHealthyTrigger,
 } from "./automations";
 import { healthCheckHooks } from "@checkstack/healthcheck-backend-api";
+import type { HealthEntityState } from "./health-entity";
 import type { HealthCheckService } from "./service";
 
 const logger = createMockLogger() as Logger;
@@ -138,6 +139,32 @@ describe("healthcheck triggers", () => {
     // the schema's { systemId, environmentId? } fields by structural type).
     expect(systemDegradedTrigger.contextKey?.({ payload: prodSpread })).toBe("sys-1::prod");
     expect(systemHealthyTrigger.contextKey?.({ payload: prodSpread })).toBe("sys-1::prod");
+  });
+});
+
+describe("what a health trigger with a duration waits on", () => {
+  const holds = (status: HealthEntityState["status"]) => {
+    const state = { status, healthyChecks: 0, totalChecks: 1 };
+    const payload = {
+      systemId: "s1",
+      previousStatus: "healthy",
+      newStatus: "unhealthy",
+      healthyChecks: 0,
+      totalChecks: 1,
+      timestamp: "2026-01-01T00:00:00.000Z",
+    } as const;
+    return {
+      degraded: systemDegradedTrigger.stillHolds?.({ state, payload }),
+      healthy: systemHealthyTrigger.stillHolds?.({ state, payload }),
+      changed: systemHealthChangedTrigger.stillHolds?.({ state, payload }),
+    };
+  };
+
+  it("ends when nothing measures the system any more, and survives getting worse", () => {
+    expect(holds("degraded")).toEqual({ degraded: true, healthy: false, changed: false });
+    expect(holds("unhealthy")).toEqual({ degraded: true, healthy: false, changed: true });
+    expect(holds("healthy")).toEqual({ degraded: false, healthy: true, changed: false });
+    expect(holds("unknown")).toEqual({ degraded: false, healthy: false, changed: false });
   });
 });
 

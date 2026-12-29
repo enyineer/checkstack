@@ -1,4 +1,4 @@
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/common";
@@ -7,6 +7,7 @@ import { parseHealthEntityId } from "@checkstack/healthcheck-backend-api";
 import { HealthEntityStateSchema, type HealthEntityState } from "./health-entity";
 import { statusVectorChanged } from "./status-fingerprint";
 import { healthCheckAnnouncedStates } from "./schema";
+import { readSystemEnvironments } from "./system-environments";
 import * as schema from "./schema";
 
 type Db = SafeDatabase<typeof schema>;
@@ -78,6 +79,36 @@ async function readAnnouncedHealth({
     if (parsed.success) announced.set(row.entityId, parsed.data);
   }
   return announced;
+}
+
+/**
+ * The environments the system has left whose consumers still hold a status of
+ * them. No run there will ever correct it, so somebody has to tell them. Empty
+ * while the system's environments are not known.
+ */
+export async function findLeftAnnouncedEnvironments({
+  db,
+  systemId,
+}: {
+  db: Db;
+  systemId: string;
+}): Promise<string[]> {
+  const known = await readSystemEnvironments({ db, systemIds: [systemId] });
+  const current = known.get(systemId);
+  if (!current) return [];
+  const rows = await db
+    .select({
+      entityId: healthCheckAnnouncedStates.entityId,
+      state: healthCheckAnnouncedStates.state,
+    })
+    .from(healthCheckAnnouncedStates)
+    .where(eq(healthCheckAnnouncedStates.systemId, systemId));
+  return rows.flatMap(({ entityId, state }) => {
+    const { environmentId } = parseHealthEntityId(entityId);
+    if (environmentId === null || current.includes(environmentId)) return [];
+    const announced = AnnouncedHealthSchema.safeParse(state);
+    return announced.success && announced.data.status !== "unknown" ? [environmentId] : [];
+  });
 }
 
 async function storeAnnounced({
