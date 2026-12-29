@@ -34,6 +34,7 @@
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/command-backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
+    "@checkstack/secrets-backend-api": "workspace:*",
     "@checkstack/storage-backend-api": "workspace:*",
     "@checkstack/storage-common": "workspace:*",
     "@orpc/server": "1.15.0",

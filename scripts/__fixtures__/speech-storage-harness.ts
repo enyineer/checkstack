@@ -18,7 +18,7 @@ import {
   createAdapterConnector,
   createStorageService,
 } from "../../core/storage-backend/src/storage-service";
-import { createMemoryConfig } from "../../core/storage-backend/src/test-support/memory";
+import { createMemoryConfig, memorySecrets } from "../../core/storage-backend/src/test-support/memory";
 import { localStorageAdapter } from "../../plugins/storage-local-backend/src/index";
 import { s3StorageAdapter } from "../../plugins/storage-s3-backend/src/index";
 
@@ -59,6 +59,7 @@ export async function buildSpeechStorage({
     connect: createAdapterConnector({
       registry,
       configs,
+      secrets: memorySecrets({}),
       pool: createConnectionPool(),
     }),
     warn: () => {},

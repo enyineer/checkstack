@@ -51,7 +51,7 @@ import {
   createAdapterConnector,
   createStorageService,
 } from "../core/storage-backend/src/storage-service";
-import { createMemoryConfig } from "../core/storage-backend/src/test-support/memory";
+import { createMemoryConfig, memorySecrets } from "../core/storage-backend/src/test-support/memory";
 import {
   createPodReportStore,
   evaluateVisibility,
@@ -116,6 +116,7 @@ describe.skipIf(!enabled)(
       const connect = createAdapterConnector({
         registry,
         configs,
+        secrets: memorySecrets({}),
         pool: createConnectionPool(),
       });
       const core = createStorageService({
@@ -592,6 +593,7 @@ describe.skipIf(!enabled)(
           await reconcileToHash({
             lockfileHash: installed.lockfileHash,
             manifest: installed.manifest,
+            bunLock: installed.bunLock,
             deps,
           });
           const run = await defaultEsmScriptRunner.run({

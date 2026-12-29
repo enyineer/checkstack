@@ -22,6 +22,7 @@
     "@checkstack/drizzle-helper": "workspace:*",
     "@checkstack/outbound-proxy-backend": "workspace:*",
     "@checkstack/outbound-proxy-common": "workspace:*",
+    "@checkstack/secrets-backend": "workspace:*",
     "@checkstack/secrets-backend-local": "workspace:*",
     "@checkstack/speech-espeak-backend": "workspace:*",
     "@checkstack/speech-flite-backend": "workspace:*",

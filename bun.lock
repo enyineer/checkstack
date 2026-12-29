@@ -2669,6 +2669,7 @@
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
+        "@checkstack/test-utils-frontend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
@@ -3612,6 +3613,7 @@
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/command-backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
+        "@checkstack/secrets-backend-api": "workspace:*",
         "@checkstack/storage-backend-api": "workspace:*",
         "@checkstack/storage-common": "workspace:*",
         "@orpc/server": "1.15.0",
@@ -3664,6 +3666,7 @@
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
+        "@checkstack/secrets-frontend": "workspace:*",
         "@checkstack/storage-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "lucide-react": "^1.91.0",
@@ -4583,6 +4586,7 @@
         "@checkstack/drizzle-helper": "workspace:*",
         "@checkstack/outbound-proxy-backend": "workspace:*",
         "@checkstack/outbound-proxy-common": "workspace:*",
+        "@checkstack/secrets-backend": "workspace:*",
         "@checkstack/secrets-backend-local": "workspace:*",
         "@checkstack/speech-espeak-backend": "workspace:*",
         "@checkstack/speech-flite-backend": "workspace:*",

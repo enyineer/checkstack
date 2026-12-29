@@ -43,9 +43,9 @@ const adapterConfigId = ({ adapterId }: { adapterId: string }) =>
   `adapter.${adapterId}`;
 
 /**
- * What a save stores: the stored settings with the submitted ones on top. A
- * blank or absent secret keeps its stored value, at any depth, and the clear
- * sentinel removes it; a blank other field keeps its stored value too.
+ * What a save stores: the submitted settings, which are complete. Only a secret
+ * cannot be read back, so a blank or absent one keeps its stored value, at any
+ * depth, and the clear sentinel removes it. Any other blank field is empty.
  */
 export function mergeAdapterInput({
   schema,
@@ -63,7 +63,7 @@ export function mergeAdapterInput({
   );
   return mergeConfigSecrets({
     schema,
-    incoming: { ...stored, ...provided },
+    incoming: provided,
     stored,
   });
 }
@@ -96,12 +96,12 @@ export interface AdapterConfigStore {
   }): Promise<Record<string, unknown> | undefined>;
   /** The secret settings that hold a saved value. */
   storedSecretFields(args: { adapterId: string }): Promise<string[]>;
-  /** Validate and save (a blank secret keeps the stored one). */
+  /** Validate and save complete settings (a blank secret keeps the stored one). */
   save(args: {
     adapterId: string;
     input: Record<string, unknown>;
   }): Promise<void>;
-  /** The settings a connection test should use: stored merged with unsaved input. */
+  /** The settings a connection test should use: the unsaved input, else the stored ones. */
   candidate(args: {
     adapterId: string;
     input?: Record<string, unknown>;
@@ -360,11 +360,9 @@ export function createAdapterConfigStore({
     async candidate({ adapterId, input }) {
       const adapter = requireAdapter({ adapterId });
       const stored = await load({ adapterId });
-      const merged = mergeAdapterInput({
-        schema: adapter.config.schema,
-        stored,
-        input: input ?? {},
-      });
+      const merged = input
+        ? mergeAdapterInput({ schema: adapter.config.schema, stored, input })
+        : (stored ?? {});
       const parsed = adapter.config.safeValidate(merged);
       if (!parsed.success) {
         throw new AdapterConfigError({

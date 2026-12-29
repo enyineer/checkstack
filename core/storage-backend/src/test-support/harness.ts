@@ -26,7 +26,12 @@ import {
   type AdapterConnector,
   type StorageCore,
 } from "../storage-service";
-import { createMemoryConfig, createMemoryObjectIndex } from "./memory";
+import type { AdapterSecretResolver } from "../adapter-secrets";
+import {
+  createMemoryConfig,
+  createMemoryObjectIndex,
+  memorySecrets,
+} from "./memory";
 
 export interface Harness {
   registry: AdapterRegistry;
@@ -46,10 +51,12 @@ export interface Harness {
 export function createHarness({
   adapters,
   ownerPluginId = "storage",
+  secrets = memorySecrets({}),
 }: {
   adapters: readonly RegisteredStorageAdapter[];
   /** The plugin the harness `service` is bound to (the namespaces' owner). */
   ownerPluginId?: string;
+  secrets?: AdapterSecretResolver;
 }): Harness {
   const pool = createConnectionPool();
   const registry = createAdapterRegistry({
@@ -66,7 +73,12 @@ export function createHarness({
     registry,
   });
   const index = createMemoryObjectIndex();
-  const connect = createAdapterConnector({ registry, configs, pool });
+  const connect = createAdapterConnector({
+    registry,
+    configs,
+    secrets,
+    pool,
+  });
   const warnings: string[] = [];
   const core = createStorageService({
     namespaces,

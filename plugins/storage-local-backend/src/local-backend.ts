@@ -78,7 +78,7 @@ export function createLocalBackend({ root }: { root: string }): StorageBackend {
       const final = objectPath({ root, namespace, sha256 });
       if (
         await stat(final).then(
-          () => true,
+          (info) => info.size === size,
           () => false,
         )
       ) {
@@ -96,10 +96,20 @@ export function createLocalBackend({ root }: { root: string }): StorageBackend {
           const { done, value } = await reader.read();
           if (done) break;
           accumulator.update({ chunk: value });
-          await handle.write(value);
+          // A write may take only part of the chunk (a nearly full disk).
+          for (let offset = 0; offset < value.byteLength; ) {
+            const { bytesWritten } = await handle.write(value, offset);
+            offset += bytesWritten;
+          }
         }
         accumulator.assertMatches();
         await handle.sync();
+        const written = await handle.stat();
+        if (written.size !== size) {
+          throw new Error(
+            `Only ${written.size} of ${size} bytes reached the storage folder.`,
+          );
+        }
         await handle.close();
         await rename(temp, final);
       } catch (error) {

@@ -73,7 +73,8 @@ export function createS3Backend({
   return {
     async put({ namespace, sha256, size, contentType, body }) {
       const key = keyOf({ namespace, sha256 });
-      if (await client.head({ key })) {
+      const present = await client.head({ key });
+      if (present?.size === size) {
         await body.cancel().catch(() => {});
         return;
       }

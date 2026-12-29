@@ -2,6 +2,7 @@ import {
   runUpgradeStep, coreServices, createBackendPlugin } from "@checkstack/backend-api";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import { extractErrorMessage, resolveRoute } from "@checkstack/common";
+import { secretReferenceExtensionPoint } from "@checkstack/secrets-backend-api";
 import {
   storageAdapterExtensionPoint,
   storageServiceRef,
@@ -20,6 +21,7 @@ import {
   type AdapterConfigStore,
 } from "./adapter-config";
 import { createAdapterRegistry } from "./adapter-registry";
+import { createStorageSecretReferenceContributor } from "./adapter-secrets";
 import { createConnectionPool } from "./connection-pool";
 import { createGcStateStore, runGc } from "./gc";
 import { gcJob, MovePayloadSchema, moveWorker, resumeMovesJob } from "./jobs";
@@ -126,8 +128,16 @@ export default createBackendPlugin({
         logger: coreServices.logger,
         config: coreServices.config,
         advisoryLock: coreServices.advisoryLock,
+        secrets: coreServices.secrets,
       },
-      init: async ({ database, rpc, logger, config, advisoryLock }) => {
+      init: async ({
+        database,
+        rpc,
+        logger,
+        config,
+        advisoryLock,
+        secrets,
+      }) => {
         logger.debug("Initializing Storage Backend...");
         const configs = createAdapterConfigStore({
           config,
@@ -141,6 +151,7 @@ export default createBackendPlugin({
         const connect = createAdapterConnector({
           registry: adapters,
           configs,
+          secrets: secrets.resolver,
           pool,
         });
 
@@ -205,6 +216,7 @@ export default createBackendPlugin({
           router: createStorageRouter({
             registry: adapters,
             configs,
+            secrets: secrets.resolver,
             namespaces,
             index,
             moves,
@@ -216,6 +228,15 @@ export default createBackendPlugin({
           }),
           contract: storageContract,
         });
+
+        env
+          .getExtensionPoint(secretReferenceExtensionPoint)
+          .register(
+            createStorageSecretReferenceContributor({
+              registry: adapters,
+              configs,
+            }),
+          );
 
         // Every pod reports what it can see in a shared folder, so the page can
         // say whether ALL instances reach the same files.

@@ -57,7 +57,7 @@ On the setup page enter:
 | Path-style addressing | off | on | off | off |
 | Access key | IAM access key id | MinIO access key | R2 token key id | HMAC key |
 
-Optionally set a **Prefix** (for example `checkstack/`) to share one bucket with other systems. The access key id and secret are encrypted at rest and never shown again; to keep a stored secret when you edit other settings, leave the field blank. A secret can also be a reference to a named secret, for example `${{ secrets.S3_SECRET_KEY }}`.
+Optionally set a **Prefix** (for example `checkstack/`) to share one bucket with other systems. The access key id and secret are encrypted at rest and never shown again; to keep a stored secret when you edit other settings, leave the field blank. Any other field that you empty is cleared. The access key id and the secret access key can also be references to named secrets, for example `${{ secrets.S3_SECRET_KEY }}`. Checkstack reads the secret each time it uses the storage, so a rotated key works without saving the settings again, and **Settings > Secrets** shows that the storage uses it.
 
 Large files upload in 16 MiB parts, so a multi-gigabyte model never sits in memory, and an upload that does not match its checksum is aborted before it becomes visible.
 

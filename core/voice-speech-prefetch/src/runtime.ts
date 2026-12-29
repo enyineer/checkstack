@@ -14,6 +14,7 @@ import {
   createLocalSecretBackend,
   schema as secretsSchema,
 } from "@checkstack/secrets-backend-local";
+import { createSecretResolverService } from "@checkstack/secrets-backend";
 import {
   createHeadlessStorageService,
   storageSchema,
@@ -51,28 +52,31 @@ export interface PrefetchRuntime {
 }
 
 /**
- * Mirror credentials are named platform secrets. The command reads the LOCAL
+ * Mirror credentials and storage access keys can be named platform secrets. The command reads the LOCAL
  * encrypted secret store (the default backend); a secret held by an external
  * backend (Vault) cannot be read from here and fails with that reason, so a
- * mirror without credentials, or the in-app install, is the way around it.
+ * mirror without credentials, a typed access key, or the in-app install is the
+ * way around it.
  */
 function createLocalSecretResolver({
   backend,
 }: {
   backend: ReturnType<typeof createLocalSecretBackend>;
-}): Pick<SecretResolverService, "resolveSecret"> {
-  return {
-    async resolveSecret({ name }) {
-      const secret = await backend.get({ name });
-      const value = secret?.value;
-      if (value === undefined) {
-        throw new Error(
-          `Secret "${name}" is not in the local secret store. The prefetch cannot read an external secret backend (Vault).`,
-        );
-      }
-      return value;
+}): SecretResolverService {
+  return createSecretResolverService({
+    secretStore: {
+      async resolve(name) {
+        const secret = await backend.get({ name });
+        const value = secret?.value;
+        if (value === undefined) {
+          throw new Error(
+            `Secret "${name}" is not in the local secret store. The prefetch cannot read an external secret backend (Vault).`,
+          );
+        }
+        return value;
+      },
     },
-  };
+  });
 }
 
 /**
@@ -111,16 +115,17 @@ export async function openPrefetchRuntime({
   });
   const restoreFetch = installGlobalFetchTrust();
 
-  const network = createNetworkService({
-    loadConfig,
-    secrets: createLocalSecretResolver({
-      backend: createLocalSecretBackend({
-        db: database.scoped({
-          pluginId: LOCAL_SECRETS_PLUGIN_ID,
-          schema: secretsSchema,
-        }),
+  const secrets = createLocalSecretResolver({
+    backend: createLocalSecretBackend({
+      db: database.scoped({
+        pluginId: LOCAL_SECRETS_PLUGIN_ID,
+        schema: secretsSchema,
       }),
     }),
+  });
+  const network = createNetworkService({
+    loadConfig,
+    secrets,
     listArtifacts: () => [],
     userAgent: () => "checkstack-speech-prefetch",
     logWarn: (message) => log(message),
@@ -139,6 +144,7 @@ export async function openPrefetchRuntime({
       pool: database.publicPool,
       pluginId: storageMetadata.pluginId,
     }),
+    secrets,
     adapters: [localStorageAdapter, s3StorageAdapter],
     owner: { pluginId: voiceMetadata.pluginId },
     warn: (message) => log(`[storage] ${message}`),

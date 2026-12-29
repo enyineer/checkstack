@@ -4,6 +4,10 @@ import { extractErrorMessage, resolveText } from "@checkstack/common";
 import { storageContract } from "@checkstack/storage-common";
 import { AdapterConfigError, type AdapterConfigStore } from "./adapter-config";
 import type { AdapterRegistry } from "./adapter-registry";
+import {
+  resolveAdapterSecrets,
+  type AdapterSecretResolver,
+} from "./adapter-secrets";
 import { storedAfterCleanup } from "./class-release";
 import { runGc, type GcDeps } from "./gc";
 import { startMove, type MoveDeps } from "./move";
@@ -18,6 +22,7 @@ import type { PodReportStore } from "./visibility";
 export interface StorageRouterDeps {
   registry: AdapterRegistry;
   configs: AdapterConfigStore;
+  secrets: AdapterSecretResolver;
   namespaces: NamespaceRegistry;
   index: ObjectIndex;
   moves: MoveStore;
@@ -96,7 +101,12 @@ export function createStorageRouter(deps: StorageRouterDeps) {
           steps: [],
         };
       }
-      return probeAdapter({ adapter, config, podId: deps.podId });
+      return probeAdapter({
+        adapter,
+        config: () =>
+          resolveAdapterSecrets({ secrets: deps.secrets, adapter, config }),
+        podId: deps.podId,
+      });
     }),
 
     selectAdapter: os.selectAdapter.handler(async ({ input }) => {

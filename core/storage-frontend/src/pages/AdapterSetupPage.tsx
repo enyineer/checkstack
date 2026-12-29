@@ -40,6 +40,7 @@ import {
   useUnsavedChangesGuard,
   type JsonSchema,
 } from "@checkstack/ui";
+import { useSecretNames } from "@checkstack/secrets-frontend";
 import {
   hasSettings,
   keptSecretKeys,
@@ -162,6 +163,7 @@ const AdapterSetupForm: React.FC<{
 }> = ({ adapter, inUseFor, storedFiles, allowed }) => {
   const navigate = useNavigate();
   const client = usePluginClient(StorageApi);
+  const { secretNames } = useSecretNames();
   const schema = adapter.configSchema as JsonSchema;
   const withForm = hasSettings({ schema: adapter.configSchema });
   const kept = useMemo(
@@ -338,6 +340,7 @@ const AdapterSetupForm: React.FC<{
                 }}
                 fieldErrors={fieldErrors}
                 keepExistingSecretFields={kept}
+                secretNames={secretNames}
                 idPrefix={FIELD_PREFIX}
               />
             </EditorSection>

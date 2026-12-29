@@ -6,6 +6,7 @@ import type {
 } from "@checkstack/storage-backend-api";
 import { createAdapterConfigStore } from "./adapter-config";
 import { createAdapterRegistry } from "./adapter-registry";
+import type { AdapterSecretResolver } from "./adapter-secrets";
 import { createConnectionPool } from "./connection-pool";
 import { createNamespaceRegistry } from "./namespace-registry";
 import { createObjectIndex } from "./object-index";
@@ -24,7 +25,7 @@ import {
  * library's init-container prefetch), without booting the plugin host.
  *
  * `db` must be scoped to this plugin's schema (`plugin_storage`) and `config` to
- * its config rows. `owner` is the plugin the process acts for: namespaces it
+ * its config rows; `secrets` reads the secrets the settings refer to. `owner` is the plugin the process acts for: namespaces it
  * registers belong to that plugin (the prefetch acts for the voice plugin, which
  * owns the `voice-speech` namespace in the app). Call `close()` when done to
  * release the adapter connections.
@@ -32,12 +33,14 @@ import {
 export function createHeadlessStorageService({
   db,
   config,
+  secrets,
   adapters,
   owner,
   warn = () => {},
 }: {
   db: SafeDatabase<typeof schema>;
   config: ConfigService;
+  secrets: AdapterSecretResolver;
   adapters: readonly RegisteredStorageAdapter[];
   owner: { pluginId: string };
   warn?: (message: string) => void;
@@ -64,7 +67,7 @@ export function createHeadlessStorageService({
     namespaces,
     configs,
     index: createObjectIndex({ db }),
-    connect: createAdapterConnector({ registry, configs, pool }),
+    connect: createAdapterConnector({ registry, configs, secrets, pool }),
     warn,
   });
   return {
