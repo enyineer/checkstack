@@ -160,11 +160,12 @@ const notificationSendArtifactSchema = z.object({
   userId: z.string(),
   deliveredCount: z
     .number()
-    .describe("Number of strategies that delivered successfully"),
+    .describe("Number of channels that delivered or hold the message for later"),
   results: z.array(
     z.object({
       strategyId: z.string(),
       success: z.boolean(),
+      held: z.boolean().optional(),
       error: z.string().optional(),
     }),
   ),
@@ -201,6 +202,9 @@ export function planNotificationSend({
       : undefined;
   return {
     userId: config.userId,
+    // An automation is no reason to wake somebody up: their quiet hours and
+    // digests apply like for any other notification.
+    delivery: "scheduled" as const,
     notification: {
       title: config.title,
       body: config.body,
@@ -214,7 +218,7 @@ export const notificationSendAction = defineAction({
   id: "send",
   label: "Send notification",
   description:
-    "Sends a notification to one person, on every channel they have turned on",
+    "Sends a notification to one person, on every channel they have turned on. Their quiet hours and digests apply",
   category: "Notifications",
   icon: "BellRing",
   config: new Versioned({
@@ -250,7 +254,7 @@ export const notificationSendAction = defineAction({
         planNotificationSend({ config }),
       );
       logger.info(
-        `Automation sent notification to ${config.userId} (${result.deliveredCount} delivered)`,
+        `Automation sent notification to ${config.userId} (${result.deliveredCount} delivered or held for later)`,
       );
       return {
         ok: result.deliveredCount > 0,
