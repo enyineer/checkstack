@@ -317,7 +317,7 @@ export function EnvironmentsEditor({
           ? "Runs once for every environment each system belongs to."
           : mode === "none"
             ? "Runs once, without an environment."
-            : "Runs only for the chosen environments a system belongs to."}
+            : "Runs only for the chosen environments a system belongs to. It does not run on a system that is in none of them."}
       </p>
       {mode === "specific" && (
         <div className="space-y-1.5">

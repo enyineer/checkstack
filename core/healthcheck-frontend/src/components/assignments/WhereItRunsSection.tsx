@@ -12,6 +12,7 @@ import { ExtensionSlot } from "@checkstack/frontend-api";
 import { DynamicForm, Panel, Subheading, cn, type JsonSchema } from "@checkstack/ui";
 import { describeRunCost } from "../editor/editor-draft.logic";
 import { KeptMounted } from "./KeptMounted";
+import type { SelectableEnvironment } from "./environment-selector.logic";
 import { EnvironmentsEditor, LocationsEditor, type SatelliteOption } from "./SettingEditors";
 import { SystemOverridesSheet } from "./SystemOverridesSheet";
 import { SystemsTable } from "./SystemsTable";
@@ -31,7 +32,7 @@ export interface WhereItRunsSectionProps {
   onIntervalChange: (seconds: number) => void;
   onIntervalValidChange: (valid: boolean) => void;
   showInlineErrors: boolean;
-  environments: ReadonlyArray<{ id: string; name: string; systemIds: ReadonlyArray<string> }>;
+  environments: ReadonlyArray<SelectableEnvironment>;
   satellites: ReadonlyArray<SatelliteOption>;
   /** Set when the Checkstack server cannot run this check type (a Browser check without a browser). */
   localUnavailableReason?: string;
@@ -115,10 +116,6 @@ export function WhereItRunsSection({
       environments.filter((environment) => environment.systemIds.includes(systemId)).map((environment) => environment.id),
     [environments],
   );
-  const environmentName = React.useCallback(
-    (id: string) => environments.find((environment) => environment.id === id)?.name ?? "Unknown environment",
-    [environments],
-  );
   const satelliteName = React.useCallback(
     (id: string) => satellites.find((satellite) => satellite.id === id)?.name ?? "Unknown satellite",
     [satellites],
@@ -161,8 +158,7 @@ export function WhereItRunsSection({
         </div>
         <SystemsTable
           rows={rows}
-          environmentName={environmentName}
-          systemEnvironmentIds={systemEnvironmentIds}
+          environments={environments}
           satelliteName={satelliteName}
           readOnlyReason={readOnlyReason}
           onOpen={openSystem}

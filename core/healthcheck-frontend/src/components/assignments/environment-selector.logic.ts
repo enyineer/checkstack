@@ -22,3 +22,39 @@ export function modeFromEnvironmentIds(
   if (environmentIds.length === 0) return "none";
   return "specific";
 }
+
+export interface SelectableEnvironment {
+  id: string;
+  name: string;
+  systemIds: ReadonlyArray<string>;
+}
+
+/**
+ * Where a check runs on one system, for the systems table. A selection that
+ * matches none of the system's environments does not run at all, so it says so.
+ * An environment missing from `environments` was deleted or is hidden from the
+ * reader; the table cannot tell which, so it only calls it unknown.
+ */
+export function describeEnvironmentSelection({
+  environmentIds,
+  systemId,
+  environments,
+}: {
+  environmentIds: string[] | null;
+  systemId: string;
+  environments: ReadonlyArray<SelectableEnvironment>;
+}): string {
+  if (environmentIds === null) {
+    const count = environments.filter(({ systemIds }) => systemIds.includes(systemId)).length;
+    return count === 0 ? "No environments" : `All (${count})`;
+  }
+  if (environmentIds.length === 0) return "None";
+  const selected = environmentIds.map((id) =>
+    environments.find((environment) => environment.id === id),
+  );
+  const names = selected.map((environment) => environment?.name ?? "Unknown environment").join(", ");
+  const runsNowhere = selected.every(
+    (environment) => environment !== undefined && !environment.systemIds.includes(systemId),
+  );
+  return runsNowhere ? `Does not run: the system is not in ${names}` : names;
+}

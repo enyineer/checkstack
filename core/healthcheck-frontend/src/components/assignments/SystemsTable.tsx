@@ -6,38 +6,22 @@ import {
   type ListColumns,
 } from "@checkstack/ui";
 import { Lock, Settings } from "lucide-react";
+import {
+  describeEnvironmentSelection,
+  type SelectableEnvironment,
+} from "./environment-selector.logic";
 import { overrideLabel, type AssignmentRow, type SystemRowView } from "./staged-systems.logic";
 
 export interface SystemsTableProps {
   rows: ReadonlyArray<SystemRowView>;
-  /** Environment names by id (for the environments column). */
-  environmentName: (id: string) => string;
-  /** Environments a system belongs to, by system id. */
-  systemEnvironmentIds: (systemId: string) => ReadonlyArray<string>;
+  /** The environments with their systems (for the environments column). */
+  environments: ReadonlyArray<SelectableEnvironment>;
   satelliteName: (id: string) => string;
   /** Why the caller cannot change a system (no manage access, GitOps), or undefined. */
   readOnlyReason: (systemId: string) => string | undefined;
   onOpen: (systemId: string) => void;
   onChange: (row: AssignmentRow) => void;
   onRemove: (systemId: string) => void;
-}
-
-function describeEnvironments({
-  row,
-  systemEnvironmentIds,
-  environmentName,
-}: {
-  row: AssignmentRow;
-  systemEnvironmentIds: ReadonlyArray<string>;
-  environmentName: (id: string) => string;
-}): string {
-  if (row.environmentIds === null) {
-    return systemEnvironmentIds.length === 0
-      ? "No environments"
-      : `All (${systemEnvironmentIds.length})`;
-  }
-  if (row.environmentIds.length === 0) return "None";
-  return row.environmentIds.map((id) => environmentName(id)).join(", ");
 }
 
 function describeLocations({
@@ -58,8 +42,7 @@ function describeLocations({
  */
 export function SystemsTable({
   rows,
-  environmentName,
-  systemEnvironmentIds,
+  environments,
   satelliteName,
   readOnlyReason,
   onOpen,
@@ -110,10 +93,10 @@ export function SystemsTable({
         width: "10rem",
         cell: ({ row }) => (
           <span className="text-muted-foreground">
-            {describeEnvironments({
-              row,
-              systemEnvironmentIds: systemEnvironmentIds(row.systemId),
-              environmentName,
+            {describeEnvironmentSelection({
+              environmentIds: row.environmentIds,
+              systemId: row.systemId,
+              environments,
             })}
           </span>
         ),
