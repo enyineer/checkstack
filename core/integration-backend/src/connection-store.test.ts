@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, mock } from "bun:test";
 import { z } from "zod";
 import type { ConnectionStore } from "@checkstack/integration-backend-api";
 import { createConnectionStore } from "./connection-store";
+import { createTestAdvisoryLock } from "./test-advisory-lock";
 import type { ConfigService } from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/common";
 import { Versioned, configString, secret } from "@checkstack/common";
@@ -116,6 +117,7 @@ describe("ConnectionStore", () => {
 
     connectionStore = createConnectionStore({
       configService: mockConfigService,
+      advisoryLock: createTestAdvisoryLock(),
       providerRegistry: registry,
       logger: mockLogger,
     });
@@ -124,6 +126,37 @@ describe("ConnectionStore", () => {
   // ─────────────────────────────────────────────────────────────────────────
   // Create Connection
   // ─────────────────────────────────────────────────────────────────────────
+
+  describe("concurrent changes", () => {
+    it("keeps every connection two replicas create and delete at the same time", async () => {
+      const { registry, providers } = createMockProviderRegistry();
+      for (const [id, provider] of mockProviders) providers.set(id, provider);
+      const advisoryLock = createTestAdvisoryLock();
+      const replica = () =>
+        createConnectionStore({
+          configService: mockConfigService,
+          advisoryLock,
+          providerRegistry: registry,
+          logger: mockLogger,
+        });
+      const [first, second, reader] = [replica(), replica(), replica()];
+      const input = (name: string) => ({
+        providerId: "test-plugin.jira",
+        name,
+        config: { baseUrl: "https://jira.example.com", apiKey: "k" },
+      });
+      const old = await first.createConnection(input("Old"));
+
+      await Promise.all([
+        first.createConnection(input("A")),
+        second.createConnection(input("B")),
+        second.deleteConnection(old.id),
+      ]);
+
+      const listed = await reader.listConnections("test-plugin.jira");
+      expect(listed.map((c) => c.name).toSorted()).toEqual(["A", "B"]);
+    });
+  });
 
   describe("createConnection", () => {
     it("creates a new connection with generated ID", async () => {
@@ -462,6 +495,7 @@ describe("ConnectionStore", () => {
 
       const store = createConnectionStore({
         configService: cfg,
+        advisoryLock: createTestAdvisoryLock(),
         providerRegistry: registry,
         logger: mockLogger,
         credentials: {

@@ -80,6 +80,7 @@ export default createBackendPlugin({
         logger,
         rpc,
         config,
+        advisoryLock,
         database,
         secrets,
       }) => {
@@ -88,6 +89,7 @@ export default createBackendPlugin({
 
         const connectionStore = createConnectionStore({
           configService: config,
+          advisoryLock,
           providerRegistry,
           logger,
           // Unified credential resolution through the ONE secrets channel.

@@ -16,6 +16,7 @@ import { z } from "zod";
 import { type ConfigService } from "@checkstack/backend-api";
 import { type ConnectionStore, ConnectionConfigInvalidError, type GetConnectionOptionsParams, type IntegrationProvider } from "@checkstack/integration-backend-api";
 import { createConnectionStore } from "./connection-store";
+import { createTestAdvisoryLock } from "./test-advisory-lock";
 import { createIntegrationProviderRegistry } from "./provider-registry";
 import { eraseIntegrationProvider } from "./erase-provider";
 
@@ -80,6 +81,7 @@ function setup() {
   }));
   const store = createConnectionStore({
     configService: createMemoryConfigService(),
+    advisoryLock: createTestAdvisoryLock(),
     providerRegistry: registry,
     logger,
   });
