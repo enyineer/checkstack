@@ -20,6 +20,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
   egressErrorText,
+  extractErrorMessage,
   isSecretClearSentinel,
   resolveText,
   type ReadScope,
@@ -58,10 +59,13 @@ import { telemetrySourceReconcileHook } from "./events";
 import { telemetryHooks } from "@checkstack/telemetry-backend-api";
 import {
   listSecretFields,
+  readConfigWithReferences,
   stripSecretsForRead,
   partitionSecretsForWrite,
   type SourceSecretStore,
 } from "./secrets";
+import { assertSourceSecretUse, type StoredSourceConfig } from "./source-secret-access";
+import { runBounded } from "./run-bounded";
 import { createCountingSink } from "./bound-sink";
 import {
   createGuardedFetch,
@@ -161,6 +165,8 @@ export interface TelemetryService extends TelemetrySourceLifecycle {
     sourceTypeId: string;
     config: Record<string, unknown>;
     sourceId?: string;
+    /** The caller: decides which secrets the test may send where. */
+    user: AuthUser | undefined;
   }): Promise<TestSourceConfigResult>;
   /**
    * Enabled instances bound to a satellite, for the satellite pull-capability
@@ -229,6 +235,41 @@ export async function assertBindingsAuthorized({
   }
 }
 
+/**
+ * A derive source copies the records of its INPUT stream into the bound ones,
+ * so the caller must be able to manage that stream too. Asked of the stream's
+ * owner, like a binding.
+ */
+export async function assertInputStreamAuthorized({
+  type,
+  config,
+  storedConfig,
+  sinkRegistry,
+  user,
+}: {
+  type: RegisteredTelemetrySourceType;
+  /** The parsed config about to be saved. */
+  config: Record<string, unknown>;
+  /** The saved config: an unchanged input stream was authorized before. */
+  storedConfig?: Record<string, unknown>;
+  sinkRegistry: TelemetrySinkRegistry;
+  user: AuthUser | undefined;
+}): Promise<void> {
+  if (!type.derive) return;
+  const streamId = type.derive.getInputStreamId(config);
+  if (storedConfig) {
+    const before = type.config.safeValidate(storedConfig);
+    if (before.success && type.derive.getInputStreamId(before.data) === streamId) {
+      return;
+    }
+  }
+  await assertBindingsAuthorized({
+    bindings: [{ signal: type.derive.fromSignal, streamId }],
+    sinkRegistry,
+    user,
+  });
+}
+
 // =============================================================================
 // SERVICE
 // =============================================================================
@@ -249,6 +290,7 @@ export function createTelemetryService({
   logger,
   now = () => new Date(),
   lookupFn,
+  configTestTimeoutMs = CONFIG_TEST_TIMEOUT_MS,
 }: {
   db: Db;
   sourceRegistry: TelemetrySourceRegistry;
@@ -282,6 +324,8 @@ export function createTelemetryService({
   now?: () => Date;
   /** DNS resolver seam for guarded fetch in the config test (tests inject). */
   lookupFn?: GuardedLookupFn;
+  /** Longest run of a config test (tests shorten it). */
+  configTestTimeoutMs?: number;
 }): TelemetryService {
   const secretStore = internalSecretsStore;
   const toDto = (row: TelemetrySourceRow): TelemetrySource =>
@@ -331,6 +375,24 @@ export function createTelemetryService({
       });
     }
     return type;
+  }
+
+  /** A saved config as {@link assertSourceSecretUse} compares a write with it. */
+  async function storedForSecretCheck({
+    type,
+    config,
+    sourceId,
+  }: {
+    type: RegisteredTelemetrySourceType;
+    config: Record<string, unknown>;
+    sourceId: string;
+  }): Promise<StoredSourceConfig> {
+    return readConfigWithReferences({
+      storedConfig: config,
+      sourceId,
+      secretFields: listSecretFields(type.config.schema),
+      secretStore,
+    });
   }
 
   async function loadRowOrThrow(id: string): Promise<TelemetrySourceRow> {
@@ -564,6 +626,13 @@ export function createTelemetryService({
         user,
       });
 
+      assertSourceSecretUse({
+        user,
+        schema: type.config.schema,
+        stored: undefined,
+        incoming: input.config,
+      });
+
       const id = crypto.randomUUID();
       const secretFields = listSecretFields(type.config.schema);
       const { configToStore, toStore } = partitionSecretsForWrite({
@@ -572,6 +641,7 @@ export function createTelemetryService({
         sourceId: id,
       });
       const parsedConfig = parseConfig({ type, config: configToStore });
+      await assertInputStreamAuthorized({ type, config: parsedConfig, sinkRegistry, user });
 
       const intervalSeconds = resolveInterval({
         type,
@@ -594,10 +664,10 @@ export function createTelemetryService({
         webhookSecretHash = generated.tokenHash;
         webhookSecretPrefix = generated.tokenPrefix;
         webhook = { path: webhookPath(id), secret: generated.secret };
-        // A signature-verifying type needs the RAW secret as the HMAC key, so
-        // store it encrypted at rest (hash-only storage cannot key an HMAC).
+        // A type that verifies signatures needs the RAW secret as the key, so
+        // store it encrypted at rest (a hash cannot verify a signature).
         // Plain-secret types keep hash-only storage.
-        if (type.webhook.signature) {
+        if (needsRawWebhookSecret(type)) {
           await secretStore.setWebhookSecret({
             sourceId: id,
             secret: generated.secret,
@@ -694,8 +764,18 @@ export function createTelemetryService({
 
       // Config: replace, but keep omitted secrets and clear explicit-null ones.
       let nextConfig = existing.config;
+      let secretChanges: Pick<
+        ReturnType<typeof partitionSecretsForWrite>,
+        "toStore" | "toClear"
+      > = { toStore: [], toClear: [] };
       if (body.config) {
         const secretFields = listSecretFields(type.config.schema);
+        assertSourceSecretUse({
+          user,
+          schema: type.config.schema,
+          stored: await storedForSecretCheck({ type, config: existing.config, sourceId: id }),
+          incoming: body.config,
+        });
         const { configToStore, toStore, toClear } = partitionSecretsForWrite({
           incomingConfig: body.config,
           storedConfig: existing.config,
@@ -703,7 +783,14 @@ export function createTelemetryService({
           sourceId: id,
         });
         nextConfig = parseConfig({ type, config: configToStore, stored: existing.config });
-        await secretStore.apply({ sourceId: id, toStore, toClear });
+        await assertInputStreamAuthorized({
+          type,
+          config: nextConfig,
+          storedConfig: existing.config,
+          sinkRegistry,
+          user,
+        });
+        secretChanges = { toStore, toClear };
       }
 
       const intervalSeconds =
@@ -724,6 +811,13 @@ export function createTelemetryService({
           requestHeaders,
         });
       }
+
+      // Only once every check passed: a refused save must not change a secret.
+      await secretStore.apply({
+        sourceId: id,
+        toStore: secretChanges.toStore,
+        toClear: [],
+      });
 
       const changedFields = Object.entries(body)
         .filter(([, value]) => value !== undefined)
@@ -757,6 +851,18 @@ export function createTelemetryService({
         });
         return updated;
       });
+      // After the row stopped naming them, so a failed save keeps them.
+      try {
+        await secretStore.apply({
+          sourceId: id,
+          toStore: [],
+          toClear: secretChanges.toClear,
+        });
+      } catch (error) {
+        logger.warn(
+          `telemetry: failed to remove unused secrets of source ${id}: ${extractErrorMessage(error)}`,
+        );
+      }
 
       await reconcile.scheduleSource({ sourceId: id });
       await broadcastChanged({ sourceId: id, reason: "updated" });
@@ -915,9 +1021,9 @@ export function createTelemetryService({
           changedFields: ["webhookSecret"],
         });
       });
-      // Rotate the encrypted HMAC key too, so signatures minted from the old
-      // secret stop verifying (signature-verifying types only).
-      if (type.webhook.signature) {
+      // Rotate the encrypted key too, so signatures made with the old secret
+      // stop verifying (types that verify signatures only).
+      if (needsRawWebhookSecret(type)) {
         await secretStore.setWebhookSecret({ sourceId: id, secret: generated.secret });
       }
       await broadcastChanged({ sourceId: id, reason: "updated" });
@@ -981,7 +1087,7 @@ export function createTelemetryService({
       return resolveRunnableConfig({ type, config, sourceId, secretStore });
     },
 
-    async runConfigTest({ sourceTypeId, config, sourceId }) {
+    async runConfigTest({ sourceTypeId, config, sourceId, user }) {
       const type = sourceRegistry.get(sourceTypeId);
       if (!type) {
         return { supported: false, ok: false, message: "Unknown source type" };
@@ -993,6 +1099,21 @@ export function createTelemetryService({
           message: "This source type has no pull connection test",
         };
       }
+
+      const row = sourceId ? await loadRowOrThrow(sourceId) : undefined;
+      if (row && row.sourceTypeId !== sourceTypeId) {
+        throw new ORPCError("BAD_REQUEST", {
+          message: "This source is of another type. Test it with its own type.",
+        });
+      }
+      assertSourceSecretUse({
+        user,
+        schema: type.config.schema,
+        stored:
+          row &&
+          (await storedForSecretCheck({ type, config: row.config, sourceId: row.id })),
+        incoming: config,
+      });
 
       // A cleared secret arrives as the SECRET_CLEAR_SENTINEL (the frontend's
       // "clear this field" signal). Drop those entries and remember them so a
@@ -1009,29 +1130,22 @@ export function createTelemetryService({
         }
         effectiveConfig[key] = value;
       }
-      // Merge stored secrets ONLY for omitted keys when testing an existing
-      // source (the caller's manage grant on it is verified in the router).
-      // Fields the caller explicitly cleared are excluded from resolution, so
-      // their stored secret is neither pulled from the store nor merged back in.
-      if (sourceId) {
-        const [row] = await db
-          .select({ config: telemetrySources.config })
-          .from(telemetrySources)
-          .where(eq(telemetrySources.id, sourceId))
-          .limit(1);
-        if (row) {
-          const storedForMerge: Record<string, unknown> = {};
-          for (const [key, value] of Object.entries(row.config)) {
-            if (!clearedSecretFields.has(key)) storedForMerge[key] = value;
-          }
-          const resolvedStored = await secretStore.resolve({
-            config: storedForMerge,
-            sourceId,
-          });
-          for (const [key, value] of Object.entries(resolvedStored)) {
-            if (effectiveConfig[key] === undefined) {
-              effectiveConfig[key] = value;
-            }
+      // Fill what the caller left out from the stored source. A blank secret
+      // keeps the stored one, as in a save; a field the caller cleared is
+      // neither read from the store nor filled in again.
+      if (row) {
+        const storedForMerge = Object.fromEntries(
+          Object.entries(row.config).filter(([key]) => !clearedSecretFields.has(key)),
+        );
+        const resolvedStored = await secretStore.resolve({
+          config: storedForMerge,
+          sourceId: row.id,
+        });
+        const secretFields = new Set(listSecretFields(type.config.schema));
+        for (const [key, value] of Object.entries(resolvedStored)) {
+          const sent = effectiveConfig[key];
+          if (sent === undefined || (sent === "" && secretFields.has(key))) {
+            effectiveConfig[key] = value;
           }
         }
       }
@@ -1048,18 +1162,19 @@ export function createTelemetryService({
         logger,
         ...(lookupFn === undefined ? {} : { lookupFn }),
       });
-      const controller = new AbortController();
-      const timer = setTimeout(
-        () => controller.abort(),
-        CONFIG_TEST_TIMEOUT_MS,
-      );
+      const { pull } = type;
       try {
-        await type.pull.execute({
-          config: parsedConfig,
-          sink,
-          fetch: fetchImpl,
-          logger,
-          abortSignal: controller.signal,
+        await runBounded({
+          timeoutMs: configTestTimeoutMs,
+          timeoutMessage: `Connection test timed out after ${configTestTimeoutMs}ms`,
+          run: async (abortSignal) =>
+            pull.execute({
+              config: parsedConfig,
+              sink,
+              fetch: fetchImpl,
+              logger,
+              abortSignal,
+            }),
         });
         const counts = getCounts();
         // The contract's `recordCounts` is a full per-signal record; fill
@@ -1076,12 +1191,7 @@ export function createTelemetryService({
           recordCounts,
         };
       } catch (error) {
-        const message = controller.signal.aborted
-          ? `Connection test timed out after ${CONFIG_TEST_TIMEOUT_MS}ms`
-          : safeMessage(error);
-        return { supported: true, ok: false, message };
-      } finally {
-        clearTimeout(timer);
+        return { supported: true, ok: false, message: safeMessage(error) };
       }
     },
   };
@@ -1110,6 +1220,14 @@ function resolveInterval({
     defaultSeconds: type.pull.defaultIntervalSeconds,
     minSeconds: type.pull.minIntervalSeconds,
   });
+}
+
+/**
+ * A type that verifies signatures (`signature` or its own `verify`) needs the
+ * webhook secret itself. Every other type is checked against the stored hash.
+ */
+function needsRawWebhookSecret(type: RegisteredTelemetrySourceType): boolean {
+  return Boolean(type.webhook?.signature || type.webhook?.verify);
 }
 
 /** Reject a satellite binding on a type that does not support satellites. */

@@ -1,9 +1,10 @@
 import { extractErrorMessage, toConnectionTestResult } from "@checkstack/common";
+import { ORPCError } from "@orpc/server";
 import type { TestSourceConfigResult } from "@checkstack/telemetry-common";
 
 /**
  * Run a source dry run and ALWAYS answer with a result: a thrown error is a
- * failed (supported) result, and the elapsed time is measured here so every
+ * failed (supported) result (except a refusal, an `ORPCError`), and the elapsed time is measured here so every
  * source type reports `durationMs` like every other connection test.
  */
 export async function runSourceConfigTest({
@@ -19,6 +20,8 @@ export async function runSourceConfigTest({
     const result = await run();
     return { ...result, ...toConnectionTestResult({ outcome: result, durationMs: elapsed() }) };
   } catch (error) {
+    // A test the caller may not run is refused, not a source that failed.
+    if (error instanceof ORPCError) throw error;
     return {
       supported: true,
       ...toConnectionTestResult({
