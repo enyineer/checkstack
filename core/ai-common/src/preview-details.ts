@@ -38,6 +38,9 @@ export interface JsonSchemaNode {
 /** Keys that never help a reviewer (display-only copies of the payload). */
 const HIDDEN_KEYS = new Set(["yaml"]);
 
+/** What a card shows for a field the call sets to nothing (an empty role list). */
+const EMPTY_VALUE = "None";
+
 /** Longest single value shown inline before it is treated as a block. */
 const INLINE_MAX = 120;
 
@@ -193,7 +196,13 @@ function walk({
   rows: AiPreviewDetail[];
 }): void {
   const schema = unwrap(node);
-  if (isEmpty(value)) return;
+  if (value === undefined) return;
+  if (isEmpty(value)) {
+    // Sent on purpose: it clears the field, which a reviewer has to see. Only
+    // the payload itself (a call without arguments) has nothing to say.
+    if (label !== "") rows.push({ label, value: EMPTY_VALUE });
+    return;
+  }
   if (isScalar(value)) {
     const text = scalarText({
       value,

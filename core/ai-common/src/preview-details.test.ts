@@ -65,12 +65,33 @@ describe("buildPreviewDetails", () => {
       { label: "Tags", value: "prod, eu" },
       { label: "Notify", value: "Yes" },
       { label: "Config > URL", value: "https://checkout.example.test" },
+      { label: "Empty", value: "None" },
     ]);
   });
 
-  it("still reads without a schema (humanized keys, no yaml copy, no empties)", () => {
+  it("still reads without a schema (humanized keys, no yaml copy)", () => {
     const rows = buildPreviewDetails({ value: { strategyId: "x", config: {} } });
-    expect(rows).toEqual([{ label: "Strategy", value: "x" }]);
+    expect(rows).toEqual([
+      { label: "Strategy", value: "x" },
+      { label: "Config", value: "None" },
+    ]);
+  });
+
+  it("shows a field the call clears, and leaves out one it does not send", () => {
+    expect(
+      buildPreviewDetails({
+        value: { userId: "u1", roles: [], note: null, title: "", extra: undefined },
+      }),
+    ).toEqual([
+      { label: "User", value: "u1" },
+      { label: "Roles", value: "None" },
+      { label: "Note", value: "None" },
+      { label: "Title", value: "None" },
+    ]);
+  });
+
+  it("has nothing to say about a call without arguments", () => {
+    expect(buildPreviewDetails({ value: {} })).toEqual([]);
   });
 
   it("marks long or multi-line text as a block", () => {
