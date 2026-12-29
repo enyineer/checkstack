@@ -35,7 +35,7 @@ administrator installed. Such a plugin may call its tables `plugins` or
 
 ## Online index builds
 
-Drizzle runs a plugin's pending migrations in one transaction, so a plain `CREATE INDEX` on an existing table would block writes for the whole build. Write the migration as normal drizzle-generated SQL; the runner builds the index online for you. Before the migrator starts, `runPluginMigrations` (see `core/backend/src/utils/online-index-builds.ts`):
+Each migration runs in a transaction of its own, so a plain `CREATE INDEX` on an existing table would block writes for the whole build. Write the migration as normal drizzle-generated SQL; the runner builds the index online for you. Before the migrator starts, `runPluginMigrations` (see `core/backend/src/utils/online-index-builds.ts`):
 
 1. Reads the plugin's `__drizzle_migrations` table and lists the **pending** migrations with drizzle's own rule (journal `when` newer than the latest applied `created_at`).
 2. Selects each plain `CREATE [UNIQUE] INDEX` whose table already exists. An index on a table created in the same pending batch is skipped, because that table is new and empty.

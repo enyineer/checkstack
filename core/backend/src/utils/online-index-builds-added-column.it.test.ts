@@ -191,6 +191,62 @@ describe.skipIf(!isIntegrationEnabled())(
       return result.rows[0].n;
     }
 
+    it("keeps the table readable and writable while a later migration fills a new column", async () => {
+      const db = await existingInstall({ rows: 1000 });
+      const { run } = await migrate({
+        db,
+        migrations: [
+          CREATE_TABLE,
+          {
+            tag: "0001_subject",
+            when: 2000,
+            sql: `ALTER TABLE "notifications" ADD COLUMN "subject" text;`,
+          },
+          {
+            tag: "0002_backfill",
+            when: 3000,
+            sql: [
+              `ALTER TABLE "notifications" ADD COLUMN "system" text;`,
+              `UPDATE "notifications" SET "system" = "user_id" WHERE "id" = 1;`,
+              `SELECT pg_sleep(1.5);`,
+              `CREATE INDEX "notifications_system_idx" ON "notifications" ("system");`,
+            ].join(BREAK),
+          },
+        ],
+      });
+      let done = false;
+      void run.finally(() => (done = true)).catch(() => {});
+      let slowest = 0;
+      while (!done) {
+        const startedAt = Date.now();
+        await db.pool.query(`INSERT INTO "notifications" ("user_id") VALUES ('writer')`);
+        await db.pool.query(`SELECT count(*) FROM "notifications"`);
+        slowest = Math.max(slowest, Date.now() - startedAt);
+        await Bun.sleep(10);
+      }
+      await run;
+      expect(slowest).toBeLessThan(1000);
+      expect(await appliedCount({ db })).toBe(3);
+    });
+
+    it("continues after the migration that failed", async () => {
+      const db = await existingInstall({ rows: 1 });
+      const good = { tag: "0001_a", when: 2000, sql: `ALTER TABLE "notifications" ADD COLUMN "a" text;` };
+      const second = { tag: "0002_b", when: 3000 };
+      const failed = await migrate({
+        db,
+        migrations: [CREATE_TABLE, good, { ...second, sql: `SELECT missing_function();` }],
+      });
+      await expect(failed.run).rejects.toThrow();
+      expect(await appliedCount({ db })).toBe(2);
+      const fixed = await migrate({
+        db,
+        migrations: [CREATE_TABLE, good, { ...second, sql: `ALTER TABLE "notifications" ADD COLUMN "b" text;` }],
+      });
+      await fixed.run;
+      expect(await appliedCount({ db })).toBe(3);
+    });
+
     it("adds the column first and builds the UNIQUE index CONCURRENTLY, with no warning and writers never blocked", async () => {
       const db = await existingInstall({ rows: 400_000 });
 
