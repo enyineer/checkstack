@@ -42,7 +42,6 @@ export type {
 } from "./strategy";
 export {
   NotificationConfigInvalidError,
-  NOTIFICATION_SEND_TIMEOUT_MS,
   type NotificationConfigKind,
   defineNotificationStrategy,
 } from "./define-strategy";
