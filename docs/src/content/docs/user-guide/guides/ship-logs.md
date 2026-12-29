@@ -30,7 +30,7 @@ Checkstack accepts logs on three surfaces. All HTTP endpoints authenticate with 
 | Native | `/api/logstream/ingest` | `application/x-ndjson` and `application/json` |
 | Syslog | TCP (optionally TLS) | RFC 5424 |
 
-The native endpoint recognizes `ts` (ISO-8601 or epoch millis; defaults to now), `level` or `severity` (a level name or an OpenTelemetry severity number), and `message` or `body`. Any other fields become attributes; `traceId`, `spanId`, and `resource` are lifted out.
+The native endpoint recognizes `ts` (ISO-8601 or epoch millis; defaults to now), `level` or `severity` (a level name, an OpenTelemetry severity number from 1 to 24, or a pino/bunyan level such as `50` for error), and `message` or `body`. Any other fields become attributes; `traceId`, `spanId`, and `resource` are lifted out.
 
 ## 4. Configure a shipper
 
@@ -123,7 +123,7 @@ The endpoints protect the platform, so a well-behaved shipper should handle thes
 - **`401 Unauthorized`**: the token is missing, malformed, or revoked.
 - **`400 Bad Request`**: the body could not be parsed. The OTLP endpoint accepts partial batches and reports rejected records in its `partialSuccess` response rather than failing the whole request.
 
-Individual lines longer than the stream's max line size (32 KB by default) are truncated, and oversized attribute blobs are capped. Neither is an error; the line is still stored.
+Individual lines longer than the stream's max line size (32 KB by default) are truncated, and oversized attribute blobs are capped. Neither is an error; the line is still stored. Characters the database cannot store, such as NUL, are replaced.
 
 ## Add a syslog source
 

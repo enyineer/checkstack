@@ -290,27 +290,56 @@ function yieldToEventLoop(): Promise<void> {
 }
 
 /**
- * Persist a prepared flush in one transaction. Safe to retry: the whole write is
- * one transaction, so a failed attempt leaves no partial state. Spike detection
+ * What can be written apart from the rest when the database refuses a value.
+ * The counts are one part: they hold no text of a sender and feed the alerts,
+ * so they survive any refused pattern or line.
+ */
+export type FlushPart =
+  | { kind: "counts" }
+  | { kind: "pattern"; pattern: PatternUpsert }
+  | { kind: "event"; row: NewLogEvent };
+
+/** All parts of a plan; written together unless a value is refused. */
+export function flushParts(plan: FlushPlan): FlushPart[] {
+  return [
+    { kind: "counts" },
+    ...plan.patternUpserts.map(
+      (pattern): FlushPart => ({ kind: "pattern", pattern }),
+    ),
+    ...plan.eventRows.map((row): FlushPart => ({ kind: "event", row })),
+  ];
+}
+
+/**
+ * Persist parts of a prepared flush in one transaction. Safe to retry: the whole
+ * write is one transaction, so a failed attempt leaves no partial state. Spike detection
  * is NOT done here - it reads post-commit via {@link detectSpike} so its SELECTs
  * never lengthen the write's lock hold during an error burst.
  */
 export async function writeFlush({
   tx,
   plan,
+  parts = flushParts(plan),
   storage,
   now,
 }: {
   tx: Tx;
   plan: FlushPlan;
+  /** The parts to write; all of them by default. */
+  parts?: FlushPart[];
   storage: Storage;
   now: Date;
 }): Promise<void> {
-  await storage.upsertPatterns({ runner: tx, patterns: plan.patternUpserts });
+  const patterns = parts.flatMap((part) =>
+    part.kind === "pattern" ? [part.pattern] : [],
+  );
+  const rows = parts.flatMap((part) => (part.kind === "event" ? [part.row] : []));
+  await storage.upsertPatterns({ runner: tx, patterns });
+  await storage.insertLogEventsBatch({ runner: tx, rows });
+  if (!parts.some((part) => part.kind === "counts")) return;
   await storage.upsertSeverityBuckets({ runner: tx, deltas: plan.severityDeltas });
   await storage.upsertPatternBuckets({ runner: tx, deltas: plan.patternDeltas });
   await storage.upsertVariableBuckets({ runner: tx, deltas: plan.variableDeltas });
-  await storage.insertLogEventsBatch({ runner: tx, rows: plan.eventRows });
   await storage.touchStreamActivity({
     runner: tx,
     streamId: plan.streamId,

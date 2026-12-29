@@ -77,6 +77,31 @@ export function bandFromSeverityNumber(severityNumber: number): SeverityBand {
 }
 
 /**
+ * Map the numeric level of the pino / bunyan loggers to a band: 30 info,
+ * 40 warn, 50 error, 60 fatal. Their 10 (trace) and 20 (debug) are valid OTel
+ * severity numbers and are read as such, so only 30-69 maps; `null` otherwise.
+ */
+export function bandFromLoggerLevel(level: number): SeverityBand | null {
+  switch (Math.floor(level / 10)) {
+    case 3: {
+      return "info";
+    }
+    case 4: {
+      return "warn";
+    }
+    case 5: {
+      return "error";
+    }
+    case 6: {
+      return "fatal";
+    }
+    default: {
+      return null;
+    }
+  }
+}
+
+/**
  * Map a free-text level name (`"ERROR"`, `"warning"`, `"trace"`, syslog words
  * like `"emerg"`/`"notice"`, common aliases like `"err"`/`"crit"`/`"panic"`)
  * to a band. Case-insensitive and whitespace-trimmed. An unrecognized or empty
@@ -85,7 +110,11 @@ export function bandFromSeverityNumber(severityNumber: number): SeverityBand {
 export function bandFromLevelName(level: string): SeverityBand | null {
   const key = level.trim().toLowerCase();
   if (key.length === 0) return null;
-  return LEVEL_NAME_BANDS[key] ?? null;
+  // The name is the sender's text; `constructor` must not find a member of
+  // `Object.prototype`.
+  return Object.hasOwn(LEVEL_NAME_BANDS, key)
+    ? (LEVEL_NAME_BANDS[key] ?? null)
+    : null;
 }
 
 const LEVEL_NAME_BANDS: Record<string, SeverityBand> = {

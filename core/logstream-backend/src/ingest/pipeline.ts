@@ -17,6 +17,7 @@ import {
   DEFAULT_LOG_STREAM_CONFIG,
   LOGSTREAM_ACTIVITY,
   worstBand as worseOf,
+  type IngestedLine,
   type LogStreamConfig,
   type RecordImportantEventInput,
   type SeverityBand,
@@ -33,11 +34,16 @@ import type { DrainEngine } from "../drain/engine";
 import type { ImportantEventRecorder } from "../events/recorder";
 import type { OnIngestFlush } from "../health/setup";
 import type { LogDeriveTap } from "./derive-tap";
-import { createFlushLoop } from "@checkstack/ingest-utils";
+import {
+  createFlushLoop,
+  storableRecord,
+  storableText,
+  writeBatch,
+} from "@checkstack/ingest-utils";
 import { IngestBuffer } from "./buffer";
 import { RateLimiter } from "./rate-limit";
 import { IngestCountersRegistry, ingestCounters } from "./counters";
-import { writeFlush, detectSpike, type FlushPlan } from "./flush";
+import { writeFlush, detectSpike, flushParts, type FlushPlan } from "./flush";
 import {
   createInProcessFlushExecutor,
   type FlushExecutor,
@@ -72,7 +78,7 @@ export interface IngestPipeline {
   /** Admit normalized lines for a stream (rate-limit + buffer). */
   ingest(input: {
     streamId: string;
-    lines: import("@checkstack/logstream-common").IngestedLine[];
+    lines: IngestedLine[];
     config: LogStreamConfig;
     /**
      * The push SOURCE id the request authenticated as, when it came through a
@@ -96,6 +102,20 @@ interface ActivityState {
   lastBroadcast: number;
   linesDelta: number;
   worst: SeverityBand;
+}
+
+/** A line the database can store, whatever its sender put into the texts. */
+function storableLine(line: IngestedLine): IngestedLine {
+  return {
+    ...line,
+    body: storableText(line.body),
+    severityText:
+      line.severityText === undefined ? undefined : storableText(line.severityText),
+    attributes: line.attributes ? storableRecord(line.attributes) : undefined,
+    resource: line.resource ? storableRecord(line.resource) : undefined,
+    traceId: line.traceId === undefined ? undefined : storableText(line.traceId),
+    spanId: line.spanId === undefined ? undefined : storableText(line.spanId),
+  };
 }
 
 export function createIngestPipeline({
@@ -206,7 +226,11 @@ export function createIngestPipeline({
       now: at,
     });
     const admitted = limit.allowed === lines.length ? lines : lines.slice(0, limit.allowed);
-    const push = buffer.push({ streamId, lines: admitted });
+    // Every source ends up here, so this is where texts become storable.
+    const push = buffer.push({
+      streamId,
+      lines: admitted.map((line) => storableLine(line)),
+    });
 
     counters.addReceived(streamId, push.accepted);
     const dropped = limit.rejected + push.rejected;
@@ -253,7 +277,7 @@ export function createIngestPipeline({
 
   async function flushStream(
     streamId: string,
-    lines: import("@checkstack/logstream-common").IngestedLine[],
+    lines: IngestedLine[],
   ): Promise<void> {
     const startMs = performance.now();
     const flushAt = now();
@@ -283,19 +307,27 @@ export function createIngestPipeline({
       return;
     }
 
-    try {
-      await runWrite(plan, flushAt);
-    } catch {
-      await sleep(retryBackoffMs);
-      try {
-        await runWrite(plan, flushAt);
-      } catch (error) {
-        logger.error(
-          `logstream: flush write failed twice for ${streamId}, dropping ${plan.linesClassified} lines: ${String(error)}`,
-        );
-        counters.addDropped(streamId, plan.linesClassified);
-        return;
-      }
+    const parts = flushParts(plan);
+    const { dropped, error } = await writeBatch({
+      items: parts,
+      retryDelaysMs: [retryBackoffMs],
+      write: (some) =>
+        withScopedTransaction({
+          db,
+          run: (tx) =>
+            writeFlush({ tx, plan, parts: some, storage, now: flushAt }),
+        }),
+    });
+    if (dropped.length > 0) {
+      const countsLost = dropped.some((part) => part.kind === "counts");
+      const lost = countsLost
+        ? plan.linesClassified
+        : dropped.filter((part) => part.kind === "event").length;
+      logger.error(
+        `logstream: flush write failed for ${streamId}, dropping ${countLabel({ count: lost, singular: "line" })}: ${String(error)}`,
+      );
+      counters.addDropped(streamId, lost);
+      if (countsLost) return;
     }
 
     counters.recordFlush(streamId, performance.now() - startMs);
@@ -395,13 +427,6 @@ export function createIngestPipeline({
     state.appliedKey = key;
   }
 
-  function runWrite(plan: FlushPlan, flushAt: Date): Promise<void> {
-    return withScopedTransaction({
-      db,
-      run: (tx) => writeFlush({ tx, plan, storage, now: flushAt }),
-    });
-  }
-
   async function detectSpikePostCommit(
     plan: FlushPlan,
     flushAt: Date,
@@ -460,9 +485,4 @@ export function createIngestPipeline({
     start: loop.start,
     stop: loop.stop,
   };
-}
-
-function sleep(ms: number): Promise<void> {
-  if (ms <= 0) return Promise.resolve();
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }

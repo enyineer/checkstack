@@ -16,3 +16,5 @@ export * from "./http/respond";
 export * from "./rate-limit/rate-limit";
 export * from "./buffer/ingest-buffer";
 export * from "./flush/flush-loop";
+export * from "./flush/write-batch";
+export * from "./text/storable";

@@ -59,6 +59,27 @@ describe("resolveSeverity", () => {
   });
 });
 
+describe("resolveSeverity with numbers outside the OTel range", () => {
+  it.each([
+    [{ level: 30 }, "info", 9],
+    [{ level: 40 }, "warn", 14],
+    [{ level: 50 }, "error", 18],
+    [{ level: "60" }, "fatal", 22],
+    [{ severityNumber: 50 }, "error", 18],
+    [{ level: 17.9 }, "error", 17],
+    [{ severityNumber: 3.5 }, "trace", 3],
+    [{ level: 0.5 }, "info", 0],
+    [{ level: -4 }, "info", 0],
+    [{ level: 99_999_999_999 }, "info", 0],
+    [{ level: "9".repeat(400) }, "info", 0],
+    [{ level: Number.NaN }, "info", 0],
+    [{ level: "constructor" }, "info", 0],
+    [{ level: "error", severityNumber: 99_999_999_999 }, "error", 18],
+  ] as const)("%j is %s (%d)", (input, band, severityNumber) => {
+    expect(resolveSeverity(input)).toMatchObject({ band, severityNumber });
+  });
+});
+
 describe("truncateBody", () => {
   it("returns short bodies unchanged", () => {
     expect(truncateBody({ body: "hello", maxBytes: 100 })).toBe("hello");
@@ -91,6 +112,38 @@ describe("capAttributes", () => {
     expect(new TextEncoder().encode(JSON.stringify(out)).length).toBeLessThanOrEqual(
       250,
     );
+  });
+});
+
+describe("capAttributes with many keys", () => {
+  it("stays below the cap and keeps small keys after a large one", () => {
+    const capped = capAttributes({
+      attributes: { a: 1, big: "x".repeat(300), ünï: "ö", list: [1, 2] },
+      maxBytes: 80,
+    });
+    expect(capped).toEqual({ a: 1, ünï: "ö", list: [1, 2], _truncated: true });
+    expect(
+      new TextEncoder().encode(JSON.stringify(capped)).length,
+    ).toBeLessThanOrEqual(80);
+  });
+
+  it("looks at a bounded number of the keys it drops", () => {
+    let read = 0;
+    const attributes = Object.fromEntries(
+      Array.from({ length: 50_000 }, (_, i) => [
+        `key_${i}`,
+        {
+          toJSON: () => {
+            read += 1;
+            return "value";
+          },
+        },
+      ]),
+    );
+    expect(capAttributes({ attributes })?._truncated).toBe(true);
+    // Every value once for the size of the whole object, then only the kept
+    // ones and a few more.
+    expect(read).toBeLessThan(51_000);
   });
 });
 
