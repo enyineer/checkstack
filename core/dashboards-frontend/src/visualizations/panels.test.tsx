@@ -161,3 +161,21 @@ describe("BarGaugeViz rows", () => {
     expect(fits.querySelector(".overflow-auto")?.hasAttribute("tabindex")).toBe(false);
   });
 });
+
+describe("StatusViz with problems only", () => {
+  const options = { problemsOnly: true };
+
+  it('says "No status data", not "All clear", when nothing was checked', () => {
+    const container = show(StatusViz, { series: [], options });
+    expect(container.textContent).toContain("No status data");
+    expect(container.textContent).not.toContain("All clear");
+  });
+
+  it('says "All clear" when every checked item is healthy', () => {
+    const container = show(StatusViz, {
+      series: [{ id: "a", name: "errors", points: [{ t: NOW, v: 0 }] }],
+      options,
+    });
+    expect(container.textContent).toContain("All clear");
+  });
+});

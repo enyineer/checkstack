@@ -8,6 +8,7 @@ import {
 import {
   DASHBOARD_WALL_VIEW,
   DashboardWallScopeSchema,
+  applyLegend,
   DASHBOARD_WIDGET_PANEL_TYPE,
   WALL_MAX_SNAPSHOT_BYTES,
   WALL_READER_TIMEOUT_MS,
@@ -398,9 +399,8 @@ export function createDashboardWallView(
             };
           }
           const queries = await Promise.all(
-            visibleQueries(panel).map(async (query) => ({
-              refId: query.refId,
-              state: await resolveQuery({
+            visibleQueries(panel).map(async (query) => {
+              const state = await resolveQuery({
                 query,
                 dashboard,
                 creator,
@@ -409,8 +409,23 @@ export function createDashboardWallView(
                 readableSystems,
                 window,
                 readIssues,
-              }),
-            })),
+              });
+              return {
+                refId: query.refId,
+                // The panel's series names, as the dashboard page shows them.
+                // Applied here: the cache is shared by panels that differ in them.
+                state:
+                  state.status === "ok"
+                    ? {
+                        ...state,
+                        frames: applyLegend({
+                          frames: state.frames,
+                          legend: query.legend,
+                        }),
+                      }
+                    : state,
+              };
+            }),
           );
           return { panelId: panel.id, queries };
         },
