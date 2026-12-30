@@ -166,7 +166,7 @@ function useSystemAboutEditor({ system }: { system: System }) {
       // Ownership is create-only: an edit never carries teamId.
       await updateSystem.mutateAsync({
         id: system.id,
-        data: catalogUpdatePayload({ draft }),
+        data: catalogUpdatePayload({ draft, source: system }),
       });
       // What was typed while the save ran was not sent: it stays an open edit.
       setEdits((current) => (current === edits ? null : current));

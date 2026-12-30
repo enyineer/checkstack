@@ -129,8 +129,11 @@ describe("catalogDraftPayload", () => {
 describe("catalogUpdatePayload", () => {
   test("clears an emptied description instead of leaving the stored one", () => {
     const draft = { name: "Payments", description: "  ", fields: [] };
-    expect(catalogUpdatePayload({ draft })).toEqual({ name: "Payments", description: null, metadata: {} });
-    expect(catalogUpdatePayload({ draft: { ...draft, description: " Cards " } }).description).toBe("Cards");
+    const source = { name: "Payments", metadata: null };
+    expect(catalogUpdatePayload({ draft, source })).toEqual({ name: "Payments", description: null });
+    expect(
+      catalogUpdatePayload({ draft: { ...draft, description: " Cards " }, source }).description,
+    ).toBe("Cards");
   });
 });
 
@@ -200,5 +203,27 @@ describe("saveSummaryLine", () => {
     expect(
       saveSummaryLine({ mode: "update", noun: "environment", name: "", fields: [] }),
     ).toBe("Updates this environment.");
+  });
+});
+
+describe("custom field types", () => {
+  const source = {
+    name: "Payments",
+    metadata: { port: 8080, critical: true, owner: { team: "a" }, region: "eu" },
+  };
+  const draft = draftFromSource({ source, mode: "edit" });
+
+  test("leaves untouched fields out of the update", () => {
+    expect(catalogUpdatePayload({ draft, source })).not.toHaveProperty("metadata");
+  });
+
+  test("keeps the type of every field that was not edited", () => {
+    const fields = draft.fields.map((row) =>
+      row.key === "region" ? { ...row, value: "us" } : row,
+    );
+    expect(
+      catalogUpdatePayload({ draft: { ...draft, fields }, source }).metadata,
+    ).toEqual({ ...source.metadata, region: "us" });
+    expect(catalogDraftPayload({ draft, source }).metadata).toEqual(source.metadata);
   });
 });

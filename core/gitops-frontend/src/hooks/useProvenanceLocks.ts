@@ -27,7 +27,6 @@ export const useProvenanceLocks = () => {
   const lockMap = useMemo(() => {
     const map = new Map<string, Provenance>();
     for (const p of provenances ?? []) {
-      if (p.status !== "synced") continue;
       map.set(lockKey({ kind: p.kind, entityId: p.entityId }), p);
     }
     return map;

@@ -973,10 +973,10 @@ export function createIncidentActions(
       // re-reads the post-write state inside the mutate window. `opts.runId`
       // masks any run-resolved secret that lands in the reactive state.
       const captured: {
-        incident: NonNullable<
+        outcome: NonNullable<
           Awaited<ReturnType<typeof service.resolveIncident>>
         > | null;
-      } = { incident: null };
+      } = { outcome: null };
       await writeIncidentEntity({
         handle: getIncidentEntity?.(),
         incidentId,
@@ -994,17 +994,19 @@ export function createIncidentActions(
           if (!resolved) {
             throw new Error(`Incident ${incidentId} not found`);
           }
-          captured.incident = resolved;
-          return toIncidentEntityState(resolved);
+          captured.outcome = resolved;
+          return toIncidentEntityState(resolved.incident);
         },
       });
-      const incident = captured.incident;
-      if (!incident) {
+      if (!captured.outcome) {
         return {
           ok: false,
           error: `Incident ${incidentId} not found`,
         };
       }
+      const { incident, resolved } = captured.outcome;
+      // Already resolved: nothing was written, so nobody is told again.
+      if (!resolved) return { ok: true, externalId: incident.id };
       logger.info(`Automation resolved incident ${incident.id}`);
       await follow({
         logger,

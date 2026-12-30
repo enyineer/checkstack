@@ -37,6 +37,7 @@ import {
   resolveRoute,
   countLabel,
   doneText,
+  runBulkAction,
 } from "@checkstack/common";
 import {
   Button,
@@ -52,6 +53,7 @@ import {
   systemsColumn,
   timeColumn,
   useConfirm,
+  useToast,
   PageLayout,
   StatusGlyph,
   resolveSystemLabel,
@@ -202,6 +204,7 @@ const IncidentsPageContent: React.FC = () => {
     setSearchParams(withoutSystemFilter({ searchParams }), { replace: true });
 
   const confirm = useConfirm();
+  const toast = useToast();
 
   // Multi-select for the mass actions. Only ids the user can MANAGE ever
   // enter this set (see selectableIds + toggle handlers below).
@@ -304,26 +307,16 @@ const IncidentsPageContent: React.FC = () => {
   });
 
   const bulkDeleteMutation = incidentClient.bulkDeleteIncidents.useMutation({
-    toast: { ok: (data) => summarizeBulkOutcome({
-          results: data.results,
-          successStatus: "deleted",
-          successLabel: "deleted",
-        }), fail: "Could not delete the incidents" },
+    toast: { fail: "Could not delete the incidents" },
     onSuccess: () => {
       invalidateSystemHealth();
-      setSelectedIds(new Set());
     },
   });
 
   const bulkResolveMutation = incidentClient.bulkResolveIncidents.useMutation({
-    toast: { ok: (data) => summarizeBulkOutcome({
-          results: data.results,
-          successStatus: "resolved",
-          successLabel: "resolved",
-        }), fail: "Could not resolve the incidents" },
+    toast: { fail: "Could not resolve the incidents" },
     onSuccess: () => {
       invalidateSystemHealth();
-      setSelectedIds(new Set());
     },
   });
 
@@ -358,7 +351,22 @@ const IncidentsPageContent: React.FC = () => {
     if (!confirmed) return;
     const ids = deletableSelected.filter((id) => selectableIds.includes(id));
     if (ids.length === 0) return;
-    bulkDeleteMutation.mutate({ ids });
+    void runBulkAction({
+      ids: ids,
+      run: (batch) => bulkDeleteMutation.mutateAsync({ ids: batch }),
+    })
+      .then(({ results }) => {
+        toast.success(
+          summarizeBulkOutcome({
+            results,
+            successStatus: "deleted",
+            successLabel: "deleted",
+          }),
+        );
+        setSelectedIds(new Set());
+      })
+      // The mutation reports the failure.
+      .catch(() => {});
   };
 
   const handleBulkResolve = async () => {
@@ -371,7 +379,22 @@ const IncidentsPageContent: React.FC = () => {
     });
     if (!confirmed) return;
     if (resolvableSelected.length === 0) return;
-    bulkResolveMutation.mutate({ ids: resolvableSelected });
+    void runBulkAction({
+      ids: resolvableSelected,
+      run: (batch) => bulkResolveMutation.mutateAsync({ ids: batch }),
+    })
+      .then(({ results }) => {
+        toast.success(
+          summarizeBulkOutcome({
+            results,
+            successStatus: "resolved",
+            successLabel: "resolved",
+          }),
+        );
+        setSelectedIds(new Set());
+      })
+      // The mutation reports the failure.
+      .catch(() => {});
   };
 
   // A list narrowed to one system reports an incident for that system.

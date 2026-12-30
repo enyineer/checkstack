@@ -204,6 +204,7 @@ const IncidentDetailPageContent: React.FC = () => {
   // keeps growing from "now".
   const resolvedAt = incidentResolvedAt({
     status: incident.status,
+    resolvedAt: incident.resolvedAt ? new Date(incident.resolvedAt) : undefined,
     updatedAt: new Date(incident.updatedAt),
     updates: incident.updates.map((update) => ({
       statusChange: update.statusChange,

@@ -473,6 +473,8 @@ argument, because a caller holding a single update cannot derive it:
 
 A page can opt in to anonymous EMAIL subscriptions (off by default). A visitor enters an address on the public page; the flow is double opt-in (a verification link), rate-limited per page, and every email carries a one-click unsubscribe token. `subscribeToStatusPage` resolves to the same `{ ok: true }` whether or not the page or the address exists, so it can never enumerate pages or subscribers. Its only other answer, `{ ok: false, reason: "tryLater" }`, means the page reached its hourly limit, and it is given before the address is looked up.
 
+While the anonymous role does not hold `statuspage.published.read`, nothing is mailed to subscribers. Unsubscribing needs no rule, only the token of the link, so leaving stays possible.
+
 The links in the mails open the status page with `?verify=<token>` or `?unsubscribe=<token>`. The page sends the token once, says at its top what came of it, and takes the token out of the address. Both procedures answer:
 
 ```ts

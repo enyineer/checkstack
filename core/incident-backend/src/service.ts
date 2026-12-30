@@ -86,6 +86,74 @@ async function deriveStatusFromTimeline(
   return latest?.statusChange ?? undefined;
 }
 
+/**
+ * When a resolved incident was resolved, from its status-bearing updates: the
+ * first "resolved" entry of the newest unbroken run of them. Undefined when the
+ * newest status-bearing entry is not "resolved".
+ */
+export function resolvedAtOfTimeline(
+  entries: ReadonlyArray<{ statusChange: IncidentStatus; createdAt: Date }>,
+): Date | undefined {
+  let resolvedAt: Date | undefined;
+  for (const entry of entries.toSorted(
+    (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
+  )) {
+    if (entry.statusChange !== "resolved") break;
+    resolvedAt = entry.createdAt;
+  }
+  return resolvedAt;
+}
+
+/**
+ * Lock the incident row for the rest of `tx` and return its status as it is
+ * now. Every write that decides from the status or the timeline takes this
+ * lock first, so two writers cannot act on the same earlier state.
+ */
+async function lockIncident(tx: IncidentTx, incidentId: string) {
+  const [row] = await tx
+    .select({ status: incidents.status, resolvedAt: incidents.resolvedAt })
+    .from(incidents)
+    .where(eq(incidents.id, incidentId))
+    .for("update");
+  return row;
+}
+
+/**
+ * Keep `resolvedAt` in step with the status and timeline `tx` sees. Later edits
+ * of the incident never move it.
+ */
+async function syncResolvedAt(tx: IncidentTx, incidentId: string): Promise<void> {
+  const incident = await lockIncident(tx, incidentId);
+  if (!incident) return;
+  let resolvedAt: Date | null = null;
+  if (incident.status === "resolved") {
+    const rows = await tx
+      .select({
+        statusChange: incidentUpdates.statusChange,
+        createdAt: incidentUpdates.createdAt,
+      })
+      .from(incidentUpdates)
+      .where(
+        and(
+          eq(incidentUpdates.incidentId, incidentId),
+          isNotNull(incidentUpdates.statusChange),
+        ),
+      );
+    resolvedAt =
+      resolvedAtOfTimeline(
+        rows.flatMap(({ statusChange, createdAt }) =>
+          statusChange ? [{ statusChange, createdAt }] : [],
+        ),
+      ) ??
+      incident.resolvedAt ??
+      new Date();
+  }
+  await tx
+    .update(incidents)
+    .set({ resolvedAt })
+    .where(eq(incidents.id, incidentId));
+}
+
 /** Filters of the incident list. */
 export interface IncidentListFilters {
   /** Only these ids. */
@@ -461,7 +529,7 @@ export class IncidentService {
             ),
           )
           .orderBy(
-            desc(resolvedOnly ? incidents.updatedAt : incidents.createdAt),
+            desc(resolvedOnly ? incidents.resolvedAt : incidents.createdAt),
           )
           .limit(1),
     });
@@ -922,6 +990,7 @@ export class IncidentService {
     // The inserted row is returned via `.returning()`, removing the former
     // post-commit re-select.
     const update = await this.db.transaction(async (tx) => {
+      await lockIncident(tx, input.incidentId);
       // If status change is provided, update the incident status
       if (input.statusChange) {
         await tx
@@ -941,6 +1010,7 @@ export class IncidentService {
           createdBy: userId,
         })
         .returning();
+      if (input.statusChange) await syncResolvedAt(tx, input.incidentId);
       await this.runInTransaction({ tx, incidentId: input.incidentId, options });
       return inserted;
     });
@@ -963,8 +1033,8 @@ export class IncidentService {
    * GitHub-style history of edits. A no-op edit (nothing changed) neither
    * archives a snapshot nor marks the update "edited".
    *
-   * When the edit touches `statusChange` OR re-times the update (`createdAt`),
-   * the incident's own `status` is re-derived from the most recent
+   * When the edit changes or removes (`null`) `statusChange` OR re-times the
+   * update (`createdAt`), the incident's own `status` is re-derived from the most recent
    * status-bearing update (see {@link deriveStatusFromTimeline}) so the header
    * and timeline never diverge - including the edge case where the latest row is
    * message-only and the header must follow an earlier status-bearing update,
@@ -974,7 +1044,11 @@ export class IncidentService {
     input: EditIncidentUpdateInput,
     options?: IncidentWriteOptions,
   ): Promise<IncidentUpdate | undefined> {
-    const [existing] = await this.db
+    const update = await this.db.transaction(async (tx) => {
+      // Read under the incident's lock: a concurrent edit is then either fully
+      // before this one (and part of the history archived here) or after it.
+      await lockIncident(tx, input.incidentId);
+      const [existing] = await tx
       .select()
       .from(incidentUpdates)
       .where(
@@ -983,7 +1057,7 @@ export class IncidentService {
           eq(incidentUpdates.incidentId, input.incidentId),
         ),
       );
-    if (!existing) return undefined;
+    if (!existing) return;
 
     // Only fields that actually differ count as a change; the edit form always
     // re-sends message/status/visibility, so a bare save must not manufacture a
@@ -1026,17 +1100,8 @@ export class IncidentService {
 
     // Nothing provided to change: return the current row untouched (a bare
     // `.set({})` would throw), leaving `editedAt`/`editHistory` as they were.
-    if (Object.keys(updateData).length === 0) {
-      return {
-        ...existing,
-        statusChange: existing.statusChange ?? undefined,
-        editedAt: existing.editedAt ?? undefined,
-        editHistory: existing.editHistory ?? [],
-        createdBy: existing.createdBy ?? undefined,
-      };
-    }
+    if (Object.keys(updateData).length === 0) return existing;
 
-    const update = await this.db.transaction(async (tx) => {
       const [updated] = await tx
         .update(incidentUpdates)
         .set(updateData)
@@ -1049,22 +1114,29 @@ export class IncidentService {
         .returning();
 
       // Re-derive the header from the most recent status-bearing update
-      // whenever the edit touched a status OR re-timed the update. This handles
+      // whenever the edit changed a status OR re-timed the update. This handles
       // editing a non-latest update (header keeps the newest status), the
       // message-only latest edge case (header follows the prior status-bearing
       // update), AND a re-time that changes which update is latest.
-      if (input.statusChange !== undefined || createdAtChanged) {
-        const derived = await deriveStatusFromTimeline(tx, input.incidentId);
+      if (statusChanged || createdAtChanged) {
+        // Removing the only status change leaves the status a new incident has.
+        const derived =
+          (await deriveStatusFromTimeline(tx, input.incidentId)) ??
+          (statusChanged && input.statusChange === null
+            ? "investigating"
+            : undefined);
         if (derived) {
           await tx
             .update(incidents)
             .set({ status: derived, updatedAt: new Date() })
             .where(eq(incidents.id, input.incidentId));
+          await syncResolvedAt(tx, input.incidentId);
         }
       }
       await this.runInTransaction({ tx, incidentId: input.incidentId, options });
       return updated;
     });
+    if (!update) return undefined;
 
     return {
       ...update,
@@ -1094,6 +1166,7 @@ export class IncidentService {
     options?: IncidentWriteOptions,
   ): Promise<string | undefined> {
     return this.db.transaction(async (tx) => {
+      await lockIncident(tx, incidentId);
       const [existing] = await tx
         .select()
         .from(incidentUpdates)
@@ -1121,6 +1194,7 @@ export class IncidentService {
             .update(incidents)
             .set({ status: derived, updatedAt: new Date() })
             .where(eq(incidents.id, incidentId));
+          await syncResolvedAt(tx, incidentId);
         }
       }
 
@@ -1130,23 +1204,23 @@ export class IncidentService {
   }
 
   /**
-   * Resolve an incident
+   * Resolve an incident. `resolved` is false when it already was: nothing is
+   * written then, so a repeated or concurrent resolve adds no second entry.
    */
   async resolveIncident(
     id: string,
     message?: string,
     userId?: string,
     options?: IncidentWriteOptions,
-  ): Promise<IncidentWithSystems | undefined> {
-    const [existing] = await this.db
-      .select()
-      .from(incidents)
-      .where(eq(incidents.id, id));
-
-    if (!existing) return undefined;
-
+  ): Promise<
+    { incident: IncidentWithSystems; resolved: boolean } | undefined
+  > {
     // Atomic: mark resolved + write the resolution timeline entry together.
-    await this.db.transaction(async (tx) => {
+    const outcome = await this.db.transaction(async (tx) => {
+      const current = await lockIncident(tx, id);
+      if (!current) return;
+      if (current.status === "resolved") return { resolved: false };
+
       await tx
         .update(incidents)
         .set({ status: "resolved", updatedAt: new Date() })
@@ -1160,11 +1234,15 @@ export class IncidentService {
         statusChange: "resolved",
         createdBy: userId,
       });
+      await syncResolvedAt(tx, id);
 
       await this.runInTransaction({ tx, incidentId: id, options });
+      return { resolved: true };
     });
+    if (!outcome) return undefined;
 
-    return (await this.getIncident(id))!;
+    const incident = await this.getIncident(id);
+    return incident ? { incident, resolved: outcome.resolved } : undefined;
   }
 
   /**

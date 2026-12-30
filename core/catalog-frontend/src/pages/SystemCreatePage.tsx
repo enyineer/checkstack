@@ -164,7 +164,7 @@ const SystemCreateForm: React.FC<{
     setOwnerTeamError(null);
     try {
       const created = await createSystem.mutateAsync({
-        ...catalogDraftPayload({ draft }),
+        ...catalogDraftPayload({ draft, source }),
         ...(ownerTeamId ? { teamId: ownerTeamId } : {}),
       });
       guard.markSaved();

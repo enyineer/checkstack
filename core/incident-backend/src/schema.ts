@@ -77,6 +77,8 @@ export const incidents = pgTable(
     healthOverride: incidentHealthOverrideEnum("health_override"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
+    /** When the incident was resolved; null while it is open. */
+    resolvedAt: timestamp("resolved_at"),
   },
   (t) => ({
     numberUnique: uniqueIndex("incidents_number_unique").on(t.number),

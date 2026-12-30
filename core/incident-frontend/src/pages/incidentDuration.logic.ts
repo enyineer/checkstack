@@ -1,19 +1,23 @@
 import { formatDuration } from "@checkstack/common";
 
 /**
- * The incident's end: the time of the update that resolved it (newest one
- * wins), else its last change. `undefined` while it is still active.
+ * The incident's end: its stored resolve time, else the time of the update that
+ * resolved it (newest one wins), else its last change. `undefined` while it is
+ * still active.
  */
 export function incidentResolvedAt({
   status,
+  resolvedAt,
   updatedAt,
   updates,
 }: {
   status: string;
+  resolvedAt?: Date | undefined;
   updatedAt: Date;
   updates: ReadonlyArray<{ statusChange?: string | undefined; createdAt: Date }>;
 }): Date | undefined {
   if (status !== "resolved") return undefined;
+  if (resolvedAt) return resolvedAt;
   const resolving = updates
     .filter((update) => update.statusChange === "resolved")
     .map((update) => update.createdAt.getTime())

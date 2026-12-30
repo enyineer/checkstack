@@ -96,6 +96,7 @@ export type CatalogWriteStore = Pick<
   | "updateEnvironment"
   | "deleteEnvironment"
   | "setSystemEnvironments"
+  | "changeSystemEnvironments"
   | "reorderGroups"
   | "setDefaultEnvironment"
 >;
@@ -945,32 +946,34 @@ export function createCatalogWriteService({
     return result;
   };
 
-  const setSystemEnvironments = async (props: {
+  /** What follows a change of a system's environments, however it was asked for. */
+  const writeEnvironments = async ({
+    systemId,
+    leaving,
+    write,
+    emitHook,
+  }: {
     systemId: string;
-    environmentIds: ReadonlyArray<string>;
+    leaving: readonly string[];
+    write: (store: CatalogWriteStore) => Promise<boolean>;
     emitHook?: EmitHookFn;
   }) => {
-    const { emitHook, ...assignment } = props;
-    const kept = new Set(props.environmentIds);
-    for (const { environmentId } of await store.getEnvironmentsForSystem(
-      props.systemId,
-    )) {
-      if (kept.has(environmentId)) continue;
+    for (const environmentId of leaving) {
       await systemRegistration?.beforeLeave({
         container: { type: catalogResourceTypes.environment, id: environmentId },
-        ids: [props.systemId],
+        ids: [systemId],
       });
     }
-    // Read, diff and apply the adds/removes atomically in ONE transaction.
-    // ...and record the system's `updated` event in the same transaction.
+    // Apply the adds/removes atomically in ONE transaction and record the
+    // system's `updated` event in the same transaction.
     await store.inTransaction({
       run: async ({ tx, store: txStore }) => {
-        const changed = await txStore.setSystemEnvironments(assignment);
+        const changed = await write(txStore);
         if (changed === false) return;
         await emitSystemUpdated({
           emitHook,
           tx,
-          systemId: props.systemId,
+          systemId,
           changedFields: ["environments"],
         });
       },
@@ -979,7 +982,44 @@ export function createCatalogWriteService({
     await broadcastChanged({
       entity: "membership",
       action: "updated",
-      id: props.systemId,
+      id: systemId,
+    });
+  };
+
+  const setSystemEnvironments = async ({
+    emitHook,
+    ...assignment
+  }: {
+    systemId: string;
+    environmentIds: ReadonlyArray<string>;
+    emitHook?: EmitHookFn;
+  }) => {
+    const kept = new Set(assignment.environmentIds);
+    const current = await store.getEnvironmentsForSystem(assignment.systemId);
+    await writeEnvironments({
+      systemId: assignment.systemId,
+      leaving: current
+        .map(({ environmentId }) => environmentId)
+        .filter((id) => !kept.has(id)),
+      write: (txStore) => txStore.setSystemEnvironments(assignment),
+      emitHook,
+    });
+  };
+
+  const changeSystemEnvironments = async ({
+    emitHook,
+    ...change
+  }: {
+    systemId: string;
+    add: ReadonlyArray<string>;
+    remove: ReadonlyArray<string>;
+    emitHook?: EmitHookFn;
+  }) => {
+    await writeEnvironments({
+      systemId: change.systemId,
+      leaving: change.remove,
+      write: (txStore) => txStore.changeSystemEnvironments(change),
+      emitHook,
     });
   };
 
@@ -999,6 +1039,7 @@ export function createCatalogWriteService({
     deleteEnvironment,
     setDefaultEnvironment,
     setSystemEnvironments,
+    changeSystemEnvironments,
   };
 }
 

@@ -154,7 +154,8 @@ export type AddMaintenanceLinkInput = z.infer<
 export const UpdateMaintenanceLinkInputSchema = z.object({
   id: ResourceIdSchema,
   maintenanceId: ResourceIdSchema,
-  label: z.string().max(120).optional(),
+  /** `null` removes the label; omit it to keep it. */
+  label: z.string().max(120).nullable().optional(),
   url: linkUrlSchema.optional(),
   visibility: MaintenanceVisibilityEnum.optional(),
 });
@@ -170,6 +171,19 @@ export const MaintenanceDetailSchema = MaintenanceWithSystemsSchema.extend({
   links: z.array(MaintenanceLinkSchema),
 });
 export type MaintenanceDetail = z.infer<typeof MaintenanceDetailSchema>;
+
+/** Whether a window ends after it starts. False for an invalid date. */
+export function isOrderedWindow({
+  startAt,
+  endAt,
+}: {
+  startAt: Date;
+  endAt: Date;
+}): boolean {
+  return endAt.getTime() > startAt.getTime();
+}
+
+export const WINDOW_ORDER_MESSAGE = "End date must be after start date";
 
 // Input schemas for mutations
 export const CreateMaintenanceInputSchema = z
@@ -187,8 +201,8 @@ export const CreateMaintenanceInputSchema = z
      * ownership); ignored by the backend handler and never written to the DB row. */
     teamId: ResourceIdSchema.optional(),
   })
-  .refine((data) => data.endAt > data.startAt, {
-    message: "End date must be after start date",
+  .refine(isOrderedWindow, {
+    message: WINDOW_ORDER_MESSAGE,
     path: ["endAt"],
   });
 export type CreateMaintenanceInput = z.infer<
@@ -237,7 +251,8 @@ export const EditMaintenanceUpdateInputSchema = z.object({
   id: ResourceIdSchema,
   maintenanceId: ResourceIdSchema,
   message: z.string().min(1, requiredMessage({ field: "message" })).max(10_000).optional(),
-  statusChange: MaintenanceStatusEnum.optional(),
+  /** `null` removes the update's status change; omit it to keep it. */
+  statusChange: MaintenanceStatusEnum.nullable().optional(),
   visibility: MaintenanceVisibilityEnum.optional(),
   /**
    * Optional new published time for the update. Omit to leave it unchanged.
@@ -263,6 +278,8 @@ export const DeleteMaintenanceUpdateInputSchema = z.object({
  * so mass-resolve reports `completed` on success.
  *
  * - `deleted` / `completed`: the action succeeded for this maintenance.
+ * - `alreadyCompleted` / `cancelled`: the window was already finished; nothing
+ *   was written and nobody was notified.
  * - `notFound`: no maintenance with this id exists (or it vanished mid-batch).
  * - `forbidden`: the caller cannot MANAGE this maintenance (filtered out by the
  *   `bulk` instance-access mode before the handler ran).
@@ -271,6 +288,8 @@ export const DeleteMaintenanceUpdateInputSchema = z.object({
 export const BulkMaintenanceActionStatusEnum = z.enum([
   "deleted",
   "completed",
+  "alreadyCompleted",
+  "cancelled",
   "notFound",
   "forbidden",
   "error",

@@ -152,7 +152,11 @@ function makeService(args: {
   }));
   const getMock = mock(async (_id: string) => args.getMaintenanceReturn);
   const activeMock = mock(async (_id: string) => args.activeForSystem ?? []);
-  const closeMock = mock(async (_id: string, _msg?: string) => args.closeReturn);
+  const closeMock = mock(async (_id: string, _msg?: string) =>
+    args.closeReturn
+      ? { maintenance: args.closeReturn, outcome: "closed" as const }
+      : undefined,
+  );
   return {
     createMaintenance: createMock,
     updateMaintenance: updateMock,

@@ -32,7 +32,9 @@ export const useProvenanceLock = (params: {
 
   return {
     /** Whether this entity is managed by GitOps */
-    isLocked: !!provenance && provenance.status === "synced",
+    // Whatever the last sync did: the backend refuses edits as long as a
+    // repository manages the object.
+    isLocked: !!provenance,
     /** Full provenance data (or null) */
     provenance,
     /** Whether the provenance query (or its access verdict) is still loading */

@@ -1,3 +1,4 @@
+import { bootstrapNotificationTargets } from "./notification-bootstrap";
 import { legacyApi } from "./legacy-api";
 import { notificationFollowExtensionPoint, notificationResourceAccessExtensionPoint } from "@checkstack/notification-backend-api";
 import {
@@ -57,7 +58,6 @@ import { createCatalogRouter } from "./router";
 import { createCatalogCache } from "./cache";
 import {
   NotificationApi,
-  targetToRegistration,
 } from "@checkstack/notification-common";
 import { AuthApi, authGrantHooks } from "@checkstack/auth-common";
 import { GitOpsApi } from "@checkstack/gitops-common";
@@ -68,10 +68,6 @@ import {
   createTriageSystemDirectory,
 } from "./triage-scope";
 import { createNoOwnerCoverageGap } from "./coverage-gaps";
-import {
-  type InferClient,
-  countLabel,
-  extractErrorMessage } from "@checkstack/common";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import { createSystemMatchReader, searchCatalogSystems } from "./system-search";
 import { createCatalogNotificationAccessResolver } from "./notification-access";
@@ -564,7 +560,15 @@ export default createBackendPlugin({
         // flush), then push the current set of resources + parent edges
         // (system -> group) to notification-backend in one shot. The parent
         // edges are what let a follow on a group cover its systems.
-        await bootstrapNotificationTargets(typedDb, notificationClient, logger);
+        await bootstrapNotificationTargets({
+          read: async () => ({
+            systems: await typedDb.select().from(schema.systems),
+            groups: await typedDb.select().from(schema.groups),
+            memberships: await typedDb.select().from(schema.systemsGroups),
+          }),
+          notificationClient,
+          logger,
+        });
 
         // Register automation actions. The `update_metadata` action mirrors
         // its edit into the `catalog-system` entity, whose deriver fires the
@@ -602,81 +606,3 @@ export default createBackendPlugin({
     });
   },
 });
-
-/**
- * Register the catalog target types and seed every existing system /
- * group as a known resource. Runs every startup (idempotent on the
- * notification-backend side via primary-key upsert) so resources stay
- * in sync even if catalog and notification-backend are restarted in
- * different orders.
- */
-async function bootstrapNotificationTargets(
-  database: SafeDatabase<typeof schema>,
-  notificationClient: InferClient<typeof NotificationApi>,
-  logger: { debug: (msg: string) => void },
-) {
-  try {
-    await Promise.all([
-      notificationClient.registerNotificationTarget(
-        targetToRegistration(catalogSystemTarget),
-      ),
-      notificationClient.registerNotificationTarget(
-        targetToRegistration(catalogGroupTarget),
-      ),
-    ]);
-
-    const systems = await database.select().from(schema.systems);
-    const groups = await database.select().from(schema.groups);
-
-    if (systems.length > 0) {
-      await notificationClient.upsertNotificationResources({
-        targetTypeId: catalogSystemTarget.id,
-        resources: systems.map((s) => ({
-          resourceKey: s.id,
-          displayLabel: s.name,
-        })),
-      });
-    }
-
-    if (groups.length > 0) {
-      await notificationClient.upsertNotificationResources({
-        targetTypeId: catalogGroupTarget.id,
-        resources: groups.map((g) => ({
-          resourceKey: g.id,
-          displayLabel: g.name,
-        })),
-      });
-    }
-
-    // Seed parent edges from the systems_groups join table so the
-    // dispatcher can walk inheritance without re-querying catalog at
-    // notification time.
-    const memberships = await database.select().from(schema.systemsGroups);
-    const parentsBySystem = new Map<string, string[]>();
-    for (const m of memberships) {
-      const arr = parentsBySystem.get(m.systemId) ?? [];
-      arr.push(m.groupId);
-      parentsBySystem.set(m.systemId, arr);
-    }
-    for (const [systemId, parentGroupIds] of parentsBySystem) {
-      await notificationClient.setNotificationResourceParents({
-        childTargetTypeId: catalogSystemTarget.id,
-        childResourceKey: systemId,
-        parents: parentGroupIds.map((groupId) => ({
-          parentTargetTypeId: catalogGroupTarget.id,
-          parentResourceKey: groupId,
-        })),
-      });
-    }
-
-    logger.debug(
-      `Bootstrapped notification targets: ${countLabel({ count: systems.length, singular: "system" })}, ${countLabel({ count: groups.length, singular: "group" })}, ${countLabel({ count: memberships.length, singular: "parent edge" })}`,
-    );
-  } catch (error) {
-    logger.debug(
-      `Failed to bootstrap notification targets: ${
-        extractErrorMessage(error, "Unknown error")
-      }`,
-    );
-  }
-}

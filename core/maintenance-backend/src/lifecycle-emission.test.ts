@@ -420,14 +420,14 @@ describe("outbox emission is atomic with the write (same tx)", () => {
     expectAtomic(del);
   });
 
-  it("closeMaintenance and transitionStatus (the job path)", async () => {
+  it("closeMaintenance and a status update", async () => {
     const close = harness({ maintenance: windowRow({ status: "in_progress" }) });
     await close.service.closeMaintenance("m1", "done");
     expect(close.ids()).toContain(maintenanceHooks.windowEnded.id);
     expectAtomic(close);
 
     const job = harness();
-    await job.service.transitionStatus("m1", "in_progress", "start");
+    await job.service.addUpdate({ maintenanceId: "m1", statusChange: "in_progress", message: "start" });
     expect(job.ids()).toContain(maintenanceHooks.windowStarted.id);
     expectAtomic(job);
   });
@@ -512,8 +512,8 @@ describe("maintenance.window.started and ended", () => {
 
   it("closing a scheduled window fires ended; the transition path emits like addUpdate", async () => {
     const { service, ids } = harness();
-    await service.transitionStatus("m1", "in_progress", "start");
-    await service.transitionStatus("m1", "completed", "end");
+    await service.addUpdate({ maintenanceId: "m1", statusChange: "in_progress", message: "start" });
+    await service.addUpdate({ maintenanceId: "m1", statusChange: "completed", message: "end" });
     expect(ids().filter((id) => id.startsWith("maintenance.window."))).toEqual([
       maintenanceHooks.windowStarted.id,
       maintenanceHooks.windowEnded.id,

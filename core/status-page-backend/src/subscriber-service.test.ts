@@ -86,6 +86,9 @@ function fakeDb({
   } as unknown as SafeDatabase<typeof schema>;
 }
 
+/** Whether anonymous visitors may read public pages. */
+let publicAccess = true;
+
 const noopLogger: Logger = {
   debug: () => {},
   info: () => {},
@@ -181,6 +184,7 @@ function makeService({
   queue: SubscriberQueue;
 }): SubscriberService {
   return new SubscriberService({
+    isPublicAccessAllowed: async () => publicAccess,
     db: fakeDb({ pages, subsByPage }),
     logger: noopLogger,
     queue,
@@ -223,6 +227,7 @@ describe("SubscriberService - a failure is never a success", () => {
     throw new Error("connect ECONNREFUSED 10.0.0.5:5432");
   };
   const service = new SubscriberService({
+    isPublicAccessAllowed: async () => publicAccess,
     db: {
       select: down,
       delete: down,

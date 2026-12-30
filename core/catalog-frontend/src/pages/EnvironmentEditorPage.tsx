@@ -209,12 +209,12 @@ const EnvironmentForm: React.FC<{
       if (editing) {
         await updateEnvironment.mutateAsync({
           environmentId: source.id,
-          data: catalogUpdatePayload({ draft }),
+          data: catalogUpdatePayload({ draft, source }),
         });
         setSavedBaseline(draft);
       } else {
         await createEnvironment.mutateAsync({
-          ...catalogDraftPayload({ draft }),
+          ...catalogDraftPayload({ draft, source }),
           ...(ownerTeamId ? { teamId: ownerTeamId } : {}),
         });
       }

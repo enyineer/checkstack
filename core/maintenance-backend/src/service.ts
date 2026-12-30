@@ -40,9 +40,12 @@ import {
   maintenanceLinks,
 } from "./schema";
 import {
+  isOrderedWindow,
   maintenanceHooks,
   maintenanceResourceTypes,
+  WINDOW_ORDER_MESSAGE,
 } from "@checkstack/maintenance-common";
+import { ORPCError } from "@orpc/server";
 import { actualEndOf } from "./actual-end";
 import {
   automaticTransitionTime,
@@ -146,6 +149,16 @@ async function deriveStatusFromTimeline(
     rescheduledAt: window?.rescheduledAt ?? null,
   });
 }
+
+/** Refuse a window that does not end after it starts, for every writer. */
+function assertOrderedWindow(window: { startAt: Date; endAt: Date }): void {
+  if (!isOrderedWindow(window)) {
+    throw new ORPCError("BAD_REQUEST", { message: WINDOW_ORDER_MESSAGE });
+  }
+}
+
+/** What closing a window did: closed it, or why it was left alone. */
+export type CloseOutcome = "closed" | "alreadyCompleted" | "cancelled";
 
 /** A window the status-transition job has to start or complete. */
 export type DueMaintenance = MaintenanceWithSystems & {
@@ -899,6 +912,7 @@ export class MaintenanceService {
     input: CreateMaintenanceInput,
     id: string = generateId(),
   ): Promise<MaintenanceWithSystems> {
+    assertOrderedWindow(input);
     // Atomic: the maintenance row and its system associations must commit
     // together. Without the transaction a failure mid-loop left a committed
     // maintenance with only some (or none) of its system links.
@@ -976,6 +990,25 @@ export class MaintenanceService {
     // the maintenance with ALL system associations wiped. The lifecycle event
     // is recorded in the same transaction.
     await this.db.transaction(async (tx) => {
+      // The window as it will be, judged on the row as it is now: a new start
+      // or end alone must still fit the stored other one.
+      if (input.startAt !== undefined || input.endAt !== undefined) {
+        const [locked] = await tx
+          .select({
+            startAt: maintenances.startAt,
+            endAt: maintenances.endAt,
+          })
+          .from(maintenances)
+          .where(eq(maintenances.id, input.id))
+          .for("update");
+        if (locked) {
+          assertOrderedWindow({
+            startAt: input.startAt ?? locked.startAt,
+            endAt: input.endAt ?? locked.endAt,
+          });
+        }
+      }
+
       // Before the new times and systems are written: the window that stops
       // here is the one that was running.
       const flip = await this.putBackToScheduled({ tx, input, userId });
@@ -1188,7 +1221,8 @@ export class MaintenanceService {
    * of edits. A no-op edit (nothing changed) neither archives a snapshot nor
    * marks the update "edited".
    *
-   * When the edit touches `statusChange` OR re-times the update (`createdAt`),
+   * When the edit changes or removes (`null`) `statusChange` OR re-times the
+   * update (`createdAt`),
    * the maintenance's own `status` is re-derived from the most recent
    * status-bearing update (see {@link deriveStatusFromTimeline}) so the header
    * and timeline never diverge - including the edge case where the latest row is
@@ -1198,7 +1232,15 @@ export class MaintenanceService {
   async editUpdate(
     input: EditMaintenanceUpdateInput,
   ): Promise<MaintenanceUpdate | undefined> {
-    const [existing] = await this.db
+    const update = await this.db.transaction(async (tx) => {
+      // Read under the window's lock: a concurrent edit is then either fully
+      // before this one (and part of the history archived here) or after it.
+      await tx
+        .select({ id: maintenances.id })
+        .from(maintenances)
+        .where(eq(maintenances.id, input.maintenanceId))
+        .for("update");
+      const [existing] = await tx
       .select()
       .from(maintenanceUpdates)
       .where(
@@ -1207,7 +1249,7 @@ export class MaintenanceService {
           eq(maintenanceUpdates.maintenanceId, input.maintenanceId),
         ),
       );
-    if (!existing) return undefined;
+    if (!existing) return;
 
     // Only fields that actually differ count as a change; the edit form always
     // re-sends message/status/visibility, so a bare save must not manufacture a
@@ -1250,17 +1292,8 @@ export class MaintenanceService {
 
     // Nothing provided to change: return the current row untouched (a bare
     // `.set({})` would throw), leaving `editedAt`/`editHistory` as they were.
-    if (Object.keys(updateData).length === 0) {
-      return {
-        ...existing,
-        statusChange: existing.statusChange ?? undefined,
-        editedAt: existing.editedAt ?? undefined,
-        editHistory: existing.editHistory ?? [],
-        createdBy: existing.createdBy ?? undefined,
-      };
-    }
+    if (Object.keys(updateData).length === 0) return existing;
 
-    const { update } = await this.db.transaction(async (tx) => {
       let flip: StatusFlip | undefined;
       const [updated] = await tx
         .update(maintenanceUpdates)
@@ -1274,12 +1307,17 @@ export class MaintenanceService {
         .returning();
 
       // Re-derive the header from the most recent status-bearing update
-      // whenever the edit touched a status OR re-timed the update. This handles
+      // whenever the edit changed a status OR re-timed the update. This handles
       // editing a non-latest update (header keeps the newest status), the
       // message-only latest edge case (header follows the prior status-bearing
       // update), AND a re-time that changes which update is latest.
-      if (input.statusChange !== undefined || createdAtChanged) {
-        const derived = await deriveStatusFromTimeline(tx, input.maintenanceId);
+      if (statusChanged || createdAtChanged) {
+        // Removing the only status change leaves the status a new window has.
+        const derived =
+          (await deriveStatusFromTimeline(tx, input.maintenanceId)) ??
+          (statusChanged && input.statusChange === null
+            ? "scheduled"
+            : undefined);
         if (derived) {
           flip = await this.flipStatus({
             tx,
@@ -1295,8 +1333,9 @@ export class MaintenanceService {
         changedFields: statusFlipFields({ flip, base: ["updates"] }),
       });
       await this.announceWindowFlip({ tx, flip });
-      return { update: updated };
+      return updated;
     });
+    if (!update) return undefined;
 
     return {
       ...update,
@@ -1367,46 +1406,58 @@ export class MaintenanceService {
   }
 
   /**
-   * Close a maintenance early
+   * Close a maintenance early. A window that is already completed or was
+   * canceled is left alone (`outcome` says which), judged on the locked row, so
+   * a repeated or concurrent close writes nothing.
    */
   async closeMaintenance(
     id: string,
     message?: string,
     userId?: string,
-  ): Promise<MaintenanceWithSystems | undefined> {
-    const [existing] = await this.db
-      .select()
-      .from(maintenances)
-      .where(eq(maintenances.id, id));
-
-    if (!existing) return undefined;
-
+  ): Promise<
+    | { maintenance: MaintenanceWithSystems; outcome: CloseOutcome }
+    | undefined
+  > {
     // Atomic: mark completed + write the closing timeline entry together.
-    await this.db.transaction(async (tx) => {
-      const flip = await this.flipStatus({
-        tx,
-        maintenanceId: id,
-        to: "completed",
-      });
+    const outcome = await this.db.transaction(
+      async (tx): Promise<CloseOutcome | undefined> => {
+        const [locked] = await tx
+          .select({ status: maintenances.status })
+          .from(maintenances)
+          .where(eq(maintenances.id, id))
+          .for("update");
+        if (!locked) return;
+        if (locked.status === "completed") return "alreadyCompleted";
+        if (locked.status === "cancelled") return "cancelled";
 
-      // Add update entry
-      await tx.insert(maintenanceUpdates).values({
-        id: generateId(),
-        maintenanceId: id,
-        message: message ?? "Maintenance completed early",
-        statusChange: "completed",
-        createdBy: userId,
-      });
-      await this.announceLifecycle({
-        tx,
-        event: "updated",
-        ids: [id],
-        changedFields: statusFlipFields({ flip, base: ["updates"] }),
-      });
-      await this.announceWindowFlip({ tx, flip });
-    });
+        const flip = await this.flipStatus({
+          tx,
+          maintenanceId: id,
+          to: "completed",
+        });
 
-    return (await this.getMaintenance(id))!;
+        // Add update entry
+        await tx.insert(maintenanceUpdates).values({
+          id: generateId(),
+          maintenanceId: id,
+          message: message ?? "Maintenance completed early",
+          statusChange: "completed",
+          createdBy: userId,
+        });
+        await this.announceLifecycle({
+          tx,
+          event: "updated",
+          ids: [id],
+          changedFields: statusFlipFields({ flip, base: ["updates"] }),
+        });
+        await this.announceWindowFlip({ tx, flip });
+        return "closed";
+      },
+    );
+    if (!outcome) return undefined;
+
+    const maintenance = await this.getMaintenance(id);
+    return maintenance ? { maintenance, outcome } : undefined;
   }
 
   /**
@@ -1917,51 +1968,5 @@ export class MaintenanceService {
         return this.toDueMaintenances({ tx, rows: completable, plannedAt: "endAt" });
       },
     });
-  }
-
-  /**
-   * Transition a maintenance to a new status with an automatic update entry.
-   * Used by the scheduled job for automatic status transitions.
-   */
-  async transitionStatus(
-    id: string,
-    newStatus: MaintenanceStatus,
-    message: string,
-  ): Promise<MaintenanceWithSystems | undefined> {
-    const [existing] = await this.db
-      .select()
-      .from(maintenances)
-      .where(eq(maintenances.id, id));
-
-    if (!existing) return undefined;
-
-    // Atomic: the status flip and the timeline entry that records it commit
-    // together (status/timeline divergence otherwise), under a single
-    // `SET LOCAL search_path`.
-    await this.db.transaction(async (tx) => {
-      const flip = await this.flipStatus({
-        tx,
-        maintenanceId: id,
-        to: newStatus,
-      });
-
-      // Add update entry (no user - system-generated)
-      await tx.insert(maintenanceUpdates).values({
-        id: generateId(),
-        maintenanceId: id,
-        message,
-        statusChange: newStatus,
-        createdBy: undefined, // System-generated, no user
-      });
-      await this.announceLifecycle({
-        tx,
-        event: "updated",
-        ids: [id],
-        changedFields: statusFlipFields({ flip, base: ["updates"] }),
-      });
-      await this.announceWindowFlip({ tx, flip });
-    });
-
-    return (await this.getMaintenance(id))!;
   }
 }

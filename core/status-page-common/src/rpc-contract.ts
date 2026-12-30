@@ -540,7 +540,7 @@ export const statusPageContract = {
         "Removes the subscriber so it no longer receives updates.",
       ],
       notes: [
-        "Works although the page has stopped offering subscriptions.",
+        "Works although the page has stopped offering subscriptions or public pages are switched off.",
         "Answers `ok: false` with reason `unknown` when the link belongs to no subscription, for example because it was used before.",
       ],
       idempotent: true,
@@ -551,8 +551,9 @@ export const statusPageContract = {
     },
     operationType: "mutation",
     userType: "public",
-    access: [statusPageAccess.published],
-    instanceAccess: { by: "global" },
+    // No rule: the token is the authorization, so leaving stays possible after
+    // public pages are switched off.
+    access: [],
   })
     .input(z.object({ token: z.string().min(1).max(500) }))
     .output(SubscriptionLinkResultSchema),

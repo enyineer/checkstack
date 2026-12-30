@@ -94,7 +94,7 @@ export function EnvironmentsTab(
     resourceIds: environmentIds,
   });
   // Attaching/detaching a system to an environment is authorized per SYSTEM
-  // (setSystemEnvironments is gated on catalog.system MANAGE), so only offer /
+  // (changeSystemEnvironments is gated on catalog.system MANAGE), so only offer /
   // allow removing systems the caller manages. Resolved once for the whole tab.
   const systemIds = useMemo(() => allSystems.map((s) => s.id), [allSystems]);
   const { canAccess: canManageSystem } = accessApi.useResourceAccess({

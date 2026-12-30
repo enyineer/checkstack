@@ -71,6 +71,13 @@
       "when": 1798565455074,
       "tag": "0009_narrow_sunspot",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798632462535,
+      "tag": "0010_magenta_whistler",
+      "breakpoints": true
     }
   ]
 }

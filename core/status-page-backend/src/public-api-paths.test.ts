@@ -24,7 +24,11 @@ describe("public-host API allow-list", () => {
   it("holds only procedures of the published page", () => {
     for (const [name, procedure] of Object.entries(statusPageContract)) {
       if (!PUBLIC_HOST_PROCEDURES.includes(name)) continue;
-      expect(procedure["~orpc"].meta.access).toEqual([statusPageAccess.published]);
+      // Unsubscribing is authorized by its token alone, so it stays possible
+      // after public pages are switched off.
+      expect(procedure["~orpc"].meta.access).toEqual(
+        name === "unsubscribeFromStatusPage" ? [] : [statusPageAccess.published],
+      );
     }
   });
 

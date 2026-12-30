@@ -278,7 +278,7 @@ const incidents = defineWidgetType({
     const { active, past } = selectEvents({
       items: inScope,
       isPast: (i) => i.status === "resolved",
-      timestampOf: (i) => i.updatedAt,
+      timestampOf: (i) => i.resolvedAt ?? i.updatedAt,
       includePast: c.includePast,
       pastMaxAgeDays: c.pastMaxAgeDays,
       limit: c.limit,
@@ -320,7 +320,7 @@ const incidents = defineWidgetType({
           .map((id) => labelOf(id))
           .filter((l): l is string => l !== undefined),
         startedAt: iso(i.createdAt),
-        ...(resolved ? { resolvedAt: iso(i.updatedAt) } : {}),
+        ...(resolved ? { resolvedAt: iso(i.resolvedAt ?? i.updatedAt) } : {}),
         updates,
       };
     });
@@ -351,7 +351,9 @@ const incidents = defineWidgetType({
         .map((sid) => labelOf(sid))
         .filter((l): l is string => l !== undefined),
       startedAt: iso(found.createdAt),
-      ...(resolved ? { resolvedAt: iso(found.updatedAt) } : {}),
+      ...(resolved
+        ? { resolvedAt: iso(found.resolvedAt ?? found.updatedAt) }
+        : {}),
       ...(found.description ? { description: found.description } : {}),
       updates,
     };

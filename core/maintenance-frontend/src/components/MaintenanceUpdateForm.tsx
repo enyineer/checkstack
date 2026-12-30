@@ -112,7 +112,8 @@ export const MaintenanceUpdateForm: React.FC<MaintenanceUpdateFormProps> = ({
         id: editing.id,
         maintenanceId,
         message,
-        statusChange: statusChange || undefined,
+        // `null` removes it; leaving it out would keep the stored one.
+        statusChange: statusChange || null,
         visibility,
         // Only send a new time when the picker holds a valid value; omitting it
         // leaves the published time unchanged.
@@ -168,7 +169,9 @@ export const MaintenanceUpdateForm: React.FC<MaintenanceUpdateFormProps> = ({
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="__keep_current__">
-              {`Keep current (${presentMaintenanceStatus(currentStatus).label})`}
+              {editing
+                ? "No status change"
+                : `Keep current (${presentMaintenanceStatus(currentStatus).label})`}
             </SelectItem>
             <SelectItem value="scheduled">Scheduled</SelectItem>
             <SelectItem value="in_progress">In progress</SelectItem>

@@ -273,6 +273,67 @@ describe.skipIf(!isIntegrationEnabled())("GitOps sync (shared Postgres)", () => 
       status: "error",
       errorMessage: expect.stringContaining("cycle"),
     });
+    const [provider] = await testDb.db.select().from(schema.providers);
+    expect(provider?.lastSyncError).toContain("cycle");
+  });
+
+  describe("plugins that are not installed", () => {
+    const tagged = file("org/one:t.yaml", doc("t", "{ tags: { team: a } }"));
+
+    it("shows a section as not applied and applies it once the plugin is there", async () => {
+      await sync({ files: [tagged, a] });
+      expect(world.names()).toEqual(["a", "t"]);
+      expect((await rowOf("t"))?.warnings?.join()).toContain('"spec.tags" is not applied');
+
+      const applied: unknown[] = [];
+      world.kindRegistry.registerKindExtension({
+        apiVersion: CHECKSTACK_API_VERSION,
+        kind: "System",
+        namespace: "tags",
+        specSchema: z.object({ team: z.string() }).optional(),
+        reconcile: async ({ extensionSpec }) => {
+          applied.push(extensionSpec);
+        },
+      });
+      await sync({ files: [tagged, a] });
+      await sync({ files: [tagged, a] });
+      expect(applied).toEqual([{ team: "a" }]);
+      expect((await rowOf("t"))?.warnings).toEqual([]);
+    });
+
+    it("keeps the record of an object whose kind is gone, and deletes it later", async () => {
+      await sync({ files: [a, b] });
+      const installed = world.kindRegistry;
+      world.kindRegistry = createEntityKindRegistry();
+      const error = await sync({ files: [a] });
+      expect(error).toContain("no installed plugin provides the kind System");
+      const row = await rowOf("b");
+      expect(row).toMatchObject({ status: "orphaned" });
+      await expect(
+        callRouter({ procedure: router().confirmOrphanDeletion, input: { provenanceId: row!.id } }),
+      ).rejects.toThrow("no installed plugin");
+      expect(await rowOf("b")).toBeDefined();
+
+      world.kindRegistry = installed;
+      await sync({ files: [a] });
+      expect(await rowOf("b")).toBeUndefined();
+      expect(world.names()).toEqual(["a"]);
+    });
+  });
+
+  it("follows a file that was moved", async () => {
+    await sync({ files: [a] });
+    await sync({ files: [file("org/one:moved/a.yaml", doc("a"))] });
+    expect(await rowOf("a")).toMatchObject({ filePath: "moved/a.yaml", status: "synced" });
+  });
+
+  it("dismisses orphans only", async () => {
+    await sync({ files: [a] });
+    const row = await rowOf("a");
+    await expect(
+      callRouter({ procedure: router().dismissOrphan, input: { provenanceId: row!.id } }),
+    ).rejects.toThrow("orphaned");
+    expect(await rowOf("a")).toBeDefined();
   });
 
   describe("one name in two files", () => {

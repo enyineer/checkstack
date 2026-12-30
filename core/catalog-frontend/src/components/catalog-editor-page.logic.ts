@@ -114,27 +114,50 @@ export function catalogDraftIssues<Section extends string>({
   return issues;
 }
 
-/** The create body of a draft (trimmed name, empty description omitted). */
-export function catalogDraftPayload({ draft }: { draft: CatalogDraft }): {
+/**
+ * The create body of a draft (trimmed name, empty description omitted). Pass the
+ * record the draft was seeded from, so untouched custom fields keep their type.
+ */
+export function catalogDraftPayload({
+  draft,
+  source,
+}: {
+  draft: CatalogDraft;
+  source?: CatalogDraftSource;
+}): {
   name: string;
   description?: string;
-  metadata: Record<string, string>;
+  metadata: Record<string, unknown>;
 } {
   const description = draft.description.trim();
   return {
     name: draft.name.trim(),
     ...(description === "" ? {} : { description }),
-    metadata: rowsToMetadata(draft.fields),
+    metadata: rowsToMetadata(draft.fields, source?.metadata),
   };
 }
 
 /**
  * The update body of a draft. An emptied description must CLEAR the stored one:
- * leaving it out means "unchanged", `null` means "clear".
+ * leaving it out means "unchanged", `null` means "clear". Custom fields are
+ * sent only when they were edited.
  */
-export function catalogUpdatePayload({ draft }: { draft: CatalogDraft }) {
-  const payload = catalogDraftPayload({ draft });
-  return { ...payload, description: payload.description ?? null };
+export function catalogUpdatePayload({
+  draft,
+  source,
+}: {
+  draft: CatalogDraft;
+  source: CatalogDraftSource;
+}) {
+  const { metadata, ...payload } = catalogDraftPayload({ draft, source });
+  const edited =
+    JSON.stringify(draft.fields) !==
+    JSON.stringify(metadataToRows(source.metadata));
+  return {
+    ...payload,
+    description: payload.description ?? null,
+    ...(edited ? { metadata } : {}),
+  };
 }
 
 /** Which template namespace a custom field is read through. */

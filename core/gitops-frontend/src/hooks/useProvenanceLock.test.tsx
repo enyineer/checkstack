@@ -107,4 +107,20 @@ describe("provenance lock hooks", () => {
     const procedures = view.calls.map((call) => `${call.pluginId}.${call.procedure}`);
     expect(procedures).not.toContain("gitops.getProvenance");
   });
+
+  it("lock a managed thing whatever its last sync did", async () => {
+    const orphaned: Provenance = { ...synced, status: "orphaned" };
+    const view = await renderPlugin({
+      plugin: probePlugin,
+      route: routes.routes.page,
+      as: userPersona({ rules: [gitopsAccess.provenance.read.qualifiedId] }),
+      apis: [
+        mockApi(GitOpsApi, {
+          getProvenance: async () => orphaned,
+          listSyncedProvenance: async () => ({ items: [orphaned], truncated: false }),
+        }),
+      ],
+    });
+    expect(await view.findByText("single:true bulk:true")).toBeTruthy();
+  });
 });

@@ -224,6 +224,9 @@ function createWorld() {
       return row;
     },
     deleteEnvironment: async (id) => environments.delete(id),
+    changeSystemEnvironments: async () => {
+      throw new Error("a declarative sync sets the whole list");
+    },
     setSystemEnvironments: async ({ systemId, environmentIds }) => {
       for (let i = systemEnvironments.length - 1; i >= 0; i--) {
         if (systemEnvironments[i]?.systemId === systemId) {

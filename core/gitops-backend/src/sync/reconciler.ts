@@ -1,5 +1,6 @@
+import { findUnknownFields } from "../manifest/unknown-fields";
 import type { SafeDatabase } from "@checkstack/backend-api";
-import type { Logger } from "@checkstack/common";
+import { extractErrorMessage, toJsonSchema, type Logger } from "@checkstack/common";
 import { withScopedTransaction } from "@checkstack/backend-api";
 import type { EntityEnvelope } from "@checkstack/gitops-common";
 import { normalizeApiVersion } from "@checkstack/gitops-common";
@@ -153,6 +154,8 @@ export async function reconcileProvider(
     result.errors++;
   }
 
+  /** Objects that failed, named on the provider's last sync error. */
+  const failed: SyncIssue[] = [];
   const recordFailure = async ({
     entry: { entity, contentHash, file, secretRefs },
     error,
@@ -175,6 +178,11 @@ export async function reconcileProvider(
       errorMessage: String(error),
     });
     result.errors++;
+    failed.push({
+      repository: file.repository,
+      filePath: file.filePath,
+      message: `${entity.kind} "${entity.metadata.name}": ${extractErrorMessage(error)}`,
+    });
   };
 
   // 3. Sort by dependency order (topological sort via entity refs). Objects in
@@ -224,6 +232,7 @@ export async function reconcileProvider(
         kindRegistry,
         logger,
         result,
+        failed,
       })
     : markObjectsOfBrokenFiles({
         db,
@@ -240,7 +249,7 @@ export async function reconcileProvider(
   await updateProviderSyncStatus({
     db,
     providerId,
-    error: describeSyncProblems({ unread, broken, conflicts }),
+    error: describeSyncProblems({ unread, broken, conflicts, failed }),
   });
 
   if (unread.length > 0) {
@@ -358,6 +367,19 @@ async function reconcileEntity(params: {
     );
   }
 
+  // Sections and fields no installed plugin knows are not applied. Say so on
+  // the object: it is applied once the plugin that provides it is installed.
+  // Added after the fast path's inputs, so a later apply replaces the warnings.
+  for (const unknown of findUnknownFields({
+    schema: toJsonSchema(mergedSchema as z.ZodTypeAny),
+    value: entity.spec,
+    basePath: "spec",
+  })) {
+    reconcileWarnings.push(
+      `"${unknown.path}" is not applied: ${entity.kind} has no such field and no installed plugin provides it.`,
+    );
+  }
+
   // Reject secret templates in metadata (display fields must never contain secrets)
   const metadataSecrets = collectSecretNames({ value: entity.metadata });
   if (metadataSecrets.length > 0) {
@@ -382,10 +404,17 @@ async function reconcileEntity(params: {
     entityName: entity.metadata.name,
   });
 
+  const appliedSections = kindRegistry
+    .getExtensions({ apiVersion: entity.apiVersion, kind: entity.kind })
+    .map((extension) => extension.namespace)
+    .filter((namespace) => entity.spec?.[namespace] !== undefined)
+    .toSorted();
+
   if (
     existing &&
     existing.status === "synced" &&
     existing.lastSyncHash === contentHash &&
+    (existing.appliedSections ?? []).join(",") === appliedSections.join(",") &&
     (await references.areCurrent({
       stored: existing.resolvedRefs,
       spec: entity.spec,
@@ -512,6 +541,7 @@ async function reconcileEntity(params: {
     secretRefs,
     entityId: reconcileResult.entityId,
     status: "synced",
+    appliedSections,
     warnings: reconcileWarnings,
     resolvedRefs,
     created,
@@ -726,6 +756,10 @@ async function assertNotOwnedByAnotherProvider({
   }
 }
 
+/** Why an object of a kind that is not registered cannot be deleted. */
+export const missingKindMessage = ({ kind }: { kind: string }): string =>
+  `It was not deleted: no installed plugin provides the kind ${kind}. Install that plugin again to delete it.`;
+
 // ─── Orphan Detection ──────────────────────────────────────────────────────
 
 async function detectOrphans(params: {
@@ -736,8 +770,9 @@ async function detectOrphans(params: {
   kindRegistry: InternalEntityKindRegistry;
   logger: Logger;
   result: ReconcileResult;
+  failed: SyncIssue[];
 }): Promise<void> {
-  const { db, providerId, seenEntityKeys, deletionPolicy, logger, result } =
+  const { db, providerId, seenEntityKeys, deletionPolicy, logger, result, failed } =
     params;
 
   const allProvenance = await loadProviderProvenance({ db, providerId });
@@ -751,6 +786,23 @@ async function detectOrphans(params: {
           apiVersion: prov.apiVersion,
           kind: prov.kind,
         });
+
+        // An object of a kind nobody provides right now cannot be deleted, so
+        // its record stays and the deletion is tried again by the next sync.
+        if (!kindDef && hasObjectId(prov.entityId)) {
+          const message = missingKindMessage({ kind: prov.kind });
+          await db
+            .update(schema.provenance)
+            .set({ status: "orphaned", errorMessage: message })
+            .where(eq(schema.provenance.id, prov.id));
+          result.errors++;
+          failed.push({
+            repository: prov.repository,
+            filePath: prov.filePath,
+            message: `${prov.kind} "${prov.entityName}": ${message}`,
+          });
+          continue;
+        }
 
         // Do not call delete reconciler if it's a pending error record
         if (kindDef?.delete && hasObjectId(prov.entityId)) {
@@ -773,6 +825,11 @@ async function detectOrphans(params: {
               `Reconciler: delete reconciler failed for ${key}: ${deleteError}`,
             );
             result.errors++;
+            failed.push({
+              repository: prov.repository,
+              filePath: prov.filePath,
+              message: `${prov.kind} "${prov.entityName}": could not be deleted: ${extractErrorMessage(deleteError)}`,
+            });
             continue;
           }
         }
@@ -841,6 +898,8 @@ async function upsertProvenance(params: {
   secretRefs: string[];
   /** Required for synced status. On error, may be omitted to preserve existing value. */
   entityId?: string;
+  /** Extension sections applied (synced only). */
+  appliedSections?: string[];
   status: "synced" | "error";
   errorMessage?: string;
   /** Warnings about unresolved secret templates in non-secret fields. */
@@ -860,6 +919,7 @@ async function upsertProvenance(params: {
     contentHash,
     secretRefs,
     entityId,
+    appliedSections,
     status,
     errorMessage,
     warnings,
@@ -956,6 +1016,7 @@ async function upsertProvenance(params: {
             // Preserve existing entityId on error retries; update on successful reconcile
             ...(entityId ? { entityId } : {}),
             ...(resolvedRefs ? { resolvedRefs } : {}),
+            ...(appliedSections ? { appliedSections } : {}),
             status,
             errorMessage: errorMessage ?? null,
             warnings: warnings ?? [],
@@ -985,6 +1046,7 @@ async function upsertProvenance(params: {
         filePath: file.filePath,
         lastSyncHash: contentHash,
         secretRefs,
+        appliedSections,
         status,
         errorMessage: errorMessage ?? null,
         warnings: warnings ?? [],

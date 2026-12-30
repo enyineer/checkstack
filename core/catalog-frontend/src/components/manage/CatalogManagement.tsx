@@ -19,7 +19,7 @@ import {
   pluginMetadata as catalogPluginMetadata,
 } from "@checkstack/catalog-common";
 import type { CatalogHealthStatuses } from "@checkstack/catalog-common";
-import { APP_DOC_SLUGS, countLabel, docsPath, doneText, CHANGES_SAVED } from "@checkstack/common";
+import { APP_DOC_SLUGS, countLabel, runBulkAction, docsPath, doneText, CHANGES_SAVED } from "@checkstack/common";
 import { TipBanner } from "@checkstack/tips-frontend";
 import {
   useConfirm,
@@ -250,6 +250,25 @@ export const CatalogManagement = ({
   const showBulkDeleted = ({ text, complete }: { text: string; complete: boolean }) =>
     complete ? toast.success(text) : toast.warning(text);
 
+  /** Delete any number of items and say once how it went. */
+  const deleteInBulk = ({
+    ids,
+    singular,
+    run,
+  }: {
+    ids: string[];
+    singular: Parameters<typeof bulkDeleteMessage>[0]["singular"];
+    run: (
+      batch: string[],
+    ) => Promise<{ results: Parameters<typeof bulkDeleteMessage>[0]["results"] }>;
+  }) =>
+    void runBulkAction({ ids, run })
+      .then(({ results }) =>
+        showBulkDeleted(bulkDeleteMessage({ results: [...results], singular })),
+      )
+      // The mutation reports the failure.
+      .catch(() => {});
+
   /** Run several writes and say once how it went, not once per write. */
   const addMany = async ({
     writes,
@@ -272,8 +291,6 @@ export const CatalogManagement = ({
 
   const bulkDeleteSystemsMutation = catalogClient.bulkDeleteSystems.useMutation({
     toast: { fail: "Could not delete the systems" },
-    onSuccess: ({ results }) =>
-      showBulkDeleted(bulkDeleteMessage({ results, singular: "system" })),
   });
 
   const createGroupMutation = catalogClient.createGroup.useMutation({
@@ -293,8 +310,6 @@ export const CatalogManagement = ({
 
   const bulkDeleteGroupsMutation = catalogClient.bulkDeleteGroups.useMutation({
     toast: { fail: "Could not delete the groups" },
-    onSuccess: ({ results }) =>
-      showBulkDeleted(bulkDeleteMessage({ results, singular: "group" })),
   });
 
   const reorderGroupsMutation = catalogClient.reorderGroups.useMutation({
@@ -317,7 +332,7 @@ export const CatalogManagement = ({
   // Adding many at once reports once, through `addMany`.
   const addManyToGroupsMutation = catalogClient.addSystemToGroup.useMutation();
   const addManyToEnvironmentMutation =
-    catalogClient.setSystemEnvironments.useMutation();
+    catalogClient.changeSystemEnvironments.useMutation();
 
   const removeSystemFromGroupMutation =
     catalogClient.removeSystemFromGroup.useMutation({
@@ -330,14 +345,11 @@ export const CatalogManagement = ({
 
   const bulkDeleteEnvironmentsMutation = catalogClient.bulkDeleteEnvironments.useMutation({
     toast: { fail: "Could not delete the environments" },
-    onSuccess: ({ results }) =>
-      showBulkDeleted(bulkDeleteMessage({ results, singular: "environment" })),
   });
 
-  // System<->environment membership is a full-set replace; the add/remove
-  // helpers below recompute the set from `systemEnvMap`.
-  const setSystemEnvironmentsMutation =
-    catalogClient.setSystemEnvironments.useMutation({
+  // Only what changes is sent: the sets on this page may be behind.
+  const changeSystemEnvironmentsMutation =
+    catalogClient.changeSystemEnvironments.useMutation({
       toast: { fail: "Could not update the system environments" },
     });
 
@@ -374,7 +386,12 @@ export const CatalogManagement = ({
       type: "systems",
       name: countLabel({ count: ids.length, singular: "system" }),
       loses: "They are taken out of every group.",
-      onConfirm: () => bulkDeleteSystemsMutation.mutate({ ids }),
+      onConfirm: () =>
+        deleteInBulk({
+          ids,
+          singular: "system",
+          run: (batch) => bulkDeleteSystemsMutation.mutateAsync({ ids: batch }),
+        }),
     });
   };
 
@@ -398,7 +415,12 @@ export const CatalogManagement = ({
       type: "groups",
       name: countLabel({ count: ids.length, singular: "group" }),
       loses: "The systems in them stay.",
-      onConfirm: () => bulkDeleteGroupsMutation.mutate({ ids }),
+      onConfirm: () =>
+        deleteInBulk({
+          ids,
+          singular: "group",
+          run: (batch) => bulkDeleteGroupsMutation.mutateAsync({ ids: batch }),
+        }),
     });
   };
 
@@ -426,7 +448,8 @@ export const CatalogManagement = ({
       writes: systemIds.map((systemId) =>
         addManyToEnvironmentMutation.mutateAsync({
           systemId,
-          environmentIds: [...(systemEnvMap.get(systemId) ?? []), environmentId],
+          add: [environmentId],
+          remove: [],
         }),
       ),
       ok: `${countLabel({ count: systemIds.length, singular: "system" })} added to the environment.`,
@@ -456,33 +479,36 @@ export const CatalogManagement = ({
       type: "environments",
       name: countLabel({ count: ids.length, singular: "environment" }),
       loses: "They are taken off every system.",
-      onConfirm: () => bulkDeleteEnvironmentsMutation.mutate({ ids }),
+      onConfirm: () =>
+        deleteInBulk({
+          ids,
+          singular: "environment",
+          run: (batch) => bulkDeleteEnvironmentsMutation.mutateAsync({ ids: batch }),
+        }),
     });
   };
 
-  // Attach ONE system to many environments in a single desired-set write. Env
-  // membership is stored as the system's env set (setSystemEnvironments is a
-  // read-modify-write), so looping per env would race on the shared systemId and
-  // only the last add would stick; union up-front and write once instead.
+  // Attach ONE system to many environments in a single write.
   const handleAttachSystemToEnvironments = (
     systemId: string,
     environmentIds: string[],
   ) => {
-    const current = systemEnvMap.get(systemId) ?? [];
-    const next = [...new Set([...current, ...environmentIds])];
-    if (next.length === current.length) return;
-    setSystemEnvironmentsMutation.mutate({ systemId, environmentIds: next });
+    if (environmentIds.length === 0) return;
+    changeSystemEnvironmentsMutation.mutate({
+      systemId,
+      add: environmentIds,
+      remove: [],
+    });
   };
 
   const handleAddSystemEnvironment = (
     systemId: string,
     environmentId: string,
   ) => {
-    const current = systemEnvMap.get(systemId) ?? [];
-    if (current.includes(environmentId)) return;
-    setSystemEnvironmentsMutation.mutate({
+    changeSystemEnvironmentsMutation.mutate({
       systemId,
-      environmentIds: [...current, environmentId],
+      add: [environmentId],
+      remove: [],
     });
   };
 
@@ -490,10 +516,10 @@ export const CatalogManagement = ({
     systemId: string,
     environmentId: string,
   ) => {
-    const current = systemEnvMap.get(systemId) ?? [];
-    setSystemEnvironmentsMutation.mutate({
+    changeSystemEnvironmentsMutation.mutate({
       systemId,
-      environmentIds: current.filter((id) => id !== environmentId),
+      add: [],
+      remove: [environmentId],
     });
   };
 

@@ -17,14 +17,25 @@ export interface ProvenanceOrigin {
   linkText: string;
   /** Where the file lives; undefined for Backstage, whose ref nobody reads. */
   location: string | undefined;
+  /** What is wrong with the sync of it; undefined when it is in sync. */
+  notice: string | undefined;
 }
+
+/** The notice of a managed thing whose last sync did not go through. */
+const SYNC_NOTICES: Record<Provenance["status"], string | undefined> = {
+  synced: undefined,
+  error: "The last sync of it failed. See the GitOps page for the reason.",
+  orphaned:
+    "It is no longer in the source. Keep or delete it on the GitOps page.",
+};
 
 /** What the lock of a managed thing says, by where the thing comes from. */
 export function provenanceOrigin({
-  provenance: { repository, filePath },
+  provenance: { repository, filePath, status },
 }: {
-  provenance: Pick<Provenance, "repository" | "filePath">;
+  provenance: Pick<Provenance, "repository" | "filePath" | "status">;
 }): ProvenanceOrigin {
+  const notice = SYNC_NOTICES[status];
   // `component:default/ledger-service` reads as its own name, never as a ref.
   const entityName = ENTITY_REF.exec(filePath)?.groups?.name;
   if (entityName !== undefined) {
@@ -34,6 +45,7 @@ export function provenanceOrigin({
       hint: "Change it in Backstage.",
       linkText: "Open in Backstage",
       location: undefined,
+      notice,
     };
   }
   return {
@@ -42,5 +54,6 @@ export function provenanceOrigin({
     hint: "Change it in the repository.",
     linkText: "Open the file",
     location: `${repository}/${filePath}`,
+    notice,
   };
 }
