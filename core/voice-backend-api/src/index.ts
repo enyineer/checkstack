@@ -37,6 +37,15 @@ export {
 } from "./flow-config";
 export { interpretCall } from "./flow-interpreter";
 export {
+  createCallSpeech,
+  createPreparationQueue,
+  MAX_PARALLEL_PREPARATIONS,
+  OPENING_GRACE_MS,
+  openingText,
+  openingTexts,
+  type PreparationQueue,
+} from "./call-speech";
+export {
   previewCallScript,
 } from "./flow-preview";
 export { validateFlowGraph } from "./flow-validate";

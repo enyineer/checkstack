@@ -29,7 +29,7 @@ import {
   sipVersionedConfig,
   type SipConfig,
 } from "./config";
-import { runFlow, ttsToPcm } from "./flow-runner";
+import { ANSWER_PAUSE_MS, runFlow, ttsToPcm } from "./flow-runner";
 import { dial, type DialLogger, type DialResult } from "./outbound-call";
 import { defaultEndpointPool, type EndpointPool } from "./sip/endpoint-pool";
 import { probeOptions, type OptionsProbe } from "./sip/options";
@@ -302,6 +302,21 @@ async function testTrunk({
       : { ok: false, message: probe.detail };
   }
 
+  // Synthesized while the phone rings, so it is heard as soon as it is answered.
+  const speaking = tts
+    ? tts
+        .synthesize({
+          text: "This is a test call from Checkstack.",
+          locale: "en",
+        })
+        .catch((error: unknown) => {
+          logger.warn(
+            `Test call: speech synthesis failed, playing a chime instead: ${extractErrorMessage(error)}`,
+          );
+          return;
+        })
+    : undefined;
+
   const result = await dial({ config, to, pool, logger });
   if (result.kind !== "answered") {
     return {
@@ -311,22 +326,10 @@ async function testTrunk({
   }
   const { call } = result;
   try {
-    await call.pause({ ms: 400 });
-    let spoke = false;
-    if (tts !== undefined) {
-      try {
-        const spoken = await tts.synthesize({
-          text: "This is a test call from Checkstack.",
-          locale: "en",
-        });
-        await call.say({ pcm: ttsToPcm({ result: spoken }) });
-        spoke = true;
-      } catch (error) {
-        logger.warn(
-          `Test call: speech synthesis failed, playing a chime instead: ${extractErrorMessage(error)}`,
-        );
-      }
-    }
+    await call.pause({ ms: ANSWER_PAUSE_MS });
+    const spoken = await speaking;
+    if (spoken) await call.say({ pcm: ttsToPcm({ result: spoken }) });
+    const spoke = spoken !== undefined;
     if (!spoke) {
       await call.say({ pcm: tonePcm({ ms: 350, hz: 880 }) });
       await call.say({ pcm: tonePcm({ ms: 350, hz: 660 }) });

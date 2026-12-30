@@ -59,9 +59,15 @@ export type GatherResult =
   | { reason: "timeout"; digits: string }
   | { reason: "hangup"; digits: string };
 
+/** 8 kHz 16-bit mono PCM: whole, or piece by piece as it is produced. */
+export type PromptAudio = Uint8Array | AsyncIterable<Uint8Array>;
+
+const isSilent = (audio: PromptAudio | undefined) =>
+  audio === undefined || (audio instanceof Uint8Array && audio.length === 0);
+
 export interface GatherArgs {
-  /** Prompt to play first (8 kHz 16-bit mono PCM); a digit interrupts it. */
-  promptPcm?: Uint8Array;
+  /** Prompt to play first; a digit interrupts it. */
+  promptPcm?: PromptAudio;
   /** How long to wait for a digit after the prompt finished. */
   timeoutMs: number;
   maxDigits: number;
@@ -75,8 +81,8 @@ export type ListenResult =
   | { reason: "hangup" };
 
 export interface ListenArgs {
-  /** Prompt to play first (8 kHz 16-bit mono PCM); a digit interrupts it. */
-  promptPcm?: Uint8Array;
+  /** Prompt to play first; a digit interrupts it. */
+  promptPcm?: PromptAudio;
   /** How long to wait for the caller to start speaking (or press a key) after the prompt. */
   timeoutMs: number;
   /** Longest answer recorded. */
@@ -187,6 +193,23 @@ export class ActiveSipCall {
     });
   }
 
+  /** Play a prompt until it ends or `isOver` says a key or the hangup ended it. */
+  private async playPrompt({
+    prompt,
+    isOver,
+  }: {
+    prompt: PromptAudio;
+    isOver: () => boolean;
+  }): Promise<PlaybackResult> {
+    for await (const pcm of prompt instanceof Uint8Array ? [prompt] : prompt) {
+      if (isOver()) return "interrupted";
+      if (pcm.length === 0) continue;
+      if ((await this.parts.rtp.play({ pcm })) === "interrupted")
+        return "interrupted";
+    }
+    return isOver() ? "interrupted" : "completed";
+  }
+
   /**
    * Play an optional prompt (barge-in: the first digit cuts it) and collect
    * digits. Digits pressed before the gather starts are discarded.
@@ -199,7 +222,7 @@ export class ActiveSipCall {
     if (this.hasEnded) return { reason: "hangup", digits: "" };
     this.queue.length = 0;
     const collected: string[] = [];
-    return new Promise<GatherResult>((resolve) => {
+    return new Promise<GatherResult>((resolve, reject) => {
       let timer: ReturnType<typeof setTimeout> | undefined;
       let settled = false;
       const finish = (result: GatherResult) => {
@@ -227,14 +250,17 @@ export class ActiveSipCall {
           finish({ reason: "digits", digits: collected.join("") });
         else armTimeout();
       };
-      if (promptPcm !== undefined && promptPcm.length > 0) {
-        void this.parts.rtp.play({ pcm: promptPcm }).then((result) => {
+      if (promptPcm === undefined || isSilent(promptPcm)) {
+        armTimeout();
+      } else {
+        this.playPrompt({
+          prompt: promptPcm,
+          isOver: () => settled || collected.length > 0,
+        }).then((result) => {
           if (!settled && result === "completed" && collected.length === 0)
             armTimeout();
           // interrupted by a digit: the digit handler already armed the timer
-        });
-      } else {
-        armTimeout();
+        }, reject);
       }
     });
   }
@@ -256,7 +282,7 @@ export class ActiveSipCall {
   }: ListenArgs): Promise<ListenResult> {
     if (this.hasEnded) return { reason: "hangup" };
     this.queue.length = 0;
-    return new Promise<ListenResult>((resolve) => {
+    return new Promise<ListenResult>((resolve, reject) => {
       let settled = false;
       let listening = false;
       let detector: SpeechEndpointDetector | undefined;
@@ -345,13 +371,16 @@ export class ActiveSipCall {
         }, LISTEN_TICK_MS);
       };
 
-      if (promptPcm !== undefined && promptPcm.length > 0) {
-        void this.parts.rtp.play({ pcm: promptPcm }).then((result) => {
-          // Interrupted by a key: the digit listener already finished the listen.
-          if (result === "completed") startListening();
-        });
-      } else {
+      if (promptPcm === undefined || isSilent(promptPcm)) {
         startListening();
+      } else {
+        this.playPrompt({ prompt: promptPcm, isOver: () => settled }).then(
+          (result) => {
+            // Interrupted by a key: the digit listener already finished the listen.
+            if (result === "completed") startListening();
+          },
+          reject,
+        );
       }
     });
   }
