@@ -87,6 +87,23 @@ describe("canViewDashboard", () => {
     ).toBe(false);
   });
 
+  it("public: a signed-in caller without the read rule opens it like a visitor", () => {
+    for (const kind of ["user", "application"] as const) {
+      const signedIn = viewer({ kind, hasReadRule: false });
+      expect(canViewDashboard({ viewer: signedIn, dashboard: dash("public"), hasTeamGrant: false })).toBe(true);
+      for (const other of ["team", "authenticated", "roles"] as const) {
+        expect(canViewDashboard({ viewer: signedIn, dashboard: dash(other, ["r"]), hasTeamGrant: false })).toBe(false);
+      }
+      expect(
+        canViewDashboard({
+          viewer: viewer({ kind, hasReadRule: false, hasPublishedRule: false }),
+          dashboard: dash("public"),
+          hasTeamGrant: false,
+        }),
+      ).toBe(false);
+    }
+  });
+
   it("anonymous callers never pass through a (spoofed) grant or manage flag", () => {
     expect(
       canViewDashboard({
@@ -181,10 +198,25 @@ describe("filterDashboardsForCaller", () => {
   it("a team viewer with NO global rule sees exactly the dashboards their grants allow", async () => {
     // No dashboards rule at all: the middleware lets them in through the team
     // grant (type-scoped), and the handler narrows to the granted dashboards
-    // plus nothing else (the signed-in/public visibility needs the read rule).
+    // and the public ones a visitor could open (none here: switched off).
     const teamOnly = { type: "user" as const, id: "t", accessRules: [] };
-    expect(await run(teamOnly, makeAuth({ granted: ["d-team"] }))).toEqual(["d-team"]);
-    expect(await run(teamOnly, makeAuth())).toEqual([]);
+    const closed = { anonymousRules: [] };
+    expect(await run(teamOnly, makeAuth({ ...closed, granted: ["d-team"] }))).toEqual(["d-team"]);
+    expect(await run(teamOnly, makeAuth(closed))).toEqual([]);
+  });
+
+  it("a signed-in caller without any dashboards rule sees what a visitor sees", async () => {
+    const noRules = { type: "user" as const, id: "n", accessRules: [] };
+    expect(await run(noRules, makeAuth())).toEqual(["g-public"]);
+    // Switched off for visitors and not held: nothing.
+    expect(await run(noRules, makeAuth({ anonymousRules: [] }))).toEqual([]);
+    // Held by the caller: still allowed.
+    expect(
+      await run(
+        { ...noRules, accessRules: ["dashboards.published.read"] },
+        makeAuth({ anonymousRules: [] }),
+      ),
+    ).toEqual(["g-public"]);
   });
 
   it("anonymous visitors only see public dashboards", async () => {

@@ -147,11 +147,12 @@ export const dashboardsContract = {
         "Get a dashboard that is published publicly, as a visitor who is not signed in sees it. Returns null when it is not public.",
     },
     userType: "public",
-    access: [dashboardsAccess.published],
-    instanceAccess: { by: "global" },
+    // Handler-enforced: a signed-in caller without the rule may still open what
+    // the Anonymous role may, which no declarative mode can express.
+    access: [],
     accessNote: {
       summary:
-        "returns the dashboard only when its visibility is `public` and its catalog system (if any) is readable by the caller; null otherwise.",
+        "returns the dashboard only when its visibility is `public`, its catalog system (if any) is readable, and the caller may open public dashboards (`dashboards.published.read`, its own or the Anonymous role's) or may view this dashboard anyway; null otherwise.",
     },
   })
     .input(z.object({ id: ResourceIdSchema.describe("Id of the dashboard.") }))

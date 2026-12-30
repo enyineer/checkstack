@@ -27,6 +27,7 @@ import {
 import {
   DASHBOARD_WALL_VIEW,
   dashboardsResource,
+  dashboardsAccess,
   dashboardsCapabilities,
   dashboardsContract,
   dashboardsRoutes,
@@ -75,6 +76,8 @@ export default createBackendPlugin({
       inherits: { parent: catalogSystemResource, kind: "configuration" },
     });
     env.registerCapabilities(Object.values(dashboardsCapabilities));
+    // No procedure carries it: the published read checks it in its handler.
+    env.registerAccessRules([dashboardsAccess.published]);
     // Data sources and widgets, contributed by their owning plugins, so AI
     // agents can discover them and drafted dashboards are validated.
     const buildingBlocks = createBuildingBlocksRegistry();

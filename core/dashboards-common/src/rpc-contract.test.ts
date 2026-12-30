@@ -73,7 +73,8 @@ describe("dashboardsContract authorization wiring", () => {
     expect(metaFor("getDashboard").instanceAccess).toEqual({ by: "type" });
     expect(metaFor("listDashboards").instanceAccess).toEqual({ by: "type" });
     expect(metaFor("getPublishedDashboard").userType).toBe("public");
-    expect(metaFor("getPublishedDashboard").access).toEqual([dashboardsAccess.published]);
+    // The published rule is checked in the handler (read-access.test.ts).
+    expect(metaFor("getPublishedDashboard").access).toEqual([]);
     expect(metaFor("getPublishedDashboard").accessNote?.summary.length).toBeGreaterThan(0);
   });
 
