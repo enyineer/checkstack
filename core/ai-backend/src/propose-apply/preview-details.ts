@@ -1,6 +1,5 @@
-import { toJsonSchema } from "@checkstack/common";
+import { toJsonSchema, type AiNameSpec } from "@checkstack/common";
 import type { RpcClient } from "@checkstack/backend-api";
-import { AuthApi } from "@checkstack/auth-common";
 import {
   buildChangeRows,
   buildPreviewDetails,
@@ -12,59 +11,77 @@ import {
   type JsonSchemaNode,
 } from "@checkstack/ai-common";
 import type { z } from "zod";
+import { namePreview } from "../preview-names";
+import { resourceHints } from "../projection";
 
-/**
- * Resolve every resource id the payload names (from the input schema's
- * `x-resource` hints) to a display name, AS THE CALLER: the same
- * `auth.resolveResourceNames` the Teams page uses, so a caller never learns
- * the name of a resource they cannot see (it stays an id). A failing resolver
- * leaves the ids as they are: a readable card is a nicety, never a blocker.
- */
-async function resolveNames({
-  ids,
-  rpcClient,
-}: {
-  ids: Map<string, Set<string>>;
-  rpcClient: RpcClient;
-}): Promise<Map<string, string>> {
-  const names = new Map<string, string>();
-  const auth = rpcClient.forPlugin(AuthApi);
-  await Promise.all(
-    [...ids].map(async ([resourceType, set]) => {
-      try {
-        const result = await auth.resolveResourceNames({
-          resourceType,
-          resourceIds: [...set].slice(0, 500),
-        });
-        for (const [id, name] of Object.entries(result.names)) {
-          names.set(id, name);
-        }
-      } catch {
-        // Unresolvable: the id is shown as is.
-      }
-    }),
-  );
-  return names;
+const escapeRegExp = (text: string) => text.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+
+/** Every whole occurrence of an id in a text, replaced by its name. */
+function renameIn({ text, names }: { text: string; names: Record<string, string> }): string {
+  let out = text;
+  for (const [id, name] of Object.entries(names)) {
+    out = out.replaceAll(
+      new RegExp(String.raw`(?<![\w-])${escapeRegExp(id)}(?![\w-])`, "g"),
+      () => name,
+    );
+  }
+  return out;
 }
 
-/** The names the tool resolved itself, plus those of the other hinted ids. */
-async function namesFor({
+/**
+ * Name the records of a proposal before anything of it is shown. A tool
+ * generated from a contract has done so already (`preview.names`); a
+ * hand-authored one gets the same treatment here: the ids of its payload and
+ * changes are named AS THE CALLER, and its own summary and rows are rewritten,
+ * so no card shows a record id.
+ */
+export async function namedProposal({
   preview,
-  ids,
+  tool,
+  toolName,
+  resourceTypes,
   rpcClient,
 }: {
   preview: AiProposalPreview;
-  ids: Map<string, Set<string>>;
+  tool: { input: z.ZodType<unknown>; names?: Record<string, AiNameSpec> };
+  toolName: string;
+  resourceTypes: ReadonlySet<string>;
   rpcClient: RpcClient;
-}): Promise<Map<string, string>> {
-  const own = new Map(Object.entries(preview.names ?? {}));
-  const open = new Map(
-    [...ids]
-      .map(([type, set]) => [type, new Set([...set].filter((id) => !own.has(id)))] as const)
-      .filter(([, set]) => set.size > 0),
-  );
-  const resolved = open.size > 0 ? await resolveNames({ ids: open, rpcClient }) : [];
-  return new Map([...resolved, ...own]);
+}): Promise<AiProposalPreview> {
+  if (preview.names) return preview;
+  const schema = inputJsonSchema(tool.input);
+  const known = new Map(collectResourceIds({ value: preview.payload, schema }));
+  for (const [type, ids] of collectDiffResourceIds({ diff: preview.diff ?? [], schema })) {
+    known.set(type, new Set([...(known.get(type) ?? []), ...ids]));
+  }
+  const [pluginId = "", procedureKey = ""] = toolName.split(/[._]/);
+  const { byId } = await namePreview({
+    input: preview.payload,
+    current: undefined,
+    known,
+    context: {
+      pluginId,
+      procedureKey,
+      names: tool.names,
+      hints: resourceHints({ schema: tool.input }),
+      targets: new Map(),
+      resourceTypes,
+    },
+    rpcClient,
+  });
+  return {
+    ...preview,
+    names: byId,
+    summary: renameIn({ text: preview.summary, names: byId }),
+    ...(preview.details
+      ? {
+          details: preview.details.map((row) => ({
+            ...row,
+            value: renameIn({ text: row.value, names: byId }),
+          })),
+        }
+      : {}),
+  };
 }
 
 function inputJsonSchema(
@@ -83,40 +100,34 @@ function inputJsonSchema(
  * resolved) wins; every other mutate tool gets rows derived from its payload
  * and input schema, so NO card falls back to raw JSON.
  */
-export async function previewDetailsFor({
+export function previewDetailsFor({
   preview,
   input,
-  rpcClient,
 }: {
   preview: AiProposalPreview;
   input: z.ZodType<unknown>;
-  rpcClient: RpcClient;
-}): Promise<AiPreviewDetail[]> {
+}): AiPreviewDetail[] {
   if (preview.details && preview.details.length > 0) return preview.details;
   const schema = inputJsonSchema(input);
-  const ids = collectResourceIds({ value: preview.payload, schema });
-  const names = await namesFor({ preview, ids, rpcClient });
+  const names = new Map(Object.entries(preview.names ?? {}));
   return buildPreviewDetails({ value: preview.payload, schema, names });
 }
 
 /**
  * The changes of an update for its confirm / applied card, in the words of the
  * form: labels, durations and choices from the input schema, names instead of
- * ids (resolved AS THE CALLER), secrets hidden.
+ * ids (see {@link namedProposal}), secrets hidden.
  */
-export async function changeRowsFor({
+export function changeRowsFor({
   preview,
   input,
-  rpcClient,
 }: {
   preview: AiProposalPreview;
   input: z.ZodType<unknown>;
-  rpcClient: RpcClient;
-}): Promise<AiChangeRow[] | undefined> {
+}): AiChangeRow[] | undefined {
   if (!preview.diff || preview.diff.length === 0) return undefined;
   const { diff } = preview;
   const schema = inputJsonSchema(input);
-  const ids = collectDiffResourceIds({ diff, schema });
-  const names = await namesFor({ preview, ids, rpcClient });
+  const names = new Map(Object.entries(preview.names ?? {}));
   return buildChangeRows({ diff, schema, names });
 }

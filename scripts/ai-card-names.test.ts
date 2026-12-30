@@ -59,6 +59,28 @@ const writeTools = collectContractExposures({ contracts }).projections.filter(
   (spec) => spec.exposure.effect !== "read",
 );
 
+/** The object schemas a node can be (through unions). */
+function objects(node: SchemaNode): SchemaNode[] {
+  const branches = node.anyOf ?? node.oneOf ?? node.allOf;
+  if (branches) return branches.flatMap((branch) => objects(branch));
+  return node.properties || node.items ? [node] : [];
+}
+
+/** The schemas at a dotted path. */
+function at(node: SchemaNode, path: string): SchemaNode[] {
+  let found = [node];
+  for (const key of path.split(".")) {
+    found = found.flatMap((current) => {
+      const branches = current.anyOf ?? current.oneOf ?? current.allOf;
+      return (branches ?? [current]).flatMap((branch) => {
+        const next = branch.properties?.[key];
+        return next ? [next] : [];
+      });
+    });
+  }
+  return found;
+}
+
 /** An input filling every field of the schema; ids hold recognizable values. */
 function sample(node: SchemaNode | undefined, path: string, ids: Map<string, string>): unknown {
   if (!node) return "text";
@@ -167,7 +189,7 @@ describe("confirm cards name their records", () => {
           ...Object.fromEntries(
             [...Object.keys(naming.read.args ?? {}), ...(each ? [each.arg] : [])].map((field) => [
               field,
-              "text",
+              naming.read.args?.[field] === "$ids" ? ["text"] : "text",
             ]),
           ),
         };
@@ -182,6 +204,55 @@ describe("confirm cards name their records", () => {
       }
     }
     expect(rejected).toEqual([]);
+  });
+
+  it("reads only paths the procedure's output has", () => {
+    const broken: string[] = [];
+    let checked = 0;
+    for (const spec of writeTools) {
+      if (spec.exposure.effect === "read") continue;
+      for (const [path, naming] of Object.entries(spec.exposure.names ?? {})) {
+        if (!("read" in naming)) continue;
+        checked++;
+        const { procedure, plugin, items, match = "id", label, paging } = naming.read;
+        const contract = contracts.get(plugin ?? spec.pluginId);
+        const def = (
+          contract?.[procedure] as { "~orpc": { outputSchema?: never; inputSchema?: never } }
+        )["~orpc"];
+        const where = `${spec.pluginId}.${spec.procedureKey}: ${path} -> ${procedure}`;
+        const output = toJsonSchema(def.outputSchema!, { io: "output" }) as SchemaNode;
+        const found = items ? at(output, items) : objects(output);
+        const records = found.flatMap((node) => (node.items ? objects(node.items) : objects(node)));
+        const has = (field: string) => records.some((record) => at(record, field).length > 0);
+        if (records.length === 0) broken.push(`${where}: items "${items ?? ""}"`);
+        else if (!has(match)) broken.push(`${where}: match "${match}"`);
+        else if (label) {
+          for (const [, field] of label.matchAll(/current\.([\w.]+)/g)) {
+            if (!has(field!)) broken.push(`${where}: label "${field}"`);
+          }
+        } else if (!["name", "title", "label", "displayName"].some((field) => has(field))) {
+          broken.push(`${where}: no name field and no label`);
+        }
+        const input = def.inputSchema
+          ? (toJsonSchema(def.inputSchema, { io: "input" }) as SchemaNode)
+          : undefined;
+        const takes = (field: string) => !!input && at(input, field).length > 0;
+        // A list that can be truncated is paged, or filtered by the ids.
+        const filtered = Object.values(naming.read.args ?? {}).includes("$ids");
+        if (takes("limit") && !filtered && !paging) broken.push(`${where}: needs paging`);
+        if (paging === "offset" && !(takes("offset") && naming.read.input?.["limit"])) {
+          broken.push(`${where}: offset paging needs offset and input.limit`);
+        }
+        if (paging === "cursor" && !(takes("cursor") && at(output, "nextCursor").length > 0)) {
+          broken.push(`${where}: cursor paging needs cursor and nextCursor`);
+        }
+        for (const field of Object.keys(naming.read.args ?? {})) {
+          if (!takes(field)) broken.push(`${where}: args "${field}"`);
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(40);
+    expect(broken).toEqual([]);
   });
 
   it("prints no bare id in any summary, row or change", async () => {
@@ -208,15 +279,13 @@ describe("confirm cards name their records", () => {
         context,
         rpcClient: emptyRpcClient as never,
       });
-      const rows = await previewDetailsFor({
+      const rows = previewDetailsFor({
         preview: card,
         input: plan.schema,
-        rpcClient: emptyRpcClient as never,
       });
-      const changes = await changeRowsFor({
+      const changes = changeRowsFor({
         preview: card,
         input: plan.schema,
-        rpcClient: emptyRpcClient as never,
       });
       const shown = JSON.stringify({ summary: card.summary, rows, changes });
       // Ids the platform shows on purpose (type ids, keys inside a draft).

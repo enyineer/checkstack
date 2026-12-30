@@ -372,7 +372,7 @@ export const healthCheckContract = {
       effect: "mutate",
       names: {
         existingConfigurationId: { resource: "healthcheck.healthcheck", noun: "health check" },
-        satelliteId: { noun: "satellite", read: { procedure: "listSatellites", plugin: "satellite", items: "satellites" } },
+        satelliteId: { noun: "satellite", read: { procedure: "getSatellite", plugin: "satellite", args: { id: "$id" } } },
         "upToStep.collectorEntryId": { readable: true },
         "upToStep.stepId": { readable: true },
       },
@@ -961,7 +961,7 @@ export const healthCheckContract = {
       effect: "mutate",
       names: {
         "body.configurationId": { resource: "healthcheck.healthcheck", noun: "health check" },
-        "body.satelliteIds": { noun: "satellite", read: { procedure: "listSatellites", plugin: "satellite", items: "satellites" } },
+        "body.satelliteIds": { noun: "satellite", read: { procedure: "getSatellite", plugin: "satellite", args: { id: "$id" } } },
       },
       description:
         "Assign an existing health check to a system, or update an existing assignment's settings, and schedule it. Find the check id with {{tool:healthcheck.status}} and the system id with {{tool:catalog.listSystems}}. To create and assign a new check in one step use {{tool:healthcheck.propose}}.",

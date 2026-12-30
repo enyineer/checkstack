@@ -19,6 +19,7 @@ import {
   formatProblems,
   problemsFromSyncReport,
   checkToolTitles,
+  checkCardIdFields,
 } from "./check-ai-surface.logic";
 
 const known = new Map([
@@ -452,5 +453,29 @@ describe("checkToolTitles", () => {
       ],
     });
     expect(problems.map((p) => p.subject)).toEqual(["a_one", "b_two"]);
+  });
+});
+
+describe("checkCardIdFields", () => {
+  test("reports each input field the card cannot name", () => {
+    const problems = checkCardIdFields({
+      tools: [
+        {
+          name: "demo.act",
+          inputSchema: {
+            type: "object",
+            properties: { title: {}, items: { items: { properties: { widgetId: {} } } } },
+          },
+          isUnnamed: (path) => path === "items.widgetId",
+        },
+      ],
+    });
+    expect(problems).toEqual([
+      {
+        kind: "card-id",
+        subject: "demo.act",
+        message: 'the confirm card cannot name "items.widgetId"; declare it in the tool\'s `names`',
+      },
+    ]);
   });
 });

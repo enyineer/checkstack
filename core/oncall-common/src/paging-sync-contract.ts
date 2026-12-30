@@ -199,7 +199,7 @@ export const oncallPagingSyncProcedures = {
       effect: "mutate",
       names: {
         connectionId: { noun: "connection", read: { procedure: "listPagingSyncConnections", args: { providerId: "providerId" } } },
-        externalServiceId: { noun: "service", read: { procedure: "listPagingSyncServices", args: { providerId: "providerId", connectionId: "connectionId" } } },
+        externalServiceId: { noun: "service", read: { procedure: "listPagingSyncServices", partial: true, args: { providerId: "providerId", connectionId: "connectionId" } } },
       },
       description:
         "Create a sync target: pick a provider ({{tool:oncall.listPagingSyncProviders}}), one of its connections ({{tool:oncall.listPagingSyncConnections}}) and optionally a service ({{tool:oncall.listPagingSyncServices}}). Every on-call alert is then sent there.",
@@ -221,7 +221,7 @@ export const oncallPagingSyncProcedures = {
       names: {
         id: { noun: "paging sync target", read: { procedure: "listPagingSyncTargets" } },
         connectionId: { noun: "connection", read: { procedure: "listPagingSyncConnections", args: { providerId: "providerId" } } },
-        externalServiceId: { noun: "service", read: { procedure: "listPagingSyncServices", args: { providerId: "providerId", connectionId: "connectionId" } } },
+        externalServiceId: { noun: "service", read: { procedure: "listPagingSyncServices", partial: true, args: { providerId: "providerId", connectionId: "connectionId" } } },
       },
       description:
         "Change a sync target's name, connection, service or enabled flag. Find the id with {{tool:oncall.listPagingSyncTargets}}.",

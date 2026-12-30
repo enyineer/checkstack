@@ -645,6 +645,20 @@ describe("team channel delivery", () => {
 });
 
 describe("team channel visibility (members read-only)", () => {
+  it("names a channel for those who may see it, and nobody else", async () => {
+    const row = channelRow();
+    const { service } = await setup({
+      rows: new Map<unknown, Row[]>([[schema.notificationTeamChannels, [row]]]),
+    });
+    const id = row.id;
+    const stranger = { type: "user", id: "stranger", accessRules: [] } as const;
+    for (const user of [member, manager]) {
+      expect(await service.getVisible({ user, id })).toMatchObject({ teamId: "t1" });
+    }
+    expect(await service.getVisible({ user: stranger, id })).toBeNull();
+    expect(await service.getVisible({ user: member, id: "not-a-uuid" })).toBeNull();
+  });
+
   it("a member may view but not manage; a stranger may do neither", async () => {
     const { service } = await setup();
     expect(await service.accessOf({ user: member, teamId: "t1" })).toEqual({

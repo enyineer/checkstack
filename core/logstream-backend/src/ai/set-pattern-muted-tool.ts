@@ -76,6 +76,18 @@ export function createSetPatternMutedTool({
     description:
       "Mute or unmute a log pattern for alerting. A muted pattern's lines are still stored, searchable and counted, but no longer count toward the stream's error metrics, error-rate health checks, anomaly detection or error-spike events. Health checks that watch this exact pattern keep alerting. Use muteForHours for a temporary mute. Find the ids with {{tool:logstream.listStreams}} and {{tool:logstream.listPatterns}} first.",
     effect: "mutate",
+    names: {
+      streamId: { resource: "logstream.stream", noun: "log stream" },
+      patternId: {
+        noun: "log pattern",
+        read: {
+          procedure: "listPatterns",
+          input: { limit: 500, includeHidden: true },
+          args: { streamId: "streamId", ids: "$ids" },
+          label: "\"{current.template}\"",
+        },
+      },
+    },
     input: SetPatternMutedToolInputSchema,
     requiredAccessRules: [
       logstreamAccess.operate.qualifiedId,

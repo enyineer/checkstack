@@ -217,7 +217,7 @@ export const oncallContract = {
       label: "Remove override",
       effect: "destructive",
       names: {
-        overrideId: { noun: "override", read: { procedure: "getSchedule", args: { id: "scheduleId" }, items: "overrides", label: "from {current.start} to {current.end}" } },
+        overrideId: { noun: "override", read: { procedure: "getSchedule", partial: true, args: { id: "scheduleId" }, items: "overrides", label: "from {current.start} to {current.end}" } },
       },
       description:
         "Remove an override from a schedule. The rotation applies again for that period. Get the override id from {{tool:oncall.getSchedule}}.",

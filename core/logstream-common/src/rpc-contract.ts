@@ -123,7 +123,7 @@ export const logstreamContract = {
       label: "Update log stream",
       effect: "mutate",
       names: {
-        "body.config.severityRules.patternOverrides.patternId": { noun: "log pattern", read: { procedure: "listPatterns", input: { limit: 500 }, args: { streamId: "id" }, label: "\"{current.template}\"" } },
+        "body.config.severityRules.patternOverrides.patternId": { noun: "log pattern", read: { procedure: "listPatterns", input: { limit: 500, includeHidden: true }, args: { streamId: "id", ids: "$ids" }, label: "\"{current.template}\"" } },
       },
       // Shorter retention deletes stored data at the next cleanup.
       destructiveWhen: changesRetention,
@@ -563,7 +563,7 @@ export const logstreamContract = {
       label: "Delete log pattern",
       effect: "destructive",
       names: {
-        patternId: { noun: "log pattern", read: { procedure: "listPatterns", input: { limit: 500 }, args: { streamId: "streamId" }, label: "\"{current.template}\"" } },
+        patternId: { noun: "log pattern", read: { procedure: "listPatterns", input: { limit: 500, includeHidden: true }, args: { streamId: "streamId", ids: "$ids" }, label: "\"{current.template}\"" } },
       },
       description:
         "Delete a user-authored log pattern from a stream. Mined patterns cannot be deleted; hide them with {{tool:logstream.setPatternHidden}} instead. Find pattern ids with {{tool:logstream.listPatterns}}.",
@@ -587,7 +587,7 @@ export const logstreamContract = {
       label: "Hide or show log pattern",
       effect: "mutate",
       names: {
-        patternId: { noun: "log pattern", read: { procedure: "listPatterns", input: { limit: 500 }, args: { streamId: "streamId" }, label: "\"{current.template}\"" } },
+        patternId: { noun: "log pattern", read: { procedure: "listPatterns", input: { limit: 500, includeHidden: true }, args: { streamId: "streamId", ids: "$ids" }, label: "\"{current.template}\"" } },
       },
       description:
         "Hide or unhide a log pattern. A hidden pattern still counts in aggregates but its raw lines are no longer stored and it leaves the default listings. Find pattern ids with {{tool:logstream.listPatterns}}.",

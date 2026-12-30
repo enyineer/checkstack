@@ -176,7 +176,7 @@ export const notificationContract = {
       label: "Mark notification as read",
       effect: "mutate",
       names: {
-        id: { noun: "notification", read: { procedure: "getNotifications", input: { limit: 100 }, items: "items", label: "{current.title}" } },
+        id: { noun: "notification", read: { procedure: "getNotifications", paging: "offset", input: { limit: 100 }, items: "items", label: "{current.title}" } },
       },
       description:
         "Mark one notification as read, or all of the current user's notifications when no id is given. Find ids with {{tool:notification.getNotifications}}.",
@@ -219,7 +219,7 @@ export const notificationContract = {
       label: "Delete notification",
       effect: "destructive",
       names: {
-        id: { noun: "notification", read: { procedure: "getNotifications", input: { limit: 100 }, items: "items", label: "{current.title}" } },
+        id: { noun: "notification", read: { procedure: "getNotifications", paging: "offset", input: { limit: 100 }, items: "items", label: "{current.title}" } },
       },
       description:
         "Delete one of the current user's notifications. Find the id with {{tool:notification.getNotifications}}.",

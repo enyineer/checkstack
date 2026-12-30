@@ -320,6 +320,10 @@ export function createHealthcheckUpdateTool(): RegisteredAiTool<
     description:
       "Update an existing health-check configuration by id with a partial body (only provided fields change). assignmentDefaults (thresholds, recovery, locations, environments, notifications, retention) applies to every assigned system that follows the defaults; systems that override a setting keep it. The merged result is validated like create (use {{tool:healthcheck.getCapabilitySchema}} for exact config fields and assertable result fields + operators). Find the id with the health-check read tools first.",
     effect: "mutate",
+    names: {
+      id: { resource: "healthcheck.healthcheck", noun: "health check" },
+      "body.assignmentDefaults.satelliteIds": { noun: "satellite", read: { procedure: "getSatellite", plugin: "satellite", args: { id: "$id" } } },
+    },
     input: HealthcheckUpdateInputSchema,
     requiredAccessRules: [
       healthCheckAccess.configuration.manage.qualifiedId,

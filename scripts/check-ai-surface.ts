@@ -49,7 +49,12 @@ import { contributionHandle } from "../core/backend-api/src/contribution.ts";
 import { createAiToolRegistry } from "../core/ai-backend/src/tool-registry.ts";
 import type { RegisteredAiTool } from "../core/ai-backend-api/src/tool.ts";
 import { createContractToolSync } from "../core/ai-backend/src/contract-tools.ts";
-import { collectContractExposures } from "../core/ai-backend/src/projection.ts";
+import {
+  collectContractExposures,
+  collectNamedResourceTypes,
+  resourceHints,
+} from "../core/ai-backend/src/projection.ts";
+import { classifyField } from "../core/ai-backend/src/preview-names.ts";
 import { createGuidanceRegistry } from "../core/ai-backend/src/guidance.ts";
 import { PLATFORM_GUIDANCE_SECTIONS } from "../core/ai-backend/src/platform-guidance.ts";
 import {
@@ -134,6 +139,7 @@ import { createProposeRoleTool } from "../core/auth-backend/src/ai/propose-role-
 import {
   checkAliases,
   checkApprovalClaims,
+  checkCardIdFields,
   checkBareToolReferences,
   checkCoveredSources,
   checkDefaultAliases,
@@ -486,7 +492,8 @@ export async function buildRealToolSet({
     guidance.register(section);
   }
   registerHandAuthored({ registry, guidance, problems });
-  const handAuthoredCount = registry.getTools().length;
+  const handAuthored = registry.getTools();
+  const handAuthoredCount = handAuthored.length;
 
   const { contracts, problems: contractProblems } = await loadContracts();
   problems.push(...contractProblems);
@@ -496,19 +503,49 @@ export async function buildRealToolSet({
   });
   const report = sync.sync();
   problems.push(...problemsFromSyncReport({ report }));
-  return { registry, guidance, contracts, handAuthoredCount, report };
+  return { registry, guidance, contracts, handAuthored, handAuthoredCount, report };
 }
 
 async function main(): Promise<void> {
   const problems: SurfaceProblem[] = [];
 
   // 1. Real tool set: hand-authored first, then the contract projection.
-  const { registry, guidance, contracts, handAuthoredCount, report } =
+  const { registry, guidance, contracts, handAuthored, handAuthoredCount, report } =
     await buildRealToolSet({ problems });
 
   const tools = registry.getTools();
   const toolNames = new Set(tools.map((tool) => tool.id));
   const resolveName = (name: string) => registry.resolveName(name);
+
+  // Every id a hand-authored write tool takes must be nameable on its card.
+  const resourceTypes = collectNamedResourceTypes({ contracts });
+  problems.push(
+    ...checkCardIdFields({
+      tools: handAuthored
+        .filter((tool) => tool.effect !== "read")
+        .map((tool) => {
+          const [pluginId = "", procedureKey = ""] = tool.id.split(/[._]/);
+          const context = {
+            pluginId,
+            procedureKey,
+            names: tool.names,
+            hints: resourceHints({ schema: tool.input }),
+            targets: new Map<string, string>(),
+            resourceTypes,
+          };
+          return {
+            name: tool.id,
+            inputSchema: toJsonSchema(tool.input, { io: "input" }),
+            isUnnamed: (path: string) => {
+              const spec = tool.names?.[path];
+              if (spec && "resourceFrom" in spec) return false;
+              const naming = classifyField({ path, sibling: () => {}, context });
+              return naming?.kind === "unclassified";
+            },
+          };
+        }),
+    }),
+  );
 
   // Tool names and aliases are stored in AI memories, skills and conversations,
   // so none may disappear or change meaning. `--update-tool-names` re-records

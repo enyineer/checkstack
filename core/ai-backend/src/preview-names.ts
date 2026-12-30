@@ -2,7 +2,9 @@
  * Names for the ids a confirm card would otherwise print. Every generated write
  * tool goes through here: the ids of its input (and of the record it loaded)
  * are turned into the records' names, read AS THE CALLER, so a name the caller
- * may not read is never shown. An id that names nothing reads "Unknown <thing>".
+ * may not read is never shown, and neither is an id. "Unknown <thing>" means the
+ * record does not exist or the caller may not see it; a lookup that failed reads
+ * "a <thing> (name could not be loaded)" instead.
  *
  * Which record an id field targets is decided in this order: the procedure's
  * `ai.names`, an `x-resource` hint, the `instanceAccess` of the procedure, then
@@ -58,6 +60,16 @@ export const AUTH_RECORD_TYPES: readonly string[] = Object.keys(AUTH_LISTS);
 const MAX_LABEL = 80;
 /** An `args` path that stands for the id being named. */
 const THE_ID = "$id";
+/** An `args` path that stands for all ids being named. */
+const ALL_IDS = "$ids";
+/** The most pages one lookup follows before it gives up. */
+const MAX_PAGES = 20;
+/** Errors that answer "there is no such record for you", not "the read broke". */
+const ABSENT_CODES: ReadonlySet<unknown> = new Set([
+  "NOT_FOUND",
+  "FORBIDDEN",
+  "UNAUTHORIZED",
+]);
 /** What `pickResources` takes at once. */
 const PICK_CHUNK = 100;
 
@@ -201,6 +213,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   !Array.isArray(value) &&
   !(value instanceof Date);
 
+type LookedUp = Extract<FieldNaming, { kind: "resource" | "read" }>;
+
 /** Visit every id of a value; `replace` returns what the display copy shows. */
 function walk({
   value,
@@ -253,6 +267,16 @@ function labelOf({ item, template }: { item: unknown; template?: string }): stri
   return undefined;
 }
 
+/** What a lookup found; an id in neither set does not exist for the caller. */
+interface Lookup {
+  names: Map<string, string>;
+  /** Ids whose absence could not be established. */
+  failed: Set<string>;
+}
+
+const isAbsence = (error: unknown) =>
+  typeof error === "object" && error !== null && "code" in error && ABSENT_CODES.has(error.code);
+
 async function resourceNames({
   type,
   ids,
@@ -261,8 +285,8 @@ async function resourceNames({
   type: string;
   ids: string[];
   rpcClient: RpcClient;
-}): Promise<Map<string, string>> {
-  const out = new Map<string, string>();
+}): Promise<Lookup> {
+  const names = new Map<string, string>();
   if (type in AUTH_LISTS) {
     const list = AUTH_LISTS[type as keyof typeof AUTH_LISTS];
     const result = await callPluginProcedure({
@@ -274,9 +298,9 @@ async function resourceNames({
     for (const item of Array.isArray(result) ? result : []) {
       const id = readPreviewPath({ root: item, path: "id" });
       const name = labelOf({ item });
-      if (typeof id === "string" && name) out.set(id, name);
+      if (typeof id === "string" && name) names.set(id, name);
     }
-    return out;
+    return { names, failed: new Set() };
   }
   const auth = rpcClient.forPlugin(AuthApi);
   for (let start = 0; start < ids.length; start += PICK_CHUNK) {
@@ -290,9 +314,9 @@ async function resourceNames({
       offset: 0,
       excludeIds: [],
     });
-    for (const { id, name } of selected) if (name) out.set(id, shorten(name));
+    for (const { id, name } of selected) if (name) names.set(id, shorten(name));
   }
-  return out;
+  return { names, failed: new Set() };
 }
 
 async function readNames({
@@ -307,8 +331,9 @@ async function readNames({
   input: unknown;
   pluginId: string;
   rpcClient: RpcClient;
-}): Promise<Map<string, string>> {
-  const { procedure, plugin, args = {}, each, items, match = "id", label } = spec.read;
+}): Promise<Lookup> {
+  const { procedure, plugin, args = {}, each, items, match = "id", label, paging } = spec.read;
+  const names = new Map<string, string>();
   const call = ({ from, key, input: callInput }: { from?: string; key: string; input: object }) =>
     callPluginProcedure({
       rpcClient,
@@ -316,45 +341,92 @@ async function readNames({
       procedureKey: key,
       input: Object.keys(callInput).length === 0 ? undefined : callInput,
     });
-  const read = async ({ id }: { id?: string }): Promise<unknown[]> => {
-    const callArgs: Record<string, unknown> = {
+  const collect = (list: unknown[]) => {
+    for (const item of list) {
+      const id = readPreviewPath({ root: item, path: match });
+      if (typeof id !== "string" || !ids.includes(id)) continue;
+      const name = labelOf({ item, template: label });
+      if (name) names.set(id, name);
+    }
+  };
+
+  /** One read, over all its pages; `false` when the list may hold more. */
+  const read = async (extra: Record<string, unknown>): Promise<boolean> => {
+    const callInput: Record<string, unknown> = {
       ...spec.read.input,
       ...Object.fromEntries(
         Object.entries(args).map(([field, path]) => [
           field,
-          path === THE_ID ? id : readPreviewPath({ root: input, path }),
+          path === ALL_IDS ? ids : readPreviewPath({ root: input, path }),
         ]),
       ),
+      ...extra,
     };
-    const listed = async (extra: object) => {
-      const result = await call({ from: plugin, key: procedure, input: { ...callArgs, ...extra } });
+    let position: Record<string, unknown> = {};
+    for (let page = 0; page < MAX_PAGES; page++) {
+      const result = await call({
+        from: plugin,
+        key: procedure,
+        input: { ...callInput, ...position },
+      });
       const found = items ? readPreviewPath({ root: result, path: items }) : result;
-      return Array.isArray(found) ? found : [found];
-    };
-    if (!each) return listed({});
-    const owners = await call({ from: each.plugin, key: each.procedure, input: {} });
-    const lists = await Promise.all(
-      (Array.isArray(owners) ? owners : []).map((owner) =>
-        // An owner the caller may not read contributes nothing.
-        listed({ [each.arg]: readPreviewPath({ root: owner, path: "id" }) }).catch(() => []),
-      ),
-    );
-    return lists.flat();
+      const list = Array.isArray(found) ? found : [found];
+      collect(list);
+      if (!paging || names.size === ids.length) return true;
+      if (paging === "cursor") {
+        const cursor = readPreviewPath({ root: result, path: "nextCursor" });
+        if (typeof cursor !== "string") return true;
+        position = { cursor };
+      } else {
+        const limit = Number(spec.read.input?.["limit"]);
+        if (list.length < limit) return true;
+        position = { offset: (page + 1) * limit };
+      }
+    }
+    return false;
   };
-  const out = new Map<string, string>();
-  // A single-record read runs once per id, a list read once.
-  const perId = Object.values(args).includes(THE_ID);
-  const shared = perId ? undefined : await read({});
-  await Promise.all(
-    ids.map(async (id) => {
-      const list = shared ?? (await read({ id }).catch(() => []));
-      const item = list.find((candidate) => readPreviewPath({ root: candidate, path: match }) === id);
-      const name = item === undefined ? undefined : labelOf({ item, template: label });
-      if (name) out.set(id, name);
-    }),
-  );
-  return out;
+
+  // A read that fails for a reason other than absence leaves its ids open.
+  const attempt = async (extra: Record<string, unknown>) => {
+    try {
+      return await read(extra);
+    } catch (error) {
+      return isAbsence(error);
+    }
+  };
+
+  const failed = new Set<string>();
+  const idField = Object.keys(args).find((field) => args[field] === THE_ID);
+  if (idField) {
+    // A single-record read runs once per id.
+    await Promise.all(
+      ids.map(async (id) => {
+        if (!(await attempt({ [idField]: id }))) failed.add(id);
+      }),
+    );
+    return { names, failed };
+  }
+  let complete = !spec.read.partial;
+  if (each) {
+    const owners = await call({ from: each.plugin, key: each.procedure, input: {} });
+    for (const owner of Array.isArray(owners) ? owners : []) {
+      const done = await attempt({ [each.arg]: readPreviewPath({ root: owner, path: "id" }) });
+      complete &&= done;
+    }
+  } else {
+    const done = await attempt({});
+    complete &&= done;
+  }
+  if (!complete) for (const id of ids) if (!names.has(id)) failed.add(id);
+  return { names, failed };
 }
+
+/** "an announcement", "a user". */
+function withArticle(noun: string): string {
+  return /^(?:[aeio]|u(?!se|ni))/i.test(noun) ? `an ${noun}` : `a ${noun}`;
+}
+
+const notLoaded = (noun: string) => `${withArticle(noun)} (name could not be loaded)`;
 
 export interface NamedPreview {
   /** The input and the loaded record with every id replaced by its name. */
@@ -368,11 +440,14 @@ export interface NamedPreview {
 export async function namePreview({
   input,
   current,
+  known,
   context,
   rpcClient,
 }: {
   input: unknown;
   current: unknown;
+  /** Further ids whose resource type the caller already knows (a diff's). */
+  known?: ReadonlyMap<string, ReadonlySet<string>>;
   context: NamingContext;
   rpcClient: RpcClient;
 }): Promise<NamedPreview> {
@@ -383,7 +458,7 @@ export async function namePreview({
     hints: new Map(),
     targets: new Map(),
   };
-  const groups = new Map<string, { naming: Reference["naming"]; ids: Set<string> }>();
+  const groups = new Map<string, { naming: LookedUp; ids: Set<string> }>();
   const references: Reference[] = [];
   const collect = (reference: Reference) => {
     references.push(reference);
@@ -407,6 +482,11 @@ export async function namePreview({
       reference.naming.kind === "unclassified" ? reference.id : collect(reference),
   });
 
+  for (const [type, ids] of known ?? []) {
+    const noun = nounOf({ key: "id", type, context });
+    for (const id of ids) references.push({ id, naming: { kind: "resource", type, noun } });
+  }
+
   for (const { id, naming } of references) {
     if (naming.kind === "unclassified" || naming.kind === "internal") continue;
     const groupKey =
@@ -417,34 +497,41 @@ export async function namePreview({
   }
 
   const found = new Map<string, string>();
+  const failed = new Set<string>();
   await Promise.all(
     [...groups.values()].map(async ({ naming, ids }) => {
       try {
-        const names =
+        const lookup =
           naming.kind === "resource"
             ? await resourceNames({ type: naming.type, ids: [...ids], rpcClient })
-            : naming.kind === "read"
-              ? await readNames({
-                  spec: naming.spec,
-                  ids: [...ids],
-                  input,
-                  pluginId: context.pluginId,
-                  rpcClient,
-                })
-              : new Map<string, string>();
-        for (const [id, name] of names) found.set(id, name);
-      } catch {
-        // Not readable by this caller: shown as unknown, never as the id.
+            : await readNames({
+                spec: naming.spec,
+                ids: [...ids],
+                input,
+                pluginId: context.pluginId,
+                rpcClient,
+              });
+        for (const [id, name] of lookup.names) found.set(id, name);
+        for (const id of lookup.failed) failed.add(id);
+      } catch (error) {
+        if (!isAbsence(error)) for (const id of ids) failed.add(id);
       }
     }),
   );
 
   const byId: Record<string, string> = {};
   for (const { id, naming } of references) {
-    byId[id] =
-      naming.kind === "internal"
-        ? "(internal reference)"
-        : (found.get(id) ?? `Unknown ${naming.noun}`);
+    // An id seen twice keeps the name the first lookup found.
+    const name = found.get(id);
+    if (name !== undefined) {
+      byId[id] = name;
+      continue;
+    }
+    if (naming.kind === "internal") byId[id] = "(internal reference)";
+    else if (naming.kind === "unclassified") byId[id] = notLoaded(naming.noun);
+    else {
+      byId[id] = failed.has(id) ? notLoaded(naming.noun) : `Unknown ${naming.noun}`;
+    }
   }
   const rename = ({ value, of }: { value: unknown; of: NamingContext }) =>
     visit({ value, of, replace: ({ id }) => byId[id] ?? id });

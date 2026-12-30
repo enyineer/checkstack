@@ -77,7 +77,7 @@ const GIT_MANAGED_REASON: "Managed in Git. Change it in the repository."
 
 ### GitOpsApi
 ```ts
-const GitOpsApi: ClientDefinition<{ getProvenance: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ kind: z.ZodString; namespace: z.ZodOptional<z.ZodString>; entityName: z.ZodOptional<z.ZodString>; entityId: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodNullable<z.ZodObject<{ id: z.ZodString; apiVersion: z.ZodString; namespace: z.ZodString; kind: z.ZodString; entityName: z.ZodString; en ...[len=18088 sha1=5cb25be474bf]
+const GitOpsApi: ClientDefinition<{ getProvenance: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ kind: z.ZodString; namespace: z.ZodOptional<z.ZodString>; entityName: z.ZodOptional<z.ZodString>; entityId: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodNullable<z.ZodObject<{ id: z.ZodString; apiVersion: z.ZodString; namespace: z.ZodString; kind: z.ZodString; entityName: z.ZodString; en ...[len=18092 sha1=12ecbd18067b]
 ```
 
 ### GitOpsFormValue
@@ -287,7 +287,7 @@ const gitopsCapabilities: Record<"view" | "manage" | "sync" | "viewProvenance", 
 
 ### gitopsContract
 ```ts
-const gitopsContract: { getProvenance: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ kind: z.ZodString; namespace: z.ZodOptional<z.ZodString>; entityName: z.ZodOptional<z.ZodString>; entityId: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodNullable<z.ZodObject<{ id: z.ZodString; apiVersion: z.ZodString; namespace: z.ZodString; kind: z.ZodString; entityName: z.ZodString; entityTitle: z ...[len=18075 sha1=cbedee7a28ee]
+const gitopsContract: { getProvenance: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ kind: z.ZodString; namespace: z.ZodOptional<z.ZodString>; entityName: z.ZodOptional<z.ZodString>; entityId: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodNullable<z.ZodObject<{ id: z.ZodString; apiVersion: z.ZodString; namespace: z.ZodString; kind: z.ZodString; entityName: z.ZodString; entityTitle: z ...[len=18079 sha1=f73e817ff5a6]
 ```
 
 ### gitopsKindRegistrySection

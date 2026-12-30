@@ -86,7 +86,7 @@ The tool name defaults to `<pluginId>.<procedureKey>` (provider-safe form: `.` b
 
 ### Name the records on the confirm card
 
-A confirm card never shows a record id. For a generated write tool the platform replaces each id in the summary, the changes and the rows with the record's name, read as the caller, and shows "Unknown <thing>" when the record is missing or the caller may not read it.
+A confirm card never shows a record id. For every write tool the platform replaces each id in the summary, the changes and the rows with the record's name, read as the caller. "Unknown <thing>" means the record does not exist or the caller may not see it. A lookup that failed reads "a <thing> (name could not be loaded)". A hand-authored tool declares `names` on the tool itself.
 
 It finds the record type from the procedure's `instanceAccess`, an `x-resource` hint, or the field name (`systemId` is a system, `teamId` is a team). Team-scoped resources are named by the resolver you register with `env.registerResource`. For any other id field, declare how to name it in `ai.names`, keyed by the field path without indexes:
 
@@ -111,7 +111,7 @@ ai: {
 },
 ```
 
-A field can also name a resource type (`{ resource: "auth.users" }`), take it from a sibling field (`{ resourceFrom: "objectType" }`), be meant to be read (`{ readable: true }`) or be a handle the platform issued (`{ internal: true }`). An `args` value of `$id` runs a single-record read once per id, `input` sets fixed input such as the largest `limit`, and `each` runs the read once per item of another list (team channels once per team). `scripts/ai-card-names.test.ts` fails when a write tool has an id field with no naming.
+A field can also name a resource type (`{ resource: "auth.users" }`), take it from a sibling field (`{ resourceFrom: "objectType" }`), be meant to be read (`{ readable: true }`) or be a handle the platform issued (`{ internal: true }`). An `args` value of `$id` runs a single-record read once per id, `input` sets fixed input such as the largest `limit`, `$ids` passes all ids to a list with an id filter, and `each` runs the read once per item of another list. For a paged list set `paging` to `"offset"` or `"cursor"`, so the pages are followed until the ids are found. Set `partial: true` when the list does not hold every record the id may point at. `scripts/ai-card-names.test.ts` fails when a generated tool has an id field with no naming or a read path its procedure's output lacks, and `bun run check:ai-surface` fails for a hand-authored tool with an unnamed id field.
 
 ### Lean the result for the model with `projectResult`
 

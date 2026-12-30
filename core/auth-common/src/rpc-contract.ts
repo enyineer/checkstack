@@ -1391,6 +1391,7 @@ export const authContract = {
             .max(500)
             .optional()
             .describe("Maximum requests to return (default 200)."),
+          ids: z.array(z.string()).max(500).optional().describe("Only these requests."),
         })
         .optional(),
     )
@@ -1417,7 +1418,7 @@ export const authContract = {
       label: "Decide account link requests",
       effect: "destructive",
       names: {
-        ids: { noun: "link request", read: { procedure: "listAccountLinkRequests", items: "requests", label: "{current.assertedEmail}" } },
+        ids: { noun: "link request", read: { procedure: "listAccountLinkRequests", args: { ids: "$ids" }, input: { limit: 500 }, items: "requests", label: "{current.assertedEmail}" } },
       },
       description:
         "Approve or deny pending account link requests from {{tool:auth.listAccountLinkRequests}}. Approve only when the operator confirms the external account belongs to the target user; a matching email is not proof. Returns a result per request.",

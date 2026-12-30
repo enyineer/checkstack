@@ -451,11 +451,13 @@ export async function listLinkRequests({
   db,
   status,
   limit,
+  ids,
   now = new Date(),
 }: {
   db: Db;
   status: LinkRequestStatus | undefined;
   limit: number;
+  ids?: string[];
   now?: Date;
 }): Promise<AccountLinkRequest[]> {
   const rows = await db
@@ -469,7 +471,12 @@ export async function listLinkRequests({
       schema.user,
       eq(schema.user.id, schema.accountLinkRequest.targetUserId),
     )
-    .where(status ? eq(schema.accountLinkRequest.status, status) : undefined)
+    .where(
+      and(
+        status ? eq(schema.accountLinkRequest.status, status) : undefined,
+        ids ? inArray(schema.accountLinkRequest.id, ids) : undefined,
+      ),
+    )
     .orderBy(desc(schema.accountLinkRequest.updatedAt))
     .limit(limit);
   return rows.map(({ request, targetUserName, targetUserEmail }) => ({

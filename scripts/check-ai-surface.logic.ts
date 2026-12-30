@@ -28,7 +28,8 @@ export type SurfaceProblemKind =
   | "approval-claim"
   | "instructions-length"
   | "settings-ai-tool"
-  | "tool-name-stability";
+  | "tool-name-stability"
+  | "card-id";
 
 export interface SurfaceProblem {
   kind: SurfaceProblemKind;
@@ -717,4 +718,50 @@ export function checkToolNameStability({
     }
   }
   return problems;
+}
+
+interface CardSchemaNode {
+  properties?: Record<string, CardSchemaNode>;
+  items?: CardSchemaNode;
+  anyOf?: CardSchemaNode[];
+  oneOf?: CardSchemaNode[];
+  allOf?: CardSchemaNode[];
+}
+
+/** Every property path of an input schema (arrays without indexes). */
+function inputPaths({ node, path }: { node: CardSchemaNode | undefined; path: string }): string[] {
+  if (!node) return [];
+  return [
+    ...Object.entries(node.properties ?? {}).flatMap(([key, child]) => {
+      const next = path === "" ? key : `${path}.${key}`;
+      return [next, ...inputPaths({ node: child, path: next })];
+    }),
+    ...[node.items, ...(node.anyOf ?? []), ...(node.oneOf ?? []), ...(node.allOf ?? [])].flatMap(
+      (child) => inputPaths({ node: child, path }),
+    ),
+  ];
+}
+
+/**
+ * A hand-authored write tool's card must be able to name every id of its input.
+ * `isUnnamed` is the card's own classification of one input path.
+ */
+export function checkCardIdFields({
+  tools,
+}: {
+  tools: ReadonlyArray<{
+    name: string;
+    inputSchema: unknown;
+    isUnnamed: (path: string) => boolean;
+  }>;
+}): SurfaceProblem[] {
+  return tools.flatMap((tool) =>
+    [...new Set(inputPaths({ node: tool.inputSchema as CardSchemaNode, path: "" }))]
+      .filter((path) => tool.isUnnamed(path))
+      .map((path): SurfaceProblem => ({
+        kind: "card-id",
+        subject: tool.name,
+        message: `the confirm card cannot name "${path}"; declare it in the tool's \`names\``,
+      })),
+  );
 }

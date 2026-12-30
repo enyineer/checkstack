@@ -3999,6 +3999,13 @@
     "listAccountLinkRequests": {
       "input": {
         "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
           "limit": {
             "maximum": 500,
             "minimum": 1,

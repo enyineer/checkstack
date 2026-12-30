@@ -72,7 +72,7 @@ type AiExposedTool = AiReadTool | AiWriteTool;
 
 ### AiNameSpec
 ```ts
-type AiNameSpec = { noun?: string; } & ({ resource: string; } | { resourceFrom: string; types?: Record<string, string>; } | { read: { procedure: string; plugin?: string; args?: Record<string, string>; input?: Record<string, string | number | boolean>; each?: { procedure: string; plugin?: string; arg: string; }; items?: string; match?: string; label?: string; }; } | { readable: true; } | { internal: true; });
+type AiNameSpec = { noun?: string; } & ({ resource: string; } | { resourceFrom: string; types?: Record<string, string>; } | { read: { procedure: string; plugin?: string; args?: Record<string, string>; input?: Record<string, string | number | boolean>; each?: { procedure: string; plugin?: string; arg: string; }; paging?: "offset" | "cursor"; partial?: true; items?: string; match?: string; label?: string; }; } | { readable: true; } | { internal: true; });
 ```
 
 ### AiNotATool

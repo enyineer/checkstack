@@ -97,6 +97,8 @@ const NameSpecSchema = z.union([
           arg: z.string().min(1),
         })
         .optional(),
+      paging: z.enum(["offset", "cursor"]).optional(),
+      partial: z.literal(true).optional(),
       items: z.string().optional(),
       match: z.string().optional(),
       label: z.string().optional(),
@@ -457,7 +459,7 @@ function instanceTargets({
 }
 
 /** Input path -> resource type, from the `x-resource` hints of the input schema. */
-function resourceHints({ schema }: { schema: z.ZodType<unknown> }): Map<string, string> {
+export function resourceHints({ schema }: { schema: z.ZodType<unknown> }): Map<string, string> {
   const hints = new Map<string, string>();
   const visit = (node: unknown, path: string): void => {
     if (typeof node !== "object" || node === null) return;

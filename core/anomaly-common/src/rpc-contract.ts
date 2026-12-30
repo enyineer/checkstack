@@ -461,7 +461,7 @@ export const anomalyContract = {
       label: "Ignore anomaly",
       effect: "mutate",
       names: {
-        anomalyId: { noun: "anomaly", read: { procedure: "listAnomaliesPage", input: { suppression: "all", limit: 200 }, items: "items", label: "of {current.fieldPath}" } },
+        anomalyId: { noun: "anomaly", read: { procedure: "listAnomaliesPage", paging: "cursor", input: { suppression: "all", limit: 200 }, items: "items", label: "of {current.fieldPath}" } },
       },
       description:
         "Suppress an anomaly for everyone so it leaves the active feed until the metric changes again. Get the anomaly id and its system id from {{tool:anomaly.list}}.",
@@ -493,7 +493,7 @@ export const anomalyContract = {
       label: "Unsuppress anomaly",
       effect: "mutate",
       names: {
-        anomalyId: { noun: "anomaly", read: { procedure: "listAnomaliesPage", input: { suppression: "all", limit: 200 }, items: "items", label: "of {current.fieldPath}" } },
+        anomalyId: { noun: "anomaly", read: { procedure: "listAnomaliesPage", paging: "cursor", input: { suppression: "all", limit: 200 }, items: "items", label: "of {current.fieldPath}" } },
       },
       description:
         "Return a suppressed anomaly to the active feed. Get the anomaly id and its system id from {{tool:anomaly.list}} with suppression set to suppressed.",

@@ -118,7 +118,7 @@ export const satelliteContract = {
       label: "Delete satellite",
       effect: "destructive",
       names: {
-        id: { noun: "satellite", read: { procedure: "listSatellites", items: "satellites" } },
+        id: { noun: "satellite", read: { procedure: "getSatellite", args: { id: "$id" } } },
       },
       description:
         "Delete a satellite. Health checks assigned to it stop running from that location. Find ids with {{tool:satellite.listSatellites}}.",
@@ -140,7 +140,7 @@ export const satelliteContract = {
       label: "Update satellite",
       effect: "mutate",
       names: {
-        id: { noun: "satellite", read: { procedure: "listSatellites", items: "satellites" } },
+        id: { noun: "satellite", read: { procedure: "getSatellite", args: { id: "$id" } } },
       },
       description:
         "Update a satellite's name, region, tags or offline tolerance. The token is unaffected. Find ids with {{tool:satellite.listSatellites}}.",

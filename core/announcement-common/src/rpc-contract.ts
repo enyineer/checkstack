@@ -63,7 +63,7 @@ export const announcementContract = {
       label: "Dismiss announcement",
       effect: "mutate",
       names: {
-        id: { noun: "announcement", read: { procedure: "getActiveAnnouncements", items: "announcements" } },
+        id: { noun: "announcement", read: { procedure: "getActiveAnnouncements", partial: true, items: "announcements" } },
       },
       description:
         "Dismiss an announcement for the calling user so it is no longer shown to them. Find the id with {{tool:announcement.getActiveAnnouncements}}.",

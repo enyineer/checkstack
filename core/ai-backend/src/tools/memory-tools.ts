@@ -347,6 +347,9 @@ export function createMemoryTools({
     effect: "destructive",
     input: z.object({ id: z.string() }),
     requiredAccessRules: [MEMORY_MANAGE],
+    names: {
+      id: { noun: "memory", read: { procedure: "listMemories", items: "memories", label: "\"{current.content}\"" } },
+    },
     async dryRun({ input, principal }): Promise<AiProposalPreview<{ id: string }>> {
       const row = await store.findById(input.id);
       if (!row) {

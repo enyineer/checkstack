@@ -77,7 +77,7 @@ export const telemetryContract = {
       effect: "mutate",
       names: {
         "bindings.streamId": { resourceFrom: "signal", types: { logs: "logstream.stream", metrics: "metricstream.stream", traces: "tracestream.stream" } },
-        satelliteId: { noun: "satellite", read: { procedure: "listSatellites", plugin: "satellite", items: "satellites" } },
+        satelliteId: { noun: "satellite", read: { procedure: "getSatellite", plugin: "satellite", args: { id: "$id" } } },
       },
       description:
         "Create a telemetry source that ingests data into one or more streams. Give a sourceTypeId from {{tool:telemetry.listSourceTypes}}, its config and bindings to stream ids from {{tool:telemetry.listBindableStreams}}. Any webhook secret or push token generated is redacted from the result; the operator can replace it in the UI to see a new one.",
@@ -107,7 +107,7 @@ export const telemetryContract = {
       effect: "mutate",
       names: {
         "body.bindings.streamId": { resourceFrom: "signal", types: { logs: "logstream.stream", metrics: "metricstream.stream", traces: "tracestream.stream" } },
-        "body.satelliteId": { noun: "satellite", read: { procedure: "listSatellites", plugin: "satellite", items: "satellites" } },
+        "body.satelliteId": { noun: "satellite", read: { procedure: "getSatellite", plugin: "satellite", args: { id: "$id" } } },
       },
       description:
         "Update a telemetry source's name, config, bindings, interval or enabled flag by id. Omitted secret config keys keep their stored value. Find source ids with {{tool:telemetry.listSources}}.",

@@ -155,8 +155,9 @@ export type AiNameSpec = {
         /** The plugin that serves `procedure` (default: the tool's own). */
         plugin?: string;
         /**
-         * Procedure input field -> dotted path in the tool's input, or `$id`
-         * for the id being named (a single-record read, run once per id).
+         * Procedure input field -> dotted path in the tool's input, `$id` for
+         * the id being named (a single-record read, run once per id), or
+         * `$ids` for all of them (a list with an id filter).
          */
         args?: Record<string, string>;
         /** Fixed input of the read, e.g. the largest `limit` it takes. */
@@ -166,6 +167,17 @@ export type AiNameSpec = {
          * as `arg` (a channel list that needs its team).
          */
         each?: { procedure: string; plugin?: string; arg: string };
+        /**
+         * Follow the list's pages until every id is found. `offset` advances
+         * `offset` by `input.limit`; `cursor` passes the output's `nextCursor`
+         * back as `cursor`.
+         */
+        paging?: "offset" | "cursor";
+        /**
+         * The list does not hold every record the id may point at, so an id
+         * it lacks is "name could not be loaded", not "Unknown".
+         */
+        partial?: true;
         items?: string;
         match?: string;
         label?: string;

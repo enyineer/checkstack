@@ -391,7 +391,7 @@ export const gitopsContract = {
       label: "Delete an item no longer in Git",
       effect: "destructive",
       names: {
-        provenanceId: { noun: "entity", read: { procedure: "listProvenance", input: { status: "orphaned", limit: 100 }, items: "items", label: "{current.kind} {current.entityName}" } },
+        provenanceId: { noun: "entity", read: { procedure: "listProvenance", paging: "offset", input: { limit: 100 }, items: "items", label: "{current.kind} {current.entityName}" } },
       },
       description:
         "Confirm deletion of an entity whose source file disappeared from the repository; the entity itself is deleted. Find provenance ids with {{tool:gitops.listProvenance}} (status orphaned).",
@@ -408,7 +408,7 @@ export const gitopsContract = {
       label: "Keep an item no longer in Git",
       effect: "mutate",
       names: {
-        provenanceId: { noun: "entity", read: { procedure: "listProvenance", input: { status: "orphaned", limit: 100 }, items: "items", label: "{current.kind} {current.entityName}" } },
+        provenanceId: { noun: "entity", read: { procedure: "listProvenance", paging: "offset", input: { limit: 100 }, items: "items", label: "{current.kind} {current.entityName}" } },
       },
       description:
         "Dismiss an orphaned entity: keep the entity and stop tracking its provenance. Find provenance ids with {{tool:gitops.listProvenance}} (status orphaned).",

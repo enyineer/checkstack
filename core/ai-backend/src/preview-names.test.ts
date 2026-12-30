@@ -1,4 +1,5 @@
 import { describe, expect, it, mock } from "bun:test";
+import type { AiNameSpec } from "@checkstack/common";
 import { stubRpcClient } from "@checkstack/test-utils-backend";
 import { namePreview, type NamingContext } from "./preview-names";
 
@@ -61,9 +62,12 @@ describe("namePreview", () => {
     expect(named.current).toEqual({ systemIds: ["Unknown system"] });
   });
 
-  it("says Unknown when the lookup fails", async () => {
+  it.each([
+    ["is forbidden", { code: "FORBIDDEN" }, "Unknown incident"],
+    ["times out", new Error("timeout"), "an incident (name could not be loaded)"],
+  ])("tells a lookup that %s from a missing record", async (_, error, shown) => {
     const rpcClient = stubRpcClient({
-      forPlugin: () => ({ pickResources: () => Promise.reject(new Error("forbidden")) }),
+      forPlugin: () => ({ pickResources: () => Promise.reject(error) }),
     });
     const named = await namePreview({
       input: { incidentId: "inc-uuid" },
@@ -71,7 +75,7 @@ describe("namePreview", () => {
       context,
       rpcClient,
     });
-    expect(named.input).toEqual({ incidentId: "Unknown incident" });
+    expect(named.input).toEqual({ incidentId: shown });
   });
 
   it("matches whole words of a field name only, and leaves type ids readable", async () => {
@@ -83,7 +87,10 @@ describe("namePreview", () => {
       rpcClient,
     });
     expect(pickResources).not.toHaveBeenCalled();
-    expect(named.input).toEqual({ resourceId: "Unknown resource", strategyId: "healthcheck.http" });
+    expect(named.input).toEqual({
+      resourceId: "a resource (name could not be loaded)",
+      strategyId: "healthcheck.http",
+    });
   });
 
   it("reads a single record per id when the read takes the id", async () => {
@@ -133,4 +140,86 @@ describe("namePreview", () => {
     expect(named.input).toEqual({ thingId: "First" });
     expect(listThings).toHaveBeenCalledWith({ limit: 100, ownerId: "o-2" });
   });
+
+  /** Name `ids` against a list read, with the given spec extras. */
+  async function fromList({
+    ids,
+    read,
+    list,
+  }: {
+    ids: string[];
+    read: Partial<Extract<AiNameSpec, { read: unknown }>["read"]>;
+    list: (input: Record<string, unknown>) => Promise<unknown>;
+  }) {
+    const named = await namePreview({
+      input: { thingIds: ids },
+      current: undefined,
+      context: {
+        ...context,
+        names: { thingIds: { noun: "thing", read: { procedure: "listThings", ...read } } },
+      },
+      rpcClient: stubRpcClient({ forPlugin: () => ({ listThings: list }) }),
+    });
+    return named.input;
+  }
+
+  const all = Array.from({ length: 5 }, (_, index) => ({ id: `t${index}`, name: `Thing ${index}` }));
+  const byOffset = (input: Record<string, unknown>) =>
+    Promise.resolve(all.slice(Number(input["offset"] ?? 0)).slice(0, Number(input["limit"])));
+
+  it("follows offset pages until the ids are found", async () => {
+    const input = await fromList({
+      ids: ["t4", "gone"],
+      read: { paging: "offset", input: { limit: 2 } },
+      list: byOffset,
+    });
+    expect(input).toEqual({ thingIds: ["Thing 4", "Unknown thing"] });
+  });
+
+  it("follows cursor pages until the ids are found", async () => {
+    const list = mock(({ cursor }: Record<string, unknown>) =>
+      Promise.resolve(
+        cursor === "next"
+          ? { items: [all[1]] }
+          : { items: [all[0]], nextCursor: "next" },
+      ),
+    );
+    const input = await fromList({
+      ids: ["t1"],
+      read: { paging: "cursor", items: "items", input: { limit: 1 } },
+      list,
+    });
+    expect(input).toEqual({ thingIds: ["Thing 1"] });
+    expect(list).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not call a record unknown when it gave up paging", async () => {
+    const list = mock(() => Promise.resolve([{ id: "other", name: "Other" }]));
+    const input = await fromList({
+      ids: ["t4"],
+      read: { paging: "offset", input: { limit: 1 } },
+      list,
+    });
+    expect(input).toEqual({ thingIds: ["a thing (name could not be loaded)"] });
+    expect(list).toHaveBeenCalledTimes(20);
+  });
+
+  it.each([
+    ["a failed read", {}, () => Promise.reject(new Error("boom"))],
+    ["a list that is known to be partial", { partial: true as const }, () => Promise.resolve([])],
+  ])("does not call a record unknown after %s", async (_, read, list) => {
+    expect(await fromList({ ids: ["t1"], read, list })).toEqual({
+      thingIds: ["a thing (name could not be loaded)"],
+    });
+  });
+
+  it("passes all ids to a list with an id filter", async () => {
+    const list = mock(({ ids }: Record<string, unknown>) =>
+      Promise.resolve(all.filter((thing) => (ids as string[]).includes(thing.id))),
+    );
+    const input = await fromList({ ids: ["t3"], read: { args: { ids: "$ids" } }, list });
+    expect(input).toEqual({ thingIds: ["Thing 3"] });
+    expect(list).toHaveBeenCalledWith({ ids: ["t3"] });
+  });
 });
+
