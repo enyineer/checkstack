@@ -72,6 +72,12 @@ describe("NodeHealthCollector", () => {
             offline: false,
             numExecutors: 4,
             idle: false,
+            executors: [
+              { currentExecutable: { url: "job/a/1/" } },
+              { currentExecutable: null },
+              {},
+              {},
+            ],
           },
         };
       },
@@ -87,6 +93,11 @@ describe("NodeHealthCollector", () => {
     expect(result.result.totalNodes).toBe(1);
     expect(result.result.onlineNodes).toBe(1);
     expect(result.result.nodeDisplayName).toBe("agent-1");
+    expect(result.result).toMatchObject({
+      busyExecutors: 1,
+      idleExecutors: 3,
+      executorUtilization: 25,
+    });
     expect(result.error).toBeUndefined();
   });
 

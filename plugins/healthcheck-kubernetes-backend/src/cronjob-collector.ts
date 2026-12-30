@@ -141,6 +141,49 @@ export const cronJobResultContract = defineCollectorResult({
   ],
 });
 
+/** Jobs read per request, and requests per run. */
+const JOB_PAGE_SIZE = 500;
+const MAX_JOB_PAGES = 10;
+
+const jobPageSchema = z.object({
+  metadata: z.object({ continue: z.string().optional() }).optional(),
+  items: z.array(z.unknown()).optional(),
+});
+
+/**
+ * Every Job of the namespace. The list is in name order, so a part of it says
+ * nothing about the newest run: a list that cannot be read whole is an error.
+ */
+async function listJobs({
+  client,
+  namespace,
+}: {
+  client: KubernetesTransportClient;
+  namespace: string;
+}): Promise<{ items: unknown[] } | { error: string }> {
+  const items: unknown[] = [];
+  let token: string | undefined;
+  for (let page = 0; page < MAX_JOB_PAGES; page += 1) {
+    const response = await getPath({
+      client,
+      path: `/apis/batch/v1/namespaces/${namespace}/jobs`,
+      query: {
+        limit: String(JOB_PAGE_SIZE),
+        ...(token === undefined ? {} : { continue: token }),
+      },
+    });
+    if (response.error) return { error: response.error };
+    const parsed = jobPageSchema.safeParse(response.body);
+    if (!parsed.success) return { error: "The job list could not be read" };
+    items.push(...(parsed.data.items ?? []));
+    token = parsed.data.metadata?.continue;
+    if (!token) return { items };
+  }
+  return {
+    error: `The namespace has more than ${JOB_PAGE_SIZE * MAX_JOB_PAGES} jobs, too many to find the newest run. Limit the job history of its CronJobs.`,
+  };
+}
+
 /**
  * A CronJob's recent history: age of the last successful run and the status of
  * its newest Job. A failed last job or a stale success is a metric the user
@@ -201,16 +244,12 @@ export class CronJobCollector implements CollectorStrategy<
     if (cronJob.error) return { result: MISSING_CRONJOB, error: cronJob.error };
     if (cronJob.statusCode === 404) return { result: MISSING_CRONJOB };
 
-    const jobs = await getPath({
-      client,
-      path: `/apis/batch/v1/namespaces/${namespace.name}/jobs`,
-      query: { limit: "500" },
-    });
-    if (jobs.error) return { result: MISSING_CRONJOB, error: jobs.error };
+    const jobs = await listJobs({ client, namespace: namespace.name });
+    if ("error" in jobs) return { result: MISSING_CRONJOB, error: jobs.error };
 
     const summary = summarizeCronJob({
       cronJob: cronJob.body,
-      jobs: jobs.body,
+      jobs,
       name: name.name,
     });
     return {
