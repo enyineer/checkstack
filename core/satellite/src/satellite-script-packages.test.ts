@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { computeLockfileHash, packDir } from "@checkstack/script-packages-backend";
+import { CoreToSatelliteMessageSchema } from "@checkstack/satellite-common";
 import {
   SatelliteScriptPackages,
   type SatelliteScriptPackagesDeps,
@@ -115,6 +116,33 @@ describe("SatelliteScriptPackages", () => {
     expect(reports.at(-1)).toMatchObject({
       status: "error",
       errorMessage: expect.stringContaining("lockfile of lock-1 is missing"),
+    });
+  });
+
+  test("refuses an archive that does not match the hash core sent with it", async () => {
+    const message = CoreToSatelliteMessageSchema.parse({
+      type: "script_package_manifest",
+      lockfileHash: "lock-1",
+      entries: [
+        {
+          name: "leftpad",
+          version: "0.0.1",
+          integrity: "sha-1",
+          blobSha256: "0".repeat(64),
+        },
+      ],
+    });
+    if (message.type !== "script_package_manifest") throw new Error("parse");
+    const sp = new SatelliteScriptPackages(
+      makeDeps({
+        requestManifest: async () => ({ entries: message.entries }),
+        requestBlob: async () => await fakeArchive(storeRoot),
+      }),
+    );
+    await sp.reconcile("lock-1");
+    expect(reports.at(-1)).toMatchObject({
+      status: "error",
+      errorMessage: expect.stringContaining("sha256"),
     });
   });
 

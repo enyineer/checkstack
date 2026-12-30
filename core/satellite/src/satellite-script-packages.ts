@@ -10,7 +10,13 @@ import { extractErrorMessage } from "@checkstack/common";
 const RETRY_MS = 30_000;
 
 export interface ManifestReply {
-  entries: { name: string; version: string; integrity: string }[];
+  entries: {
+    name: string;
+    version: string;
+    integrity: string;
+    /** Hash of the sent archive; an older core does not send it. */
+    blobSha256?: string;
+  }[];
   /** The lockfile to install from; an older core does not send it. */
   bunLock?: string;
 }
