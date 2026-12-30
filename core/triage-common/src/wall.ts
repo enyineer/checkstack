@@ -264,6 +264,8 @@ export const GetWallLinkSnapshotOutputSchema = z.discriminatedUnion("state", [
   z.object({ state: z.literal("ok"), snapshot: WallSnapshotSchema }),
   /** A link to a non-Home view (a dashboard). */
   z.object({ state: z.literal("view"), view: WallViewPayloadSchema }),
+  /** The environment the link is limited to was deleted: it can show nothing. */
+  z.object({ state: z.literal("scope_removed") }),
   /** Unknown, revoked or expired: indistinguishable on purpose. */
   z.object({ state: z.literal("unavailable") }),
   z.object({

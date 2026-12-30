@@ -445,7 +445,9 @@ describe("readWallLinkSnapshot (handler flow)", () => {
     creatorFails = false,
     probeSeen = 0,
     view,
+    environmentGone = false,
   }: {
+    environmentGone?: boolean;
     row?: Row;
     count?: number;
     creator?: WallLinkCreatorView;
@@ -484,6 +486,7 @@ describe("readWallLinkSnapshot (handler flow)", () => {
         calls.readWall.push(args);
         return snapshot;
       },
+      environmentExists: async () => !environmentGone,
       readView: async (args: unknown) => {
         calls.readView.push(args);
         if (view === "throw") throw new Error("provider down");
@@ -509,6 +512,7 @@ describe("readWallLinkSnapshot (handler flow)", () => {
       resolveCreatorView: h.resolveCreatorView,
       readWall: h.readWall,
       readView: h.readView,
+      environmentExists: h.environmentExists,
       probe: withProbe ? h.probe : undefined,
       now: NOW,
     });
@@ -526,6 +530,12 @@ describe("readWallLinkSnapshot (handler flow)", () => {
         restrictSystemIds: null,
       },
     ]);
+  });
+
+  it("says the scope is gone, never an all-clear, when its environment was deleted", async () => {
+    const h = harness({ environmentGone: true });
+    expect(await read(h)).toEqual({ state: "scope_removed" });
+    expect(h.calls.readWall).toHaveLength(0);
   });
 
   it("shows only what the creator can still read", async () => {

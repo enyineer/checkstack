@@ -124,6 +124,14 @@ const PublicWallBody: React.FC = () => {
       />
     );
   }
+  if (data.state === "scope_removed") {
+    return (
+      <WallMessage
+        title="Environment deleted"
+        detail="This wall link is limited to an environment that no longer exists, so it cannot show a status. Ask the person who shared it for a new link."
+      />
+    );
+  }
   if (data.state === "rate_limited") {
     return (
       <WallMessage

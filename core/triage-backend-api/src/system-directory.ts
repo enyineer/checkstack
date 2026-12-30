@@ -47,6 +47,12 @@ export interface TriageSystemDirectory {
   listSystemIdsInEnvironment?(args: {
     environmentId: string;
   }): Promise<string[]>;
+  /**
+   * Whether the environment still exists. A wall link limited to a deleted one
+   * says so instead of showing an all-clear. Leave unset when the directory has
+   * no environments.
+   */
+  environmentExists?(args: { environmentId: string }): Promise<boolean>;
   /** Systems the given teams own or edit (a wall link's frozen team scope). */
   listSystemIdsForTeams?(args: { teamIds: string[] }): Promise<string[]>;
   /**

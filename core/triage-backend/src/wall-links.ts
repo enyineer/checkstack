@@ -580,6 +580,7 @@ export async function readWallLinkSnapshot({
   resolveCreatorView,
   readWall,
   readView,
+  environmentExists,
   probe,
   now,
 }: {
@@ -593,6 +594,8 @@ export async function readWallLinkSnapshot({
     environmentId: string | null;
     restrictSystemIds: ReadonlySet<string> | null;
   }) => Promise<WallSnapshot>;
+  /** Whether the environment a link is limited to is still there. */
+  environmentExists: (args: { environmentId: string }) => Promise<boolean>;
   /**
    * Read a non-Home view (a dashboard) as the link's creator. Resolves to
    * `undefined` when no provider serves the view.
@@ -655,6 +658,13 @@ export async function readWallLinkSnapshot({
     if (!audience.ok) {
       if (audience.revoke) await store.revoke({ id: row.id });
       return { state: "unavailable" };
+    }
+    // Filtering by a deleted environment would hide every problem of one.
+    if (
+      row.environmentId !== null &&
+      !(await environmentExists({ environmentId: row.environmentId }))
+    ) {
+      return { state: "scope_removed" };
     }
     if (row.view !== WALL_LINK_HOME_VIEW || !isHomeWallLinkScope(audience.scope)) {
       if (creator.state !== "known") return { state: "unavailable" };

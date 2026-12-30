@@ -61,6 +61,7 @@ export interface TriageSystemReader {
   listSystemIdsInEnvironment?(args: {
     environmentId: string;
   }): Promise<string[]>;
+  environmentExists?(args: { environmentId: string }): Promise<boolean>;
   /** Name search over the given systems: sorted by name, one page, plus the match count. */
   searchSystemNames?(args: {
     systemIds: string[];
@@ -235,6 +236,9 @@ export function createTriageSystemDirectory({
     listReadableSystemIds,
     listSystemIdsInEnvironment: reader.listSystemIdsInEnvironment
       ? (args) => reader.listSystemIdsInEnvironment!(args)
+      : undefined,
+    environmentExists: reader.environmentExists
+      ? (args) => reader.environmentExists!(args)
       : undefined,
     listSystemIdsForTeams: async ({ teamIds }) => {
       if (teamIds.length === 0) return [];

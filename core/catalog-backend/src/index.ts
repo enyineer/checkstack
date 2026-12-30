@@ -371,6 +371,14 @@ export default createBackendPlugin({
                   );
                 return rows.map((r) => r.id);
               },
+              environmentExists: async ({ environmentId }) => {
+                const rows = await typedDb
+                  .select({ id: schema.environments.id })
+                  .from(schema.environments)
+                  .where(eq(schema.environments.id, environmentId))
+                  .limit(1);
+                return rows.length > 0;
+              },
               listAllSystemIds: async () => {
                 const rows = await typedDb
                   .select({ id: schema.systems.id })

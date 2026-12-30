@@ -106,6 +106,8 @@ export interface TriageService {
     principal: AuthUser;
     input: GetIssuesInput;
   }): Promise<GetIssuesOutput>;
+  /** Whether the environment is still there; true when nothing can tell. */
+  environmentExists(args: { environmentId: string }): Promise<boolean>;
   getIssueCount(args: {
     principal: AuthUser;
     scope?: TriageScope;
@@ -1374,6 +1376,14 @@ export function createTriageService({
       const snoozes = await store.deleteStaleSnoozes({ now: at });
       const acks = await clearStaleAcks({});
       return { snoozes, acks };
+    },
+
+    async environmentExists({ environmentId }) {
+      // Without a directory that knows environments nothing can be told.
+      return (
+        (await registry.directory?.environmentExists?.({ environmentId })) ??
+        true
+      );
     },
 
     async getIssueCount({ principal, scope, environmentId }) {
