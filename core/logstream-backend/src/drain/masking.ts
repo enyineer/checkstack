@@ -61,7 +61,8 @@ const SECRET_TOKEN_REGEX = new RegExp(
   [
     // JSON Web Tokens: `eyJ<base64url>.<base64url>.<base64url>` - the header
     // segment is the base64url of `{"...`, so it always starts with `eyJ`.
-    String.raw`\beyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}`,
+    // The header length is bounded so a long run of `eyJ-eyJ-...` stays linear.
+    String.raw`\beyJ[A-Za-z0-9_-]{6,1024}\.[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}`,
     // Provider-prefixed API keys / tokens with an unambiguous prefix.
     String.raw`\b(?:sk|pk|rk)_(?:live|test)_[A-Za-z0-9]{8,}`, // Stripe
     String.raw`\bsk-(?:ant|proj)-[A-Za-z0-9_-]{12,}`, // Anthropic / OpenAI project
@@ -80,12 +81,22 @@ const SECRET_TOKEN_REGEX = new RegExp(
 export const REDACTED_SECRET = "[redacted]";
 
 /**
+ * The value of a bearer authorization: opaque, so only the word before it tells.
+ * A digit is required, so prose like "bearer authentication" stays. Redaction
+ * only: the masking rules leave it, so pattern ids do not move.
+ */
+const BEARER_VALUE_REGEX =
+  /(?<=\bbearer[ \t]{1,8})(?=[A-Za-z._~+/=-]{0,256}\d)[A-Za-z0-9._~+/=-]{16,}/gi;
+
+/**
  * A raw log line with every recognized credential replaced by
- * {@link REDACTED_SECRET}: for showing a line outside the stream (a health
- * check's latest matching line), where it is stored with the run.
+ * {@link REDACTED_SECRET}: for showing or keeping a line outside the raw store
+ * (pattern samples, event details, a health check's latest matching line).
  */
 export function redactSecretTokens({ text }: { text: string }): string {
-  return text.replaceAll(new RegExp(SECRET_TOKEN_REGEX.source, "g"), REDACTED_SECRET);
+  return text
+    .replaceAll(SECRET_TOKEN_REGEX, REDACTED_SECRET)
+    .replaceAll(BEARER_VALUE_REGEX, REDACTED_SECRET);
 }
 
 const MASK_RULES: readonly MaskRule[] = [
@@ -101,7 +112,13 @@ const MASK_RULES: readonly MaskRule[] = [
   },
   // URLs before email/number so the whole URL is one wildcard.
   { name: "url", regex: /\b(?:https?|ftp|wss?):\/\/[^\s"'<>]+/gi },
-  { name: "email", regex: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g },
+  // Bounded parts, and a match only starts where the local part starts: a long
+  // run of `a.a.a...` without an `@` is otherwise rescanned from every dot.
+  {
+    name: "email",
+    regex:
+      /(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,253}\.[A-Za-z]{2,}\b/g,
+  },
   // Bearer/JWT/API-key secrets. A leaked `sk_live_...`, `eyJ...` JWT, or bearer
   // token must NEVER survive into a pattern's `sampleBody`, so a recognized
   // secret collapses to one wildcard before the tree ever sees it. Deliberately

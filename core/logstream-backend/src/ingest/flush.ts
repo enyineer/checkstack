@@ -44,7 +44,7 @@ import {
   type PatternUpsert,
   type VariableBucketDelta,
 } from "../storage";
-import type { DrainEngine } from "../drain/engine";
+import { toStoredSample, type DrainEngine } from "../drain/engine";
 import { RawSampler, type SamplerInput } from "./sampler";
 
 type Tx = ScopedTransaction<typeof schema>;
@@ -223,7 +223,10 @@ export async function prepareFlush({
         severityNumber: line.severityNumber,
         patternId: classification.patternId,
         title: `New ${band} pattern`,
-        detail: { template: classification.template, sample: line.body },
+        detail: {
+          template: classification.template,
+          sample: toStoredSample(line.body),
+        },
       });
     }
 

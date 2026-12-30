@@ -469,3 +469,24 @@ describe("selectMiningText", () => {
     );
   });
 });
+
+describe("masking time", () => {
+  it("stays linear on long lines built to backtrack", () => {
+    const lines = [
+      "a.".repeat(100_000),
+      "eyJ-".repeat(50_000),
+      `${"x".repeat(100_000)}@${"a.".repeat(50_000)}1`,
+      "a-".repeat(100_000),
+    ];
+    const start = performance.now();
+    for (const body of lines) maskLine({ body });
+    // Quadratic matching takes minutes here.
+    expect(performance.now() - start).toBeLessThan(5000);
+  });
+
+  it("still masks an email address", () => {
+    expect(maskLine({ body: "mail to jane.doe+x@mail.example.org now" })).toBe(
+      "mail to <*> now",
+    );
+  });
+});

@@ -11,6 +11,7 @@ import {
   maskAndTokenizeAnnotated,
   selectMiningText,
   WILDCARD,
+  redactSecretTokens,
   type MiningScope,
 } from "./masking";
 import { createDrainCore } from "./drain-core";
@@ -166,6 +167,14 @@ export interface DrainEngine {
 
 /** Max chars kept as a pattern's `sampleBody` (a display sample, not the raw store). */
 const SAMPLE_MAX = 2048;
+
+/** The stored form of a sample line: credentials redacted, then cut. */
+export function toStoredSample(body: string): string {
+  const redacted = redactSecretTokens({ text: body });
+  return redacted.length > SAMPLE_MAX
+    ? redacted.slice(0, SAMPLE_MAX).toWellFormed()
+    : redacted;
+}
 
 /**
  * Upper bound on the pattern rows loaded to hydrate ONE stream's parse tree.
@@ -389,10 +398,6 @@ export function createDrainEngine({
     severityNumber: number;
     body: string;
   }): void {
-    const sample =
-      body.length > SAMPLE_MAX
-        ? body.slice(0, SAMPLE_MAX).toWellFormed()
-        : body;
     const existing = pending.get(patternId);
     if (existing) {
       existing.totalCount = (existing.totalCount ?? 0) + 1;
@@ -403,7 +408,7 @@ export function createDrainEngine({
       // Refresh the (possibly refined) template and latest sample.
       existing.template = template;
       existing.tokenCount = tokenCount;
-      existing.sampleBody = sample;
+      existing.sampleBody = body;
       return;
     }
     pending.set(patternId, {
@@ -413,7 +418,7 @@ export function createDrainEngine({
       tokenCount,
       firstSeenAt: at,
       lastSeenAt: at,
-      sampleBody: sample,
+      sampleBody: body,
       totalCount: 1,
       severityMax: severityNumber,
     });
@@ -497,7 +502,12 @@ export function createDrainEngine({
     },
 
     pendingPatternUpserts() {
-      const rows = [...pending.values()];
+      // Redacted here, once per pattern and flush, and BEFORE the cut: a cut
+      // credential no longer has a shape the redaction knows.
+      const rows = [...pending.values()].map((row) => ({
+        ...row,
+        sampleBody: toStoredSample(row.sampleBody),
+      }));
       pending.clear();
       return rows;
     },
