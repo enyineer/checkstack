@@ -156,18 +156,18 @@ describe("evaluateUpdateCheck", () => {
     expect(result.updateAvailable).toBe(false);
   });
 
-  it("reports ok with no latest release when GitHub has none", () => {
+  it("reports unknown, not up to date, when there is no release", () => {
     const result = evaluateUpdateCheck({
       runningVersion: "1.0.0",
       releaseLine: "stable",
       releases: [],
     });
     expect(result).toEqual({
-      outcome: "ok",
+      outcome: "error",
       latestVersion: null,
       updateAvailable: false,
       url: null,
-      reason: null,
+      reason: "no-release-found",
     });
   });
 });

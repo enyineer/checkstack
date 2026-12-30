@@ -55,6 +55,35 @@ describe("ResourcePicker", () => {
     expect(utils.getByTestId("value").textContent).toBe('"s2"');
   });
 
+  it("ignores Enter until the list answers what is typed", async () => {
+    const utils = render(<Harness initial={null} />);
+    const input = utils.getByRole("combobox");
+    act(() => {
+      fireEvent.focus(input);
+    });
+    await waitFor(() => expect(utils.getByText("Checkout")).toBeTruthy());
+
+    // Typing fires in the test DOM after a focus, as in a browser.
+    act(() => {
+      input.focus();
+      fireEvent.focusIn(input);
+      fireEvent.change(input, { target: { value: "Ship" } });
+      fireEvent.keyUp(input);
+    });
+    expect((input as HTMLInputElement).value).toBe("Ship");
+    // "Checkout" is still listed and highlighted.
+    act(() => {
+      fireEvent.keyDown(input, { key: "Enter" });
+    });
+    expect(utils.getByTestId("value").textContent).toBe("null");
+
+    await waitFor(() => expect(utils.queryByText("Checkout")).toBeNull());
+    act(() => {
+      fireEvent.keyDown(input, { key: "Enter" });
+    });
+    expect(utils.getByTestId("value").textContent).toBe('"s3"');
+  });
+
   it("renders the list in a portal so a clipping parent cannot cut it off", async () => {
     // Regression: the quick start's system list was clipped by the dialog's
     // scroll area because it was an absolutely positioned child.

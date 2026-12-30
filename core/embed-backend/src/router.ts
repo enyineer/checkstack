@@ -23,6 +23,7 @@ import {
   dedupeEntityLinks,
   listWidgets,
   resolveInstanceWidgetData,
+  resolveViewerWidgetData,
   resolveWidgetData,
 } from "./service";
 import type { WidgetRegistry } from "./widget-registry";
@@ -138,7 +139,8 @@ export function createEmbedRouter({
       let environmentId: string | undefined;
       const systemNames = new Map<string, string>();
       const instance = widget.scope === "instance";
-      for (const provider of providers) {
+      // A viewer-scoped widget belongs to no system: nothing to resolve.
+      for (const provider of widget.viewerScoped ? [] : providers) {
         const resolution = await provider.resolve({
           entityRefs: [input.entityRef],
           surface: widget.surface,
@@ -188,6 +190,20 @@ export function createEmbedRouter({
             },
           }),
         });
+      if (widget.viewerScoped) {
+        const viewerResult = await resolveViewerWidgetData({
+          widget,
+          principalType: principal?.type,
+          runResolve,
+          openUrl: () => openUrlFor({ subject: undefined, providers }),
+        });
+        if (!viewerResult.ok) {
+          throw new ORPCError("FORBIDDEN", {
+            message: `Widget "${input.widgetId}" is not available: sign in to see it (${viewerResult.reason}).`,
+          });
+        }
+        return viewerResult.envelope;
+      }
       if (instance) {
         const instanceResult = await resolveInstanceWidgetData({
           widget,

@@ -28,6 +28,8 @@ A `home` widget is not entity-scoped. The Backstage host resolves it against the
 
 A widget declares an optional `scope`. Absent (or `viewer`) means the semantics above: the systems an entity links to, or "my systems" on the home surface. `scope: "instance"` marks a widget that covers every system the viewer may read, which is what an overview page needs. Instance widgets live on the `home` surface, so a Checkstack release that predates them simply does not list them in `listWidgets`.
 
+A widget whose data belongs to no system, such as the saved dashboards list, is viewer-scoped (`viewerScoped: true`). No system is checked: any signed-in user or application gets what it may read, also without a linked system.
+
 `resolveWidgetData` takes an optional `filter` that only applies to instance-scope widgets and only narrows what the viewer may already read:
 
 | Field | Effect |

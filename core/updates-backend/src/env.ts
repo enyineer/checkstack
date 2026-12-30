@@ -14,7 +14,7 @@
 
 /** Where the check asks for releases. */
 export const DEFAULT_RELEASES_URL =
-  "https://api.github.com/repos/enyineer/checkstack/releases?per_page=30";
+  "https://api.github.com/repos/enyineer/checkstack/releases?per_page=100";
 
 const OFF_VALUES = new Set(["off", "0", "false", "no", "disabled"]);
 

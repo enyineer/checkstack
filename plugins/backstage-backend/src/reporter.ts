@@ -1,3 +1,4 @@
+import { extractErrorMessage } from "@checkstack/common";
 import type { BackstageCatalogReport } from "./import-provider";
 import { canonicalEntityRef } from "./service";
 
@@ -97,6 +98,33 @@ export function describeReport({
   report: ProviderLinksReport;
 }): string {
   return `Backstage link report: provider ${providerId} annotation=${report.annotation} removed=${report.removed} imported=${report.imported} owned=${report.owned}`;
+}
+
+/**
+ * Report every provider. One that fails (for example an unreachable Backstage)
+ * does not stop the others; the run fails at the end and names each failure.
+ */
+export async function reportAllProviderLinks({
+  port,
+  providerIds,
+  log,
+}: {
+  port: AnnotationReporterPort;
+  providerIds: readonly string[];
+  log: (message: string) => void;
+}): Promise<void> {
+  const failures: string[] = [];
+  for (const providerId of providerIds) {
+    try {
+      const report = await reportProviderLinks({ port, providerId });
+      log(describeReport({ providerId, report }));
+    } catch (error) {
+      failures.push(`provider ${providerId}: ${extractErrorMessage(error)}`);
+    }
+  }
+  if (failures.length > 0) {
+    throw new Error(`Backstage link report failed for ${failures.join("; ")}`);
+  }
 }
 
 /**

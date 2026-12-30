@@ -15,7 +15,10 @@ export interface DashboardViewer {
   hasReadRule: boolean;
   /** Holds `dashboards.dashboard.manage` (or `*`): sees every dashboard. */
   hasManageRule: boolean;
-  /** Holds `dashboards.published.read` (anonymous public viewing). */
+  /**
+   * May open public dashboards: holds `dashboards.published.read`, itself or
+   * through the Anonymous role (a signed-out visitor could open them anyway).
+   */
   hasPublishedRule: boolean;
   /** Role ids of a signed-in user. */
   roles: readonly string[];
@@ -30,7 +33,7 @@ export interface DashboardViewer {
  * - `team`: nobody else.
  * - `authenticated`: signed-in users and applications with the read rule.
  * - `roles`: signed-in users with the read rule and one of `visibleRoleIds`.
- * - `public`: the above plus anonymous visitors with the published rule.
+ * - `public`: the above plus anyone with the published rule, signed in or not.
  *
  * Privacy through the dashboard's system (a dashboard of a team-private system
  * is hidden from anyone without a team role) is applied on top by
@@ -65,7 +68,7 @@ export function canViewDashboard({
       );
     }
     case "public": {
-      return signedInReader || (viewer.kind === "anonymous" && viewer.hasPublishedRule);
+      return signedInReader || viewer.hasPublishedRule;
     }
   }
 }
@@ -102,11 +105,18 @@ export async function toDashboardViewer({
   }
   const rules = user.accessRules ?? [];
   const has = (rule: string) => isRuleGranted({ granted: rules, rule });
+  // Signing in never takes away what a signed-out visitor may open.
+  const hasPublishedRule =
+    has(publishedRule) ||
+    isRuleGranted({
+      granted: await auth.getAnonymousAccessRules(),
+      rule: publishedRule,
+    });
   return {
     kind: user.type === "user" ? "user" : "application",
     hasReadRule: has(readRule),
     hasManageRule: has(manageRule),
-    hasPublishedRule: has(publishedRule),
+    hasPublishedRule,
     roles: rolesOf(user),
   };
 }
@@ -147,20 +157,22 @@ type VisibleRow = {
  * which already folds in the privacy of the dashboard's system (a dashboard of
  * a team-private system is closed to a global reader who holds no team role,
  * and to anonymous visitors). Registered as an inheritance edge, so there is no
- * per-plugin system-readability filter here. An auth error is thrown.
+ * per-plugin system-readability filter here. A signed-in caller without the
+ * read rule also reaches the public rows a signed-out visitor reaches. An auth
+ * error is thrown.
  */
 async function platformReachableIds({
   user,
   auth,
   viewer,
-  ids,
+  rows,
 }: {
   user: CatalogAccessCaller;
   auth: CatalogAccessAuth;
   viewer: DashboardViewer;
-  ids: string[];
+  rows: readonly VisibleRow[];
 }): Promise<Set<string>> {
-  const unique = [...new Set(ids)];
+  const unique = [...new Set(rows.map((row) => row.id))];
   if (unique.length === 0 || viewer.kind === "service") return new Set(unique);
   if (!user) {
     return new Set(
@@ -171,16 +183,27 @@ async function platformReachableIds({
     );
   }
   if (user.type === "service") return new Set(unique);
-  return new Set(
-    await auth.listAccessibleObjectIds({
+  const hasGlobalAccess = viewer.hasReadRule || viewer.hasManageRule;
+  const publicIds = rows
+    .filter((row) => row.visibility === "public")
+    .map((row) => row.id);
+  const [own, asVisitor] = await Promise.all([
+    auth.listAccessibleObjectIds({
       userId: user.id,
       userType: user.type,
       objectType: dashboardsResourceTypes.dashboard,
       objectIds: unique,
       action: "read",
-      hasGlobalAccess: viewer.hasReadRule || viewer.hasManageRule,
+      hasGlobalAccess,
     }),
-  );
+    hasGlobalAccess || !viewer.hasPublishedRule || publicIds.length === 0
+      ? []
+      : auth.filterPublicObjectIds({
+          objectType: dashboardsResourceTypes.dashboard,
+          objectIds: publicIds,
+        }),
+  ]);
+  return new Set([...own, ...asVisitor]);
 }
 
 /**
@@ -205,7 +228,7 @@ export async function filterDashboardsForCaller<T extends VisibleRow>({
     toDashboardViewer({ user, auth }),
     grantedDashboardIds({ user, auth, ids }),
   ]);
-  const reachable = await platformReachableIds({ user, auth, viewer, ids });
+  const reachable = await platformReachableIds({ user, auth, viewer, rows });
   return rows.filter(
     (r) =>
       reachable.has(r.id) &&

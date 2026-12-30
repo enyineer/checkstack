@@ -68,18 +68,21 @@ export function toStatusItems({ frames }: { frames: DataFrame[] }): StatusItem[]
 /** Health tiles (grid) or rows (list), worst first. */
 export const StatusViz: React.FC<VisualizationProps> = ({ frames, options: raw, width, height }) => {
   const options = parseOptions({ schema: StatusOptionsSchema, options: raw });
-  const items = useMemo(() => {
-    const all = toStatusItems({ frames }).toSorted((a, b) => SEVERITY[a.status] - SEVERITY[b.status]);
-    return options.problemsOnly ? all.filter((i) => i.status !== "healthy") : all;
-  }, [frames, options.problemsOnly]);
+  const all = useMemo(
+    () => toStatusItems({ frames }).toSorted((a, b) => SEVERITY[a.status] - SEVERITY[b.status]),
+    [frames],
+  );
+  const items = options.problemsOnly ? all.filter((i) => i.status !== "healthy") : all;
 
   if (items.length === 0) {
+    // "All clear" only when something was checked: no data is not healthy.
+    const allClear = all.length > 0;
     return (
       <PanelMessage
         icon={<Activity className="h-6 w-6" />}
-        title={options.problemsOnly ? "All clear" : "No status data"}
+        title={allClear ? "All clear" : "No status data"}
         description={
-          options.problemsOnly
+          allClear
             ? "Nothing needs attention."
             : "Use a data source that returns a status column (e.g. health check status)."
         }

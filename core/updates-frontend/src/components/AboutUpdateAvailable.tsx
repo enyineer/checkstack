@@ -16,6 +16,7 @@ export function AboutUpdateAvailable(): React.ReactElement | null {
   if (status.state !== "ready") return null;
   const view = describeUpdateStatus({
     lastCheck: status.data.lastCheck,
+    lastError: status.data.lastError,
     enabled: status.data.enabled,
   });
   if (view.kind !== "available") return null;

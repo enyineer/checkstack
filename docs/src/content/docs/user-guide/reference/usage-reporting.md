@@ -42,7 +42,7 @@ A report is one JSON document. The shape is defined by `UsageReportSchema` in `@
 | `basic.runtime.bun` | basic | version number, or `unknown` | `1.3.4` |
 | `basic.runtime.os` | basic | one of a fixed list of operating systems, or `unknown` | `linux` |
 | `basic.runtime.arch` | basic | one of a fixed list of CPU architectures, or `unknown` | `arm64` |
-| `basic.infrastructure` | basic | map of backend kind to backend id | `{ "queue": "queue-bullmq", "cache": "cache-redis" }` |
+| `basic.infrastructure` | basic | map of backend kind to backend id | `{ "queue": "bullmq", "cache": "redis" }` |
 | `basic.plugins.firstParty` | basic | list of built-in plugin package names | `["@checkstack/catalog-backend", ...]` |
 | `basic.plugins.thirdPartyCount` | basic | number | `2` |
 | `basic.sizes` | basic | map of `<pluginId>.<noun>` to size range | `{ "catalog.systems": "11-50" }` |
@@ -62,6 +62,7 @@ Details that are easy to miss:
 
 - **Size ranges** are `0`, `1-10`, `11-50`, `51-200`, `201-1000` and `1001+`. The built-in plugins currently report `catalog.systems`, `healthcheck.health_checks`, `auth.users`, `auth.teams`, `dashboards.dashboards` and `statuspage.status_pages`.
 - **Cluster size is not reported.** The platform has no live node registry, so reports carry no node count.
+- **Queue and cache backends.** Only the built-in ones are named (`bullmq`, `memory`, `redis`). Any other backend is reported as `other`.
 - **Plugins.** Only built-in plugins are listed by name. Third-party plugins are a count, because their names could identify an organization. Nothing that names a third-party plugin is ever sent: its counters, pages, health check strategies and AI tools are dropped, or reported as `other` or `third_party`, and its errors are reported as plugin `unknown` with the class `Error`.
 - **Feature counters** use ids from closed lists, never text a user typed. The built-in ones are `incident.incidents_opened`, `automation.runs_started`, `ai.tool_calls.<tool name>` and `healthcheck.configurations_by_strategy.<strategy id>`. The last one is a point-in-time count of health checks per strategy, read when the report is built.
 - **Page ids** look like `catalog.systems`. They identify a page, never a URL, a parameter or an entity.
@@ -81,7 +82,7 @@ Details that are easy to miss:
     "version": "1.0.0",
     "deployment": "docker",
     "runtime": { "bun": "1.3.4", "os": "linux", "arch": "arm64" },
-    "infrastructure": { "queue": "queue-bullmq", "cache": "cache-redis" },
+    "infrastructure": { "queue": "bullmq", "cache": "redis" },
     "plugins": { "firstParty": ["@checkstack/catalog-backend"], "thirdPartyCount": 0 },
     "sizes": { "catalog.systems": "11-50", "auth.users": "1-10" }
   },
@@ -164,7 +165,7 @@ The receiver is a Cloudflare Worker with a D1 database at `usage.checkstack.dev`
 - **Stored:** one row per installation id and day containing the validated report as JSON, plus the receive time, schema version, level, version and deployment. There is no column for an IP address, a user agent or any header.
 - **Validation:** a report must match the same schema as above, be at most 256 KB, and cover a day within the last 90 days. The Worker accepts every released schema version, so an older Checkstack keeps reporting after the format grows; an unknown or future `schemaVersion` is rejected with 400. More than 2 reports per installation per UTC day get 429, and so does a new installation once 1000 others started reporting on the same UTC day; it can report again the next day.
 - **Retention:** raw reports are deleted after 90 days. A daily job (06:00 UTC, after instances have sent the previous day's report) turns yesterday's reports into aggregate statistics, which are kept.
-- **Public statistics:** `https://usage.checkstack.dev/` (a script-free page) and `https://usage.checkstack.dev/v1/stats` (JSON) publish aggregates only: active installations in the last 30 days, and breakdowns by version, deployment kind, level, plugin, size range, feature and page. Any breakdown value seen by fewer than 5 installations is folded into `other`, so a rare configuration cannot be picked out.
+- **Public statistics:** `https://usage.checkstack.dev/` (a script-free page) and `https://usage.checkstack.dev/v1/stats` (JSON) publish aggregates only: active installations in the last 30 days, and breakdowns by version, deployment kind, level, plugin, size range, feature and page. Any breakdown value seen by fewer than 5 installations is folded into `other`, so a rare configuration cannot be picked out. Sizes that fewer than 5 installations report are published as one number of installations, with no size name or range.
 
 > [!NOTE]
 > Cloudflare itself sees requests at its edge. The maintainers' setup instructions say to enable no request logging on the Worker.

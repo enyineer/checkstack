@@ -35,6 +35,7 @@ import { createSystemDeletedCleanup } from "./system-deleted-cleanup";
 import {
   describeReport,
   readImportedLinksFromProvenance,
+  reportAllProviderLinks,
   reportProviderLinks,
   type AnnotationReporterPort,
 } from "./reporter";
@@ -417,13 +418,11 @@ export default createBackendPlugin({
             const backstageProviders = providers.filter(
               (provider) => provider.type === BACKSTAGE_IMPORT_PROVIDER_TYPE_ID,
             );
-            for (const provider of backstageProviders) {
-              const report = await reportProviderLinks({
-                port: annotationReporter,
-                providerId: provider.id,
-              });
-              jobLogger.debug(describeReport({ providerId: provider.id, report }));
-            }
+            await reportAllProviderLinks({
+              port: annotationReporter,
+              providerIds: backstageProviders.map((provider) => provider.id),
+              log: (message) => jobLogger.debug(message),
+            });
           },
         });
 

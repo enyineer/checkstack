@@ -108,3 +108,19 @@ export function decideInstanceWidgetAccess({
     truncatedSystems,
   };
 }
+
+/**
+ * Decide a viewer-scoped widget (`viewerScoped`): its data belongs to no
+ * system (for example the viewer's readable dashboards), so there is no system
+ * to check. The widget reads AS the viewer, so only a person or an application
+ * gets it; an anonymous or service caller is denied.
+ */
+export function decideViewerWidgetAccess({
+  principalType,
+}: {
+  principalType: "user" | "application" | "service" | undefined;
+}): { allowed: true } | { allowed: false; reason: "not-signed-in" } {
+  return principalType === "user" || principalType === "application"
+    ? { allowed: true }
+    : { allowed: false, reason: "not-signed-in" };
+}

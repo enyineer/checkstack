@@ -524,3 +524,17 @@ describe("shared cache never crosses principals", () => {
     expect(h.reads).toHaveLength(4);
   });
 });
+
+describe("series names on the wall", () => {
+  it("applies each query's own name, also when the read is shared", async () => {
+    const h = harness({
+      dashboard: dashboard([
+        panel({ id: "p1", queries: [{ ...query("A"), legend: "Checkout" }] }),
+        panel({ id: "p2", queries: [{ ...query("A"), legend: "Cart" }] }),
+      ]),
+    });
+    const json = JSON.stringify(await readPayload(h));
+    expect(json).toContain('"name":"Checkout"');
+    expect(json).toContain('"name":"Cart"');
+  });
+});

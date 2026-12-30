@@ -28,3 +28,24 @@ export const Default: Story = {
   render: () => <Demo />,
   play: pressToOpen({ name: "Open calendar" }),
 };
+
+const LimitedDemo = () => {
+  const [value, setValue] = useState<Date | null>(new Date());
+  const day = 86_400_000;
+  return (
+    <div className="space-y-3 max-w-md">
+      <DateTimePicker
+        value={value}
+        onValueChange={setValue}
+        minDate={new Date(Date.now() - 7 * day)}
+        maxDate={new Date(Date.now() + 7 * day)}
+      />
+    </div>
+  );
+};
+
+/** Days outside the limits are disabled; a typed one is flagged. */
+export const WithLimits: Story = {
+  render: () => <LimitedDemo />,
+  play: pressToOpen({ name: "Open calendar" }),
+};

@@ -16,7 +16,7 @@ import { createUsageMetricsRegistry } from "./extension-point";
 import {
   detectDeployment,
   sanitizeArch,
-  sanitizeBackendId,
+  knownBackendId,
   sanitizeOs,
   sanitizeVersion,
   splitPlugins,
@@ -122,8 +122,8 @@ export default createBackendPlugin({
               arch: sanitizeArch({ arch: process.arch }),
             },
             infrastructure: {
-              queue: sanitizeBackendId({ id: queueManager.getActivePlugin() }),
-              cache: sanitizeBackendId({ id: cacheManager.getActivePlugin() }),
+              queue: knownBackendId({ kind: "queue", id: queueManager.getActivePlugin() }),
+              cache: knownBackendId({ kind: "cache", id: cacheManager.getActivePlugin() }),
             },
             firstPartyPlugins: plugins.firstParty,
             firstPartyPluginIds: plugins.firstPartyIds,

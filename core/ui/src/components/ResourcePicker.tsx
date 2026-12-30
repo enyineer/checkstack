@@ -146,6 +146,8 @@ export const ResourcePicker: React.FC<ResourcePickerProps> = (props) => {
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const [items, setItems] = React.useState<PickableResource[]>([]);
+  // The text `items` were found for; they lag behind what is typed.
+  const [itemsQuery, setItemsQuery] = React.useState<string>();
   const [hasMore, setHasMore] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<{ error: unknown; retry: () => void } | undefined>();
@@ -192,6 +194,7 @@ export const ResourcePicker: React.FC<ResourcePickerProps> = (props) => {
           offset === 0 ? page.items : appendPage({ loaded, page: page.items }),
         );
         setHasMore(page.hasMore);
+        setItemsQuery(nextQuery);
         if (offset === 0) setActive(0);
       } catch (loadError) {
         if (request !== requestRef.current) return;
@@ -243,9 +246,12 @@ export const ResourcePicker: React.FC<ResourcePickerProps> = (props) => {
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
       setActive((index) => Math.max(index - 1, 0));
-    } else if (event.key === "Enter" && open && items[active]) {
-      event.preventDefault();
-      pick(items[active]);
+    } else if (event.key === "Enter" && open) {
+      // Not while the list still answers an older text: Enter would pick a
+      // record the person has not seen for what they typed.
+      const current = itemsQuery === query;
+      if (items[active] || !current) event.preventDefault();
+      if (current && items[active]) pick(items[active]);
     } else if (event.key === "Escape" && open) {
       event.preventDefault();
       setOpen(false);

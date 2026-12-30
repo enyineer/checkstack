@@ -1,4 +1,9 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useGlobalScope, usePageContext } from "@checkstack/frontend-api";
 import { useSignalConnection } from "@checkstack/signal-frontend";
@@ -9,6 +14,7 @@ import {
   readPageQueries,
   type PageReads,
 } from "./freshness.logic";
+import { scopeReconnectStore } from "./scope/reconnect-store";
 
 const NOTHING_READ: PageReads = { oldestAt: undefined, failed: false };
 
@@ -72,11 +78,20 @@ export function FreshnessMarker({
   const { isConnected } = useSignalConnection();
   const reads = usePageReads({ intervalMs: isLowPower ? 15_000 : 5000 });
   const scope = useGlobalScope();
+  const reconnectedAt = useSyncExternalStore(
+    scopeReconnectStore.subscribe,
+    scopeReconnectStore.reconnectedAt,
+  );
   const retry = useCallback(() => {
     void queryClient.refetchQueries({ predicate: isFailedPageQuery });
   }, [queryClient]);
   if (!hasContent) return null;
-  const state = freshnessState({ isConnected, reads, paused: scope.paused });
+  const state = freshnessState({
+    isConnected,
+    reads,
+    paused: scope.paused,
+    reconnectedAt,
+  });
   return (
     <FreshnessIndicator
       mode={state.mode}

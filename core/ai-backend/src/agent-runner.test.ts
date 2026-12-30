@@ -10,7 +10,7 @@ import { createAiToolResolver } from "./resolver";
 import { buildProjectedTool } from "./projection";
 import { defineAccessRule, proc } from "@checkstack/common";
 import type { AnyContractProcedure } from "@orpc/contract";
-import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
+import { ToolValidationError, type RegisteredAiTool } from "@checkstack/ai-backend-api";
 import { createMockRpcClient, stubRpcClient } from "@checkstack/test-utils-backend";
 
 /**
@@ -165,6 +165,53 @@ describe("createAgentRunner", () => {
       { tool: "plugin_test", ok: true },
       { tool: "plugin_test", ok: false },
     ]);
+  });
+
+  it("runs a write's dry run first and hands the model its issues", async () => {
+    const registry = createAiToolRegistry();
+    const written: unknown[] = [];
+    registry.register({
+      id: "plugin_propose",
+      label: "Test tool",
+      description: "propose",
+      effect: "mutate",
+      input: z.object({ source: z.string() }),
+      requiredAccessRules: [],
+      dryRun: async ({ input }) => {
+        const { source } = z.object({ source: z.string() }).parse(input);
+        if (source !== "known") {
+          throw new ToolValidationError({
+            message: "The draft is invalid.",
+            issues: [{ path: ["source"], message: "Unknown data source." }],
+          });
+        }
+        return { summary: "s", payload: input };
+      },
+      execute: async ({ input }) => {
+        written.push(input);
+        return {};
+      },
+    } as RegisteredAiTool);
+    const errors: string[] = [];
+    const generateText = mock(async (args: { tools?: Record<string, unknown> }) => {
+      const t = args.tools?.["plugin_propose"] as {
+        execute: (i: unknown) => Promise<unknown>;
+      };
+      await t.execute({ source: "invented" }).catch((error: Error) => {
+        errors.push(error.message);
+      });
+      await t.execute({ source: "known" });
+      return { text: "done", usage: {} };
+    });
+    const runner = createAgentRunner({
+      meter: unmetered(),
+      resolver: createAiToolResolver({ registry }),
+      resolveConnection: async () => connection,
+      modelFns: { generateText: generateText as never },
+    });
+    await runner({ principal, rpcClient, connectionId: "conn-1", prompt: "go" });
+    expect(errors).toEqual(["The draft is invalid.\n- source: Unknown data source."]);
+    expect(written).toEqual([{ source: "known" }]);
   });
 
   it("hands the model a date-safe schema for tools with Date inputs (no throw)", async () => {

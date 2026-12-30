@@ -10,6 +10,8 @@ Every AI tool declares an `effect`: `read`, `mutate`, or `destructive`. Read too
 1. `propose(toolName, input)` resolves the tool, re-checks authorization against the tool's `requiredAccessRules`, and runs the tool's `dryRun`. The dry-run validates the input without mutating anything (it reuses the mature validation paths, e.g. the automation plugin's `validateDefinition` or the health-check plugin's `validateConfiguration`). On success it persists a `proposed` audit row and returns a proposal token plus a human-readable summary and the validated payload.
 2. `apply(token)` parses the token, fetches the proposal row, verifies the nonce in constant time, checks the TTL and status, re-checks authorization (the principal's rights may have changed since `propose`), then atomically transitions the row to `applied` and runs the tool's `execute`. `apply` executes ONLY the server-stored `proposedPayload` captured at `propose` time; it never accepts caller-supplied arguments. As a belt-and-suspenders guard the stored payload is re-parsed against the tool's input schema immediately before `execute`, so a payload that no longer satisfies an evolved schema is rejected rather than run.
 
+An unattended run (the `ai_analyze` automation step) has no proposal. The tool executor runs a write's `dryRun` right before its `execute` there, so the same checks reject an invalid draft and the model reads its issues. Keep a `dryRun` free of side effects.
+
 In chat, the summary and payload render a confirm card between the two steps. An MCP client does not see them: its `tools/call` applies the change in one request (see [MCP server](/checkstack/developer-guide/ai/mcp-server/)).
 
 ```ts

@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   detectDeployment,
   sanitizeArch,
-  sanitizeBackendId,
+  knownBackendId,
   sanitizeOs,
   sanitizeVersion,
   splitPlugins,
@@ -22,10 +22,12 @@ describe("detectDeployment", () => {
   });
 });
 
-describe("sanitizeBackendId", () => {
-  it("keeps plugin-like ids and hides anything else", () => {
-    expect(sanitizeBackendId({ id: "bullmq" })).toBe("bullmq");
-    expect(sanitizeBackendId({ id: "redis.internal.example.com:6379" })).toBe("other");
+describe("knownBackendId", () => {
+  it("names only the built-in backends", () => {
+    expect(knownBackendId({ kind: "queue", id: "bullmq" })).toBe("bullmq");
+    expect(knownBackendId({ kind: "cache", id: "redis" })).toBe("redis");
+    expect(knownBackendId({ kind: "queue", id: "acme-corp-kafka" })).toBe("other");
+    expect(knownBackendId({ kind: "cache", id: "bullmq" })).toBe("other");
   });
 });
 

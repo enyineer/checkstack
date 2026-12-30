@@ -18,7 +18,7 @@ The sidebar lists seven areas: **Home**, **Systems**, **Monitors**, **Problems**
 From left to right:
 
 - **Search** (`Ctrl+K` / `Cmd+K`) finds pages, settings tabs, systems and commands. Each page appears once; commands are grouped under **Actions**, and an empty search lists your recent pages and commands before a few systems. No two commands share a keyboard shortcut.
-- **Live / Paused** shows how fresh the data is ("Live · updated 8s ago"). Click it to pause updates and click again to resume.
+- **Live / Paused** shows how fresh the data is ("Live · updated 8s ago"). Click it to pause updates and click again to resume. After the live connection dropped, it says "Stale" until the page has loaded its data again.
 - **Environment** limits pages to one environment, such as production. The organization can set a default environment, and you can pick **Make this my default** in the picker to use your own.
 - **Time range** appears on pages that show data over time, such as a dashboard. It includes the auto-refresh interval.
 - **Assistant** opens the AI assistant beside the page (`Ctrl+J` / `Cmd+J`). It knows which page you are on, so you can ask "is anything wrong here?" without naming the system. A line above the message box shows the page it will send; click the cross to stop sending it. **Open full view** continues the conversation at `/assistant`. An open side panel (the Assistant or the tour) stays open as you move between pages, until you close it.

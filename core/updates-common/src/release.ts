@@ -93,12 +93,13 @@ export function evaluateUpdateCheck({
   }
   const newest = selectNewestRelease({ releases, releaseLine });
   if (newest === null) {
+    // Nothing to compare with is "unknown", never "up to date".
     return {
-      outcome: "ok",
+      outcome: "error",
       latestVersion: null,
       updateAvailable: false,
       url: null,
-      reason: null,
+      reason: "no-release-found",
     };
   }
   return {

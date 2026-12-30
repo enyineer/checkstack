@@ -107,6 +107,13 @@ export interface EmbedWidgetDefinition extends Omit<
    * the envelope carries it as `dtoVersion`. Defaults to 1.
    */
   dtoVersion: number;
+  /**
+   * True for a widget whose data belongs to no system: no entity is resolved
+   * and no system is checked. `resolve` gets an empty `systemIds` and MUST read
+   * with `userClient`. Only a signed-in user or application gets it. Never sent
+   * to the host.
+   */
+  viewerScoped?: boolean;
   /** Resolve the DTO from the viewer's readable subjects. */
   resolve(args: { context: EmbedWidgetResolveContext }): Promise<unknown>;
   /**
@@ -149,6 +156,8 @@ export interface EmbedWidgetSpec<TDto> {
   dtoVersion?: number;
   /** Whose systems the widget surfaces; absent means `viewer`. */
   scope?: WidgetDeclaration["scope"];
+  /** See {@link EmbedWidgetDefinition.viewerScoped}. */
+  viewerScoped?: boolean;
   /** See {@link EmbedWidgetDefinition.resolve}. */
   resolve(args: { context: EmbedWidgetResolveContext }): Promise<NoInfer<TDto>>;
   /** See {@link EmbedWidgetDefinition.isTruncated}. */

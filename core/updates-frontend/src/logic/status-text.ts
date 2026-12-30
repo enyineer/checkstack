@@ -7,26 +7,29 @@ export type UpdateStatusView =
   | { kind: "up-to-date"; latestVersion: string | null }
   | { kind: "available"; version: string; url: string | null }
   | { kind: "unknown" }
+  | { kind: "no-release" }
   | { kind: "error"; reason: string | null };
 
 /**
  * Turn the status into what the page shows: off, not checked yet, up to date,
  * an available version, unknown (the running version is unparsable) or a
- * failed check. Pure.
+ * failed check (only while no check ever succeeded). Pure.
  */
 export function describeUpdateStatus({
   lastCheck,
+  lastError,
   enabled,
 }: {
   lastCheck: UpdateCheckResult | null;
+  lastError: UpdateCheckResult | null;
   enabled: boolean;
 }): UpdateStatusView {
   if (!enabled) return { kind: "off" };
-  if (lastCheck === null) return { kind: "never" };
-  if (lastCheck.outcome === "error") {
-    return lastCheck.reason === "unparsable-version"
-      ? { kind: "unknown" }
-      : { kind: "error", reason: lastCheck.reason };
+  if (lastCheck === null) {
+    if (lastError === null) return { kind: "never" };
+    if (lastError.reason === "unparsable-version") return { kind: "unknown" };
+    if (lastError.reason === "no-release-found") return { kind: "no-release" };
+    return { kind: "error", reason: lastError.reason };
   }
   if (lastCheck.updateAvailable && lastCheck.latestVersion !== null) {
     return {
@@ -55,6 +58,9 @@ export function updateStatusText(view: UpdateStatusView): string {
     }
     case "unknown": {
       return "Unknown: the running version could not be read";
+    }
+    case "no-release": {
+      return "Unknown: no release was found on this release line";
     }
     case "error": {
       return "The last check failed";

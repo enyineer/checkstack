@@ -33,7 +33,12 @@ export const UpdatesStatusSchema = z.object({
   releaseLine: ReleaseLineSchema,
   enabled: z.boolean(),
   source: UpdatesSourceSchema,
-  lastCheck: UpdateCheckResultSchema.nullable(),
+  lastCheck: UpdateCheckResultSchema.nullable().describe(
+    "The last check that succeeded; updateAvailable is judged against the running version.",
+  ),
+  lastError: UpdateCheckResultSchema.nullable().describe(
+    "The last check, when it failed after the last successful one; otherwise null.",
+  ),
 });
 export type UpdatesStatus = z.infer<typeof UpdatesStatusSchema>;
 

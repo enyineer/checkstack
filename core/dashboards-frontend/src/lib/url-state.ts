@@ -49,10 +49,9 @@ export function writeUrlState({
     next.set("from", state.timeRange.from);
     next.set("to", state.timeRange.to);
   }
+  // "Off" (0) is written too: a missing value means the dashboard's default.
   if (state.refreshSeconds !== undefined) {
-    if (state.refreshSeconds > 0)
-      next.set("refresh", String(state.refreshSeconds));
-    else next.delete("refresh");
+    next.set("refresh", String(state.refreshSeconds));
   }
   if ("viewPanel" in state) {
     if (state.viewPanel) next.set("viewPanel", state.viewPanel);

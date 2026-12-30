@@ -1,4 +1,5 @@
 import {
+  KNOWN_BACKEND_IDS,
   RUNTIME_ARCH_VALUES,
   RUNTIME_OS_VALUES,
   VERSION_PATTERN,
@@ -41,14 +42,19 @@ export function detectDeployment({
   return "other";
 }
 
-const SAFE_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
-
 /**
- * Keep an infrastructure backend id only if it looks like a plugin id (a
- * runtime-installed backend could carry any string); otherwise `other`.
+ * A queue or cache backend id if it is one of the built-in ones, else `other`:
+ * an installed backend's id could name the organization that wrote it.
  */
-export function sanitizeBackendId({ id }: { id: string }): string {
-  return SAFE_ID.test(id) ? id : "other";
+export function knownBackendId({
+  kind,
+  id,
+}: {
+  kind: keyof typeof KNOWN_BACKEND_IDS;
+  id: string;
+}): string {
+  const known: readonly string[] = KNOWN_BACKEND_IDS[kind];
+  return known.includes(id) ? id : "other";
 }
 
 /** `value` if it is in the closed `allowed` list, else `unknown`. */

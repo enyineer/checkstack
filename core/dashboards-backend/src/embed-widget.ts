@@ -45,6 +45,8 @@ const savedDashboardsWidget = defineEmbedWidget({
   plugin: pluginMetadata,
   id: "saved",
   surface: "home",
+  // Dashboards belong to no system; the list is filtered by the viewer's own read.
+  viewerScoped: true,
   label: "Your dashboards",
   description: "The saved dashboards you can open.",
   appliesTo: {},

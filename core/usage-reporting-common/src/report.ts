@@ -281,6 +281,16 @@ export const RUNTIME_ARCH_VALUES = [
 export const RuntimeArchSchema = z.enum(RUNTIME_ARCH_VALUES);
 export type RuntimeArch = z.infer<typeof RuntimeArchSchema>;
 
+/**
+ * The built-in queue and cache backends, the only backend ids a report names.
+ * Any other id comes from an installed plugin, whose name could identify an
+ * organization.
+ */
+export const KNOWN_BACKEND_IDS = {
+  queue: ["bullmq", "memory"],
+  cache: ["memory", "redis"],
+} as const;
+
 /** A backend id (cache/queue plugin id) or `other`. */
 export const INFRASTRUCTURE_VALUE_PATTERN = /^[a-z0-9][a-z0-9-]{0,39}$/;
 export const INFRASTRUCTURE_KEY_PATTERN = /^[a-z][a-zA-Z0-9]{0,39}$/;
@@ -295,7 +305,10 @@ export const BasicSectionSchema = z.object({
     os: RuntimeOsSchema,
     arch: RuntimeArchSchema,
   }),
-  /** Cache/queue backend ids, e.g. `{ queue: "bullmq", cache: "redis" }`. */
+  /**
+   * Cache/queue backend ids, e.g. `{ queue: "bullmq", cache: "redis" }`.
+   * Instances send only {@link KNOWN_BACKEND_IDS}, else `other`.
+   */
   infrastructure: boundedRecord({
     key: z.string().regex(INFRASTRUCTURE_KEY_PATTERN),
     value: z.string().regex(INFRASTRUCTURE_VALUE_PATTERN),
