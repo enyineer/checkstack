@@ -36,7 +36,7 @@ docker run -d --name checkstack \
 
 `apparmor=unconfined` is for hosts with AppArmor (Ubuntu, Debian), where Docker's default profile denies the mounts the sandbox makes. It changes nothing elsewhere. On Ubuntu 23.10 and later the host also blocks unprivileged user namespaces: allow them with `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0` (put it in `/etc/sysctl.d/` to keep it after a restart).
 
-On Kubernetes, use the same seccomp profile, `procMount: Unmasked` and `appArmorProfile` as for scripts, and expose `/dev/net/tun`. The profile is `deploy/seccomp/checkstack-userns.json` in the repository (the `checkstack-satellite-browser` image also prints it with `docker run --rm <image> print-seccomp`; the core image does not). On macOS and Windows, Docker Desktop's Linux VM accepts the same options.
+On Kubernetes, use the same seccomp profile, `hostUsers: false`, `procMount: Unmasked` and `appArmorProfile` as for scripts, and expose `/dev/net/tun`. The profile is `deploy/seccomp/checkstack-userns.json` in the repository (the `checkstack-satellite-browser` image also prints it with `docker run --rm <image> print-seccomp`; the core image does not). On macOS and Windows, Docker Desktop's Linux VM accepts the same options.
 
 ## What the browser may reach
 
