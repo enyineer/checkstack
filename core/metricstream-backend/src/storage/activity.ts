@@ -3,6 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { rateAfterFlushSql } from "@checkstack/telemetry-backend-api";
 import type { StreamActivity } from "@checkstack/metricstream-common";
 import * as schema from "../schema";
+import { whileStreamExists } from "./ownership";
 import { metricStreamActivity } from "../schema";
 
 type Runner = ScopedQueryRunner<typeof schema>;
@@ -70,15 +71,20 @@ export async function addInTransitDrops({
   dropped: number;
 }): Promise<void> {
   if (!Number.isFinite(dropped) || dropped <= 0) return;
-  await runner
-    .insert(metricStreamActivity)
-    .values({ streamId, droppedInTransitCount: dropped })
-    .onConflictDoUpdate({
-      target: [metricStreamActivity.streamId],
-      set: {
-        droppedInTransitCount: sql`${metricStreamActivity.droppedInTransitCount} + excluded.dropped_in_transit_count`,
-      },
-    });
+  await whileStreamExists({
+    runner,
+    streamId,
+    write: (tx) =>
+      tx
+        .insert(metricStreamActivity)
+        .values({ streamId, droppedInTransitCount: dropped })
+        .onConflictDoUpdate({
+          target: [metricStreamActivity.streamId],
+          set: {
+            droppedInTransitCount: sql`${metricStreamActivity.droppedInTransitCount} + excluded.dropped_in_transit_count`,
+          },
+        }),
+  });
 }
 
 /** Read a stream's activity row, or null if it has never received a datapoint. */

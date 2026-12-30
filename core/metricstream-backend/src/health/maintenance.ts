@@ -24,6 +24,7 @@ import {
   expireSeries,
   cleanupNames,
 } from "./retention";
+import { deleteOrphanedStreamData } from "../storage/ownership";
 import { runSilenceDetection } from "./silence";
 
 type Db = SafeDatabase<typeof schema>;
@@ -81,6 +82,7 @@ export async function runCleanupPass({
   getReferencedMetricNames: GetReferencedMetricNames;
   now?: Date;
 }): Promise<void> {
+  await deleteOrphanedStreamData({ db });
   for (const { streamId, config } of await loadStreamPolicies(db)) {
     const cutoffs = computeRetentionCutoffs({ config, now });
     try {

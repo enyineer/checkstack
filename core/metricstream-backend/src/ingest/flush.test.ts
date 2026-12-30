@@ -208,6 +208,7 @@ function mockStorage(
     upsertMinuteBuckets: async ({ deltas }) => {
       calls.buckets.push(...deltas);
     },
+    lockStream: async () => true,
     touchStreamActivity: async ({ droppedSeries, droppedDatapoints, received }) => {
       calls.activity.push({ droppedSeries, droppedDatapoints, received });
     },
