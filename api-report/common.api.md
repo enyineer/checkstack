@@ -502,7 +502,7 @@ type DocumentableMeta = Pick<ProcedureMetadata, "userType" | "operationType" | "
 
 ### DoneVerb
 ```ts
-type DoneVerb = "added" | "completed" | "created" | "deleted" | "disconnected" | "removed" | "replaced" | "resolved" | "revoked" | "uninstalled";
+type DoneVerb = "added" | "completed" | "created" | "deleted" | "disabled" | "disconnected" | "enabled" | "removed" | "replaced" | "resolved" | "revoked" | "uninstalled";
 ```
 
 ### DurationFieldUi
@@ -2106,6 +2106,11 @@ function capabilityLevelRank({ level, }: { level: CapabilityLevel; }): number
 function childJsonPath({ parent, key, }: { parent: string; key: string | number; }): string
 ```
 
+### chunk
+```ts
+function chunk<T>({ items, size, }: { items: readonly T[]; size: number; }): T[][]
+```
+
 ### collectAllPages
 ```ts
 function collectAllPages<T>({ fetchPage, maxItems, }: { fetchPage: (params: { limit: number; offset: number; }) => Promise<{ items: T[]; total: number; }>; maxItems?: number; }): Promise<{ items: T[]; total: number; truncated: boolean; }>
@@ -2920,6 +2925,11 @@ function rulesForApi(stored: unknown): AuthoredItem[]
 ### rulesForCapabilities
 ```ts
 function rulesForCapabilities({ ids, registry, }: { ids: readonly string[]; registry: CapabilityRegistry; }): string[]
+```
+
+### runBulkAction
+```ts
+function runBulkAction<TResult>({ ids, run, }: { ids: readonly string[]; run: (batch: string[]) => Promise<{ results: readonly TResult[]; }>; }): Promise<{ results: Array<TResult | { id: string; status: "error"; }>; }>
 ```
 
 ### runConnectionTest

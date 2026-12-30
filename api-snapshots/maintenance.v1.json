@@ -250,6 +250,8 @@
                   "enum": [
                     "deleted",
                     "completed",
+                    "alreadyCompleted",
+                    "cancelled",
                     "notFound",
                     "forbidden",
                     "error"
@@ -306,6 +308,8 @@
                   "enum": [
                     "deleted",
                     "completed",
+                    "alreadyCompleted",
+                    "cancelled",
                     "notFound",
                     "forbidden",
                     "error"
@@ -569,13 +573,20 @@
             "type": "string"
           },
           "statusChange": {
-            "enum": [
-              "scheduled",
-              "in_progress",
-              "completed",
-              "cancelled"
-            ],
-            "type": "string"
+            "anyOf": [
+              {
+                "enum": [
+                  "scheduled",
+                  "in_progress",
+                  "completed",
+                  "cancelled"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "visibility": {
             "enum": [
@@ -1559,8 +1570,15 @@
             "type": "string"
           },
           "label": {
-            "maxLength": 120,
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "maintenanceId": {
             "maxLength": 255,

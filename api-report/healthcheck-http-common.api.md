@@ -172,6 +172,6 @@ const stepAssertionSchema: z.ZodObject<{ id: z.ZodOptional<z.ZodString>; field: 
 
 ### stepResultKey
 ```ts
-function stepResultKey({ stepId, field, }: { stepId: string; field: "statusCode" | "responseTimeMs" | "ok" | "skipped" | "bodyLength"; }): string
+function stepResultKey({ stepId, field, }: { stepId: string; field: "statusCode" | "responseTimeMs" | "ok" | "skipped" | "bodyLength" | "bodyTruncated"; }): string
 ```
 

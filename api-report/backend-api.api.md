@@ -290,6 +290,11 @@ type JobSchedule = { cron: string; intervalSeconds?: never; } | { intervalSecond
 type JobSpec = JobSchedule & { id: string; label: string; retries?: number; staleAfterSeconds?: StaleAfter; names?: JobNames; };
 ```
 
+### LINK_LOCAL_AND_METADATA_CIDRS
+```ts
+const LINK_LOCAL_AND_METADATA_CIDRS: readonly string[]
+```
+
 ### LateBoundHook
 ```ts
 interface LateBoundHook<TArgs> { set: (next: ((args: TArgs) => Promise<void>) | undefined) => void; notify: (args: TArgs) => Promise<void>; }
@@ -867,7 +872,7 @@ function createExtensionPoint<T>({ plugin, id, ...options }: ExtensionPointOptio
 
 ### createGuardedFetch
 ```ts
-function createGuardedFetch({ logger, denyCidrs, lookupFn, maxRedirects, maxResponseBytes, fetchImpl, proxyEnv, }: { logger: Logger; denyCidrs?: readonly string[]; lookupFn?: GuardedLookupFn; maxRedirects?: number; maxResponseBytes?: number; fetchImpl?: typeof fetch; proxyEnv?: ProxyEnv; }): typeof fetch
+function createGuardedFetch({ logger, denyCidrs, lookupFn, skipDenied, maxRedirects, maxResponseBytes, fetchImpl, proxyEnv, }: { logger: Logger; denyCidrs?: readonly string[]; lookupFn?: GuardedLookupFn; skipDenied?: boolean; maxRedirects?: number; maxResponseBytes?: number; fetchImpl?: typeof fetch; proxyEnv?: ProxyEnv; }): typeof fetch
 ```
 
 ### createLateBoundHook
@@ -1187,7 +1192,7 @@ function resolveActor(user?: AuthUser): Actor
 
 ### resolveAndValidateAddresses
 ```ts
-function resolveAndValidateAddresses({ host, denyCidrs, lookupFn, }: { host: string; denyCidrs?: readonly string[]; lookupFn?: LookupFn; }): Promise<ResolvedAddresses>
+function resolveAndValidateAddresses({ host, denyCidrs, lookupFn, skipDenied, }: { host: string; denyCidrs?: readonly string[]; lookupFn?: LookupFn; skipDenied?: boolean; }): Promise<ResolvedAddresses>
 ```
 
 ### resolveAndValidateHost

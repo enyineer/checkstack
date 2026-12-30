@@ -212,7 +212,7 @@ const RegistryUrlInputSchema: z.ZodString
 
 ### SCRIPT_PACKAGES_AUDIT_COMPLETED_SIGNAL
 ```ts
-const SCRIPT_PACKAGES_AUDIT_COMPLETED_SIGNAL: Signal<{ lockfileHash: string | null; total: number; }>
+const SCRIPT_PACKAGES_AUDIT_COMPLETED_SIGNAL: Signal<Record<string, never>>
 ```
 
 ### SCRIPT_PACKAGES_TREE_SCOPE

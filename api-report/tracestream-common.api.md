@@ -377,12 +377,12 @@ const StreamTraceSummarySchema: z.ZodObject<{ traceId: z.ZodString; rootServiceN
 
 ### TRACESTREAM_ACTIVITY
 ```ts
-const TRACESTREAM_ACTIVITY: Signal<{ streamId: string; spansDelta: number; }>
+const TRACESTREAM_ACTIVITY: Signal<{ streamId: string; }>
 ```
 
 ### TRACESTREAM_IMPORTANT_EVENT
 ```ts
-const TRACESTREAM_IMPORTANT_EVENT: Signal<{ streamId: string; type: "silence" | "silence_recovered" | "rate_limited" | "span_cap_exceeded" | "span_bytes_exceeded" | "service_cap_exceeded" | "operation_cap_exceeded" | "error_spike"; }>
+const TRACESTREAM_IMPORTANT_EVENT: Signal<{ streamId: string; }>
 ```
 
 ### TRACESTREAM_OPERATION_OPTIONS_RESOLVER

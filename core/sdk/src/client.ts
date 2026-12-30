@@ -252,7 +252,7 @@ export interface CheckstackClient {
      */
     searchEndpoints: InferClient<typeof ApiDocsApi>["searchEndpoints"];
   };
-  auth: Omit<InferClient<typeof AuthApi>, "addApplicationToTeam" | "addTeamManager" | "addUserToTeam" | "authorizeCreate" | "bindLinkIntent" | "canCreate" | "canManageObjectAccess" | "check" | "checkLoginThrottle" | "completeOnboarding" | "confirmLinkCode" | "consumeOneTimeId" | "createApplication" | "createCredentialUser" | "createCustomRole" | "createLinkIntent" | "createPersonalAccessToken" | "createSession" | "createTeam" | "decideAccountLinkRequests" | "deleteApplication" | "deleteOAuthClient" | "deleteObjectRelations" | "deleteRole" | "deleteTeam" | "deleteUser" | "enrichApplicationPrincipal" | "enrichUserPrincipal" | "explainAccess" | "filterTeamReadable" | "filterTeamsVouchedByManagers" | "filterUsersByAccessRule" | "findUserByEmail" | "getAccessRules" | "getAnonymousAccessRules" | "getApplications" | "getBindableApplications" | "getCapabilities" | "getCurrentUserProfile" | "getEnabledStrategies" | "getIdentityAuditLog" | "getMcpConnectionInfo" | "getMcpOAuthSettings" | "getMcpWriteToolsPolicy" | "getMyAccessRules" | "getMyLinkRequest" | "getMyManagingTeams" | "getMyTeams" | "getObjectOwners" | "getOnboardingStatus" | "getOwnStrategyConfig" | "getPendingLinkByCode" | "getRegistrationSettings" | "getRegistrationStatus" | "getReplacedRoles" | "getResourceKinds" | "getRoles" | "getStrategies" | "getTeam" | "getTeamCoverage" | "getTeams" | "getUserById" | "getUsers" | "grantApplicationRules" | "hasAnyTypeGrant" | "hasCreateCapability" | "hasPeopleFromBeforeAccessModel" | "isManagerOfTeam" | "isTeamManager" | "keepChildrenPrivate" | "listAccessibleObjectIds" | "listAccountLinkRequests" | "listMyAccessibleResources" | "listMySessions" | "listMySignInMethods" | "listOAuthClients" | "listObjectRelations" | "listObjectRelationsBulk" | "listObjectsForTeams" | "listPersonalAccessTokens" | "listPrivateObjectIds" | "listSubjectRelations" | "listTeamCreateGrants" | "listUserIdentityFacts" | "listUserSessions" | "listUsersWithAccessRule" | "markEmailVerified" | "myAccessibleTypes" | "myManageableTypes" | "myTeamGrantTypes" | "pickResources" | "previewRoleChange" | "recordIdentityAuditEvent" | "recordLoginFailure" | "regenerateApplicationSecret" | "releaseLoginAttempt" | "reloadAuth" | "removeApplicationFromTeam" | "removeRelation" | "removeTeamManager" | "removeUserFromTeam" | "reportLinkRequestNotMe" | "reserveLoginAttempt" | "resolveReadScope" | "resolveResourceNames" | "revokeAllMyOtherSessions" | "revokeAllUserSessions" | "revokeMySession" | "revokePersonalAccessToken" | "revokeUserSession" | "searchResources" | "searchShareableResources" | "searchUsers" | "sendLinkCode" | "setCreateGrant" | "setMcpOAuthSettings" | "setObjectPublic" | "setOwner" | "setRegistrationStatus" | "testStrategy" | "updateApplication" | "updateCurrentUser" | "updateCustomRole" | "updateStrategy" | "updateTeam" | "updateUserRoles" | "upsertExternalUser" | "validateResetToken" | "writeRelation"> & {
+  auth: Omit<InferClient<typeof AuthApi>, "addApplicationToTeam" | "addTeamManager" | "addUserToTeam" | "authorizeCreate" | "bindLinkIntent" | "canCreate" | "canManageObjectAccess" | "check" | "checkLoginThrottle" | "completeOnboarding" | "confirmLinkCode" | "consumeOneTimeId" | "createApplication" | "createCredentialUser" | "createCustomRole" | "createLinkIntent" | "createPersonalAccessToken" | "createSession" | "createTeam" | "decideAccountLinkRequests" | "deleteApplication" | "deleteOAuthClient" | "deleteObjectRelations" | "deleteRole" | "deleteTeam" | "deleteUser" | "enrichApplicationPrincipal" | "enrichUserPrincipal" | "explainAccess" | "filterTeamReadable" | "filterTeamsVouchedByManagers" | "filterUsersByAccessRule" | "findUserByEmail" | "getAccessRules" | "getAnonymousAccessRules" | "getApplicationUsage" | "getApplications" | "getBindableApplications" | "getCapabilities" | "getCurrentUserProfile" | "getEnabledStrategies" | "getIdentityAuditLog" | "getMcpConnectionInfo" | "getMcpOAuthSettings" | "getMcpWriteToolsPolicy" | "getMyAccessRules" | "getMyLinkRequest" | "getMyManagingTeams" | "getMyTeams" | "getObjectOwners" | "getOnboardingStatus" | "getOwnStrategyConfig" | "getPendingLinkByCode" | "getRegistrationSettings" | "getRegistrationStatus" | "getReplacedRoles" | "getResourceKinds" | "getRoles" | "getStrategies" | "getTeam" | "getTeamCoverage" | "getTeams" | "getUserById" | "getUsers" | "grantApplicationRules" | "hasAnyTypeGrant" | "hasCreateCapability" | "hasPeopleFromBeforeAccessModel" | "isManagerOfTeam" | "isTeamManager" | "keepChildrenPrivate" | "listAccessibleObjectIds" | "listAccountLinkRequests" | "listMyAccessibleResources" | "listMySessions" | "listMySignInMethods" | "listOAuthClients" | "listObjectRelations" | "listObjectRelationsBulk" | "listObjectsForTeams" | "listPersonalAccessTokens" | "listPrivateObjectIds" | "listSubjectRelations" | "listTeamCreateGrants" | "listUserAccessTokens" | "listUserIdentityFacts" | "listUserSessions" | "listUsersWithAccessRule" | "markEmailVerified" | "myAccessibleTypes" | "myManageableTypes" | "myTeamGrantTypes" | "pickResources" | "previewRoleChange" | "recordIdentityAuditEvent" | "recordLoginFailure" | "regenerateApplicationSecret" | "releaseLoginAttempt" | "reloadAuth" | "removeApplicationFromTeam" | "removeRelation" | "removeTeamManager" | "removeUserFromTeam" | "reportLinkRequestNotMe" | "reserveLoginAttempt" | "resolveReadScope" | "resolveResourceNames" | "revokeAllMyOtherSessions" | "revokeAllUserSessions" | "revokeMySession" | "revokePersonalAccessToken" | "revokeUserAccessTokens" | "revokeUserSession" | "searchResources" | "searchShareableResources" | "searchUsers" | "sendLinkCode" | "setCreateGrant" | "setMcpOAuthSettings" | "setObjectPublic" | "setOwner" | "setRegistrationStatus" | "setUserDisabled" | "testStrategy" | "updateApplication" | "updateCurrentUser" | "updateCustomRole" | "updateStrategy" | "updateTeam" | "updateUserRoles" | "upsertExternalUser" | "validateResetToken" | "writeRelation"> & {
     /**
      * Add an application to a team.
      * Side effects: The application holds the team's roles from its next request on, on private resources too. Automations that run as the application get the same access.
@@ -414,6 +414,10 @@ export interface CheckstackClient {
      * List the access rules granted to anonymous callers (service only).
      */
     getAnonymousAccessRules: InferClient<typeof AuthApi>["getAnonymousAccessRules"];
+    /**
+     * List what runs as an application.
+     */
+    getApplicationUsage: InferClient<typeof AuthApi>["getApplicationUsage"];
     /**
      * List service-account applications with their roles, creator and last-used time.
      */
@@ -609,6 +613,10 @@ export interface CheckstackClient {
      */
     listTeamCreateGrants: InferClient<typeof AuthApi>["listTeamCreateGrants"];
     /**
+     * List another user's API tokens (admin).
+     */
+    listUserAccessTokens: InferClient<typeof AuthApi>["listUserAccessTokens"];
+    /**
      * List users with their email trust and sign-in account ids (notification only).
      */
     listUserIdentityFacts: InferClient<typeof AuthApi>["listUserIdentityFacts"];
@@ -729,6 +737,11 @@ export interface CheckstackClient {
      */
     revokePersonalAccessToken: InferClient<typeof AuthApi>["revokePersonalAccessToken"];
     /**
+     * Revoke API tokens of another user (admin).
+     * Side effects: Anything using a revoked token stops working immediately. Cannot be undone. Recorded in the identity audit log.
+     */
+    revokeUserAccessTokens: InferClient<typeof AuthApi>["revokeUserAccessTokens"];
+    /**
      * Sign out one session or OAuth client of any user (admin).
      * Side effects: Deletes that session or revokes that OAuth client for the user; the device is signed out immediately.
      */
@@ -775,6 +788,11 @@ export interface CheckstackClient {
      * Side effects: Writes data.
      */
     setRegistrationStatus: InferClient<typeof AuthApi>["setRegistrationStatus"];
+    /**
+     * Disable or enable a user account.
+     * Side effects: Disabling signs the user out at once on every instance and refuses every sign-in method, API token and connected AI tool of the account until it is enabled again. Nothing but the sessions is deleted. Enabling restores API tokens and connected AI tools, not the old sessions.
+     */
+    setUserDisabled: InferClient<typeof AuthApi>["setUserDisabled"];
     /**
      * Test a sign-in strategy configuration without saving it.
      * Side effects: Contacts the configured or given address; nothing is stored.
@@ -1053,7 +1071,7 @@ export interface CheckstackClient {
      */
     updateConfiguration: InferClient<typeof CacheApi>["updateConfiguration"];
   };
-  catalog: Omit<InferClient<typeof CatalogApi>, "addSystemContact" | "addSystemLink" | "addSystemToGroup" | "bulkDeleteEnvironments" | "bulkDeleteGroups" | "bulkDeleteSystems" | "createEnvironment" | "createGroup" | "createSystem" | "deleteEnvironment" | "deleteGroup" | "deleteSystem" | "getEntities" | "getEnvironment" | "getSystem" | "getSystemActivity" | "getSystemSituation" | "listEnvironments" | "listGroups" | "listSystemContacts" | "listSystemEnvironments" | "listSystemGroups" | "listSystemLinks" | "listSystems" | "removeSystemContact" | "removeSystemFromGroup" | "removeSystemLink" | "reorderGroups" | "resolveEnvironments" | "resolveSystemEnvironments" | "setDefaultEnvironment" | "setSystemEnvironments" | "updateEnvironment" | "updateGroup" | "updateSystem" | "updateSystemLink"> & {
+  catalog: Omit<InferClient<typeof CatalogApi>, "addSystemContact" | "addSystemLink" | "addSystemToGroup" | "bulkDeleteEnvironments" | "bulkDeleteGroups" | "bulkDeleteSystems" | "changeSystemEnvironments" | "createEnvironment" | "createGroup" | "createSystem" | "deleteEnvironment" | "deleteGroup" | "deleteSystem" | "getEntities" | "getEnvironment" | "getSystem" | "getSystemActivity" | "getSystemSituation" | "listEnvironments" | "listGroups" | "listSystemContacts" | "listSystemEnvironments" | "listSystemGroups" | "listSystemLinks" | "listSystems" | "removeSystemContact" | "removeSystemFromGroup" | "removeSystemLink" | "reorderGroups" | "resolveEnvironments" | "resolveSystemEnvironments" | "setDefaultEnvironment" | "setSystemEnvironments" | "updateEnvironment" | "updateGroup" | "updateSystem" | "updateSystemLink"> & {
     /**
      * Add a user or mailbox contact to a system.
      * Side effects: Stores the contact and invalidates the system's cached contacts.
@@ -1084,6 +1102,11 @@ export interface CheckstackClient {
      * Side effects: Each deleted system has the same effects as `deleteSystem`.
      */
     bulkDeleteSystems: InferClient<typeof CatalogApi>["bulkDeleteSystems"];
+    /**
+     * Add or remove single environments of a system.
+     * Side effects: Adds and removes the named environment memberships in one transaction. Health checks that fan out per environment pick up the new set. Broadcasts a realtime `catalog.changed` signal.
+     */
+    changeSystemEnvironments: InferClient<typeof CatalogApi>["changeSystemEnvironments"];
     /**
      * Create an environment such as production or staging.
      * Side effects: Creates the environment and writes an owning-team grant for the creator's team. Broadcasts a realtime `catalog.changed` signal.

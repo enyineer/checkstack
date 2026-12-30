@@ -7,7 +7,7 @@
 
 ### ANOMALY_BASELINE_UPDATED
 ```ts
-const ANOMALY_BASELINE_UPDATED: Signal<{ systemId: string; configurationId: string; environmentId: string | null; fieldPath: string; }>
+const ANOMALY_BASELINE_UPDATED: Signal<{ systemId: string; configurationId: string; environmentId: string | null; }>
 ```
 
 ### ANOMALY_DIRECTIONS
@@ -62,7 +62,7 @@ const ANOMALY_STORY_SYSTEM_FEED_KIND: "system-anomalies"
 
 ### ANOMALY_TREND_DETECTED
 ```ts
-const ANOMALY_TREND_DETECTED: Signal<{ systemId: string; anomalyId: string; fieldPath: string; }>
+const ANOMALY_TREND_DETECTED: Signal<{ systemId: string; anomalyId: string; }>
 ```
 
 ### AnomalyApi

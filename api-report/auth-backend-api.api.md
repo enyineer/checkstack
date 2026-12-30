@@ -5,6 +5,21 @@
 
 ## entry .
 
+### ApplicationUsageContributor
+```ts
+interface ApplicationUsageContributor { id: string; label: Text; access: { pluginMetadata: Pick<PluginMetadata, "pluginId">; rule: Pick<AccessRule, "qualifiedId" | "resource" | "level">; }; listUses(input: { applicationId: string; }): Promise<ApplicationUse[]>; }
+```
+
+### ApplicationUsageExtensionPoint
+```ts
+interface ApplicationUsageExtensionPoint { register(contributor: ApplicationUsageContributor): void; }
+```
+
+### ApplicationUse
+```ts
+interface ApplicationUse { objectId: string; objectName: string; href?: string; }
+```
+
 ### AuthGenericOAuthProvider
 ```ts
 interface AuthGenericOAuthProvider { clientId: string; clientSecret?: string; discoveryUrl?: string; authorizationUrl?: string; tokenUrl?: string; userInfoUrl?: string; scopes?: string[]; pkce?: boolean; authorizationUrlParams?: Record<string, string>; mapProfile?(args: { profile: Record<string, unknown>; }): AuthOAuthMappedProfile; accountSubject?(args: { profile: Record<string, unknown>; }): string | number; }
@@ -78,6 +93,11 @@ type LinkCodeFailureCode = "unknown-channel" | "not-configured" | "delivery-fail
 ### LinkCodeMessage
 ```ts
 interface LinkCodeMessage { title: Text; body: Text; action: { label: Text; url: string; }; }
+```
+
+### applicationUsageExtensionPoint
+```ts
+const applicationUsageExtensionPoint: ExtensionPoint<ApplicationUsageExtensionPoint>
 ```
 
 ### authStrategyExtensionPoint

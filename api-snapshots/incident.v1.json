@@ -248,6 +248,7 @@
                   "enum": [
                     "deleted",
                     "resolved",
+                    "alreadyResolved",
                     "notFound",
                     "forbidden",
                     "error"
@@ -308,6 +309,7 @@
                   "enum": [
                     "deleted",
                     "resolved",
+                    "alreadyResolved",
                     "notFound",
                     "forbidden",
                     "error"
@@ -435,6 +437,14 @@
           },
           "reference": {
             "type": "string"
+          },
+          "resolvedAt": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ]
           },
           "severity": {
             "enum": [
@@ -566,14 +576,21 @@
             "type": "string"
           },
           "statusChange": {
-            "enum": [
-              "investigating",
-              "identified",
-              "fixing",
-              "monitoring",
-              "resolved"
-            ],
-            "type": "string"
+            "anyOf": [
+              {
+                "enum": [
+                  "investigating",
+                  "identified",
+                  "fixing",
+                  "monitoring",
+                  "resolved"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "visibility": {
             "enum": [
@@ -950,6 +967,14 @@
                   "reference": {
                     "type": "string"
                   },
+                  "resolvedAt": {
+                    "anyOf": [
+                      {},
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "severity": {
                     "enum": [
                       "minor",
@@ -1100,6 +1125,14 @@
               },
               "reference": {
                 "type": "string"
+              },
+              "resolvedAt": {
+                "anyOf": [
+                  {},
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "severity": {
                 "enum": [
@@ -1308,6 +1341,14 @@
             "reference": {
               "type": "string"
             },
+            "resolvedAt": {
+              "anyOf": [
+                {},
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "severity": {
               "enum": [
                 "minor",
@@ -1512,6 +1553,14 @@
                 "reference": {
                   "type": "string"
                 },
+                "resolvedAt": {
+                  "anyOf": [
+                    {},
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "severity": {
                   "enum": [
                     "minor",
@@ -1670,6 +1719,14 @@
           },
           "reference": {
             "type": "string"
+          },
+          "resolvedAt": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ]
           },
           "severity": {
             "enum": [
@@ -1895,6 +1952,14 @@
           "reference": {
             "type": "string"
           },
+          "resolvedAt": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ]
+          },
           "severity": {
             "enum": [
               "minor",
@@ -1957,8 +2022,15 @@
             "type": "string"
           },
           "label": {
-            "maxLength": 120,
-            "type": "string"
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "url": {
             "format": "uri",

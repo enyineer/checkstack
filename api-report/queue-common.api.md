@@ -47,7 +47,7 @@ const ListJobsResultSchema: z.ZodObject<{ items: z.ZodArray<z.ZodObject<{ id: z.
 
 ### QUEUE_LAG_CHANGED
 ```ts
-const QUEUE_LAG_CHANGED: Signal<{ pending: number; severity: "warning" | "critical" | "none"; }>
+const QUEUE_LAG_CHANGED: Signal<Record<string, never>>
 ```
 
 ### QUEUE_PLATFORM_SCOPE

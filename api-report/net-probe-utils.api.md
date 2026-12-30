@@ -17,7 +17,12 @@ interface ConnectedTls extends Omit<ConnectedTcp, "socket"> { socket: TLSSocket;
 
 ### EgressPolicy
 ```ts
-interface EgressPolicy { extraDenyCidrs?: readonly string[]; lookupFn?: LookupFn; }
+interface EgressPolicy { denyCidrs?: readonly string[]; extraDenyCidrs?: readonly string[]; lookupFn?: LookupFn; }
+```
+
+### GuardedAddress
+```ts
+interface GuardedAddress { ip: string; family: 4 | 6; }
 ```
 
 ### SocketLineReader
@@ -60,8 +65,18 @@ function describeTlsPeer({ socket, now, }: { socket: TLSSocket; now?: number; })
 function resolveGuardedTarget({ host, policy, }: { host: string; policy?: EgressPolicy; }): Promise<{ ip: string; family: 4 | 6; dnsMs: number; }>
 ```
 
+### tlsServerName
+```ts
+function tlsServerName(host: string): string | undefined
+```
+
 ### upgradeToTls
 ```ts
 function upgradeToTls({ socket, host, trust, timeoutMs, }: { socket: Socket; host: string; trust?: TlsTrust; timeoutMs: number; }): Promise<{ socket: TLSSocket; tlsMs: number; }>
+```
+
+### withGuardedAddress
+```ts
+function withGuardedAddress<T>({ host, policy, attempt, isUnreachable, }: { host: string; policy?: EgressPolicy; attempt: (address: GuardedAddress) => Promise<T>; isUnreachable?: (error: unknown) => boolean; }): Promise<T>
 ```
 

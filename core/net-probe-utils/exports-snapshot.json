@@ -6,6 +6,7 @@
       "ConnectedTcp": "interface",
       "ConnectedTls": "interface",
       "EgressPolicy": "interface",
+      "GuardedAddress": "interface",
       "SocketLineReader": "class",
       "TlsPeerInfo": "interface",
       "TlsTrust": "interface",
@@ -14,7 +15,9 @@
       "createSerialQueue": "function",
       "describeTlsPeer": "function",
       "resolveGuardedTarget": "function",
-      "upgradeToTls": "function"
+      "tlsServerName": "function",
+      "upgradeToTls": "function",
+      "withGuardedAddress": "function"
     }
   },
   "patterns": []

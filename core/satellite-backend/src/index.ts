@@ -12,7 +12,7 @@ import {
   pluginMetadata,
   satelliteSettingsPage,
 } from "@checkstack/satellite-common";
-import { resolveRoute } from "@checkstack/common";
+import { chunk, resolveRoute } from "@checkstack/common";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import {
   ScriptPackagesApi,
@@ -506,10 +506,11 @@ export default createBackendPlugin({
             targetToRegistration(satelliteTarget),
           );
           const existing = await service.listSatellites();
-          if (existing.length > 0) {
+          // One call takes at most 1000 resources.
+          for (const part of chunk({ items: existing, size: 1000 })) {
             await notificationClient.upsertNotificationResources({
               targetTypeId: satelliteTarget.id,
-              resources: existing.map((sat) => ({
+              resources: part.map((sat) => ({
                 resourceKey: sat.id,
                 displayLabel: sat.name,
               })),

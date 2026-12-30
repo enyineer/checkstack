@@ -60,6 +60,7 @@
       "JobRunContext": "interface",
       "JobSchedule": "type",
       "JobSpec": "type",
+      "LINK_LOCAL_AND_METADATA_CIDRS": "const",
       "LateBoundHook": "interface",
       "LegacyApi": "type",
       "LegacyCall": "type",

@@ -197,7 +197,7 @@ const COMBOBOX_ANCHOR_ATTR: "data-combobox-anchor"
 
 ### CONFIRM_ACTIONS
 ```ts
-const CONFIRM_ACTIONS: { readonly revoke: ActionWording; readonly remove: ActionWording; readonly replace: ActionWording; readonly disconnect: ActionWording; readonly uninstall: ActionWording; readonly cleanUp: ActionWording; readonly stopStoring: ActionWording; readonly signOut: ActionWording; readonly takeOffline: { readonly title: ({ name }: { name: string; }) => string; readonly button: () =>  ...[len=2998 sha1=34b5978c0e54]
+const CONFIRM_ACTIONS: { readonly revoke: ActionWording; readonly remove: ActionWording; readonly replace: ActionWording; readonly disconnect: ActionWording; readonly disable: ActionWording; readonly uninstall: ActionWording; readonly cleanUp: ActionWording; readonly stopStoring: ActionWording; readonly signOut: ActionWording; readonly takeOffline: { readonly title: ({ name }: { name: string; }) = ...[len=3031 sha1=7e9bc33d2e1f]
 ```
 
 ### CancelButton
@@ -1372,7 +1372,7 @@ function LinksEditor<T extends HotLink>({ links, canManage, onAdd, onEdit, onRem
 
 ### LinksEditorProps
 ```ts
-interface LinksEditorProps<T extends HotLink> { links: T[]; canManage?: boolean; onAdd: (props: { label?: string; url: string; visibility?: string; }) => Promise<void> | void; onEdit?: (props: { id: string; label?: string; url: string; visibility?: string; }) => Promise<void> | void; onRemove: (link: T) => Promise<void> | void; pending?: boolean; title?: string; description?: string; hideTitle?: boolean; visibility?: LinksEditorVisibility; }
+interface LinksEditorProps<T extends HotLink> { links: T[]; canManage?: boolean; onAdd: (props: { label?: string; url: string; visibility?: string; }) => Promise<void> | void; onEdit?: (props: { id: string; label: string | null; url: string; visibility?: string; }) => Promise<void> | void; onRemove: (link: T) => Promise<void> | void; pending?: boolean; title?: string; description?: string; hideTitle?: boolean; visibility?: LinksEditorVisibility; }
 ```
 
 ### LinksEditorVisibility

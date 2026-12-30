@@ -192,12 +192,12 @@ const IngestedLineSchema: z.ZodObject<{ ts: z.ZodDate; observedAt: z.ZodDate; se
 
 ### LOGSTREAM_ACTIVITY
 ```ts
-const LOGSTREAM_ACTIVITY: Signal<{ streamId: string; linesDelta: number; worstBand: string; }>
+const LOGSTREAM_ACTIVITY: Signal<{ streamId: string; }>
 ```
 
 ### LOGSTREAM_IMPORTANT_EVENT
 ```ts
-const LOGSTREAM_IMPORTANT_EVENT: Signal<{ streamId: string; type: "spike" | "new_pattern" | "silence" | "silence_recovered" | "threshold"; patternId?: string | undefined; }>
+const LOGSTREAM_IMPORTANT_EVENT: Signal<{ streamId: string; patternId?: string | undefined; }>
 ```
 
 ### LOGSTREAM_PATTERN_OPTIONS_RESOLVER

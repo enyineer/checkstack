@@ -3,6 +3,9 @@
   "hasExportsMap": true,
   "entryPoints": {
     ".": {
+      "ApplicationUsageContributor": "interface",
+      "ApplicationUsageExtensionPoint": "interface",
+      "ApplicationUse": "interface",
       "AuthGenericOAuthProvider": "interface",
       "AuthOAuthDefinition": "interface",
       "AuthOAuthMappedProfile": "interface",
@@ -18,6 +21,7 @@
       "LinkCodeDeliveryResult": "type",
       "LinkCodeFailureCode": "type",
       "LinkCodeMessage": "interface",
+      "applicationUsageExtensionPoint": "const",
       "authStrategyExtensionPoint": "const",
       "clearLinkFlowCookieHeader": "function",
       "clientIpForLimits": "function",

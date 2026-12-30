@@ -267,7 +267,7 @@ const MAX_SELECTED_SERIES: 20000
 
 ### METRICSTREAM_ACTIVITY
 ```ts
-const METRICSTREAM_ACTIVITY: Signal<{ streamId: string; datapointsDelta: number; }>
+const METRICSTREAM_ACTIVITY: Signal<{ streamId: string; }>
 ```
 
 ### METRICSTREAM_DENOMINATOR_LABEL_KEY_OPTIONS_RESOLVER
@@ -282,7 +282,7 @@ const METRICSTREAM_DENOMINATOR_LABEL_VALUE_OPTIONS_RESOLVER: OptionsResolverRef
 
 ### METRICSTREAM_IMPORTANT_EVENT
 ```ts
-const METRICSTREAM_IMPORTANT_EVENT: Signal<{ streamId: string; type: "silence" | "silence_recovered" | "series_cap" | "scrape_failing"; }>
+const METRICSTREAM_IMPORTANT_EVENT: Signal<{ streamId: string; }>
 ```
 
 ### METRICSTREAM_LABEL_KEY_OPTIONS_RESOLVER

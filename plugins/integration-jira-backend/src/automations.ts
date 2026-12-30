@@ -256,7 +256,7 @@ const jiraTransitionIssueConfigSchema = z.object({
     .describe("Transition to apply").meta({ title: "Transition" }),
   /**
    * Jira does not say where a transition it no longer offers leads, so a
-   * retried step needs the status to recognise that it already happened.
+   * retried step needs the status to recognize that it already happened.
    */
   targetStatus: configString({
     "x-help": {

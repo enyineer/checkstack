@@ -65,9 +65,19 @@ type AccountSession = z.infer<typeof accountSessionSchema>;
 type AccountSessionKind = z.infer<typeof accountSessionKindSchema>;
 ```
 
+### ApplicationUsage
+```ts
+type ApplicationUsage = z.infer<typeof ApplicationUsageSchema>;
+```
+
+### ApplicationUsageSchema
+```ts
+const ApplicationUsageSchema: z.ZodObject<{ uses: z.ZodArray<z.ZodObject<{ kindLabel: z.ZodString; name: z.ZodString; href: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; hiddenCount: z.ZodNumber; complete: z.ZodBoolean; }, z.core.$strip>
+```
+
 ### AuthApi
 ```ts
-const AuthApi: ClientDefinition<{ listOAuthClients: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ clients: z.ZodArray<z.ZodObject<{ clientId: z.ZodString; name: z.ZodNullable<z.ZodString>; dynamicallyRegistered: z.ZodBoolean; redirectUris: z.ZodArray<z.ZodString>; createdAt: z.ZodNullable<z.ZodCoercedDate<unknown>>; connectedUsers: z.ZodNumber; lastActiveAt: z.ZodNulla ...[len=77010 sha1=49d18b2bff54]
+const AuthApi: ClientDefinition<{ listOAuthClients: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ clients: z.ZodArray<z.ZodObject<{ clientId: z.ZodString; name: z.ZodNullable<z.ZodString>; dynamicallyRegistered: z.ZodBoolean; redirectUris: z.ZodArray<z.ZodString>; createdAt: z.ZodNullable<z.ZodCoercedDate<unknown>>; connectedUsers: z.ZodNumber; lastActiveAt: z.ZodNulla ...[len=79400 sha1=098133904327]
 ```
 
 ### AuthClientFlow
@@ -277,7 +287,7 @@ type IdentityAuditAction = z.infer<typeof IdentityAuditActionSchema>;
 
 ### IdentityAuditActionSchema
 ```ts
-const IdentityAuditActionSchema: z.ZodEnum<{ "email-marked-verified": "email-marked-verified"; "link-request-approved": "link-request-approved"; "link-request-denied": "link-request-denied"; "sign-in-method-connected": "sign-in-method-connected"; "linked-invited-user": "linked-invited-user"; "password-login-re-enabled": "password-login-re-enabled"; "link-request-approved-by-owner": "link-request-approved-by-owner"; "link-request-reported-not-me": "link-request-reported-not-me"; "admin-set-password-removed": "admin-set-password-removed"; "email-deduplicated": "email-deduplicated"; "password-added": "password-added"; "channel-identity-vouched": "channel-identity-vouched"; "channel-identity-disconnected": "channel-identity-disconnected"; "team-sync-applied": "team-sync-applied"; }>
+const IdentityAuditActionSchema: z.ZodEnum<{ "email-marked-verified": "email-marked-verified"; "link-request-approved": "link-request-approved"; "link-request-denied": "link-request-denied"; "sign-in-method-connected": "sign-in-method-connected"; "linked-invited-user": "linked-invited-user"; "password-login-re-enabled": "password-login-re-enabled"; "link-request-approved-by-owner": "link-request-approved-by-owner"; "link-request-reported-not-me": "link-request-reported-not-me"; "admin-set-password-removed": "admin-set-password-removed"; "email-deduplicated": "email-deduplicated"; "user-disabled": "user-disabled"; "user-enabled": "user-enabled"; "user-access-revoked": "user-access-revoked"; "password-added": "password-added"; "channel-identity-vouched": "channel-identity-vouched"; "channel-identity-disconnected": "channel-identity-disconnected"; "team-sync-applied": "team-sync-applied"; }>
 ```
 
 ### IdentityAuditEvent
@@ -287,7 +297,7 @@ type IdentityAuditEvent = z.infer<typeof IdentityAuditEventSchema>;
 
 ### IdentityAuditEventSchema
 ```ts
-const IdentityAuditEventSchema: z.ZodObject<{ id: z.ZodString; createdAt: z.ZodCoercedDate<unknown>; actorId: z.ZodString; actorName: z.ZodNullable<z.ZodString>; action: z.ZodEnum<{ "email-marked-verified": "email-marked-verified"; "link-request-approved": "link-request-approved"; "link-request-denied": "link-request-denied"; "sign-in-method-connected": "sign-in-method-connected"; "linked-invited-user": "linked-invited-user"; "password-login-re-enabled": "password-login-re-enabled"; "link-request-approved-by-owner": "link-request-approved-by-owner"; "link-request-reported-not-me": "link-request-reported-not-me"; "admin-set-password-removed": "admin-set-password-removed"; "email-deduplicated": "email-deduplicated"; "password-added": "password-added"; "channel-identity-vouched": "channel-identity-vouched"; "channel-identity-disconnected": "channel-identity-disconnected"; "team-sync-applied": "team-sync-applied"; }>; targetUserId: z.ZodNullable<z.ZodString>; targetUserName: z.ZodNullable<z.ZodString>; details: z.ZodRecord<z.ZodString, z.ZodUnknown>; }, z.core.$strip>
+const IdentityAuditEventSchema: z.ZodObject<{ id: z.ZodString; createdAt: z.ZodCoercedDate<unknown>; actorId: z.ZodString; actorName: z.ZodNullable<z.ZodString>; action: z.ZodEnum<{ "email-marked-verified": "email-marked-verified"; "link-request-approved": "link-request-approved"; "link-request-denied": "link-request-denied"; "sign-in-method-connected": "sign-in-method-connected"; "linked-invited-user": "linked-invited-user"; "password-login-re-enabled": "password-login-re-enabled"; "link-request-approved-by-owner": "link-request-approved-by-owner"; "link-request-reported-not-me": "link-request-reported-not-me"; "admin-set-password-removed": "admin-set-password-removed"; "email-deduplicated": "email-deduplicated"; "user-disabled": "user-disabled"; "user-enabled": "user-enabled"; "user-access-revoked": "user-access-revoked"; "password-added": "password-added"; "channel-identity-vouched": "channel-identity-vouched"; "channel-identity-disconnected": "channel-identity-disconnected"; "team-sync-applied": "team-sync-applied"; }>; targetUserId: z.ZodNullable<z.ZodString>; targetUserName: z.ZodNullable<z.ZodString>; details: z.ZodRecord<z.ZodString, z.ZodUnknown>; }, z.core.$strip>
 ```
 
 ### KNOWN_AUTH_FIELD_TYPES
@@ -742,12 +752,12 @@ const authClientFlowSchema: z.ZodType<AuthClientFlow<string>, unknown, z.core.$Z
 
 ### authContract
 ```ts
-const authContract: { listOAuthClients: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ clients: z.ZodArray<z.ZodObject<{ clientId: z.ZodString; name: z.ZodNullable<z.ZodString>; dynamicallyRegistered: z.ZodBoolean; redirectUris: z.ZodArray<z.ZodString>; createdAt: z.ZodNullable<z.ZodCoercedDate<unknown>>; connectedUsers: z.ZodNumber; lastActiveAt: z.ZodNullable<z.ZodCoe ...[len=76997 sha1=ccfbb1dae84c]
+const authContract: { listOAuthClients: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ clients: z.ZodArray<z.ZodObject<{ clientId: z.ZodString; name: z.ZodNullable<z.ZodString>; dynamicallyRegistered: z.ZodBoolean; redirectUris: z.ZodArray<z.ZodString>; createdAt: z.ZodNullable<z.ZodCoercedDate<unknown>>; connectedUsers: z.ZodNumber; lastActiveAt: z.ZodNullable<z.ZodCoe ...[len=79387 sha1=9262297c2044]
 ```
 
 ### authGrantHooks
 ```ts
-const authGrantHooks: { readonly teamGrantsChanged: Hook<{ teamIds: string[]; objectIds: string[]; objectType?: string | undefined; }>; }
+const authGrantHooks: { readonly teamGrantsChanged: Hook<{ teamIds: string[]; objectIds: string[]; objectType?: string | undefined; }>; readonly teamDeleted: Hook<{ teamId: string; }>; }
 ```
 
 ### authLegacyRedirects

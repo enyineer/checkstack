@@ -1627,6 +1627,63 @@
         "type": "array"
       }
     },
+    "getApplicationUsage": {
+      "input": {
+        "properties": {
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "complete": {
+            "type": "boolean"
+          },
+          "hiddenCount": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "uses": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "href": {
+                  "type": "string"
+                },
+                "kindLabel": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kindLabel",
+                "name"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "uses",
+          "hiddenCount",
+          "complete"
+        ],
+        "type": "object"
+      }
+    },
     "getApplications": {
       "input": null,
       "operationType": "query",
@@ -2294,6 +2351,9 @@
                     "link-request-reported-not-me",
                     "admin-set-password-removed",
                     "email-deduplicated",
+                    "user-disabled",
+                    "user-enabled",
+                    "user-access-revoked",
                     "password-added",
                     "channel-identity-vouched",
                     "channel-identity-disconnected",
@@ -3545,6 +3605,9 @@
     "getUsers": {
       "input": {
         "properties": {
+          "includeDisabled": {
+            "type": "boolean"
+          },
           "limit": {
             "maximum": 500,
             "minimum": 1,
@@ -3562,6 +3625,9 @@
         "items": {
           "additionalProperties": false,
           "properties": {
+            "disabled": {
+              "type": "boolean"
+            },
             "email": {
               "type": "string"
             },
@@ -3592,7 +3658,8 @@
             "name",
             "roles",
             "emailVerified",
-            "invitedPending"
+            "invitedPending",
+            "disabled"
           ],
           "type": "object"
         },
@@ -4681,6 +4748,85 @@
         "type": "object"
       }
     },
+    "listUserAccessTokens": {
+      "input": {
+        "properties": {
+          "userId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "tokens": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "createdAt": {},
+                "expiresAt": {},
+                "id": {
+                  "type": "string"
+                },
+                "lastUsedAt": {
+                  "anyOf": [
+                    {},
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "prefix": {
+                  "type": "string"
+                },
+                "revokedAt": {
+                  "anyOf": [
+                    {},
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "status": {
+                  "enum": [
+                    "active",
+                    "expired",
+                    "revoked"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "prefix",
+                "createdAt",
+                "expiresAt",
+                "lastUsedAt",
+                "revokedAt",
+                "status"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "tokens"
+        ],
+        "type": "object"
+      }
+    },
     "listUserIdentityFacts": {
       "input": {
         "properties": {
@@ -5396,6 +5542,9 @@
               "link-request-reported-not-me",
               "admin-set-password-removed",
               "email-deduplicated",
+              "user-disabled",
+              "user-enabled",
+              "user-access-revoked",
               "password-added",
               "channel-identity-vouched",
               "channel-identity-disconnected",
@@ -5959,6 +6108,41 @@
         "type": "object"
       }
     },
+    "revokeUserAccessTokens": {
+      "input": {
+        "properties": {
+          "tokenId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "userId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "revoked": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revoked"
+        ],
+        "type": "object"
+      }
+    },
     "revokeUserSession": {
       "input": {
         "properties": {
@@ -6453,6 +6637,38 @@
         "required": [
           "allowRegistration",
           "allowPasswordForProviderUsers"
+        ],
+        "type": "object"
+      }
+    },
+    "setUserDisabled": {
+      "input": {
+        "properties": {
+          "disabled": {
+            "type": "boolean"
+          },
+          "userId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId",
+          "disabled"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "disabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "disabled"
         ],
         "type": "object"
       }
