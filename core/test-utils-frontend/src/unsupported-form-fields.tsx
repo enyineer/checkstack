@@ -18,9 +18,9 @@ export function unsupportedFormFields({
       onDefaultsFilled={() => {}}
     />,
   );
-  const paths = [...container.querySelectorAll("[data-unsupported-field]")].map(
-    (field) => field.getAttribute("data-unsupported-field") ?? "",
-  );
+  const paths = [
+    ...container.querySelectorAll<HTMLElement>("[data-unsupported-field]"),
+  ].map((field) => field.dataset.unsupportedField ?? "");
   unmount();
   return paths;
 }
