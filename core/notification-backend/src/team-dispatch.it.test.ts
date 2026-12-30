@@ -30,6 +30,7 @@ import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { createAcknowledgeActionRegistry } from "./acknowledge-actions";
 import type { DeliveryRetry } from "./delivery-retry";
+import { createDigestStore } from "./delivery-stores";
 import { resumeFanOuts, runTeamFanOut, type TeamDispatch } from "./fan-out";
 import { createFanOutStore, FAN_OUT_LEASE_MS, type TeamFanOut } from "./fan-out-store";
 import * as schema from "./schema";
@@ -37,7 +38,9 @@ import type { StrategyService } from "./strategy-service";
 import {
   addressFingerprint,
   createTeamChannelService,
-  teamChannelAddressConfigId } from "./team-channels";
+  teamChannelAddressConfigId,
+  teamChannelRecipient,
+} from "./team-channels";
 
 const migrationsFolder = resolve(dirname(fileURLToPath(import.meta.url)), "..", "drizzle");
 
@@ -48,6 +51,8 @@ describe.skipIf(!isIntegrationEnabled())("team channel dispatch (real Postgres)"
   let result: NotificationDeliveryResult = { ok: true };
   /** Set while a send must never come back. */
   let hang: (() => Promise<never>) | undefined;
+  /** Set while the database commits but its answer never arrives. */
+  let loseCommitAnswer = false;
   let now = new Date();
   const later = (ms: number) => {
     now = new Date(now.getTime() + ms);
@@ -64,9 +69,23 @@ describe.skipIf(!isIntegrationEnabled())("team channel dispatch (real Postgres)"
     retries.length = 0;
     result = { ok: true };
     hang = undefined;
+    loseCommitAnswer = false;
   });
 
-  async function setup() {
+  /** The test database, whose commits can go unanswered. */
+  const serviceDatabase = () =>
+    new Proxy(testDb.db, {
+      get(target, property) {
+        if (property !== "transaction") return Reflect.get(target, property, target);
+        return async (...args: Parameters<typeof target.transaction>) => {
+          const value = await target.transaction(...args);
+          if (loseCommitAnswer) throw new Error("connection lost");
+          return value;
+        };
+      },
+    }) as unknown as SafeDatabase<typeof schema>;
+
+  async function setup({ deliveryMode = "instant" }: { deliveryMode?: "instant" | "daily" } = {}) {
     const channelId = randomUUID();
     const teamId = randomUUID();
     const address = new Versioned({ version: 1, schema: z.object({ url: z.string() }) });
@@ -77,6 +96,7 @@ describe.skipIf(!isIntegrationEnabled())("team channel dispatch (real Postgres)"
       name: "#ops",
       address: { version: 1, data: { url: "https://hooks.example/abc" } },
       enabled: true,
+      deliveryMode,
       verifiedAt: new Date(0),
       createdBy: "manager",
     });
@@ -117,7 +137,7 @@ describe.skipIf(!isIntegrationEnabled())("team channel dispatch (real Postgres)"
     });
     const service = createTeamChannelService({
       configService,
-      database: testDb.db as unknown as SafeDatabase<typeof schema>,
+      database: serviceDatabase(),
       logger: createMockLogger(),
       strategyRegistry: {
         getStrategy: () => strategy,
@@ -151,7 +171,7 @@ describe.skipIf(!isIntegrationEnabled())("team channel dispatch (real Postgres)"
         filterReadable: async ({ principals, resourceKeys }) =>
           new Map(principals.map((p) => [principalKey(p), new Set(resourceKeys)])),
       }),
-      digests: { insert: async () => {} },
+      digests: createDigestStore({ db: testDb.db as unknown as SafeDatabase<typeof schema> }),
       interactions: { createActions: async () => new Map() },
       acknowledgeActions: createAcknowledgeActionRegistry(),
       buildDigest: () => {
@@ -168,7 +188,9 @@ describe.skipIf(!isIntegrationEnabled())("team channel dispatch (real Postgres)"
       key,
       raisedAt = now,
       resumed = false,
+      importance = "critical",
     }: {
+      importance?: "warning" | "critical";
       title: string;
       key: string;
       raisedAt?: Date;
@@ -178,10 +200,10 @@ describe.skipIf(!isIntegrationEnabled())("team channel dispatch (real Postgres)"
         alertTypeId: "x.alert",
         readRuleIds: [],
         about: [{ targetTypeId: "x.thing", resourceKey: teamId }],
-        importance: "critical",
+        importance,
         environmentId: null,
         idempotencyKey: key,
-        payload: { title, importance: "critical", type: "notification" },
+        payload: { title, importance, type: "notification" },
         thread: { key: "thread-1", event: "update" },
         raisedAt,
         resumed,
@@ -309,6 +331,75 @@ describe.skipIf(!isIntegrationEnabled())("team channel dispatch (real Postgres)"
     expect(sent).toEqual(["Down"]);
     later(FAN_OUT_LEASE_MS);
     expect(await tick()).toEqual({ resumed: 0, dropped: 0 });
+  });
+
+  /** The statement fails in the database for as long as `run` takes. */
+  async function whileFailing({ on, run }: { on: string; run: () => Promise<unknown> }) {
+    await testDb.pool.query(
+      `CREATE OR REPLACE FUNCTION fail_for_test() RETURNS trigger LANGUAGE plpgsql
+       AS $$ BEGIN RAISE EXCEPTION 'database blip'; END $$`,
+    );
+    await testDb.pool.query(
+      `CREATE TRIGGER blip BEFORE ${on} FOR EACH ROW EXECUTE FUNCTION fail_for_test()`,
+    );
+    try {
+      await run();
+    } finally {
+      await testDb.pool.query(`DROP TRIGGER blip ON ${on.split(" ON ")[1]}`);
+    }
+  }
+
+  it.each([
+    "INSERT ON notification_digest_items",
+    "UPDATE ON notification_team_deliveries",
+  ])("holds an alert for the digest exactly once after a failed %s", async (on) => {
+    const { dispatch, channelId } = await setup({ deliveryMode: "daily" });
+    const { notificationDigestItems: items, notificationTeamDeliveries: deliveries } = schema;
+    const held = () =>
+      testDb.db.select().from(items).where(eq(items.userId, teamChannelRecipient(channelId)));
+    const alert = { title: "Down", key: "h1", raisedAt: now, importance: "warning" } as const;
+    await whileFailing({
+      on,
+      run: async () => {
+        // The caller has to come back, and nothing half done is left behind.
+        expect(await dispatch(alert)).toEqual({
+          deliveredChannels: 0,
+          failedChannels: 1,
+        });
+      },
+    });
+    expect(await held()).toEqual([]);
+
+    const resume = () => dispatch({ ...alert, resumed: true });
+    for (let run = 0; run < 2; run += 1) {
+      expect((await resume()).failedChannels).toBe(0);
+      later(3 * 60_000);
+    }
+    expect((await held()).map((item) => item.payload.title)).toEqual(["Down"]);
+    expect(
+      await testDb.db
+        .select({ status: deliveries.status, errorMessage: deliveries.errorMessage })
+        .from(deliveries)
+        .where(eq(deliveries.teamChannelId, channelId)),
+    ).toEqual([{ status: "success", errorMessage: null }]);
+  });
+
+  it("holds an alert once when the answer to the commit was lost", async () => {
+    const { dispatch, channelId } = await setup({ deliveryMode: "daily" });
+    const { notificationDigestItems: items } = schema;
+    const alert = { title: "Down", key: "h2", raisedAt: now, importance: "warning" } as const;
+    loseCommitAnswer = true;
+    expect(await dispatch(alert)).toEqual({ deliveredChannels: 0, failedChannels: 1 });
+    loseCommitAnswer = false;
+    expect(await dispatch({ ...alert, resumed: true })).toEqual({
+      deliveredChannels: 0,
+      failedChannels: 0,
+    });
+    const held = await testDb.db
+      .select()
+      .from(items)
+      .where(eq(items.userId, teamChannelRecipient(channelId)));
+    expect(held.map((item) => item.payload.title)).toEqual(["Down"]);
   });
 
   it("never takes the alert's own delivery for a newer message", async () => {

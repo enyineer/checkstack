@@ -1336,8 +1336,17 @@ export function createTeamChannelService({
     try {
       prepared = await prepareSend({ row, claimId: claim.id, payload, thread });
     } catch (error) {
-      // Nothing was sent: free the claim for the next dispatch.
-      await database.delete(deliveries).where(eq(deliveries.id, claim.id));
+      // Nothing was sent: free the claim for the next dispatch. A claim that is
+      // settled stays: the message was held, only the answer got lost.
+      await database
+        .delete(deliveries)
+        .where(
+          and(
+            eq(deliveries.id, claim.id),
+            eq(deliveries.status, "failure"),
+            eq(deliveries.errorMessage, PENDING_DELIVERY),
+          ),
+        );
       throw error;
     }
     if (!prepared) return false;
@@ -1438,28 +1447,26 @@ export function createTeamChannelService({
     if (decision.kind === "hold") {
       // Digests carry no buttons: the held copy is the plain notification.
       const { interactive: _button, thread: _thread, ...held } = payload;
-      await digests.insert({
-        item: {
-          userId: teamChannelRecipient(row.id),
-          strategyQualifiedId: row.strategyQualifiedId,
-          notificationId: null,
-          payload: { ...held },
-          importance: payload.importance,
-          heldBy: decision.heldBy,
-          releaseAt: decision.releaseAt,
-        },
-      });
-      try {
-        await database
+      // Held and settled together: an interruption leaves neither, so the next
+      // run holds the message, and holds it once.
+      await database.transaction(async (tx) => {
+        await digests.insert({
+          tx,
+          item: {
+            userId: teamChannelRecipient(row.id),
+            strategyQualifiedId: row.strategyQualifiedId,
+            notificationId: null,
+            payload: { ...held },
+            importance: payload.importance,
+            heldBy: decision.heldBy,
+            releaseAt: decision.releaseAt,
+          },
+        });
+        await tx
           .update(schema.notificationTeamDeliveries)
           .set({ status: "success", errorMessage: null, attemptedAt: now() })
           .where(eq(schema.notificationTeamDeliveries.id, claimId));
-      } catch (error) {
-        // It is held; holding it a second time would repeat it in the digest.
-        logger.error(
-          `[team-channels] Could not store the outcome for channel ${row.id}: ${extractErrorMessage(error)}`,
-        );
-      }
+      });
       return undefined;
     }
 

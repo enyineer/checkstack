@@ -53,7 +53,7 @@ function fakeDb({
       limit: () => Promise.resolve(value),
       orderBy: () => Promise.resolve(value),
     });
-  const db = {
+  const db: Record<string, unknown> = {
     select: () => ({
       from: (table: unknown) => {
         const value = rows.get(table) ?? [];
@@ -98,6 +98,7 @@ function fakeDb({
       }),
     }),
     delete: () => ({ where: () => Promise.resolve() }),
+    transaction: (run: (tx: unknown) => Promise<unknown>) => run(db),
   };
   return {
     database: db as unknown as SafeDatabase<typeof schema>,
