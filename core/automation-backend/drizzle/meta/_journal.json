@@ -190,6 +190,13 @@
       "when": 1798571170645,
       "tag": "0026_chief_storm",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1798601125093,
+      "tag": "0027_keep_numeric_state_trigger_id",
+      "breakpoints": true
     }
   ]
 }
