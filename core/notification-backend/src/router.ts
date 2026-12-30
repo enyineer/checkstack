@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { replaceResourceParents } from "./resource-parents";
 import { resolveNotificationInstructions } from "@checkstack/notification-backend-api";
 import { type ErasedNotificationSendContext, type NotificationPayload, type NotificationStrategyRegistry, type RegisteredNotificationStrategy } from "@checkstack/notification-backend-api";
 import { describeAttempts, summarizeAttemptCounts } from "./delivery-attempts";
@@ -1340,33 +1341,12 @@ export const createNotificationRouter = ({
             callerPluginId: caller.pluginId,
           });
 
-          await database
-            .delete(schema.notificationResourceParents)
-            .where(
-              and(
-                eq(
-                  schema.notificationResourceParents.childTargetTypeId,
-                  input.childTargetTypeId,
-                ),
-                eq(
-                  schema.notificationResourceParents.childResourceKey,
-                  input.childResourceKey,
-                ),
-              ),
-            );
-          if (input.parents.length > 0) {
-            await database
-              .insert(schema.notificationResourceParents)
-              .values(
-                input.parents.map((p) => ({
-                  childTargetTypeId: input.childTargetTypeId,
-                  childResourceKey: input.childResourceKey,
-                  parentTargetTypeId: p.parentTargetTypeId,
-                  parentResourceKey: p.parentResourceKey,
-                })),
-              )
-              .onConflictDoNothing();
-          }
+          await replaceResourceParents({
+            db: database,
+            childTargetTypeId: input.childTargetTypeId,
+            childResourceKey: input.childResourceKey,
+            parents: input.parents,
+          });
           return { success: true };
         },
       ),
