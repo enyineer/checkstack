@@ -122,6 +122,65 @@ export interface AiPreviewSpec {
   diff?: Record<string, string>;
 }
 
+/**
+ * How a confirm card names the record behind an id field of a write tool's
+ * input. Most fields need nothing: a field that targets a team-scopable
+ * resource (by `instanceAccess`, an `x-resource` hint, or a name such as
+ * `systemId`) is named by the platform. See {@link AiWriteTool.names}.
+ */
+export type AiNameSpec = {
+  /** What the record is called in "Unknown <noun>" (default: from the field name). */
+  noun?: string;
+} & (
+  | {
+      /** The qualified resource type of the id ("catalog.system", "auth.users"). */
+      resource: string;
+    }
+  | {
+      /** The sibling input field whose value picks the resource type. */
+      resourceFrom: string;
+      /** Sibling value -> qualified resource type; omitted: the value is the type. */
+      types?: Record<string, string>;
+    }
+  | {
+      /**
+       * Find the record with a READ procedure, run as the caller. `items` is
+       * the dotted path to the list in its output (omitted: the output is the
+       * list, or the record itself), `match` the item field compared with the
+       * id (default `id`), `label` a template over the item (`{current.name}`;
+       * default: its name, title or label).
+       */
+      read: {
+        procedure: string;
+        /** The plugin that serves `procedure` (default: the tool's own). */
+        plugin?: string;
+        /**
+         * Procedure input field -> dotted path in the tool's input, or `$id`
+         * for the id being named (a single-record read, run once per id).
+         */
+        args?: Record<string, string>;
+        /** Fixed input of the read, e.g. the largest `limit` it takes. */
+        input?: Record<string, string | number | boolean>;
+        /**
+         * Run the read once per item of another list, passing the item's `id`
+         * as `arg` (a channel list that needs its team).
+         */
+        each?: { procedure: string; plugin?: string; arg: string };
+        items?: string;
+        match?: string;
+        label?: string;
+      };
+    }
+  | {
+      /** The value is meant to be read (a type id, a key), so the card shows it. */
+      readable: true;
+    }
+  | {
+      /** A handle the platform issued for this call (a preview, a challenge): nothing to name. */
+      internal: true;
+    }
+);
+
 /** Fields shared by every exposed tool. */
 interface AiExposedToolBase {
   /**
@@ -178,6 +237,12 @@ export interface AiWriteTool extends AiExposedToolBase {
   destructiveWhen?: (input: unknown) => boolean;
   /** The confirm card. Omitted: the first sentence of `description`. */
   preview?: AiPreviewSpec;
+  /**
+   * Names for the id fields of the input the platform cannot name by itself,
+   * keyed by field path without indexes (`id`, `body.environmentIds`,
+   * `levels.targets.id`). A card never shows a bare record id.
+   */
+  names?: Record<string, AiNameSpec>;
   /** Optional pure, defensive model-facing lean projection of the output. */
   projectResult?: (output: unknown) => unknown;
 }

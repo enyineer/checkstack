@@ -12,7 +12,7 @@ const AI_MODEL_FAMILIES: readonly ["anthropic", "openai", "generic"]
 
 ### AiApi
 ```ts
-const AiApi: ClientDefinition<{ listTools: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ tools: z.ZodArray<z.ZodObject<{ name: z.ZodString; description: z.ZodString; effect: z.ZodEnum<{ read: "read"; mutate: "mutate"; destructive: "destructive"; }>; inputSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; outputSchema: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; ...[len=13012 sha1=3d1baab8d4d9]
+const AiApi: ClientDefinition<{ listTools: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ tools: z.ZodArray<z.ZodObject<{ name: z.ZodString; description: z.ZodString; effect: z.ZodEnum<{ read: "read"; mutate: "mutate"; destructive: "destructive"; }>; inputSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; outputSchema: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; ...[len=13267 sha1=cfbf7e6bd72d]
 ```
 
 ### AiChangeRow
@@ -87,7 +87,7 @@ type AiProposal = z.infer<typeof AiProposalSchema>;
 
 ### AiProposalPreview
 ```ts
-interface AiProposalPreview<TPayload = unknown> { summary: string; payload: TPayload; diff?: AiFieldDiff[]; details?: AiPreviewDetail[]; }
+interface AiProposalPreview<TPayload = unknown> { summary: string; payload: TPayload; diff?: AiFieldDiff[]; details?: AiPreviewDetail[]; names?: Record<string, string>; }
 ```
 
 ### AiProposalSchema
@@ -502,12 +502,12 @@ const aiCapabilities: Record<"useAssistant" | "manageMemory" | "manageSkills" | 
 
 ### aiClientDefinition
 ```ts
-const aiClientDefinition: ClientDefinition<{ listTools: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ tools: z.ZodArray<z.ZodObject<{ name: z.ZodString; description: z.ZodString; effect: z.ZodEnum<{ read: "read"; mutate: "mutate"; destructive: "destructive"; }>; inputSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; outputSchema: z.ZodOptional<z.ZodRecord<z.ZodString, z. ...[len=13025 sha1=650058afa4e8]
+const aiClientDefinition: ClientDefinition<{ listTools: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ tools: z.ZodArray<z.ZodObject<{ name: z.ZodString; description: z.ZodString; effect: z.ZodEnum<{ read: "read"; mutate: "mutate"; destructive: "destructive"; }>; inputSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; outputSchema: z.ZodOptional<z.ZodRecord<z.ZodString, z. ...[len=13280 sha1=bf2a8444bdb7]
 ```
 
 ### aiContract
 ```ts
-const aiContract: { listTools: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ tools: z.ZodArray<z.ZodObject<{ name: z.ZodString; description: z.ZodString; effect: z.ZodEnum<{ read: "read"; mutate: "mutate"; destructive: "destructive"; }>; inputSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; outputSchema: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; requiredAcc ...[len=12999 sha1=9b563440884e]
+const aiContract: { listTools: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ tools: z.ZodArray<z.ZodObject<{ name: z.ZodString; description: z.ZodString; effect: z.ZodEnum<{ read: "read"; mutate: "mutate"; destructive: "destructive"; }>; inputSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; outputSchema: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; requiredAcc ...[len=13254 sha1=3461bbbb31ae]
 ```
 
 ### aiMemoryTools

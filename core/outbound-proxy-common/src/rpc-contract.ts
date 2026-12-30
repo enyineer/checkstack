@@ -67,6 +67,9 @@ export const outboundProxyContract = {
     ai: {
       label: "Test mirror rule",
       effect: "mutate",
+      names: {
+        ruleId: { noun: "mirror rule", read: { procedure: "getOutboundProxySettings", items: "mirrorRules" } },
+      },
       description:
         "Test a saved mirror rule: rewrite a sample URL with it and send a HEAD request to the mirror through the proxy and trusted certificates (with the rule's credentials).",
     },

@@ -3,6 +3,7 @@ import { extractErrorMessage, type ToolName } from "@checkstack/common";
 import type { AiToolRegistry } from "./tool-registry";
 import {
   buildProjectedTool,
+  collectNamedResourceTypes,
   collectContractExposures,
   projectedToolName,
   type ProjectedToolSpec,
@@ -78,6 +79,7 @@ export function createContractToolSync({
       };
       const collected = collectContractExposures({ contracts: getContracts() });
       report.invalid.push(...collected.invalid);
+      const resourceTypes = collectNamedResourceTypes({ contracts: getContracts() });
 
       // Desired set, keyed by provider-safe name. Two procedures claiming one
       // name is an authoring error: the first wins, the rest are reported.
@@ -141,6 +143,7 @@ export function createContractToolSync({
               exposure: spec.exposure,
               apiVersion: getVersion?.(spec.pluginId),
               registryValidators,
+              resourceTypes,
             }),
             { aliases: [defaultName], owner: { pluginId: spec.pluginId } },
           );

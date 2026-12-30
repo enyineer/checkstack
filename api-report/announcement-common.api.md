@@ -27,7 +27,7 @@ type Announcement = z.infer<typeof AnnouncementSchema>;
 
 ### AnnouncementApi
 ```ts
-const AnnouncementApi: ClientDefinition<{ getActiveAnnouncements: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ includeDismissed: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>>, z.ZodObject<{ announcements: z.ZodArray<z.ZodObject<{ id: z.ZodString; title: z.ZodString; message: z.ZodString; severity: z.ZodEnum<{ info: "info"; warning: "warning"; critical: "critical"; }>; visi ...[len=5106 sha1=af497c47e2da]
+const AnnouncementApi: ClientDefinition<{ getActiveAnnouncements: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ includeDismissed: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>>, z.ZodObject<{ announcements: z.ZodArray<z.ZodObject<{ id: z.ZodString; title: z.ZodString; message: z.ZodString; severity: z.ZodEnum<{ info: "info"; warning: "warning"; critical: "critical"; }>; visi ...[len=5434 sha1=33c081ac484b]
 ```
 
 ### AnnouncementDisplayMode
@@ -107,7 +107,7 @@ const announcementCapabilities: Record<"manage", CapabilityDefinition>
 
 ### announcementContract
 ```ts
-const announcementContract: { getActiveAnnouncements: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ includeDismissed: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>>, z.ZodObject<{ announcements: z.ZodArray<z.ZodObject<{ id: z.ZodString; title: z.ZodString; message: z.ZodString; severity: z.ZodEnum<{ info: "info"; warning: "warning"; critical: "critical"; }>; visibility: z.Zo ...[len=5093 sha1=9e28faef80ac]
+const announcementContract: { getActiveAnnouncements: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ includeDismissed: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>>, z.ZodObject<{ announcements: z.ZodArray<z.ZodObject<{ id: z.ZodString; title: z.ZodString; message: z.ZodString; severity: z.ZodEnum<{ info: "info"; warning: "warning"; critical: "critical"; }>; visibility: z.Zo ...[len=5421 sha1=c3b12208d22e]
 ```
 
 ### announcementRoutes

@@ -131,6 +131,9 @@ export const problemsContract = {
     ai: {
       label: "Set problem responder",
       effect: "mutate",
+      names: {
+        id: { noun: "problem", read: { procedure: "getProblem", args: { id: "$id" }, label: "{current.title}" } },
+      },
       description:
         "Set (or clear with userId null) the responder of a problem: the person handling it. Only when the operator asks. Find problems with {{tool:problems.listProblems}} and users with {{tool:auth.searchUsers}}. onlyIfUnset keeps an existing responder.",
     },

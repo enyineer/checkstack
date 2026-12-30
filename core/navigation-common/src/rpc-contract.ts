@@ -50,6 +50,9 @@ export const navigationContract = {
     ai: {
       label: "Star an item",
       effect: "mutate",
+      names: {
+        "target.resourceId": { resourceFrom: "resourceType" },
+      },
       description: `Star a page or object so it is pinned to the user's sidebar under Starred (add it to their favorites). Starring an item that is already starred only updates its label. A user can star at most ${STARRED_LIMIT} items.`,
     },
     userType: "user",

@@ -70,6 +70,11 @@ type AiCallEffect = "read" | AiWriteTool["effect"];
 type AiExposedTool = AiReadTool | AiWriteTool;
 ```
 
+### AiNameSpec
+```ts
+type AiNameSpec = { noun?: string; } & ({ resource: string; } | { resourceFrom: string; types?: Record<string, string>; } | { read: { procedure: string; plugin?: string; args?: Record<string, string>; input?: Record<string, string | number | boolean>; each?: { procedure: string; plugin?: string; arg: string; }; items?: string; match?: string; label?: string; }; } | { readable: true; } | { internal: true; });
+```
+
 ### AiNotATool
 ```ts
 type AiNotATool = Exclude<AiProcedureExposure, AiExposedTool>;
@@ -102,7 +107,7 @@ type AiTransport = "chat" | "mcp" | "automation";
 
 ### AiWriteTool
 ```ts
-interface AiWriteTool extends AiExposedToolBase { effect: "mutate" | "destructive"; destructiveWhen?: (input: unknown) => boolean; preview?: AiPreviewSpec; projectResult?: (output: unknown) => unknown; }
+interface AiWriteTool extends AiExposedToolBase { effect: "mutate" | "destructive"; destructiveWhen?: (input: unknown) => boolean; preview?: AiPreviewSpec; names?: Record<string, AiNameSpec>; projectResult?: (output: unknown) => unknown; }
 ```
 
 ### AnomalySensitivityMultiplier

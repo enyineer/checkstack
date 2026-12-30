@@ -47,6 +47,26 @@ async function resolveNames({
   return names;
 }
 
+/** The names the tool resolved itself, plus those of the other hinted ids. */
+async function namesFor({
+  preview,
+  ids,
+  rpcClient,
+}: {
+  preview: AiProposalPreview;
+  ids: Map<string, Set<string>>;
+  rpcClient: RpcClient;
+}): Promise<Map<string, string>> {
+  const own = new Map(Object.entries(preview.names ?? {}));
+  const open = new Map(
+    [...ids]
+      .map(([type, set]) => [type, new Set([...set].filter((id) => !own.has(id)))] as const)
+      .filter(([, set]) => set.size > 0),
+  );
+  const resolved = open.size > 0 ? await resolveNames({ ids: open, rpcClient }) : [];
+  return new Map([...resolved, ...own]);
+}
+
 function inputJsonSchema(
   input: z.ZodType<unknown>,
 ): JsonSchemaNode | undefined {
@@ -75,7 +95,7 @@ export async function previewDetailsFor({
   if (preview.details && preview.details.length > 0) return preview.details;
   const schema = inputJsonSchema(input);
   const ids = collectResourceIds({ value: preview.payload, schema });
-  const names = ids.size > 0 ? await resolveNames({ ids, rpcClient }) : undefined;
+  const names = await namesFor({ preview, ids, rpcClient });
   return buildPreviewDetails({ value: preview.payload, schema, names });
 }
 
@@ -97,6 +117,6 @@ export async function changeRowsFor({
   const { diff } = preview;
   const schema = inputJsonSchema(input);
   const ids = collectDiffResourceIds({ diff, schema });
-  const names = ids.size > 0 ? await resolveNames({ ids, rpcClient }) : undefined;
+  const names = await namesFor({ preview, ids, rpcClient });
   return buildChangeRows({ diff, schema, names });
 }

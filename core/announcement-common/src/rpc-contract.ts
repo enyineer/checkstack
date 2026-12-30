@@ -62,6 +62,9 @@ export const announcementContract = {
     ai: {
       label: "Dismiss announcement",
       effect: "mutate",
+      names: {
+        id: { noun: "announcement", read: { procedure: "getActiveAnnouncements", items: "announcements" } },
+      },
       description:
         "Dismiss an announcement for the calling user so it is no longer shown to them. Find the id with {{tool:announcement.getActiveAnnouncements}}.",
     },
@@ -117,6 +120,9 @@ export const announcementContract = {
     ai: {
       label: "Update announcement",
       effect: "mutate",
+      names: {
+        id: { noun: "announcement", read: { procedure: "listAllAnnouncements", items: "announcements" } },
+      },
       description:
         "Update an existing announcement's content, style or schedule. Find the id with {{tool:announcement.listAllAnnouncements}}.",
     },
@@ -139,6 +145,9 @@ export const announcementContract = {
     ai: {
       label: "Delete announcement",
       effect: "destructive",
+      names: {
+        id: { noun: "announcement", read: { procedure: "listAllAnnouncements", items: "announcements" } },
+      },
       description:
         "Permanently delete an announcement. Find the id with {{tool:announcement.listAllAnnouncements}}.",
     },
@@ -162,6 +171,9 @@ export const announcementContract = {
     ai: {
       label: "Reorder announcements",
       effect: "mutate",
+      names: {
+        orderedIds: { noun: "announcement", read: { procedure: "listAllAnnouncements", items: "announcements" } },
+      },
       description:
         "Set the display order of announcements by passing the complete list of announcement ids in the desired order. Get the ids with {{tool:announcement.listAllAnnouncements}}.",
     },

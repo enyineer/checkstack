@@ -158,6 +158,9 @@ export const dependencyContract = {
     ai: {
       label: "Create dependency",
       effect: "mutate",
+      names: {
+        "healthCheckRules.healthCheckId": { resource: "healthcheck.healthcheck", noun: "health check" },
+      },
       description:
         "Declare that a source system depends on a target system. Rejects edges that would create a cycle. System ids come from {{tool:catalog.listSystems}}.",
     },
@@ -226,6 +229,9 @@ export const dependencyContract = {
     ai: {
       label: "Update dependency",
       effect: "mutate",
+      names: {
+        "healthCheckRules.healthCheckId": { resource: "healthcheck.healthcheck", noun: "health check" },
+      },
       description:
         "Change an existing dependency edge. Get the dependency id and its source system id from {{tool:dependency.listSystemDependencies}}.",
     },

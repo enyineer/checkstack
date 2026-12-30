@@ -468,6 +468,9 @@ export const triageContract = {
     ai: {
       label: "Revoke wall link",
       effect: "destructive",
+      names: {
+        id: { noun: "wall link", read: { procedure: "listWallLinks", items: "wallLinks" } },
+      },
       description:
         "Revoke a wall link by id from {{tool:triage.listWallLinks}}. Screens showing it go blank on their next refresh. Cannot be undone.",
     },

@@ -162,7 +162,7 @@ const NavTargetSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral
 
 ### NavigationApi
 ```ts
-const NavigationApi: ClientDefinition<{ getFindabilityReport: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ days: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>, z.ZodObject<{ enabled: z.ZodBoolean; since: z.ZodString; totals: z.ZodObject<{ pageViews: z.ZodNumber; searchNavigations: z.ZodNumber; searchesAbandoned: z.ZodNumber; searchesWithoutResults: z.ZodNumber; deadEnds: z.ZodNumber; }, z. ...[len=9517 sha1=a9c937c78a12]
+const NavigationApi: ClientDefinition<{ getFindabilityReport: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ days: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>, z.ZodObject<{ enabled: z.ZodBoolean; since: z.ZodString; totals: z.ZodObject<{ pageViews: z.ZodNumber; searchNavigations: z.ZodNumber; searchesAbandoned: z.ZodNumber; searchesWithoutResults: z.ZodNumber; deadEnds: z.ZodNumber; }, z. ...[len=9577 sha1=2c7827cab0ed]
 ```
 
 ### RECENT_LIMIT
@@ -217,7 +217,7 @@ const navigationCapabilities: Record<"manageFindability", CapabilityDefinition>
 
 ### navigationContract
 ```ts
-const navigationContract: { getFindabilityReport: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ days: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>, z.ZodObject<{ enabled: z.ZodBoolean; since: z.ZodString; totals: z.ZodObject<{ pageViews: z.ZodNumber; searchNavigations: z.ZodNumber; searchesAbandoned: z.ZodNumber; searchesWithoutResults: z.ZodNumber; deadEnds: z.ZodNumber; }, z.core.$strip> ...[len=9504 sha1=6edce33b8129]
+const navigationContract: { getFindabilityReport: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ days: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>, z.ZodObject<{ enabled: z.ZodBoolean; since: z.ZodString; totals: z.ZodObject<{ pageViews: z.ZodNumber; searchNavigations: z.ZodNumber; searchesAbandoned: z.ZodNumber; searchesWithoutResults: z.ZodNumber; deadEnds: z.ZodNumber; }, z.core.$strip> ...[len=9564 sha1=f28e0ecc3143]
 ```
 
 ### navigationMessages

@@ -205,6 +205,9 @@ export const integrationContract = {
     ai: {
       label: "Update integration connection",
       effect: "mutate",
+      names: {
+        id: { noun: "connection", read: { procedure: "getConnection", args: { id: "$id" } } },
+      },
       description:
         "Update a connection's name or config. Secret fields that are omitted keep their stored value, except when an address they are sent to changes: then give them again. Find connection ids with {{tool:integration.listConnections}}.",
     },
@@ -233,6 +236,9 @@ export const integrationContract = {
     ai: {
       label: "Delete integration connection",
       effect: "destructive",
+      names: {
+        id: { noun: "connection", read: { procedure: "getConnection", args: { id: "$id" } } },
+      },
       description:
         "Delete a provider connection. Whatever uses it stops working: check {{tool:integration.getConnectionUsage}} first. Find connection ids with {{tool:integration.listConnections}}.",
     },
@@ -259,6 +265,9 @@ export const integrationContract = {
     ai: {
       label: "Test integration connection",
       effect: "mutate",
+      names: {
+        id: { noun: "connection", read: { procedure: "getConnection", args: { id: "$id" } } },
+      },
       description:
         "Test a saved connection against the live provider and report success or the error. Persists nothing. Find connection ids with {{tool:integration.listConnections}}.",
     },

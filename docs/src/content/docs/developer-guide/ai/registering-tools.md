@@ -84,6 +84,35 @@ Every tool carries a REQUIRED `title`: a short, sentence-case human name ("List 
 
 The tool name defaults to `<pluginId>.<procedureKey>` (provider-safe form: `.` becomes `_`). `{{tool:<name>}}` placeholders in descriptions are resolved to the real provider-safe names; an unresolvable placeholder throws in a test-covered validation and is logged at startup.
 
+### Name the records on the confirm card
+
+A confirm card never shows a record id. For a generated write tool the platform replaces each id in the summary, the changes and the rows with the record's name, read as the caller, and shows "Unknown <thing>" when the record is missing or the caller may not read it.
+
+It finds the record type from the procedure's `instanceAccess`, an `x-resource` hint, or the field name (`systemId` is a system, `teamId` is a team). Team-scoped resources are named by the resolver you register with `env.registerResource`. For any other id field, declare how to name it in `ai.names`, keyed by the field path without indexes:
+
+```ts
+ai: {
+  label: "Delete update",
+  effect: "destructive",
+  description: "Delete one update of an incident.",
+  names: {
+    // Read the incident as the caller and take the matching update.
+    id: {
+      noun: "update",
+      read: {
+        procedure: "getIncident",
+        args: { id: "incidentId" },
+        items: "updates",
+        label: "{current.message}",
+      },
+    },
+  },
+  preview: { summary: "Delete update \"{input.id}\" from {input.incidentId}." },
+},
+```
+
+A field can also name a resource type (`{ resource: "auth.users" }`), take it from a sibling field (`{ resourceFrom: "objectType" }`), be meant to be read (`{ readable: true }`) or be a handle the platform issued (`{ internal: true }`). An `args` value of `$id` runs a single-record read once per id, `input` sets fixed input such as the largest `limit`, and `each` runs the read once per item of another list (team channels once per team). `scripts/ai-card-names.test.ts` fails when a write tool has an id field with no naming.
+
 ### Lean the result for the model with `projectResult`
 
 A read procedure built for the UI often returns more than the model needs (opaque ids it only echoes, denormalized fields). Since the chat loop replays history verbatim every turn, verbose rows burn context repeatedly. An optional `projectResult` maps the procedure's FULL output into a leaner model-facing shape - applied by the shared executor after the procedure runs as the principal, so authorization and the audit log see the full result unchanged:

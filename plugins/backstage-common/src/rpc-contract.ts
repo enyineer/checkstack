@@ -311,6 +311,9 @@ export const backstageContract = {
     ai: {
       label: "Apply team sync",
       effect: "destructive",
+      names: {
+        previewId: { internal: true },
+      },
       description:
         "Apply the Backstage team sync for a provider: create the teams and add/remove the members a sync would. It never removes a manually added member. Preview the plan first with {{tool:backstage.previewTeamSync}}, confirm it, and pass its previewId. When the plan has changed since, nothing is applied: preview again.",
       preview: {
@@ -391,7 +394,7 @@ export const backstageContract = {
       description:
         "Confirm Backstage to Checkstack identity matches in bulk: store each as an admin-mapped (vouched) link and audit it. It is not proof by the person. Get the matches from {{tool:backstage.previewIdentityMapping}} and confirm before applying.",
       preview: {
-        summary: "Link {input.matches} Backstage users to Checkstack accounts.",
+        summary: "Link {input.matches.length} Backstage users to Checkstack accounts.",
       },
     },
   })

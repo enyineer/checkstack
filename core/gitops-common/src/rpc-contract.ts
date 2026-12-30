@@ -301,6 +301,9 @@ export const gitopsContract = {
     ai: {
       label: "Update GitOps provider",
       effect: "mutate",
+      names: {
+        id: { noun: "provider", read: { procedure: "listProviders", label: "{current.type} {current.target}" } },
+      },
       // Without orphaning, a sync deletes what the repository no longer describes.
       destructiveWhen: whenInput({
         schema: z.object({ config: z.record(z.string(), z.unknown()) }),
@@ -352,6 +355,9 @@ export const gitopsContract = {
     ai: {
       label: "Delete GitOps provider",
       effect: "destructive",
+      names: {
+        id: { noun: "provider", read: { procedure: "listProviders", label: "{current.type} {current.target}" } },
+      },
       description:
         "Delete a repository sync provider together with all of its provenance entries. Find ids with {{tool:gitops.listProviders}}.",
     },
@@ -367,6 +373,9 @@ export const gitopsContract = {
     ai: {
       label: "Trigger GitOps sync",
       effect: "destructive",
+      names: {
+        providerId: { noun: "provider", read: { procedure: "listProviders", label: "{current.type} {current.target}" } },
+      },
       description:
         "Trigger an immediate sync for a provider instead of waiting for its interval. Find provider ids with {{tool:gitops.listProviders}}.",
     },
@@ -381,6 +390,9 @@ export const gitopsContract = {
     ai: {
       label: "Delete an item no longer in Git",
       effect: "destructive",
+      names: {
+        provenanceId: { noun: "entity", read: { procedure: "listProvenance", input: { status: "orphaned", limit: 100 }, items: "items", label: "{current.kind} {current.entityName}" } },
+      },
       description:
         "Confirm deletion of an entity whose source file disappeared from the repository; the entity itself is deleted. Find provenance ids with {{tool:gitops.listProvenance}} (status orphaned).",
     },
@@ -395,6 +407,9 @@ export const gitopsContract = {
     ai: {
       label: "Keep an item no longer in Git",
       effect: "mutate",
+      names: {
+        provenanceId: { noun: "entity", read: { procedure: "listProvenance", input: { status: "orphaned", limit: 100 }, items: "items", label: "{current.kind} {current.entityName}" } },
+      },
       description:
         "Dismiss an orphaned entity: keep the entity and stop tracking its provenance. Find provenance ids with {{tool:gitops.listProvenance}} (status orphaned).",
     },

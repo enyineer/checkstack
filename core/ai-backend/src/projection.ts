@@ -4,11 +4,16 @@ import {
   renderPreviewSummary,
   replaceAiToolPlaceholders,
   resolveProcedureGate,
+  toJsonSchema,
   isMessageRef,
   type AiPreviewSpec,
   type Text,
 } from "@checkstack/common";
-import { computeFieldDiff, type AiToolTeamGate } from "@checkstack/ai-common";
+import {
+  computeFieldDiff,
+  type AiToolTeamGate,
+  type JsonSchemaNode,
+} from "@checkstack/ai-common";
 import type {
   AccessRule,
   ProcedureWithMeta,
@@ -20,6 +25,7 @@ import type { AnyContractProcedure } from "@orpc/contract";
 import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import { callPluginProcedure } from "./rpc-call";
 import { validateToolInput } from "./tool-input";
+import { AUTH_RECORD_TYPES, namePreview, type NamingContext } from "./preview-names";
 import { ToolValidationError } from "@checkstack/ai-backend-api";
 import {
   collectRegistryConfigFields,
@@ -70,6 +76,36 @@ const PreviewSchema = z.object({
   diff: z.record(z.string(), z.string()).optional(),
 });
 
+const NameSpecSchema = z.union([
+  z.strictObject({ noun: z.string().optional(), resource: z.string().min(1) }),
+  z.strictObject({
+    noun: z.string().optional(),
+    resourceFrom: z.string().min(1),
+    types: z.record(z.string(), z.string()).optional(),
+  }),
+  z.strictObject({
+    noun: z.string().optional(),
+    read: z.strictObject({
+      procedure: z.string().min(1),
+      plugin: z.string().min(1).optional(),
+      args: z.record(z.string(), z.string()).optional(),
+      input: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
+      each: z
+        .strictObject({
+          procedure: z.string().min(1),
+          plugin: z.string().min(1).optional(),
+          arg: z.string().min(1),
+        })
+        .optional(),
+      items: z.string().optional(),
+      match: z.string().optional(),
+      label: z.string().optional(),
+    }),
+  }),
+  z.strictObject({ noun: z.string().optional(), readable: z.literal(true) }),
+  z.strictObject({ noun: z.string().optional(), internal: z.literal(true) }),
+]);
+
 /** A required human label: a non-empty string or a message ref. */
 const LabelSchema = z.union([
   z.string().trim().min(1),
@@ -87,6 +123,7 @@ export const AiExposureSchema = z.union([
     callAssistant: z.literal(true).optional(),
     projectResult: ProjectResultSchema.optional(),
     preview: PreviewSchema.optional(),
+    names: z.record(z.string(), NameSpecSchema).optional(),
     destructiveWhen: DestructiveWhenSchema.optional(),
   }),
   z.object({ exclude: z.string().trim().min(1) }),
@@ -377,6 +414,95 @@ export function deriveTeamGate({
   };
 }
 
+/** Every resource type a card can name: the team-scoped ones of all contracts, and auth's records. */
+export function collectNamedResourceTypes({
+  contracts,
+}: {
+  contracts: ReadonlyMap<string, unknown>;
+}): Set<string> {
+  const types = new Set<string>(AUTH_RECORD_TYPES);
+  for (const [pluginId, contract] of contracts) {
+    if (typeof contract !== "object" || contract === null) continue;
+    for (const procedure of Object.values(contract)) {
+      if (!isContractProcedure(procedure)) continue;
+      for (const type of instanceTargets({ procedure, pluginId }).values()) {
+        types.add(type);
+      }
+    }
+  }
+  return types;
+}
+
+/** Input path -> resource type, as the procedure's `instanceAccess` checks it. */
+function instanceTargets({
+  procedure,
+  pluginId,
+}: {
+  procedure: AnyContractProcedure;
+  pluginId: string;
+}): Map<string, string> {
+  const meta = (procedure as unknown as { "~orpc": ProjectableProcedureDef })["~orpc"].meta;
+  const access = meta?.instanceAccess;
+  const resource = meta?.access?.[0]?.resource;
+  const own = resource === undefined ? undefined : `${pluginId}.${resource}`;
+  const targets = new Map<string, string>();
+  if (!access) return targets;
+  if (access.by === "id" && own) targets.set(access.idParam, own);
+  if (access.by === "bulk" && own) targets.set(access.idsParam, own);
+  if (access.by === "parent") targets.set(access.idParam, access.type);
+  if (access.by === "create" && access.parent) {
+    targets.set(access.parent.idParam, access.parent.type);
+  }
+  return targets;
+}
+
+/** Input path -> resource type, from the `x-resource` hints of the input schema. */
+function resourceHints({ schema }: { schema: z.ZodType<unknown> }): Map<string, string> {
+  const hints = new Map<string, string>();
+  const visit = (node: unknown, path: string): void => {
+    if (typeof node !== "object" || node === null) return;
+    const { properties, items, anyOf, oneOf, allOf } = node as JsonSchemaNode;
+    const type = (node as JsonSchemaNode)["x-resource"]?.type;
+    if (type && path !== "") hints.set(path, type);
+    for (const [key, child] of Object.entries(properties ?? {})) {
+      visit(child, path === "" ? key : `${path}.${key}`);
+    }
+    visit(items, path);
+    for (const branch of anyOf ?? oneOf ?? allOf ?? []) visit(branch, path);
+  };
+  try {
+    visit(toJsonSchema(schema, { io: "input" }), "");
+  } catch {
+    // Not expressible as JSON Schema: no hints.
+  }
+  return hints;
+}
+
+export function namingContextOf({
+  procedure,
+  pluginId,
+  procedureKey,
+  exposure,
+  resourceTypes,
+}: {
+  procedure: AnyContractProcedure;
+  pluginId: string;
+  procedureKey: string;
+  exposure: AiToolExposure;
+  resourceTypes: ReadonlySet<string>;
+}): NamingContext {
+  const def = (procedure as unknown as { "~orpc": ProjectableProcedureDef })["~orpc"];
+  const plan = planProjectedInput({ schema: def.inputSchema });
+  return {
+    pluginId,
+    procedureKey,
+    names: exposure.effect === "read" ? undefined : exposure.names,
+    hints: resourceHints({ schema: plan.schema }),
+    targets: instanceTargets({ procedure, pluginId }),
+    resourceTypes,
+  };
+}
+
 export function buildProjectedTool({
   procedure,
   pluginId,
@@ -384,11 +510,14 @@ export function buildProjectedTool({
   exposure,
   apiVersion,
   registryValidators,
+  resourceTypes = new Set(AUTH_RECORD_TYPES),
 }: {
   procedure: AnyContractProcedure;
   pluginId: string;
   procedureKey: string;
   exposure: AiToolExposure;
+  /** Resource types a card can name by field name (see {@link collectNamedResourceTypes}). */
+  resourceTypes?: ReadonlySet<string>;
   /** Contract version the tool calls (the plugin's current version; default 1). */
   apiVersion?: number;
   /**
@@ -454,6 +583,13 @@ export function buildProjectedTool({
       plan.kind === "object"
         ? collectRegistryConfigFields({ schema: def.inputSchema })
         : [];
+    const naming = namingContextOf({
+      procedure,
+      pluginId,
+      procedureKey,
+      exposure,
+      resourceTypes,
+    });
     tool.dryRun = async ({ input: toolInput, rpcClient }) => {
       const validated = validateToolInput({ schema: input, input: toolInput });
       if (!validated.success) {
@@ -475,14 +611,8 @@ export function buildProjectedTool({
           });
         }
       }
-      if (preview === undefined) {
-        return {
-          summary: firstSentence(exposure.description),
-          payload: validated.data,
-        };
-      }
       const current =
-        preview.current === undefined
+        preview?.current === undefined
           ? undefined
           : await loadCurrent({
               current: preview.current,
@@ -491,22 +621,53 @@ export function buildProjectedTool({
               pluginId,
               apiVersion,
             });
-      return {
-        summary: renderPreviewSummary({
-          template: preview.summary,
-          input: validated.data,
-          current,
-        }),
-        payload: validated.data,
-        diff: buildPreviewDiff({
-          diff: preview.diff,
-          input: validated.data,
-          current,
-        }),
-      };
+      return buildCardPreview({
+        preview,
+        fallbackSummary: firstSentence(exposure.description),
+        input: validated.data,
+        current,
+        context: naming,
+        rpcClient,
+      });
     };
   }
   return tool;
+}
+
+/**
+ * The confirm card of a validated call. It never shows a record id: the
+ * summary, the changes and (through `names`) the rows use the records' names.
+ */
+export async function buildCardPreview({
+  preview,
+  fallbackSummary,
+  input,
+  current,
+  context,
+  rpcClient,
+}: {
+  preview: AiPreviewSpec | undefined;
+  /** Used when the procedure declares no preview. */
+  fallbackSummary: string;
+  input: unknown;
+  current: unknown;
+  context: NamingContext;
+  rpcClient: Parameters<typeof namePreview>[0]["rpcClient"];
+}) {
+  const named = await namePreview({ input, current, context, rpcClient });
+  return {
+    summary:
+      preview === undefined
+        ? fallbackSummary
+        : renderPreviewSummary({
+            template: preview.summary,
+            input: named.input,
+            current: named.current,
+          }),
+    payload: input,
+    diff: buildPreviewDiff({ diff: preview?.diff, input, current }),
+    names: named.byId,
+  };
 }
 
 /**

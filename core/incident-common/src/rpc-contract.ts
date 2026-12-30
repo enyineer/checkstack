@@ -306,6 +306,9 @@ export const incidentContract = {
     ai: {
       label: "Create incident",
       effect: "mutate",
+      names: {
+        fromProblemIds: { noun: "problem", read: { procedure: "getProblem", plugin: "problems", args: { id: "$id" }, label: "{current.title}" } },
+      },
       id: "incident.create",
       description: "Open a new incident affecting one or more systems. Provide a title, severity (minor/major/critical; a minor incident is shown to users as 'Informational'), and the affected systemIds. Find systemIds with the catalog read tools first. To open it for a problem (something going wrong, found with the problems read tools), pass fromProblemIds: the problems are linked to the incident and named in an internal update. Keep the title, description and initialMessage system-level (e.g. 'Payments degraded'), never naming checks or metrics, because they can appear on public status pages.",
       preview: {
@@ -353,7 +356,7 @@ export const incidentContract = {
       id: "incident.update",
       description: "Update an existing incident by id with the provided fields (title, description, severity - stored as minor/major/critical, where minor is shown as 'Informational' - suppressNotifications, systemIds). Only provided fields change. Find the id with the incident read tools first.",
       preview: {
-        summary: "Update incident \"{current.title}\".",
+        summary: "Update {current.reference} \"{current.title}\".",
         current: {
           procedure: "getIncident",
           args: {
@@ -404,7 +407,7 @@ export const incidentContract = {
       effect: "mutate",
       description: "Post a status update (timeline entry) to an incident, optionally changing its status (investigating/identified/fixing/monitoring/resolved). Find the incidentId with the incident read tools first.",
       preview: {
-        summary: "Post an update to incident {input.incidentId}[ (status -> {input.statusChange})].",
+        summary: "Post an update to {input.incidentId}[ (status -> {input.statusChange})].",
       },
     },
     userType: "authenticated",
@@ -443,6 +446,9 @@ export const incidentContract = {
     ai: {
       label: "Edit incident update",
       effect: "mutate",
+      names: {
+        id: { read: { procedure: "getIncident", args: { id: "incidentId" }, items: "updates", label: "{current.message}" } },
+      },
       description:
         "Edit the message, status or visibility of an existing incident update in place. Find the incident id with {{tool:incident.list}} and the update id with {{tool:incident.get}}. Editing the latest update's status changes the incident status.",
     },
@@ -482,9 +488,12 @@ export const incidentContract = {
     ai: {
       label: "Delete incident update",
       effect: "destructive",
+      names: {
+        id: { read: { procedure: "getIncident", args: { id: "incidentId" }, items: "updates", label: "{current.message}" } },
+      },
       description: "Delete a published status update from an incident by update id and its owning incidentId. Destructive and cannot be undone. Find the update id and incidentId by reading the incident's details first.",
       preview: {
-        summary: "Delete update {input.id} from incident {input.incidentId}. This is permanent.",
+        summary: "Delete update \"{input.id}\" from {input.incidentId}. This is permanent.",
       },
     },
     userType: "authenticated",
@@ -514,7 +523,7 @@ export const incidentContract = {
       id: "incident.resolve",
       description: "Mark an incident resolved by id, optionally with a final status-update message. Find the id with the incident read tools first.",
       preview: {
-        summary: "Resolve incident {input.id}[ with message \"{input.message}\"].",
+        summary: "Resolve {input.id}[ with message \"{input.message}\"].",
       },
     },
     userType: "authenticated",
@@ -546,7 +555,7 @@ export const incidentContract = {
       effect: "mutate",
       description: "Attach a link (e.g. Jira ticket, runbook, status page) to an incident with an optional label and a URL. Find the incidentId with the incident read tools first.",
       preview: {
-        summary: "Add link[ \"{input.label}\"] ({input.url}) to incident {input.incidentId}.",
+        summary: "Add link[ \"{input.label}\"] ({input.url}) to {input.incidentId}.",
       },
     },
     userType: "authenticated",
@@ -579,6 +588,9 @@ export const incidentContract = {
     ai: {
       label: "Update incident link",
       effect: "mutate",
+      names: {
+        id: { read: { procedure: "getIncident", args: { id: "incidentId" }, items: "links", label: "[{current.label} ]{current.url}" } },
+      },
       description:
         "Change the label or URL of a link on an incident. Find the incident id with {{tool:incident.list}} and the link id with {{tool:incident.get}}.",
     },
@@ -605,9 +617,12 @@ export const incidentContract = {
     ai: {
       label: "Remove incident link",
       effect: "destructive",
+      names: {
+        id: { read: { procedure: "getIncident", args: { id: "incidentId" }, items: "links", label: "[{current.label} ]{current.url}" } },
+      },
       description: "Remove a link from an incident by link id and its owning incidentId. Destructive and cannot be undone. Find the link id and incidentId by reading the incident's details first.",
       preview: {
-        summary: "Remove link {input.id} from incident {input.incidentId}. This is permanent.",
+        summary: "Remove link {input.id} from {input.incidentId}. This is permanent.",
       },
     },
     userType: "authenticated",
@@ -644,10 +659,13 @@ export const incidentContract = {
     ai: {
       label: "Link problems to incident",
       effect: "mutate",
+      names: {
+        problemIds: { noun: "problem", read: { procedure: "getProblem", plugin: "problems", args: { id: "$id" }, label: "{current.title}" } },
+      },
       description:
         "Link one or more problems (things going wrong, e.g. a failing health check) to an existing incident, so the incident lists them and their recovery shows on its timeline. Find problem ids with {{tool:problems.listProblems}} and the incident id with {{tool:incident.list}}. To open a NEW incident for a problem use {{tool:incident.create}} with fromProblemIds instead.",
       preview: {
-        summary: "Link {input.problemIds.length} problem(s) to incident {input.incidentId}.",
+        summary: "Link {input.problemIds.length} problem(s) to {input.incidentId}.",
       },
     },
     userType: "authenticated",
@@ -679,10 +697,13 @@ export const incidentContract = {
     ai: {
       label: "Unlink problem from incident",
       effect: "mutate",
+      names: {
+        problemId: { noun: "problem", read: { procedure: "getProblem", plugin: "problems", args: { id: "$id" }, label: "{current.title}" } },
+      },
       description:
         "Unlink a problem from an incident (the incident stops listing it). Find the linked problems with {{tool:problems.listLinkedProblems}} (linkTypeId incident.incident).",
       preview: {
-        summary: "Unlink problem {input.problemId} from incident {input.incidentId}.",
+        summary: "Unlink problem {input.problemId} from {input.incidentId}.",
       },
     },
     userType: "authenticated",
@@ -717,7 +738,7 @@ export const incidentContract = {
       id: "incident.delete",
       description: "Delete an incident by id. Destructive and cannot be undone: it also removes the incident's updates, links, and system associations. Find the id with the incident read tools first.",
       preview: {
-        summary: "Delete incident \"{current.title}\" (severity {current.severity}). This is permanent and also removes its updates, links, and system associations.",
+        summary: "Delete {current.reference} \"{current.title}\" (severity {current.severity}). This is permanent and also removes its updates, links, and system associations.",
         current: {
           procedure: "getIncident",
           args: {

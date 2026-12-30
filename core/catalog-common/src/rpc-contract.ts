@@ -575,6 +575,9 @@ export const catalogContract = {
     ai: {
       label: "Remove system contact",
       effect: "destructive",
+      names: {
+        id: { noun: "contact", read: { procedure: "listSystemContacts", args: { systemId: "systemId" }, label: "{current.type} contact[ {current.userName}][ {current.label}][ {current.email}]" } },
+      },
       description:
         "Remove a contact from a system. Get the contact id and the system id from {{tool:catalog.listSystemContacts}}.",
     },
@@ -669,6 +672,9 @@ export const catalogContract = {
     ai: {
       label: "Update system link",
       effect: "mutate",
+      names: {
+        id: { noun: "link", read: { procedure: "listSystemLinks", args: { systemId: "systemId" }, label: "[{current.label} ]{current.url}" } },
+      },
       description:
         "Change the label or URL of a link on a system. Get the link id from {{tool:catalog.listSystemLinks}}.",
     },
@@ -712,6 +718,9 @@ export const catalogContract = {
     ai: {
       label: "Remove system link",
       effect: "destructive",
+      names: {
+        id: { noun: "link", read: { procedure: "listSystemLinks", args: { systemId: "systemId" }, label: "[{current.label} ]{current.url}" } },
+      },
       description:
         "Remove a link from a system. Get the link id from {{tool:catalog.listSystemLinks}}.",
     },
@@ -909,6 +918,9 @@ export const catalogContract = {
     ai: {
       label: "Reorder groups",
       effect: "mutate",
+      names: {
+        orderedIds: { resource: "catalog.group", noun: "group" },
+      },
       description:
         "Set the display order of all groups. Pass every group id in the desired order; ids come from {{tool:catalog.listGroups}}.",
     },

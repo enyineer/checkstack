@@ -280,6 +280,9 @@ export const teamChannelProcedures = {
     ai: {
       label: "Update team channel",
       effect: "mutate",
+      names: {
+        id: { noun: "team channel", read: { procedure: "listTeamChannels", each: { plugin: "auth", procedure: "getTeams", arg: "teamId" } } },
+      },
       description:
         "Rename a team channel, turn it on or off, set its schedule (instant, hourly or daily digest, quiet hours), or change its address (a code is sent there; ask the user to read it back for {{tool:notification.confirmTeamChannel}}). Find channel ids with {{tool:notification.listTeamChannels}}.",
     },
@@ -314,6 +317,9 @@ export const teamChannelProcedures = {
     ai: {
       label: "Delete team channel",
       effect: "destructive",
+      names: {
+        id: { noun: "team channel", read: { procedure: "listTeamChannels", each: { plugin: "auth", procedure: "getTeams", arg: "teamId" } } },
+      },
       description:
         "Remove a channel from a team; its alerts stop going there. Find channel ids with {{tool:notification.listTeamChannels}}.",
     },
@@ -334,6 +340,9 @@ export const teamChannelProcedures = {
     ai: {
       label: "Send team channel code",
       effect: "mutate",
+      names: {
+        id: { noun: "team channel", read: { procedure: "listTeamChannels", each: { plugin: "auth", procedure: "getTeams", arg: "teamId" } } },
+      },
       description:
         "Send a fresh 6-digit verification code to a team channel (for example after it expired). Limited to 5 sends per team per minute.",
     },
@@ -353,6 +362,10 @@ export const teamChannelProcedures = {
     ai: {
       label: "Confirm team channel",
       effect: "mutate",
+      names: {
+        id: { noun: "team channel", read: { procedure: "listTeamChannels", each: { plugin: "auth", procedure: "getTeams", arg: "teamId" } } },
+        challengeId: { internal: true },
+      },
       description:
         "Confirm a team channel with the 6-digit code that arrived there. Only the person who sent the code can confirm it, so ask the user to read the code from the channel.",
     },
