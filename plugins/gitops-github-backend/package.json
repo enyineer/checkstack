@@ -22,7 +22,7 @@
     "@checkstack/common": "workspace:*",
     "@checkstack/gitops-backend-api": "workspace:*",
     "@checkstack/gitops-common": "workspace:*",
-    "minimatch": "^11.0.8",
+    "minimatch": "^11.0.25",
     "zod": "^4.2.1"
   },
   "devDependencies": {
