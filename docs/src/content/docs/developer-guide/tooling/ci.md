@@ -147,7 +147,7 @@ When it finishes:
 > [!WARNING]
 > A candidate runs its database migrations on startup. Deploying it over an existing installation upgrades that database, and the previous release may not start on it again. Back up the database first.
 
-`bun run check:changesets` (part of the Repository checks) validates every pending changeset, because `changeset version` aborts on the first malformed one.
+`bun run check:changesets` (part of the Repository checks) validates every pending changeset, because `changeset version` aborts on the first malformed one. While the 1.0 release is pending, it also fails when a public package that is still on 0.x has no `major` bump, because every public package becomes 1.0 in that release.
 
 `bun run check:plugin-pack` (also part of the Repository checks) runs `plugin-pack --validate-only` on every package the release would validate, so a plugin doctor finding fails the pull request instead of stopping a publish halfway.
 

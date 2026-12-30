@@ -13,6 +13,8 @@
  *   spelled exactly `BREAKING CHANGES:` on its own line.
  * - `@checkstack/sdk` is generated and released by the release tooling; a
  *   changeset never names it.
+ * - While the 1.0 release is pending, some changeset bumps every public package
+ *   that is still on 0.x `major` (`findPackagesLeftBelowOne`).
  */
 const BUMPS = new Set(["major", "minor", "patch"]);
 
@@ -39,6 +41,61 @@ function parseEntry(line: string): { name: string; bump: string } | undefined {
   }
   if (name === "" || !BUMPS.has(bump)) return undefined;
   return { name, bump };
+}
+
+export interface WorkspacePackage {
+  name: string;
+  version: string;
+  private: boolean;
+}
+
+const RELEASE_PACKAGE = "@checkstack/release";
+
+/** The SDK takes its version from `@checkstack/release`, not from a changeset. */
+const STAMPED_PACKAGE = "@checkstack/sdk";
+
+const isBelowOne = ({ version }: { version: string }) =>
+  version.startsWith("0.");
+
+/**
+ * Checkstack 1.0 promises semantic versioning for every public package, so none
+ * may stay on 0.x: while the 1.0 release is pending, each one needs a `major`
+ * bump in some changeset. Asks for nothing once `changeset version` has consumed
+ * the changesets and `@checkstack/release` is at 1.0.
+ */
+export function findPackagesLeftBelowOne({
+  packages,
+  changesets,
+}: {
+  packages: readonly WorkspacePackage[];
+  /** The text of every pending changeset. */
+  changesets: readonly string[];
+}): string[] {
+  const majors = new Set(
+    changesets.flatMap((content) =>
+      frontmatterLines({ content })
+        .map((line) => parseEntry(line))
+        .filter((entry) => entry?.bump === "major")
+        .map((entry) => entry?.name),
+    ),
+  );
+  const release = packages.find((pkg) => pkg.name === RELEASE_PACKAGE);
+  if (!release || !isBelowOne(release) || !majors.has(RELEASE_PACKAGE)) {
+    return [];
+  }
+  return packages
+    .filter((pkg) => !pkg.private && pkg.name !== STAMPED_PACKAGE)
+    .filter((pkg) => isBelowOne(pkg) && !majors.has(pkg.name))
+    .map((pkg) => pkg.name)
+    .toSorted();
+}
+
+function frontmatterLines({ content }: { content: string }): string[] {
+  const lines = content.split("\n");
+  const end = lines.findIndex(
+    (line, index) => index > 0 && line.trim() === "---",
+  );
+  return end === -1 ? [] : lines.slice(1, end);
 }
 
 export interface ChangesetIssue {

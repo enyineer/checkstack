@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { findChangesetIssues } from "./check-changesets.logic";
+import {
+  findChangesetIssues,
+  findPackagesLeftBelowOne,
+} from "./check-changesets.logic";
 
 const workspacePackages = new Set(["@checkstack/a", "@checkstack/b"]);
 const check = (content: string) =>
@@ -117,6 +120,58 @@ describe("@checkstack/sdk", () => {
         file: "x.md",
         content: '---\n"@checkstack/sdk-extra": minor\n---\n\nText\n',
         workspacePackages: new Set(["@checkstack/sdk-extra"]),
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe("the 1.0 release takes every public package along", () => {
+  const release = { name: "@checkstack/release", version: "0.149.0", private: true };
+  const packages = [
+    release,
+    { name: "@checkstack/listed", version: "0.4.0", private: false },
+    { name: "@checkstack/forgotten", version: "0.0.1", private: false },
+    { name: "@checkstack/internal", version: "0.0.1", private: true },
+    { name: "@checkstack/already-stable", version: "1.2.0", private: false },
+    { name: "@checkstack/sdk", version: "0.149.0", private: false },
+  ];
+  const releaseChangeset =
+    '---\n"@checkstack/release": major\n"@checkstack/listed": major\n---\n\nBREAKING CHANGES:\n- x\n';
+
+  test("names the public packages that would stay on 0.x", () => {
+    expect(
+      findPackagesLeftBelowOne({
+        packages,
+        changesets: [
+          releaseChangeset,
+          '---\n"@checkstack/forgotten": minor\n---\n\nNew.\n',
+        ],
+      }),
+    ).toEqual(["@checkstack/forgotten"]);
+  });
+
+  test("a major bump in any pending changeset counts", () => {
+    expect(
+      findPackagesLeftBelowOne({
+        packages,
+        changesets: [
+          releaseChangeset,
+          '---\n"@checkstack/forgotten": major\n---\n\nBREAKING CHANGES:\n- x\n',
+        ],
+      }),
+    ).toEqual([]);
+  });
+
+  test("asks for nothing without a pending 1.0 release", () => {
+    // Before anybody plans 1.0, and after `changeset version` consumed the list.
+    expect(findPackagesLeftBelowOne({ packages, changesets: [] })).toEqual([]);
+    // A later major release.
+    expect(
+      findPackagesLeftBelowOne({
+        packages: packages.map((pkg) =>
+          pkg.name === release.name ? { ...pkg, version: "1.4.0" } : pkg,
+        ),
+        changesets: [releaseChangeset],
       }),
     ).toEqual([]);
   });
