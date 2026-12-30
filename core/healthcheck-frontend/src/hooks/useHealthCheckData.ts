@@ -127,7 +127,8 @@ export function useHealthCheckData({
         startDate: dateRange.startDate,
         endDate: dateRange.endDate,
         sourceFilter,
-        environmentId: environmentId ?? undefined,
+        // `null` is the slice without an environment, not "every environment".
+        environmentId,
         targetPoints: 500,
       },
       {
@@ -173,6 +174,7 @@ export function useHealthCheckData({
       systemId,
       configurationId,
       strategyId,
+      environmentId,
       buckets: aggregatedBuckets,
     };
   }, [
@@ -181,6 +183,7 @@ export function useHealthCheckData({
     systemId,
     configurationId,
     strategyId,
+    environmentId,
     aggregatedBuckets,
   ]);
 

@@ -31,6 +31,11 @@ export interface HealthCheckDiagramSlotContext<TAggregatedResult = unknown> {
   systemId: string;
   configurationId: string;
   strategyId: string;
+  /**
+   * The environment the buckets are of: `null` = the runs without one,
+   * `undefined` = every environment.
+   */
+  environmentId?: string | null;
   buckets: TypedAggregatedBucket<TAggregatedResult>[];
 }
 
