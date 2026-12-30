@@ -8,7 +8,7 @@ import type {
   EmitHookFn,
   ResourceRegistration,
 } from "@checkstack/backend-api";
-import { emitResourceLifecycle, readScopeSql, withScopedTransaction, notFound,
+import { emitResourceLifecycle, readScopeSql, withScopedTransaction, withReadSnapshot, notFound,
   containsPattern,
 } from "@checkstack/backend-api";
 import type { ReadScope, Logger } from "@checkstack/common";
@@ -311,7 +311,7 @@ export function createMetricstreamService({
       return read({ runner: db, tiers: [{ grain: "minute", from, to }] });
     }
     const fromHour = floorToHour(from);
-    return withScopedTransaction({
+    return withReadSnapshot({
       db,
       run: (tx) =>
         read({

@@ -26,11 +26,10 @@ const NOW = new Date(BASE.getTime() + 150_000); // 12:02:30
 /** Build the collector client the strategy would hand over, for a stream. */
 async function buildClient(
   db: TestDb<typeof schema>["db"],
-  now: () => Date = () => NOW,
 ): Promise<MetricStreamHealthClient> {
   const handle = await loadStreamHandle({ db, streamId: STREAM });
   if (!handle) throw new Error("stream not found");
-  const reader = createDbReader({ db, storage: createStorage({ db }), handle, now });
+  const reader = createDbReader({ db, storage: createStorage({ db }), handle });
   return {
     streamId: STREAM,
     reader,

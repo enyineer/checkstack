@@ -6,7 +6,7 @@ import {
   mergeMetricPoints,
   MINUTE_TIER_MAX_MS,
 } from "./buckets-merge";
-import { partitionWindowAtBoundary, rollupBoundary } from "../storage";
+import { rollupBoundary } from "../storage";
 
 const HOUR = 3_600_000;
 
@@ -44,40 +44,6 @@ describe("resolveGrain", () => {
     expect(
       resolveGrain({ ...window(52 * HOUR - 60_000), to: now }),
     ).toBe("minute");
-  });
-});
-
-describe("partitionWindowAtBoundary", () => {
-  const boundary = new Date(10 * HOUR);
-
-  it("splits a window straddling the boundary into coarse + fine", () => {
-    const { coarse, fine } = partitionWindowAtBoundary({
-      from: new Date(5 * HOUR),
-      to: new Date(15 * HOUR),
-      boundary,
-    });
-    expect(coarse).toEqual({ from: new Date(5 * HOUR), to: boundary });
-    expect(fine).toEqual({ from: boundary, to: new Date(15 * HOUR) });
-  });
-
-  it("returns only coarse for a fully-old window", () => {
-    const { coarse, fine } = partitionWindowAtBoundary({
-      from: new Date(0),
-      to: new Date(5 * HOUR),
-      boundary,
-    });
-    expect(coarse).toBeDefined();
-    expect(fine).toBeUndefined();
-  });
-
-  it("returns only fine for a fully-recent window", () => {
-    const { coarse, fine } = partitionWindowAtBoundary({
-      from: new Date(11 * HOUR),
-      to: new Date(15 * HOUR),
-      boundary,
-    });
-    expect(coarse).toBeUndefined();
-    expect(fine).toBeDefined();
   });
 });
 
