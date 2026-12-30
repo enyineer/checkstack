@@ -18,6 +18,7 @@ import {
   healthResultSchema, tlsCertificateChainViewer } from "@checkstack/healthcheck-common";
 import {
   tlsTransportPlugin,
+  type TlsCertificateInfo,
   type TlsTransportClient,
 } from "./transport-client";
 
@@ -84,6 +85,24 @@ const certificateResultSchema = healthResultSchema({
     "x-anomaly-direction": "dominance",
     "x-anomaly-confirmation-window": 3,
   }),
+  // The two facts behind `valid` besides the dates, so a rule can name one.
+  trusted: healthResultBoolean({
+    "x-chart-type": "boolean",
+    "x-chart-label": "Trusted",
+    "x-chart-true-label": "trusted",
+    "x-chart-false-label": "untrusted",
+    "x-chart-priority": 21,
+    "x-chart-good-direction": "up",
+    "x-anomaly-enabled": false,
+  }).optional(),
+  selfSigned: healthResultBoolean({
+    "x-chart-type": "boolean",
+    "x-chart-label": "Self-signed",
+    "x-chart-true-label": "self-signed",
+    "x-chart-false-label": "signed by another certificate",
+    "x-chart-priority": 22,
+    "x-anomaly-enabled": false,
+  }).optional(),
   // Negotiated protocol and cipher. Metrics, never a failure: the handshake
   // completed, so "TLS 1.0 was negotiated" is for an assertion to judge.
   protocol: healthResultString({
@@ -184,7 +203,15 @@ export const certificateResultContract = defineCollectorResult({
     validFrom: { label: "Valid from", symptom: "has an unexpected start date", kind: "string" },
     validTo: { label: "Valid to", symptom: "has an unexpected end date", kind: "string" },
     daysRemaining: { label: "Days remaining", symptom: "has a certificate close to expiring", kind: "number", unit: "days" },
-    valid: { label: "Valid", symptom: "has an invalid certificate", kind: "boolean" },
+    valid: {
+      label: "Valid",
+      symptom: "has an invalid certificate",
+      kind: "boolean",
+      description:
+        "Trusted by the system's root certificates, issued for this host name, and within its validity dates.",
+    },
+    trusted: { label: "Trusted", symptom: "has an untrusted certificate", kind: "boolean" },
+    selfSigned: { label: "Self-signed", symptom: "has a self-signed certificate", kind: "boolean" },
     protocol: { label: "Protocol", symptom: "uses an unexpected protocol", kind: "string" },
     protocolVersion: { label: "Protocol version", symptom: "uses an unexpected protocol version", kind: "number" },
     cipher: { label: "Cipher", symptom: "uses an unexpected cipher", kind: "string" },
@@ -210,6 +237,22 @@ export function parseTlsProtocolVersion({
   const match = /^TLSv(\d)(?:\.(\d))?$/.exec(protocol);
   if (!match) return undefined;
   return Number(`${match[1]}.${match[2] ?? "0"}`);
+}
+
+/** Trusted, for this host, and between its two dates. */
+function isCertificateValid({
+  certificate,
+  now,
+}: {
+  certificate: TlsCertificateInfo;
+  now: number;
+}): boolean {
+  return (
+    certificate.isValid &&
+    certificate.hostnameMatch !== false &&
+    Date.parse(certificate.validFrom) <= now &&
+    now <= Date.parse(certificate.validTo)
+  );
 }
 
 /**
@@ -269,7 +312,9 @@ export class CertificateCollector implements CollectorStrategy<
         validFrom: response.validFrom ?? "",
         validTo: response.validTo ?? "",
         daysRemaining: response.daysRemaining ?? 0,
-        valid: (response.daysRemaining ?? 0) > 0,
+        valid: isCertificateValid({ certificate: response, now: Date.now() }),
+        trusted: response.isValid,
+        selfSigned: response.isSelfSigned,
         ...(response.protocol
           ? {
               protocol: response.protocol,

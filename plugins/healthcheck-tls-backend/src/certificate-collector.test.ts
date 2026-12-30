@@ -19,9 +19,10 @@ describe("CertificateCollector", () => {
         subject: response.subject ?? "CN=example.com",
         issuer: response.issuer ?? "CN=Let's Encrypt",
         validFrom: response.validFrom ?? "2024-01-01T00:00:00Z",
-        validTo: response.validTo ?? "2025-01-01T00:00:00Z",
+        validTo: response.validTo ?? "2999-01-01T00:00:00Z",
         daysUntilExpiry: response.daysUntilExpiry ?? 365,
         daysRemaining: response.daysRemaining ?? 365,
+        hostnameMatch: response.hostnameMatch,
         error: response.error,
       }),
     ),
@@ -64,19 +65,35 @@ describe("CertificateCollector", () => {
       expect(result.error).toBe("Connection refused");
     });
 
-    it("should mark expired certificate as invalid", async () => {
-      const collector = new CertificateCollector();
-      const client = createMockClient({ daysRemaining: 0 });
-
-      const result = await collector.execute({
+    it.each([
+      ["expired", { validTo: "2020-01-01T00:00:00Z" }],
+      ["not valid yet", { validFrom: "2998-01-01T00:00:00Z" }],
+      ["not trusted", { isValid: false }],
+      ["issued for another host", { hostnameMatch: false }],
+    ])("is invalid when the certificate is %s", async (_name, facts) => {
+      const { result } = await new CertificateCollector().execute({
         config: {},
-        client,
+        client: createMockClient({ daysRemaining: 90, ...facts }),
         pluginId: "test",
       });
-
-      expect(result.result.valid).toBe(false);
-      expect(result.result.daysRemaining).toBe(0);
+      expect(result.valid).toBe(false);
+      // The day count stays what it is.
+      expect(result.daysRemaining).toBe(90);
     });
+
+    it("stays valid on the last day, and reports trust and self-signing", async () => {
+      const { result } = await new CertificateCollector().execute({
+        config: {},
+        client: createMockClient({ daysRemaining: 0 }),
+        pluginId: "test",
+      });
+      expect(result).toMatchObject({
+        valid: true,
+        trusted: true,
+        selfSigned: false,
+      });
+    });
+
   });
 
   describe("mergeResult", () => {
