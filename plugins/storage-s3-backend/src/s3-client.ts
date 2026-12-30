@@ -202,24 +202,30 @@ export function createS3Client(options: S3ClientOptions) {
         ),
       timeoutMs,
     );
-    const response = await doFetch(url.toString(), {
-      signal: abort.signal,
-      method,
-      headers: sendable,
-      ...(body === undefined ? {} : { body: body as Uint8Array<ArrayBuffer> }),
-      ...(ca === undefined ? {} : { tls: { ca: ca.join("\n") } }),
-    }).catch((error: unknown) => {
+    try {
+      const response = await doFetch(url.toString(), {
+        signal: abort.signal,
+        method,
+        headers: sendable,
+        ...(body === undefined
+          ? {}
+          : { body: body as Uint8Array<ArrayBuffer> }),
+        ...(ca === undefined ? {} : { tls: { ca: ca.join("\n") } }),
+      });
+      // A download is read at the caller's pace, so only its start is timed.
+      if (method === "GET" && key !== undefined) return response;
+      // Every other answer is small, so it is read here, under the same limit.
+      const bounded = withBoundedBody({ response, maxBytes: MAX_ANSWER_BYTES });
+      const answer = await bounded.arrayBuffer();
+      return new Response(answer.byteLength === 0 ? null : answer, {
+        status: response.status,
+        statusText: response.statusText,
+        headers: response.headers,
+      });
+    } finally {
+      // A timer that is left running keeps the uploaded part in memory.
       clearTimeout(timer);
-      throw error;
-    });
-    // A download is read at the caller's pace, so only its start is timed.
-    // Every other answer is small and read under the same limit.
-    if (method === "GET" && key !== undefined) {
-      clearTimeout(timer);
-      return response;
     }
-    timer.unref?.();
-    return withBoundedBody({ response, maxBytes: MAX_ANSWER_BYTES });
   };
 
   return {
