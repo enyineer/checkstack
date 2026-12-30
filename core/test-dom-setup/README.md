@@ -10,6 +10,11 @@ A scaffolded plugin has the packages it needs. To add this one:
 bun add -d @checkstack/test-dom-setup
 ```
 
+Import from:
+
+- `@checkstack/test-dom-setup`
+- `@checkstack/test-dom-setup/control-rows`
+
 ## Read on
 
 - [Packages and plugins](https://enyineer.github.io/checkstack/developer-guide/architecture/packages-vs-plugins/)

@@ -17,6 +17,7 @@ export function misalignedControlRows(): string[] {
     'input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]), [role="combobox"], [role="radiogroup"], [role="group"], [role="switch"]';
   const CONTROLS = `${FIELDS}, button`;
 
+  // eslint-disable-next-line unicorn/consistent-function-scoping -- only this function is sent to the page
   const nameOf = (control: Element): string => {
     const labelledBy = control.getAttribute("aria-labelledby");
     const label =
