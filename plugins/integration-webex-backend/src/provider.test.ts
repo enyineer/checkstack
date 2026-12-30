@@ -11,6 +11,7 @@ describe("Webex room picker", () => {
         webexProvider.getConnectionOptions!({
           resolverName: WEBEX_RESOLVERS.ROOM_OPTIONS,
           connectionId: "c1",
+          context: {},
           logger: createMockLogger(),
           getConnectionWithCredentials: async () => ({
             id: "c1",

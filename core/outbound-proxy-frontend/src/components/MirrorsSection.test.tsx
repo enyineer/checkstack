@@ -1,6 +1,5 @@
 import "@checkstack/test-utils-frontend/setup";
 import { afterEach, describe, expect, it } from "bun:test";
-import React from "react";
 import { cleanup, render } from "@checkstack/test-utils-frontend";
 import { ConfirmProvider } from "@checkstack/ui";
 import type { MirrorRule } from "@checkstack/outbound-proxy-common";

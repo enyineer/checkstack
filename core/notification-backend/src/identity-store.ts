@@ -135,7 +135,8 @@ export function createIdentityStore({ db }: { db: SafeDatabase<typeof schema> })
         })
         .returning({ userId: table.userId });
       try {
-        return (await write).length > 0;
+        const written = await write;
+        return written.length > 0;
       } catch (error) {
         if (isAddressTaken(error)) return false;
         throw error;
@@ -184,7 +185,8 @@ export function createIdentityStore({ db }: { db: SafeDatabase<typeof schema> })
         )
         .returning({ userId: table.userId });
       try {
-        return (await write).length > 0;
+        const written = await write;
+        return written.length > 0;
       } catch (error) {
         if (isAddressTaken(error)) return false;
         throw error;
