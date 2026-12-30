@@ -225,6 +225,12 @@ export function createTtsService({
 
   const inflight = new Map<string, Promise<TtsResult>>();
 
+  /** What stored audio is keyed by: the engine and the settings it sounds by. */
+  const soundOf = async (engine: TtsEngine) =>
+    engine.soundVersion
+      ? `${engine.id}@${await engine.soundVersion()}`
+      : engine.id;
+
   /** One chunk of a chunked engine: the shared clip, else synthesized (once per pod at a time) and stored. */
   async function chunkAudio({
     engine,
@@ -245,7 +251,7 @@ export function createTtsService({
       pronunciations: [...(engine.pronunciations ?? []), ...overrides],
     });
     const key = ttsClipKey({
-      engineId: engine.id,
+      engineId: await soundOf(engine),
       voice: voice ?? "",
       locale,
       normalizedText:
@@ -362,7 +368,7 @@ export function createTtsService({
       ...(matched.length > 0 ? { pronunciations: matched } : {}),
     };
     const stored = await cache.wrap<CachedAudio>({
-      key: ttsCacheKey({ ...spoken, engineId: engine.id }),
+      key: ttsCacheKey({ ...spoken, engineId: await soundOf(engine) }),
       loader: async () =>
         toCached({
           result: assertFormat({

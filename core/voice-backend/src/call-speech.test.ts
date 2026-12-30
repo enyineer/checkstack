@@ -101,7 +101,7 @@ describe("createCallSpeech", () => {
     speechOf(engine.tts);
     expect(performance.now() - started).toBeLessThan(25);
     await Bun.sleep(150);
-    expect(engine.asked).toEqual([OPENING, "Hello.", PROMPT]);
+    expect(engine.asked).toEqual([OPENING, "Hello.", PROMPT, "Thanks."]);
   });
 
   it("plays no opening line when the first sentence is ready at pickup", async () => {
@@ -125,17 +125,45 @@ describe("createCallSpeech", () => {
     expect(await heard(speech, "Hello.")).toEqual(["<tone>", "Hello."]);
   });
 
-  it("prepares what can follow a question while the question plays", async () => {
+  it("is prepared once everything the flow can say is there, the opening speech first", async () => {
     const engine = fake({ delayMs: () => 20 });
+    const speech = speechOf(engine.tts, {
+      queue: createPreparationQueue({ limit: 1 }),
+    });
+    expect(await speech.prepared()).toBe(true);
+    expect(engine.asked).toEqual([OPENING, "Hello.", PROMPT, "Thanks."]);
+    const answered = performance.now();
+    for (const text of ["Hello.", PROMPT, "Thanks."]) {
+      expect(await heard(speech, text)).toEqual([text]);
+    }
+    expect(performance.now() - answered).toBeLessThan(15);
+    // Nothing was produced twice.
+    expect(engine.asked).toHaveLength(4);
+  });
+
+  it("does not hold an alert back for a voice that hangs", async () => {
+    const speech = speechOf(fake({ delayMs: () => 5000 }).tts);
+    const started = performance.now();
+    expect(await speech.prepared({ maxMs: 50 })).toBe(false);
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
+  it("is prepared when a sentence cannot be produced: it is tried again when spoken", async () => {
+    const engine = fake({ failOnce: "Hello." });
     const speech = speechOf(engine.tts);
-    await Bun.sleep(80);
-    expect(engine.asked).not.toContain("Thanks.");
-    await heard(speech, PROMPT);
-    await Bun.sleep(60);
-    expect(engine.asked).toContain("Thanks.");
-    const pressed = performance.now();
-    await heard(speech, "Thanks.");
-    expect(performance.now() - pressed).toBeLessThan(10);
+    expect(await speech.prepared()).toBe(true);
+    expect(await heard(speech, "Hello.")).toEqual(["Hello."]);
+  });
+
+  it("waits for a text the assistant is still writing", async () => {
+    const written = Promise.withResolvers<string>();
+    const speech = speechOf(fake().tts, {
+      rewrites: new Map([["Hello.", written.promise]]),
+    });
+    expect(await speech.prepared({ maxMs: 30 })).toBe(false);
+    written.resolve("Good evening.");
+    expect(await speech.prepared()).toBe(true);
+    expect(await heard(speech, "Hello.")).toEqual(["Good evening."]);
   });
 
   it("produces nothing further once the call is over", async () => {

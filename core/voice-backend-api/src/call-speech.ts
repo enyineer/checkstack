@@ -4,11 +4,14 @@
  * A model voice on a CPU takes seconds for a sentence. A provider on which
  * Checkstack speaks therefore gets this synthesizer instead of the platform's:
  *
- * - the opening (everything the flow says before it first waits for the callee)
- *   is produced as soon as the call is created, while the phone rings;
- * - whatever can follow a question is produced while that question plays;
- * - when the first sentence is still not ready at pickup, a short fixed line
- *   (or a tone) is heard first, so nobody hangs up on silence.
+ * - everything the flow can say is produced as soon as the call is created,
+ *   the opening (what is said before it first waits for the callee) first;
+ * - the platform dials once it is all there (`prepared`), so nothing is left to
+ *   wait for on the phone. Fixed sentences come from the stored clips, so only
+ *   what an alert fills in takes time;
+ * - an alert never waits long for its voice: after `PREPARE_BEFORE_DIAL_MS` the
+ *   call is placed anyway. When the first sentence is still not ready at
+ *   pickup, a short fixed line (or a tone) is heard first.
  *
  * A voice on one or two CPUs cannot do two sentences at once without both
  * taking twice as long, so a sentence a caller is hearing or waiting for has
@@ -33,6 +36,9 @@ import type { SynthesizeArgs, TtsResult, TtsSynthesizer } from "./index";
 export const MAX_PARALLEL_PREPARATIONS = 1;
 /** How long the first sentence may take after it is asked for before the opening line plays. */
 export const OPENING_GRACE_MS = 300;
+
+/** Longest a call waits for its speech before it is dialed anyway. */
+const PREPARE_BEFORE_DIAL_MS = 15_000;
 
 /** The fixed line heard while the first sentence is still being produced. */
 const OPENINGS: Record<string, string> = {
@@ -274,8 +280,18 @@ function followUpsOf({
   return out;
 }
 
+/** The synthesizer of one call. */
+export interface CallSpeech extends TtsSynthesizer {
+  /**
+   * Resolves once everything the flow can say is produced (`true`), or after
+   * `maxMs` (`false`). A sentence that could not be produced counts as done: it
+   * is tried again when it is spoken. Never rejects.
+   */
+  prepared(args?: { maxMs?: number }): Promise<boolean>;
+}
+
 /**
- * The synthesizer of one call. Creating it starts producing the opening speech
+ * The synthesizer of one call. Creating it starts producing the call's speech
  * and returns at once. Abort `signal` when the call is over: nothing further
  * is produced for it.
  */
@@ -303,7 +319,7 @@ export function createCallSpeech({
    */
   rewrites?: ReadonlyMap<string, Promise<string>>;
   log?: (message: string) => void;
-}): TtsSynthesizer {
+}): CallSpeech {
   const sentences = new Map<string, Sentence>();
   const sentenceFor = (
     args: SynthesizeArgs,
@@ -327,10 +343,12 @@ export function createCallSpeech({
   const prepare = (
     texts: readonly string[],
     { opening: isOpening = false }: { opening?: boolean } = {},
-  ) => {
+  ): Sentence[] => {
+    const queued: Sentence[] = [];
     for (const [index, text] of texts.entries()) {
       if (text.trim() === "") continue;
       const wanted = sentenceFor({ text, locale });
+      queued.push(wanted);
       // A text still being written must not hold a place in the queue.
       void Promise.resolve(rewrites?.get(text)).then(() =>
         // The first words of a call go before anything else that is waiting.
@@ -340,6 +358,7 @@ export function createCallSpeech({
         }),
       );
     }
+    return queued;
   };
 
   // The opening line is prerendered, so it does not wait for a free place.
@@ -351,7 +370,7 @@ export function createCallSpeech({
   void opening?.produce();
 
   const followUps = followUpsOf({ flow, nodes });
-  prepare(
+  const spoken = prepare(
     interpretCall({
       flow,
       state: initialInterpreterState(),
@@ -364,6 +383,12 @@ export function createCallSpeech({
       return [];
     }),
     { opening: true },
+  );
+  spoken.push(...prepare([...new Set([...followUps.values()].flat())]));
+  const allSpoken = Promise.all(
+    spoken.map(async (wanted) => {
+      while (!wanted.done) await wanted.changed();
+    }),
   );
 
   /** Reads a sentence that the reader listens to. */
@@ -418,6 +443,14 @@ export function createCallSpeech({
 
   let first = true;
   return {
+    async prepared({ maxMs = PREPARE_BEFORE_DIAL_MS } = {}) {
+      const { promise, resolve } = Promise.withResolvers<boolean>();
+      const timer = setTimeout(() => resolve(false), maxMs);
+      void allSpoken.then(() => resolve(true));
+      const ready = await promise;
+      clearTimeout(timer);
+      return ready;
+    },
     async synthesize(args) {
       const { wanted, leave } = demand(args);
       try {

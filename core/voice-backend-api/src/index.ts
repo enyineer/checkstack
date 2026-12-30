@@ -45,6 +45,7 @@ export {
   OPENING_GRACE_MS,
   openingText,
   openingTexts,
+  type CallSpeech,
   type PreparationQueue,
 } from "./call-speech";
 export {
@@ -189,6 +190,12 @@ export interface TtsEngine {
   id: string;
   label: Text;
   description?: Text;
+  /**
+   * Changes whenever a setting of the engine changes how it sounds (the model,
+   * the server, its own default voice). Stored audio is only reused while this
+   * stays the same. Leave it out for an engine that always sounds the same.
+   */
+  soundVersion?(): Promise<string>;
   /**
    * The id of the speech-library entry this engine belongs to (the administrator
    * installs the entry, then chooses it as the voice). Absent for an engine that

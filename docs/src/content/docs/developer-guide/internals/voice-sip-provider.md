@@ -79,7 +79,7 @@ For a `423 Interval Too Brief`, `register.ts` repeats the `REGISTER` once with t
 
 ## Speech on a call
 
-The platform passes `placeCall` a synthesizer made by `createCallSpeech`, so the opening is produced while the phone rings. See [Text to speech](/checkstack/developer-guide/backend/voice/#text-to-speech). The provider waits 200 ms after the answer for the audio path to open, and `runFlow` plays every sentence piece by piece.
+The platform passes `placeCall` a synthesizer made by `createCallSpeech`, and calls `placeCall` once its speech is ready (after 15 seconds at the latest). See [Text to speech](/checkstack/developer-guide/backend/voice/#text-to-speech). The provider waits 200 ms after the answer for the audio path to open, and `runFlow` plays every sentence piece by piece.
 
 ## Media
 

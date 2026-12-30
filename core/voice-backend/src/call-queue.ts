@@ -503,10 +503,13 @@ export async function skipCall({
   tx,
   call,
   now,
+  from = "queued",
 }: {
   tx: Tx;
   call: CallRecordRow;
   now: Date;
+  /** `placing`: claimed, and found unwanted before it was dialed. */
+  from?: "queued" | "placing";
 }): Promise<SettledCall | undefined> {
   await lockNumber({ tx, to: call.toAddress });
   const detail = "Not called: somebody already took care of this alert";
@@ -520,10 +523,7 @@ export async function skipCall({
       updatedAt: now,
     })
     .where(
-      and(
-        eq(callRecords.callId, call.callId),
-        eq(callRecords.status, "queued"),
-      ),
+      and(eq(callRecords.callId, call.callId), eq(callRecords.status, from)),
     )
     .returning();
   if (!skipped) return;

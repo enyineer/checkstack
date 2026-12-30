@@ -1,5 +1,5 @@
 import { type DirectAcknowledgeService } from "@checkstack/notification-backend-api";
-import { and, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, sql, or } from "drizzle-orm";
 import { ORPCError } from "@orpc/server";
 import type { EmitHookFn, SafeDatabase } from "@checkstack/backend-api";
 import type { ConnectionTestResult, Logger } from "@checkstack/common";
@@ -42,7 +42,11 @@ import { compileForCall } from "./compile-for-call";
 import { assertValidGraph, type FlowService } from "./flow-service";
 import type { ProviderConfigService } from "./provider-config";
 import type { ProviderRegistry } from "./provider-registry";
-import { callRecords, type CallRecordRow } from "./schema";
+import {
+  callRecords,
+  type CallRecordRow,
+  type CallTimelineEntry,
+} from "./schema";
 import type * as schema from "./schema";
 
 type Db = SafeDatabase<typeof schema>;
@@ -81,7 +85,10 @@ function failedEvent({
     type: "failed",
     callId,
     at: new Date().toISOString(),
-    failure: { cause: "unknown", message: detail.slice(0, 500) || "The call failed" },
+    failure: {
+      cause: "unknown",
+      message: detail.slice(0, 500) || "The call failed",
+    },
   };
 }
 
@@ -154,6 +161,8 @@ export interface CallServiceDeps {
   providers: ProviderRegistry;
   providerConfig: ProviderConfigService;
   tts: TtsSynthesizer;
+  /** Longest a call waits for its speech before it is dialed; 15 seconds by default. */
+  prepareBeforeDialMs?: number;
   /** Speech to text for providers that record the caller's answer themselves. */
   stt: SpeechTranscriber;
   directAcknowledge: () => DirectAcknowledgeService | undefined;
@@ -385,7 +394,7 @@ export function createCallService(deps: CallServiceDeps) {
   }): Promise<void> {
     const [{ detail, willRetry } = { detail: undefined, willRetry: false }] =
       settled.finished;
-    if (detail !== undefined) {
+    if (detail !== undefined && !settled.finished[0]?.notNeeded) {
       logger.warn(
         `[voice] Call ${call.callId} did not reach anybody: ${detail}.${willRetry ? " Calling again." : ""}`,
       );
@@ -406,7 +415,10 @@ export function createCallService(deps: CallServiceDeps) {
         exceptCallId: settled.next?.callId,
       });
       if (next) {
-        await deps.enqueue({ callId: next, jobId: `${next}~after-${call.callId}` });
+        await deps.enqueue({
+          callId: next,
+          jobId: `${next}~after-${call.callId}`,
+        });
       }
     } catch (error) {
       logger.warn(
@@ -481,6 +493,45 @@ export function createCallService(deps: CallServiceDeps) {
       for (const finished of settled?.finished ?? [])
         await deps.onFinished({ ...finished, tx });
     });
+
+  /**
+   * Give up a claimed call that is not wanted anymore, before anything rings.
+   * The alerts it covered that are still open get a call of their own.
+   */
+  async function dropClaimed({ call }: { call: CallRecordRow }): Promise<void> {
+    const settled = await db.transaction(async (tx) => {
+      const result = await skipCall({
+        tx,
+        call,
+        now: new Date(),
+        from: "placing",
+      });
+      for (const finished of result?.finished ?? [])
+        await deps.onFinished({ ...finished, tx });
+      return result;
+    });
+    if (settled) await afterCall({ call, settled });
+  }
+
+  /**
+   * The provider is used from here on: until then a claimed call only prepares
+   * its speech, and does not stand in the way of the provider check.
+   */
+  async function markDialing({ callId }: { callId: string }): Promise<void> {
+    const entry: CallTimelineEntry = {
+      status: "placing",
+      at: new Date().toISOString(),
+    };
+    await db
+      .update(callRecords)
+      .set({
+        timeline: sql`${callRecords.timeline} || ${JSON.stringify([entry])}::jsonb`,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(eq(callRecords.callId, callId), eq(callRecords.status, "placing")),
+      );
+  }
 
   /** End a call the platform itself gave up on. */
   const fail = ({ callId, detail }: { callId: string; detail: string }) =>
@@ -587,8 +638,18 @@ export function createCallService(deps: CallServiceDeps) {
         .where(
           and(
             eq(callRecords.providerId, providerId),
-            inArray(callRecords.status, ["placing", "ringing", "answered"]),
-            gt(callRecords.updatedAt, new Date(now.getTime() - LIVE_CALL_SILENCE_MS)),
+            or(
+              inArray(callRecords.status, ["ringing", "answered"]),
+              // Dialed, and nothing heard yet.
+              and(
+                eq(callRecords.status, "placing"),
+                sql`${callRecords.timeline} @> '[{"status":"placing"}]'::jsonb`,
+              ),
+            ),
+            gt(
+              callRecords.updatedAt,
+              new Date(now.getTime() - LIVE_CALL_SILENCE_MS),
+            ),
           ),
         )
         .limit(1);
@@ -722,7 +783,8 @@ export function createCallService(deps: CallServiceDeps) {
           await storeComposed({ callId, composed: texts });
           return texts;
         });
-        // Where Checkstack speaks, the assistant writes while the phone rings.
+        // Where Checkstack speaks, the voice prepares what is already known
+        // while the assistant still writes.
         const rewrites = platformSpeech
           ? composeRewrites({ flow: claimed.compiledFlow, composed: written })
           : undefined;
@@ -730,6 +792,35 @@ export function createCallService(deps: CallServiceDeps) {
           flow: claimed.compiledFlow,
           composed: rewrites ? {} : await written,
         });
+        const speech = platformSpeech
+          ? createCallSpeech({
+              tts: deps.tts,
+              flow,
+              nodes: deps.flowNodes,
+              locale: claimed.locale,
+              signal: over.signal,
+              rewrites,
+              log: (message) => logger.debug(`[voice] ${message}`),
+            })
+          : undefined;
+        // Dial once the speech is there, so the person who answers hears it at once.
+        if (speech) {
+          // The assistant has its own time budget; the voice's limit starts after it.
+          await written.catch(() => {});
+          if (!(await speech.prepared({ maxMs: deps.prepareBeforeDialMs })))
+            logger.warn(
+              `[voice] The speech of call ${callId} is not ready yet; calling anyway.`,
+            );
+          // Settled while its speech was prepared (taken over, given up): do not ring.
+          const current = await getRecord({ callId });
+          if (!current || isTerminalStatus({ status: current.status })) return;
+        }
+        // Somebody may have taken care of the alert while the call was prepared.
+        if (!(await isStillNeeded({ call: claimed }))) {
+          await dropClaimed({ call: claimed });
+          return;
+        }
+        await markDialing({ callId });
         placing = true;
         await provider.placeCall({
           config,
@@ -741,18 +832,7 @@ export function createCallService(deps: CallServiceDeps) {
             variables: claimed.variables,
           },
           onEvent: (event) => handleEvent({ event, fromProvider: true }),
-          // Where Checkstack speaks, the opening is produced while it rings.
-          tts: platformSpeech
-            ? createCallSpeech({
-                tts: deps.tts,
-                flow,
-                nodes: deps.flowNodes,
-                locale: claimed.locale,
-                signal: over.signal,
-                rewrites,
-                log: (message) => logger.debug(`[voice] ${message}`),
-              })
-            : deps.tts,
+          tts: speech ?? deps.tts,
           stt: deps.stt,
           assistant: createCallResponder({
             engine: deps.conversationEngine,

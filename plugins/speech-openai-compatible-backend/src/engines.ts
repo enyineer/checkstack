@@ -45,6 +45,10 @@ export function createRemoteTtsEngine({
     libraryEntryId: entryId,
     precedence: REMOTE_PRECEDENCE,
     checkAvailable: () => availability({ connection }),
+    async soundVersion() {
+      const config = await connection();
+      return JSON.stringify([config?.baseUrl, config?.model, config?.voice]);
+    },
     async synthesize({ text, voice }) {
       const config = await connection();
       if (!config) throw new Error(NOT_CONFIGURED);

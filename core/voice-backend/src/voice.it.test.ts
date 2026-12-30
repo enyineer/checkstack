@@ -59,6 +59,10 @@ import { testPluginMetadata, Versioned } from "@checkstack/common";
 import {
   voiceHooks,
   voiceProviderExtensionPoint,
+  wholeSynthesizer,
+  type PlaceCallArgs,
+  type TtsSynthesizer,
+  type VoiceProvider,
 } from "@checkstack/voice-backend-api";
 import { z } from "zod";
 import {
@@ -84,6 +88,8 @@ import {
   type FlowGraph,
 } from "@checkstack/voice-common";
 import voiceBackend from "./index";
+import { createCallService } from "./call-service";
+import { createMockLogger } from "@checkstack/test-utils-backend";
 import type { createVoiceRouter } from "./router";
 import { FlowService } from "./flow-service";
 import { createBuiltInFlowNodeTypeRegistry } from "./flow-nodes";
@@ -819,6 +825,221 @@ describe.skipIf(!isIntegrationEnabled())(
           "completed",
         ]);
         expect(rows[0]?.timeline).toContain("already took care");
+      });
+    });
+
+    describe("the speech is prepared before the number is dialed", () => {
+      const nodes = createBuiltInFlowNodeTypeRegistry();
+      const graph: FlowGraph = {
+        entryNodeId: "a",
+        edges: [{ from: { nodeId: "a", port: "next" }, to: "b" }],
+        nodes: [
+          {
+            id: "a",
+            type: "voice.say",
+            source: "assistant",
+            text: {},
+            instruction: { en: "Sum it up" },
+            fallback: { en: "An alert." },
+          },
+          {
+            id: "b",
+            type: "voice.say",
+            source: "fixed",
+            text: { en: "Goodbye." },
+          },
+        ],
+      };
+      const order: string[] = [];
+      const firstSentenceMs: number[] = [];
+
+      function harness({
+        synthesize,
+        maxMs,
+        whilePreparing,
+      }: {
+        synthesize: TtsSynthesizer["synthesize"];
+        maxMs?: number;
+        whilePreparing?: (callId: string) => Promise<void>;
+      }) {
+        order.length = 0;
+        firstSentenceMs.length = 0;
+        const callId = crypto.randomUUID();
+        const provider: VoiceProvider = {
+          id: "test-plugin.speaking",
+          label: "Speaking",
+          capabilities: { usesPlatformSpeech: true },
+          config: new Versioned({ version: 1, schema: z.object({}) }),
+          placeCall: async ({ tts, request, onEvent }: PlaceCallArgs) => {
+            order.push("dial");
+            expect(await service.hasLiveCall(live())).toBe(true);
+            const started = performance.now();
+            // A provider asks for the flow's own words, here the fallback.
+            const entry = request.flow.nodes[0]!;
+            for await (const _piece of tts.synthesizeStream({
+              text: String(entry.text),
+              locale: request.locale,
+            })) {
+              firstSentenceMs.push(performance.now() - started);
+              break;
+            }
+            const event = { callId, at: new Date().toISOString() };
+            await onEvent({ ...event, type: "answered" });
+            await onEvent({ ...event, type: "completed" });
+          },
+          testConnection: async () => ({
+            ok: true,
+            checked: "reach",
+            message: "ok",
+          }),
+        };
+        const live = () => ({ providerId: provider.id, now: new Date() });
+        const service = createCallService({
+          db: testDb.db,
+          logger: createMockLogger(),
+          flows,
+          flowNodes: nodes,
+          providers: {
+            register: () => {},
+            get: () => provider,
+            list: () => [provider],
+          },
+          providerConfig: {
+            resolve: async () => ({}),
+            getActiveId: async () => provider.id,
+          } as never,
+          tts: wholeSynthesizer({
+            synthesize: async (args) => {
+              await whilePreparing?.(callId);
+              const result = await synthesize(args);
+              order.push(`spoken: ${args.text}`);
+              return result;
+            },
+          }),
+          prepareBeforeDialMs: maxMs,
+          stt: {} as never,
+          directAcknowledge: () =>
+            ({
+              isStillNeeded: async ({ actionId }: { actionId: string }) =>
+                !handled.has(actionId),
+            }) as never,
+          monitor: { observe: async () => {} },
+          conversationEngine: () =>
+            ({
+              isAvailable: async () => true,
+              compose: async () => {
+                await Bun.sleep(60);
+                order.push("written");
+                return { text: "A written summary." };
+              },
+            }) as never,
+          assistantConnectionId: async () => "connection",
+          enqueue: async () => {},
+          onFinished: async () => {},
+        });
+        return {
+          service,
+          async run() {
+            await service.requestCall({
+              callId,
+              userId: "alice",
+              to: "+4915123456789",
+              graph,
+              variables: {},
+              ackActionId: "handle-prep",
+              strategyQualifiedId: "voice.voice",
+            });
+            await service.runCall({ callId });
+          },
+          live,
+          record: async () => (await service.getRecord({ callId }))!,
+        };
+      }
+
+      const audio = () => ({
+        audio: new Uint8Array(160),
+        format: "pcm_s16le_8k" as const,
+        durationMs: 10,
+      });
+      const slow = async () => {
+        await Bun.sleep(40);
+        return audio();
+      };
+
+      it("dials after the assistant wrote and the voice spoke, with the first sentence ready", async () => {
+        const call = harness({ synthesize: slow });
+        await call.run();
+        const dialed = order.indexOf("dial");
+        for (const step of [
+          "written",
+          "spoken: A written summary.",
+          "spoken: Goodbye.",
+        ]) {
+          expect(order.indexOf(step)).toBeGreaterThanOrEqual(0);
+          expect(order.indexOf(step)).toBeLessThan(dialed);
+        }
+        expect(firstSentenceMs[0]).toBeLessThan(30);
+      });
+
+      it("dials after the limit when the voice hangs", async () => {
+        const hung = Promise.withResolvers<void>();
+        const call = harness({
+          maxMs: 200,
+          synthesize: async ({ text }) => {
+            if (text === "Goodbye.") await hung.promise;
+            return audio();
+          },
+        });
+        const started = performance.now();
+        try {
+          await call.run();
+        } finally {
+          hung.resolve();
+        }
+        expect(order).toContain("dial");
+        expect(order).not.toContain("spoken: Goodbye.");
+        expect(performance.now() - started).toBeLessThan(2000);
+      });
+
+      it("does not count as a live call while it prepares", async () => {
+        const seen: boolean[] = [];
+        const call: ReturnType<typeof harness> = harness({
+          synthesize: slow,
+          whilePreparing: async () => {
+            seen.push(await call.service.hasLiveCall(call.live()));
+          },
+        });
+        await call.run();
+        expect(seen.length).toBeGreaterThan(0);
+        expect(seen).not.toContain(true);
+      });
+
+      it("does not dial for an alert somebody took care of meanwhile, and says so", async () => {
+        const call = harness({
+          synthesize: slow,
+          whilePreparing: async () => void handled.add("handle-prep"),
+        });
+        await call.run();
+        expect(order).not.toContain("dial");
+        const record = await call.record();
+        expect(record.status).toBe("completed");
+        expect(record.timeline.at(-1)?.detail).toBe(
+          "Not called: somebody already took care of this alert",
+        );
+      });
+
+      it("does not dial a call that was ended while it prepared", async () => {
+        const call = harness({
+          synthesize: slow,
+          whilePreparing: async (callId) => {
+            await testDb.pool.query(
+              "UPDATE call_records SET status = 'completed' WHERE call_id = $1",
+              [callId],
+            );
+          },
+        });
+        await call.run();
+        expect(order).not.toContain("dial");
       });
     });
 

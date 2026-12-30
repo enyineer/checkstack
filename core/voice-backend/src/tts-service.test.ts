@@ -371,6 +371,26 @@ describe("tts service: chunked model engines", () => {
     expect(e.requested.length).toBe(first + 1);
   });
 
+  it("speaks stored clips again only while the engine still sounds the same", async () => {
+    const e = chunkedEngine();
+    let model = "a";
+    e.soundVersion = async () => model;
+    const { clips } = memoryClips();
+    const speak = () =>
+      createTtsService({
+        engines: () => [e],
+        cache: memoryCache(),
+        clips,
+      }).synthesize({ text: "Press 1 to acknowledge.", locale: "en" });
+    await speak();
+    const first = e.requested.length;
+    await speak();
+    expect(e.requested.length).toBe(first);
+    model = "b";
+    await speak();
+    expect(e.requested.length).toBe(first * 2);
+  });
+
   it("two calls speaking the same prompt at once synthesize it once on a pod", async () => {
     const e = chunkedEngine({ delayMs: 20 });
     const tts = createTtsService({
@@ -677,7 +697,10 @@ describe("tts service: a failing engine", () => {
 
   it("does not ask a fallback engine for a voice it does not have", async () => {
     const remote = down("remote", 10);
-    const local = engine({ id: "local", voices: [{ id: "kal", label: "Kal" }] });
+    const local = engine({
+      id: "local",
+      voices: [{ id: "kal", label: "Kal" }],
+    });
     const tts = createTtsService({
       engines: () => [remote, local],
       cache: memoryCache(),
@@ -691,9 +714,9 @@ describe("tts service: a failing engine", () => {
       engines: () => [down("remote", 10), down("local", 0)],
       cache: memoryCache(),
     });
-    await expect(tts.synthesize({ text: "page", locale: "en" })).rejects.toThrow(
-      "remote is unreachable",
-    );
+    await expect(
+      tts.synthesize({ text: "page", locale: "en" }),
+    ).rejects.toThrow("remote is unreachable");
   });
 });
 

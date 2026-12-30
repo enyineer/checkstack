@@ -60,6 +60,11 @@ type CallConversationRespondArgs = CallConversationContext & { transcript: strin
 interface CallResponder { respond(args: { stepId: string; transcript: string; }): Promise<SpeechReply | undefined>; }
 ```
 
+### CallSpeech
+```ts
+interface CallSpeech extends TtsSynthesizer { prepared(args?: { maxMs?: number; }): Promise<boolean>; }
+```
+
 ### DEFAULT_AUDIO_FORMAT
 ```ts
 const DEFAULT_AUDIO_FORMAT: AudioFormat
@@ -362,7 +367,7 @@ interface TranscriptSegment { text: string; startMs?: number; endMs?: number; co
 
 ### TtsEngine
 ```ts
-interface TtsEngine { id: string; label: Text; description?: Text; libraryEntryId?: string; precedence?: number; chunked?: boolean; locales?: readonly string[]; voices?: readonly TtsVoice[]; outputFormats?: readonly AudioFormat[]; pronunciations?: readonly PronunciationOverride[]; checkAvailable(): Promise<EngineAvailability>; synthesize(args: SynthesizeArgs): Promise<TtsResult>; }
+interface TtsEngine { id: string; label: Text; description?: Text; soundVersion?(): Promise<string>; libraryEntryId?: string; precedence?: number; chunked?: boolean; locales?: readonly string[]; voices?: readonly TtsVoice[]; outputFormats?: readonly AudioFormat[]; pronunciations?: readonly PronunciationOverride[]; checkAvailable(): Promise<EngineAvailability>; synthesize(args: SynthesizeArgs): Promise<TtsResult>; }
 ```
 
 ### TtsEngineExtensionPoint
@@ -432,7 +437,7 @@ function compileCallFlow({ flow, locale, variables, nodes, onInvalid, }: { flow:
 
 ### createCallSpeech
 ```ts
-function createCallSpeech({ tts, flow, nodes, locale, signal, graceMs, queue, rewrites, log, }: { tts: TtsSynthesizer; flow: CompiledCallFlow; nodes: FlowNodeRegistry; locale: string; signal?: AbortSignal; graceMs?: number; queue?: PreparationQueue; rewrites?: ReadonlyMap<string, Promise<string>>; log?: (message: string) => void; }): TtsSynthesizer
+function createCallSpeech({ tts, flow, nodes, locale, signal, graceMs, queue, rewrites, log, }: { tts: TtsSynthesizer; flow: CompiledCallFlow; nodes: FlowNodeRegistry; locale: string; signal?: AbortSignal; graceMs?: number; queue?: PreparationQueue; rewrites?: ReadonlyMap<string, Promise<string>>; log?: (message: string) => void; }): CallSpeech
 ```
 
 ### createPreparationQueue
