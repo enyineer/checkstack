@@ -17,6 +17,7 @@
 import {
   ANSWER_NOT_RECORDED_TEXT,
   interpretCall,
+  recognitionHints,
   understandSpeech,
   type CallResponder,
   type FlowNodeRegistry,
@@ -27,8 +28,10 @@ import {
 import {
   initialInterpreterState,
   isCompiledListenNode,
+  THINKING_DELAY_MS,
   type CallCommand,
   type CompiledCallFlow,
+  type CompiledListenNode,
   type InterpreterEvent,
   type InterpreterState,
   type SpeechReply,
@@ -39,6 +42,8 @@ import type {
   GatherResult,
   ListenArgs,
   ListenResult,
+  ThinkArgs,
+  Thinking,
 } from "./outbound-call";
 import type { PlaybackResult } from "./rtp/session";
 
@@ -49,6 +54,7 @@ export interface FlowCall {
   pause(args: { ms: number }): Promise<void>;
   gather(args: GatherArgs): Promise<GatherResult>;
   listen(args: ListenArgs): Promise<ListenResult>;
+  think(args: ThinkArgs): Thinking;
   hangup(): Promise<void>;
 }
 
@@ -86,7 +92,12 @@ export interface RunFlowArgs {
     text: string;
     confidence: number;
     reply?: SpeechReply;
+    timing?: { recognitionMs?: number; answerMs?: number };
   }) => Promise<void | boolean>;
+  /** 8 kHz PCM heard while a spoken answer is worked out; absent: silence. */
+  thinkingSound?: Uint8Array;
+  /** The call's template variables: their names are recognition hints. */
+  variables?: Record<string, string>;
   /**
    * Speech services of the platform. Without them (or while speech recognition
    * is not ready) a `listen` step is answered by key press, exactly like a
@@ -97,6 +108,45 @@ export interface RunFlowArgs {
   /** Silence before the first prompt so a fresh pick-up does not clip it. */
   answerPauseMs?: number;
   log?: (message: string) => void;
+}
+
+/** However quickly the answer ended, no sound for a reply that is ready at once. */
+export const THINKING_GRACE_MS = 200;
+
+/** The wait for what the call says to a spoken answer, until its first words. */
+interface Turn {
+  thinking?: { handle: Thinking; stepId: string };
+  /** A key pressed while the reply was produced, for the step it was pressed in. */
+  key?: { stepId: string; digits: string };
+}
+
+/**
+ * Keep the thinking sound until the first words are there, then fade it out.
+ * Returns the speech unchanged otherwise.
+ */
+async function whenReady({
+  turn,
+  speech,
+}: {
+  turn: Turn;
+  speech: Speech | undefined;
+}): Promise<{ speech: Speech | undefined; pressed?: string }> {
+  const waiting = turn.thinking;
+  if (!waiting) return { speech };
+  const pieces = speech?.[Symbol.asyncIterator]();
+  const first = await pieces?.next();
+  turn.thinking = undefined;
+  await waiting.handle.stop();
+  async function* all(): Speech {
+    if (!pieces || !first || first.done) return;
+    yield first.value;
+    for (let next = await pieces.next(); !next.done; next = await pieces.next())
+      yield next.value;
+  }
+  return {
+    speech: speech === undefined ? undefined : all(),
+    pressed: waiting.handle.pressed,
+  };
 }
 
 /** Long enough for the audio path to open after pickup, short enough not to be heard. */
@@ -117,6 +167,8 @@ export async function runFlow({
   onInput,
   onSpeech,
   speech,
+  thinkingSound,
+  variables,
   signal,
   answerPauseMs = ANSWER_PAUSE_MS,
   log,
@@ -127,6 +179,12 @@ export async function runFlow({
   let state = initialInterpreterState();
   let event: InterpreterEvent | undefined = { type: "start" };
   if (answerPauseMs > 0) await call.pause({ ms: answerPauseMs });
+  const turn: Turn = {};
+  const quiet = async () => {
+    const waiting = turn.thinking;
+    turn.thinking = undefined;
+    await waiting?.handle.stop();
+  };
 
   while (event !== undefined) {
     if (signal?.aborted) return { state, stoppedBy: "aborted" };
@@ -151,10 +209,16 @@ export async function runFlow({
           onInput,
           onSpeech,
           speech,
+          thinkingSound,
+          variables,
+          history: state.history ?? [],
+          turn,
+          commands: result.commands,
           log,
         });
       } catch (error) {
         if (!(error instanceof AnswerNotStored)) throw error;
+        await quiet();
         // Confirming it would tell the callee the alert is taken care of.
         await sayAll({
           call,
@@ -165,7 +229,10 @@ export async function runFlow({
       if (next !== undefined) event = next;
       if (call.hasEnded && event === undefined) break;
     }
-    if (state.status === "done") break;
+    if (state.status === "done") {
+      await quiet();
+      break;
+    }
     if (event === undefined && !call.hasEnded) break; // nothing to wait on: finished
   }
   return {
@@ -215,8 +282,19 @@ async function perform({
   onInput,
   onSpeech,
   speech,
+  thinkingSound,
+  variables,
+  history,
+  turn,
+  commands,
   log,
 }: {
+  thinkingSound: RunFlowArgs["thinkingSound"];
+  variables: RunFlowArgs["variables"];
+  history: NonNullable<InterpreterState["history"]>;
+  turn: Turn;
+  /** All commands of this turn (to see whether the same step asks again). */
+  commands: readonly CallCommand[];
   command: CallCommand;
   call: FlowCall;
   flow: CompiledCallFlow;
@@ -227,13 +305,40 @@ async function perform({
   speech: RunFlowArgs["speech"];
   log?: (message: string) => void;
 }): Promise<InterpreterEvent | undefined> {
+  // A key pressed while the reply was produced answers the question at once.
+  if (
+    (command.type === "gather" || command.type === "listen") &&
+    turn.key?.stepId === command.stepId
+  ) {
+    const { digits, stepId } = turn.key;
+    turn.key = undefined;
+    const stored = await onInput({ stepId, digits });
+    if (stored === false) throw new AnswerNotStored();
+    return { type: "digits", stepId, digits };
+  }
   switch (command.type) {
     case "say": {
+      if (turn.key) return undefined;
+      const stepId = turn.thinking?.stepId;
       // Piece by piece: the first words play while the rest is still being synthesized.
-      await sayAll({ call, speech: speak({ text: command.text }) });
+      const next = await whenReady({
+        turn,
+        speech: speak({ text: command.text }),
+      });
+      const asksAgain = commands.some(
+        (candidate) =>
+          (candidate.type === "gather" || candidate.type === "listen") &&
+          candidate.stepId === stepId,
+      );
+      if (next.pressed !== undefined && stepId !== undefined && asksAgain) {
+        turn.key = { stepId, digits: next.pressed };
+        return undefined;
+      }
+      await sayAll({ call, speech: next.speech });
       return undefined;
     }
     case "pause": {
+      await whenReady({ turn, speech: undefined });
       await call.pause({ ms: command.seconds * 1000 });
       return undefined;
     }
@@ -252,16 +357,20 @@ async function perform({
           onInput,
           onSpeech,
           speech,
+          thinkingSound,
+          variables,
+          history,
+          turn,
         });
       }
       // No speech recognition: the step is answered by key press (its keys still apply).
       log?.(
         `listen step ${command.stepId}: speech recognition is not ready, collecting a key press instead`,
       );
-      return collectKey({ command, call, speak, onInput });
+      return collectKey({ command, call, speak, onInput, turn });
     }
     case "gather": {
-      return collectKey({ command, call, speak, onInput });
+      return collectKey({ command, call, speak, onInput, turn });
     }
     case "hangup":
     case "outcome": {
@@ -276,13 +385,18 @@ async function collectKey({
   call,
   speak,
   onInput,
+  turn,
 }: {
   command: Extract<CallCommand, { type: "gather" | "listen" }>;
   call: FlowCall;
   speak: (args: { text: string }) => Speech | undefined;
   onInput: RunFlowArgs["onInput"];
+  turn: Turn;
 }): Promise<InterpreterEvent | undefined> {
-  const promptPcm = speak({ text: command.prompt });
+  const { speech: promptPcm } = await whenReady({
+    turn,
+    speech: speak({ text: command.prompt }),
+  });
   const gathered = await call.gather({
     promptPcm,
     timeoutMs: command.timeoutSeconds * 1000,
@@ -316,7 +430,15 @@ async function listenForSpeech({
   onInput,
   onSpeech,
   speech,
+  thinkingSound,
+  variables,
+  history,
+  turn,
 }: {
+  thinkingSound: RunFlowArgs["thinkingSound"];
+  variables: RunFlowArgs["variables"];
+  history: NonNullable<InterpreterState["history"]>;
+  turn: Turn;
   command: Extract<CallCommand, { type: "listen" }>;
   call: FlowCall;
   flow: CompiledCallFlow;
@@ -326,7 +448,10 @@ async function listenForSpeech({
   onSpeech: NonNullable<RunFlowArgs["onSpeech"]>;
   speech: NonNullable<RunFlowArgs["speech"]>;
 }): Promise<InterpreterEvent | undefined> {
-  const promptPcm = speak({ text: command.prompt });
+  const { speech: promptPcm } = await whenReady({
+    turn,
+    speech: speak({ text: command.prompt }),
+  });
   const heard = await call.listen({
     promptPcm,
     timeoutMs: command.timeoutSeconds * 1000,
@@ -354,27 +479,50 @@ async function listenForSpeech({
       );
       if (!isCompiledListenNode(step))
         return { type: "timeout", stepId: command.stepId };
-      const hints = step.speech.flatMap((intent) => intent.phrases);
-      const transcript = await speech.stt.transcribe({
-        audio: heard.pcm,
-        format: "pcm_s16le_8k",
-        locale,
-        hints,
-        timeoutMs: step.transcribeSeconds * 1000,
+      const handle = call.think({
+        sound: thinkingSound,
+        delayMs: Math.max(
+          THINKING_GRACE_MS,
+          THINKING_DELAY_MS - heard.quietMs,
+        ),
       });
-      const text = transcript?.text ?? "";
-      const confidence = transcript?.confidence ?? 0;
-      const reply = await understandSpeech({
+      turn.thinking = { handle, stepId: command.stepId };
+      const work = understandAnswer({
         step,
-        text,
-        confidence,
-        responder: speech.assistant,
+        audio: heard.pcm,
+        locale,
+        hints: recognitionHints({
+          phrases: step.speech.flatMap((intent) => intent.phrases),
+          variables,
+          spoken: history.map((entry) => entry.text),
+        }),
+        speech,
       });
+      const first = await Promise.race([work, handle.interrupted]);
+      if ("reason" in first) {
+        // A key wins over the answer still being worked out.
+        work.catch(() => {});
+        turn.thinking = undefined;
+        await handle.stop();
+        if (first.reason === "hangup") return { type: "hangup" };
+        const stored = await onInput({
+          stepId: command.stepId,
+          digits: first.digits,
+        });
+        if (stored === false) throw new AnswerNotStored();
+        return {
+          type: "digits",
+          stepId: command.stepId,
+          digits: first.digits,
+        };
+      }
+      const { text, confidence, reply, timing } = first;
       const stored = await onSpeech({
         stepId: command.stepId,
         text,
         confidence,
         ...(reply === undefined ? {} : { reply }),
+        timing,
       });
       if (stored === false) throw new AnswerNotStored();
       return {
@@ -386,4 +534,48 @@ async function listenForSpeech({
       };
     }
   }
+}
+
+/** Transcribe one spoken answer and let the assistant decide, timing both. */
+async function understandAnswer({
+  step,
+  audio,
+  locale,
+  hints,
+  speech,
+}: {
+  step: CompiledListenNode;
+  audio: Uint8Array;
+  locale: string;
+  hints: string[];
+  speech: NonNullable<RunFlowArgs["speech"]>;
+}) {
+  const started = performance.now();
+  const transcript = await speech.stt.transcribe({
+    audio,
+    format: "pcm_s16le_8k",
+    locale,
+    hints,
+    timeoutMs: step.transcribeSeconds * 1000,
+  });
+  const transcribed = performance.now();
+  const text = transcript?.text ?? "";
+  const confidence = transcript?.confidence ?? 0;
+  const reply = await understandSpeech({
+    step,
+    text,
+    confidence,
+    responder: speech.assistant,
+  });
+  return {
+    text,
+    confidence,
+    reply,
+    timing: {
+      recognitionMs: Math.round(transcribed - started),
+      ...(reply === undefined
+        ? {}
+        : { answerMs: Math.round(performance.now() - transcribed) }),
+    },
+  };
 }

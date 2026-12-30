@@ -1,0 +1,1 @@
+ALTER TABLE "twilio_calls" ADD COLUMN "pending" jsonb;

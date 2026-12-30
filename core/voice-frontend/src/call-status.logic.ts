@@ -52,6 +52,9 @@ export function callTimelineText({
     case "speech": {
       return detail ? `Heard ${detail.replace(/^heard /, "")}` : "Heard something";
     }
+    case "assistant": {
+      return detail ? `Assistant ${detail}` : "Assistant";
+    }
     case "acknowledgement": {
       return `Acknowledgement: ${(detail ?? "").replace(/^[a-z-]+: /, "")}`;
     }

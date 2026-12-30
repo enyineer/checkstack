@@ -10,6 +10,7 @@ import type {
 import type { PronunciationOverride } from "./pronunciation";
 import type {
   CallEvent,
+  CallHistoryEntry,
   CallFailure,
   CallStatus,
   PhoneCheckStage,
@@ -38,6 +39,7 @@ export {
   type ParsedNodeConfig,
 } from "./flow-config";
 export { interpretCall } from "./flow-interpreter";
+export { MAX_HISTORY_CALLER_CHARS } from "./call-history";
 export {
   createCallSpeech,
   createPreparationQueue,
@@ -73,6 +75,7 @@ export {
 export {
   noCallResponder,
   noSpeechTranscriber,
+  recognitionHints,
   understandSpeech,
   type ListenStepView,
 } from "./speech";
@@ -324,6 +327,13 @@ export interface PlaceCallArgs<TConfig = unknown> {
   /** Decide what a transcript means in an assistant-mode `listen` step. */
   assistant: CallResponder;
   /**
+   * The sound to loop while a spoken answer is transcribed, thought about and
+   * its first speech is produced; absent when it is switched off. A provider
+   * that plays audio itself starts it `THINKING_DELAY_MS` after the caller
+   * stopped talking and fades it out when the speech starts.
+   */
+  thinkingSound?: TtsResult;
+  /**
    * The installed flow node types. A provider that runs the flow in-process
    * hands it to `interpretCall`; the interpreter knows no node kind itself.
    */
@@ -492,6 +502,11 @@ export type CallConversationComposeArgs = CallConversationContext & {
 
 export type CallConversationRespondArgs = CallConversationContext & {
   transcript: string;
+  /**
+   * What was said so far on THIS call, oldest first, read from the call record
+   * and bounded. Untrusted: it holds speech to text and generated text.
+   */
+  history: readonly CallHistoryEntry[];
   /** The ids of the intents the node offers ("acknowledge", "decline", or an author's own); the platform discards anything else. */
   allowedActions: readonly string[];
   /** The question the caller was asked, for context. */
@@ -576,8 +591,10 @@ export interface SpeechTranscriber {
 export interface CallResponder {
   /**
    * The assistant's decision for `transcript` in listen step `stepId`, or
-   * undefined (no assistant, not an assistant step, too slow, or an answer the
-   * step does not allow). The result is always safe to put in a `speech` event.
+   * undefined when no assistant takes part (none chosen, or not an assistant
+   * step). An assistant that was asked and has nothing (too slow, unreachable,
+   * an answer the step does not allow) is `unanswered`, so the call says so.
+   * The result is always safe to put in a `speech` event.
    */
   respond(args: {
     stepId: string;

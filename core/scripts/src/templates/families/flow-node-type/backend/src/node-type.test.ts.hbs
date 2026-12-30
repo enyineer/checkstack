@@ -13,7 +13,13 @@ const ctx = {
 
 const runContext = {
   composed: undefined,
-  messages: { invalidKey: "That key is not valid.", notUnderstood: "Sorry?" },
+  messages: {
+    invalidKey: "That key is not valid.",
+    notUnderstood: "Sorry?",
+    cannotAnswer: "Sorry, I can't answer that.",
+    followUp: "Anything else?",
+    followUpWithKeys: "Anything else? You can still use the keys.",
+  },
 };
 
 /** The node as the interpreter receives it: the envelope plus the compiled fields. */

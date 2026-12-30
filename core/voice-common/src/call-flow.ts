@@ -213,6 +213,18 @@ export const CompiledCallFlowSchema = z.object({
   messages: z.object({
     invalidKey: z.string().max(MAX_TEXT_LENGTH),
     notUnderstood: z.string().max(MAX_TEXT_LENGTH),
+    /** The assistant was asked and has nothing to say. */
+    cannotAnswer: z
+      .string()
+      .max(MAX_TEXT_LENGTH)
+      .default("Sorry, I can't answer that."),
+    /** Asked instead of the whole prompt again, after a spoken question. */
+    followUp: z.string().max(MAX_TEXT_LENGTH).default("Anything else?"),
+    /** The same for a step that also offers keys. */
+    followUpWithKeys: z
+      .string()
+      .max(MAX_TEXT_LENGTH)
+      .default("Anything else? You can still use the keys."),
   }),
   entryNodeId: NodeIdSchema,
   /** The nodes of the flow, and one the platform may put in front (other waiting alerts). */

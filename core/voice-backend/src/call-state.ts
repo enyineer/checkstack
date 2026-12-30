@@ -1,8 +1,11 @@
 import {
   interpretCall,
+  MAX_HISTORY_CALLER_CHARS,
   type FlowNodeRegistry,
 } from "@checkstack/voice-backend-api";
 import {
+  DEFAULT_ASSISTANT_BUDGET_SECONDS,
+  isCompiledListenNode,
   type CallEvent,
   type CallOutcome,
   type CallStatus,
@@ -10,6 +13,7 @@ import {
   type InterpreterEvent,
   type InterpreterState,
 } from "@checkstack/voice-common";
+import { countLabel } from "@checkstack/common";
 import type { CallTimelineEntry } from "./schema";
 
 /** The slice of a stored call the reducer reads and rewrites. */
@@ -59,9 +63,60 @@ function appendTimeline({
 }
 
 /** What an event says in words: a failure's message, else its note. */
-export function eventDetail({ event }: { event: CallEvent }): string | undefined {
+export function eventDetail({
+  event,
+}: {
+  event: CallEvent;
+}): string | undefined {
   if (event.type === "failed") return event.failure.message;
   return "detail" in event ? event.detail : undefined;
+}
+
+const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+
+type SpeechCallEvent = Extract<CallEvent, { type: "speech" }>;
+
+function heardDetail({ event }: { event: SpeechCallEvent }): string {
+  const heard = `heard "${event.text.slice(0, MAX_HISTORY_CALLER_CHARS)}"`;
+  const took = event.timing?.recognitionMs;
+  return took === undefined
+    ? heard
+    : `${heard} (speech recognition took ${seconds(took)})`;
+}
+
+/** What the assistant did with an answer, in words for the call's timeline. */
+function assistantDetail({
+  event,
+  flow,
+}: {
+  event: SpeechCallEvent;
+  flow: CompiledCallFlow;
+}): string {
+  const { reply, timing, stepId } = event;
+  if (!reply) return "";
+  const after =
+    timing?.answerMs === undefined ? "" : ` after ${seconds(timing.answerMs)}`;
+  const step = flow.nodes.find((node) => node.id === stepId);
+  const listen = isCompiledListenNode(step) ? step : undefined;
+  switch (reply.kind) {
+    case "speak": {
+      return `answered${after}: "${reply.text}"`.slice(0, 500);
+    }
+    case "intent": {
+      const label = listen?.speech.find(
+        (intent) => intent.id === reply.intent,
+      )?.label;
+      return `chose "${label ?? "an answer the step does not offer"}"${after}`;
+    }
+    case "unanswered": {
+      const why = {
+        budget: `it took longer than the ${countLabel({ count: listen?.assistantSeconds ?? DEFAULT_ASSISTANT_BUDGET_SECONDS, singular: "second" })} it has`,
+        "nothing-usable": "it gave no answer the call can use",
+        connection: "the AI connection failed or is over its limit",
+      }[reply.reason];
+      return `no answer${after}: ${why}`;
+    }
+  }
 }
 
 /**
@@ -105,11 +160,19 @@ export function applyCallEvent({
       ...(event.type === "timeout"
         ? { detail: "no answer to the prompt" }
         : {}),
-      ...(event.type === "speech"
-        ? { detail: `heard "${event.text.slice(0, 120)}"` }
-        : {}),
+      ...(event.type === "speech" ? { detail: heardDetail({ event }) } : {}),
     },
   });
+  if (event.type === "speech" && event.reply) {
+    timeline = appendTimeline({
+      timeline,
+      entry: {
+        status: "assistant",
+        at: event.at,
+        detail: assistantDetail({ event, flow: call.compiledFlow }),
+      },
+    });
+  }
 
   const run = (interpreterEvent: InterpreterEvent) => {
     state = interpretCall({

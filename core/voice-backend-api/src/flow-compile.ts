@@ -12,13 +12,13 @@ import { parseNodeConfig } from "./flow-config";
 import type { FlowNodeCompileContext, FlowNodeRegistry } from "./flow-node";
 
 /** Texts the interpreter itself speaks, per locale. */
-const BUILT_IN_MESSAGES: Record<
-  string,
-  { invalidKey: string; notUnderstood: string }
-> = {
+const BUILT_IN_MESSAGES: Record<string, CompiledCallFlow["messages"]> = {
   en: {
     invalidKey: "Sorry, that key is not valid.",
     notUnderstood: "Sorry, I did not understand that.",
+    cannotAnswer: "Sorry, I can't answer that.",
+    followUp: "Anything else?",
+    followUpWithKeys: "Anything else? You can still use the keys.",
   },
 };
 

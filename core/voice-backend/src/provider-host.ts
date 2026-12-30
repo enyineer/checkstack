@@ -15,13 +15,16 @@ export function createProviderHost({
   calls,
   providerConfig,
   flowNodes,
+  thinkingSound,
 }: {
   calls: Pick<CallService, "getRecord" | "handleProviderEvent" | "respondToSpeech">;
   providerConfig: Pick<ProviderConfigService, "resolve">;
   flowNodes: FlowNodeRegistry;
+  thinkingSound: () => Promise<boolean>;
 }): VoiceProviderHost {
   return {
     flowNodes,
+    thinkingSound,
     async reportEvent({ providerId, event }) {
       const row = await calls.getRecord({ callId: event.callId });
       if (!row || row.providerId !== providerId) return;

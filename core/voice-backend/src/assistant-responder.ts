@@ -2,21 +2,45 @@ import type {
   CallConversationEngine,
   CallResponder,
 } from "@checkstack/voice-backend-api";
+import { extractErrorMessage } from "@checkstack/common";
 import {
   isCompiledListenNode,
   offeredIntents,
+  type CallHistoryEntry,
   type CompiledCallFlow,
   type SpeechReply,
+  type UnansweredReason,
 } from "@checkstack/voice-common";
-import { DEFAULT_ASSISTANT_BUDGET_SECONDS } from "@checkstack/voice-common";
 import { sanitizeComposedText } from "./compose";
 
-/** Time the assistant gets to decide about one answer when the step sets no budget (`assistantSeconds`). */
-export const RESPOND_BUDGET_MS = DEFAULT_ASSISTANT_BUDGET_SECONDS * 1000;
 /** A spoken answer is short: it is read over a phone line. */
 export const RESPOND_MAX_WORDS = 30;
 /** Longest transcript handed to the assistant (it is untrusted input). */
 export const MAX_TRANSCRIPT_CHARS = 500;
+/** Most text of the call so far handed to the assistant. */
+export const MAX_HISTORY_CHARS = 2500;
+
+/** The history within its size: the first entry (what the call is about) and the newest that fit. */
+export function boundedHistory({
+  history,
+}: {
+  history: readonly CallHistoryEntry[];
+}): CallHistoryEntry[] {
+  const [opening, ...rest] = history;
+  if (!opening) return [];
+  let room = MAX_HISTORY_CHARS - opening.text.length;
+  const newest: CallHistoryEntry[] = [];
+  for (const entry of rest.toReversed()) {
+    room -= entry.text.length;
+    if (room < 0) break;
+    newest.push(entry);
+  }
+  return [opening, ...newest.toReversed()];
+}
+
+function unanswered(reason: UnansweredReason): SpeechReply {
+  return { kind: "unanswered", reason };
+}
 
 /**
  * The platform side of `listen` nodes in assistant mode: hands a transcript to
@@ -26,8 +50,9 @@ export const MAX_TRANSCRIPT_CHARS = 500;
  *
  * - only an intent the node OFFERS is passed on (anything else is dropped);
  * - a spoken answer is sanitized to plain speech and cut to a word limit;
- * - it must answer within the node's budget (`assistantSeconds`), else the
- *   node simply asks again;
+ * - it must answer within the node's budget (`assistantSeconds`);
+ * - an assistant that was asked and has nothing is `unanswered` with the
+ *   reason, so the call says so and the call's timeline shows why;
  * - it never throws.
  */
 export function createCallResponder({
@@ -37,6 +62,8 @@ export function createCallResponder({
   variables,
   locale,
   calleeUserId,
+  history,
+  log,
 }: {
   engine: () => CallConversationEngine | undefined;
   /** The AI connection chosen for calls, read when an answer arrives (the setting may change mid-call). */
@@ -45,6 +72,9 @@ export function createCallResponder({
   variables: Record<string, string>;
   locale: string;
   calleeUserId: string;
+  /** What was said so far, read from the call record when an answer arrives (any pod). */
+  history: () => Promise<readonly CallHistoryEntry[]>;
+  log?: (message: string) => void;
 }): CallResponder {
   return {
     async respond({ stepId, transcript }): Promise<SpeechReply | undefined> {
@@ -61,11 +91,12 @@ export function createCallResponder({
         const chosen = await connectionId();
         if (chosen === undefined) return undefined;
         if (!(await assistant.isAvailable({ connectionId: chosen })))
-          return undefined;
+          return unanswered("connection");
         const reply = await Promise.race([
           assistant.respond({
             connectionId: chosen,
             transcript: heard,
+            history: boundedHistory({ history: await history() }),
             variables,
             locale,
             allowedActions: allowed,
@@ -87,18 +118,21 @@ export function createCallResponder({
         if (reply.kind === "action") {
           return allowed.includes(reply.action)
             ? { kind: "intent", intent: reply.action }
-            : undefined;
+            : unanswered("nothing-usable");
         }
         if (reply.kind === "speak") {
           const text = sanitizeComposedText({
             text: reply.text,
             maxWords: RESPOND_MAX_WORDS,
           });
-          return text ? { kind: "speak", text } : undefined;
+          return text ? { kind: "speak", text } : unanswered("nothing-usable");
         }
-        return undefined;
-      } catch {
-        return undefined;
+        return unanswered("nothing-usable");
+      } catch (error) {
+        if (signal.aborted) return unanswered("budget");
+        // The reason may name a server or carry a key: it goes to the log only.
+        log?.(`The call assistant failed: ${extractErrorMessage(error)}`);
+        return unanswered("connection");
       }
     },
   };

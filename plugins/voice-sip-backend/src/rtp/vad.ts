@@ -71,6 +71,11 @@ export class SpeechEndpointDetector {
     this.multiplier = options.noiseMultiplier ?? DEFAULT_NOISE_MULTIPLIER;
   }
 
+  /** When the caller was last heard. */
+  get lastHeardAt(): number {
+    return this.lastLoudAt;
+  }
+
   /** The decision, once there is one. */
   get decision(): EndpointDecision | undefined {
     return this.result;

@@ -7,8 +7,13 @@ import {
   type VoiceProviderHost,
 } from "@checkstack/voice-backend-api";
 import {
+  DEFAULT_ASSISTANT_BUDGET_SECONDS,
   isCompiledListenNode,
+  matchSpeech,
+  phoneWav,
+  thinkingSoundPcm,
   type CallEvent,
+  type CompiledListenNode,
   type CompiledCallFlow,
   type InterpreterEvent,
   type SpeechReply,
@@ -22,18 +27,35 @@ import {
 import { statusFailure } from "./failure";
 import { TWILIO_PROVIDER_ID, WEBHOOK_PATH } from "./plugin-metadata";
 import { parseFormParams, validateTwilioSignature } from "./signature";
-import type { TwilioCallRow } from "./schema";
+import type { PendingAnswer, TwilioCallRow } from "./schema";
 import type { TwilioCallStore } from "./store";
-import { hangupTwiml, renderTwiml } from "./twiml";
+import { hangupTwiml, renderTwiml, thinkingTwiml } from "./twiml";
 
 /** Twilio webhook bodies are a few hundred bytes; refuse anything near this before verifying it. */
 export const MAX_WEBHOOK_BODY_BYTES = 64 * 1024;
 
 /**
  * Longest a webhook waits for the assistant. Twilio gives up after 15 seconds
- * and ends the call, so a step's longer assistant time cannot apply here.
+ * and ends the call, so with the thinking sound off (the answer is then worked
+ * out inside the webhook) a step's longer assistant time cannot apply.
  */
 export const ASSISTANT_LIMIT_MS = 10_000;
+
+/** An answer ready this soon is spoken straight away, without the sound. */
+export const QUICK_ANSWER_MS = 500;
+/** Past the step's assistant time and this, a pending answer is given up (its pod may be gone). */
+const PENDING_GRACE_MS = 3000;
+/** Silence before the sound, so it does not follow the caller's last word at once. */
+const SOUND_LEAD_MS = 300;
+
+/** What Twilio plays while waiting: a short silence and one round of the sound. */
+export function thinkingWav(): Uint8Array {
+  const sound = thinkingSoundPcm();
+  const lead = SOUND_LEAD_MS * 16;
+  const pcm = new Uint8Array(lead + sound.byteLength);
+  pcm.set(sound, lead);
+  return phoneWav({ pcm });
+}
 
 export interface WebhookLogger {
   warn(message: string): void;
@@ -44,11 +66,17 @@ export interface WebhookHandlerDeps {
   store: TwilioCallStore;
   host: Pick<
     VoiceProviderHost,
-    "getCall" | "reportEvent" | "respond" | "resolveConfig" | "flowNodes"
+    | "getCall"
+    | "reportEvent"
+    | "respond"
+    | "resolveConfig"
+    | "flowNodes"
+    | "thinkingSound"
   >;
   logger: WebhookLogger;
   now?: () => Date;
   assistantLimitMs?: number;
+  quickAnswerMs?: number;
 }
 
 const text = ({ status, body }: { status: number; body: string }) =>
@@ -126,7 +154,8 @@ const first = ({ value }: { value: Param }): string | undefined =>
   Array.isArray(value) ? value[0] : value;
 
 interface Turn {
-  kind: "twiml" | "gather";
+  /** `wait`: asking again for an answer that was still being worked out. */
+  kind: "twiml" | "gather" | "wait";
   callId: string;
   turn: number;
   stepId: string | undefined;
@@ -160,8 +189,10 @@ export function eventsOfTurn({
   turn,
   at,
   reply,
+  answerMs,
 }: {
   turn: Turn;
+  answerMs?: number;
   at: string;
   /** What the assistant decided about the transcript (assistant-mode steps). */
   reply?: SpeechReply;
@@ -196,6 +227,7 @@ export function eventsOfTurn({
         text: heard,
         confidence,
         ...(reply ? { reply } : {}),
+        ...(answerMs === undefined ? {} : { timing: { answerMs } }),
       },
       interpret: {
         type: "speech",
@@ -212,12 +244,91 @@ export function eventsOfTurn({
   };
 }
 
+/** The result of `work`, or nothing when it takes longer than the limit. */
+async function withinLimit<T>({
+  work,
+  limitMs,
+}: {
+  work: Promise<T>;
+  limitMs: number;
+}): Promise<{ value: T } | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<"late">((resolve) => {
+    timer = setTimeout(() => resolve("late"), limitMs);
+  });
+  try {
+    const first = await Promise.race([
+      work.then((value) => ({ value })),
+      limit,
+    ]);
+    return first === "late" ? undefined : first;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** The assistant step a spoken answer goes to, when it is one the assistant has to decide. */
+function assistantStep({
+  turn,
+  flow,
+}: {
+  turn: Turn;
+  flow: CompiledCallFlow;
+}):
+  { step: CompiledListenNode; heard: string; confidence: number } | undefined {
+  const speech = first({ value: turn.params.SpeechResult });
+  if (
+    turn.kind !== "gather" ||
+    turn.timedOut ||
+    !speech?.trim() ||
+    first({ value: turn.params.Digits })
+  )
+    return undefined;
+  const step = flow.nodes.find((candidate) => candidate.id === turn.stepId);
+  if (!isCompiledListenNode(step) || step.mode !== "assistant")
+    return undefined;
+  const confidence = Math.min(
+    1,
+    Math.max(0, Number(first({ value: turn.params.Confidence }) ?? 0) || 0),
+  );
+  return { step, heard: speech.slice(0, 2000), confidence };
+}
+
+function waiting({
+  config,
+  callId,
+  turn,
+  stepId,
+}: {
+  config: TwilioConfig;
+  callId: string;
+  turn: number;
+  stepId: string;
+}): TurnResult {
+  const url = (
+    path: "gather" | "wait" | "thinking.wav",
+    query: Record<string, string>,
+  ) => webhookUrl({ config, hooksPath: WEBHOOK_PATH, path, query });
+  const query = { callId, turn: String(turn), step: stepId };
+  return {
+    kind: "twiml",
+    body: thinkingTwiml({
+      soundUrl: url("thinking.wav", {}),
+      keyUrl: url("gather", query),
+      waitUrl: url("wait", query),
+    }),
+  };
+}
+
 /**
  * The webhook endpoints Twilio calls, mounted at `/api/voice-twilio/hooks`:
  *
  * - `POST twiml?callId&turn=0`: the call was answered; returns the first TwiML.
  * - `POST gather?callId&turn=N&step`: a `<Gather>` finished (digits, speech, or
  *   nothing); returns the next TwiML.
+ * - `POST wait?callId&turn=N&step`: is the spoken answer of turn N worked out?
+ *   Until it is, the caller hears another round of the thinking sound.
+ * - `GET thinking.wav`: that sound.
  * - `POST status?callId`: call status callbacks (ringing, completed, busy, ...).
  *
  * Every request is verified with `X-Twilio-Signature` BEFORE anything else is
@@ -232,28 +343,8 @@ export function createWebhookHandler({
   logger,
   now = () => new Date(),
   assistantLimitMs = ASSISTANT_LIMIT_MS,
+  quickAnswerMs = QUICK_ANSWER_MS,
 }: WebhookHandlerDeps) {
-  /** The result of `work`, or nothing when it takes longer than the limit. */
-  async function withinLimit<T>({
-    work,
-  }: {
-    work: Promise<T>;
-  }): Promise<T | undefined> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const limit = new Promise<"late">((resolve) => {
-      timer = setTimeout(() => resolve("late"), assistantLimitMs);
-    });
-    try {
-      const first = await Promise.race([
-        work.then((value) => ({ value })),
-        limit,
-      ]);
-      return first === "late" ? undefined : first.value;
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-
   async function loadConfig(): Promise<TwilioConfig | undefined> {
     try {
       const resolved = resolveTwilioConfig({
@@ -266,61 +357,235 @@ export function createWebhookHandler({
   }
 
   /**
-   * The assistant's decision for a spoken answer in an `assistant` listen step.
-   * Twilio recognized the words itself; the platform only decides what they
-   * mean (and never transcribes again). The step's own phrases are matched
-   * FIRST, exactly as for every provider (`understandSpeech`): a plain "yes"
-   * costs no AI request. Any failure means no reply: the step falls back to
-   * its phrase rules and keys.
+   * The assistant's decision for a spoken answer. Twilio recognized the words
+   * itself; the platform only decides what they mean (and never transcribes
+   * again). The step's own phrases are matched FIRST, exactly as for every
+   * provider (`understandSpeech`): a plain "yes" costs no AI request.
+   * `limitMs` bounds a decision made inside a webhook.
    */
-  async function assistantReply({
-    turn,
-    view,
+  async function decide({
+    callId,
+    step,
+    heard,
+    confidence,
+    limitMs,
   }: {
-    turn: Turn;
-    view: { flow: CompiledCallFlow };
+    callId: string;
+    step: CompiledListenNode;
+    heard: string;
+    confidence: number;
+    limitMs?: number;
   }): Promise<SpeechReply | undefined> {
-    const speech = first({ value: turn.params.SpeechResult });
-    if (
-      turn.kind !== "gather" ||
-      turn.timedOut ||
-      !speech?.trim() ||
-      first({ value: turn.params.Digits })
-    )
-      return undefined;
-    const step = view.flow.nodes.find(
-      (candidate) => candidate.id === turn.stepId,
-    );
-    if (!isCompiledListenNode(step) || step.mode !== "assistant")
-      return undefined;
-    const confidence = Math.min(
-      1,
-      Math.max(0, Number(first({ value: turn.params.Confidence }) ?? 0) || 0),
-    );
     return understandSpeech({
       step,
-      text: speech.slice(0, 2000),
+      text: heard,
       confidence,
       responder: {
         respond: async ({ stepId, transcript }) => {
           try {
-            return await withinLimit({
-              work: host.respond({
-                providerId: TWILIO_PROVIDER_ID,
-                callId: turn.callId,
-                stepId,
-                transcript,
-              }),
+            const work = host.respond({
+              providerId: TWILIO_PROVIDER_ID,
+              callId,
+              stepId,
+              transcript,
             });
+            if (limitMs === undefined) return await work;
+            const done = await withinLimit({ work, limitMs });
+            return done ? done.value : { kind: "unanswered", reason: "budget" };
           } catch (error) {
             logger.warn(
-              `[voice-twilio] Call ${turn.callId}: the assistant failed: ${extractErrorMessage(error)}`,
+              `[voice-twilio] Call ${callId}: the assistant failed: ${extractErrorMessage(error)}`,
             );
-            return;
+            return { kind: "unanswered", reason: "connection" };
           }
         },
       },
     });
+  }
+
+  /**
+   * Work the answer out beside the webhooks: it is stored on the call row, so
+   * whichever pod gets the next request can speak it.
+   */
+  async function startAnswer({
+    callId,
+    turn,
+    step,
+    heard,
+    confidence,
+  }: {
+    callId: string;
+    turn: number;
+    step: CompiledListenNode;
+    heard: string;
+    confidence: number;
+  }): Promise<void> {
+    const started = now().getTime();
+    const reply = await decide({ callId, step, heard, confidence });
+    const answerMs = Math.max(0, now().getTime() - started);
+    await store.locked({
+      callId,
+      run: async (row) => ({
+        result: true,
+        ...(row.pending?.turn === turn && !row.pending.answer
+          ? {
+              patch: {
+                pending: {
+                  ...row.pending,
+                  answer: { ...(reply ? { reply } : {}), answerMs },
+                },
+              },
+            }
+          : {}),
+      }),
+    });
+  }
+
+  /** The stored answer turned back into the spoken-answer turn it belongs to, once there is one. */
+  function settledTurn({
+    turn,
+    pending,
+    step,
+  }: {
+    turn: Turn;
+    pending: PendingAnswer;
+    step: CompiledListenNode | undefined;
+  }):
+    | { turn: Turn; reply: SpeechReply | undefined; answerMs: number }
+    | undefined {
+    const waited = now().getTime() - Date.parse(pending.startedAt);
+    const limit =
+      (step?.assistantSeconds ?? DEFAULT_ASSISTANT_BUDGET_SECONDS) * 1000 +
+      PENDING_GRACE_MS;
+    if (!pending.answer && waited < limit) return undefined;
+    return {
+      turn: {
+        ...turn,
+        kind: "gather",
+        params: {
+          SpeechResult: pending.transcript,
+          Confidence: String(pending.confidence),
+        },
+      },
+      reply: pending.answer
+        ? pending.answer.reply
+        : { kind: "unanswered", reason: "budget" },
+      answerMs: pending.answer?.answerMs ?? waited,
+    };
+  }
+
+  /**
+   * What a turn that carries (or waits for) a spoken answer is answered with
+   * before it can be applied: the thinking sound while the assistant works.
+   */
+  async function beforeApply({
+    turn,
+    config,
+    row,
+    flow,
+  }: {
+    turn: Turn;
+    config: TwilioConfig;
+    row: TwilioCallRow;
+    flow: CompiledCallFlow;
+  }): Promise<
+    | { kind: "respond"; result: TurnResult }
+    | { kind: "apply"; turn: Turn; reply?: SpeechReply; answerMs?: number }
+  > {
+    const pending = row.pending?.turn === turn.turn ? row.pending : undefined;
+    const keyed = Boolean(first({ value: turn.params.Digits }));
+    if (pending && !keyed) {
+      const step = flow.nodes.find((node) => node.id === pending.stepId);
+      const settled = settledTurn({
+        turn,
+        pending,
+        step: isCompiledListenNode(step) ? step : undefined,
+      });
+      return settled
+        ? { kind: "apply", ...settled }
+        : {
+            kind: "respond",
+            result: waiting({
+              config,
+              callId: turn.callId,
+              turn: turn.turn,
+              stepId: pending.stepId,
+            }),
+          };
+    }
+    // Asked for an answer nobody is working on: the step is asked again.
+    if (turn.kind === "wait")
+      return {
+        kind: "apply",
+        turn: { ...turn, kind: "gather", timedOut: true },
+      };
+
+    const asked = assistantStep({ turn, flow });
+    if (!asked) return { kind: "apply", turn };
+    const phrase = matchSpeech({
+      text: asked.heard,
+      confidence: asked.confidence,
+      rules: asked.step.speech,
+    });
+    if (phrase || !(await host.thinkingSound())) {
+      const started = now().getTime();
+      const reply = await decide({
+        callId: turn.callId,
+        ...asked,
+        limitMs: assistantLimitMs,
+      });
+      return {
+        kind: "apply",
+        turn,
+        reply,
+        ...(reply ? { answerMs: Math.max(0, now().getTime() - started) } : {}),
+      };
+    }
+
+    const claimed = await store.locked<boolean>({
+      callId: turn.callId,
+      run: async (current) =>
+        current.turn !== turn.turn || current.pending?.turn === turn.turn
+          ? { result: false }
+          : {
+              result: true,
+              patch: {
+                pending: {
+                  turn: turn.turn,
+                  stepId: asked.step.id,
+                  transcript: asked.heard,
+                  confidence: asked.confidence,
+                  startedAt: now().toISOString(),
+                },
+              },
+            },
+    });
+    const wait = {
+      kind: "respond" as const,
+      result: waiting({
+        config,
+        callId: turn.callId,
+        turn: turn.turn,
+        stepId: asked.step.id,
+      }),
+    };
+    // A repeated request: the first one is already working on it.
+    if (!claimed) return wait;
+    const work = startAnswer({
+      callId: turn.callId,
+      turn: turn.turn,
+      ...asked,
+    }).catch((error: unknown) =>
+      logger.warn(
+        `[voice-twilio] Call ${turn.callId}: storing the answer failed: ${extractErrorMessage(error)}`,
+      ),
+    );
+    if (!(await withinLimit({ work, limitMs: quickAnswerMs }))) return wait;
+    const stored = await store.find({ callId: turn.callId });
+    const settled =
+      stored?.pending?.answer &&
+      settledTurn({ turn, pending: stored.pending, step: asked.step });
+    return settled ? { kind: "apply", ...settled } : wait;
   }
 
   async function handleTurn({
@@ -340,7 +605,14 @@ export function createWebhookHandler({
     if (known) return known;
     const heard = await readCall();
     if (!heard) return { kind: "unknown" };
-    const reply = await assistantReply({ turn, view: heard });
+    const ready = await beforeApply({
+      turn,
+      config,
+      row: before,
+      flow: heard.flow,
+    });
+    if (ready.kind === "respond") return ready.result;
+    const applied = ready.turn;
 
     const result = await store.locked<TurnResult>({
       callId: turn.callId,
@@ -351,7 +623,12 @@ export function createWebhookHandler({
         if (!view) return { result: { kind: "unknown" } };
 
         const at = now().toISOString();
-        const events = eventsOfTurn({ turn, at, reply });
+        const events = eventsOfTurn({
+          turn: applied,
+          at,
+          reply: ready.reply,
+          answerMs: ready.answerMs,
+        });
         const next = interpretCall({
           flow: view.flow,
           state: view.state,
@@ -369,6 +646,7 @@ export function createWebhookHandler({
               commands,
               flow: view.flow,
               voice: config.sayVoice,
+              spoken: (next.state.history ?? []).map((entry) => entry.text),
               actionUrl: ({ stepId }) =>
                 webhookUrl({
                   config,
@@ -417,7 +695,7 @@ export function createWebhookHandler({
         }
         return {
           result: { kind: "twiml", body },
-          patch: { turn: nextTurn, lastResponse: body },
+          patch: { turn: nextTurn, lastResponse: body, pending: null },
         };
       },
     });
@@ -472,11 +750,26 @@ export function createWebhookHandler({
   }
 
   return async function handle(req: Request): Promise<Response> {
-    if (req.method !== "POST")
-      return text({ status: 405, body: "Method not allowed" });
     const url = new URL(req.url);
     const route = url.pathname.split(`${WEBHOOK_PATH}/`)[1];
-    if (route !== "twiml" && route !== "gather" && route !== "status") {
+    // A fixed, public sound that says nothing about any call.
+    if (route === "thinking.wav" && req.method === "GET") {
+      return new Response(new Uint8Array(thinkingWav()), {
+        status: 200,
+        headers: {
+          "content-type": "audio/wav",
+          "cache-control": "public, max-age=3600",
+        },
+      });
+    }
+    if (req.method !== "POST")
+      return text({ status: 405, body: "Method not allowed" });
+    if (
+      route !== "twiml" &&
+      route !== "gather" &&
+      route !== "wait" &&
+      route !== "status"
+    ) {
       return text({ status: 404, body: "Not found" });
     }
     try {

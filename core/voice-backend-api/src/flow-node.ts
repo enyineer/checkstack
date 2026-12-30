@@ -16,6 +16,7 @@ import {
   FlowNodeTypeInfoSchema,
   createFlowNodeCatalog,
   type CallCommand,
+  type CompiledCallFlow,
   type CallOutcome,
   type ComposeRequest,
   type CompiledFlowNode,
@@ -54,8 +55,8 @@ import {
 export interface FlowNodeRunContext {
   /** The text the assistant composed for this node (when its compile asked for it and the assistant answered in time). */
   composed: string | undefined;
-  /** The prompts the interpreter itself speaks (an invalid key, an answer not understood). */
-  messages: { invalidKey: string; notUnderstood: string };
+  /** The prompts the interpreter itself speaks (an invalid key, an answer not understood, ...). */
+  messages: CompiledCallFlow["messages"];
 }
 
 /** What a node does when the call reaches it. */
@@ -86,8 +87,20 @@ export type FlowNodeStep =
 export type FlowNodeEventStep =
   /** Continue through output `port` after running `commands`. */
   | { kind: "leave"; port: string; commands?: CallCommand[] }
-  /** Run `commands`, then ask the same node again (counts as a retry). */
-  | { kind: "ask-again"; commands?: CallCommand[] }
+  /**
+   * Run `commands`, then ask the same node again. It counts as a retry unless
+   * the caller was `answered` (a node gets `MAX_SPOKEN_ANSWERS` of those
+   * before they count too). `prompt` is asked instead of the node's own. With
+   * `exhausted`, a node out of retries leaves through that port instead of
+   * ending the call as a timeout.
+   */
+  | {
+      kind: "ask-again";
+      commands?: CallCommand[];
+      prompt?: string;
+      answered?: boolean;
+      exhausted?: { port: string; commands?: CallCommand[] };
+    }
   /** Not an answer this node understands: nothing happens. */
   | { kind: "ignore" };
 

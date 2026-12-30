@@ -52,7 +52,7 @@ type CallConversationReply = { kind: "action"; action: string; } | { kind: "spea
 
 ### CallConversationRespondArgs
 ```ts
-type CallConversationRespondArgs = CallConversationContext & { transcript: string; allowedActions: readonly string[]; prompt: string; };
+type CallConversationRespondArgs = CallConversationContext & { transcript: string; history: readonly CallHistoryEntry[]; allowedActions: readonly string[]; prompt: string; };
 ```
 
 ### CallResponder
@@ -97,7 +97,7 @@ interface FlowNodeConfigIssue { path?: ReadonlyArray<string | number>; message: 
 
 ### FlowNodeEventStep
 ```ts
-type FlowNodeEventStep = { kind: "leave"; port: string; commands?: CallCommand[]; } | { kind: "ask-again"; commands?: CallCommand[]; } | { kind: "ignore"; };
+type FlowNodeEventStep = { kind: "leave"; port: string; commands?: CallCommand[]; } | { kind: "ask-again"; commands?: CallCommand[]; prompt?: string; answered?: boolean; exhausted?: { port: string; commands?: CallCommand[]; }; } | { kind: "ignore"; };
 ```
 
 ### FlowNodePreviewLine
@@ -112,7 +112,7 @@ type FlowNodeRegistry = Pick<OwnedRegistry<FlowNodeTypeDefinition>, "get" | "ent
 
 ### FlowNodeRunContext
 ```ts
-interface FlowNodeRunContext { composed: string | undefined; messages: { invalidKey: string; notUnderstood: string; }; }
+interface FlowNodeRunContext { composed: string | undefined; messages: CompiledCallFlow["messages"]; }
 ```
 
 ### FlowNodeStep
@@ -165,6 +165,11 @@ type KnownAudioFormat = (typeof KNOWN_AUDIO_FORMATS)[number];
 interface ListenStepView { id: string; mode?: string; speech: Parameters<typeof matchSpeech>[0]["rules"]; }
 ```
 
+### MAX_HISTORY_CALLER_CHARS
+```ts
+const MAX_HISTORY_CALLER_CHARS: 120
+```
+
 ### MAX_PARALLEL_PREPARATIONS
 ```ts
 const MAX_PARALLEL_PREPARATIONS: 1
@@ -197,7 +202,7 @@ type PhoneConnectionTestOutcome = ConnectionTestOutcome & ({ ok: true; checked: 
 
 ### PlaceCallArgs
 ```ts
-interface PlaceCallArgs<TConfig = unknown> { config: TConfig; request: PlaceCallRequest; onEvent: (event: CallEvent) => Promise<void>; tts: TtsSynthesizer; stt: SpeechTranscriber; assistant: CallResponder; flowNodes: FlowNodeRegistry; signal?: AbortSignal; }
+interface PlaceCallArgs<TConfig = unknown> { config: TConfig; request: PlaceCallRequest; onEvent: (event: CallEvent) => Promise<void>; tts: TtsSynthesizer; stt: SpeechTranscriber; assistant: CallResponder; thinkingSound?: TtsResult; flowNodes: FlowNodeRegistry; signal?: AbortSignal; }
 ```
 
 ### PreparationQueue
@@ -412,12 +417,12 @@ interface VoiceProviderExtensionPoint { register<TConfig>(provider: VoiceProvide
 
 ### VoiceProviderHost
 ```ts
-interface VoiceProviderHost { readonly flowNodes: FlowNodeRegistry; reportEvent(args: { providerId: string; event: CallEvent; }): Promise<void>; getCall(args: { providerId: string; callId: string; }): Promise<ProviderCallView | undefined>; respond(args: { providerId: string; callId: string; stepId: string; transcript: string; }): Promise<SpeechReply | undefined>; resolveConfig(args: { providerId: string; }): Promise<unknown>; }
+interface VoiceProviderHost { readonly flowNodes: FlowNodeRegistry; reportEvent(args: { providerId: string; event: CallEvent; }): Promise<void>; getCall(args: { providerId: string; callId: string; }): Promise<ProviderCallView | undefined>; respond(args: { providerId: string; callId: string; stepId: string; transcript: string; }): Promise<SpeechReply | undefined>; thinkingSound(): Promise<boolean>; resolveConfig(args: { providerId: string; }): Promise<unknown>; }
 ```
 
 ### builtInMessages
 ```ts
-function builtInMessages({ locale }: { locale: string; }): { invalidKey: string; notUnderstood: string; }
+function builtInMessages({ locale }: { locale: string; }): { invalidKey: string; notUnderstood: string; cannotAnswer: string; followUp: string; followUpWithKeys: string; }
 ```
 
 ### bytesToPcm16
@@ -477,7 +482,7 @@ function flowNodeTypeInfoOf({ entry, }: { entry: OwnedRegistryEntry<FlowNodeType
 
 ### interpretCall
 ```ts
-function interpretCall({ flow, state, event, nodes, }: { flow: CompiledCallFlow; state: InterpreterState; event: InterpreterEvent; nodes: FlowNodeRegistry; }): InterpreterResult
+function interpretCall(args: { flow: CompiledCallFlow; state: InterpreterState; event: InterpreterEvent; nodes: FlowNodeRegistry; }): InterpreterResult
 ```
 
 ### matchingPronunciations
@@ -533,6 +538,11 @@ function prepareSpeechText({ text }: { text: string; }): string
 ### previewCallScript
 ```ts
 function previewCallScript({ flow, locale, variables, nodes, }: { flow: Pick<CallFlow, "id" | "graph">; locale: string; variables?: Record<string, string>; nodes: FlowNodeRegistry; }): Promise<ScriptLine[]>
+```
+
+### recognitionHints
+```ts
+function recognitionHints({ phrases, variables, spoken, }: { phrases: readonly string[]; variables?: Record<string, string>; spoken?: readonly string[]; }): string[]
 ```
 
 ### reportAnswer

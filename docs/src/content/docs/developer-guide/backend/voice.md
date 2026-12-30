@@ -46,7 +46,7 @@ Node type ids are persisted on every node, so they are qualified with the contri
 
 **Loops.** A graph may loop, but every loop must pass through a node that asks the caller (`asksCaller: true`; `voice.keypress` and `voice.listen`). Such a node declares a retry limit (`maxVisits` of its `wait` step) and the interpreter counts every entry into it (whatever edge led there): past it the call ends as a `timeout`. `loop-without-limit` rejects a cycle made only of nodes that never ask the caller, which would run forever.
 
-The AI parts of a call have time budgets a flow can set, with platform defaults (compiled into every node, so a provider never guesses): `budgetSeconds` of an assistant-written `voice.say` node (default 4, at most 15), and `transcribeSeconds` (default 10, at most 30) and `assistantSeconds` (default 6, at most 20) of a `voice.listen` node. Past a budget the fallback text is spoken, the answer counts as not heard, or the node asks again; a call never waits longer. Twilio calls have one tighter limit: the assistant gets at most 10 seconds, because Twilio ends a call whose webhook takes 15. Past it the answer is not understood. See [Speech recognition latency](/checkstack/developer-guide/internals/speech-providers/#speech-recognition-latency).
+The AI parts of a call have time budgets a flow can set, with platform defaults (compiled into every node, so a provider never guesses): `budgetSeconds` of an assistant-written `voice.say` node (default 4, at most 15), and `transcribeSeconds` (default 10, at most 30) and `assistantSeconds` (default 12, at most 20) of a `voice.listen` node. Past a budget the fallback text is spoken, the answer counts as not heard, or the call says it cannot answer; a call never waits longer. Twilio with the thinking sound off has one tighter limit: the assistant gets at most 10 seconds inside the webhook, because Twilio ends a call whose webhook takes 15. See [Speech recognition latency](/checkstack/developer-guide/internals/speech-providers/#speech-recognition-latency).
 
 `compileCallFlow({ flow, locale, variables, nodes })` (async) compiles every node with its node type: the locale is resolved (falling back to `en`), `{{variables}}` are rendered (values are sanitized for speech), each node's edges are folded into `routes` (port to node id) and the result is the `CompiledCallFlow` a provider receives (`{ flowId, locale, messages, entryNodeId, nodes }`). A compiled node is `{ id, type, routes, compose?, ...the node type's compiled fields }`. It throws a `FlowCompileError` naming the node when its type is not installed or its configuration does not parse. The stored flow lives in `call_flows.graph` (a `jsonb` column); the compiled flow of a placed call in `call_records.compiled_flow`.
 
@@ -195,7 +195,9 @@ Problems come from `validateCallFlow` (structure, instantly) and the backend's `
 
 ## Assistant decisions
 
-In an assistant-mode `listen` node the `speech` event may carry `reply: { kind: "intent", intent }` (one of the node's spoken answer ids) or `{ kind: "speak", text }`. The interpreter follows the intent's output only if the node lists it; a `speak` reply is spoken and the node is asked again, which counts against its retries.
+In an assistant-mode `listen` node the `speech` event may carry `reply: { kind: "intent", intent }` (one of the node's spoken answer ids) or `{ kind: "speak", text }`, or `{ kind: "unanswered", reason: "budget" | "nothing-usable" | "connection" }`. The interpreter follows the intent's output only if the node lists it. A `speak` reply is spoken and the node asks the short follow-up; up to `MAX_SPOKEN_ANSWERS` (8) of them per node do not count as retries. `unanswered` speaks the "cannot answer" message and asks the follow-up, and leaves through `not-understood` only when the retries are used up.
+
+A flow node type gets the same behavior from its `onEvent` result `ask-again`: `prompt` replaces the node's prompt for this repeat, `answered: true` does not count it, and `exhausted: { port, commands }` leaves through a port instead of ending the call as a timeout.
 
 ## VoiceProvider
 
@@ -345,6 +347,7 @@ export interface CallConversationEngine {
       transcript: string;
       allowedActions: readonly string[]; // intent ids; any other answer is discarded
       prompt: string; // the question the caller was asked
+      history: readonly CallHistoryEntry[]; // what was said on this call, from the call record
     },
   ): Promise<{ kind: "action"; action: string } | { kind: "speak"; text: string } | { kind: "none" }>;
 }
@@ -369,12 +372,13 @@ export interface CallConversationContext {
 
 - only an intent the node **offers** (its spoken answers, `offeredIntents`) can be chosen; anything else is dropped. The engine receives the intent ids as its `allowedActions` and answers `{ kind: "action", action }`, which the platform turns into `{ kind: "intent", intent }`;
 - a spoken answer is sanitized and cut to 30 words;
-- the engine has the node's `assistantSeconds` (default 6), then the node simply asks again; errors never throw;
+- the engine has the node's `assistantSeconds` (default 12); past it, on an error or without a usable answer the reply is `unanswered` with the reason. It never throws;
+- the engine gets `history`: the spoken texts, earlier questions and answers of this call (`InterpreterState.history`, kept on the call record so any pod reads the same), bounded and untrusted;
 - the transcript is cut to 500 characters and is untrusted input.
 
-The result goes into the `speech` event as `reply` (`{ kind: "intent", intent }` or `{ kind: "speak", text }`). The interpreter applies it only if the node offers the intent (where it leads comes from the node's edges, not from the reply), and a `speak` reply is spoken before the node asks again, counted against the node's retries. The platform replays the event through the same interpreter, so it reaches the same outcome as the provider. A provider that reports from webhooks calls `voiceProviderHostRef`'s `respond` and puts the reply in its event.
+The result goes into the `speech` event as `reply` (`{ kind: "intent", intent }` or `{ kind: "speak", text }`). The interpreter applies it only if the node offers the intent (where it leads comes from the node's edges, not from the reply), and a `speak` reply is spoken before the node asks its follow-up. The platform replays the event through the same interpreter, so it reaches the same outcome as the provider. A provider that reports from webhooks calls `voiceProviderHostRef`'s `respond` and puts the reply in its event.
 
-**What the AI side may do** (`core/ai-backend/src/call-assistant/`). It acts as the callee: the principal is built from the callee's live roles, access rules and teams, and every tool call goes through an RPC client bound to that user, so handler-side authorization applies. Only `read` tools whose author opted in are offered: a projected tool declares `callAssistant: true` in its contract `ai` block (read effect only, a type error on a write tool), and a hand-authored read tool sets `callAssistant: true` on the tool. The platform keeps no list of plugin namespaces and no name heuristic, so a third-party plugin's operational read tool can take part the same way; `ai.findTools` opts in too. Mutate and destructive tools never appear, whatever they declare, and the selection is re-checked at execution. The only writes a call can make (acknowledge, decline) are the flow's own action nodes, taken by the interpreter, not by a tool. Tool results reach the model as untrusted data with the platform's usual result shaping and redaction; the spoken text drops credential-shaped strings, links and ids. It uses the AI connection chosen for calls, 4 tool rounds at most, and at most 400 output tokens per model step.
+**What the AI side may do** (`core/ai-backend/src/call-assistant/`). It acts as the callee: the principal is built from the callee's live roles, access rules and teams, and every tool call goes through an RPC client bound to that user, so handler-side authorization applies. Only `read` tools whose author opted in are offered: a projected tool declares `callAssistant: true` in its contract `ai` block (read effect only, a type error on a write tool), and a hand-authored read tool sets `callAssistant: true` on the tool. The platform keeps no list of plugin namespaces and no name heuristic, so a third-party plugin's operational read tool can take part the same way; `ai.findTools` opts in too. Mutate and destructive tools never appear, whatever they declare, and the selection is re-checked at execution. The only writes a call can make (acknowledge, decline) are the flow's own action nodes, taken by the interpreter, not by a tool. Tool results reach the model as untrusted data with the platform's usual result shaping and redaction; the spoken text drops credential-shaped strings, links and ids. The model's reply is read as text (`ACTION <id>`, `SAY <words>` or `NONE`); ordinary prose is spoken, and only the exact `ACTION` form on the last line can choose an action. The last step has no tools, so a run ends in words. It uses the AI connection chosen for calls, 4 tool rounds at most, and at most 400 output tokens per model step.
 
 **Spend caps and tool budgets.** A call is metered exactly like a chat turn, for the callee as the principal: before each request `enforceSpendCap` checks the connection's per-user token budget (the same shared-Postgres rolling window the chat uses, so it holds across pods) and refuses when it is used up; every finished model step, also of a run that was cut off by a time budget, is written to the `ai_spend` ledger through `recordSpend`; `enforceToolBudget` (the per-user tool calls per minute, shared with chat and MCP) is checked before the run and before every tool call, and a breach inside a tool call aborts the whole run. In each case no further request is made and the call speaks its fixed text (compose) or asks again (respond). Tool calls are written to the AI audit log under the `automation` transport.
 
@@ -382,6 +386,12 @@ The result goes into the `speech` event as `reply` (`{ kind: "intent", intent }`
 // ai-backend: contribute the engine
 env.getExtensionPoint(callConversationEngineExtensionPoint).register(createCallAssistant({ ... }));
 ```
+
+## The thinking sound
+
+`thinkingSoundPcm()` (`@checkstack/voice-common`) is one 1.6 second cycle of 8 kHz PCM, and `phoneWav` wraps it as a WAV file. A provider that plays audio itself gets it as `PlaceCallArgs.thinkingSound` (absent when the setting `voice.call-sounds` is off). Start it `THINKING_DELAY_MS` after the caller stopped talking, loop it, fade it out when the first piece of the reply is ready, and let keys and the hang-up end it. It is never part of the audio you listen to. A provider that reports from webhooks asks `voiceProviderHostRef.thinkingSound()`.
+
+Recognition hints: `recognitionHints({ phrases, variables, spoken })` (`@checkstack/voice-backend-api`) puts the call's names first, then the step's phrases, then distinctive words of what was just spoken.
 
 ## The voice notification strategy
 
