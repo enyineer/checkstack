@@ -35,6 +35,51 @@ export async function filterReadablePages<T extends { systemId: string }>({
   return pages.filter((p) => allowed.has(p.systemId));
 }
 
+/**
+ * The newest pages a caller may see. The readable systems are decided first and
+ * the database filters by them, so the limit counts only rows the caller sees.
+ */
+export async function listReadablePages<T extends { systemId: string }>({
+  principal,
+  filter,
+  systemId,
+  limit,
+  store,
+  resolver,
+}: {
+  principal: AuthUser;
+  filter: "active" | "history" | "all";
+  systemId?: string;
+  limit: number;
+  store: {
+    pageSystemIds(args: {
+      filter: "active" | "history" | "all";
+      systemIds?: string[];
+    }): Promise<string[]>;
+    listPages(args: {
+      filter: "active" | "history" | "all";
+      systemIds?: string[];
+      limit: number;
+    }): Promise<T[]>;
+  };
+  resolver: SystemAccessResolver;
+}): Promise<T[]> {
+  const candidates = await store.pageSystemIds({
+    filter,
+    systemIds: systemId ? [systemId] : undefined,
+  });
+  const readable = await filterReadablePages({
+    principal,
+    pages: candidates.map((id) => ({ systemId: id })),
+    resolver,
+  });
+  return store.listPages({
+    filter,
+    systemIds: readable.map((entry) => entry.systemId),
+    limit,
+  });
+}
+
 /** What a notified-user acknowledgement decides. */
 export type NotifiedAckVerdict = "allowed" | "forbidden";
 

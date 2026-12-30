@@ -36,7 +36,11 @@ import {
   unreadableIds,
 } from "./attach-access";
 import { changedFieldsOf, emitAttachmentsChanged } from "./lifecycle";
-import { canAcknowledgeNotified, filterReadablePages } from "./page-access";
+import {
+  canAcknowledgeNotified,
+  filterReadablePages,
+  listReadablePages,
+} from "./page-access";
 import {
   attachedSystemIdsOf,
   computePolicyWarnings,
@@ -986,21 +990,15 @@ export function createOncallRouter({
     listPages: os.listPages.handler(async ({ input, context }) => {
       const principal = context.user;
       if (!principal) return [];
-      // Over-read, then keep the rows of readable systems: a caller who sees
-      // few systems must still get a full page when more exist.
-      const rows = await pageStore.listPages({
-        filter: input.filter,
-        systemIds: input.systemId ? [input.systemId] : undefined,
-        limit: Math.min(800, input.limit * 4),
-      });
-      const readable = await filterReadablePages({
+      const rows = await listReadablePages({
         principal,
-        pages: rows,
+        filter: input.filter,
+        systemId: input.systemId,
+        limit: input.limit,
+        store: pageStore,
         resolver: systemAccess,
       });
-      const views = await pageViews.toPages({
-        rows: readable.slice(0, input.limit),
-      });
+      const views = await pageViews.toPages({ rows });
       return markNotifiedMe({
         views,
         userId: principal.type === "user" ? principal.id : null,
