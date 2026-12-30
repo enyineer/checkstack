@@ -134,7 +134,7 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
     : fields.hour;
 
   /** Show the value as it is now, blank when there is none. */
-  const takeOverValue = () => {
+  const takeOverValue = useCallback(() => {
     syncedTime.current = valueTime;
     setHourDraft(null);
     setFields(
@@ -142,7 +142,7 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
         ? EMPTY_FIELDS
         : fieldsOf({ value: new Date(valueTime), zone }),
     );
-  };
+  }, [valueTime, zone]);
 
   const shownZone = React.useRef(zone);
   useEffect(() => {
@@ -152,14 +152,14 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
       return;
     }
     takeOverValue();
-  }, [valueTime, zone]);
+  }, [valueTime, zone, takeOverValue]);
 
   // A parent that rejects a value keeps its old one, so the prop never changes.
   // Once focus leaves the picker, show what the parent actually holds.
   const [focusLeft, setFocusLeft] = useState(0);
   useEffect(() => {
     if (focusLeft > 0 && valueTime !== syncedTime.current) takeOverValue();
-  }, [focusLeft]);
+  }, [focusLeft, valueTime, takeOverValue]);
 
   // Build date from fields or return null if any field is invalid
   const buildDate = useCallback((f: FieldState): Date | null => {

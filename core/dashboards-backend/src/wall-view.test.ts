@@ -533,15 +533,7 @@ describe("series names on the wall", () => {
         panel({ id: "p2", queries: [{ ...query("A"), legend: "Cart" }] }),
       ]),
     });
-    const view = createDashboardWallView(h.deps);
-    const result = await view.read({
-      scope: { dashboardId: "dash" },
-      creator,
-      now: NOW,
-      readIssues: noIssues,
-    });
-    if (result.state !== "ok") throw new Error("unavailable");
-    const json = JSON.stringify(result.payload);
+    const json = JSON.stringify(await readPayload(h));
     expect(json).toContain('"name":"Checkout"');
     expect(json).toContain('"name":"Cart"');
   });

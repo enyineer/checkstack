@@ -71,11 +71,13 @@ export const KeyValueEditor: React.FC<KeyValueEditorProps> = ({
   // the rows do not say (a format conversion, a reset). Parents build a new
   // array on every render and drop half-typed rows from it.
   const externalContent = pairsContent(externalValue);
-  React.useEffect(() => {
+  const [seenContent, setSeenContent] = React.useState(externalContent);
+  if (seenContent !== externalContent) {
+    setSeenContent(externalContent);
     if (pairsContent(internalPairs) !== externalContent) {
       setInternalPairs(externalValue);
     }
-  }, [externalContent]);
+  }
 
   const notifyChange = (pairs: KeyValuePair[]) => {
     setInternalPairs(pairs);
