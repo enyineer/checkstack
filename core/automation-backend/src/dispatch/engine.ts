@@ -93,7 +93,6 @@ import {
 } from "./run-subject";
 import { NoSubjectStopError } from "../outcomes/outcome-condition-inspect";
 import {
-  SYSTEM_ACTOR,
   extractErrorMessage,
   type Actor,
 } from "@checkstack/common";
@@ -101,7 +100,7 @@ import type {
   TemplateContext,
 } from "@checkstack/template-engine";
 
-import { actionErrorMessage, lifecycleEntityOf, type ActionRunScope, type ArtifactLifecycle, type RegisteredAction, type RegisteredTrigger, type RunAsAccess } from "@checkstack/automation-backend-api";
+import { actionErrorMessage, lifecycleEntityOf, type ArtifactLifecycle, type RegisteredAction, type RegisteredTrigger, type RunAsAccess } from "@checkstack/automation-backend-api";
 import type { PersistedArtifact } from "../artifact-store";
 import {
   artifactRowOf,
@@ -139,6 +138,7 @@ import {
   resolveConsumedArtifacts,
   withRepeatContext,
   seedContextArtifacts,
+  actionRunScope,
 } from "./scope";
 import {
   enrichRunScopeWithOutcomes,
@@ -1479,59 +1479,6 @@ async function executeAction(
 
 // ─── Helpers ─────────────────────────────────────────────────────────────
 
-/**
- * Project the dispatch scope into the {@link ActionRunScope} handed to an
- * action's `execute`. The internal `variables` key is normalized to the
- * public contract name `vars`, and the trigger identity (`id`, `event`,
- * `actor`) is projected so scripts can branch on which trigger fired and who
- * caused it.
- */
-function actionRunScope(ctx: DispatchContext): ActionRunScope {
-  const scope = ctx.scope as {
-    trigger?: {
-      id?: unknown;
-      event?: unknown;
-      actor?: unknown;
-      payload?: unknown;
-    };
-    artifacts?: unknown;
-    variables?: unknown;
-    repeat?: { index?: unknown; item?: unknown };
-  };
-  const trigger = scope.trigger;
-  const event = typeof trigger?.event === "string" ? trigger.event : "";
-  const result: ActionRunScope = {
-    trigger: {
-      id: typeof trigger?.id === "string" ? trigger.id : "",
-      event,
-      actor: isActor(trigger?.actor) ? trigger.actor : SYSTEM_ACTOR,
-      payload: coerceRecord(trigger?.payload),
-    },
-    artifacts: coerceRecord(scope.artifacts),
-    vars: coerceRecord(scope.variables),
-  };
-  if (scope.repeat && typeof scope.repeat.index === "number") {
-    result.repeat = { index: scope.repeat.index, item: scope.repeat.item };
-  }
-  return result;
-}
-
-/** Narrow an unknown scope value to a string-keyed record (else `{}`). */
-function coerceRecord(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
-}
-
-/** Structural check that a scope value is a usable {@link Actor}. */
-function isActor(value: unknown): value is Actor {
-  if (!value || typeof value !== "object") return false;
-  const candidate = value as Record<string, unknown>;
-  return (
-    typeof candidate.type === "string" && typeof candidate.id === "string"
-  );
-}
-
 async function recordSkipStep(
   ctx: DispatchContext,
   path: ActionPath,
@@ -1780,7 +1727,7 @@ async function executeProviderAction(
     result = await registered.execute({
       config: parsedConfig,
       consumedArtifacts: consumed,
-      scope: actionRunScope(ctx),
+      scope: actionRunScope(ctx.scope),
       runId: ctx.run.runId,
       automationId: ctx.run.automation.id,
       contextKey: ctx.run.contextKey,

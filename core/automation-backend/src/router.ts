@@ -1379,16 +1379,13 @@ export function createAutomationRouter(deps: RouterDeps) {
       // Redacted exactly like getExampleScope, so every editor test tool
       // shows identical values for the same run.
       const context = redactReplayContext({
-        context: buildReplayContext({
+        context: await buildReplayContext({
+          deps: dispatchDeps,
           run: {
             triggerEventId: run.triggerEventId,
             triggerPayload: run.triggerPayload,
           },
-          artifacts: artifactRows.map((row) => ({
-            artifactType: row.artifactType,
-            actionId: row.actionId,
-            data: row.data,
-          })),
+          artifacts: artifactRows,
           scopeSnapshot: runState?.scopeSnapshot,
         }),
       });
@@ -1423,6 +1420,10 @@ export function createAutomationRouter(deps: RouterDeps) {
         runAsAccess: runAs.access,
         subject: loaded.run.subject ?? undefined,
       });
+      const artifacts = await buildReplayArtifacts({
+        rows: loaded.artifactRows,
+        deps: dispatchDeps,
+      });
       const draft = await explainWithNames({
         loadNames: readerNames(context),
         explain: (names) =>
@@ -1430,7 +1431,7 @@ export function createAutomationRouter(deps: RouterDeps) {
             run: loaded.run,
             steps: loaded.steps,
             definition: automation.definition,
-            artifacts: buildReplayArtifacts(loaded.artifactRows),
+            artifacts,
             filters: dispatchDeps.filters,
             state,
             displayName: displayNameOf,
@@ -1609,7 +1610,10 @@ export function createAutomationRouter(deps: RouterDeps) {
       return resolveExampleScope({
         requestedRunId: input.runId,
         run,
-        artifactRows,
+        artifacts: await buildReplayArtifacts({
+          rows: artifactRows,
+          deps: dispatchDeps,
+        }),
         sample: {
           event,
           payload: registered

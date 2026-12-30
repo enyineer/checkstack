@@ -18,10 +18,6 @@ import {
   exampleScopeFromRun,
   exampleScopeFromSample,
 } from "./explain/example-scope";
-import {
-  buildReplayArtifacts,
-  type ReplayArtifactRow,
-} from "./script-test-replay";
 
 export interface ExampleScopeRunRow {
   id: string;
@@ -36,15 +32,15 @@ export interface ExampleScopeRunRow {
 export function resolveExampleScope({
   requestedRunId,
   run,
-  artifactRows,
+  artifacts,
   sample,
 }: {
   /** The run the caller asked for, or undefined for "the latest run". */
   requestedRunId: string | undefined;
   /** The fetched run (the requested one, else the latest), if any. */
   run: ExampleScopeRunRow | undefined;
-  /** The run's artifacts in chronological order. */
-  artifactRows: ReplayArtifactRow[];
+  /** The run's artifacts, from `buildReplayArtifacts`. */
+  artifacts: Record<string, unknown>;
   /**
    * The schema example to fall back to: the trigger event and, when that
    * trigger is registered, a payload built from its schema.
@@ -55,7 +51,7 @@ export function resolveExampleScope({
     const fromRun = exampleScopeFromRun({
       event: run.triggerEventId,
       payload: run.triggerPayload,
-      artifacts: buildReplayArtifacts(artifactRows),
+      artifacts,
       runAt: run.startedAt,
     });
     return {
