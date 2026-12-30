@@ -1,3 +1,4 @@
+import { deriveTriggerId as triggerIdOfEvent } from "@checkstack/automation-common";
 import type { AfterPluginsReadyContext } from "@checkstack/backend-api";
 /**
  * Trigger fan-in for the automation dispatch engine.
@@ -1301,11 +1302,10 @@ async function resolvePartitionKey(
 }
 
 /**
- * Derive a stable trigger id from the trigger declaration when the
- * operator hasn't assigned one. Slugifies the event id; collisions
- * within a single automation are the operator's responsibility (the
- * editor surfaces the `id` field as soon as a duplicate appears).
+ * The id of a trigger without an assigned one, from its event. Two triggers may
+ * end up with one id; validation refuses that where state is kept by id
+ * (`duplicateTriggerIdIssues`).
  */
 export function deriveTriggerId(trigger: Pick<Trigger, "event">): string {
-  return trigger.event.replaceAll(/[^a-z0-9]+/gi, "_").toLowerCase();
+  return triggerIdOfEvent(trigger.event);
 }
