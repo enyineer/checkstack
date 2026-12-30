@@ -283,7 +283,11 @@ export async function readMailbox({
       },
       { uid: true },
     );
-    const newestFirst = Array.isArray(uids) ? uids.toSorted((a, b) => b - a) : [];
+    // `false` is the server refusing the search. That is not "no matches".
+    if (!Array.isArray(uids)) {
+      throw new Error(`The server refused to search the mailbox "${path}"`);
+    }
+    const newestFirst = uids.toSorted((a, b) => b - a);
     // Only an age limit needs the arrival time of every match. Otherwise the
     // latest messages are enough to find the newest one.
     const inspected =

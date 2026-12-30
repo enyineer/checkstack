@@ -1,6 +1,7 @@
 import tls from "node:tls";
 import net from "node:net";
 import mqtt, { type MqttClient } from "mqtt";
+import { z } from "zod";
 import { describeTlsPeer } from "@checkstack/net-probe-utils";
 import type {
   MqttQos,
@@ -40,6 +41,19 @@ const REFUSED = /^Connection refused:/;
 function refusalOf({ error }: { error: Error }): { code: number } | undefined {
   const code = (error as { code?: unknown }).code;
   return REFUSED.test(error.message) && typeof code === "number" ? { code } : undefined;
+}
+
+const subackRefusalSchema = z.object({
+  packet: z.object({ granted: z.array(z.number()).min(1) }),
+});
+
+/**
+ * Did the broker answer SUBSCRIBE with a failure code (0x80 and above, for
+ * example an ACL)? mqtt.js reports that as an error carrying the SUBACK.
+ */
+function isRefusedSubscription({ error }: { error: Error }): boolean {
+  const parsed = subackRefusalSchema.safeParse(error);
+  return parsed.success && parsed.data.packet.granted.some((code) => code >= 0x80);
 }
 
 function textOf({ payload }: { payload: Buffer | Uint8Array }): string {
@@ -136,9 +150,13 @@ export async function openMqttSession({
   const subscribe = (topic: string, qos: MqttQos): Promise<boolean> =>
     new Promise((resolve, reject) => {
       client.subscribe(topic, { qos }, (error, granted) => {
-        if (error) return reject(error);
-        // QoS 128 is the broker's refusal (ACL): its answer, not a failure.
-        resolve((granted ?? []).every((entry) => entry.qos !== 128));
+        // A refusal is the broker's answer, not a failure.
+        if (error) {
+          return isRefusedSubscription({ error })
+            ? resolve(false)
+            : reject(error);
+        }
+        resolve((granted ?? []).every((entry) => entry.qos < 0x80));
       });
     });
 

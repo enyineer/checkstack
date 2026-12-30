@@ -1,7 +1,7 @@
 import { tlsServerName, withGuardedAddress } from "@checkstack/net-probe-utils";
 import { z } from "zod";
 import { guardClient } from "./driver-guard";
-import { Client, type ClientConfig } from "pg";
+import { Client, type ClientConfig, type QueryResult } from "pg";
 import {
   MAX_HOSTNAME_CHARS,
   MAX_IDENTIFIER_CHARS,
@@ -295,13 +295,25 @@ async function connectPinned(config: ClientConfig): Promise<Client> {
 }
 
 // Default client using pg
+/**
+ * A query with several statements answers with one result per statement. The
+ * last one that returns rows is the query's answer; with none, the last one.
+ */
+export function answerOf(
+  result: QueryResult | QueryResult[],
+): DbQueryResult {
+  const results = Array.isArray(result) ? result : [result];
+  const answer =
+    results.findLast((entry) => entry.fields.length > 0) ?? results.at(-1);
+  return { rowCount: answer?.rowCount ?? null, rows: answer?.rows ?? [] };
+}
+
 const defaultDbClient: DbClient = {
   async connect(config) {
     const client = await connectPinned(config);
     return {
       async query(sql: string): Promise<DbQueryResult> {
-        const result = await client.query(sql);
-        return { rowCount: result.rowCount, rows: result.rows };
+        return answerOf(await client.query(sql));
       },
       async end() {
         await client.end();
