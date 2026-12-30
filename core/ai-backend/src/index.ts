@@ -26,6 +26,7 @@ import {
   aiScriptContextCatalogRef,
   aiSkillResolverRef,
   aiAgentRunnerRef,
+  aiModelConnectionsRef,
 } from "@checkstack/ai-backend-api";
 import { createAiSkillRegistry } from "./skill-registry";
 import { createScriptContextCatalog } from "./script-contexts";
@@ -504,6 +505,10 @@ export default createBackendPlugin({
         // automation-backend. Reuses the same resolver + connection resolution
         // as chat; runs no human-gated propose/apply (the action auto-applies
         // non-destructive tools through the principal's own client).
+        env.registerService({
+          ref: aiModelConnectionsRef,
+          impl: chatConnectionResolver,
+        });
         env.registerService({
           ref: aiAgentRunnerRef,
           impl: createAgentRunner({

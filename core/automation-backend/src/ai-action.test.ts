@@ -2,7 +2,7 @@ import { describe, expect, it, mock } from "bun:test";
 import { z } from "zod";
 import { coreServices, type RpcClient } from "@checkstack/backend-api";
 import { toJsonSchema, type Logger } from "@checkstack/common";
-import { aiAgentRunnerRef, type AgentTaskInput } from "@checkstack/ai-backend-api";
+import { aiAgentRunnerRef, aiModelConnectionsRef, type AgentTaskInput } from "@checkstack/ai-backend-api";
 import { createMockLogger, createMockRpcClient, stubRpcClient } from "@checkstack/test-utils-backend";
 import {
   aiAnalyzeAction,
@@ -262,29 +262,26 @@ describe("aiAnalyzeAction", () => {
 });
 
 describe("aiAnalyzeAction.dryRun", () => {
-  const connection = (providerId: string) => ({
-    id: "conn-1",
-    providerId,
-    name: "Main LLM",
-    configPreview: {},
-  });
-  const rpcWith = (conn: unknown) =>
-    stubRpcClient({
-      forPlugin: () => ({
-        getConnection: async () => {
-          if (!conn) throw new Error("not found");
-          return conn;
-        },
-      }),
-    });
-  const providerId = "ai.openai-compatible";
-  const ctx = (over: { conn?: unknown; runAs?: string | null; config?: object }) => ({
+  type Services = ReturnType<typeof makeGetService>["getService"];
+  /** A connections lookup in front of the other services. */
+  const withConnection = ({
+    name = "Main LLM",
+    getService,
+  }: {
+    name?: string | null;
+    getService?: Services;
+  }) =>
+    (async <T>(ref: { id: string }): Promise<T> => {
+      if (ref.id === aiModelConnectionsRef.id) {
+        return { describe: async () => (name ? { name } : undefined) } as unknown as T;
+      }
+      if (getService) return getService<T>(ref as never);
+      throw new Error(`unexpected service ref ${ref.id}`);
+    }) as Services;
+  const ctx = (over: { runAs?: string | null; config?: object }) => ({
     ...baseCtx,
     runAs: over.runAs === undefined ? "svc-1" : over.runAs,
-    rpcClient: rpcWith(over.conn === undefined ? connection(providerId) : over.conn),
-    getService: (async () => {
-      throw new Error("no services expected");
-    }) as never,
+    getService: withConnection({}),
     config: { ...baseConfig, ...over.config } as never,
   });
 
@@ -293,7 +290,7 @@ describe("aiAnalyzeAction.dryRun", () => {
     const { getService } = makeGetService({ enriched: null, runner });
     const result = await aiAnalyzeAction.dryRun!({
       ...ctx({}),
-      getService,
+      getService: withConnection({ getService }),
       scope: {
         trigger: { id: "t", event: "e", actor: { type: "system" }, payload: { a: 1 } },
         artifacts: {},
@@ -301,6 +298,7 @@ describe("aiAnalyzeAction.dryRun", () => {
       } as never,
     });
     expect(result.ok).toBe(true);
+    expect(result.dryRun?.summary).toContain("Main LLM");
     expect(result.dryRun?.payload).toMatchObject({
       connectionId: "conn-1",
       prompt: "Analyze and act",
@@ -311,21 +309,14 @@ describe("aiAnalyzeAction.dryRun", () => {
   });
 
   it("reports a missing service account, connection and prompt together", async () => {
-    const result = await aiAnalyzeAction.dryRun!(
-      ctx({ conn: null, runAs: null, config: { prompt: "" } }),
-    );
+    const result = await aiAnalyzeAction.dryRun!({
+      ...ctx({ runAs: null, config: { prompt: "" } }),
+      getService: withConnection({ name: null }),
+    });
     expect(result.ok).toBe(false);
     expect(result.error).toContain("service account");
-    expect(result.error).toContain("AI connection conn-1");
+    expect(result.error).toContain("AI connection was not found");
     expect(result.error).toContain("needs a prompt");
-  });
-
-  it("rejects a connection of another provider", async () => {
-    const result = await aiAnalyzeAction.dryRun!(
-      ctx({ conn: connection("jira.jira") }),
-    );
-    expect(result.ok).toBe(false);
-    expect(result.error).toContain("not an OpenAI-compatible");
   });
 });
 
