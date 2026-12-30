@@ -70,7 +70,7 @@ import { createResourceDeletedListener } from "./resource-deleted-listener";
 import { createScopedSystemAccessResolver } from "./system-access-resolver";
 import { AiSystemScopeRegistry } from "./system-scope";
 import { createChatService } from "./chat/chat-service";
-import type { ChatConnectionResolver } from "./chat/chat-service";
+import { createChatConnectionResolver } from "./chat/connection-resolver";
 import { createChatRequestHandler } from "./chat/chat-handler";
 import { createToolInputRedactor } from "./redact-input";
 import { createActiveChatStreams } from "./chat/active-streams";
@@ -486,19 +486,12 @@ export default createBackendPlugin({
         // never leave the backend. Read tools re-enter the live router as the
         // logged-in user (handler authz holds); mutating/destructive tools go
         // through propose/apply and surface a confirm card.
-        const chatConnectionResolver: ChatConnectionResolver = {
-          async resolve({ connectionId }) {
+        const chatConnectionResolver = createChatConnectionResolver({
+          getConnection: async (connectionId) => {
             const connectionStore = await env.getService(connectionStoreRef);
-            const conn =
-              await connectionStore.getConnectionWithCredentials(connectionId);
-            if (!conn) return;
-            const parsed = OpenAiCompatibleConnectionSchema.safeParse(
-              conn.config,
-            );
-            if (!parsed.success) return;
-            return parsed.data satisfies OpenAiCompatibleConnection;
+            return await connectionStore.getConnectionWithCredentials(connectionId);
           },
-        };
+        });
 
         // Headless agent runner (the engine behind the automation "AI Action").
         // Exposed as a service so automation-backend can drive a bounded agent
