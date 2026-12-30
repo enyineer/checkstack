@@ -28,6 +28,12 @@ import { hangupTwiml, renderTwiml } from "./twiml";
 /** Twilio webhook bodies are a few hundred bytes; refuse anything near this before verifying it. */
 export const MAX_WEBHOOK_BODY_BYTES = 64 * 1024;
 
+/**
+ * Longest a webhook waits for the assistant. Twilio gives up after 15 seconds
+ * and ends the call, so a step's longer assistant time cannot apply here.
+ */
+export const ASSISTANT_LIMIT_MS = 10_000;
+
 export interface WebhookLogger {
   warn(message: string): void;
   debug(message: string): void;
@@ -41,6 +47,7 @@ export interface WebhookHandlerDeps {
   >;
   logger: WebhookLogger;
   now?: () => Date;
+  assistantLimitMs?: number;
 }
 
 const text = ({ status, body }: { status: number; body: string }) =>
@@ -223,7 +230,25 @@ export function createWebhookHandler({
   host,
   logger,
   now = () => new Date(),
+  assistantLimitMs = ASSISTANT_LIMIT_MS,
 }: WebhookHandlerDeps) {
+  /** `work`, or undefined when it takes longer than the limit. */
+  async function withinLimit<T>({
+    work,
+  }: {
+    work: Promise<T>;
+  }): Promise<T | undefined> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const limit = new Promise<undefined>((resolve) => {
+      timer = setTimeout(() => resolve(undefined), assistantLimitMs);
+    });
+    try {
+      return await Promise.race([work, limit]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async function loadConfig(): Promise<TwilioConfig | undefined> {
     try {
       const resolved = resolveTwilioConfig({
@@ -274,11 +299,13 @@ export function createWebhookHandler({
       responder: {
         respond: async ({ stepId, transcript }) => {
           try {
-            return await host.respond({
-              providerId: TWILIO_PROVIDER_ID,
-              callId: turn.callId,
-              stepId,
-              transcript,
+            return await withinLimit({
+              work: host.respond({
+                providerId: TWILIO_PROVIDER_ID,
+                callId: turn.callId,
+                stepId,
+                transcript,
+              }),
             });
           } catch (error) {
             logger.warn(
