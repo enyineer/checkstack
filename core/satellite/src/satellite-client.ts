@@ -561,7 +561,7 @@ export class SatelliteClient {
   private handleDisconnect(): void {
     this.connected = false;
     this.stopTimers();
-    // First: whatever runs next must already see the checks as paused.
+    // First: whatever runs next must already see the connection as gone.
     this.config.onDisconnect?.();
     this.resultBuffer.connectionLost();
     for (const pending of [

@@ -181,9 +181,9 @@ result up. The buffer is bounded and drops its oldest results when full. A core 
 does not announce `acknowledges` confirms nothing, and the agent then lets go of
 a result when it is sent.
 
-The agent stops its scheduler while it is disconnected: only results that were
-finished or in progress when the connection dropped are delivered later. It
-starts checks again with the next `authenticated`.
+The agent keeps its scheduler running while it is disconnected, with the last
+assignments. A run that needs a secret from the core is skipped and runs again
+with the next `authenticated`, which also applies any assignment change.
 
 While a secret of the check cannot be read, the core cannot mask it out of the
 result. The verdict still counts, but the run is stored without its details.

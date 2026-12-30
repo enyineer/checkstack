@@ -17,9 +17,9 @@ export interface ScheduledRun {
 }
 
 /**
- * What became of a run. `skipped` means it never got to probe the target (the
- * connection to the core was lost while it waited for its secrets), so it is
- * due again as soon as possible instead of one interval later.
+ * What became of a run. `skipped` means it never got to probe the target (it
+ * needed secrets and there was no connection to the core), so it runs again as
+ * soon as the core sends the assignments, without waiting for its interval.
  */
 export type RunOutcome = "done" | "skipped";
 
@@ -47,6 +47,8 @@ interface Entry {
   timer: ReturnType<typeof setTimeout> | undefined;
   /** Whether this content ran at least once. */
   started: boolean;
+  /** The last run could not get its secrets from the core. */
+  skipped: boolean;
   /** Its first run waits until a run of the previous content has ended. */
   waitingForRunning: boolean;
 }
@@ -60,9 +62,6 @@ const START_SPACING_MS = 100;
 /** ... but the last of them starts within this window. */
 const START_WINDOW_MS = 30_000;
 
-/** How long a skipped run waits before it is tried again. */
-const SKIPPED_RETRY_MS = 1000;
-
 /**
  * Local scheduler for satellite health check execution.
  *
@@ -72,14 +71,14 @@ const SKIPPED_RETRY_MS = 1000;
  * together are spread out, so a satellite with hundreds of checks does not
  * open every connection and request every secret in the same moment.
  *
+ * It keeps running while the core is unreachable, with the last assignments.
+ *
  * One check never runs twice at the same time: while a run is in progress its
  * next interval is skipped, and a changed check starts once it has ended.
  */
 export class Scheduler {
   private readonly entries = new Map<string, Entry>();
-  /** The checks as they were when {@link stop} paused them. */
-  private paused = new Map<string, Entry>();
-  /** The runs in progress. They outlive an update and a `stop()`. */
+  /** The runs in progress. They outlive an update. */
   private readonly running = new Map<
     string,
     { run: ScheduledRun; superseded: boolean }
@@ -115,10 +114,10 @@ export class Scheduler {
     const now = performance.now();
     const due: Entry[] = [];
     for (const [key, run] of runs) {
-      const known = this.entries.get(key) ?? this.paused.get(key);
+      const known = this.entries.get(key);
       if (known && sameContent(known.run, run)) {
-        this.entries.set(key, known);
-        if (known.nextDue <= now) due.push(known);
+        if (known.skipped || known.nextDue <= now) due.push(known);
+        known.skipped = false;
         continue;
       }
       this.config.logger?.debug(
@@ -130,12 +129,12 @@ export class Scheduler {
         nextDue: now,
         timer: undefined,
         started: false,
+        skipped: false,
         waitingForRunning: false,
       };
       this.entries.set(key, entry);
       due.push(entry);
     }
-    this.paused.clear();
 
     const spacing = Math.min(START_SPACING_MS, START_WINDOW_MS / due.length);
     for (const [index, entry] of due.entries()) {
@@ -148,16 +147,9 @@ export class Scheduler {
     );
   }
 
-  /**
-   * Stop all timers, until the next {@link updateAssignments}. A check that is
-   * unchanged then keeps its rhythm, so a reconnect does not run it early.
-   */
+  /** Stop all checks, when the satellite shuts down. */
   stop(): void {
-    for (const [key, entry] of this.entries) {
-      clearTimeout(entry.timer);
-      entry.timer = undefined;
-      this.paused.set(key, entry);
-    }
+    for (const entry of this.entries.values()) clearTimeout(entry.timer);
     this.entries.clear();
   }
 
@@ -224,19 +216,13 @@ export class Scheduler {
     key: string;
     outcome: RunOutcome;
   }): void {
-    const active = this.entries.get(key);
-    const entry = active ?? this.paused.get(key);
+    const entry = this.entries.get(key);
     if (!entry) return;
-    const waiting = entry.waitingForRunning;
+    entry.skipped = outcome === "skipped";
+    if (!entry.waitingForRunning) return;
     entry.waitingForRunning = false;
-    if (outcome === "skipped") {
-      entry.nextDue = performance.now() + SKIPPED_RETRY_MS;
-    } else if (waiting) {
-      entry.nextDue = performance.now();
-    } else {
-      return;
-    }
-    if (active) this.arm({ key, entry });
+    entry.nextDue = performance.now();
+    this.arm({ key, entry });
   }
 }
 
