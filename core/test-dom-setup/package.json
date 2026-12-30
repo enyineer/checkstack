@@ -12,6 +12,9 @@
   "exports": {
     ".": {
       "import": "./src/index.ts"
+    },
+    "./control-rows": {
+      "import": "./src/control-rows.ts"
     }
   },
   "dependencies": {

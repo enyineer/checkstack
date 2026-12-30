@@ -63,6 +63,23 @@ Outside a `FormGrid` a `FormRow` lays itself out as a plain column.
 > [!NOTE]
 > Subgrid needs a browser from late 2023 or newer. Older browsers still render the rows, only without cross-column alignment.
 
+## Put controls side by side
+
+A search box, a dropdown, a button group and a switch in one row sit on one line. Use `DataTableFilterBar` for the filters of a list, a table or not; other controls go in as its children:
+
+```tsx
+<DataTableFilterBar
+  noun={{ singular: "endpoint", plural: "endpoints" }}
+  filters={filters}
+  onFiltersChange={setFilters}
+  facets={[{ id: "plugin", label: "Plugin", options: plugins }]}
+>
+  <SegmentedControl ariaLabel="Read or write" options={effects} value={effect} onValueChange={setEffect} />
+</DataTableFilterBar>
+```
+
+In a row of your own, use `items-center` and one control size. A visible label above only one of the controls moves the others off its line, so name a filter by its options ("Any plugin") instead. A component never sets `self-start` or another `self-*` on itself: the row decides where its controls sit.
+
 ## Put an icon in an input
 
 Pass `leadingIcon` to `Input` or `PasswordField`. The control makes the room for it, so do not lay an icon over an input that has its own `pl-9`.
@@ -121,6 +138,8 @@ import { SuggestInput } from "@checkstack/ui";
 
 | Guard | Fails when |
 | --- | --- |
+| `core/e2e/tests/page-frame.spec.ts` and `bun run check:storybook` | controls side by side in a row are not on one line, measured on every page and in every story |
+| `core/ui/src/components/shared-layout.guard.test.tsx` | a shared component sets `self-*` on itself |
 | `scripts/form-layout.test.ts` | frontend code has a raw `<label>` (use `Label` or `FormRow`), a `<datalist>` or `list=` on an input, an `h-*` class on a control, or a grid / flex container whose direct children hold two or more labeled controls (use `FormGrid`) |
 | `scripts/form-parts.test.ts` | a label, hint or placeholder says "optional", an input is padded for a hand-placed icon, a `<form>` lets the browser report problems, or a page guards unsaved changes without a save bar |
 | `core/ui/src/components/controlHeight.test.tsx` | a control in `@checkstack/ui` does not carry the shared height, or carries another `h-*` |

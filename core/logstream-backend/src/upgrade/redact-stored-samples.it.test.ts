@@ -24,7 +24,7 @@ describe.skipIf(!isIntegrationEnabled())("redacting stored samples (integration)
   it("redacts stored pattern and event samples, once", async () => {
     const now = new Date();
     await test.db.insert(schema.logPatterns).values(
-      [`push failed token ${KEY}`, "Authorization: Bearer abc123def456ghi789", "task-force ok", KEY].map(
+      [`push failed token ${KEY}`, `Authorization: Bearer ${"a1".repeat(9)}`, "task-force ok", KEY].map(
         (sample, i) => ({
           id: `p${i}`,
           streamId: "s1",

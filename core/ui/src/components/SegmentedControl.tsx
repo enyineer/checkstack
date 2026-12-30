@@ -170,8 +170,12 @@ function segmentClasses({
  * How much room the control asks its parent for, the same as segments and as a
  * dropdown. Beside a sibling in a row, a dropdown that asked for more would get
  * enough room to return to segments, which then would not fit, forever.
+ *
+ * Its size is its own (`w-fit h-fit`, so no parent stretches it); where it sits
+ * is the row's choice. A `self-*` here would pin it to the top of a row whose
+ * other controls are centered or at the bottom.
  */
-const ROOM_CLASSES = "w-fit max-w-full min-w-0 self-start justify-self-start";
+const ROOM_CLASSES = "w-fit h-fit max-w-full min-w-0 justify-self-start";
 
 const GROUP_CLASSES = cn(
   ROOM_CLASSES,

@@ -23,6 +23,7 @@
     "@checkstack/logstream-common": "workspace:*",
     "@checkstack/scripts": "workspace:*",
     "@checkstack/storage-s3-backend": "workspace:*",
+    "@checkstack/test-dom-setup": "workspace:*",
     "@checkstack/test-utils-frontend": "workspace:*",
     "@checkstack/tracestream-common": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",

@@ -110,7 +110,6 @@ export function DataTableFilterBar<TView extends string = string>({
     >
       {view && (
         <SegmentedControl
-          size="sm"
           ariaLabel={view.ariaLabel}
           options={view.options}
           value={view.value}

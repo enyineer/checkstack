@@ -1,18 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import {
+  DataTableFilterBar,
   Badge,
   Button,
   CopyableValue,
-  SearchInput,
   QueryErrorState,
   MarkdownBlock,
   SegmentedControl,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   SettingsPageLayout,
   StatusBadge,
   Toggle,
@@ -76,8 +71,6 @@ const ERROR_CODE_COLUMNS: ListColumns<ApiOverview["errorCodes"][number]> = {
 };
 
 type View = "overview" | "endpoints";
-
-const ALL_PLUGINS = "__all";
 
 function MethodChip({ method }: { method: string }) {
   return (
@@ -402,38 +395,29 @@ export function ApiDocsPage() {
 
           {view === "endpoints" && (
             <>
-              <Panel className="flex flex-wrap items-end gap-3">
-                <div className="min-w-56 flex-1">
-                  <SearchInput
-                    what="endpoints"
-                    value={filters.query}
-                    onValueChange={(query) => update({ query })}
-                  />
-                </div>
-                <div className="w-48">
-                  <span id="api-plugin-label" className="mb-1 block text-xs text-muted-foreground">
-                    Plugin
-                  </span>
-                  <Select
-                    value={filters.plugin === "" ? ALL_PLUGINS : filters.plugin}
-                    onValueChange={(value) => update({ plugin: value === ALL_PLUGINS ? "" : value })}
-                  >
-                    <SelectTrigger aria-labelledby="api-plugin-label">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={ALL_PLUGINS}>Any plugin</SelectItem>
-                      {(overview?.plugins ?? []).map((plugin) => (
-                        <SelectItem key={plugin.id} value={plugin.id}>
-                          {plugin.title}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+              <DataTableFilterBar
+                noun={{ singular: "endpoint", plural: "endpoints" }}
+                filters={{
+                  query: filters.query,
+                  facets: filters.plugin === "" ? {} : { plugin: filters.plugin },
+                }}
+                onFiltersChange={({ query, facets }) =>
+                  update({ query, plugin: facets.plugin ?? "" })
+                }
+                facets={[
+                  {
+                    id: "plugin",
+                    label: "Plugin",
+                    kind: "search",
+                    options: (overview?.plugins ?? []).map(({ id, title }) => ({
+                      value: id,
+                      label: title,
+                    })),
+                  },
+                ]}
+              >
                 <SegmentedControl<EffectFilter>
                   ariaLabel="Read or write"
-                  size="sm"
                   value={filters.effect}
                   onValueChange={(effect) => update({ effect })}
                   options={[
@@ -444,7 +428,6 @@ export function ApiDocsPage() {
                 />
                 <SegmentedControl<AudienceFilter>
                   ariaLabel="Who can call"
-                  size="sm"
                   value={filters.audience}
                   onValueChange={(audience) => update({ audience })}
                   options={[
@@ -461,7 +444,7 @@ export function ApiDocsPage() {
                   />
                   <span className="text-sm">Only what I can call</span>
                 </div>
-              </Panel>
+              </DataTableFilterBar>
               <p className="text-xs text-muted-foreground" aria-live="polite">
                 {filtered.length} of {countLabel({ count: endpoints.length, singular: "endpoint" })}
                 {filters.mineOnly
