@@ -88,6 +88,14 @@ describe("sign-in return", () => {
     expect(stripIdentityReturn({ search: "?identityConnected=x" })).toBe("");
   });
 
+  it("reads why an account was not connected", () => {
+    expect(readIdentityReturn({ search: "?error=Start%20again." })).toEqual({
+      kind: "error",
+      message: "Start again.",
+    });
+    expect(stripIdentityReturn({ search: "?error=nope&tab=1" })).toBe("?tab=1");
+  });
+
   it("names how an identity was proven", () => {
     expect(sourceLabel({ source: "login", channel: "Backstage" })).toBe("signed in with Backstage");
     expect(sourceLabel({ source: "legacy", channel: "Backstage" })).toBe("kept from your previous settings");
