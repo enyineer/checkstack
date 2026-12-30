@@ -1973,7 +1973,8 @@ export const createNotificationRouter = ({
         }
 
         // Build the OAuth authorization URL
-        const baseUrl = process.env.BASE_URL ?? "http://localhost:3000";
+        // The same origin as in the setup guide and the token exchange.
+        const baseUrl = publicBaseUrl({ env: process.env });
         const callbackUrl = `${baseUrl}/api/notification/oauth/${strategyId}/callback`;
         const defaultReturnUrl = resolveRoute(notificationRoutes.routes.settings);
 
