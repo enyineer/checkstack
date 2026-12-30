@@ -28,6 +28,7 @@ const ROOT = findMonorepoRoot({ from: path.dirname(fileURLToPath(import.meta.url
  */
 const SHIPPING_DECISIONS: Record<string, string> = {
   "active-option-names.test.ts": "the queues and caches whose names are tested",
+  "first-stable-release.test.ts": "the public packages that become 1.0",
   "notification-channel-contract.test.ts": "the channels whose delivery is tested",
   "speech-engine-plugins.test.ts": "the speech engines built into the image",
   "public-renderer-remotes.test.ts": "the public remotes copied into the image",
