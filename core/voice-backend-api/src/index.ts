@@ -441,6 +441,11 @@ export interface SpeechToTextEngine {
   locales?: readonly string[];
   /** The audio formats `transcribe` accepts. Absent: only {@link DEFAULT_AUDIO_FORMAT}. */
   inputFormats?: readonly AudioFormat[];
+  /**
+   * Whether the engine as it is set up NOW (the installed model) understands
+   * a language. Without it, `locales` decides.
+   */
+  understands?(args: { locale: string }): Promise<boolean>;
   /** Why the engine cannot run (no binary, no model), or undefined when ready. */
   checkAvailable(): Promise<EngineAvailability>;
   transcribe(

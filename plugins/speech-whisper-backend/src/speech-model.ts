@@ -4,7 +4,9 @@
  * `library/entries.ts`), installed by the library's reconciler on an
  * administrator's request and verified against the pinned SHA-256 and size.
  *
- * Both are English-only models of whisper.cpp. The URLs are pinned to a commit
+ * Two families: the English-only models (the default) and the multilingual
+ * ones, which also understand German and serve English and German flows on
+ * one server. The URLs are pinned to a commit
  * of the official `ggerganov/whisper.cpp` Hugging Face repository (not `main`),
  * so the bytes behind them cannot change; the checksum is the second line of
  * defense.
@@ -16,6 +18,10 @@
  * - `base.en` (~148 MB): about 3x faster (1-2 s on 2 threads). Less accurate on
  *   unusual words, which the step's phrase hints and the key fallback absorb.
  *   The choice for small servers.
+ *
+ * Multilingual, measured on German phone audio (8 kHz) with 4 threads: `base`
+ * takes about 1.0 s per answer and 370 MB, `small` 2.7 s and 880 MB,
+ * `small` quantized (q5_1) 2.3 s and 580 MB.
  */
 export interface SpeechModelDefinition {
   id: string;
@@ -29,6 +35,8 @@ export interface SpeechModelDefinition {
   description: string;
   /** CPU cores the model needs to answer inside a call's budget. */
   minCpuCores: number;
+  /** Understands many languages, not only English. */
+  multilingual: boolean;
 }
 
 /** CPU cores `small.en` needs to answer inside a call's budget (see above). */
@@ -48,6 +56,7 @@ export const WHISPER_SMALL_EN: SpeechModelDefinition = {
   description:
     "More accurate. Needs about 4 free CPU cores to answer within a few seconds.",
   minCpuCores: SMALL_MODEL_MIN_CORES,
+  multilingual: false,
 };
 
 export const WHISPER_BASE_EN: SpeechModelDefinition = {
@@ -60,6 +69,7 @@ export const WHISPER_BASE_EN: SpeechModelDefinition = {
   description:
     "About 3 times faster and 3 times smaller. The choice for servers with 1 or 2 CPU cores.",
   minCpuCores: 1,
+  multilingual: false,
 };
 
 export const WHISPER_TINY_EN: SpeechModelDefinition = {
@@ -72,11 +82,57 @@ export const WHISPER_TINY_EN: SpeechModelDefinition = {
   description:
     "Smallest and fastest. Good for short fixed answers on a single core; makes more mistakes on unusual words.",
   minCpuCores: 1,
+  multilingual: false,
 };
 
-/** The models an administrator can choose from, most accurate first. */
+export const WHISPER_BASE: SpeechModelDefinition = {
+  id: "whisper-base",
+  fileName: "ggml-base.bin",
+  url: whisperUrl("ggml-base.bin"),
+  sha256: "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe",
+  sizeBytes: 147_951_465,
+  label: "Whisper base, many languages",
+  description:
+    "Understands English and German. About 1 second per answer on 4 CPU cores.",
+  minCpuCores: 1,
+  multilingual: true,
+};
+
+export const WHISPER_SMALL_Q5: SpeechModelDefinition = {
+  id: "whisper-small-q5_1",
+  fileName: "ggml-small-q5_1.bin",
+  url: whisperUrl("ggml-small-q5_1.bin"),
+  sha256: "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb",
+  sizeBytes: 190_085_487,
+  label: "Whisper small (compressed), many languages",
+  description:
+    "Understands English and German, better with unusual words than base. Needs about 4 free CPU cores.",
+  minCpuCores: SMALL_MODEL_MIN_CORES,
+  multilingual: true,
+};
+
+export const WHISPER_SMALL: SpeechModelDefinition = {
+  id: "whisper-small",
+  fileName: "ggml-small.bin",
+  url: whisperUrl("ggml-small.bin"),
+  sha256: "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b",
+  sizeBytes: 487_601_967,
+  label: "Whisper small, many languages",
+  description:
+    "The most accurate for German. Needs about 4 free CPU cores and 0.9 GB of memory.",
+  minCpuCores: SMALL_MODEL_MIN_CORES,
+  multilingual: true,
+};
+
+/**
+ * The models an administrator can choose from. English only ones first (they
+ * are the default of a new install), then the multilingual ones.
+ */
 export const SPEECH_MODELS: readonly SpeechModelDefinition[] = [
   WHISPER_SMALL_EN,
   WHISPER_BASE_EN,
   WHISPER_TINY_EN,
+  WHISPER_BASE,
+  WHISPER_SMALL_Q5,
+  WHISPER_SMALL,
 ];

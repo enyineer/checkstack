@@ -18,6 +18,7 @@ import {
   type CallEvent,
   type CallRecord,
   type FlowGraph,
+  type FlowLanguage,
   type CompiledCallFlow,
   type SpeechReply,
 } from "@checkstack/voice-common";
@@ -61,7 +62,8 @@ export interface RequestCallInput {
   /** The person dialed (the key presser is identified as them). */
   userId: string;
   to: string;
-  locale?: string;
+  /** The language of a draft flow (`graph`); a stored flow brings its own. */
+  language?: FlowLanguage;
   /** An explicit flow graph (a test call of a draft); otherwise the flow is resolved. */
   graph?: FlowGraph;
   requestedFlowId?: string;
@@ -677,13 +679,15 @@ export function createCallService(deps: CallServiceDeps) {
           message: `The ${resolveText(provider.label)} provider is not configured yet.`,
         });
       }
-      const locale = input.locale ?? "en";
+      // A call speaks and listens in the language of the flow it runs.
+      let locale = input.language ?? "en";
       let flowId: string | null = null;
       let graph: FlowGraph;
       if (input.graph) {
         graph = await assertValidGraph({
           graph: input.graph,
           nodes: deps.flowNodes,
+          language: locale,
         });
       } else {
         const chosen = await deps.flows.resolve({
@@ -692,6 +696,7 @@ export function createCallService(deps: CallServiceDeps) {
         });
         flowId = chosen.id;
         graph = chosen.graph;
+        locale = chosen.language;
       }
       const compiledForCall = await compileForCall({
         graph,

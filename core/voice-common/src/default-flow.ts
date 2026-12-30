@@ -1,16 +1,40 @@
-import type { FlowGraph } from "./call-flow";
+import {
+  FALLBACK_LOCALE,
+  type FlowGraph,
+  type FlowLanguage,
+} from "./call-flow";
 import { VOICE_NODE_TYPES } from "./voice-nodes";
 
-export function defaultCallFlowGraph(): FlowGraph {
+const TEXTS: Record<
+  FlowLanguage,
+  { alert: string; acknowledged: string; escalating: string }
+> = {
+  en: {
+    alert:
+      "Checkstack alert: {{problem.title}} on {{system.name}}. Press 1 to acknowledge, press 2 to escalate to the next person, press 9 to repeat.",
+    acknowledged: "Acknowledged. Thank you.",
+    escalating: "Escalating to the next person. Thank you.",
+  },
+  de: {
+    alert:
+      "Checkstack-Alarm: {{problem.title}} auf {{system.name}}. Drücken Sie die 1 zum Bestätigen, die 2 zum Weiterleiten an die nächste Person und die 9 zum Wiederholen.",
+    acknowledged: "Bestätigt. Vielen Dank.",
+    escalating: "Ich leite an die nächste Person weiter. Vielen Dank.",
+  },
+};
+
+/** The built-in alert call, and the start of a new flow, in a flow language. */
+export function defaultCallFlowGraph({
+  language = FALLBACK_LOCALE,
+}: { language?: FlowLanguage } = {}): FlowGraph {
+  const texts = TEXTS[language];
   return {
     entryNodeId: "alert",
     nodes: [
       {
         id: "alert",
         type: VOICE_NODE_TYPES.keypress,
-        prompt: {
-          en: "Checkstack alert: {{problem.title}} on {{system.name}}. Press 1 to acknowledge, press 2 to escalate to the next person, press 9 to repeat.",
-        },
+        prompt: { [language]: texts.alert },
         keys: ["1", "2", "9"],
         timeoutSeconds: 8,
         maxRetries: 2,
@@ -19,13 +43,13 @@ export function defaultCallFlowGraph(): FlowGraph {
         id: "acknowledge",
         type: VOICE_NODE_TYPES.action,
         action: "acknowledge",
-        confirm: { en: "Acknowledged. Thank you." },
+        confirm: { [language]: texts.acknowledged },
       },
       {
         id: "escalate",
         type: VOICE_NODE_TYPES.action,
         action: "escalate",
-        confirm: { en: "Escalating to the next person. Thank you." },
+        confirm: { [language]: texts.escalating },
       },
       // Not answering ends the call here; outcome cards end it themselves.
       { id: "hangup", type: VOICE_NODE_TYPES.hangup },

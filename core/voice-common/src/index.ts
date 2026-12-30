@@ -206,3 +206,4 @@ export {
   variantOffering,
   viewerLocale,
 } from "./speech-languages";
+export { localizeNodeConfig } from "./default-texts";

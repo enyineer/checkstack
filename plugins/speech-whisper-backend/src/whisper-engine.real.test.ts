@@ -66,3 +66,42 @@ run("whisper.cpp for real", () => {
     expect(heard.text.length).toBeLessThan(12);
   }, 60_000);
 });
+
+/**
+ * German over a real multilingual model, spoken by the real German voice.
+ * Needs a multilingual model in WHISPER_MULTILINGUAL_MODEL_PATH and German
+ * 8 kHz recordings (`<name>.wav`) in WHISPER_GERMAN_AUDIO_DIR.
+ */
+const GERMAN_MODEL = process.env.WHISPER_MULTILINGUAL_MODEL_PATH;
+const GERMAN_AUDIO = process.env.WHISPER_GERMAN_AUDIO_DIR;
+const runGerman = GERMAN_MODEL && GERMAN_AUDIO ? describe : describe.skip;
+
+runGerman("whisper.cpp for real, in German", () => {
+  const stt = createWhisperEngine({
+    files: async () => ({ "whisper-base": GERMAN_MODEL! }),
+  });
+
+  it("understands the answers of a German alert call", async () => {
+    for (const [file, expected] of [
+      ["thorsten-1", /ich kümmere mich darum/i],
+      ["thorsten-2", /was ist das problem mit/i],
+      ["thorsten-3", /bestätigen/i],
+    ] as const) {
+      const wav = new Uint8Array(
+        await Bun.file(`${GERMAN_AUDIO}/${file}.wav`).arrayBuffer(),
+      );
+      const pcm = resamplePcm16({ pcm: parseWavPcm16({ wav }) });
+      const startedAt = Date.now();
+      const heard = await stt.transcribe({
+        audio: pcm16ToBytes({ samples: pcm.samples }),
+        format: "pcm_s16le_8k",
+        locale: "de",
+        hints: ["ja", "bestätigen", "ich kümmere mich darum"],
+      });
+      console.log(
+        `[whisper de] ${file} -> "${heard.text}" (${Date.now() - startedAt} ms)`,
+      );
+      expect(heard.text).toMatch(expected);
+    }
+  }, 180_000);
+});

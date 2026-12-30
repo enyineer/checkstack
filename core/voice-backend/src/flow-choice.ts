@@ -1,9 +1,15 @@
-import { defaultCallFlowGraph, type FlowGraph } from "@checkstack/voice-common";
+import {
+  defaultCallFlowGraph,
+  FALLBACK_LOCALE,
+  type FlowGraph,
+  type FlowLanguage,
+} from "@checkstack/voice-common";
 
 export interface FlowCandidate {
   id: string;
   teamId: string | null;
   isDefault: boolean;
+  language: FlowLanguage;
   graph: FlowGraph;
 }
 
@@ -13,6 +19,8 @@ export type FlowSource =
 export interface ChosenFlow {
   id: string | null;
   graph: FlowGraph;
+  /** The language the call speaks and listens in. */
+  language: FlowLanguage;
   source: FlowSource;
 }
 
@@ -35,7 +43,12 @@ export function chooseFlow({
     ? flows.find((flow) => flow.id === requestedFlowId)
     : undefined;
   if (requested)
-    return { id: requested.id, graph: requested.graph, source: "requested" };
+    return {
+      id: requested.id,
+      graph: requested.graph,
+      language: requested.language,
+      source: "requested",
+    };
   const teamDefault = teamId
     ? flows.find((flow) => flow.teamId === teamId && flow.isDefault)
     : undefined;
@@ -43,6 +56,7 @@ export function chooseFlow({
     return {
       id: teamDefault.id,
       graph: teamDefault.graph,
+      language: teamDefault.language,
       source: "team-default",
     };
   const globalDefault = flows.find(
@@ -52,8 +66,14 @@ export function chooseFlow({
     return {
       id: globalDefault.id,
       graph: globalDefault.graph,
+      language: globalDefault.language,
       source: "global-default",
     };
   }
-  return { id: null, graph: defaultCallFlowGraph(), source: "built-in" };
+  return {
+    id: null,
+    graph: defaultCallFlowGraph(),
+    language: FALLBACK_LOCALE,
+    source: "built-in",
+  };
 }

@@ -15,8 +15,11 @@ import { qualifiedIdSchema, requiredMessage } from "@checkstack/common";
  * Every non-terminal node has named OUTPUT PORTS ("1", "no-answer", "done",
  * ...) and an edge connects one port to the node that runs next. Every text
  * of the built-in node types is a {@link Localized} map (`{ en: "..." }`) so
- * adding a language is content, not a migration; the interpreter falls back to
- * `en`.
+ * adding a language is content, not a migration.
+ *
+ * A flow has ONE language ({@link FlowLanguage}): a call speaks and listens in
+ * it, and every text of the flow must exist in it, so a call never mixes
+ * languages.
  *
  * Loops are allowed, but every loop must pass through a node that asks the
  * caller: those carry a retry limit, which ends the call as a timeout once it
@@ -33,27 +36,35 @@ export const LocaleSchema = z
     "Not a locale code like en or pt-BR",
   );
 
-/** The locale every text must provide, and the fallback of all others. */
+/** The language of a flow that names none, and the last resort when a text is resolved. */
 export const FALLBACK_LOCALE = "en";
 
-/** Locales the builder offers. English only for now; add a code to add a tab. */
-export const SUPPORTED_LOCALES = [{ code: "en", label: "English" }] as const;
+/** The languages a call flow can be written in. Add a code (and its built-in texts) to add one. */
+export const FLOW_LANGUAGES = ["en", "de"] as const;
+export const FlowLanguageSchema = z.enum(FLOW_LANGUAGES);
+export type FlowLanguage = z.infer<typeof FlowLanguageSchema>;
+
+/** The names of the flow languages, as the UI (which is English) shows them. */
+export const FLOW_LANGUAGE_LABELS: Record<FlowLanguage, string> = {
+  en: "English",
+  de: "German",
+};
 
 export const MAX_TEXT_LENGTH = 1000;
 const MAX_LOCALES = 20;
 
-/** Text per locale. `en` is required and non-empty. */
+/** Text per locale. At least one is non-empty; the flow's own language is checked with the whole flow. */
 export const LocalizedSchema = z
   .record(LocaleSchema, z.string().max(MAX_TEXT_LENGTH))
   .refine((value) => Object.keys(value).length <= MAX_LOCALES, {
     message: `At most ${MAX_LOCALES} locales`,
   })
-  .refine((value) => (value[FALLBACK_LOCALE] ?? "").trim() !== "", {
-    message: requiredMessage({ field: "the English text" }),
+  .refine((value) => Object.values(value).some((text) => text.trim() !== ""), {
+    message: requiredMessage({ field: "the text" }),
   });
 export type Localized = z.infer<typeof LocalizedSchema>;
 
-/** Text per locale where English may be absent (optional texts, phrase lists). */
+/** Text per locale where every text may be absent (optional texts). */
 export const LocalizedOptionalSchema = z
   .record(LocaleSchema, z.string().max(MAX_TEXT_LENGTH))
   .refine((value) => Object.keys(value).length <= MAX_LOCALES, {

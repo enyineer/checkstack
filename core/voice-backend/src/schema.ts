@@ -1,3 +1,4 @@
+import type { FlowLanguage } from "@checkstack/voice-common";
 import {
   index,
   integer,
@@ -35,6 +36,8 @@ export const callFlows = pgTable(
     name: text("name").notNull(),
     teamId: text("team_id"),
     isDefault: boolean("is_default").notNull().default(false),
+    /** The language calls of this flow speak and listen in (`FLOW_LANGUAGES`). */
+    language: text("language").$type<FlowLanguage>().notNull().default("en"),
     graph: jsonb("graph").$type<FlowGraph>().notNull(),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),

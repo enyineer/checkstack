@@ -13,6 +13,7 @@ import {
 import { qualifyId } from "@checkstack/common";
 import { z } from "zod";
 import { WHISPER_ENTRY_ID } from "./entries";
+import { SPEECH_MODELS } from "./speech-model";
 import { pluginMetadata } from "./plugin-metadata";
 
 /** What the engine needs from the OS: a test seam, Bun's in production. */
@@ -203,7 +204,8 @@ export interface WhisperEngineOptions {
 /**
  * Speech to text over whisper.cpp's `whisper-cli`, run as a subprocess (no
  * shell: an argument array) with a timeout. The audio travels through a private
- * temp directory that is always removed. The models are English only.
+ * temp directory that is always removed. Whether it understands another
+ * language than English depends on the installed model.
  */
 export function createWhisperEngine({
   runtime = bunWhisperRuntime,
@@ -212,19 +214,36 @@ export function createWhisperEngine({
   // ignores cgroup limits): more threads than quota only throttles the process.
   threads = Math.max(1, Math.min(4, effectiveCpuCount())),
 }: WhisperEngineOptions): SpeechToTextEngine {
-  const model = async (): Promise<{ path: string } | undefined> => {
+  const model = async (): Promise<
+    { path: string; multilingual: boolean } | undefined
+  > => {
     const installed = await files();
     const first =
-      installed === undefined ? undefined : Object.values(installed)[0];
-    return first === undefined ? undefined : { path: first };
+      installed === undefined ? undefined : Object.entries(installed)[0];
+    if (first === undefined) return undefined;
+    const [id, modelPath] = first;
+    return {
+      path: modelPath,
+      multilingual:
+        SPEECH_MODELS.find((candidate) => candidate.id === id)?.multilingual ??
+        false,
+    };
   };
+  const languageOf = ({ locale }: { locale: string }) =>
+    locale.toLowerCase().split("-")[0]!;
   return {
     // The name has a dot, so it is written with the plugin id.
     id: qualifyId({ pluginId: pluginMetadata.pluginId, localId: "whisper.cpp" }),
-    label: "whisper.cpp (English)",
+    label: "whisper.cpp",
     libraryEntryId: WHISPER_ENTRY_ID,
-    locales: ["en"],
+    locales: ["en", "de"],
     precedence: 0,
+    async understands({ locale }) {
+      if (languageOf({ locale }) === "en") return true;
+      // Not installed on this server: the reason is reported by checkAvailable.
+      const active = await model();
+      return active === undefined || active.multilingual;
+    },
     async checkAvailable() {
       if (!runtime.locate())
         return { available: false as const, reason: WHISPER_MISSING_REASON };
@@ -254,10 +273,10 @@ export function createWhisperEngine({
       const normalized = locale.toLowerCase();
       if (!LOCALE_PATTERN.test(normalized))
         throw new Error(`Invalid locale "${locale}"`);
-      // The model is English only: any English locale is accepted, others are not.
-      if (!normalized.startsWith("en")) {
+      const language = languageOf({ locale: normalized });
+      if (language !== "en" && !active.multilingual) {
         throw new Error(
-          `The built-in speech model understands English only, not "${locale}"`,
+          `The installed speech model understands English only, not "${locale}"`,
         );
       }
       const dir = await mkdtemp(path.join(tmpdir(), "checkstack-stt-"));
@@ -274,7 +293,7 @@ export function createWhisperEngine({
             "-f",
             wavPath,
             "-l",
-            "en",
+            language,
             "-t",
             String(threads),
             "-nt",
@@ -295,7 +314,7 @@ export function createWhisperEngine({
         const heard = parseWhisperJson({
           json: await readFile(`${outputBase}.json`, "utf8"),
         });
-        return { ...heard, language: "en" };
+        return { ...heard, language };
       } finally {
         await rm(dir, { recursive: true, force: true });
       }

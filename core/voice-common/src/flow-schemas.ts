@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { FlowGraphSchema } from "./call-flow";
+import { FlowGraphSchema, FlowLanguageSchema } from "./call-flow";
 import { FlowNodeTypeInfoSchema } from "./flow-node-type";
 import { FLOW_ISSUE_CODES } from "./validate-flow";
 
@@ -25,6 +25,9 @@ export const ListFlowNodeTypesOutputSchema = z.object({
 
 export const ValidateFlowInputSchema = z.object({
   graph: FlowGraphSchema.describe("The (draft) flow graph to check."),
+  language: FlowLanguageSchema.optional().describe(
+    "The language of the flow (default en): every text must exist in it.",
+  ),
 });
 
 /** What happens on one output of a node, in words. */

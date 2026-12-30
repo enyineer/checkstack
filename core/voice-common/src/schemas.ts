@@ -4,6 +4,7 @@ import {
   FlowGraphSchema,
   CallFlowNameSchema,
   CallFlowScopeSchema,
+  FlowLanguageSchema,
 } from "./call-flow";
 import { CallOutcomeSchema } from "./call-events";
 
@@ -15,6 +16,7 @@ export const CallFlowSummarySchema = z.object({
   name: z.string().max(120),
   scope: CallFlowScopeSchema,
   isDefault: z.boolean(),
+  language: FlowLanguageSchema,
   nodeCount: z.number().int().min(0).max(100),
   updatedAt: z.string().max(40),
 });
@@ -25,6 +27,7 @@ export const StoredCallFlowSchema = z.object({
   name: z.string().max(120),
   scope: CallFlowScopeSchema,
   isDefault: z.boolean(),
+  language: FlowLanguageSchema,
   graph: FlowGraphSchema,
   createdAt: z.string().max(40),
   updatedAt: z.string().max(40),
@@ -43,6 +46,9 @@ export const CreateCallFlowInputSchema = z.object({
   teamId: IdSchema.optional().describe(
     "Owning team. Omit for a global flow (needs the global manage rule).",
   ),
+  language: FlowLanguageSchema.optional().describe(
+    "The language calls of this flow speak and listen in (default en). Every text of the graph must exist in it, keyed by the same code.",
+  ),
 });
 export type CreateCallFlowInput = z.infer<typeof CreateCallFlowInputSchema>;
 
@@ -51,6 +57,9 @@ export const UpdateCallFlowInputSchema = z.object({
   name: CallFlowNameSchema.optional(),
   graph: FlowGraphSchema.optional(),
   isDefault: z.boolean().optional(),
+  language: FlowLanguageSchema.optional().describe(
+    "Change the flow's language; the texts must then exist in it.",
+  ),
 });
 export type UpdateCallFlowInput = z.infer<typeof UpdateCallFlowInputSchema>;
 
@@ -133,6 +142,9 @@ export const TestCallInputSchema = z.object({
   providerId: IdSchema.optional().describe(
     "Provider to use; defaults to the active one.",
   ),
+  language: FlowLanguageSchema.optional().describe(
+    "The language of the draft flow (default en).",
+  ),
 });
 
 /** Whether spoken answers and the call assistant can run right now. */
@@ -180,6 +192,9 @@ export const SetAssistantSettingsInputSchema = z.object({
 });
 
 export const PreviewAssistantTextInputSchema = z.object({
+  language: FlowLanguageSchema.optional().describe(
+    "The language the assistant writes in (default en).",
+  ),
   instruction: z
     .string()
     .trim()
@@ -237,5 +252,15 @@ export const VoiceStatusSchema = z.object({
   /** The caller has saved a number the test call can dial. */
   hasPhoneNumber: z.boolean(),
   speech: VoiceSpeechStatusSchema,
+  /** Per flow language, whether an installed engine can speak and understand it. */
+  languages: z
+    .array(
+      z.object({
+        language: FlowLanguageSchema,
+        voice: z.boolean(),
+        recognition: z.boolean(),
+      }),
+    )
+    .max(20),
 });
 export type VoiceStatus = z.infer<typeof VoiceStatusSchema>;

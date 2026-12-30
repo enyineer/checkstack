@@ -59,7 +59,7 @@ export const whisperEntry: SpeechLibraryEntry = {
     ],
     cons: [
       "Uses CPU cores during calls",
-      "English only",
+      "German needs one of the models for many languages",
     ],
     licenses: [
       {
@@ -82,5 +82,8 @@ export const whisperEntry: SpeechLibraryEntry = {
     label: model.label,
     description: model.description,
     minCpuCores: model.minCpuCores,
+    languages: model.multilingual
+      ? { kind: "many" as const, count: 99, tags: ["en", "de"] }
+      : { kind: "tags" as const, tags: ["en"] },
   })),
 };

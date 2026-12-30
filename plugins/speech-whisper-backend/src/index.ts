@@ -12,7 +12,7 @@ import {
 } from "./whisper-engine";
 
 /**
- * whisper.cpp speech recognition: the English models are installed from the
+ * whisper.cpp speech recognition: the models are installed from the
  * speech library, `whisper-cli` runs as a subprocess. Registers ONLY through
  * the public extension points of voice-backend-api.
  */
@@ -45,8 +45,11 @@ export {
 } from "./entries";
 export {
   SPEECH_MODELS,
+  WHISPER_BASE,
   WHISPER_BASE_EN,
+  WHISPER_SMALL,
   WHISPER_SMALL_EN,
+  WHISPER_SMALL_Q5,
   WHISPER_TINY_EN,
   type SpeechModelDefinition,
 } from "./speech-model";

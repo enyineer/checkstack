@@ -3,6 +3,13 @@ import { VOICE_NODE_TYPES, type CompiledCallFlow } from "@checkstack/voice-commo
 
 const MORE_ALERTS_NODE = "more-alerts";
 
+/** The announcement, in the language of the call. `total` is at least 2. */
+function announcement({ locale, total }: { locale: string; total: number }) {
+  if (locale.split("-")[0] === "de")
+    return `Sie haben ${countLabel({ count: total, singular: "neuen Alarm", plural: "neue Alarme" })}. Dieser Anruf betrifft den ersten. Die anderen finden Sie in Checkstack.`;
+  return `You have ${countLabel({ count: total, singular: "new alert" })}. This call is about the first one. Open Checkstack for the others.`;
+}
+
 /** The flow with one sentence in front about the alerts that get no call of their own. */
 export function announceMoreAlerts({
   flow,
@@ -24,7 +31,7 @@ export function announceMoreAlerts({
         id: MORE_ALERTS_NODE,
         type: VOICE_NODE_TYPES.say,
         routes: { next: entryNodeId },
-        text: `You have ${countLabel({ count: count + 1, singular: "new alert" })}. This call is about the first one. Open Checkstack for the others.`,
+        text: announcement({ locale: flow.locale, total: count + 1 }),
       },
       ...nodes,
     ],

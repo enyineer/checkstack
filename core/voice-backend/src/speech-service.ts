@@ -13,6 +13,13 @@ export type SpeechStatus =
 export const NO_SPEECH_ENGINE_REASON =
   "No speech recognition engine is registered.";
 
+const languageOf = ({ locale }: { locale: string }) =>
+  new Intl.DisplayNames(["en"], { type: "language" }).of(locale) ?? locale;
+
+/** Why no engine can be used for a language that none of them understands. */
+export const noModelForLanguageReason = ({ locale }: { locale: string }) =>
+  `No installed speech recognition model understands ${languageOf({ locale })}. Install one that does under Voices in the voice call settings.`;
+
 /** Transcriptions running at once on this pod: each one is CPU-heavy. */
 export const MAX_CONCURRENT_TRANSCRIPTIONS = 2;
 /** Transcriptions allowed to wait; beyond this an answer is "not heard" at once. */
@@ -82,31 +89,35 @@ export function createSpeechService({
   maxConcurrent?: number;
   maxQueued?: number;
   timeoutMs?: number;
-}): SpeechTranscriber & { status(): Promise<SpeechStatus> } {
+}): SpeechTranscriber & {
+  status(args?: { locale?: string }): Promise<SpeechStatus>;
+} {
   const gate = createGate({ limit: maxConcurrent, queue: maxQueued });
-  /** The engines in the order they are tried: those that understand the language first, the chosen entry's engine before the rest. */
+  /**
+   * The engines that understand the language, in the order they are tried: the
+   * chosen entry's engine before the rest. An engine that does not understand
+   * it is never asked: it would transcribe nonsense.
+   */
   const ranked = async ({ locale }: { locale: string }) => {
     const byPriority = engines().toSorted(
       (a, b) => (b.precedence ?? 0) - (a.precedence ?? 0),
     );
-    const understanding = byPriority.filter((engine) =>
-      supportsLocale({ declared: engine.locales, locale }),
+    const flags = await Promise.all(
+      byPriority.map(async (engine) =>
+        engine.understands
+          ? engine.understands({ locale })
+          : supportsLocale({ declared: engine.locales, locale }),
+      ),
     );
-    const others = byPriority.filter(
-      (engine) => !understanding.includes(engine),
-    );
+    const understanding = byPriority.filter((_engine, index) => flags[index]);
     const chosen = await preferred({ locale }).catch(() => {});
     const first =
       chosen === undefined
         ? undefined
         : understanding.find((engine) => engine.libraryEntryId === chosen);
     return first
-      ? [
-          first,
-          ...understanding.filter((engine) => engine !== first),
-          ...others,
-        ]
-      : [...understanding, ...others];
+      ? [first, ...understanding.filter((engine) => engine !== first)]
+      : understanding;
   };
 
   async function pick({ locale = "en" }: { locale?: string } = {}): Promise<
@@ -117,7 +128,10 @@ export function createSpeechService({
     if (list.length === 0) {
       return {
         engine: undefined,
-        reason: NO_SPEECH_ENGINE_REASON,
+        reason:
+          engines().length === 0
+            ? NO_SPEECH_ENGINE_REASON
+            : noModelForLanguageReason({ locale }),
         engineId: null,
       };
     }
@@ -134,8 +148,8 @@ export function createSpeechService({
   }
 
   return {
-    async status() {
-      const chosen = await pick();
+    async status(args) {
+      const chosen = await pick(args);
       return chosen.engine
         ? { available: true, engineId: chosen.engine.id }
         : {

@@ -6,6 +6,7 @@ import {
 } from "@checkstack/voice-backend-api";
 import {
   defaultCallFlowGraph,
+  FlowLanguageSchema,
   type CompiledCallFlow,
   type FlowGraph,
 } from "@checkstack/voice-common";
@@ -56,7 +57,9 @@ export async function compileForCall({
     onFallback({ reason: error.message });
     return {
       compiled: await compile({
-        candidate: defaultCallFlowGraph(),
+        candidate: defaultCallFlowGraph({
+          language: FlowLanguageSchema.catch("en").parse(locale),
+        }),
         id: "built-in",
       }),
       flowId: null,

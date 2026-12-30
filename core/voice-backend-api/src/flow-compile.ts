@@ -20,6 +20,10 @@ const BUILT_IN_MESSAGES: Record<
     invalidKey: "Sorry, that key is not valid.",
     notUnderstood: "Sorry, I did not understand that.",
   },
+  de: {
+    invalidKey: "Entschuldigung, diese Taste ist nicht gültig.",
+    notUnderstood: "Entschuldigung, das habe ich nicht verstanden.",
+  },
 };
 
 export function builtInMessages({ locale }: { locale: string }) {

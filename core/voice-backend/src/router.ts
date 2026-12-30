@@ -27,6 +27,8 @@ import {
 import {
   evaluateSpeechReadiness,
   evaluateSpeechUninstall,
+  FLOW_LANGUAGE_LABELS,
+  FLOW_LANGUAGES,
   voiceContract,
   voiceResourceTypes,
   type VoiceStatus,
@@ -67,13 +69,13 @@ export interface VoiceRouterDeps {
   recheckProvider: () => Promise<void>;
   ttsStatus: () => Promise<TtsStatus>;
   speech: {
-    status: () => Promise<SpeechStatus>;
+    status: (args?: { locale?: string }) => Promise<SpeechStatus>;
     conversationEngine: () => CallConversationEngine | undefined;
   };
   /** The speech provider library (install, connect, defaults). */
   library: SpeechLibraryService;
   /** Text to speech, for the voice preview. */
-  tts: Pick<TtsService, "synthesizeWith" | "engineIdOfEntry">;
+  tts: Pick<TtsService, "synthesizeWith" | "engineIdOfEntry" | "speaks">;
   pronunciations: PronunciationService;
   /** Background rendering of the fixed prompts of a flow. */
   prerender: {
@@ -106,6 +108,23 @@ export async function savedNumber({
   return typeof number === "string" && number.trim() !== ""
     ? normalizeAddress({ address: number })
     : undefined;
+}
+
+/** Per flow language, whether calls can speak it and understand it. */
+function languageSupport({
+  tts,
+  speech,
+}: {
+  tts: VoiceRouterDeps["tts"];
+  speech: VoiceRouterDeps["speech"];
+}): Promise<VoiceStatus["languages"]> {
+  return Promise.all(
+    FLOW_LANGUAGES.map(async (language) => ({
+      language,
+      voice: await tts.speaks({ locale: language }),
+      recognition: (await speech.status({ locale: language })).available,
+    })),
+  );
 }
 
 async function speechStatusOf({
@@ -163,6 +182,7 @@ export const PREVIEW_SAMPLE =
 
 /** The same alert in the other languages a model voice may speak, so a preview is heard in the voice's own language. */
 export const PREVIEW_SAMPLES: Record<string, string> = {
+  de: "Checkstack-Alarm: Die Prüfung ist fehlgeschlagen. Drücken Sie die 1 zum Bestätigen.",
   es: "Alerta de Checkstack. La API de pagos está caída en producción desde las 14:32. Pulse 1 para confirmar o 2 para escalar.",
   fr: "Alerte Checkstack. L'API de paiement est en panne en production depuis 14h32. Appuyez sur 1 pour acquitter ou sur 2 pour escalader.",
   it: "Allarme Checkstack. L'API dei pagamenti non funziona in produzione dalle 14:32. Premi 1 per confermare o 2 per escalare.",
@@ -281,7 +301,11 @@ export function createVoiceRouter(
     })),
 
     validateFlow: os.validateFlow.handler(async ({ input }) =>
-      validateFlowGraph({ graph: input.graph, nodes: deps.flowNodes }),
+      validateFlowGraph({
+        graph: input.graph,
+        nodes: deps.flowNodes,
+        language: input.language,
+      }),
     ),
 
     previewFlow: os.previewFlow.handler(async ({ input }) => ({
@@ -448,6 +472,10 @@ export function createVoiceRouter(
           speech: await speechStatusOf({
             speech: deps.speech,
             assistantSettings: deps.assistantSettings,
+          }),
+          languages: await languageSupport({
+            tts: deps.tts,
+            speech: deps.speech,
           }),
         };
       },
@@ -650,7 +678,7 @@ export function createVoiceRouter(
           fallback: input.fallback,
           maxWords: input.maxWords,
           variables: input.variables,
-          locale: "en",
+          locale: input.language ?? "en",
           calleeUserId: callerId({ context }),
         }),
     ),
@@ -677,9 +705,23 @@ export function createVoiceRouter(
             "Save your phone number first: Settings > Personal > Notification settings.",
         });
       }
+      const language = input.language ?? "en";
+      // A foreign voice reading the flow would be the mix of languages the call must not have.
+      if (
+        language !== "en" &&
+        usesPlatformSpeech(
+          input.providerId ?? (await providerConfig.getActiveId()),
+        ) &&
+        !(await deps.tts.speaks({ locale: language }))
+      ) {
+        throw new ORPCError("PRECONDITION_FAILED", {
+          message: `No installed voice speaks ${FLOW_LANGUAGE_LABELS[language]}. Install one under Voices in the voice call settings, then test the call again.`,
+        });
+      }
       return calls.requestCall({
         userId,
         to,
+        language,
         graph: input.graph,
         providerId: input.providerId,
         variables: buildTestVariables({ instanceName: deps.instanceName() }),
