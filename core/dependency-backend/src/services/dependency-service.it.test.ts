@@ -292,5 +292,24 @@ describe.skipIf(!isIntegrationEnabled())(
         expect(rows).toHaveLength(0);
       });
     });
+
+    it("rejects the second of two concurrent edges that close a cycle", async () => {
+      for (let round = 0; round < 5; round++) {
+        const a = `sys-${crypto.randomUUID()}`;
+        const b = `sys-${crypto.randomUUID()}`;
+        const create = (sourceSystemId: string, targetSystemId: string) =>
+          service.inTransaction({
+            run: ({ store }) =>
+              store.createDependency({
+                sourceSystemId,
+                targetSystemId,
+                impactType: "degraded",
+                transitive: false,
+              }),
+          });
+        const results = await Promise.allSettled([create(a, b), create(b, a)]);
+        expect(results.map((r) => r.status).toSorted()).toEqual(["fulfilled", "rejected"]);
+      }
+    });
   },
 );

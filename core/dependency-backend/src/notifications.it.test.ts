@@ -17,6 +17,7 @@ import { impactNotificationHook } from "./impact-notification-hook";
 import {
   createImpactEvaluationLock,
   evaluateAndNotifyDownstream,
+  reconcileDerivedStates,
 } from "./notifications";
 import * as schema from "./schema";
 import {
@@ -212,6 +213,43 @@ describe.skipIf(!isIntegrationEnabled())(
       expect(announced()).toEqual([]);
       expect(await stored()).toEqual({ b: "degraded" });
       expect(emitted).toHaveLength(2);
+    });
+
+    it("announces an outage again after its edge was deleted and added back", async () => {
+      edges = [edge("b", "a")];
+      health.a = "down";
+      await evaluate({ changed: "a" });
+      expect(await stored()).toEqual({ b: "down" });
+
+      const reconcile = () =>
+        reconcileDerivedStates({
+          db: testDb.db,
+          advisoryLock,
+          dependencyService: { getAllDependencies: async () => edges },
+          warningService: new WarningEvaluationService(),
+          fetchSystemStatuses: async (ids) =>
+            new Map(
+              ids.map((id) => [
+                id,
+                { systemId: id, systemName: id, status: health[id] ?? "operational" },
+              ]),
+            ),
+          signalService: { broadcast: async () => {} },
+        });
+      // Still carried by the edge: kept.
+      await reconcile();
+      expect(await stored()).toEqual({ b: "down" });
+
+      edges = [];
+      await reconcile();
+      expect(await stored()).toEqual({});
+
+      health.a = "operational";
+      edges = [edge("b", "a")];
+      await reconcile();
+      health.a = "down";
+      await evaluate({ changed: "a" });
+      expect(announced()).toEqual(["down", "down"]);
     });
   },
 );
