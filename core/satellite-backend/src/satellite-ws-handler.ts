@@ -402,6 +402,8 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
     // A verification is in flight: further `authenticate` frames pipelined on
     // the same socket are dropped instead of each spawning a bcrypt verify.
     let authInFlight = false;
+    // The socket is gone: a handshake still under way must not register it.
+    let closed = false;
 
     const reject = (reason: string) => {
       rejected = true;
@@ -459,7 +461,8 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
           reject("Invalid client ID or token");
           return;
         }
-        if (rejected) return; // deadline fired while verifying
+        // Deadline fired, or the socket closed, while verifying.
+        if (rejected || closed) return;
 
         const { satellite } = login;
         clearTimeout(authDeadline);
@@ -759,6 +762,7 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
     };
 
     const onClose = () => {
+      closed = true;
       clearTimeout(authDeadline);
       if (conn) this.release(conn);
     };

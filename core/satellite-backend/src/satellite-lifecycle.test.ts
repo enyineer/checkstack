@@ -22,22 +22,24 @@ function world({ exists = true }: { exists?: boolean } = {}) {
   const service: SatelliteLifecycleStore = {
     createSatellite: async () => ({ satellite, plaintextToken: "csat_1" }),
     updateSatelliteMetadata: async () => found,
-    deleteSatellite: async () => {},
+    deleteSatellite: async (_id, options) => {
+      await options?.record?.({ execute: async () => [] });
+    },
     rotateSatelliteToken: async () =>
       found && { satellite: found, plaintextToken: "csat_2" },
     getSatellite: async () => found,
     getSatelliteByName: async () => found,
   };
   const emitAccessRevoked = mock(async () => {});
+  const emitRemoved = mock(async () => {});
   const lifecycle = createSatelliteLifecycle({
     service,
     signalService: { broadcast: async () => {} },
     logger: createMockLogger(),
-    removeProblems: async () => {},
-    emitRemoved: async () => {},
+    emitRemoved,
     emitAccessRevoked,
   });
-  return { lifecycle, emitAccessRevoked };
+  return { lifecycle, emitAccessRevoked, emitRemoved, service };
 }
 
 describe("ending the access of a satellite", () => {
@@ -73,6 +75,29 @@ describe("ending the access of a satellite", () => {
     expect(
       await lifecycle.rotateSatelliteToken({ id: satellite.id }),
     ).toBeUndefined();
+    expect(emitAccessRevoked).not.toHaveBeenCalled();
+  });
+});
+
+describe("the removal event of a deleted satellite", () => {
+  it("is recorded through the transaction of the delete", async () => {
+    const { lifecycle, emitRemoved } = world();
+    await lifecycle.deleteSatellite({ id: satellite.id, caller: "rpc" });
+    expect(emitRemoved).toHaveBeenCalledWith({
+      satelliteId: satellite.id,
+      tx: expect.objectContaining({ execute: expect.any(Function) }),
+    });
+  });
+
+  it("fails the delete when it cannot be recorded, so it can be repeated", async () => {
+    const { lifecycle, emitRemoved, emitAccessRevoked } = world();
+    emitRemoved.mockImplementationOnce(async () => {
+      throw new Error("database down");
+    });
+    await expect(
+      lifecycle.deleteSatellite({ id: satellite.id, caller: "rpc" }),
+    ).rejects.toThrow("database down");
+    // The transaction rolled back: nothing is torn down.
     expect(emitAccessRevoked).not.toHaveBeenCalled();
   });
 });

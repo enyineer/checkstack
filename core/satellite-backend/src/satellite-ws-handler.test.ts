@@ -172,6 +172,24 @@ describe("SatelliteWsHandler", () => {
       expect(response.reason).toBe("Must authenticate first");
     });
 
+    it("does not register a socket that closed while its token was checked", async () => {
+      const ws = createMockWs();
+      const { onMessage, onClose } = handler.onConnection(ws);
+      const pending = onMessage(
+        JSON.stringify({
+          type: "authenticate",
+          clientId: "sat-1",
+          token: "csat_valid-token",
+        }),
+      );
+      onClose?.();
+      await pending;
+
+      expect(handler.isConnectedHere("sat-1")).toBe(false);
+      expect(ws.messages).toHaveLength(0);
+      expect(service.updateHeartbeat).not.toHaveBeenCalled();
+    });
+
     it("answers auth_failed (does not throw) when token validation throws", async () => {
       (service.validateToken as ReturnType<typeof mock>).mockImplementationOnce(
         async () => {

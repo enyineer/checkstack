@@ -104,7 +104,6 @@ const buildKind = (stub: ReturnType<typeof stubService>) =>
         service: stub.service,
         signalService: { broadcast: async () => {} },
         logger: createMockLogger(),
-        removeProblems: async () => {},
         emitRemoved: async () => {},
         emitAccessRevoked: async () => {},
       }),
@@ -264,7 +263,7 @@ describe("buildSatelliteKind", () => {
       entityId: "sat-1",
       context: buildContext(),
     });
-    expect(stub.deleteSatellite).toHaveBeenCalledWith("sat-1");
+    expect(stub.deleteSatellite.mock.calls.map(([id]) => id)).toEqual(["sat-1"]);
   });
 
   it("delete is a no-op without entityId", async () => {

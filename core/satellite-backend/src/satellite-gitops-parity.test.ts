@@ -30,7 +30,6 @@ import type { SatelliteLivenessCache } from "./liveness-cache";
 
 type Effect =
   | { kind: "signal"; id: string; payload: unknown }
-  | { kind: "removeProblems"; satelliteId: string }
   | { kind: "emitAccessRevoked"; satelliteId: string }
   | { kind: "emitRemoved"; satelliteId: string };
 
@@ -69,8 +68,9 @@ function createFakeStore(): SatelliteLifecycleStore & {
       rows.set(id, updated);
       return updated;
     },
-    deleteSatellite: async (id) => {
+    deleteSatellite: async (id, options) => {
       rows.delete(id);
+      await options?.record?.({ execute: async () => [] });
     },
     rotateSatelliteToken: async (id) => {
       const satellite = rows.get(id);
@@ -98,9 +98,6 @@ function world() {
     service: store,
     signalService: { broadcast },
     logger: createMockLogger(),
-    removeProblems: async ({ satelliteId }) => {
-      effects.push({ kind: "removeProblems", satelliteId });
-    },
     emitAccessRevoked: async ({ satelliteId }) => {
       effects.push({ kind: "emitAccessRevoked", satelliteId });
     },
@@ -195,7 +192,7 @@ describe("Satellite: GitOps and RPC writes have the same side effects", () => {
     );
   });
 
-  it("delete cleans up problems, emits satellite.removed and the offline status", async () => {
+  it("delete emits satellite.removed and the offline status", async () => {
     const rpc = world();
     const { satellite } = await rpc.store.createSatellite({
       name: "eu-west-1",
@@ -219,9 +216,8 @@ describe("Satellite: GitOps and RPC writes have the same side effects", () => {
     expect(gitops.effects).toEqual(rpc.effects);
     // Regression: the GitOps delete used to skip all three.
     expect(gitops.effects).toEqual([
-      { kind: "emitAccessRevoked", satelliteId: seeded.satellite.id },
-      { kind: "removeProblems", satelliteId: seeded.satellite.id },
       { kind: "emitRemoved", satelliteId: seeded.satellite.id },
+      { kind: "emitAccessRevoked", satelliteId: seeded.satellite.id },
       {
         kind: "signal",
         id: SATELLITE_STATUS_CHANGED.id,

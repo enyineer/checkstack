@@ -1,7 +1,7 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { satellites } from "./schema";
 import * as schema from "./schema";
-import type { SafeDatabase } from "@checkstack/backend-api";
+import type { OutboxExecutor, SafeDatabase } from "@checkstack/backend-api";
 import {
   SatelliteClientIdSchema,
   type SatelliteStrategyReadinessMap,
@@ -124,8 +124,18 @@ export class SatelliteService {
   /**
    * Delete a satellite by ID.
    */
-  async deleteSatellite(id: string): Promise<void> {
-    await this.db.delete(satellites).where(eq(satellites.id, id));
+  /**
+   * Delete the row. `record` runs in the same transaction, so what it writes
+   * (the removal event) exists exactly when the row is gone.
+   */
+  async deleteSatellite(
+    id: string,
+    { record }: { record?: (tx: OutboxExecutor) => Promise<void> } = {},
+  ): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      await tx.delete(satellites).where(eq(satellites.id, id));
+      await record?.(tx);
+    });
     await this.followSync?.remove({ id });
   }
 
