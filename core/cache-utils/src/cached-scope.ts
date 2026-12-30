@@ -94,6 +94,37 @@ interface RunningLoad {
   stale: boolean;
 }
 
+/** The loads running in this process for one plugin's scope of a cache. */
+interface ScopeLoads {
+  inflight: Map<string, Promise<unknown>>;
+  loads: Set<RunningLoad>;
+}
+
+/**
+ * Shared by every {@link CachedScope} over the same cache and plugin id: the
+ * platform and a plugin may each hold one, and an invalidation through one has
+ * to stop a load running through the other.
+ */
+const scopeLoads = new WeakMap<CacheManager, Map<string, ScopeLoads>>();
+
+function loadsOf({
+  cacheManager,
+  pluginId,
+}: {
+  cacheManager: CacheManager;
+  pluginId: string;
+}): ScopeLoads {
+  const byPlugin =
+    scopeLoads.get(cacheManager) ?? new Map<string, ScopeLoads>();
+  scopeLoads.set(cacheManager, byPlugin);
+  const state = byPlugin.get(pluginId) ?? {
+    inflight: new Map<string, Promise<unknown>>(),
+    loads: new Set<RunningLoad>(),
+  };
+  byPlugin.set(pluginId, state);
+  return state;
+}
+
 /** Longer than any load; a marker that expires during one counts as changed. */
 const MARKER_TTL_MS = 5 * 60_000;
 /** Control characters, so no key or prefix of a plugin meets them. */
@@ -130,14 +161,13 @@ export function createCachedScope({
     provider: cacheManager.getProvider(),
   });
 
-  const inflight = new Map<string, Promise<unknown>>();
   /**
-   * The loads running in this process, by key. An invalidation marks the ones
-   * it covers, and a marked load does not write its value: it may have read the
-   * data from before the mutation. The mutation path therefore truly wins the
-   * race even if a reader had already begun a DB query.
+   * `loads` are the loads running in this process. An invalidation marks the
+   * ones it covers, and a marked load does not write its value: it may have
+   * read the data from before the mutation. The mutation path therefore truly
+   * wins the race even if a reader had already begun a DB query.
    */
-  const loads = new Set<RunningLoad>();
+  const { inflight, loads } = loadsOf({ cacheManager, pluginId });
 
   /**
    * On a cache several instances share, a load of ANOTHER instance has to

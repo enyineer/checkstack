@@ -426,8 +426,13 @@ describe("createCachedScope", () => {
         const cacheManager = createManager(provider);
         const reader = createCachedScope({ cacheManager, pluginId: "p" });
         const writer = distributed
-          ? createCachedScope({ cacheManager, pluginId: "p" })
-          : reader;
+          ? // Its own manager: another instance has its own process.
+            createCachedScope({
+              cacheManager: createManager(provider),
+              pluginId: "p",
+            })
+          : // A second scope of the plugin in this process.
+            createCachedScope({ cacheManager, pluginId: "p" });
         return { provider, reader, writer };
       };
 

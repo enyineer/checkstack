@@ -20,6 +20,7 @@
     "@checkstack/auth-common": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/cache-api": "workspace:*",
+    "@checkstack/cache-utils": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/drizzle-helper": "workspace:*",
     "@checkstack/pluginmanager-common": "workspace:*",
