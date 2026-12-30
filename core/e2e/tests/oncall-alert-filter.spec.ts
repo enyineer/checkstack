@@ -38,9 +38,9 @@ async function orpc<T = Record<string, unknown>>(
 /** The page at desktop and at 360 px, when screenshots are asked for. */
 async function shoot(page: Page, name: string): Promise<void> {
   if (!SHOTS) return;
-  await page.screenshot({ path: `${SHOTS}/${name}-1440.png`, fullPage: true });
+  await page.screenshot({ path: `${SHOTS}/${name}-1440.png`, fullPage: true, animations: "disabled" });
   await page.setViewportSize({ width: 360, height: 800 });
-  await page.screenshot({ path: `${SHOTS}/${name}-360.png`, fullPage: true });
+  await page.screenshot({ path: `${SHOTS}/${name}-360.png`, fullPage: true, animations: "disabled" });
   await page.setViewportSize({ width: 1440, height: 900 });
 }
 

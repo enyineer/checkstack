@@ -307,10 +307,35 @@
             "minItems": 1,
             "type": "array"
           },
+          "minSeverity": {
+            "enum": [
+              "info",
+              "warning",
+              "error"
+            ],
+            "type": "string"
+          },
           "name": {
             "maxLength": 100,
             "minLength": 1,
             "type": "string"
+          },
+          "problemKindIds": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "repeatCount": {
             "maximum": 10,
@@ -1235,6 +1260,14 @@
                 "maxItems": 20,
                 "type": "array"
               },
+              "minSeverity": {
+                "enum": [
+                  "info",
+                  "warning",
+                  "error"
+                ],
+                "type": "string"
+              },
               "name": {
                 "maxLength": 100,
                 "type": "string"
@@ -1276,6 +1309,23 @@
                 "maxItems": 1000,
                 "type": "array"
               },
+              "problemKindIds": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "maxItems": 100,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "repeatCount": {
                 "maximum": 10,
                 "minimum": 0,
@@ -1289,6 +1339,8 @@
               "description",
               "repeatCount",
               "levels",
+              "minSeverity",
+              "problemKindIds",
               "createdAt",
               "updatedAt",
               "people"
@@ -2431,9 +2483,34 @@
               "maxItems": 20,
               "type": "array"
             },
+            "minSeverity": {
+              "enum": [
+                "info",
+                "warning",
+                "error"
+              ],
+              "type": "string"
+            },
             "name": {
               "maxLength": 100,
               "type": "string"
+            },
+            "problemKindIds": {
+              "anyOf": [
+                {
+                  "items": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "maxItems": 100,
+                  "minItems": 1,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "repeatCount": {
               "maximum": 10,
@@ -2448,6 +2525,8 @@
             "description",
             "repeatCount",
             "levels",
+            "minSeverity",
+            "problemKindIds",
             "createdAt",
             "updatedAt"
           ],
@@ -4125,10 +4204,35 @@
             "minItems": 1,
             "type": "array"
           },
+          "minSeverity": {
+            "enum": [
+              "info",
+              "warning",
+              "error"
+            ],
+            "type": "string"
+          },
           "name": {
             "maxLength": 100,
             "minLength": 1,
             "type": "string"
+          },
+          "problemKindIds": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "repeatCount": {
             "maximum": 10,
@@ -4589,14 +4693,41 @@
                     "minLength": 1,
                     "type": "string"
                   },
+                  "minSeverity": {
+                    "enum": [
+                      "info",
+                      "warning",
+                      "error"
+                    ],
+                    "type": "string"
+                  },
                   "name": {
                     "maxLength": 100,
                     "type": "string"
+                  },
+                  "problemKindIds": {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "maxLength": 200,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "maxItems": 100,
+                        "minItems": 1,
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
                   "id",
-                  "name"
+                  "name",
+                  "minSeverity",
+                  "problemKindIds"
                 ],
                 "type": "object"
               },
@@ -4931,14 +5062,41 @@
                           "minLength": 1,
                           "type": "string"
                         },
+                        "minSeverity": {
+                          "enum": [
+                            "info",
+                            "warning",
+                            "error"
+                          ],
+                          "type": "string"
+                        },
                         "name": {
                           "maxLength": 100,
                           "type": "string"
+                        },
+                        "problemKindIds": {
+                          "anyOf": [
+                            {
+                              "items": {
+                                "maxLength": 200,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "maxItems": 100,
+                              "minItems": 1,
+                              "type": "array"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
                         "id",
-                        "name"
+                        "name",
+                        "minSeverity",
+                        "problemKindIds"
                       ],
                       "type": "object"
                     },
@@ -5370,14 +5528,41 @@
                     "minLength": 1,
                     "type": "string"
                   },
+                  "minSeverity": {
+                    "enum": [
+                      "info",
+                      "warning",
+                      "error"
+                    ],
+                    "type": "string"
+                  },
                   "name": {
                     "maxLength": 100,
                     "type": "string"
+                  },
+                  "problemKindIds": {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "maxLength": 200,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "maxItems": 100,
+                        "minItems": 1,
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
                   "id",
-                  "name"
+                  "name",
+                  "minSeverity",
+                  "problemKindIds"
                 ],
                 "type": "object"
               },
@@ -5704,14 +5889,41 @@
                     "minLength": 1,
                     "type": "string"
                   },
+                  "minSeverity": {
+                    "enum": [
+                      "info",
+                      "warning",
+                      "error"
+                    ],
+                    "type": "string"
+                  },
                   "name": {
                     "maxLength": 100,
                     "type": "string"
+                  },
+                  "problemKindIds": {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "maxLength": 200,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "maxItems": 100,
+                        "minItems": 1,
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
                   "id",
-                  "name"
+                  "name",
+                  "minSeverity",
+                  "problemKindIds"
                 ],
                 "type": "object"
               },
