@@ -18,16 +18,20 @@ import ts from "typescript";
 
 const ROOT = join(import.meta.dir, "..");
 
-/** The folders a package's tsconfig must include for its stories. */
+// TypeScript skips a folder whose name starts with a dot unless a pattern names
+// its files: a bare ".storybook" was listed and still never typechecked.
+const STORYBOOK_CONFIG = ".storybook/**/*";
+
+/** What a package's tsconfig must include for its stories. */
 function requiredStoryIncludes({
   hasStorybookConfig,
 }: {
   hasStorybookConfig: boolean;
 }): string[] {
-  return hasStorybookConfig ? ["stories", ".storybook"] : ["stories"];
+  return hasStorybookConfig ? ["stories", STORYBOOK_CONFIG] : ["stories"];
 }
 
-/** The required folders missing from a tsconfig's `include` list. */
+/** The required entries missing from a tsconfig's `include` list. */
 function missingStoryIncludes({
   include,
   required,
@@ -36,7 +40,7 @@ function missingStoryIncludes({
   required: readonly string[];
 }): string[] {
   const normalized = new Set(include.map((entry) => entry.replace(/^\.\//, "").replace(/\/$/, "")));
-  return required.filter((folder) => !normalized.has(folder));
+  return required.filter((entry) => !normalized.has(entry));
 }
 
 function readInclude({ tsconfigPath }: { tsconfigPath: string }): string[] {
@@ -77,9 +81,9 @@ describe("stories are typechecked", () => {
   });
 
   test("the guard catches a tsconfig that leaves the stories out", () => {
-    expect(missingStoryIncludes({ include: ["src", "scripts"], required: ["stories", ".storybook"] })).toEqual([
+    expect(missingStoryIncludes({ include: ["src", ".storybook"], required: ["stories", STORYBOOK_CONFIG] })).toEqual([
       "stories",
-      ".storybook",
+      STORYBOOK_CONFIG,
     ]);
     expect(missingStoryIncludes({ include: ["src", "./stories/"], required: ["stories"] })).toEqual([]);
   });
