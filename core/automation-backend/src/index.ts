@@ -32,6 +32,7 @@ import {
 import { automationHealthStateExtensionPoint } from "@checkstack/automation-backend-api/host";
 import { AutomationHealthStateRegistry } from "./health-state-provider";
 import { AuthApi } from "@checkstack/auth-common";
+import { grantPendingRules } from "./migration/pending-rule-grants";
 import { NotificationApi, alertTypeToRecord, targetToRegistration } from "@checkstack/notification-common";
 import { problemGateReaderRef, problemKindExtensionPoint } from "@checkstack/problems-backend-api";
 import {
@@ -1360,6 +1361,19 @@ export default createBackendPlugin({
               runDefinitionUpgradeMigration({ db: database, logger, emitHook }),
             scheduleSecretBackfill,
           }),
+        });
+
+        // Permissions a release started to ask of steps that automations
+        // already use (the AI step), noted by its migration.
+        await runUpgradeStep({
+          name: "Giving AI steps their permission",
+          logger,
+          run: () =>
+            grantPendingRules({
+              db: database,
+              authClient: rpcClient.forPlugin(AuthApi),
+              logger,
+            }),
         });
 
         // Definition upgrades (legacy flapping trigger -> windowed

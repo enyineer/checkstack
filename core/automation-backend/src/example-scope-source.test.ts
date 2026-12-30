@@ -9,13 +9,9 @@ const RUN = {
   status: "failed",
 };
 
-const ARTIFACTS = [
-  {
-    artifactType: "integration-jira.issue",
-    actionId: "open_jira",
-    data: { issueKey: "OPS-1", password: "hunter2" },
-  },
-];
+const ARTIFACTS = {
+  open_jira: { issue: { issueKey: "OPS-1", password: "hunter2" } },
+};
 
 const SAMPLE = {
   event: "incident.incident.created",
@@ -27,7 +23,7 @@ describe("resolveExampleScope", () => {
     const result = resolveExampleScope({
       requestedRunId: undefined,
       run: RUN,
-      artifactRows: ARTIFACTS,
+      artifacts: ARTIFACTS,
       sample: SAMPLE,
     });
     expect(result.source).toBe("last-run");
@@ -41,7 +37,7 @@ describe("resolveExampleScope", () => {
     const result = resolveExampleScope({
       requestedRunId: "run-1",
       run: RUN,
-      artifactRows: ARTIFACTS,
+      artifacts: ARTIFACTS,
       sample: SAMPLE,
     });
     expect(result.source).toBe("run");
@@ -53,13 +49,13 @@ describe("resolveExampleScope", () => {
     const picked = resolveExampleScope({
       requestedRunId: "run-1",
       run: RUN,
-      artifactRows: ARTIFACTS,
+      artifacts: ARTIFACTS,
       sample: SAMPLE,
     });
     const latest = resolveExampleScope({
       requestedRunId: undefined,
       run: RUN,
-      artifactRows: ARTIFACTS,
+      artifacts: ARTIFACTS,
       sample: SAMPLE,
     });
     expect(picked.trigger.payload).toEqual({
@@ -67,8 +63,7 @@ describe("resolveExampleScope", () => {
       apiToken: "[redacted]",
     });
     expect(picked.artifacts.open_jira).toEqual({
-      issueKey: "OPS-1",
-      password: "[redacted]",
+      issue: { issueKey: "OPS-1", password: "[redacted]" },
     });
     expect(picked.trigger).toEqual(latest.trigger);
     expect(picked.artifacts).toEqual(latest.artifacts);
@@ -80,7 +75,7 @@ describe("resolveExampleScope", () => {
     const result = resolveExampleScope({
       requestedRunId: "gone",
       run: undefined,
-      artifactRows: [],
+      artifacts: {},
       sample: SAMPLE,
     });
     expect(result.source).toBe("sample");
@@ -93,7 +88,7 @@ describe("resolveExampleScope", () => {
     const result = resolveExampleScope({
       requestedRunId: undefined,
       run: undefined,
-      artifactRows: [],
+      artifacts: {},
       sample: SAMPLE,
     });
     expect(result.source).toBe("sample");
@@ -104,7 +99,7 @@ describe("resolveExampleScope", () => {
     const result = resolveExampleScope({
       requestedRunId: "gone",
       run: undefined,
-      artifactRows: [],
+      artifacts: {},
       sample: { event: "unknown.event", payload: undefined },
     });
     expect(result.source).toBe("none");

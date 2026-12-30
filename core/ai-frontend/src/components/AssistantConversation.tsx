@@ -237,25 +237,17 @@ export function AssistantConversation({
   const loadedConversation = loadId ? readyData(loadedRead) : undefined;
   const [listOpen, setListOpen] = useState(false);
 
-  // Default the picker to the first integration + its defaultModel.
+  // Default the picker to the first integration.
   // eslint-disable-next-line checkstack/no-state-seed-in-effect -- one-time default selection guarded by `!connectionId`, not editable form state; nothing to clobber once the user (or the load seed) picks a connection.
   useEffect(() => {
     if (!connectionId && integrations.length > 0) {
       setConnectionId(integrations[0].connectionId);
-      setModel(integrations[0].defaultModel);
     }
   }, [integrations, connectionId]);
 
-  // When the integration changes, default the model to its defaultModel. Keyed
-  // on connectionId so a background refetch of `integrations` does not clobber
-  // a model the user has since picked manually.
-  useInitOnceForKey({
-    value: selectedIntegration,
-    key: connectionId,
-    onInit: (integration) => {
-    setModel(integration.defaultModel);
-  },
-  });
+  // `model` holds only a model the person (or the stored chat) chose; without
+  // one the connection's default applies.
+  const selectedModel = model ?? selectedIntegration?.defaultModel;
 
   const { isLowPower } = usePerformance();
   useEffect(() => {
@@ -299,7 +291,7 @@ export function AssistantConversation({
     }
     const conv = await createConversation.mutateAsync({
       integrationId: connectionId,
-      model,
+      model: selectedModel,
       permissionMode,
     });
     setConversationId(conv.id);
@@ -345,7 +337,7 @@ export function AssistantConversation({
     key: loadedConversation ? `${opening}:${loadedConversation.conversation.id}` : undefined,
     onInit: (result) => {
       setConversationId(result.conversation.id);
-      if (result.conversation.model) setModel(result.conversation.model);
+      setModel(result.conversation.model ?? undefined);
       if (result.conversation.integrationId)
         setConnectionId(result.conversation.integrationId);
       setPermissionMode(
@@ -387,7 +379,7 @@ export function AssistantConversation({
     if (!convId) {
       const conv = await createConversation.mutateAsync({
         integrationId: connectionId,
-        model,
+        model: selectedModel,
         permissionMode,
       });
       convId = conv.id;
@@ -399,7 +391,7 @@ export function AssistantConversation({
     await send({
       conversationId: convId,
       connectionId,
-      model,
+      model: selectedModel,
       text,
       skillId,
       pageContext,
@@ -415,7 +407,7 @@ export function AssistantConversation({
     void send({
       conversationId,
       connectionId,
-      model,
+      model: selectedModel,
       text,
       skillId,
       pageContext,
@@ -433,7 +425,7 @@ export function AssistantConversation({
     void sendDecision({
       conversationId,
       connectionId,
-      model,
+      model: selectedModel,
       token: decision.token,
       decision: decision.decision,
     });
@@ -474,9 +466,13 @@ export function AssistantConversation({
             label: entry.name,
           }))}
           connectionId={connectionId}
-          onConnectionChange={setConnectionId}
+          onConnectionChange={(next) => {
+            setConnectionId(next);
+            // A model of the other connection means nothing on this one.
+            setModel(undefined);
+          }}
           models={modelOptions}
-          model={model}
+          model={selectedModel}
           onModelChange={setModel}
           permissionMode={permissionMode}
           onPermissionModeChange={onModeChange}

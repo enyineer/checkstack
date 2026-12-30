@@ -24,6 +24,7 @@ import {
   type IntegrationConnectionLookup,
 } from "./validate-definition";
 import { defineAction, defineTrigger } from "@checkstack/automation-backend-api";
+import { defineHook } from "@checkstack/common";
 
 const meta = definePluginMetadata(testPluginMetadata({ pluginId: "test" }));
 
@@ -847,5 +848,67 @@ describe("find_artifact / close_artifact validation", () => {
       "actions.0.close_artifact.artifact",
       "actions.1.close_artifact.artifact",
     ]);
+  });
+});
+
+describe("trigger ids that are used twice", () => {
+  const deps = () => {
+    const made = makeDeps();
+    made.triggerRegistry.register(
+      defineTrigger({
+        category: "Test",
+        id: "tick",
+        label: "Tick",
+        payloadSchema: z.object({}),
+        setup: async () => async () => {},
+      }),
+      meta,
+    );
+    made.triggerRegistry.register(
+      defineTrigger({
+        category: "Test",
+        id: "made",
+        label: "Made",
+        payloadSchema: z.object({}),
+        hook: defineHook({ plugin: meta, id: "made", payload: z.object({}) }),
+      }),
+      meta,
+    );
+    return made;
+  };
+  const issuesFor = async (triggers: unknown[]) => {
+    const issues = await collectDefinitionIssues(
+      { ...baseDefinition(), triggers, actions: [] },
+      deps(),
+    );
+    return issues.filter((issue) => issue.message.includes("already has the id"));
+  };
+
+  it.each([
+    ["two schedules", [{ event: "test.tick" }, { event: "test.tick" }]],
+    [
+      "a waiting period",
+      [{ event: "test.made" }, { event: "test.made", for: { seconds: 60 } }],
+    ],
+    [
+      "a window on an assigned id",
+      [
+        { id: "a", event: "test.tick" },
+        { id: "a", event: "test.fired", window: { count: 2, minutes: 5 } },
+      ],
+    ],
+  ])("refuses %s", async (_, triggers) => {
+    const [issue] = await issuesFor(triggers);
+    expect(issue?.path).toEqual(["triggers", 1, "id"]);
+  });
+
+  it.each([
+    [
+      "plain event triggers with their own filters",
+      [{ event: "test.made", filter: "true" }, { event: "test.made", filter: "false" }],
+    ],
+    ["schedules with their own ids", [{ id: "a", event: "test.tick" }, { id: "b", event: "test.tick" }]],
+  ])("accepts %s", async (_, triggers) => {
+    expect(await issuesFor(triggers)).toEqual([]);
   });
 });

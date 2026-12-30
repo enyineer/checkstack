@@ -1737,6 +1737,30 @@ export const authContract = {
     serviceScope: ["ai"],
   }).output(z.object({ writeTools: mcpWriteToolsPolicySchema })),
 
+  grantApplicationRules: proc({
+    docs: {
+      summary: "Give service accounts a role holding the given access rules (service only)",
+      description:
+        "Backend-to-backend call for one-time upgrades: when a feature starts to require a permission, the accounts that already use the feature get a role that holds it. Creates the role if it does not exist and adds it to each account that does. Safe to repeat. Returns the accounts that were given the role.",
+    },
+    operationType: "mutation",
+    userType: "service",
+    access: [],
+    serviceScope: ["automation"],
+  })
+    .input(
+      z.object({
+        role: z.object({
+          id: z.string().min(1).max(100),
+          name: z.string().min(1).max(200),
+          description: z.string().max(1000),
+        }),
+        applicationIds: z.array(z.string().min(1).max(256)).max(10_000),
+        accessRuleIds: z.array(z.string().min(1).max(256)).min(1).max(100),
+      }),
+    )
+    .output(z.object({ applicationIds: z.array(z.string()) })),
+
   getAnonymousAccessRules: proc({
     docs: {
       summary: "List the access rules granted to anonymous callers (service only)",

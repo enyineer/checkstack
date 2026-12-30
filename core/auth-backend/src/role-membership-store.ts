@@ -118,6 +118,50 @@ export class RoleMembershipStore {
   }
 
   /**
+   * Make sure a custom role holding `accessRuleIds` exists and that each of the
+   * given applications has it. Applications that do not exist are left out.
+   * Safe to repeat: an existing role, rule or membership is kept as it is.
+   * No cache invalidation: application roles are not cached, and a role nobody
+   * held before is not either.
+   */
+  async grantRulesToApplications({
+    role,
+    applicationIds,
+    accessRuleIds,
+  }: {
+    role: { id: string; name: string; description: string };
+    applicationIds: string[];
+    accessRuleIds: string[];
+  }): Promise<{ applicationIds: string[] }> {
+    if (applicationIds.length === 0) return { applicationIds: [] };
+    return await this.db.transaction(async (tx) => {
+      const existing = await tx
+        .select({ id: schema.application.id })
+        .from(schema.application)
+        .where(inArray(schema.application.id, applicationIds));
+      if (existing.length === 0) return { applicationIds: [] };
+      await tx
+        .insert(schema.role)
+        .values({ ...role, isSystem: false, basePreset: "none" })
+        .onConflictDoNothing();
+      // A rule of a plugin that has not registered yet on a fresh database.
+      await tx
+        .insert(schema.accessRule)
+        .values(accessRuleIds.map((id) => ({ id })))
+        .onConflictDoNothing();
+      await tx
+        .insert(schema.roleAccessRule)
+        .values(accessRuleIds.map((accessRuleId) => ({ roleId: role.id, accessRuleId })))
+        .onConflictDoNothing();
+      await tx
+        .insert(schema.applicationRole)
+        .values(existing.map(({ id }) => ({ applicationId: id, roleId: role.id })))
+        .onConflictDoNothing();
+      return { applicationIds: existing.map(({ id }) => id) };
+    });
+  }
+
+  /**
    * Update a role's name/description and, when `definition` is provided,
    * REPLACE its definition (base preset, capability grants, extra rules) - all
    * in one transaction. Pass `definition: undefined` to leave the definition

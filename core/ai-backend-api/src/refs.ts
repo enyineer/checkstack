@@ -67,6 +67,20 @@ export const aiAgentRunnerRef =
   createServiceRef<AiAgentRunner>({ plugin: pluginMetadata, id: "agentRunner" });
 
 /**
+ * What a model connection is, without its credentials: the same lookup a run
+ * makes, so a dry run accepts exactly the connections a run can use.
+ */
+export interface AiModelConnections {
+  /** Undefined when no AI connection has this id. */
+  describe(args: { connectionId: string }): Promise<{ name: string } | undefined>;
+}
+
+export const aiModelConnectionsRef = createServiceRef<AiModelConnections>({
+  plugin: pluginMetadata,
+  id: "modelConnections",
+});
+
+/**
  * Merges the two skill sources - builtin (code) + user (DB) - into one
  * catalog, and resolves a single skill by id.
  */

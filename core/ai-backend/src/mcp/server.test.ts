@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { it, describe, expect, test } from "bun:test";
 import { whenInput } from "@checkstack/common";
 import { z } from "zod";
 import type {
@@ -1668,5 +1668,55 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
     const { handler } = buildHarness({ principal: limitedPrincipal });
     const { json } = await rpc({ handler, method: "bogus/method" });
     expect(json.error.code).toBe(-32601);
+  });
+});
+
+describe("JSON-RPC messages", () => {
+  const post = async (body: unknown, headers: Record<string, string> = {}) => {
+    const { handler } = buildHarness({ principal: limitedPrincipal });
+    const response = await handler(
+      new Request("http://localhost/api/ai/mcp", {
+        method: "POST",
+        headers: { authorization: "Bearer t", ...headers },
+        body: JSON.stringify(body),
+      }),
+    );
+    const text = await response.text();
+    return { status: response.status, json: text ? JSON.parse(text) : undefined };
+  };
+  const ping = { jsonrpc: "2.0", id: 1, method: "ping" };
+  const notification = { jsonrpc: "2.0", method: "notifications/initialized" };
+  const clientResponse = { jsonrpc: "2.0", id: 9, result: {} };
+
+  it("answers a body that is no message with Invalid Request", async () => {
+    for (const body of [null, 5, "x", {}, { id: 1, method: "ping" }, []]) {
+      const { status, json } = await post(body);
+      expect(status).toBe(400);
+      expect(json).toMatchObject({ id: null, error: { code: -32_600 } });
+    }
+  });
+
+  it("accepts notifications and client responses without a body", async () => {
+    for (const body of [notification, clientResponse, [notification, clientResponse]]) {
+      expect(await post(body)).toEqual({ status: 202, json: undefined });
+    }
+  });
+
+  it("answers the requests of a batch, in order", async () => {
+    const { status, json } = await post([ping, notification, { ...ping, id: 2 }, 7]);
+    expect(status).toBe(200);
+    expect(json).toMatchObject([
+      { id: 1, result: {} },
+      { id: 2, result: {} },
+      { id: null, error: { code: -32_600 } },
+    ]);
+  });
+
+  it("refuses a batch from a client on a protocol without batches", async () => {
+    const { status, json } = await post([ping], {
+      "mcp-protocol-version": "2025-06-18",
+    });
+    expect(status).toBe(400);
+    expect(json).toMatchObject({ error: { code: -32_600 } });
   });
 });

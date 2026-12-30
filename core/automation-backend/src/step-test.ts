@@ -13,7 +13,7 @@ import type {
 import type { DispatchDeps } from "./dispatch/types";
 import { renderConfig } from "./dispatch/render";
 import { resolveRunAsAccount, RUN_AS_DELETED_ERROR } from "./dispatch/run-as";
-import { buildInitialScope } from "./dispatch/scope";
+import { actionRunScope, buildInitialScope } from "./dispatch/scope";
 import {
   inflateActionConfigSecrets,
   redactActionConfigSecrets,
@@ -190,16 +190,7 @@ export async function runStepTest(args: RunStepTestArgs): Promise<StepTestResult
     const result = await fn({
       config: parsed,
       consumedArtifacts: {},
-      scope: {
-        trigger: {
-          id: "step-test",
-          event: context.trigger.event,
-          actor: SYSTEM_ACTOR,
-          payload: context.trigger.payload,
-        },
-        artifacts: context.artifacts,
-        vars: context.var,
-      },
+      scope: actionRunScope(scope),
       runId: "step-test",
       automationId: args.automation.id,
       contextKey: null,

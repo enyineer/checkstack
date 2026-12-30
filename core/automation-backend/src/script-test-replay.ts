@@ -10,8 +10,7 @@
  *   - `automation_runs` — always present; gives `trigger.event` +
  *     `trigger.payload`.
  *   - `automation_artifacts` — persisted per run; rebuilt into the
- *     `artifacts` record keyed by artifact type (and by action id), matching
- *     what `run_script` exposes as `context.artifacts`.
+ *     `artifacts.<actionId>.<localName>` record a run itself holds.
  *   - `automation_run_state.scopeSnapshot` — present only while the run is
  *     in-flight / suspended (cleared at terminal status). When available it
  *     supplies `var` and `repeat`; otherwise those are empty, which is fine
@@ -21,7 +20,11 @@
  * a DB.
  */
 import type { ScriptTestContext } from "@checkstack/automation-common";
+import { bindStoredArtifacts } from "./dispatch/scope";
+import type { DispatchDeps } from "./dispatch/types";
 import { redactSensitive } from "./explain/example-scope";
+
+export type ReplayDeps = Pick<DispatchDeps, "registries">;
 
 export interface ReplayRunRow {
   triggerEventId: string;
@@ -31,26 +34,24 @@ export interface ReplayRunRow {
 export interface ReplayArtifactRow {
   artifactType: string;
   actionId: string | null;
+  schemaVersion: number;
   data: Record<string, unknown>;
 }
 
 /**
- * Build the `artifacts` record a script sees, keyed by artifact type and
- * (when set) by action id. Mirrors the dispatch engine's exposure so a
- * replayed context matches runtime. Later artifacts of the same key win
- * (callers pass rows in chronological order).
+ * Build the `artifacts` record of a run, `artifacts.<actionId>.<localName>`,
+ * with the same binding the engine uses (callers pass rows oldest first).
  */
-export function buildReplayArtifacts(
-  rows: ReplayArtifactRow[],
-): Record<string, unknown> {
-  const artifacts: Record<string, unknown> = {};
-  for (const row of rows) {
-    artifacts[row.artifactType] = row.data;
-    if (row.actionId) {
-      artifacts[row.actionId] = row.data;
-    }
-  }
-  return artifacts;
+export async function buildReplayArtifacts({
+  rows,
+  deps,
+}: {
+  rows: ReplayArtifactRow[];
+  deps: ReplayDeps;
+}): Promise<Record<string, unknown>> {
+  const scope: Record<string, unknown> = {};
+  await bindStoredArtifacts({ scope, deps, artifacts: rows });
+  return isRecord(scope.artifacts) ? scope.artifacts : {};
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -77,16 +78,19 @@ function extractRepeat(
  * @param scopeSnapshot - `automation_run_state.scopeSnapshot` if the run is
  *   still in-flight / suspended, else undefined
  */
-export function buildReplayContext({
+export async function buildReplayContext({
   run,
   artifacts,
   scopeSnapshot,
+  deps,
 }: {
   run: ReplayRunRow;
   artifacts: ReplayArtifactRow[];
   scopeSnapshot?: Record<string, unknown>;
-}): ScriptTestContext {
-  const vars = isRecord(scopeSnapshot?.vars) ? scopeSnapshot.vars : {};
+  deps: ReplayDeps;
+}): Promise<ScriptTestContext> {
+  // The stored scope is the engine's own: its key is `variables`.
+  const vars = isRecord(scopeSnapshot?.variables) ? scopeSnapshot.variables : {};
   const repeat = extractRepeat(scopeSnapshot);
 
   return {
@@ -94,7 +98,11 @@ export function buildReplayContext({
       event: run.triggerEventId,
       payload: run.triggerPayload,
     },
-    artifacts: buildReplayArtifacts(artifacts),
+    artifacts: {
+      ...(await buildReplayArtifacts({ rows: artifacts, deps })),
+      // A run in flight also holds what it read from earlier runs.
+      ...(isRecord(scopeSnapshot?.artifacts) ? scopeSnapshot.artifacts : {}),
+    },
     var: vars,
     ...(repeat ? { repeat } : {}),
   };

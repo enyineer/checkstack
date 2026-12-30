@@ -54,9 +54,7 @@ function walk({ value, segments }: { value: unknown; segments: string[] }): unkn
 
 /**
  * The example for one variable reference (`trigger.payload.x`,
- * `artifacts.<actionId>.<localName>.field`), or `undefined`. Artifacts are
- * stored per action id as the artifact's data, so the local artifact name
- * segment is skipped.
+ * `artifacts.<actionId>.<localName>.field`), or `undefined`.
  */
 export function lookupExample({
   ref,
@@ -71,9 +69,8 @@ export function lookupExample({
     return walk({ value: values.trigger.payload, segments: rest.slice(1) });
   }
   if (root === "artifact" || root === "artifacts") {
-    const [id, , ...fields] = rest;
-    if (id === undefined) return undefined;
-    return walk({ value: values.artifacts[id], segments: fields });
+    if (rest.length === 0) return undefined;
+    return walk({ value: values.artifacts, segments: rest });
   }
   return undefined;
 }

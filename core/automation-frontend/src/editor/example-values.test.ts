@@ -14,7 +14,7 @@ const values = {
   label: "from last run at X",
   kind: "last-run" as const,
   trigger: { payload: { severity: "high", nested: { count: 3 } } },
-  artifacts: { open_issue: { key: "OPS-1" } },
+  artifacts: { open_issue: { issue: { key: "OPS-1" } } },
 };
 
 describe("lookupExample", () => {

@@ -59,3 +59,5 @@ Scoping is enforced in the store and the tool/handler layer, not assumed:
 ## Storage
 
 The `ai_memory` table is owned by ai-backend and carries `ownerId`, `scope`, `systemId` (set for `system` scope), `recallHint`, `content`, `tags`, `sourceConversationId`, and timestamps. There is no foreign key to the catalog (cross-plugin tables are not FK-linked); the system reference is gated at read/write time instead. When a system is deleted its `system`-scoped memories are deleted with it: ai-backend subscribes to the durable `core.resource.deleted` hook (work-queue, once per cluster), and `AiMemoryStore.deleteForSystem` removes the rows. A memory has at most one system, so none survives with a narrower scope; `user` memories are never touched.
+
+When a user is deleted, their conversations (with the messages) and their `user` memories are deleted through `env.onUserDeleted`. `system` memories and skills are shared and stay; an admin can remove them.

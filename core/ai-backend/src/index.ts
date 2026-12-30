@@ -17,7 +17,6 @@ import {
   pluginMetadata,
   OPENAI_COMPATIBLE_PROVIDER_LOCAL_ID } from "@checkstack/ai-common";
 import { integrationProviderExtensionPoint, connectionStoreRef } from "@checkstack/integration-backend-api";
-import type { OpenAiCompatibleConnection } from "@checkstack/ai-common";
 import {
   aiToolExtensionPoint,
   aiGuidanceExtensionPoint,
@@ -27,6 +26,7 @@ import {
   aiScriptContextCatalogRef,
   aiSkillResolverRef,
   aiAgentRunnerRef,
+  aiModelConnectionsRef,
 } from "@checkstack/ai-backend-api";
 import { createAiSkillRegistry } from "./skill-registry";
 import { createScriptContextCatalog } from "./script-contexts";
@@ -70,13 +70,13 @@ import { createResourceDeletedListener } from "./resource-deleted-listener";
 import { createScopedSystemAccessResolver } from "./system-access-resolver";
 import { AiSystemScopeRegistry } from "./system-scope";
 import { createChatService } from "./chat/chat-service";
-import type { ChatConnectionResolver } from "./chat/chat-service";
+import { createChatConnectionResolver } from "./chat/connection-resolver";
+import { deleteUserData } from "./user-data-cleanup";
 import { createChatRequestHandler } from "./chat/chat-handler";
 import { createToolInputRedactor } from "./redact-input";
 import { createActiveChatStreams } from "./chat/active-streams";
 import { enforceToolBudget } from "./rate-limit/tool-budget";
 import { enforceSpendCap, recordSpend } from "./rate-limit/spend-ledger";
-import { OpenAiCompatibleConnectionSchema } from "./openai-provider";
 import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend-api";
 import { aiToolCallsCounter } from "./usage-counter";
 import * as schema from "./schema";
@@ -109,6 +109,12 @@ export default createBackendPlugin({
     // (so a stream never holds the drain up and is never cut mid-event), and
     // the client offers to resume on a surviving pod.
     const chatStreams = createActiveChatStreams();
+    env.onUserDeleted({
+      handler: async ({ userId, tx }) => {
+        await deleteUserData({ db: tx, userId });
+      },
+    });
+
     env.registerShutdownHook({
       name: "end-chat-streams",
       phase: "quiesce",
@@ -486,19 +492,12 @@ export default createBackendPlugin({
         // never leave the backend. Read tools re-enter the live router as the
         // logged-in user (handler authz holds); mutating/destructive tools go
         // through propose/apply and surface a confirm card.
-        const chatConnectionResolver: ChatConnectionResolver = {
-          async resolve({ connectionId }) {
+        const chatConnectionResolver = createChatConnectionResolver({
+          getConnection: async (connectionId) => {
             const connectionStore = await env.getService(connectionStoreRef);
-            const conn =
-              await connectionStore.getConnectionWithCredentials(connectionId);
-            if (!conn) return;
-            const parsed = OpenAiCompatibleConnectionSchema.safeParse(
-              conn.config,
-            );
-            if (!parsed.success) return;
-            return parsed.data satisfies OpenAiCompatibleConnection;
+            return await connectionStore.getConnectionWithCredentials(connectionId);
           },
-        };
+        });
 
         // Headless agent runner (the engine behind the automation "AI Action").
         // Exposed as a service so automation-backend can drive a bounded agent
@@ -506,6 +505,10 @@ export default createBackendPlugin({
         // automation-backend. Reuses the same resolver + connection resolution
         // as chat; runs no human-gated propose/apply (the action auto-applies
         // non-destructive tools through the principal's own client).
+        env.registerService({
+          ref: aiModelConnectionsRef,
+          impl: chatConnectionResolver,
+        });
         env.registerService({
           ref: aiAgentRunnerRef,
           impl: createAgentRunner({

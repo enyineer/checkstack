@@ -1,5 +1,9 @@
 import { describe, expect, it } from "bun:test";
 import { AutomationDefinitionSchema } from "@checkstack/automation-common";
+import { defineAction } from "@checkstack/automation-backend-api";
+import { testPluginMetadata, Versioned } from "@checkstack/common";
+import { z } from "zod";
+import { createActionRegistry } from "./action-registry";
 import {
   createRecordingAutomationStore,
   createTestWrites,
@@ -69,6 +73,48 @@ describe("triggers that need an access rule", () => {
     expect(await writes.collectIssues({ definition: WATCHED, runAs: "holds" })).toEqual([]);
     expect(await writes.collectIssues({ definition: WATCHED, runAs: "lacks" })).toMatchObject([
       { path: ["triggers", 0, "event"] },
+    ]);
+  });
+});
+
+describe("steps that need an access rule", () => {
+  const actionRegistry = createActionRegistry();
+  actionRegistry.register(
+    defineAction({
+      id: "spend",
+      label: "Spend",
+      category: "Test",
+      config: new Versioned({ version: 1, schema: z.object({}) }),
+      requiredAccessRules: [WATCH_RULE],
+      execute: async () => ({ ok: true }),
+    }),
+    testPluginMetadata({ pluginId: "test" }),
+  );
+  const spending = AutomationDefinitionSchema.parse({
+    name: "A",
+    triggers: [{ event: "other.event" }],
+    actions: [{ choose: [{ when: "true", sequence: [{ action: "test.spend" }] }] }],
+  });
+  const steps = () => {
+    const writes = createTestWrites({
+      automationStore: createRecordingAutomationStore(),
+      registries: permissiveRegistries({ actionRegistry }),
+      applications: ["holds", "lacks"],
+      accessRules: { holds: [WATCH_RULE.qualifiedId] },
+    });
+    const save = (runAs: string) =>
+      writes.create({
+        input: { name: "A", status: "enabled", definition: spending, runAs },
+      });
+    return { writes, save };
+  };
+
+  it("are saved with an account that holds it, and refused with another", async () => {
+    const { writes, save } = steps();
+    await save("holds");
+    await expect(save("lacks")).rejects.toThrow(/may not run "test.spend"/);
+    expect(await writes.collectIssues({ definition: spending, runAs: "lacks" })).toMatchObject([
+      { path: ["actions", 0, "choose", 0, "sequence", 0, "action"] },
     ]);
   });
 });

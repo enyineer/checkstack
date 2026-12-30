@@ -24,14 +24,18 @@ import {
   APP_DOC_SLUGS,
   docsPath,
 } from "@checkstack/common";
-import { aiAgentRunnerRef, aiSkillResolverRef } from "@checkstack/ai-backend-api";
+import {
+  aiAgentRunnerRef,
+  aiModelConnectionsRef,
+  aiSkillResolverRef,
+} from "@checkstack/ai-backend-api";
 import {
   pluginMetadata as aiPluginMetadata,
+  aiAccess,
   OPENAI_COMPATIBLE_PROVIDER_LOCAL_ID,
   type AiSkill,
 } from "@checkstack/ai-common";
 import { AuthApi } from "@checkstack/auth-common";
-import { IntegrationApi } from "@checkstack/integration-common";
 
 import type { ActionRunScope } from "@checkstack/automation-backend-api";
 import { dryRunPlan, dryRunProblems } from "@checkstack/automation-backend-api";
@@ -325,6 +329,9 @@ export const aiAnalyzeAction = defineAction({
   category: "AI",
   icon: "Sparkles",
   connectionProviderId: AI_CONNECTION_PROVIDER_ID,
+  // The step spends the model connection, so the account needs the permission
+  // a person needs to use the assistant.
+  requiredAccessRules: [aiAccess.chatUse],
   config: new Versioned({ version: 1, schema: aiActionConfigSchema }),
   // The action registry qualifies `produces` with the owning plugin id, so this
   // is the UNqualified local id (matching the artifact type's `id: "analysis"`).
@@ -337,24 +344,22 @@ export const aiAnalyzeAction = defineAction({
   // agent act through tools). It validates the service account, the AI
   // connection and the skill, and shows the prompt, the output fields and the
   // run context the agent WOULD receive.
-  dryRun: async ({ config, scope, rpcClient, getService, runAs }) => {
+  dryRun: async ({ config, scope, getService, runAs }) => {
     const problems: string[] = [];
     if (!runAs) {
       problems.push(
         "The AI action requires the automation to have a service account (runAs).",
       );
     }
-    const connection = await rpcClient
-      .forPlugin(IntegrationApi)
-      .getConnection({ id: config.connectionId })
-      .catch(() => null);
+    // The lookup the run itself makes. Picking a connection needs no
+    // integration permission, only the step's own (`requiredAccessRules`).
+    const connections = await getService(aiModelConnectionsRef);
+    const connection = await connections.describe({
+      connectionId: config.connectionId,
+    });
     if (!connection) {
       problems.push(
-        `AI connection ${config.connectionId} was not found or the service account may not read it.`,
-      );
-    } else if (connection.providerId !== AI_CONNECTION_PROVIDER_ID) {
-      problems.push(
-        `Connection "${connection.name}" is not an OpenAI-compatible AI connection (provider ${connection.providerId}).`,
+        "The selected AI connection was not found, or it is not an AI connection.",
       );
     }
     let skill: AiSkill | undefined;

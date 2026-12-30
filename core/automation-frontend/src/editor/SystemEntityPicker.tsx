@@ -12,7 +12,7 @@ import {
   IconButton,
 } from "@checkstack/ui";
 import {
-  shouldStartManual,
+  isManualEntry,
   toEntityPickerItems,
   type EntityPickerItem,
 } from "./system-entity-picker.logic";
@@ -45,20 +45,20 @@ export const SystemEntityPicker: React.FC<SystemEntityPickerProps> = ({
 }) => {
   const items = useStateEntityItems();
   const pickable = React.useMemo(
-    () => items.map((item) => ({ id: item.id, name: item.label })),
+    () => (items ?? []).map((item) => ({ id: item.id, name: item.label })),
     [items],
   );
   const source = useLocalResourceSource({ items: pickable });
 
   // Drop to manual entry for templates or ids that aren't (yet) in the
   // catalog so the value still round-trips; an explicit toggle also forces
-  // it. A blank value defaults to the picker (the common case).
-  const [manual, setManual] = React.useState(() =>
-    shouldStartManual({
-      value,
-      knownSystemIds: new Set(items.map((item) => item.id)),
-    }),
-  );
+  // it. Decided on every render: the systems arrive after the first one.
+  const [choice, setManual] = React.useState<boolean>();
+  const manual = isManualEntry({
+    choice,
+    value,
+    knownSystemIds: items && new Set(items.map((item) => item.id)),
+  });
 
   if (manual) {
     return (
@@ -67,7 +67,11 @@ export const SystemEntityPicker: React.FC<SystemEntityPickerProps> = ({
           className="font-mono text-xs"
           value={value}
           placeholder="e.g. payments-api or {{ trigger.payload.system }}"
-          onChange={(event) => onChange(event.target.value)}
+          onChange={(event) => {
+            // Typing a known id must not swap the field away mid-way.
+            setManual(true);
+            onChange(event.target.value);
+          }}
           disabled={disabled}
         />
         <Button
@@ -111,16 +115,17 @@ export const SystemEntityPicker: React.FC<SystemEntityPickerProps> = ({
 };
 
 /**
- * Loads the `state`-entity options from the contributed resolver. With no
+ * Loads the `state`-entity options from the contributed resolver; undefined
+ * while they load. With no
  * contribution (no plugin owns state entities) the list stays empty and the
  * picker offers manual entry.
  */
-function useStateEntityItems(): EntityPickerItem[] {
+function useStateEntityItems(): EntityPickerItem[] | undefined {
   // The form resolver proxy is stable; it waits briefly for the owning
   // plugin's contribution and rejects (-> manual entry) when there is none.
   const resolvers = useFormOptionsResolvers();
   const resolver = resolvers[AUTOMATION_STATE_ENTITY_OPTIONS_RESOLVER.id];
-  const [items, setItems] = React.useState<EntityPickerItem[]>([]);
+  const [items, setItems] = React.useState<EntityPickerItem[]>();
 
   React.useEffect(() => {
     let cancelled = false;
