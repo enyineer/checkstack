@@ -91,6 +91,8 @@ import {
   logSeverityHourly,
   logPatternHourly,
   logPatterns,
+  logPatternVariableBuckets,
+  logPatternVariableHourly,
   logImportantEvents,
   logStreamActivity,
   logStreamSystemLinks,
@@ -451,6 +453,13 @@ export function createLogstreamService({
       const deleted = await withScopedTransaction({
         db,
         run: async (tx) => {
+          // The stream row first: it waits for writes in flight (they lock the
+          // row) and every later write finds no stream.
+          const removed = await tx
+            .delete(logStreams)
+            .where(eq(logStreams.id, id))
+            .returning({ id: logStreams.id });
+
           // Batched delete of the raw lines (potentially millions of rows).
           for (;;) {
             const batch = await tx
@@ -483,6 +492,12 @@ export function createLogstreamService({
             .where(eq(logPatternHourly.streamId, id));
           await tx.delete(logPatterns).where(eq(logPatterns.streamId, id));
           await tx
+            .delete(logPatternVariableBuckets)
+            .where(eq(logPatternVariableBuckets.streamId, id));
+          await tx
+            .delete(logPatternVariableHourly)
+            .where(eq(logPatternVariableHourly.streamId, id));
+          await tx
             .delete(logImportantEvents)
             .where(eq(logImportantEvents.streamId, id));
           await tx
@@ -491,10 +506,6 @@ export function createLogstreamService({
           await tx
             .delete(logStreamSystemLinks)
             .where(eq(logStreamSystemLinks.streamId, id));
-          const removed = await tx
-            .delete(logStreams)
-            .where(eq(logStreams.id, id))
-            .returning({ id: logStreams.id });
           // Only a stream that actually existed is announced.
           if (removed.length === 0) return false;
           await emitResourceLifecycle({

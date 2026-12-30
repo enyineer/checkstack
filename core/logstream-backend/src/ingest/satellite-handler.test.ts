@@ -38,6 +38,13 @@ function recordingDb(): {
     // The handler only ever calls `insert` for in-transit drops; a real
     // SafeDatabase has many more members, hence the cast (test-only stub).
   } as unknown as SafeDatabase<typeof schema>;
+  // The parent-row lock of the write: the stream exists.
+  Object.assign(db, {
+    select: () => ({
+      from: () => ({ where: () => ({ for: async () => [{ id: "stream" }] }) }),
+    }),
+    transaction: (fn: (tx: unknown) => Promise<unknown>) => fn(db),
+  });
   return { db, drops };
 }
 

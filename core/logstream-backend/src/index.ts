@@ -46,6 +46,7 @@ import { createSetPatternMutedTool } from "./ai/set-pattern-muted-tool";
 import { buildLogstreamGuidance } from "./ai/guidance";
 import { eq, inArray } from "drizzle-orm";
 import { redactStoredSamples } from "./upgrade/redact-stored-samples";
+import { deleteOrphanedStreamData } from "./storage/ownership";
 import * as schema from "./schema";
 import {
   createTriageChangeNotifier,
@@ -441,6 +442,11 @@ export default createBackendPlugin({
           name: "Redacting credentials in stored log samples",
           logger,
           run: () => redactStoredSamples({ db }),
+        });
+        await runUpgradeStep({
+          name: "Removing data of deleted log streams",
+          logger,
+          run: () => deleteOrphanedStreamData({ db }),
         });
       },
     });

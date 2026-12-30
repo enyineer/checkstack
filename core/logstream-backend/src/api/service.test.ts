@@ -21,6 +21,8 @@ import {
   logSeverityHourly,
   logPatternHourly,
   logPatterns,
+  logPatternVariableBuckets,
+  logPatternVariableHourly,
   logImportantEvents,
   logStreamActivity,
   logStreamSystemLinks,
@@ -268,12 +270,16 @@ describe("deleteStream", () => {
         logSeverityHourly,
         logPatternHourly,
         logPatterns,
+        logPatternVariableBuckets,
+        logPatternVariableHourly,
         logImportantEvents,
         logStreamActivity,
         logStreamSystemLinks,
         logStreams,
       ]),
     );
+    // The stream row first, so a write on another pod finds no stream.
+    expect(deletedTables[0]).toBe(logStreams);
   });
 
   it("deletes the stream's team grants via auth after the cascade", async () => {

@@ -337,6 +337,8 @@ export async function writeFlush({
     part.kind === "pattern" ? [part.pattern] : [],
   );
   const rows = parts.flatMap((part) => (part.kind === "event" ? [part.row] : []));
+  // A stream deleted meanwhile (also from another pod) takes this batch with it.
+  if (!(await storage.lockStream({ tx, streamId: plan.streamId }))) return;
   await storage.upsertPatterns({ runner: tx, patterns });
   await storage.insertLogEventsBatch({ runner: tx, rows });
   if (!parts.some((part) => part.kind === "counts")) return;

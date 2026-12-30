@@ -5,6 +5,7 @@ import {
   isIntegrationEnabled,
   type TestDb,
 } from "@checkstack/test-utils-backend";
+import { DEFAULT_LOG_STREAM_CONFIG } from "@checkstack/logstream-common";
 import * as schema from "../schema";
 import { insertLogEventsBatch } from "./events";
 import {
@@ -212,6 +213,9 @@ describe.skipIf(!isIntegrationEnabled())("logstream storage (integration)", () =
 
   it("accumulates satellite in-transit drops on conflict (upsert)", async () => {
     const runner = test.db;
+    await runner
+      .insert(schema.logStreams)
+      .values({ id: "s5", name: "s5", config: DEFAULT_LOG_STREAM_CONFIG });
     // First drop upserts the row even though the stream never touched activity.
     await addInTransitDrops({ runner, streamId: "s5", dropped: 4 });
     const afterFirst = await readStreamActivity({ runner, streamId: "s5" });

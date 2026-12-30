@@ -9,6 +9,7 @@ import {
 import type { ScopedQueryRunner } from "@checkstack/backend-api";
 import * as schema from "../schema";
 import { logImportantEvents } from "../schema";
+import { whileStreamExists } from "../storage/ownership";
 
 type Runner = ScopedQueryRunner<typeof schema>;
 
@@ -44,16 +45,21 @@ export function createImportantEventRecorder({
       const runner = options?.runner ?? db;
       const id = crypto.randomUUID();
       const createdAt = new Date();
-      await runner.insert(logImportantEvents).values({
-        id,
+      await whileStreamExists({
+        runner,
         streamId: input.streamId,
-        ts: input.ts,
-        type: input.type,
-        severityNumber: input.severityNumber ?? null,
-        patternId: input.patternId ?? null,
-        title: input.title,
-        detail: input.detail ?? null,
-        createdAt,
+        write: (tx) =>
+          tx.insert(logImportantEvents).values({
+            id,
+            streamId: input.streamId,
+            ts: input.ts,
+            type: input.type,
+            severityNumber: input.severityNumber ?? null,
+            patternId: input.patternId ?? null,
+            title: input.title,
+            detail: input.detail ?? null,
+            createdAt,
+          }),
       });
 
       const event: ImportantEvent = {

@@ -22,7 +22,9 @@ import {
   rollupVariableBuckets,
   deleteExpiredVariableHourly,
 } from "./variable-buckets";
+import { lockStream } from "./ownership";
 
+export * from "./ownership";
 export * from "./time";
 export * from "./events";
 export * from "./buckets";
@@ -38,6 +40,7 @@ export * from "./variable-buckets";
 export function createStorage({ db }: { db: SafeDatabase<typeof schema> }) {
   return {
     db,
+    lockStream,
     insertLogEventsBatch,
     upsertSeverityBuckets,
     upsertPatternBuckets,
