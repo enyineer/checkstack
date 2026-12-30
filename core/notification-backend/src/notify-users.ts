@@ -25,6 +25,7 @@ export interface NotifyUsersInput {
   details?: NotificationDetails;
   importance?: NotifyUsersImportance;
   urgency: "normal" | "page";
+  onCall?: boolean;
   stage?: NotificationStage;
   action?: { label: string; url: string };
   subjects: NonNullable<
@@ -135,6 +136,7 @@ export function createNotifyUsers(deps: NotifyUsersDeps) {
         body: input.body,
         importance,
         urgency: input.urgency,
+        onCall: input.onCall,
         stage: input.stage,
         type: "notification",
         action,

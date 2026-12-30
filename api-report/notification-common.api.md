@@ -442,7 +442,7 @@ const NotificationActionSchema: z.ZodObject<{ label: z.ZodString; url: z.ZodStri
 
 ### NotificationApi
 ```ts
-const NotificationApi: ClientDefinition<{ getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { label: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string;  ...[len=53133 sha1=df318777cb4d]
+const NotificationApi: ClientDefinition<{ getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { label: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string;  ...[len=53170 sha1=fbf3f2a1d10d]
 ```
 
 ### NotificationContract
@@ -777,7 +777,7 @@ const notificationCapabilities: Record<"manage" | "send", CapabilityDefinition>
 
 ### notificationContract
 ```ts
-const notificationContract: { getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { label: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string; }; }>>; list ...[len=53120 sha1=dceef1bf9822]
+const notificationContract: { getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { label: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string; }; }>>; list ...[len=53157 sha1=81a11fcba61a]
 ```
 
 ### notificationRoutes

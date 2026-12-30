@@ -268,6 +268,8 @@ export interface PagingDeps {
     title: string;
     body: string;
     urgency: "page" | "normal";
+    /** About an on-call alert: also for channels limited to on-call alerts. */
+    onCall?: boolean;
     importance: "info" | "warning" | "critical";
     idempotencyKey: string;
     /** The id each person's notification gets. */
@@ -2022,6 +2024,8 @@ export class PagingService {
         title,
         body: body({ systemName: systemName ?? "the system" }),
         urgency: "normal",
+        // Also on a channel that only takes on-call alerts (a phone).
+        onCall: true,
         importance: "critical",
         idempotencyKey,
         collapseKey: `oncall.page.${page.id}`,

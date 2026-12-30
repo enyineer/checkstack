@@ -223,11 +223,11 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
     strategy: RegisteredNotificationStrategy;
     stored: ChannelFilter | undefined;
     notificationId: string;
-    message: Pick<NotificationPayload, "urgency" | "stage" | "importance">;
+    message: Pick<NotificationPayload, "urgency" | "onCall" | "stage" | "importance">;
   }): Promise<boolean> => {
     const check = {
       filter: effectiveFilter({ strategy, stored }),
-      urgency: message.urgency ?? "normal",
+      onCall: message.urgency === "page" || message.onCall === true,
       stage: message.stage,
       importance: message.importance,
     } as const;
@@ -419,6 +419,8 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
       alertType?: string;
       /** `page` is never held for quiet hours or digests. Default `normal`. */
       urgency?: "normal" | "page";
+      /** About an on-call alert: channels limited to on-call alerts take it. */
+      onCall?: boolean;
       /** `over` for a message that says something ended. */
       stage?: NotificationPayload["stage"];
       /** Opaque call flow id for voice channels. */
@@ -519,6 +521,7 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
         type: "notification",
         ...(notification.alertType ? { alertType: notification.alertType } : {}),
         ...(notification.urgency === "page" ? { urgency: "page" as const } : {}),
+        ...(notification.onCall ? { onCall: true } : {}),
         ...(notification.stage ? { stage: notification.stage } : {}),
         ...(notification.callFlowId ? { callFlowId: notification.callFlowId } : {}),
         ...(notification.teamId ? { teamId: notification.teamId } : {}),

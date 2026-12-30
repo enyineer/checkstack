@@ -3979,6 +3979,9 @@
             },
             "type": "object"
           },
+          "onCall": {
+            "type": "boolean"
+          },
           "stage": {
             "enum": [
               "opened",

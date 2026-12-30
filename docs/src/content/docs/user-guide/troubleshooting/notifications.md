@@ -40,7 +40,7 @@ For the concept overview see [Notifications](/checkstack/user-guide/concepts/not
 A phone rings for **on-call alerts only** until you choose otherwise. A problem you follow reaches your other channels and the bell, but does not call you.
 
 1. Open **Settings > Personal > Notification settings** (`/settings/notifications`) and open **Phone call**.
-2. Set **What to send here** to **On-call alerts and everything you follow**.
+2. Set **What to send here** to **On-call and what you follow**.
 3. Set **Minimum importance**, and turn on **Also tell me when it is over** if you want to be called when a problem recovers.
 4. Press **Save changes**.
 

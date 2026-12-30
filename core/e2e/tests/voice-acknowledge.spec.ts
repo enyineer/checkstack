@@ -97,7 +97,7 @@ test("the phone card starts on on-call alerts only and keeps a wider choice", as
   await shot({ page, name: "desktop-phone-default" });
 
   await page.getByRole("combobox", { name: "What to send here" }).click();
-  await page.getByRole("option", { name: "On-call alerts and everything you follow" }).click();
+  await page.getByRole("option", { name: "On-call and what you follow" }).click();
   await page.getByRole("combobox", { name: "Minimum importance" }).click();
   await page.getByRole("option", { name: "Critical", exact: true }).click();
   await expect(page.getByRole("switch", { name: "Also tell me when it is over" })).not.toBeChecked();

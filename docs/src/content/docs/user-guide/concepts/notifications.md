@@ -150,7 +150,7 @@ External delivery is per-attempt. Each `send()` call writes a row to a delivery 
 You choose per channel how much of it reaches you. Open **Settings > Personal > Notification settings** (`/settings/notifications`), open the channel and set **What to send here**:
 
 - **On-call alerts only**: you are reached on this channel when you are on call and nothing else.
-- **On-call alerts and everything you follow**: also the messages about what you follow. Set **Minimum importance** (**All**, **Warnings and critical**, **Critical**) and whether to **Also tell me when it is over** (a problem recovered, an incident was resolved, a maintenance finished).
+- **On-call and what you follow**: also the messages about what you follow. Set **Minimum importance** (**All**, **Warnings and critical**, **Critical**) and whether to **Also tell me when it is over** (a problem recovered, an incident was resolved, a maintenance finished).
 
 Every channel starts with everything, except phone calls: a phone rings for on-call alerts only until you widen it. The closed channel card says so, for example "On-call alerts only".
 

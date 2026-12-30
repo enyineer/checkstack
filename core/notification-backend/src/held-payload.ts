@@ -64,6 +64,7 @@ export const HeldNotificationPayloadSchema = z.object({
   // A page is never held (see `decideDelivery`); accepted so the schema keeps
   // covering every payload key.
   urgency: z.enum(["normal", "page"]).optional(),
+  onCall: z.boolean().optional(),
   stage: NotificationStageSchema.optional(),
   callFlowId: z.string().optional(),
   teamId: z.string().optional(),

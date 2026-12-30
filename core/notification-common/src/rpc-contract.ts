@@ -787,6 +787,10 @@ export const notificationContract = {
           .enum(["normal", "page"])
           .default("normal")
           .describe("`page` bypasses quiet hours, digests, critical-bypass settings and channel filters and is delivered before the call returns."),
+        onCall: z
+          .boolean()
+          .optional()
+          .describe("Set it on a normal message about an on-call alert, such as one nobody answered: channels that only take on-call alerts receive it, and quiet hours still apply. A page counts as one anyway."),
         stage: NotificationStageSchema.optional().describe(
           "opened, update or over, as in notifyFollowers. A page is delivered whatever it says.",
         ),

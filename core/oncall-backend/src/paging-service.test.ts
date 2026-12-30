@@ -450,6 +450,8 @@ describe("escalation across delayed steps", () => {
     expect(teamNotice).toMatchObject({
       userIds: ["lead"],
       urgency: "normal",
+      // It still rings phones that only take on-call alerts.
+      onCall: true,
       importance: "critical",
     });
     expect(h.emitted.map((e) => e.id)).toContain("oncall.page.expired");

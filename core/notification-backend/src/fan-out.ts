@@ -90,7 +90,7 @@ export function createUserFanOut(deps: UserFanOutDeps) {
     preparedConfigs: Map<string, PreparedStrategyConfig>;
   }): Promise<FanOutOutcome> => {
     const { message, thread } = fanOut;
-    const { title, body, importance, alertType, urgency, stage, callFlowId, teamId } = message;
+    const { title, body, importance, alertType, urgency, onCall, stage, callFlowId, teamId } = message;
     let open: OpenChannel[] = [];
     let sent: string[] = [];
     let problem: string | undefined;
@@ -122,6 +122,7 @@ export function createUserFanOut(deps: UserFanOutDeps) {
           importance,
           ...(alertType ? { alertType } : {}),
           ...(urgency ? { urgency } : {}),
+          ...(onCall ? { onCall } : {}),
           ...(stage ? { stage } : {}),
           ...(callFlowId ? { callFlowId } : {}),
           ...(teamId ? { teamId } : {}),

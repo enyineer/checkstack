@@ -63,7 +63,7 @@ export function ChannelFilterForm({
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="on-call">On-call alerts only</SelectItem>
-              <SelectItem value="everything">On-call alerts and everything you follow</SelectItem>
+              <SelectItem value="everything">On-call and what you follow</SelectItem>
             </SelectContent>
           </Select>
         </FormRow>

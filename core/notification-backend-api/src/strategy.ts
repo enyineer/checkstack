@@ -181,6 +181,12 @@ export interface NotificationPayload {
    */
   urgency?: "normal" | "page";
   /**
+   * The message is about an on-call alert but calls nobody by itself ("Nobody
+   * answered an on-call alert"). It reaches channels that only take on-call
+   * alerts, and still waits for quiet hours unlike a `page`.
+   */
+  onCall?: boolean;
+  /**
    * Where the message stands in the life of what it is about: `over` for a
    * recovery, a resolved incident or a finished maintenance. Absent when the
    * sender did not say.

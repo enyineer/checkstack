@@ -21,7 +21,7 @@ describe("passesChannelFilter", () => {
     for (const filter of FILTERS) {
       for (const stage of STAGES) {
         for (const importance of IMPORTANCES) {
-          expect(passesChannelFilter({ filter, urgency: "page", stage, importance })).toBe(true);
+          expect(passesChannelFilter({ filter, onCall: true, stage, importance })).toBe(true);
         }
       }
     }
@@ -46,7 +46,7 @@ describe("passesChannelFilter", () => {
               earlierImportance,
               passes: passesChannelFilter({
                 filter,
-                urgency: "normal",
+                onCall: false,
                 stage,
                 importance,
                 earlierImportance,
@@ -63,7 +63,7 @@ describe("passesChannelFilter", () => {
       expect(
         passesChannelFilter({
           filter: DEFAULT_CHANNEL_FILTER,
-          urgency: "normal",
+          onCall: false,
           stage,
           importance: "info",
         }),
@@ -73,11 +73,11 @@ describe("passesChannelFilter", () => {
 
   it("asks for the earlier importance only when it can change the answer", () => {
     const critical: ChannelFilter = { send: "everything", minImportance: "critical", includeRecoveries: true };
-    const base = { filter: critical, urgency: "normal", stage: "over", importance: "info" } as const;
+    const base = { filter: critical, onCall: false, stage: "over", importance: "info" } as const;
     expect(needsEarlierImportance(base)).toBe(true);
     expect(needsEarlierImportance({ ...base, filter: DEFAULT_CHANNEL_FILTER })).toBe(false);
     expect(needsEarlierImportance({ ...base, stage: "update" })).toBe(false);
-    expect(needsEarlierImportance({ ...base, urgency: "page" })).toBe(false);
+    expect(needsEarlierImportance({ ...base, onCall: true })).toBe(false);
     expect(needsEarlierImportance({ ...base, filter: { ...critical, includeRecoveries: false } })).toBe(false);
     expect(needsEarlierImportance({ ...base, filter: { ...critical, send: "on-call" } })).toBe(false);
   });

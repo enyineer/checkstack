@@ -197,7 +197,7 @@ interface NotificationMessageFormat { id: string; syntax: SubjectMarkupSyntax; f
 
 ### NotificationPayload
 ```ts
-interface NotificationPayload { title: string; body?: string; importance: NotificationImportance; action?: { label: string; url: string; }; subjects?: NotificationSubject[]; fields?: NotificationField[]; source?: string; timestamp?: string; imageUrl?: string; type: string; alertType?: string; thread?: NotificationThreadContext; interactive?: NotificationInteractive; urgency?: "normal" | "page"; stage?: NotificationStage; callFlowId?: string; teamId?: string; }
+interface NotificationPayload { title: string; body?: string; importance: NotificationImportance; action?: { label: string; url: string; }; subjects?: NotificationSubject[]; fields?: NotificationField[]; source?: string; timestamp?: string; imageUrl?: string; type: string; alertType?: string; thread?: NotificationThreadContext; interactive?: NotificationInteractive; urgency?: "normal" | "page"; onCall?: boolean; stage?: NotificationStage; callFlowId?: string; teamId?: string; }
 ```
 
 ### NotificationPersonalChannel

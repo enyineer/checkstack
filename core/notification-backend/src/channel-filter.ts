@@ -30,7 +30,7 @@ export function effectiveFilter({
 /**
  * Whether a channel with `filter` receives a message. Pure.
  *
- * - An on-call alert (urgency `page`) always goes out.
+ * - An on-call alert, or a message about one, always goes out.
  * - A message that says something is over depends on the recoveries switch.
  *   The importance floor judges it by the most important message about the
  *   same thing (`earlierImportance`), because a recovery itself is `info`.
@@ -39,19 +39,20 @@ export function effectiveFilter({
  */
 export function passesChannelFilter({
   filter,
-  urgency,
+  onCall,
   stage,
   importance,
   earlierImportance,
 }: {
   filter: ChannelFilter;
-  urgency: "normal" | "page";
+  /** An on-call alert (urgency `page`) or a message about one. */
+  onCall: boolean;
   stage: NotificationStage | undefined;
   importance: FollowImportance;
   /** Only read for `over`; undefined when there is nothing to judge by. */
   earlierImportance?: FollowImportance;
 }): boolean {
-  if (urgency === "page") return true;
+  if (onCall) return true;
   if (filter.send === "on-call") return false;
   const { minImportance } = filter;
   if (stage !== "over") return meetsImportance({ importance, minImportance });
@@ -66,17 +67,18 @@ export function passesChannelFilter({
 /** Whether the floor of `filter` needs `earlierImportance` to judge a message. */
 export function needsEarlierImportance({
   filter,
-  urgency,
+  onCall,
   stage,
   importance,
 }: {
   filter: ChannelFilter;
-  urgency: "normal" | "page";
+  /** An on-call alert (urgency `page`) or a message about one. */
+  onCall: boolean;
   stage: NotificationStage | undefined;
   importance: FollowImportance;
 }): boolean {
   return (
-    urgency !== "page" &&
+    !onCall &&
     stage === "over" &&
     filter.send === "everything" &&
     filter.includeRecoveries &&
