@@ -1335,8 +1335,6 @@ export default createBackendPlugin({
           logger,
         });
 
-        const upgradeDefinitions = () =>
-          runDefinitionUpgradeMigration({ db: database, logger, emitHook });
         const scheduleSecretBackfill = () =>
           scheduleActionConfigSecretBackfill({
             db: database,
@@ -1358,7 +1356,8 @@ export default createBackendPlugin({
             advisoryLock: initResult.advisoryLock,
             convertSubscriptions: () =>
               runWebhookSubscriptionMigration({ db: database, rpcClient, logger, emitHook }),
-            upgradeDefinitions,
+            upgradeDefinitions: () =>
+              runDefinitionUpgradeMigration({ db: database, logger, emitHook }),
             scheduleSecretBackfill,
           }),
         });
@@ -1371,7 +1370,8 @@ export default createBackendPlugin({
         await runUpgradeStep({
           name: "Bringing stored automations to the current format",
           logger,
-          run: upgradeDefinitions,
+          run: () =>
+            runDefinitionUpgradeMigration({ db: database, logger, emitHook }),
         });
 
         // Tell the admin which stored automations can never run as written
