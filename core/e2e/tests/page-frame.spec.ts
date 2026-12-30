@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { APIRequestContext, Page } from "@playwright/test";
+import { misalignedControlRows } from "@checkstack/test-dom-setup/control-rows";
 import { test, expect, seedOncePerWorker } from "@checkstack/test-utils-frontend/playwright";
 
 /**
@@ -9,6 +10,8 @@ import { test, expect, seedOncePerWorker } from "@checkstack/test-utils-frontend
  * - Nothing makes a page wider than a phone (390 and 320 px), with names that
  *   have no place to break: a URL, a long id. The routes come from the route
  *   baseline, so a new page is covered the day it is added.
+ * - Controls side by side in a row (search, select, button group, switch) sit on
+ *   one line, on every page.
  * - The title is the first thing under the top bar (no empty row).
  * - The entry of the open settings page is on the screen.
  * - The header of a detail page keeps one order: name, status, main button.
@@ -113,7 +116,8 @@ test.describe("page frame", () => {
       const environment = await orpc({
         request,
         procedure: "catalog/createEnvironment",
-        input: { name: LONG.slice(0, 90) },
+        // At most 90 characters: the unique part first, or it is cut off.
+        input: { name: `https://${NS}.${LONG.slice(8)}`.slice(0, 90) },
       });
       const incident = await orpc({
         request,
@@ -184,6 +188,23 @@ test.describe("page frame", () => {
         expect(wide).toEqual([]);
       });
     }
+  }
+
+  for (let group = 0; group < 4; group += 1) {
+    test(`controls side by side sit on one line (${group + 1} of 4)`, async ({ page }) => {
+      test.setTimeout(300_000);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      const uneven: string[] = [];
+      for (const to of [
+        ...STATIC_ROUTES,
+        "/settings/developer-tools?view=endpoints",
+        ...detail,
+      ].filter((_, at) => at % 4 === group)) {
+        await openSettled({ page, to });
+        for (const found of await page.evaluate(misalignedControlRows)) uneven.push(`${to}: ${found}`);
+      }
+      expect(uneven).toEqual([]);
+    });
   }
 
   test("the title is the first thing under the top bar", async ({ page }) => {

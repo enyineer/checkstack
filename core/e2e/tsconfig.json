@@ -25,6 +25,9 @@
       "path": "../logstream-common"
     },
     {
+      "path": "../test-dom-setup"
+    },
+    {
       "path": "../test-utils-frontend"
     },
     {

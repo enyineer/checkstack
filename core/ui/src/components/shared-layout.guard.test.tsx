@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import "@checkstack/test-dom-setup";
 import { afterEach, describe, expect, it } from "bun:test";
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
@@ -54,6 +56,24 @@ describe("shared layout guards", () => {
     const className = view.getByRole("radiogroup").className;
     expect(className).toContain("w-fit");
     expect(className).toContain("justify-self-start");
+  });
+
+  it("no shared component chooses its own place in a row", () => {
+    // `self-start` pinned the button group to the top of filter rows whose other
+    // controls were centered or at the bottom. The row decides, the control not.
+    // These are parts of their own component's layout, never a control in a row:
+    // the text beside an alert's icon, the editor's section index, the toast stack.
+    const layoutParts = new Set(["Alert.tsx", "EditorPage/EditorPage.tsx", "ToastProvider.tsx"]);
+    const found = [...new Bun.Glob("**/*.tsx").scanSync(import.meta.dir)]
+      .filter((file) => !/\.(?:test|stories)\.tsx$/.test(file) && !layoutParts.has(file))
+      .flatMap((file) =>
+        readFileSync(path.join(import.meta.dir, file), "utf8")
+          .split("\n")
+          .filter((line) => !/^\s*(?:\/\/|\*)/.test(line))
+          .filter((line) => /(?<![\w-])self-(?:start|end|center|baseline|stretch)\b/.test(line))
+          .map((line) => `${file}: ${line.trim()}`),
+      );
+    expect(found).toEqual([]);
   });
 
   it("only danger and warning confirmations wear a warning triangle", () => {

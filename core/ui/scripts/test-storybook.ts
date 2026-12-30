@@ -66,6 +66,7 @@ import {
   storyNames,
   storyStateViolations,
 } from "./story-state.logic.ts";
+import { misalignedControlRows } from "@checkstack/test-dom-setup/control-rows";
 import { measureStory } from "./story-state.page.ts";
 
 const uiRoot = path.resolve(import.meta.dirname, "..");
@@ -320,6 +321,15 @@ async function checkStory({
         help: `A list drops columns or becomes cards, it never scrolls sideways (${wideLists.join(", ")})`,
         helpUrl: "",
         nodes: wideLists.length,
+      });
+    }
+    const uneven = await page.evaluate(misalignedControlRows);
+    if (uneven.length > 0) {
+      violations.push({
+        id: "controls-off-line",
+        help: `Controls side by side sit on one line (${uneven.join("; ")})`,
+        helpUrl: "",
+        nodes: uneven.length,
       });
     }
     const facts = await page.evaluate(measureStory);

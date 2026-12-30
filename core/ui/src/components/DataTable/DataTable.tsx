@@ -367,7 +367,11 @@ export function DataTable<TData, TView extends string = string>({
             <div />
           )}
           {toolbar && (
-            <div className="flex shrink-0 items-center gap-2">{toolbar}</div>
+            // As high as the first line of the filters, so a small button sits in
+            // its middle however many lines the filters wrap to.
+            <div className="flex min-h-8 shrink-0 items-center gap-2 [@media(pointer:coarse)]:min-h-11">
+              {toolbar}
+            </div>
           )}
         </div>
       )}
