@@ -33,4 +33,10 @@ describe("who may use the AI chat", () => {
     expect(await ask({ type: "service", pluginId: "x" })).toBe(403);
     expect(await ask(undefined)).toBe(401);
   });
+
+  it("needs the permission to use the assistant, directly or by wildcard", async () => {
+    expect(await ask({ ...person, accessRules: ["ai.chat.read"] })).toBe(400);
+    expect(await ask({ ...person, accessRules: ["catalog.system.read"] })).toBe(403);
+    expect(await ask({ ...person, accessRules: [] })).toBe(403);
+  });
 });
