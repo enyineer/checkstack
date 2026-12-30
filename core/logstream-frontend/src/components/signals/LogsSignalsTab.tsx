@@ -47,6 +47,7 @@ import {
   toLogSearchInput,
   toStreamScope,
   topPatternRows,
+  volumePointsOfLevels,
 } from "../../lib/signals-tab.logic";
 import { estimateLogRowHeight, LogEventRow } from "../LogEventRow";
 import { LinkedToPatternPanel } from "./LinkedToPatternPanel";
@@ -219,11 +220,14 @@ export function LogsSignalsTab({
     () =>
       bucketsData
         ? toStackedBuckets({
-            points: bucketsData.points,
+            points: volumePointsOfLevels({
+              points: bucketsData.points,
+              levels: filters.level,
+            }),
             grain: bucketsData.grain,
           })
         : [],
-    [bucketsData],
+    [bucketsData, filters.level],
   );
   const patternRows = useMemo(
     () =>
@@ -278,7 +282,7 @@ export function LogsSignalsTab({
       },
       {
         id: "lines",
-        header: "Lines",
+        header: "Total lines",
         priority: "high",
         card: true,
         width: "6rem",
@@ -363,6 +367,12 @@ export function LogsSignalsTab({
             height={140}
           />
         ) : null}
+        {(filters.q || filters.pattern || filters.trace) && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            The text, pattern and trace filters do not change this chart. It
+            counts all lines of the chosen levels.
+          </p>
+        )}
       </ChartCard>
 
       {patterns.state === "error" && !filters.pattern && (
@@ -371,6 +381,10 @@ export function LogsSignalsTab({
       {patternRows.length > 0 && !filters.pattern && (
         <section aria-label="Top patterns" className="space-y-2">
           <h2 className="text-sm font-bold text-foreground">Top patterns</h2>
+          <p className="text-xs text-muted-foreground">
+            Totals since each pattern was first seen, not only in the chosen
+            time range.
+          </p>
           <DataTable
             noun={{ singular: "pattern", plural: "patterns" }}
             data={patternRows}
