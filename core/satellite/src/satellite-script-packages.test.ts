@@ -138,17 +138,19 @@ describe("SatelliteScriptPackages", () => {
   });
 
   test("refuses an archive that does not match the hash core sent with it", async () => {
+    const entries = [
+      {
+        name: "leftpad",
+        version: "0.0.1",
+        integrity: "sha-1",
+        blobSha256: "0".repeat(64),
+      },
+    ];
+    const lockfileHash = computeLockfileHash(entries);
     const message = CoreToSatelliteMessageSchema.parse({
       type: "script_package_manifest",
-      lockfileHash: "lock-1",
-      entries: [
-        {
-          name: "leftpad",
-          version: "0.0.1",
-          integrity: "sha-1",
-          blobSha256: "0".repeat(64),
-        },
-      ],
+      lockfileHash,
+      entries,
     });
     if (message.type !== "script_package_manifest") throw new Error("parse");
     const sp = new SatelliteScriptPackages(
@@ -157,7 +159,7 @@ describe("SatelliteScriptPackages", () => {
         requestBlob: async () => await fakeArchive(storeRoot),
       }),
     );
-    await sp.reconcile("lock-1");
+    await sp.reconcile(lockfileHash);
     expect(reports.at(-1)).toMatchObject({
       status: "error",
       errorMessage: expect.stringContaining("sha256"),

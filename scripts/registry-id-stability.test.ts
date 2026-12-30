@@ -31,6 +31,7 @@ const NEVER_STORED_CONFIG = new Set(["secrets-backend-local", "secrets-backend-v
  */
 const MIGRATED_SINCE_BASELINE: Record<string, Record<string, number>> = {
   "integration-teams": { teams: 2, post_message: 2 },
+  "voice-sip": { sip: 2 },
 };
 
 /**

@@ -1397,7 +1397,7 @@ describe("Automation Router", () => {
         .mockImplementationOnce(() => fluentSelect([runRow]))
         .mockImplementationOnce(() => fluentSelect(artifactRows));
       h.dispatchDeps.runStateStore.load = mock(async () => ({
-        scopeSnapshot: { vars: { count: 2 } },
+        scopeSnapshot: { variables: { count: 2 } },
         iterationScopes: {},
         owner: null,
         lastActionPath: null,
@@ -1414,10 +1414,7 @@ describe("Automation Router", () => {
         event: "incident.incident.created",
         payload: { id: "INC-7" },
       });
-      expect(res.context.artifacts).toEqual({
-        "jira.issue": { key: "P-1" },
-        j: { key: "P-1" },
-      });
+      expect(res.context.artifacts).toEqual({ j: { issue: { key: "P-1" } } });
       expect(res.context.var).toEqual({ count: 2 });
       expect(res.scopeSnapshotAvailable).toBe(true);
     });
@@ -1470,7 +1467,7 @@ describe("Automation Router", () => {
           .mockImplementationOnce(() => fluentSelect([runRow]))
           .mockImplementationOnce(() => fluentSelect(artifactRows));
       h.dispatchDeps.runStateStore.load = mock(async () => ({
-        scopeSnapshot: { vars: { secretToken: "v-1", count: 1 } },
+        scopeSnapshot: { variables: { secretToken: "v-1", count: 1 } },
         iterationScopes: {},
         owner: null,
         lastActionPath: null,
@@ -1495,7 +1492,9 @@ describe("Automation Router", () => {
         apiToken: "[redacted]",
       });
       expect(replay.context.trigger?.payload).toEqual(example.trigger.payload);
-      expect(replay.context.artifacts?.j).toEqual({ key: "P-1", password: "[redacted]" });
+      expect(replay.context.artifacts?.j).toEqual({
+        issue: { key: "P-1", password: "[redacted]" },
+      });
       expect(replay.context.artifacts?.j).toEqual(example.artifacts.j);
       expect(replay.context.var).toEqual({ secretToken: "[redacted]", count: 1 });
     });

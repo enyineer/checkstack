@@ -110,7 +110,7 @@ export const StreamScopeInputSchema = z.object({
 | tracestream | `searchTracesAcrossStreams` | `tracestream.searchTracesAcrossStreams` |
 | tracestream | `listServicesAcrossStreams` | `tracestream.listServicesAcrossStreams` |
 
-`getSeverityBucketsAcrossStreams` is grouped, not a fan-out: a minute-grain window is one `stream_id = ANY(...)` query summed per bucket and band (`readSeverityBucketsForStreams`). An hour-grain window splits at each stream's own rollup boundary (it depends on the stream's `minuteRetentionHours`), so the reads are planned by `planSeverityReads`: one hourly and one minute query per DISTINCT retention setting, typically two queries for up to 20 streams, plus one read of the streams' retention config.
+`getSeverityBucketsAcrossStreams` is grouped, not a fan-out: a minute-grain window is one `stream_id = ANY(...)` query summed per bucket and band (`readSeverityBucketsForStreams`). An hour-grain window adds up both tiers: one hourly and one minute query, whatever the number of streams, read in one snapshot so a rollup running in between is not counted twice or missed. One more query reads the streams' retention config, which decides the grain.
 
 Log search is one keyset-paginated SQL query over `(stream_id, ts desc, id desc)` (the existing `log_events_stream_ts_idx`). Show the covered scope above your results with `SignalsScopeNotice` from `@checkstack/telemetry-frontend`.
 

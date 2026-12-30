@@ -4,7 +4,6 @@
   "entryPoints": {
     ".": {
       "AuthorizeSettings": "type",
-      "REENTER_SECRET_MESSAGE": "const",
       "SecretBackend": "interface",
       "SecretBackendCapabilities": "type",
       "SecretBackendConnection": "interface",

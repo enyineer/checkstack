@@ -12,6 +12,7 @@ describe("voice call settings", () => {
       "speech: Voices",
       "pronunciations: Pronunciations",
       "assistant: Assistant",
+      "retention: Call history",
     ]);
   });
 });

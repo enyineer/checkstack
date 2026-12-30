@@ -95,11 +95,6 @@ interface IngestTokenRow { tokenId: string; resourceId: string; tokenHash: strin
 const MAX_COMPRESSED_BYTES: number
 ```
 
-### MAX_DRAIN_CYCLES
-```ts
-const MAX_DRAIN_CYCLES: 50
-```
-
 ### MAX_INFLATED_BYTES
 ```ts
 const MAX_INFLATED_BYTES: number

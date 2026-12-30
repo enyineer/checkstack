@@ -1505,7 +1505,7 @@ const init = async () => {
     owner: { pluginId: "core" },
     check: {
       name: "core.queue",
-      label: "The queues of this instance are running",
+      label: "The queues of this server are running",
       critical: true,
       check: async () => {
         const failure = queueManager.getStartFailure();

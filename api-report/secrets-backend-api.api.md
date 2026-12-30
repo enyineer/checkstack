@@ -10,11 +10,6 @@
 type AuthorizeSettings = (change: SettingsChange) => Promise<void>;
 ```
 
-### REENTER_SECRET_MESSAGE
-```ts
-const REENTER_SECRET_MESSAGE: "Enter this again. A saved secret is not sent to a new address."
-```
-
 ### SecretBackend
 ```ts
 interface SecretBackend extends Omit<RegistryDefinition<unknown, SecretBackendCapabilities>, "config"> { capabilities: SecretBackendCapabilities; get(input: { name: string; signal?: AbortSignal; }): Promise<SecretValue | undefined>; set?(input: { name: string; value: string; description?: string; createdBy?: string; }): Promise<void>; delete?(input: { name: string; }): Promise<void>; list(input: { cursor?: string; limit: number; signal?: AbortSignal; }): Promise<SecretMetadataPage>; testConnection?(): Promise<ConnectionTestOutcome>; connection?: SecretBackendConnection; dispose?(): Promise<void> | void; }

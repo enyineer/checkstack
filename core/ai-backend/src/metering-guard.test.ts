@@ -52,7 +52,7 @@ const TURN_HELPERS: Record<string, { calledFrom: RegExp }> = {
     calledFrom: /classifyTopic\([\s\S]{0,400}?await recordUsage\(usage\)/,
   },
   "chat/summarize-turns.ts": {
-    calledFrom: /summarizeTurns\([\s\S]{0,400}?await recordUsage\(usage\)/,
+    calledFrom: /summarizeTurns\([\s\S]{0,400}?await recordUsage\(result\.usage\)/,
   },
 };
 

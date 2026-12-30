@@ -212,8 +212,7 @@ describe("createUpdatesService after a failed or outdated check", () => {
       seed: { [updatesStateSettings.id]: { lastCheck: found, lastNotifiedVersion: "v1.0.1" } },
       respond: () => ({ status: 403, body: {} }),
     });
-    expect(service.runDailyCheck()).rejects.toThrow("http-403");
-    await Bun.sleep(0);
+    await expect(service.runDailyCheck()).rejects.toThrow("http-403");
     const status = await service.getStatus();
     expect(status.lastCheck?.latestVersion).toBe("v1.0.1");
     expect(status.lastError?.reason).toBe("http-403");

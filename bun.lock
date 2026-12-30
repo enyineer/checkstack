@@ -758,6 +758,7 @@
       "version": "0.3.4",
       "dependencies": {
         "@checkstack/cache-api": "workspace:*",
+        "@checkstack/common": "workspace:*",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",

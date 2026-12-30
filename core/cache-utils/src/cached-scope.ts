@@ -1,3 +1,4 @@
+import { sharedState } from "@checkstack/common";
 import {
   createScopedCache,
   type CacheManager,
@@ -105,7 +106,10 @@ interface ScopeLoads {
  * platform and a plugin may each hold one, and an invalidation through one has
  * to stop a load running through the other.
  */
-const scopeLoads = new WeakMap<CacheManager, Map<string, ScopeLoads>>();
+const scopeLoads = sharedState({
+  key: "cache-utils.scopeLoads",
+  create: () => new WeakMap<CacheManager, Map<string, ScopeLoads>>(),
+});
 
 function loadsOf({
   cacheManager,

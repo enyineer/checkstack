@@ -30,7 +30,7 @@ export interface FlushLoop {
 }
 
 /** Bounds `drain` while senders keep adding items. */
-export const MAX_DRAIN_CYCLES = 50;
+const MAX_DRAIN_CYCLES = 50;
 
 export function createFlushLoop({
   runCycle,

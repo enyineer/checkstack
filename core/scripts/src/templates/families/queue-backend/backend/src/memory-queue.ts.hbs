@@ -1,4 +1,6 @@
 import {
+  assertRecurringOptions,
+  cronTimezone,
   isUnrecoverableJobError,
   nextCronRun,
   retryDelaySeconds,
@@ -286,13 +288,17 @@ export class MemoryQueue<T> implements Queue<T> {
     options: ScheduleRecurringOptions;
   }): Promise<string> {
     this.assertRunning();
+    assertRecurringOptions(options);
     const { jobId, priority = 0, startDelay = 0 } = options;
     const json = JSON.stringify(data);
     const existing = this.schedules.get(jobId);
+    // UTC unless the schedule names a zone; none for an interval.
+    const timezone = cronTimezone(options);
     if (
       existing &&
       existing.intervalSeconds === options.intervalSeconds &&
-      existing.cronPattern === options.cronPattern
+      existing.cronPattern === options.cronPattern &&
+      existing.timezone === timezone
     ) {
       // Every pod does this at every boot: the next run keeps its time.
       existing.json = json;
@@ -311,7 +317,11 @@ export class MemoryQueue<T> implements Queue<T> {
             json,
             priority,
             cronPattern: options.cronPattern,
-            nextRunAt: nextCronRun({ cronPattern: options.cronPattern }).getTime(),
+            timezone,
+            nextRunAt: nextCronRun({
+              cronPattern: options.cronPattern,
+              timezone,
+            }).getTime(),
           };
     await this.cancelRecurring({ jobId });
     this.schedules.set(jobId, schedule);
@@ -372,7 +382,11 @@ export class MemoryQueue<T> implements Queue<T> {
     };
     return schedule.cronPattern === undefined
       ? { ...details, intervalSeconds: schedule.intervalSeconds }
-      : { ...details, cronPattern: schedule.cronPattern };
+      : {
+          ...details,
+          cronPattern: schedule.cronPattern,
+          timezone: schedule.timezone,
+        };
   }
 
   // ─── Changing the backend ───────────────────────────────────────────────

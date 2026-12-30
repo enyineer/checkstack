@@ -102,17 +102,8 @@ async function peer({ family }: { family: 4 | 6 }) {
   };
 }
 
-const hasIpv6 = await new Promise<boolean>((resolve) => {
-  const socket = createSocket("udp6");
-  socket.once("error", () => resolve(false));
-  socket.bind(0, "::1", () => {
-    socket.close();
-    resolve(true);
-  });
-});
-
 describe("media over IPv6", () => {
-  it.skipIf(!hasIpv6)("receives from an IPv6 peer, however its address is spelled", async () => {
+  it("receives from an IPv6 peer, however its address is spelled", async () => {
     const callee = await peer({ family: 6 });
     const session = await RtpSession.open({
       portRange: { min: 41_300, max: 41_500 },

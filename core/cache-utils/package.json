@@ -17,7 +17,8 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
-    "@checkstack/cache-api": "workspace:*"
+    "@checkstack/cache-api": "workspace:*",
+    "@checkstack/common": "workspace:*"
   },
   "devDependencies": {
     "@checkstack/tsconfig": "workspace:*",
