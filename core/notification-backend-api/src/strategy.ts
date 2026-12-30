@@ -1,6 +1,8 @@
 import type { ConnectionTestOutcome, RegistryDefinition, Text, Logger, Versioned } from "@checkstack/common";
 import type {
+  ChannelFilter,
   Importance,
+  NotificationStage,
   NotificationSubject,
 } from "@checkstack/notification-common";
 
@@ -178,6 +180,12 @@ export interface NotificationPayload {
    * intrusive route (a phone call).
    */
   urgency?: "normal" | "page";
+  /**
+   * Where the message stands in the life of what it is about: `over` for a
+   * recovery, a resolved incident or a finished maintenance. Absent when the
+   * sender did not say.
+   */
+  stage?: NotificationStage;
   /**
    * Opaque id of the call flow a voice channel should play for this message
    * (the voice platform owns the flows). Other channels ignore it.
@@ -716,6 +724,15 @@ export interface NotificationStrategyBase<
    * - Slack: undefined (uses OAuth linking)
    */
   userConfig?: Versioned<TUserConfig>;
+
+  /**
+   * What this channel receives while a person has not chosen for themselves
+   * (Settings > Personal > Notification settings). Omit it for everything.
+   * Declare it for a channel that interrupts, such as a phone call:
+   * `{ send: "on-call", minImportance: "info", includeRecoveries: false }`.
+   * On-call alerts (`urgency: "page"`) are delivered whatever it says.
+   */
+  defaultFilter?: ChannelFilter;
 
   /**
    * Layout configuration for admin customization (optional).

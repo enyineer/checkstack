@@ -8,6 +8,7 @@ import {
   type ProblemEvidenceOf,
   type ProblemKeyOf,
   type ProblemStoryInput,
+  problemMessageStage,
 } from "@checkstack/problems-common";
 import {
   createQueueSubject,
@@ -200,6 +201,7 @@ export function buildQueueLagProblemDispatch({
       : (problem.summary ?? "The job queue is falling behind.");
   return {
     alertTypeId: queueLagAlertType.id,
+    stage: problemMessageStage({ message }),
     about: [queueLagAlertType.about(queueTarget, problem.key.scope)],
     subjects: [createQueueSubject({ id: problem.key.scope, name: "Job queue" })],
     title,

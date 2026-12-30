@@ -31,6 +31,7 @@ import { useFollowState } from "./FollowStates";
 import { FollowEnvironmentsSection } from "./FollowEnvironmentsSection";
 import { TeamFollowSection } from "./TeamFollowSection";
 import { NoChannelHint } from "./NoChannelHint";
+import { IMPORTANCE_OPTIONS } from "../importanceOptions";
 import { ScrollHint } from "./ScrollHint";
 import type { FollowEnvironmentOption } from "./followEnvironments.logic";
 import { useFollowDetails } from "./followDetails";
@@ -95,12 +96,6 @@ export type FollowButtonProps =
       compact?: boolean;
       className?: string;
     };
-
-const IMPORTANCE_OPTIONS: Array<{ value: FollowImportance; label: string }> = [
-  { value: "info", label: "All" },
-  { value: "warning", label: "Warnings and critical" },
-  { value: "critical", label: "Critical" },
-];
 
 export function FollowButton(props: FollowButtonProps) {
   const accessApi = useApi(accessApiRef);

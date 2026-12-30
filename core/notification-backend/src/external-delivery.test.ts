@@ -4,9 +4,13 @@ import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import type { RpcClient } from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/common";
-import type { NotificationDetails } from "@checkstack/notification-common";
+import type {
+  ChannelFilter,
+  NotificationDetails,
+  NotificationStage,
+} from "@checkstack/notification-common";
 import { createAcknowledgeActionRegistry } from "./acknowledge-actions";
-import type { UserSchedule } from "./delivery-stores";
+import type { ScheduleStore, UserSchedule } from "./delivery-stores";
 import {
   DEFAULT_CHANNEL_PREFS,
   DEFAULT_QUIET_HOURS,
@@ -57,7 +61,13 @@ function harness({
   identityContacts,
   channelEnabled = () => true,
   stillNeeded,
+  defaultFilter,
+  peakImportance = async () => undefined,
+  loadFails = () => false,
 }: {
+  defaultFilter?: ChannelFilter;
+  peakImportance?: ScheduleStore["peakImportance"];
+  loadFails?: () => boolean;
   channelEnabled?: () => boolean;
   stillNeeded?: () => boolean;
   sendResult?: (callIndex: number) => NotificationDeliveryResult;
@@ -75,6 +85,7 @@ function harness({
     qualifiedId: QID,
     label: "Fake",
     contactResolution,
+    ...(defaultFilter ? { defaultFilter } : {}),
     send: async (ctx: NotificationSendContext<unknown, unknown, unknown>) => {
       sends.push(ctx);
       return sendResult(sends.length);
@@ -136,9 +147,14 @@ function harness({
     strategyService,
     rpcApi,
     schedule: {
-      loadForUsers: async () => schedules,
+      loadForUsers: async () => {
+        if (loadFails()) throw new Error("database is down");
+        return schedules;
+      },
       setQuietHours: async () => {},
       setChannel: async () => {},
+      setFilter: async () => {},
+      peakImportance,
     },
     digests,
     threads,
@@ -183,6 +199,7 @@ function quietBerlin(): UserSchedule {
       criticalBypass: true,
     },
     channels: new Map(),
+    filters: new Map(),
   };
 }
 
@@ -195,8 +212,10 @@ async function sendOne({
   userId = "u1",
   urgency,
   callFlowId,
+  stage,
 }: {
   h: Harness;
+  stage?: NotificationStage;
   urgency?: "normal" | "page";
   callFlowId?: string;
   importance?: NotificationPayload["importance"];
@@ -222,6 +241,7 @@ async function sendOne({
       importance,
       ...(urgency ? { urgency } : {}),
       ...(callFlowId ? { callFlowId } : {}),
+      ...(stage ? { stage } : {}),
     },
     preparedConfigs: h.prepared,
     qualifiedAction: undefined,
@@ -603,6 +623,7 @@ describe("quiet hours and digest hold", () => {
       channels: new Map([
         [QID, { ...DEFAULT_CHANNEL_PREFS, mode: "daily", dailyAt: "08:00" }],
       ]),
+      filters: new Map(),
     });
     await sendOne({ h });
     expect(h.sends).toHaveLength(0);
@@ -1021,5 +1042,111 @@ describe("times in a message", () => {
     const h = harness();
     await sendOne({ h, details });
     expect(h.sends[0]?.notification.body).toBe("b\n\n**When:** Dec 22, 1:00 PM to 2:00 PM UTC");
+  });
+});
+
+describe("what a channel receives (the person's choice)", () => {
+  const PHONE: ChannelFilter = { send: "on-call", minImportance: "info", includeRecoveries: false };
+  type Scheduled = Harness & { schedules: Map<string, UserSchedule> };
+  const phone = (options: Parameters<typeof harness>[0] = {}) =>
+    harness({ defaultFilter: PHONE, ...options }) as Scheduled;
+  const choose = (h: Scheduled, filter: ChannelFilter) =>
+    h.schedules.set("u1", {
+      quiet: DEFAULT_QUIET_HOURS,
+      channels: new Map(),
+      filters: new Map([[QID, filter]]),
+    });
+  const WIDE: ChannelFilter = { send: "everything", minImportance: "info", includeRecoveries: true };
+
+  it("sends a page whatever the channel declares or the person chose", async () => {
+    const h = phone();
+    await sendOne({ h, importance: "critical", urgency: "page" });
+    choose(h, { send: "everything", minImportance: "critical", includeRecoveries: false });
+    await sendOne({ h, urgency: "page", stage: "over" });
+    expect(h.sends).toHaveLength(2);
+  });
+
+  it("does not send a followed recovery to a phone by default, but does to a channel without a default", async () => {
+    const byPhone = phone();
+    await sendOne({ h: byPhone, stage: "over" });
+    await sendOne({ h: byPhone, importance: "critical", stage: "opened" });
+    expect(byPhone.sends).toHaveLength(0);
+
+    const byEmail = harness();
+    await sendOne({ h: byEmail, stage: "over" });
+    expect(byEmail.sends).toHaveLength(1);
+    expect(byEmail.sends[0]?.notification.stage).toBe("over");
+  });
+
+  it("sends it to a phone its owner widened", async () => {
+    const h = phone();
+    choose(h, WIDE);
+    await sendOne({ h, stage: "over" });
+    expect(h.sends).toHaveLength(1);
+  });
+
+  it("applies the importance floor", async () => {
+    const h = harness() as Scheduled;
+    choose(h, { ...WIDE, minImportance: "warning" });
+    await sendOne({ h, importance: "info" });
+    expect(h.sends).toHaveLength(0);
+    await sendOne({ h, importance: "warning" });
+    expect(h.sends).toHaveLength(1);
+  });
+
+  it("judges a recovery by what it ends, and sends it when that cannot be told", async () => {
+    const floor: ChannelFilter = { ...WIDE, minImportance: "critical" };
+    let peak: "warning" | "critical" | undefined = "warning";
+    const h = harness({ peakImportance: async () => peak }) as Scheduled;
+    choose(h, floor);
+    await sendOne({ h, stage: "over" });
+    expect(h.sends).toHaveLength(0);
+    peak = "critical";
+    await sendOne({ h, stage: "over" });
+    expect(h.sends).toHaveLength(1);
+    peak = undefined;
+    await sendOne({ h, stage: "over" });
+    expect(h.sends).toHaveLength(2);
+
+    const broken = harness({
+      peakImportance: async () => {
+        throw new Error("no history");
+      },
+    }) as Scheduled;
+    choose(broken, floor);
+    await sendOne({ h: broken, stage: "over" });
+    expect(broken.sends).toHaveLength(1);
+  });
+
+  it("does not hold a message it leaves out", async () => {
+    const h = phone();
+    h.schedules.set("u1", quietBerlin());
+    h.setNow(NIGHT);
+    await sendOne({ h });
+    expect(h.digests.rows).toHaveLength(0);
+    expect(h.sends).toHaveLength(0);
+  });
+
+  it("delivers when the choices cannot be read", async () => {
+    const h = phone({ loadFails: () => true });
+    await sendOne({ h });
+    expect(h.sends).toHaveLength(1);
+  });
+
+  it("applies the choice again when a failed send is repeated", async () => {
+    const h = phone({ sendResult: () => ({ ok: false, failure: "retryable", error: "503" }) });
+    choose(h, WIDE);
+    await sendOne({ h });
+    expect(h.sends).toHaveLength(1);
+    const job = h.retries.shift();
+    const data = DeliveryRetryPayloadSchema.parse(JSON.parse(JSON.stringify(job?.data)));
+    if (data.kind !== "user") throw new Error("expected a person's retry");
+    // Narrowed meanwhile: the repeat is dropped.
+    choose(h, PHONE);
+    await h.delivery.retryDelivery({ data });
+    expect(h.sends).toHaveLength(1);
+    choose(h, WIDE);
+    await h.delivery.retryDelivery({ data });
+    expect(h.sends).toHaveLength(2);
   });
 });

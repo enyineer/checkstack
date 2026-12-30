@@ -149,6 +149,9 @@ export function createVoiceStrategy({
     // A page ("urgency: page") takes the intrusive route of a phone call, and
     // the key press acknowledges through the interactions handler.
     capabilities: { interactions: true, urgentPage: true },
+    // A call interrupts: unless its owner widens it, the phone rings only for
+    // on-call alerts.
+    defaultFilter: { send: "on-call", minImportance: "info", includeRecoveries: false },
     contactResolution: { type: "user-config", field: "phoneNumber" },
     userConfig: new Versioned({ version: 1, schema: userConfigSchema }),
     userInstructions,

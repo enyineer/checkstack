@@ -107,6 +107,7 @@ export default createBackendPlugin({
             adminUserIds,
           }) => {
             await notification.notifyFollowers({
+              // notification-stage-none: a new release is news, nothing that ends
               alertTypeId: updatesAvailableAlertType.id,
               about: [
                 updatesAvailableAlertType.about(

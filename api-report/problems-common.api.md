@@ -655,6 +655,11 @@ const pluginMetadata: { pluginId: string; title: string; }
 const problemHooks: Readonly<Record<"recovered" | "resolved" | "opened" | "escalated" | "flapping" | "unmuted", Hook<{ event: "recovered" | "resolved" | "opened" | "escalated" | "flapping" | "unmuted"; problemId: string; kindId: string; kindLabel: string; title: string; summary: string | null; severity: "error" | "info" | "warning" | "critical"; state: "open" | "closed" | "recovering" | "flapping"; systemId: string | null; environmentId: string | null; key: Record<string, unknown>; href: string; openedAt: string; closedAt: string | null; flapCount: number; occurrence: number; note: string | null; }>>>
 ```
 
+### problemMessageStage
+```ts
+function problemMessageStage({ message, }: { message: ProblemMessage; }): "opened" | "update" | "over"
+```
+
 ### problemOpenedVerb
 ```ts
 function problemOpenedVerb({ problem, }: { problem: Pick<ProblemSummary, "backfilled">; }): "opened" | "first seen"

@@ -13,6 +13,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import type {
+  ChannelFilter,
   NotificationAction,
   NotificationDetails,
   NotificationSubject,
@@ -403,6 +404,11 @@ export const notificationChannelDeliveryPrefs = pgTable(
     /** `HH:MM` local time of the daily digest. */
     dailyAt: text("daily_at").notNull().default("09:00"),
     respectQuietHours: boolean("respect_quiet_hours").notNull().default(true),
+    /**
+     * What the person chose to receive on this channel. Null: they chose
+     * nothing, so the channel's declared default applies.
+     */
+    filter: jsonb("filter").$type<ChannelFilter>(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
   (t) => ({

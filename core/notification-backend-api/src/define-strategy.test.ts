@@ -621,3 +621,19 @@ describe("send timeout", () => {
     expect(digest).toMatchObject({ ok: false, failure: "retryable" });
   });
 });
+
+describe("a strategy's defaultFilter", () => {
+  it("is kept on the registered form and rejected when it is not a filter", () => {
+    const { strategy } = recordingStrategy();
+    const defaultFilter = { send: "on-call", minImportance: "info", includeRecoveries: false } as const;
+    expect(defineNotificationStrategy({ ...strategy, defaultFilter }).defaultFilter).toEqual(defaultFilter);
+    expect(defineNotificationStrategy(strategy).defaultFilter).toBeUndefined();
+    expect(() =>
+      defineNotificationStrategy({
+        ...strategy,
+        // @ts-expect-error "pages" is not a scope
+        defaultFilter: { ...defaultFilter, send: "pages" },
+      }),
+    ).toThrow(/invalid `defaultFilter`: send/);
+  });
+});

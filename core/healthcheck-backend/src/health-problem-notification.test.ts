@@ -141,6 +141,20 @@ describe("a problem closed because nothing checks it anymore", () => {
     expect(input.title).toBe("API is no longer checked on Payments (prod)");
     expect(input.body).not.toContain("recovered");
     expect(input.thread).toEqual({ event: "resolve" });
+    // Nothing is wrong anymore that the platform watches: it counts as over.
+    expect(input.stage).toBe("over");
+  });
+});
+
+describe("the stage of a health problem message", () => {
+  it("is over only for the recovered message, never for flapping", () => {
+    const stageOf = (message: Parameters<typeof context>[0]) =>
+      buildHealthProblemNotification(context(message)).stage;
+    expect(stageOf({ message: "opened" })).toBe("opened");
+    expect(stageOf({ message: "escalated" })).toBe("update");
+    expect(stageOf({ message: "flapping" })).toBe("update");
+    expect(stageOf({ message: "still-open" })).toBe("update");
+    expect(stageOf({ message: "recovered" })).toBe("over");
   });
 });
 

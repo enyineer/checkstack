@@ -536,6 +536,9 @@ export async function sendImpactNotification({
 
   await notificationClient.notifyFollowers({
     alertTypeId: dependencyAlertType.id,
+    // Over only when NOTHING upstream affects the system anymore: a message
+    // about an impact that got smaller is still about a problem.
+    stage: isRecovery ? "over" : "update",
     about: [dependencyAlertType.about(catalogSystemTarget, systemId)],
     title: buildNotificationTitle({
       derivedState: derivedState ?? undefined,

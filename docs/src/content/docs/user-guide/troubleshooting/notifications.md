@@ -35,6 +35,19 @@ Following a group covers systems added to it later, so a new system in a followe
 
 For the concept overview see [Notifications](/checkstack/user-guide/concepts/notifications/).
 
+## Why did my phone not ring?
+
+A phone rings for **on-call alerts only** until you choose otherwise. A problem you follow reaches your other channels and the bell, but does not call you.
+
+1. Open **Settings > Personal > Notification settings** (`/settings/notifications`) and open **Phone call**.
+2. Set **What to send here** to **On-call alerts and everything you follow**.
+3. Set **Minimum importance**, and turn on **Also tell me when it is over** if you want to be called when a problem recovers.
+4. Press **Save changes**.
+
+If it was an on-call alert that did not ring, the choice above is not the reason: on-call alerts are never left out. Check the **Deliveries** page (step 1) for the call, and that your number is saved and the channel is on.
+
+The same applies to any channel on which you miss messages you follow: check **What to send here**. A message left out this way has no row on the **Deliveries** page.
+
 ## Step 3: check integration health
 
 If Deliveries shows **Failed**, the channel could not deliver. Most of the time this is a credential or connectivity problem at the destination.

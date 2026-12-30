@@ -8,6 +8,7 @@ import {
   type ProblemEvidenceOf,
   type ProblemKeyOf,
   type ProblemStoryInput,
+  problemMessageStage,
 } from "@checkstack/problems-common";
 import {
   createGitopsProviderSubject,
@@ -199,6 +200,7 @@ export function buildGitopsSyncProblemDispatch({
       : (problem.summary ?? `GitOps provider **${label}** is failing to sync.`);
   return {
     alertTypeId: gitopsSyncHealthAlertType.id,
+    stage: problemMessageStage({ message }),
     about: [gitopsSyncHealthAlertType.about(gitopsProviderTarget, problem.key.providerId)],
     subjects: [createGitopsProviderSubject({ id: problem.key.providerId, name: label })],
     title,

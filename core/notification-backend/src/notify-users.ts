@@ -9,6 +9,7 @@ import {
   NO_CHANNEL_DELIVERY_ID,
   qualifyNotificationUrls,
   type NotificationDetails,
+  type NotificationStage,
 } from "@checkstack/notification-common";
 import type { FanOutAcknowledge } from "./external-delivery";
 import type { FanOutOutcome, UserFanOutSender } from "./fan-out";
@@ -24,6 +25,7 @@ export interface NotifyUsersInput {
   details?: NotificationDetails;
   importance?: NotifyUsersImportance;
   urgency: "normal" | "page";
+  stage?: NotificationStage;
   action?: { label: string; url: string };
   subjects: NonNullable<
     Parameters<typeof qualifyNotificationUrls>[0]["subjects"]
@@ -133,6 +135,7 @@ export function createNotifyUsers(deps: NotifyUsersDeps) {
         body: input.body,
         importance,
         urgency: input.urgency,
+        stage: input.stage,
         type: "notification",
         action,
         subjects,

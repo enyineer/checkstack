@@ -1,6 +1,6 @@
 import { formatDuration, resolveRoute, toStoredText } from "@checkstack/common";
 import type { ProblemNotifyContext, ProblemReportInput } from "@checkstack/problems-backend-api";
-import { severityImportance, type ProblemStoryInput } from "@checkstack/problems-common";
+import { severityImportance, type ProblemStoryInput, problemMessageStage } from "@checkstack/problems-common";
 import {
   createSatelliteSubject,
   satelliteAlertType,
@@ -164,6 +164,7 @@ export function buildSatelliteProblemDispatch({
       : (problem.summary ?? `Satellite **${satelliteName}** is offline.`);
   return {
     alertTypeId: satelliteAlertType.id,
+    stage: problemMessageStage({ message }),
     about: [satelliteAlertType.about(satelliteTarget, problem.key.satelliteId)],
     subjects: [
       createSatelliteSubject({

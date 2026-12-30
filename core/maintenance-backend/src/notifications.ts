@@ -9,6 +9,7 @@ import { resolveRoute } from "@checkstack/common";
 import type {
   FollowSubject,
   NotificationApi,
+  NotificationStage,
 } from "@checkstack/notification-common";
 import { buildUpdateMessageSuffix } from "@checkstack/notification-common";
 import {
@@ -136,6 +137,7 @@ export async function notifyAffectedSystems(props: {
   try {
     await notificationClient.notifyFollowers({
       alertTypeId: maintenanceAlertType.id,
+      stage: maintenanceStage(action),
       about: buildMaintenanceAbout({
         maintenanceId,
         systemIds: uniqueSystemIds,
@@ -186,6 +188,14 @@ async function isPublicMaintenance({
     );
     return false;
   }
+}
+
+/** Whether the message says the maintenance is over, for channels that leave that out. */
+export function maintenanceStage(
+  action: "created" | "updated" | "started" | "completed",
+): NotificationStage {
+  if (action === "completed") return "over";
+  return action === "created" ? "opened" : "update";
 }
 
 /** Where a maintenance notification sits in its external-channel thread. */

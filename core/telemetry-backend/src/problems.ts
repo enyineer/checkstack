@@ -6,6 +6,7 @@ import {
   severityImportance,
   type ProblemEvidenceOf,
   type ProblemKeyOf,
+  problemMessageStage,
 } from "@checkstack/problems-common";
 import {
   TELEMETRY_SOURCE_FAILING_THRESHOLD,
@@ -130,6 +131,7 @@ export function buildTelemetrySourceProblemDispatch({
       : (problem.summary ?? `Telemetry source **${name}** is failing.`);
   return {
     alertTypeId: telemetrySourceHealthAlertType.id,
+    stage: problemMessageStage({ message }),
     about: [telemetrySourceHealthAlertType.about(telemetrySourceTarget, problem.key.sourceId)],
     subjects: [createTelemetrySourceSubject({ id: problem.key.sourceId, name })],
     title,

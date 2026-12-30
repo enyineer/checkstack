@@ -97,6 +97,7 @@ export async function deliverSloDigest({
   notificationClient: Pick<InferClient<typeof NotificationApi>, "notifyFollowers">;
 }): Promise<void> {
   await notificationClient.notifyFollowers({
+    // notification-stage-none: a weekly summary is not the end of anything
     alertTypeId: sloDigestAlertType.id,
     about: [sloDigestAlertType.about(sloDigestTarget, SLO_DIGEST_RESOURCE.key)],
     subjects: [

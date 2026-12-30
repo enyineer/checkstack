@@ -1,5 +1,5 @@
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
-import type { APIRequestContext } from "@playwright/test";
+import type { APIRequestContext, Page } from "@playwright/test";
 
 /**
  * A REAL notification, delivered through the `voice` channel, is acknowledged
@@ -54,6 +54,82 @@ async function orpc<T = Record<string, unknown>>({
   const body = text ? (JSON.parse(text) as { json?: unknown }) : {};
   return (body.json ?? body) as T;
 }
+
+/*
+ * What the phone receives is chosen on the same page. That check lives in this
+ * file because both tests change the admin's one phone preference.
+ */
+async function shot({ page, name }: { page: Page; name: string }): Promise<void> {
+  const dir = process.env.SHOTS_DIR;
+  if (dir) await page.screenshot({ path: `${dir}/${name}.png`, fullPage: true });
+}
+
+/** The header row of the phone card; only that card is ever opened here. */
+const phoneCard = (page: Page) =>
+  page
+    .getByText("Phone call", { exact: true })
+    .first()
+    .locator('xpath=ancestor::*[.//button[@aria-label="Channel settings"]][1]');
+
+test("the phone card starts on on-call alerts only and keeps a wider choice", async ({
+  page,
+  request,
+}) => {
+  await orpc({
+    request,
+    plugin: "notification",
+    proc: "updateDeliveryStrategy",
+    input: { strategyId: "voice.voice", enabled: true, config: { locale: "en" } },
+  });
+  // Start from the channel's default, whatever an earlier spec chose.
+  await orpc({
+    request,
+    plugin: "notification",
+    proc: "setUserDeliveryPreference",
+    input: { strategyId: "voice.voice", enabled: false, filter: null },
+  });
+
+  await page.goto("/settings/notifications", { waitUntil: "domcontentloaded" });
+  const card = phoneCard(page);
+  await expect(card.getByText("On-call alerts only")).toBeVisible({ timeout: 30_000 });
+  await card.getByRole("button", { name: "Channel settings" }).click();
+  await expect(page.getByText(/On-call alerts always come through/)).toBeVisible();
+  await shot({ page, name: "desktop-phone-default" });
+
+  await page.getByRole("combobox", { name: "What to send here" }).click();
+  await page.getByRole("option", { name: "On-call alerts and everything you follow" }).click();
+  await page.getByRole("combobox", { name: "Minimum importance" }).click();
+  await page.getByRole("option", { name: "Critical", exact: true }).click();
+  await expect(page.getByRole("switch", { name: "Also tell me when it is over" })).not.toBeChecked();
+  await shot({ page, name: "desktop-phone-unsaved" });
+
+  const saved = page.waitForResponse((response) =>
+    response.url().includes("setUserDeliveryPreference"),
+  );
+  // The number's bar comes first; the choice's own bar is the last one.
+  await page.getByRole("button", { name: "Save changes" }).last().click();
+  const answer = await saved;
+  expect(answer.ok()).toBeTruthy();
+
+  await page.reload({ waitUntil: "domcontentloaded" });
+  const reloaded = phoneCard(page);
+  await expect(reloaded.getByText("Critical only. Nothing when it is over")).toBeVisible({
+    timeout: 30_000,
+  });
+  await reloaded.getByRole("button", { name: "Channel settings" }).click();
+  await expect(page.getByRole("combobox", { name: "Minimum importance" })).toContainText(
+    "Critical",
+  );
+  await shot({ page, name: "desktop-phone-saved" });
+
+  await page.setViewportSize({ width: 360, height: 780 });
+  await expect(page.getByRole("combobox", { name: "What to send here" })).toBeVisible();
+  await shot({ page, name: "mobile-phone-saved" });
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});
 
 test("a key press on a phone call acknowledges the notification it was placed for", async ({
   page,
@@ -110,7 +186,13 @@ test("a key press on a phone call acknowledges the notification it was placed fo
     request,
     plugin: "notification",
     proc: "setUserDeliveryPreference",
-    input: { strategyId: "voice.voice", enabled: true },
+    input: {
+      strategyId: "voice.voice",
+      enabled: true,
+      // A phone rings for on-call alerts only until its owner widens it, and
+      // this spec calls about something the admin follows.
+      filter: { send: "everything", minImportance: "info", includeRecoveries: true },
+    },
   });
 
   // A system the admin follows, so a notification about it reaches the admin.

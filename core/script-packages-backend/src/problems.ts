@@ -8,6 +8,7 @@ import {
   type ProblemEvidenceOf,
   type ProblemKeyOf,
   type ProblemStoryInput,
+  problemMessageStage,
 } from "@checkstack/problems-common";
 import {
   AUDIT_NOTIFY_THRESHOLD,
@@ -223,6 +224,7 @@ export function buildVulnerabilityProblemDispatch({
     : (problem.summary ?? `**${evidence.packageName}** has a security advisory: ${advisory}.`);
   return {
     alertTypeId: scriptPackageVulnerabilityAlertType.id,
+    stage: problemMessageStage({ message }),
     about: [
       scriptPackageVulnerabilityAlertType.about(scriptPackagesTarget, SCRIPT_PACKAGES_TREE_SCOPE),
     ],

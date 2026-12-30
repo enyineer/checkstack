@@ -349,6 +349,22 @@ The platform ships the generic formats: `markdownMessageFormat`, `plainTextMessa
 
 The vocabularies the platform may grow are open for the channel: `NotificationDigestReason` and `NotificationThreadEvent` can gain a value, so never write an exhaustive `switch` over them without a `default`.
 
+### What a person receives on the channel
+
+Each person chooses per channel whether it takes only on-call alerts or also what they follow, from which importance, and whether it is told when something is over. The platform applies that choice before `send` is called, so a strategy never filters itself. On-call alerts (`urgency: "page"`), test messages and transactional messages are never filtered.
+
+Without a choice a channel gets everything. A channel that interrupts people, like a phone call, can start narrower with `defaultFilter`. It applies to everybody who has not chosen, including people who already use the channel. `defineNotificationStrategy` rejects an invalid value.
+
+```ts
+defaultFilter: {
+  send: "on-call",          // or "everything"
+  minImportance: "info",    // "info" | "warning" | "critical"
+  includeRecoveries: false, // tell me when it is over
+},
+```
+
+A channel cannot tell a recovery from its text. The sender says it with `stage` on `notifyFollowers` or `notifyUsers`: `"opened"`, `"update"` or `"over"`. Only `"over"` is left out by `includeRecoveries: false`. Set `"over"` only when everything the message is about is over; a flapping problem and a bundle that still holds something open are `"update"`. A message without a stage is delivered like any other, except that `notifyFollowers` takes a message that resolves its thread (`thread: { event: "resolve" }`) as `"over"`. A problem kind passes `stage: problemMessageStage({ message })` from `@checkstack/problems-common`. The stage reaches the strategy as `notification.stage`.
+
 ### Instructions
 
 `adminInstructions`, `userInstructions` and a team destination's `instructions` are markdown `Text` (a string or a message reference). Name a field by its label ("Paste it into **Webhook URL**"), never by its place ("in the field above"), and start with the first step: the page has a title already. Pass a function when the text quotes a URL of this installation:
@@ -805,6 +821,9 @@ interface NotificationStrategyBase<
 
   /** Admin layout configuration schema (optional, for rich strategies like email) */
   layoutConfig?: Versioned<TLayoutConfig>;
+
+  /** What a person receives until they choose (default: everything) */
+  defaultFilter?: ChannelFilter;
 
   /** Send a notification */
   send(

@@ -107,6 +107,7 @@ export function createNotifySystemFollowersTool(): RegisteredAiTool<
     dryRun,
     async execute({ input, rpcClient }) {
       const result = await rpcClient.forPlugin(NotificationApi).notifyFollowers({
+        // notification-stage-none: a message somebody wrote, never filtered as a recovery
         alertTypeId: healthStatusAlertType.id,
         about: [healthStatusAlertType.about(catalogSystemTarget, input.systemId)],
         title: input.title,
@@ -162,6 +163,7 @@ export function createNotifySystemGroupFollowersTool(): RegisteredAiTool<
     dryRun,
     async execute({ input, rpcClient }) {
       const result = await rpcClient.forPlugin(NotificationApi).notifyFollowers({
+        // notification-stage-none: a message somebody wrote, never filtered as a recovery
         alertTypeId: healthStatusAlertType.id,
         about: [healthStatusAlertType.about(catalogGroupTarget, input.groupId)],
         title: input.title,
