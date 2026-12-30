@@ -270,7 +270,7 @@ export const teamChannelProcedures = {
     docs: {
       summary: "Rename, enable, disable, reschedule or re-address a team channel",
       description:
-        "Changing the address clears the verification and sends a code to the new address (returned as `code`, the same as on create); confirm it before the channel receives alerts again. Leave a secret address field blank to keep the stored one. `schedule` sets instant delivery or an hourly / daily digest and quiet hours.",
+        "Changing the address clears the verification and sends a code to the new address (returned as `code`, the same as on create); confirm it before the channel receives alerts again. Leave a secret address field blank to keep the stored one, or send null to remove it. `schedule` sets instant delivery or an hourly / daily digest and quiet hours.",
       sideEffects: [
         "Updates the channel.",
         "Sends a verification code to a changed address.",

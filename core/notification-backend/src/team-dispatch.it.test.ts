@@ -18,7 +18,7 @@ import { randomUUID } from "node:crypto";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { SafeDatabase } from "@checkstack/backend-api";
-import { Versioned } from "@checkstack/common";
+import { secret, Versioned } from "@checkstack/common";
 import {
   createMemoryConfig,
   createMockLogger,
@@ -66,10 +66,10 @@ describe.skipIf(!isIntegrationEnabled())("team channel dispatch (real Postgres)"
     hang = undefined;
   });
 
-  async function setup() {
+  async function setup({ secretUrl = false }: { secretUrl?: boolean } = {}) {
     const channelId = randomUUID();
     const teamId = randomUUID();
-    const address = new Versioned({ version: 1, schema: z.object({ url: z.string() }) });
+    const address = new Versioned({ version: 1, schema: z.object({ url: secretUrl ? secret() : z.string() }) });
     await testDb.db.insert(schema.notificationTeamChannels).values({
       id: channelId,
       teamId,
@@ -225,6 +225,19 @@ describe.skipIf(!isIntegrationEnabled())("team channel dispatch (real Postgres)"
       .where(eq(id, channelId));
     expect(await confirm()).toEqual({ ok: true });
     expect((await read()).verifiedAt).not.toBeNull();
+  });
+
+  it("the channel's own copy of an address loses a field that became secret", async () => {
+    const { service, channelId } = await setup({ secretUrl: true });
+    await service.healStoredAddresses({
+      advisoryLock: { tryAcquire: async () => ({ release: async () => {} }) },
+    });
+    const [row] = await testDb.db
+      .select()
+      .from(schema.notificationTeamChannels)
+      .where(eq(schema.notificationTeamChannels.id, channelId));
+    expect(row?.address).toEqual({ version: 1, data: {} });
+    expect(row?.verifiedAt).not.toBeNull();
   });
 
   /** The first run claims its delivery, then its pod dies while sending. */

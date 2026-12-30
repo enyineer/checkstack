@@ -533,9 +533,8 @@ export interface StrategyOAuthConfig<TConfig = unknown> {
 /** One pickable destination returned by {@link NotificationTeamDestination.list}. */
 export interface NotificationTeamDestinationOption<TTeamAddress> {
   /**
-   * The address fields the option fills. The picker merges them into what the
-   * manager typed, so a list that only knows the channel (a Slack channel id)
-   * leaves the rest (a webhook URL) to the manager. NEVER put a credential in
+   * The address fields the option fills. A pick replaces the whole address, a
+   * stored secret (a webhook URL) included, and the manager may complete it. NEVER put a credential in
    * an option: it is shown to every team manager.
    */
   address: Partial<TTeamAddress>;

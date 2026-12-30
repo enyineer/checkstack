@@ -5,9 +5,11 @@ import { and, eq, gt, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzl
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 import {
+  healStoredConfigs,
   mergeConfigSecrets,
   redactConfigSecrets,
   storedSecretFieldsOf,
+  type AdvisoryLockService,
   type ConfigService,
   type SafeDatabase,
   type VerificationService,
@@ -19,6 +21,7 @@ import {
   type InferClient,
   toJsonSchema,
   type Logger,
+  type Versioned,
 } from "@checkstack/common";
 import type { AuthApi } from "@checkstack/auth-common";
 import type { CachedScope } from "@checkstack/cache-utils";
@@ -225,14 +228,25 @@ function throwVerdict({
   }
 }
 
-/** The non-secret address fields the row keeps (prefills an edit). */
 /** An address as the config record the secret helpers walk. */
 const asAddress = (value: unknown): Record<string, unknown> =>
   z.record(z.string(), z.unknown()).parse(value);
 
-function redactedAddressOf(row: TeamChannelRow): Record<string, unknown> {
+/**
+ * The copy of the address the row keeps, without what the CURRENT schema calls
+ * secret: the row is as old as its last save. Nothing for a channel type that
+ * is not installed, because nobody knows which of its fields are secret.
+ */
+function redactedAddressOf({
+  row,
+  strategy,
+}: {
+  row: Pick<TeamChannelRow, "address">;
+  strategy: RegisteredNotificationStrategy | undefined;
+}): Record<string, unknown> {
   const parsed = z.record(z.string(), z.unknown()).safeParse(row.address.data);
-  return parsed.success ? parsed.data : {};
+  if (!parsed.success || !strategy?.team) return {};
+  return redactConfigSecrets({ schema: strategy.team.address.schema, data: parsed.data });
 }
 
 /** What is wrong with a channel's name, if anything. */
@@ -594,7 +608,13 @@ export function createTeamChannelService({
     const team = strategy.team;
     if (!team) throw new Error(`${strategy.qualifiedId} no longer serves teams`);
     const id = teamChannelAddressConfigId(channelId);
-    await configService.set({ id, config: team.address, data: await team.address.parse({ version: team.address.version, data }) });
+    await configService.set({
+      id,
+      config: team.address,
+      data: await team.address.parse({ version: team.address.version, data }),
+      // Kept secrets are filled in already: one that is missing was removed.
+      complete: true,
+    });
     const redacted = await configService.getRedacted({ id, config: team.address });
     return { version: team.address.version, data: redacted ?? {} };
   };
@@ -658,7 +678,7 @@ export function createTeamChannelService({
         const strategy = strategyRegistry.getStrategy({ qualifiedId: row.strategyQualifiedId });
         let destination = "(unavailable)";
         let storedAddressSecretFields: string[] = [];
-        let shownAddress = includeAddress ? redactedAddressOf(row) : {};
+        let shownAddress = includeAddress ? redactedAddressOf({ row, strategy }) : {};
         if (strategy?.team) {
           try {
             const fullAddress = await addressOf({ strategy, channelId: row.id });
@@ -903,7 +923,8 @@ export function createTeamChannelService({
 
   /**
    * An edited address with every secret the editor left blank filled from the
-   * stored one (the editor only ever sees the redacted address). The caller
+   * stored one (the editor only ever sees the redacted address). A secret sent
+   * as `null` is removed, for an address that no longer needs it. The caller
    * must have authorized the channel.
    */
   const withKeptSecrets = async ({
@@ -923,7 +944,15 @@ export function createTeamChannelService({
     } catch {
       current = undefined;
     }
-    return mergeConfigSecrets({ schema: strategy.team.address.schema, incoming: address, stored: current });
+    const addressSchema = strategy.team.address.schema;
+    const merged = mergeConfigSecrets({ schema: addressSchema, incoming: address, stored: current });
+    const nulls = Object.keys(address).filter((key) => address[key] === null);
+    const removed = storedSecretFieldsOf({
+      schema: addressSchema,
+      data: Object.fromEntries(nulls.map((key) => [key, "removed"])),
+    });
+    for (const key of removed) delete merged[key];
+    return merged;
   };
 
   /**
@@ -1003,6 +1032,48 @@ export function createTeamChannelService({
       .delete(schema.notificationTeamChannels)
       .where(eq(schema.notificationTeamChannels.id, row.id));
     await configService.delete({ id: teamChannelAddressConfigId(row.id) });
+  };
+
+  /**
+   * Boot step for addresses an older release stored in the clear: reading each
+   * one encrypts it (see `healStoredConfigs`), and the row's own copy loses the
+   * fields that are secret now. Safe on every pod and safe to repeat.
+   */
+  const healStoredAddresses = async ({
+    advisoryLock,
+  }: {
+    advisoryLock: Pick<AdvisoryLockService, "tryAcquire">;
+  }): Promise<void> => {
+    const rows = await database.select().from(schema.notificationTeamChannels);
+    const configs: Array<{ id: string; config: Versioned<unknown> }> = [];
+    for (const row of rows) {
+      const strategy = strategyRegistry.getStrategy({ qualifiedId: row.strategyQualifiedId });
+      if (!strategy?.team) continue;
+      configs.push({ id: teamChannelAddressConfigId(row.id), config: strategy.team.address });
+      const copy = z.record(z.string(), z.unknown()).safeParse(row.address.data);
+      const inClear = storedSecretFieldsOf({
+        schema: strategy.team.address.schema,
+        data: copy.data,
+      });
+      if (inClear.length === 0) continue;
+      await database
+        .update(schema.notificationTeamChannels)
+        .set({ address: { ...row.address, data: redactedAddressOf({ row, strategy }) } })
+        // Only the copy that was read: a save in between wrote a clean one.
+        .where(
+          and(
+            eq(schema.notificationTeamChannels.id, row.id),
+            eq(schema.notificationTeamChannels.address, row.address),
+          ),
+        );
+    }
+    await healStoredConfigs({
+      owner: "notification-team-channels",
+      configService,
+      configs,
+      advisoryLock,
+      logger,
+    });
   };
 
   /** Drop every channel and follow of teams that no longer exist. */
@@ -1748,6 +1819,7 @@ export function createTeamChannelService({
     resolveTeams,
     dispatch,
     removeDeletedTeams,
+    healStoredAddresses,
     prune,
   };
 }

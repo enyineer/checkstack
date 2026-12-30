@@ -395,6 +395,7 @@ export default createBackendPlugin({
             identity,
             frontendBaseUrl: () => getBaseUrl() ?? baseUrl,
             getRequestUserId: createLinkingUserReader({ auth }),
+            logger,
           }),
           path: "/identity",
         }
@@ -677,6 +678,11 @@ export default createBackendPlugin({
           name: "Encrypting the stored channel settings",
           logger,
           run: () => strategyService.healStoredConfigs({ advisoryLock, logger }),
+        });
+        void runUpgradeStep({
+          name: "Encrypting the stored team channel addresses",
+          logger,
+          run: () => teamChannels.healStoredAddresses({ advisoryLock }),
         });
 
         // A deleted team takes its channels and follows with it. One pod
