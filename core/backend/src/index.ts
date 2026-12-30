@@ -69,7 +69,7 @@ import {
 } from "./public-host/registry";
 import { createPublicPathRegistry } from "./public-host/public-path-registry";
 import { createHostRoutingMiddleware } from "./public-host/middleware";
-import { createCorsOriginResolver } from "./public-host/cors";
+import { createCorsOriginResolver, isSocketOriginAllowed } from "./public-host/cors";
 import { injectBootstrap } from "./bootstrap-html";
 import { plugins } from "./schema";
 import { eq, and, inArray } from "drizzle-orm";
@@ -1620,6 +1620,13 @@ const fetch = async (
 
   // Handle WebSocket upgrade for signals
   if (url.pathname === "/api/signals/ws") {
+    // The socket carries the private signals of the session's user.
+    const originAllowed = await isSocketOriginAllowed({
+      header: (name) => req.headers.get(name),
+      resolveCorsOrigin,
+    });
+    if (!originAllowed) return new Response("Forbidden origin", { status: 403 });
+
     // Try to authenticate, but allow anonymous connections for broadcast signals
     let userId: string | undefined;
     try {

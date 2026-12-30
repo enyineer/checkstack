@@ -358,6 +358,7 @@ ws://{backend-url}/api/signals/ws
 - **Anonymous connections allowed** - receive only the broadcasts whose signal declares an `accessRule` the Anonymous role holds (see below). A signal without one never reaches them.
 - **Authenticated connections** - receive every broadcast + private user channel
 - Authentication uses the session cookie (same as HTTP requests)
+- A page can connect only from the address Checkstack is served on or from an origin the HTTP API allows (`BASE_URL`, a custom domain, the dev server). Any other `Origin` gets a `403`. A client that sends no `Origin` header is not affected.
 - A signed-in connection is checked again every two minutes, and at once on every instance when sign-ins are revoked (`coreHooks.signInsRevoked`). When the person is no longer signed in, the server closes it with code `1008`. The client then connects again as a visitor.
 
 ### Closing and reconnecting

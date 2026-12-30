@@ -51,3 +51,28 @@ export function createCorsOriginResolver({
     return null;
   };
 }
+
+/**
+ * Whether a WebSocket upgrade may use the caller's session. CORS does not cover
+ * WebSockets, so the upgrade asks the same question itself: a page may connect
+ * from the address it was served on, or from an origin the HTTP API allows. A
+ * client that is no browser (a satellite, a script) sends no `Origin`.
+ */
+export async function isSocketOriginAllowed({
+  header,
+  resolveCorsOrigin,
+}: {
+  header: (name: string) => string | null | undefined;
+  /** The decision of the HTTP API, from {@link createCorsOriginResolver}. */
+  resolveCorsOrigin: (origin: string) => Promise<string | null>;
+}): Promise<boolean> {
+  const origin = header("origin");
+  if (origin === null || origin === undefined) return true;
+  if (URL.canParse(origin)) {
+    const { host } = new URL(origin);
+    const forwarded = header("x-forwarded-host")?.split(",") ?? [];
+    const own = [header("host") ?? "", ...forwarded];
+    if (host && own.some((name) => name.trim().toLowerCase() === host)) return true;
+  }
+  return (await resolveCorsOrigin(origin)) !== null;
+}
