@@ -57,6 +57,8 @@ On the setup page enter:
 | Path-style addressing | off | on | off | off |
 | Access key | IAM access key id | MinIO access key | R2 token key id | HMAC key |
 
+For another server of your own, such as SeaweedFS or Garage, use the values of the MinIO column with its own address. If the test says that there is no address for a name that starts with your bucket, turn on **Path-style addressing**.
+
 Optionally set a **Prefix** (for example `checkstack/`) to share one bucket with other systems. The access key id and secret are encrypted at rest and never shown again; to keep a stored secret when you edit other settings, leave the field blank. Any other field that you empty is cleared. The access key id and the secret access key can also be references to named secrets, for example `${{ secrets.S3_SECRET_KEY }}`. Checkstack reads the secret each time it uses the storage, so a rotated key works without saving the settings again, and **Settings > Secrets** shows that the storage uses it.
 
 To name a secret here you need the permission "Use secrets in configuration" and access to that secret. When you save or test with a changed **Endpoint**, type the access keys again. Only people with that permission can keep the saved ones, because Checkstack would otherwise send them to an address they were not entered for.

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { egressErrorText } from "@checkstack/common";
 import { createS3Client, type S3Fetch } from "./s3-client";
 
 /** A server that accepts the request and never answers. */
@@ -29,6 +30,32 @@ describe("S3 requests", () => {
         contentType: "text/plain",
       }),
     ).rejects.toThrow("in time");
+  });
+
+  it("says to turn on path-style addressing when the bucket's own host name does not exist", async () => {
+    const client = (forcePathStyle: boolean) =>
+      createS3Client({
+        endpoint: "http://s3-storage:8333",
+        region: "us-east-1",
+        bucket: "checkstack",
+        forcePathStyle,
+        accessKeyId: "a",
+        secretAccessKey: "s",
+        trustCheckstackCertificates: false,
+        fetchImpl: () =>
+          Promise.reject(
+            Object.assign(new Error("getaddrinfo ENOTFOUND"), {
+              code: "ENOTFOUND",
+            }),
+          ),
+      });
+    const advice = await client(false)
+      .head({ key: "k" })
+      .catch((error: unknown) => egressErrorText({ error }));
+    expect(advice).toContain('"checkstack.s3-storage"');
+    expect(advice).toContain('Turn on "Path-style addressing"');
+    // With it on, the host name itself is wrong: no misleading advice.
+    await expect(client(true).head({ key: "k" })).rejects.toThrow("ENOTFOUND");
   });
 
   const options = {

@@ -18,7 +18,7 @@ export const s3StorageAdapter = defineStorageAdapter<S3Config>({
   label: "S3-compatible storage",
   icon: "Cloud",
   description:
-    "Keeps files in a bucket: AWS S3, MinIO, Cloudflare R2 or Google Cloud Storage (with HMAC keys). Best for large files and several servers.",
+    "Keeps files in a bucket: AWS S3, Cloudflare R2, Google Cloud Storage (with HMAC keys) or a server of your own such as SeaweedFS. Best for large files and several servers.",
   sizeClasses: ["small", "large"],
   capabilities: {
     maxObjectBytes: null,

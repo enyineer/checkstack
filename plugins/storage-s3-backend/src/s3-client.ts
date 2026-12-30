@@ -1,3 +1,4 @@
+import { egressErrorText } from "@checkstack/common";
 import tls from "node:tls";
 import {
   resolveOutboundCaIf,
@@ -222,6 +223,18 @@ export function createS3Client(options: S3ClientOptions) {
         statusText: response.statusText,
         headers: response.headers,
       });
+    } catch (error) {
+      if (
+        endpoint &&
+        !options.forcePathStyle &&
+        egressErrorText({ error }).startsWith("Could not resolve host")
+      ) {
+        // No `cause`: the generic DNS wording would replace this advice.
+        throw new Error(
+          `There is no address for "${url.hostname}", which is the bucket name in front of the endpoint. Turn on "Path-style addressing": most self-hosted S3 servers need it.`,
+        );
+      }
+      throw error;
     } finally {
       // A timer that is left running keeps the uploaded part in memory.
       clearTimeout(timer);

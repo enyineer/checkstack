@@ -13,8 +13,8 @@ export const s3ConfigForm = defineForm(
       .text({
         label: "Endpoint",
         description:
-          "Address of the S3 API. Leave empty for AWS S3. Set it for MinIO, Cloudflare R2 or Google Cloud Storage.",
-        placeholder: "https://minio.example.com:9000",
+          "Address of the S3 API. Leave empty for AWS S3. Set it for a server of your own (SeaweedFS, Garage, MinIO), Cloudflare R2 or Google Cloud Storage.",
+        placeholder: "https://s3.example.com",
         format: "url",
         section: "connection",
         destination: true,
@@ -25,7 +25,7 @@ export const s3ConfigForm = defineForm(
       .text({
         label: "Region",
         description:
-          "Region of the bucket. Use auto for Cloudflare R2; MinIO accepts any value.",
+          "Region of the bucket. Use auto for Cloudflare R2; most servers of your own accept any value.",
         placeholder: "us-east-1",
         section: "connection",
       })
@@ -64,7 +64,7 @@ export const s3ConfigForm = defineForm(
       .boolean({
         label: "Path-style addressing",
         description:
-          "Address the bucket as endpoint/bucket instead of bucket.endpoint. Turn it on for MinIO and most self-hosted S3.",
+          "Address the bucket as endpoint/bucket instead of bucket.endpoint. Turn it on for a server of your own, such as SeaweedFS, Garage or MinIO.",
         section: "connection",
       })
       .default(false),
