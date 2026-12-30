@@ -4,7 +4,18 @@ export {
   entityMetadataSchema,
   type EntityEnvelope,
 } from "./entity-envelope";
-export * from "./namespace";
+export {
+  CHECKSTACK_NAMESPACE,
+  CHECKSTACK_API_VERSION,
+  DEPRECATED_CHECKSTACK_API_VERSIONS,
+  normalizeApiVersion,
+  apiVersionPatternOf,
+  namespaceOf,
+  isReservedNamespace,
+  qualifiedKindName,
+  entityKeyOf,
+  parseQualifiedKindName,
+} from "./namespace";
 export * from "./deprecated-spelling";
 export {
   entityRefSchema,

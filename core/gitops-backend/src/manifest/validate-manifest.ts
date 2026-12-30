@@ -475,7 +475,7 @@ export async function validateManifest(
           code: "deprecated-spelling",
           path,
           message: allowed
-            ? "Deprecated spelling. It still works here because this object existed before the upgrade."
+            ? "Deprecated spelling. It still works here because it was synced before the upgrade."
             : "Deprecated spelling, which is not accepted for new files.",
           fix: `${fix.charAt(0).toUpperCase()}${fix.slice(1)}.`,
           line: lineFor({

@@ -21,7 +21,7 @@ export interface DeprecatedSpelling {
 }
 
 /** Starts every stored warning about an old spelling. */
-export const DEPRECATION_WARNING_PREFIX = "Deprecated spelling, ";
+const DEPRECATION_WARNING_PREFIX = "Deprecated spelling, ";
 
 export const formatDeprecationWarning = ({ path, fix }: DeprecatedSpelling): string =>
   `${DEPRECATION_WARNING_PREFIX}${path}: ${fix}`;

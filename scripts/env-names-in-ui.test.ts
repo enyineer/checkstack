@@ -27,7 +27,13 @@ function envNamesShown({ source }: { source: string }): string[] {
     .replaceAll(/\/\*[\s\S]*?\*\//g, "")
     .replaceAll(/^\s*\/\/.*$/gm, "")
     .replaceAll(/<Disclosure\b[\s\S]*?<\/Disclosure>/g, "");
-  return shown.match(ENV_NAME) ?? [];
+  // An imported constant is code, its name is never on the page.
+  const imported = new Set(
+    [...source.matchAll(/^import\s[\s\S]*?from\s/gm)].flatMap(
+      ([statement]) => statement.match(ENV_NAME) ?? [],
+    ),
+  );
+  return (shown.match(ENV_NAME) ?? []).filter((name) => !imported.has(name));
 }
 
 describe("environment variables in the UI", () => {
@@ -38,6 +44,14 @@ describe("environment variables in the UI", () => {
     expect(
       envNamesShown({
         source: '<Disclosure label="x"><p>DO_NOT_TRACK</p></Disclosure>',
+      }),
+    ).toEqual([]);
+  });
+
+  it("does not take an imported constant for one", () => {
+    expect(
+      envNamesShown({
+        source: 'import { CHECKSTACK_API_VERSION } from "x";\n<p>{CHECKSTACK_API_VERSION}</p>',
       }),
     ).toEqual([]);
   });

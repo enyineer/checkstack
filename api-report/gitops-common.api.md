@@ -30,11 +30,6 @@ const DELETION_POLICIES: readonly ["orphan", "auto"]
 const DEPRECATED_CHECKSTACK_API_VERSIONS: readonly string[]
 ```
 
-### DEPRECATION_WARNING_PREFIX
-```ts
-const DEPRECATION_WARNING_PREFIX: "Deprecated spelling, "
-```
-
 ### DeprecatedSpelling
 ```ts
 interface DeprecatedSpelling { path: string; fix: string; }
@@ -358,11 +353,6 @@ const gitopsSyncHealthAlertType: AlertType<NotificationTarget<GitopsProviderFoll
 ### gitopsTourContribution
 ```ts
 const gitopsTourContribution: TourContribution
-```
-
-### isDeprecatedApiVersion
-```ts
-function isDeprecatedApiVersion(apiVersion: string): boolean
 ```
 
 ### isDeprecationWarning

@@ -93,6 +93,11 @@ const EXCEPTIONS: readonly Exception[] = [
     reason: "OpenTelemetry Collector is the name of a product.",
   },
   {
+    file: "docs/src/content/docs/user-guide/concepts/gitops.md",
+    words: ["namespace"],
+    reason: "The part of `apiVersion` the reader writes in every file; the page explains the word.",
+  },
+  {
     file: "plugins/healthcheck-kubernetes-backend/src/cronjob-collector.ts",
     words: ["namespace"],
     reason: "The names Kubernetes itself uses; the reader looks for them.",
