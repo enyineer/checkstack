@@ -289,11 +289,11 @@ describe.skipIf(!isIntegrationEnabled())(
       expect(byId.get("a-plain")!.secretFields).toEqual([]);
     });
 
-    it("returns null for a satellite with no bound instances", async () => {
+    it("returns an empty set for a satellite with no bound instances", async () => {
       await insertSource({ id: "core", satelliteId: null });
       const { handler } = buildHandler();
       const config = await handler.buildCapabilityConfig!({ satelliteId: SAT_A });
-      expect(config).toBeNull();
+      expect(config).toEqual({ instances: [] });
     });
 
     // ─── resolveSecret: JIT, binding-authorized ───────────────────────────

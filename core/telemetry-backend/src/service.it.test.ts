@@ -395,6 +395,26 @@ describe.skipIf(!isIntegrationEnabled())("TelemetryService (integration)", () =>
     expect(row!.webhookSecretHash).not.toBeNull();
   });
 
+  it("a refused update changes no stored secret", async () => {
+    const { service, secretStore } = build(testDb.db);
+    const created = await service.createSource({ input: createInput, user });
+
+    await expect(
+      service.updateSource({
+        id: created.id,
+        // Refused: this source type cannot run on a satellite.
+        body: {
+          config: { url: "https://vendor", apiToken: "replacement" },
+          satelliteId: "sat-1",
+        },
+        user,
+      }),
+    ).rejects.toThrow("satellite");
+
+    expect([...secretStore.values()]).toContain("secret-value");
+    expect([...secretStore.values()]).not.toContain("replacement");
+  });
+
   it("does NOT store a raw webhook secret for a plain-secret webhook type", async () => {
     const { service, secretStore } = build(testDb.db);
     const created = await service.createSource({ input: createInput, user });

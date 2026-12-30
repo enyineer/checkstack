@@ -190,7 +190,7 @@ export function createTelemetryPullCapabilityHandler({
     satelliteId,
   }: {
     satelliteId: string;
-  }): Promise<TelemetryPullConfig | null> {
+  }): Promise<TelemetryPullConfig> {
     const rows = await listSatelliteBoundSourceRows({ db, satelliteId });
     const instances: TelemetryPullInstanceConfig[] = [];
     // Dedupe "type not available" logs so many instances of one missing type do
@@ -246,7 +246,8 @@ export function createTelemetryPullCapabilityHandler({
       });
     }
 
-    if (instances.length === 0) return null;
+    // An empty set is pushed too: it is how a satellite learns that its last
+    // source was removed, disabled or moved.
     return { instances };
   }
 
