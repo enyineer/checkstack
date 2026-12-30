@@ -700,6 +700,49 @@ export function describeQueueContract<Config>({
         expect(await queue.listRecurringJobs()).toEqual(["s"]);
       });
 
+      contract("reads a cron pattern in UTC unless told otherwise", async () => {
+        const queue = open<string>();
+        const next = async () => {
+          const details = await queue.getRecurringJobDetails({ jobId: "s" });
+          const at = details!.nextRunAt!;
+          return {
+            timezone: details!.timezone,
+            time: `${at.getUTCHours()}:${at.getUTCMinutes()}`,
+          };
+        };
+
+        await queue.scheduleRecurring({
+          data: "tick",
+          options: { jobId: "s", cronPattern: "0 3 * * *" },
+        });
+        expect(await next()).toEqual({ timezone: "UTC", time: "3:0" });
+
+        // The same pattern in another zone is another schedule.
+        await queue.scheduleRecurring({
+          data: "tick",
+          options: {
+            jobId: "s",
+            cronPattern: "0 3 * * *",
+            timezone: "Asia/Kolkata",
+          },
+        });
+        expect(await next()).toEqual({
+          timezone: "Asia/Kolkata",
+          time: "21:30",
+        });
+
+        for (const options of [
+          { jobId: "bad", cronPattern: "0 3 * * *", timezone: "Nowhere/City" },
+          { jobId: "bad", intervalSeconds: 60, timezone: "UTC" },
+        ]) {
+          await expect(
+            // @ts-expect-error an interval takes no time zone
+            queue.scheduleRecurring({ data: "tick", options }),
+          ).rejects.toThrow();
+        }
+        await queue.cancelRecurring({ jobId: "s" });
+      });
+
       contract("reads back intervals, cron patterns and unknown ids", async () => {
         const queue = open<{ a: null }>();
         const start = Date.now();

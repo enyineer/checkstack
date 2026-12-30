@@ -16,6 +16,7 @@ import {
   type QueueSubscription,
   type RecurringJobDetails,
   type ScheduleRecurringOptions,
+  cronTimezone,
 } from "@checkstack/queue-api";
 import {
   DelayedError,
@@ -819,7 +820,9 @@ export class BullMQQueue<T = unknown> implements Queue<T> {
       existing.name === INBOX_JOB_NAME &&
       (cronPattern === undefined
         ? existing.every === Math.round((intervalSeconds ?? 0) * SECOND)
-        : existing.pattern === cronPattern);
+        : existing.pattern === cronPattern &&
+          // A schedule written before zones existed has none: it is rewritten.
+          existing.tz === cronTimezone(options));
     if (
       sameSchedule &&
       existing.template?.opts?.priority === toBullPriority({ priority }) &&
@@ -854,7 +857,7 @@ export class BullMQQueue<T = unknown> implements Queue<T> {
                 ? { startDate: Date.now() + Math.round(startDelay * SECOND) }
                 : {}),
             }
-          : { pattern: cronPattern },
+          : { pattern: cronPattern, tz: cronTimezone(options) },
         {
           name: INBOX_JOB_NAME,
           data,
@@ -870,14 +873,20 @@ export class BullMQQueue<T = unknown> implements Queue<T> {
     return jobId;
   }
 
+  /** How often each schedule was canceled here. */
+  private readonly cancellations = new Map<string, number>();
+
   private updateScheduleLater(args: {
     data: T;
     options: ScheduleRecurringOptions;
   }): void {
+    const cancellations = this.cancellations.get(args.options.jobId);
     this.later({
       ms: RESCHEDULE_RETRY_MS,
       run: () => {
         if (this.stopped || this.stopping) return;
+        // Canceled since: the update must not bring the schedule back.
+        if (this.cancellations.get(args.options.jobId) !== cancellations) return;
         this.inBackground({
           what: `updating the schedule '${args.options.jobId}'`,
           work: this.scheduleRecurring(args).then(() => {}),
@@ -888,6 +897,7 @@ export class BullMQQueue<T = unknown> implements Queue<T> {
 
   async cancelRecurring({ jobId }: { jobId: string }): Promise<void> {
     await this.ready();
+    this.cancellations.set(jobId, (this.cancellations.get(jobId) ?? 0) + 1);
     const scheduler = await this.inbox.getJobScheduler(jobId);
     await this.inbox.removeJobScheduler(jobId);
     // BullMQ removes the next run only while it is delayed, not when it is due
@@ -922,7 +932,11 @@ export class BullMQQueue<T = unknown> implements Queue<T> {
       nextRunAt: scheduler.next ? new Date(scheduler.next) : undefined,
     };
     return scheduler.pattern
-      ? { ...details, cronPattern: scheduler.pattern }
+      ? {
+          ...details,
+          cronPattern: scheduler.pattern,
+          ...(scheduler.tz ? { timezone: scheduler.tz } : {}),
+        }
       : { ...details, intervalSeconds: (scheduler.every ?? 0) / SECOND };
   }
 

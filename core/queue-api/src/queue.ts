@@ -28,8 +28,16 @@ export interface QueueJob<T = unknown> {
  * Schedule configuration: either interval-based or cron-based
  */
 export type RecurringSchedule =
-  | { intervalSeconds: number; cronPattern?: never }
-  | { cronPattern: string; intervalSeconds?: never };
+  | { intervalSeconds: number; cronPattern?: never; timezone?: never }
+  | {
+      cronPattern: string;
+      intervalSeconds?: never;
+      /** IANA time zone the pattern is read in. {@link DEFAULT_CRON_TIMEZONE} when left out. */
+      timezone?: string;
+    };
+
+/** Cron patterns are read in UTC unless the schedule names another zone. */
+export const DEFAULT_CRON_TIMEZONE = "UTC";
 
 /**
  * Details of a recurring job for migration purposes
@@ -206,7 +214,7 @@ export interface Queue<T = unknown> {
    * Schedule a recurring job that executes at regular intervals or on a cron schedule.
    *
    * Accepts EITHER `intervalSeconds` (fixed interval) OR `cronPattern` (cron
-   * expression, in the server's time zone). Each run is
+   * expression, read in `timezone`, UTC by default). Each run is
    * one job: every consumer group gets it once, however many pods scheduled it.
    *
    * A new interval schedule runs immediately (or after `startDelay`) and then
@@ -214,9 +222,9 @@ export interface Queue<T = unknown> {
    *
    * Calling this with the id of an existing schedule UPDATES it, and must be
    * safe to repeat (every pod does it at boot):
-   * - Same interval or pattern: `data` and `priority` change, the next run
+   * - Same interval, or same pattern and time zone: `data` and `priority` change, the next run
    *   keeps its time. No extra run happens.
-   * - Different interval or pattern: the old next run is dropped and the new
+   * - Anything else: the old next run is dropped and the new
    *   schedule starts like a new one.
    *
    * Resolves to the job id; rejects a cron pattern that does not parse.

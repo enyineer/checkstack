@@ -26,6 +26,15 @@ const consumeOptionsSchema = z.object({
   maxRetries: z.number().int().min(0).max(1000).optional(),
 });
 
+function isTimeZone(value: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const recurringOptionsSchema = z
   .object({
     jobId: nameSchema,
@@ -33,12 +42,23 @@ const recurringOptionsSchema = z
     startDelay: z.number().min(0).optional(),
     intervalSeconds: z.number().positive().optional(),
     cronPattern: z.string().min(1).optional(),
+    timezone: z
+      .string()
+      .min(1)
+      .max(100)
+      .refine(isTimeZone, { message: "not a time zone" })
+      .optional(),
   })
   .refine(
     (options) =>
       (options.intervalSeconds === undefined) !==
       (options.cronPattern === undefined),
     { message: "set either intervalSeconds or cronPattern" },
+  )
+  .refine(
+    (options) =>
+      options.timezone === undefined || options.cronPattern !== undefined,
+    { message: "a time zone only applies to a cronPattern" },
   );
 
 function assertOptions({

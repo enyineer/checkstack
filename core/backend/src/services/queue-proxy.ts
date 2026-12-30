@@ -547,7 +547,14 @@ export class QueueProxy<T = unknown> implements Queue<T> {
             nextRunAt: new Date(readAt + (options.startDelay ?? 0) * 1000),
             readAt,
           }
-        : { jobId, data, priority, cronPattern: options.cronPattern, readAt },
+        : {
+            jobId,
+            data,
+            priority,
+            cronPattern: options.cronPattern,
+            timezone: options.timezone,
+            readAt,
+          },
     );
     return jobId;
   }
@@ -621,7 +628,12 @@ function toScheduleOptions({
 }): ScheduleRecurringOptions {
   const { jobId, priority } = schedule;
   if (schedule.cronPattern !== undefined) {
-    return { jobId, priority, cronPattern: schedule.cronPattern };
+    return {
+      jobId,
+      priority,
+      cronPattern: schedule.cronPattern,
+      timezone: schedule.timezone,
+    };
   }
   const startDelay = schedule.nextRunAt
     ? Math.max(0, (schedule.nextRunAt.getTime() - Date.now()) / 1000)

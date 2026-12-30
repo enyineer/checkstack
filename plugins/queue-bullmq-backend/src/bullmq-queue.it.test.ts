@@ -8,6 +8,8 @@ import type { Queue, QueueJob } from "@checkstack/queue-api";
 import { createMockLogger, waitFor } from "@checkstack/test-utils-backend";
 import net from "node:net";
 import path from "node:path";
+import type { Queue as BullQueue } from "bullmq";
+import { INBOX_JOB_NAME } from "./keys";
 import { BullMQPlugin } from "./plugin";
 import {
   deleteRedisKeys,
@@ -314,6 +316,29 @@ describe.skipIf(!process.env.CHECKSTACK_IT)("BullMQQueue (real Redis)", () => {
     const history = keys.filter((key) => key.includes(":group:g:d-"));
     expect(history.length).toBeLessThanOrEqual(1000);
   }, 60_000);
+
+  it("moves a schedule saved without a time zone to UTC", async () => {
+    const queue = open();
+    const options = { jobId: "daily", cronPattern: "0 3 * * *" };
+    await queue.scheduleRecurring({ data: "tick", options });
+    // As an older release wrote it.
+    const { inbox } = queue as unknown as { inbox: BullQueue };
+    await inbox.removeJobScheduler("daily");
+    const scheduler = { pattern: options.cronPattern };
+    await inbox.upsertJobScheduler("daily", scheduler, {
+      name: INBOX_JOB_NAME,
+      data: "tick",
+    });
+    expect(
+      (await queue.getRecurringJobDetails({ jobId: "daily" }))?.timezone,
+    ).toBeUndefined();
+
+    await queue.scheduleRecurring({ data: "tick", options });
+
+    expect(
+      (await queue.getRecurringJobDetails({ jobId: "daily" }))?.timezone,
+    ).toBe("UTC");
+  }, 20_000);
 
   describe("housekeeping", () => {
     const timings: Partial<BullMQTimings> = {

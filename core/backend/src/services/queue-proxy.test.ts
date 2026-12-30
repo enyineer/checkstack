@@ -86,7 +86,7 @@ function openQueue(storage: Storage) {
               intervalSeconds: intervalSeconds ?? 0,
               nextRunAt: new Date(Date.now() + (startDelay ?? 0) * 1000),
             }
-          : { jobId, data, cronPattern },
+          : { jobId, data, cronPattern, timezone: options.timezone },
       );
       return jobId;
     },
@@ -261,7 +261,11 @@ describe("watchSchedules", () => {
     await a.scheduleRecurring({ data: "gone", options: { jobId: "deleted", intervalSeconds: 60 } });
     await b.scheduleRecurring({
       data: "b",
-      options: { jobId: "nightly", cronPattern: "0 3 * * *" },
+      options: {
+        jobId: "nightly",
+        cronPattern: "0 3 * * *",
+        timezone: "Europe/Berlin",
+      },
     });
     await b.cancelRecurring({ jobId: "deleted" });
     await Bun.sleep(2);

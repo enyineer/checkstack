@@ -72,6 +72,7 @@ export default createBackendPlugin({
 ```
 
 - A job runs **once per tick for the whole cluster**, and a worker handles each job on **one** instance.
+- A `cron` pattern is read in **UTC**: `0 3 * * *` runs at 03:00 UTC wherever the server is.
 - Jobs and workers start after every plugin has initialized. One that you register in `afterPluginsReady` starts right after it.
 - `label` is required. Settings > Queue and cache shows it for every run, schedule and waiting job, so start with a verb and leave out the name of your plugin. It is not stored with the job: a job that an older release queued shows the new name too, and you can change it at any time.
 - When the queue backend is not reachable at boot, the platform starts anyway and keeps trying until your jobs are scheduled.
@@ -211,7 +212,7 @@ const pulls = env.registerWorker({
 });
 ```
 
-Scheduling an id again with the same interval updates its data and keeps the time of the next run. Never cancel a schedule when your instance shuts down: it belongs to the cluster.
+Scheduling an id again with the same interval, or the same cron pattern and time zone, updates its data and keeps the time of the next run. A schedule with a `cronPattern` is read in UTC unless you pass a `timezone` (an IANA name such as `Europe/Berlin`). Never cancel a schedule when your instance shuts down: it belongs to the cluster.
 
 ## Guarantees
 

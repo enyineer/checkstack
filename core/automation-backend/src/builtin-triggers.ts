@@ -18,7 +18,11 @@
  * names and starts a run of that one.
  */
 import { z } from "zod";
-import type { Queue, RecurringSchedule } from "@checkstack/queue-api";
+import {
+  cronTimezone,
+  type Queue,
+  type RecurringSchedule,
+} from "@checkstack/queue-api";
 import {
   extractErrorMessage,
   type PluginMetadata,
@@ -107,7 +111,9 @@ const cronConfigSchema = z.object({
     .string()
     .min(1)
     .max(200)
-    .describe("Cron expression — fires on each match (e.g. `*/5 * * * *`)"),
+    .describe(
+      "Cron expression, read in the server's time zone (e.g. `*/5 * * * *`)",
+    ),
 });
 
 const timeTickPayloadSchema = z.object({
@@ -213,6 +219,10 @@ export function createTimeTriggerScheduler({
   const cronEvent = `${pluginMetadata.pluginId}.${TIME_CRON_TRIGGER_ID}`;
   const intervalEvent = `${pluginMetadata.pluginId}.${TIME_INTERVAL_TRIGGER_ID}`;
 
+  // A cron trigger has no time zone of its own: its pattern is read on the
+  // server's clock, unlike the platform's own jobs, which run in UTC.
+  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
   const wantedSchedules = async () => {
     const wanted = new Map<string, RecurringSchedule>();
     for (const { id: automationId, definition } of await listEnabled()) {
@@ -266,6 +276,7 @@ export function createTimeTriggerScheduler({
       if (
         current &&
         current.cronPattern === schedule.cronPattern &&
+        current.timezone === cronTimezone({ ...schedule, timezone }) &&
         current.intervalSeconds === schedule.intervalSeconds
       ) {
         continue;
@@ -282,7 +293,7 @@ export function createTimeTriggerScheduler({
                   // see a tick the instant they save the automation.
                   startDelay: schedule.intervalSeconds,
                 }
-              : { jobId, cronPattern: schedule.cronPattern },
+              : { jobId, cronPattern: schedule.cronPattern, timezone },
         });
       } catch (error) {
         logger.warn(
