@@ -25,6 +25,7 @@ import {
   ValidateFlowInputSchema,
 } from "./flow-schemas";
 import { pluginMetadata } from "./plugin-metadata";
+import { callRetentionSettings } from "./retention-settings";
 import {
   CallFlowSummarySchema,
   CallRecordSchema,
@@ -698,6 +699,9 @@ export const voiceContract = {
   })
     .input(z.object({ callId: z.string().min(1).max(64) }))
     .output(CallRecordSchema.nullable()),
+
+  // Retention get / update procedures come from `callRetentionSettings`.
+  ...callRetentionSettings.procedures,
 };
 
 export type VoiceContract = typeof voiceContract;

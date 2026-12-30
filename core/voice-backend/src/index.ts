@@ -46,6 +46,7 @@ import {
   voiceCallFlowResource,
   voiceCapabilities,
   voiceContract,
+  callRetentionSettings,
 } from "@checkstack/voice-common";
 import { createAssistantSettingsService } from "./assistant-settings";
 import { createVoiceConnectionUsage } from "./connection-usage";
@@ -104,6 +105,7 @@ import {
 import * as schema from "./schema";
 import { createVoiceStrategy } from "./strategy";
 import { sweepStuckCalls, sweepStuckCallsJob } from "./sweep";
+import { pruneCallRecords, pruneCallRecordsJob } from "./retention";
 import { createSpeechService } from "./speech-service";
 import { createTtsService } from "./tts-service";
 
@@ -348,9 +350,12 @@ export default createBackendPlugin({
       },
     });
 
+    env.registerSettings({ definition: callRetentionSettings });
+
     env.registerInit({
       schema,
       deps: {
+        settings: coreServices.settings,
         rpc: coreServices.rpc,
         logger: coreServices.logger,
         advisoryLock: coreServices.advisoryLock,
@@ -366,6 +371,7 @@ export default createBackendPlugin({
       },
       init: async ({
         database,
+        settings,
         rpc,
         logger,
         config,
@@ -701,6 +707,19 @@ export default createBackendPlugin({
                 jobId: `${callId}~sweep-${minute}`,
               });
             }
+          },
+        });
+
+        env.registerJob({
+          ...pruneCallRecordsJob,
+          run: async ({ logger: jobLogger }) => {
+            const { retentionDays } = await settings.get(callRetentionSettings);
+            const removed = await pruneCallRecords({
+              db: database,
+              before: new Date(Date.now() - retentionDays * 24 * 60 * 60_000),
+            });
+            if (removed > 0)
+              jobLogger.info(`[voice] Deleted ${removed} old call record(s).`);
           },
         });
 

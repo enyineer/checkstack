@@ -5,6 +5,7 @@ import {
 } from "@checkstack/frontend-api";
 import { SettingsPageLayout, SettingsSection } from "@checkstack/ui";
 import { AssistantSection } from "../components/AssistantSection";
+import { CallHistorySection } from "../components/CallHistorySection";
 import { CallFlowsSection } from "../components/CallFlowsSection";
 import { PronunciationsSection } from "../components/PronunciationsSection";
 import { ProviderSection } from "../components/ProviderSection";
@@ -16,6 +17,7 @@ const SettingsContent: React.FC = () => {
   const showSpeech = useSettingsSectionShown("speech");
   const showPronunciations = useSettingsSectionShown("pronunciations");
   const showAssistant = useSettingsSectionShown("assistant");
+  const showRetention = useSettingsSectionShown("retention");
 
   return (
     <SettingsPageLayout title="Voice calls">
@@ -67,6 +69,16 @@ const SettingsContent: React.FC = () => {
             description="Which AI connection calls use to write speech and understand spoken answers."
           >
             <AssistantSection />
+          </SettingsSection>
+        )}
+
+        {showRetention && (
+          <SettingsSection
+            id="retention"
+            title="Call history"
+            description="Finished calls are deleted after this time."
+          >
+            <CallHistorySection />
           </SettingsSection>
         )}
       </div>
