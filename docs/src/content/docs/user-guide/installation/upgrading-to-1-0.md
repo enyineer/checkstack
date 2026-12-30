@@ -37,7 +37,7 @@ Checkstack is unavailable until the first new replica is ready. With `strategy.t
 
 ## What looks different
 
-- The sidebar has six areas and **Settings** at the bottom. [Navigation changes](/checkstack/user-guide/reference/navigation-changes/) says where every page went.
+- The sidebar has seven areas and **Settings** at the bottom. [Navigation changes](/checkstack/user-guide/reference/navigation-changes/) says where every page went.
 - **Home** lists what needs attention. Your home dashboard is pinned below it.
 - Names are in plain sentence case, a system without checks shows "No data" instead of "Up", and a `minor` incident is called "Informational".
 - Emails and the assistant have a new look. A brand color you chose is kept.

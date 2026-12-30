@@ -7,13 +7,14 @@ The redesigned navigation gives every page one place in a fixed tree and a short
 
 ## The new sidebar
 
-The sidebar has six areas and **Settings** at the bottom. Settings has three groups, by audience, plus **About this installation**, and shows only the pages where you can change something.
+The sidebar has seven areas and **Settings** at the bottom. Settings has three groups, by audience, plus **About this installation**, and shows only the pages where you can change something.
 
 | Area | Pages |
 | --- | --- |
 | **Home** | What needs attention right now (triage), then the dashboards you pinned |
 | **Systems** | Systems, Dependency map, Groups, Environments |
 | **Monitors** | Health checks, SLOs, Anomalies |
+| **Problems** | Problems |
 | **Incidents** | Incidents, Maintenance, Status pages |
 | **Explore** | Dashboards; Logs, metrics and traces |
 | **Automations** | Automations, Assistant memory, Assistant skills |
