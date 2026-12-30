@@ -3,6 +3,7 @@ import {
   DEFAULT_EGRESS_DENY_CIDRS,
   resolveAndValidateHost,
   SsrfBlockedError,
+  withBoundedBody,
   type GuardedLookupFn,
 } from "@checkstack/backend-api";
 import { type Logger } from "@checkstack/common";
@@ -150,43 +151,6 @@ export class WebhookRedirectError extends Error {
 
 /** Largest response body read from a user-supplied URL. */
 const MAX_WEBHOOK_RESPONSE_BYTES = 1024 * 1024;
-
-/**
- * The response with its body cut off at `maxBytes`: reading more fails. The
- * receiver is somebody's own server, and what it answers must never decide how
- * much memory this pod uses.
- */
-function withBoundedBody({
-  response,
-  maxBytes,
-}: {
-  response: Response;
-  maxBytes: number;
-}): Response {
-  // A 204/205/304 cannot be rebuilt with a body.
-  if (!response.body || [204, 205, 304].includes(response.status)) return response;
-  const reader = response.body.getReader();
-  let read = 0;
-  const body = new ReadableStream<Uint8Array>({
-    async pull(controller) {
-      const { done, value } = await reader.read();
-      if (done) return controller.close();
-      read += value.byteLength;
-      if (read > maxBytes) {
-        await reader.cancel();
-        controller.error(new Error("The answer is too large"));
-        return;
-      }
-      controller.enqueue(value);
-    },
-    cancel: (reason) => reader.cancel(reason),
-  });
-  return new Response(body, {
-    status: response.status,
-    statusText: response.statusText,
-    headers: response.headers,
-  });
-}
 
 /**
  * Build the `fetch` used to deliver to a USER-SUPPLIED notification URL

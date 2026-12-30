@@ -17,6 +17,7 @@ import { defineAction, defineArtifactType } from "@checkstack/automation-backend
 import { z } from "zod";
 import {
   createGuardedFetch,
+  readTruncatedText,
   DEFAULT_EGRESS_DENY_CIDRS,
   parseRetryAfter,
   requestTimeoutMs,
@@ -259,6 +260,9 @@ export function buildWebhookRequest({
 }
 
 /** Redirect hop budget, matching native `fetch`'s limit of 20. */
+/** Most of a receiver's answer that is read. */
+const MAX_WEBHOOK_RESPONSE_BYTES = 1024 * 1024;
+
 const MAX_WEBHOOK_REDIRECTS = 20;
 
 export const webhookDeliveryArtifactType = defineArtifactType({
@@ -378,7 +382,11 @@ export function createWebhookSendAction({
           signal: AbortSignal.timeout(config.timeout),
         });
 
-        const responseText = await response.text();
+        // Another server decides how much it answers; only this much is kept.
+        const { text: responseText } = await readTruncatedText({
+          response,
+          maxBytes: MAX_WEBHOOK_RESPONSE_BYTES,
+        });
 
         if (config.retryOnStatus?.includes(response.status)) {
           await observe({

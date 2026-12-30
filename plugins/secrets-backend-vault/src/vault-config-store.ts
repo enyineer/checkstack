@@ -4,6 +4,7 @@ import { configString, defineSettings, field, Versioned, secret } from "@checkst
 import {
   DEFAULT_VAULT_FOLDER,
   DEFAULT_VAULT_VALUE_KEY,
+  MAX_VAULT_CREDENTIAL_LENGTH,
   VAULT_AUTH_METHODS,
   VAULT_AUTH_METHOD_LABELS,
 } from "./vault-config-form";
@@ -62,7 +63,7 @@ export const storedVaultConfigSchema = z.object({
     .describe("Key inside each secret that holds its value."),
   /** Encrypted at rest; stripped by getRedacted. */
   credential: secret()
-    .max(8192)
+    .max(MAX_VAULT_CREDENTIAL_LENGTH)
     .optional()
     .describe(
       "Token, AppRole secret id or OIDC JWT. Stored encrypted, never returned.",

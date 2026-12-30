@@ -458,6 +458,32 @@ describe("createJiraClient", () => {
   });
 
   describe("transitionIssue", () => {
+    it("counts an issue in the target status as done when the transition is gone", async () => {
+      const inDone = [
+        { body: { transitions: [] } },
+        { body: { fields: { status: { id: "10001", name: "Done" } } } },
+      ];
+      const seq = setupFetchSequence([...inDone, ...inDone]);
+      const client = createJiraClient({
+        authMode: "cloud",
+        baseUrl: "https://mycompany.atlassian.net",
+        email: "user@example.com",
+        apiToken: "token",
+        logger: testLogger,
+      });
+      try {
+        expect(
+          await client.transitionIssue("OPS-1", "31", undefined, "done"),
+        ).toEqual({ alreadyApplied: true });
+        await expect(client.transitionIssue("OPS-1", "31")).rejects.toThrow(
+          'The issue is in "Done". Set the target status',
+        );
+        expect(seq.calls).toHaveLength(4);
+      } finally {
+        seq.restore();
+      }
+    });
+
     it("short-circuits when the issue is already in the target status", async () => {
       const seq = setupFetchSequence([
         {

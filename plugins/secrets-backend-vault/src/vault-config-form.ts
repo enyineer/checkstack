@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { defineForm, field } from "@checkstack/common";
 
+/** The longest credential (an OIDC JWT is the large one), in form and store. */
+export const MAX_VAULT_CREDENTIAL_LENGTH = 20_000;
+
 /**
  * Vault authentication methods:
  * - `token`: a static Vault token (the `credential`).
@@ -122,7 +125,7 @@ export const vaultConfigForm = defineForm(
           "The token, the AppRole secret_id or the JWT. Stored encrypted in Checkstack (never in Vault) and never shown again.",
         section: "auth",
       })
-      .max(20_000)
+      .max(MAX_VAULT_CREDENTIAL_LENGTH)
       .optional(),
     authMount: field
       .text({
