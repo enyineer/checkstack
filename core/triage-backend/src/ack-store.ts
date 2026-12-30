@@ -1,4 +1,4 @@
-import { and, eq, inArray, lte } from "drizzle-orm";
+import { and, eq, inArray, lte, or } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import * as schema from "./schema";
 import type { StoredAck, StoredSnooze } from "./aggregate";
@@ -15,6 +15,16 @@ export interface TriageAckStore {
     at: Date;
   }): Promise<StoredAck>;
   deleteAcks(args: { systemIds: string[] }): Promise<void>;
+  /**
+   * Delete acknowledgements that were judged stale, each only while it is still
+   * the one that was judged: a newer one of the same system stays.
+   */
+  deleteJudgedAcks(args: {
+    acks: ReadonlyArray<{
+      systemId: string;
+      ack: Pick<StoredAck, "fingerprint" | "at">;
+    }>;
+  }): Promise<void>;
   listSnoozes(args: { userId: string }): Promise<Map<string, StoredSnooze>>;
   upsertSnooze(args: {
     userId: string;
@@ -82,6 +92,24 @@ export function createTriageAckStore({
       await db
         .delete(schema.triageAcknowledgements)
         .where(inArray(schema.triageAcknowledgements.systemId, systemIds));
+    },
+
+    async deleteJudgedAcks({ acks }) {
+      if (acks.length === 0) return;
+      const t = schema.triageAcknowledgements;
+      await db
+        .delete(t)
+        .where(
+          or(
+            ...acks.map(({ systemId, ack }) =>
+              and(
+                eq(t.systemId, systemId),
+                eq(t.fingerprint, ack.fingerprint),
+                eq(t.ackedAt, new Date(ack.at)),
+              ),
+            ),
+          ),
+        );
     },
 
     async listSnoozes({ userId }) {

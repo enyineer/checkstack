@@ -66,6 +66,12 @@ function memoryStore(): TriageAckStore & {
       acks.set(systemId, ack);
       return ack;
     },
+    deleteJudgedAcks: async ({ acks: judged }) => {
+      for (const { systemId, ack } of judged) {
+        const current = acks.get(systemId);
+        if (current?.fingerprint === ack.fingerprint && current.at === ack.at) acks.delete(systemId);
+      }
+    },
     deleteAcks: async ({ systemIds }) => {
       for (const id of systemIds) acks.delete(id);
     },
@@ -128,6 +134,7 @@ function setup({
   const cache = memoryCache();
   const store = memoryStore();
   const emitted: Array<{ systemIds?: string[] }> = [];
+  const clock = { elapsedMs: 0 };
   const service = createTriageService({
     registry,
     cache,
@@ -135,9 +142,9 @@ function setup({
     resolver: grantsResolver(grants),
     emitChanged: (args) => emitted.push(args),
     logger: { warn: () => {} },
-    now: () => NOW,
+    now: () => new Date(NOW.getTime() + clock.elapsedMs),
   });
-  return { registry, service, cache, store, emitted, hcRead };
+  return { registry, service, cache, store, emitted, hcRead, clock };
 }
 
 describe("TriageService.getIssues: no data is not Up", () => {
@@ -465,7 +472,7 @@ describe("acknowledge and snooze", () => {
     const drafts: TriageIssueDraft[] = [
       { systemId: "s1", dedupeKey: "c1", severity: "error", title: "x" },
     ];
-    const { service, store, emitted, cache } = setup({ hcDrafts: drafts });
+    const { service, store, emitted, cache, clock } = setup({ hcDrafts: drafts });
     await service.acknowledge({ userId: "admin", userName: "Ada", systemId: "s1", note: "on it" });
     expect(emitted).toEqual([{ systemIds: ["s1"] }]);
     expect(store.acks.get("s1")?.fingerprint).toBe("test.healthcheck:error");
@@ -475,6 +482,7 @@ describe("acknowledge and snooze", () => {
 
     drafts.length = 0; // recovered
     await cache.evict({ sourceId: "test.healthcheck" });
+    clock.elapsedMs = 20_000;
     await service.getIssues({ principal: admin, input: {} });
     expect(store.acks.has("s1")).toBe(false);
   });
@@ -483,10 +491,11 @@ describe("acknowledge and snooze", () => {
     const drafts: TriageIssueDraft[] = [
       { systemId: "s1", dedupeKey: "c1", severity: "warn", title: "x" },
     ];
-    const { service, store, cache } = setup({ hcDrafts: drafts });
+    const { service, store, cache, clock } = setup({ hcDrafts: drafts });
     await service.acknowledge({ userId: "admin", userName: "Ada", systemId: "s1", note: null });
     drafts[0] = { ...drafts[0], severity: "error" };
     await cache.evict({ sourceId: "test.healthcheck" });
+    clock.elapsedMs = 20_000;
     const out = await service.getIssues({ principal: admin, input: {} });
     expect(out.groups[0].acknowledgement).toBeNull();
     expect(store.acks.has("s1")).toBe(false);
@@ -1148,5 +1157,19 @@ describe("getMyTasks and getWall: team-scoped personal triage", () => {
     const global = await service.getWall({ principal: admin, input: {} });
     expect(global.tiles.map((tile) => tile.key).toSorted()).toEqual(["s1", "s2"]);
     expect(Object.keys(global.systemStatuses).toSorted()).toEqual(["s1", "s2"]);
+  });
+});
+
+describe("a fresh acknowledgement and cached source data", () => {
+  it("is not deleted by a reader whose data is older than it", async () => {
+    // The source really reads a copy: the cached list does not change.
+    const drafts: TriageIssueDraft[] = [];
+    const { service, store, cache } = setup({ hcDrafts: drafts });
+    await cache.read({ sourceId: "test.healthcheck", load: async () => [] });
+    await service.getIssues({ principal: admin, input: {} });
+    // Somebody acknowledges a problem the cached data does not know yet.
+    await store.upsertAck({ systemId: "s1", userId: "admin", userName: "Ada", fingerprint: "test.healthcheck:error", note: null, at: NOW });
+    await service.getIssues({ principal: admin, input: {} });
+    expect(store.acks.has("s1")).toBe(true);
   });
 });

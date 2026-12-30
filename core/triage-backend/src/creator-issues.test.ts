@@ -22,6 +22,7 @@ const store = {
   listAcks: async () => new Map(),
   listSnoozes: async () => new Map(),
   deleteAcks: async () => {},
+  deleteJudgedAcks: async () => {},
 } as unknown as TriageAckStore;
 
 const cache: TriageSourceCache = {

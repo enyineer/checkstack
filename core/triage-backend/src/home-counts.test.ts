@@ -112,6 +112,7 @@ const emptyStore: TriageAckStore = {
     throw new Error("unused");
   },
   deleteAcks: async () => {},
+  deleteJudgedAcks: async () => {},
   listSnoozes: async () => new Map(),
   upsertSnooze: async () => {},
   deleteSnooze: async () => {},
