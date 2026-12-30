@@ -23,6 +23,7 @@ import type { FlowNodeRegistry } from "./flow-node";
 // type registry contract, flow compiler, interpreter, validator, preview) is
 // defined in this package, because it executes node types plugins contribute.
 export * from "./flow-node";
+export { ANSWER_NOT_RECORDED_TEXT, reportAnswer } from "./report-answer";
 export {
   builtInMessages,
   compileCallFlow,

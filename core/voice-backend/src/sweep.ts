@@ -1,7 +1,7 @@
 import { and, inArray, lt } from "drizzle-orm";
 import type { CallEvent, CallStatus } from "@checkstack/voice-common";
 import type { SafeDatabase } from "@checkstack/backend-api";
-import type { Logger } from "@checkstack/common";
+import { extractErrorMessage, type Logger } from "@checkstack/common";
 import { callRecords } from "./schema";
 import type * as schema from "./schema";
 
@@ -71,14 +71,21 @@ export async function sweepStuckCalls({
     logger.warn(
       `[voice] Call ${call.callId} stuck in "${call.status}": ${STUCK_CALL_REASON}`,
     );
-    await handleEvent({
-      event: {
-        type: "failed",
-        callId: call.callId,
-        at: now.toISOString(),
-        detail: STUCK_CALL_REASON,
-      },
-    });
+    try {
+      await handleEvent({
+        event: {
+          type: "failed",
+          callId: call.callId,
+          at: now.toISOString(),
+          detail: STUCK_CALL_REASON,
+        },
+      });
+    } catch (error) {
+      // The other stuck calls are still ended.
+      logger.warn(
+        `[voice] Ending stuck call ${call.callId} failed: ${extractErrorMessage(error)}`,
+      );
+    }
   }
   return stuck.length;
 }

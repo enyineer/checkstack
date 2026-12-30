@@ -1,6 +1,8 @@
 import { extractErrorMessage } from "@checkstack/common";
 import {
+  ANSWER_NOT_RECORDED_TEXT,
   interpretCall,
+  reportAnswer,
   understandSpeech,
   type VoiceProviderHost,
 } from "@checkstack/voice-backend-api";
@@ -348,10 +350,39 @@ export function createWebhookHandler({
                 }),
             })
           : hangupTwiml();
-        await host.reportEvent({
-          providerId: TWILIO_PROVIDER_ID,
-          event: events.report,
+        const stored = await reportAnswer({
+          report: () =>
+            host.reportEvent({
+              providerId: TWILIO_PROVIDER_ID,
+              event: events.report,
+            }),
+          onFailure: (error) =>
+            logger.warn(
+              `[voice-twilio] Call ${turn.callId}: reporting ${events.report.type} failed: ${extractErrorMessage(error)}`,
+            ),
         });
+        const isAnswer =
+          events.report.type === "digits" || events.report.type === "speech";
+        if (!stored) {
+          if (!isAnswer)
+            throw new Error(`Reporting ${events.report.type} failed`);
+          // Never the confirmation for an answer that was not stored. The turn
+          // stays open, so a repeated request tries again.
+          return {
+            result: {
+              kind: "twiml",
+              body: renderTwiml({
+                commands: [
+                  { type: "say", text: ANSWER_NOT_RECORDED_TEXT },
+                  { type: "hangup" },
+                ],
+                flow: view.flow,
+                voice: config.sayVoice,
+                actionUrl: () => "",
+              }),
+            },
+          };
+        }
         return {
           result: { kind: "twiml", body },
           patch: { turn: nextTurn, lastResponse: body },

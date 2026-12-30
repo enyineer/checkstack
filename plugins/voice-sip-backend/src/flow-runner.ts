@@ -15,6 +15,7 @@
  * this in-process run (including `onTimeout` goto/repeat/hangup).
  */
 import {
+  ANSWER_NOT_RECORDED_TEXT,
   interpretCall,
   understandSpeech,
   type CallResponder,
@@ -55,7 +56,7 @@ export interface FlowRunResult {
   /** The interpreter's final state (outcome included when the flow finished). */
   state: InterpreterState;
   /** Why the run stopped. */
-  stoppedBy: "flow_finished" | "callee_hung_up" | "aborted";
+  stoppedBy: "flow_finished" | "callee_hung_up" | "answer_not_stored" | "aborted";
 }
 
 /** 8 kHz 16-bit little-endian mono PCM from what a TTS engine produced. */
@@ -74,14 +75,18 @@ export interface RunFlowArgs {
   locale: string;
   tts: TtsSynthesizer;
   /** Report the result of a gather or listen step: the digits pressed, or "" on timeout. */
-  onInput: (args: { stepId: string; digits: string }) => Promise<void>;
+  /** Resolves false when the answer could not be stored. */
+  onInput: (args: {
+    stepId: string;
+    digits: string;
+  }) => Promise<void | boolean>;
   /** Report a spoken answer of a listen step: what was heard and what the assistant decided. */
   onSpeech?: (args: {
     stepId: string;
     text: string;
     confidence: number;
     reply?: SpeechReply;
-  }) => Promise<void>;
+  }) => Promise<void | boolean>;
   /**
    * Speech services of the platform. Without them (or while speech recognition
    * is not ready) a `listen` step is answered by key press, exactly like a
@@ -93,6 +98,9 @@ export interface RunFlowArgs {
   answerPauseMs?: number;
   log?: (message: string) => void;
 }
+
+/** Ends the flow: the callee's answer is not known to the platform. */
+class AnswerNotStored extends Error {}
 
 export async function runFlow({
   call,
@@ -132,18 +140,27 @@ export async function runFlow({
 
     for (const command of result.commands) {
       if (signal?.aborted) return { state, stoppedBy: "aborted" };
-      const next = await perform({
-        command,
-        call,
-        flow,
-        locale,
-        tts,
-        speak,
-        onInput,
-        onSpeech,
-        speech,
-        log,
-      });
+      let next: InterpreterEvent | undefined;
+      try {
+        next = await perform({
+          command,
+          call,
+          flow,
+          locale,
+          tts,
+          speak,
+          onInput,
+          onSpeech,
+          speech,
+          log,
+        });
+      } catch (error) {
+        if (!(error instanceof AnswerNotStored)) throw error;
+        // Confirming it would tell the callee the alert is taken care of.
+        const pcm = await speak({ text: ANSWER_NOT_RECORDED_TEXT });
+        if (pcm && !call.hasEnded) await call.say({ pcm });
+        return { state, stoppedBy: "answer_not_stored" };
+      }
       if (next !== undefined) event = next;
       if (call.hasEnded && event === undefined) break;
     }
@@ -251,7 +268,12 @@ async function collectKey({
     maxDigits: 1,
   });
   if (gathered.reason === "hangup") return { type: "hangup" };
-  await onInput({ stepId: command.stepId, digits: gathered.digits });
+  const stored = await onInput({
+    stepId: command.stepId,
+    digits: gathered.digits,
+  });
+  // A silence that was not reported is not an answer that got lost.
+  if (stored === false && gathered.digits !== "") throw new AnswerNotStored();
   return gathered.digits === ""
     ? { type: "timeout", stepId: command.stepId }
     : { type: "digits", stepId: command.stepId, digits: gathered.digits };
@@ -294,7 +316,11 @@ async function listenForSpeech({
       return { type: "hangup" };
     }
     case "digits": {
-      await onInput({ stepId: command.stepId, digits: heard.digits });
+      const stored = await onInput({
+        stepId: command.stepId,
+        digits: heard.digits,
+      });
+      if (stored === false) throw new AnswerNotStored();
       return { type: "digits", stepId: command.stepId, digits: heard.digits };
     }
     case "timeout": {
@@ -323,12 +349,13 @@ async function listenForSpeech({
         confidence,
         responder: speech.assistant,
       });
-      await onSpeech({
+      const stored = await onSpeech({
         stepId: command.stepId,
         text,
         confidence,
         ...(reply === undefined ? {} : { reply }),
       });
+      if (stored === false) throw new AnswerNotStored();
       return {
         type: "speech",
         stepId: command.stepId,

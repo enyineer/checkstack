@@ -549,6 +549,35 @@ describe("Twilio webhooks", () => {
     expect((await handle(answer())).status).toBe(200);
   });
 
+  it("never confirms an answer that could not be stored, and tries again first", async () => {
+    const { store, fake, handle } = await setup();
+    const next = nextActionOf({ twiml: await (await handle(answer())).text() });
+    let attempts = 0;
+    const failing = createWebhookHandler({
+      store,
+      host: {
+        ...fake.host,
+        reportEvent: async () => {
+          attempts++;
+          throw new Error("db down");
+        },
+      },
+      logger: { warn() {}, debug() {} },
+    });
+    const response = await failing(
+      twilioRequest({
+        path: next!.path,
+        query: next!.query,
+        params: { CallSid: "CA1", Digits: "1" },
+      }),
+    );
+    const body = await response.text();
+    expect(body).toContain("could not be recorded");
+    expect(body).toContain("<Hangup");
+    expect(attempts).toBe(3);
+    expect(store.rows.get("c1")?.turn).toBe(1);
+  });
+
   it("asks the assistant without holding the call's lock", async () => {
     const graph = listenGraph({
       prompt: "Tell me.",

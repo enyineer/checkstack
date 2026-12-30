@@ -14,8 +14,9 @@
  * job's `(callId)` key on the platform side.
  */
 import { extractErrorMessage, Versioned } from "@checkstack/common";
-import type {
-  CallResponder,
+import {
+  reportAnswer,
+  type CallResponder,
   FlowNodeRegistry,
   SpeechTranscriber,
   TtsSynthesizer,
@@ -144,21 +145,19 @@ async function runCall({
   logger: DialLogger;
   answerPauseMs?: number;
 }): Promise<void> {
-  const emit = async (event: EventInput) => {
-    try {
-      await onEvent({
-        ...event,
-        callId: request.callId,
-        at: new Date().toISOString(),
-      });
-    } catch (error) {
-      logger.warn(
-        `Reporting ${event.type} for call ${request.callId} failed: ${extractErrorMessage(error)}`,
-      );
-    }
+  const emit = (event: EventInput): Promise<boolean> => {
+    const at = new Date().toISOString();
+    return reportAnswer({
+      report: () => onEvent({ ...event, callId: request.callId, at }),
+      onFailure: (error) =>
+        logger.warn(
+          `Reporting ${event.type} for call ${request.callId} failed: ${extractErrorMessage(error)}`,
+        ),
+    });
   };
-  const lifecycle = (type: LifecycleType, detail?: string) =>
-    emit({ type, ...(detail === undefined ? {} : { detail }) });
+  const lifecycle = async (type: LifecycleType, detail?: string) => {
+    await emit({ type, ...(detail === undefined ? {} : { detail }) });
+  };
 
   const resolved = resolveSipConfig({ input: rawConfig });
   if (!resolved.ok) {
@@ -222,7 +221,9 @@ async function runCall({
     if (!call.hasEnded) await call.hangup();
     const reason = await call.closeWhenEnded();
     const detail =
-      run.stoppedBy === "callee_hung_up" || reason === "remote_hangup"
+      run.stoppedBy === "answer_not_stored"
+        ? "The answer could not be recorded"
+        : run.stoppedBy === "callee_hung_up" || reason === "remote_hangup"
         ? "The callee hung up"
         : run.stoppedBy === "aborted"
           ? "Call aborted by the platform"
