@@ -109,6 +109,11 @@ function fakeCall({ answers }: { answers: GatherResult[] }) {
       return answer;
     },
     listen: async () => ({ reason: "timeout" as const }),
+    think: () => ({
+      interrupted: new Promise<never>(() => {}),
+      pressed: undefined,
+      stop: async () => {},
+    }),
     hangup: async () => {
       ended = true;
     },

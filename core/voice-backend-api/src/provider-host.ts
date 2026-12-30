@@ -54,6 +54,8 @@ export interface VoiceProviderHost {
     stepId: string;
     transcript: string;
   }): Promise<SpeechReply | undefined>;
+  /** Whether calls play the thinking sound while an answer is worked out (a voice setting). */
+  thinkingSound(): Promise<boolean>;
   /** The provider's saved settings (secrets decrypted), as `placeCall` receives them. */
   resolveConfig(args: { providerId: string }): Promise<unknown>;
 }

@@ -8,6 +8,8 @@ export { voiceCapabilities } from "./capabilities";
 export { voiceRoutes } from "./routes";
 export { voiceSettingsPage } from "./settings";
 export * from "./retention-settings";
+export * from "./call-sound-settings";
+export * from "./thinking-sound";
 export * from "./schemas";
 export * from "./flow-schemas";
 export * from "./call-flow";
@@ -76,6 +78,7 @@ export {
   type CompiledSayNode,
   DEFAULT_ASSISTANT_BUDGET_SECONDS,
   DEFAULT_TRANSCRIBE_BUDGET_SECONDS,
+  MAX_SPOKEN_ANSWERS,
   END_CALL_NODE_TYPE,
   type HangupConfig,
   HangupConfigSchema,

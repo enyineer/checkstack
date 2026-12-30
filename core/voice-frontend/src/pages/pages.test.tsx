@@ -529,6 +529,6 @@ describe("call builder: assistant preview and listen steps", () => {
     expect(await view.findByText("No AI connection")).toBeTruthy();
     expect(
       (view.getByLabelText(/Time for the assistant/) as HTMLInputElement).value,
-    ).toBe("6");
+    ).toBe("12");
   });
 });

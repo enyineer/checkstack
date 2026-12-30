@@ -11,7 +11,7 @@ export function playPreview({
   result,
   register,
 }: {
-  result: PreviewSpeechResult;
+  result: Pick<PreviewSpeechResult, "mimeType" | "audioBase64">;
   register: (stop: () => void) => void;
 }): Promise<void> {
   return new Promise((resolve) => {

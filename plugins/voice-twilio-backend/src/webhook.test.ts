@@ -1,3 +1,4 @@
+import type { SpeechReply } from "@checkstack/voice-common";
 import { describe, expect, it } from "bun:test";
 import { compileCallFlow as compileFlow } from "@checkstack/voice-backend-api";
 import { createBuiltInFlowNodeTypeRegistry } from "@checkstack/voice-backend/flow-nodes";
@@ -270,7 +271,9 @@ describe("Twilio webhooks", () => {
         params: { SpeechResult: "I could look at it", Confidence: "0.9" },
       }),
     );
-    expect(fake.events[1]).not.toHaveProperty("reply");
+    expect(fake.events[1]).toMatchObject({
+      reply: { kind: "unanswered", reason: "connection" },
+    });
     expect(fake.state({ callId: "c1" })?.outcome).not.toBe("acknowledge");
     expect(warnings.join(" ")).toContain("model down");
   });
@@ -605,7 +608,9 @@ describe("Twilio webhooks", () => {
     );
     expect(response.status).toBe(200);
     expect(context.fake.events.at(-1)).toMatchObject({ type: "speech" });
-    expect(context.fake.events.at(-1)).not.toHaveProperty("reply");
+    expect(context.fake.events.at(-1)).toMatchObject({
+      reply: { kind: "unanswered", reason: "budget" },
+    });
   });
 
   it("asks the assistant without holding the call's lock", async () => {
@@ -651,4 +656,160 @@ describe("Twilio webhooks", () => {
       "speech",
     ]);
   }, 5000);
+});
+
+describe("Twilio webhooks with the thinking sound", () => {
+  const graph = listenGraph({
+    prompt: "Tell me.",
+    mode: "assistant",
+    phrases: ["yes"],
+    keys: ["1"],
+    maxRetries: 2,
+  });
+  const spoken: SpeechReply = { kind: "speak", text: "It returns status 503." };
+
+  /** A call that asked a question; `release` lets the assistant answer. */
+  async function asking({ quickAnswerMs = 20 } = {}) {
+    let release!: (reply: SpeechReply) => void;
+    const answered = new Promise<SpeechReply>((resolve) => {
+      release = resolve;
+    });
+    let asked = 0;
+    const store = createMemoryCallStore();
+    const fake = createFakeHost({
+      config: TEST_CONFIG,
+      nodes,
+      thinkingSound: true,
+      respond: async () => {
+        asked += 1;
+        return answered;
+      },
+    });
+    let clock = Date.parse("2026-01-01T00:00:00Z");
+    const pod = () =>
+      createWebhookHandler({
+        store,
+        host: fake.host,
+        logger: { warn() {}, debug() {} },
+        now: () => new Date(clock),
+        quickAnswerMs,
+      });
+    const handle = pod();
+    await store.begin({ callId: "c1" });
+    fake.add({
+      callId: "c1",
+      flow: await compileCallFlow({
+        flow: { id: "f", graph },
+        locale: "en",
+        variables: {},
+      }),
+    });
+    const first = nextActionOf({
+      twiml: await (await handle(answer())).text(),
+    })!;
+    const question = () =>
+      twilioRequest({
+        path: first.path,
+        query: first.query,
+        params: { SpeechResult: "what is wrong", Confidence: "0.8" },
+      });
+    const wait = (handler = handle) =>
+      handler(
+        twilioRequest({
+          path: `${HOOKS}/wait`,
+          query: first.query,
+          params: { CallSid: "CA1" },
+        }),
+      );
+    return {
+      store,
+      fake,
+      handle,
+      pod,
+      first,
+      question,
+      wait,
+      release,
+      asked: () => asked,
+      pass: (ms: number) => {
+        clock += ms;
+      },
+    };
+  }
+
+  it("answers the webhook at once with the sound, then speaks the answer from any pod", async () => {
+    const call = await asking();
+    const waiting = await (await call.handle(call.question())).text();
+    expect(waiting).toContain("<Play>");
+    expect(waiting).toContain("/thinking.wav</Play>");
+    expect(waiting).toContain("/wait?");
+    expect(call.fake.events.map((event) => event.type)).toEqual(["answered"]);
+    // A repeated request asks no second time.
+    await call.handle(call.question());
+    expect(await (await call.wait()).text()).toContain("<Play>");
+
+    call.release(spoken);
+    await Bun.sleep(10);
+    const answeredTwiml = await (await call.wait(call.pod())).text();
+    expect(answeredTwiml).toContain("It returns status 503.");
+    expect(answeredTwiml).toContain("Anything else?");
+    expect(call.asked()).toBe(1);
+    expect(call.fake.events[1]).toMatchObject({
+      type: "speech",
+      text: "what is wrong",
+      reply: spoken,
+    });
+    expect(call.store.rows.get("c1")?.pending).toBeNull();
+    // A retry of the wait request gets the same document.
+    expect(await (await call.wait()).text()).toBe(answeredTwiml);
+  });
+
+  it("speaks an answer that is ready at once without any sound", async () => {
+    const call = await asking({ quickAnswerMs: 500 });
+    call.release(spoken);
+    const twiml = await (await call.handle(call.question())).text();
+    expect(twiml).not.toContain("<Play>");
+    expect(twiml).toContain("It returns status 503.");
+  });
+
+  it("lets a key pressed during the sound win over the answer", async () => {
+    const call = await asking();
+    await call.handle(call.question());
+    await call.handle(
+      twilioRequest({
+        path: call.first.path,
+        query: call.first.query,
+        params: { CallSid: "CA1", Digits: "1" },
+      }),
+    );
+    expect(call.fake.state({ callId: "c1" })?.outcome).toBe("acknowledge");
+    call.release(spoken);
+    await Bun.sleep(10);
+    expect(call.fake.events.map((event) => event.type)).toEqual([
+      "answered",
+      "digits",
+    ]);
+    expect(call.store.rows.get("c1")?.pending).toBeNull();
+  });
+
+  it("gives up on an answer that never comes and says so", async () => {
+    const call = await asking();
+    await call.handle(call.question());
+    call.pass(60_000);
+    const twiml = await (await call.wait()).text();
+    expect(twiml).toContain("Sorry, I can&apos;t answer that.");
+    expect(call.fake.events[1]).toMatchObject({
+      reply: { kind: "unanswered", reason: "budget" },
+    });
+  });
+
+  it("serves the sound as a WAV file, without a signature", async () => {
+    const call = await asking();
+    const response = await call.handle(
+      new Request(`https://status.example.com${HOOKS}/thinking.wav`),
+    );
+    expect(response.headers.get("content-type")).toBe("audio/wav");
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    expect(new TextDecoder().decode(bytes.slice(0, 4))).toBe("RIFF");
+  });
 });

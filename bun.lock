@@ -6235,6 +6235,8 @@
         "@checkstack/dev-server": "workspace:*",
         "@checkstack/drizzle-helper": "workspace:*",
         "@checkstack/notification-backend-api": "workspace:*",
+        "@checkstack/problems-backend": "workspace:*",
+        "@checkstack/problems-backend-api": "workspace:*",
         "@checkstack/scripts": "workspace:*",
         "@checkstack/storage-backend": "workspace:*",
         "@checkstack/storage-backend-api": "workspace:*",

@@ -25,6 +25,7 @@ function setup() {
     interpreterState: initialInterpreterState(),
   } as unknown as CallRecordRow;
   const host = createProviderHost({
+    thinkingSound: async () => true,
     calls: {
       getRecord: async ({ callId }) => (callId === "c1" ? row : undefined),
       handleProviderEvent: async ({ event }) => {

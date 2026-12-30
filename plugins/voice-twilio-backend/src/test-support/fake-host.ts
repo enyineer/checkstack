@@ -22,11 +22,13 @@ export function createFakeHost({
   config,
   respond,
   nodes,
+  thinkingSound = false,
 }: {
   config: unknown;
   respond?: VoiceProviderHost["respond"];
   /** The flow node types the interpreter runs the call's nodes with. */
   nodes: FlowNodeRegistry;
+  thinkingSound?: boolean;
 }) {
   const calls = new Map<
     string,
@@ -119,6 +121,9 @@ export function createFakeHost({
       };
     },
     respond: respond ?? (async () => {}),
+    async thinkingSound() {
+      return thinkingSound;
+    },
     async resolveConfig() {
       return config;
     },

@@ -48,7 +48,9 @@ The plugin keeps one row per call (`twilio_calls`) with a `turn` counter. Every 
 
 Status callbacks are deduplicated by `<status>:<SequenceNumber>`. An unknown call id answers 404. A report that throws saves nothing, so Twilio's retry is applied.
 
-One webhook of a call is applied at a time, on any pod, under an advisory lock. The lock is held on the lock pool, so handling a webhook never keeps a connection of the pool its own queries need, and the assistant is asked before the lock is taken.
+One webhook of a call is applied at a time, on any pod, under an advisory lock. The lock is held on the lock pool, so handling a webhook never keeps a connection of the pool its own queries need, and the assistant is never asked while the lock is held.
+
+With the thinking sound on, a spoken answer the assistant has to decide is not worked out inside the webhook. The first request stores it on the call row (`twilio_calls.pending`), starts the assistant and, unless it is done within half a second, returns `<Gather input="dtmf"><Play>hooks/thinking.wav</Play></Gather>` and a `<Redirect>` to `hooks/wait`. That request returns another round until the answer is stored, on whichever pod it lands, so no webhook comes near Twilio's 15 second limit and a step's whole `assistantSeconds` applies. A key pressed during a round wins. If the pod working on it is gone, the answer is given up 3 seconds after the step's budget and the call says it cannot answer. `GET hooks/thinking.wav` is public and unsigned: it is a fixed sound.
 
 ## Signature validation
 

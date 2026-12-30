@@ -8,6 +8,7 @@ import {
   type CallConversationEngine,
   type FlowNodeRegistry,
   type SpeechTranscriber,
+  type TtsResult,
   type TtsSynthesizer,
   type VoiceProvider,
   createCallSpeech,
@@ -15,6 +16,8 @@ import {
 import {
   defaultCallFlowGraph,
   initialInterpreterState,
+  thinkingSoundPcm,
+  THINKING_CYCLE_MS,
   type CallEvent,
   type CallRecord,
   type FlowGraph,
@@ -71,6 +74,15 @@ export interface RequestCallInput {
   notificationId?: string;
   ackActionId?: string;
   strategyQualifiedId?: string;
+}
+
+/** One cycle of the thinking sound, as the providers that play audio get it. */
+function thinkingSound(): TtsResult {
+  return {
+    audio: thinkingSoundPcm(),
+    format: "pcm_s16le_8k",
+    durationMs: THINKING_CYCLE_MS,
+  };
 }
 
 /** A failure the platform noticed itself: nothing says whose side it is on. */
@@ -171,6 +183,8 @@ export interface CallServiceDeps {
   conversationEngine: () => CallConversationEngine | undefined;
   /** The AI connection chosen for calls (the voice setting), or undefined for none. */
   assistantConnectionId: () => Promise<string | undefined>;
+  /** Whether calls play the sound heard while an answer is worked out. */
+  thinkingSoundEnabled: () => Promise<boolean>;
   /** Put the placement job on the queue (one job per `jobId`, on one pod). */
   enqueue: (args: {
     callId: string;
@@ -841,7 +855,16 @@ export function createCallService(deps: CallServiceDeps) {
             variables: claimed.variables,
             locale: claimed.locale,
             calleeUserId: claimed.userId,
+            history: async () => {
+              const record = await getRecord({ callId });
+              return record?.interpreterState.history ?? [];
+            },
+            log: (message) => logger.warn(`[voice] Call ${callId}: ${message}`),
           }),
+          thinkingSound:
+            platformSpeech && (await deps.thinkingSoundEnabled())
+              ? thinkingSound()
+              : undefined,
           flowNodes: deps.flowNodes,
           signal: AbortSignal.timeout(CALL_DEADLINE_MS),
         });
@@ -885,6 +908,8 @@ export function createCallService(deps: CallServiceDeps) {
         variables: row.variables,
         locale: row.locale,
         calleeUserId: row.userId,
+        history: async () => row.interpreterState.history ?? [],
+        log: (message) => logger.warn(`[voice] Call ${callId}: ${message}`),
       }).respond({ stepId, transcript });
     },
 

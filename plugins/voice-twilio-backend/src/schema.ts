@@ -6,6 +6,18 @@ import {
   text,
   timestamp,
 } from "drizzle-orm/pg-core";
+import type { SpeechReply } from "@checkstack/voice-common";
+
+/** A spoken answer the assistant is still working out (any pod may deliver it). */
+export interface PendingAnswer {
+  turn: number;
+  stepId: string;
+  transcript: string;
+  confidence: number;
+  startedAt: string;
+  /** Set once the assistant is done; `reply` is absent when it takes no part. */
+  answer?: { reply?: SpeechReply; answerMs: number };
+}
 
 /**
  * One row per call placed through Twilio: the durable half of the webhook
@@ -36,6 +48,8 @@ export const twilioCalls = pgTable(
       .$type<string[]>()
       .notNull()
       .default([]),
+    /** The answer being worked out while the caller hears the thinking sound. */
+    pending: jsonb("pending").$type<PendingAnswer>(),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },

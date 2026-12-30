@@ -3666,7 +3666,7 @@ export interface CheckstackClient {
      */
     setLevel: InferClient<typeof UsageReportingApi>["setLevel"];
   };
-  voice: Omit<InferClient<typeof VoiceApi>, "addPronunciation" | "configureSpeechServer" | "createCallFlow" | "deleteCallFlow" | "deletePronunciation" | "getAssistantSettings" | "getCall" | "getCallFlow" | "getCallRetentionSettings" | "getProviderConfig" | "getProviderHealth" | "getSpeechLibrary" | "getVoiceStatus" | "installSpeechEntry" | "listCallFlows" | "listFlowNodeTypes" | "listPronunciations" | "listProviders" | "previewAssistantText" | "previewFlow" | "previewSpeech" | "setActiveProvider" | "setAssistantSettings" | "setCallRetentionSettings" | "setProviderConfig" | "setSpeechDefaults" | "setSpeechVoice" | "testCall" | "testProviderConnection" | "testSpeechServer" | "uninstallSpeechEntry" | "updateCallFlow" | "updatePronunciation" | "validateFlow"> & {
+  voice: Omit<InferClient<typeof VoiceApi>, "addPronunciation" | "configureSpeechServer" | "createCallFlow" | "deleteCallFlow" | "deletePronunciation" | "getAssistantSettings" | "getCall" | "getCallFlow" | "getCallRetentionSettings" | "getCallSoundSettings" | "getProviderConfig" | "getProviderHealth" | "getSpeechLibrary" | "getVoiceStatus" | "installSpeechEntry" | "listCallFlows" | "listFlowNodeTypes" | "listPronunciations" | "listProviders" | "previewAssistantText" | "previewFlow" | "previewSpeech" | "setActiveProvider" | "setAssistantSettings" | "setCallRetentionSettings" | "setCallSoundSettings" | "setProviderConfig" | "setSpeechDefaults" | "setSpeechVoice" | "testCall" | "testProviderConnection" | "testSpeechServer" | "uninstallSpeechEntry" | "updateCallFlow" | "updatePronunciation" | "validateFlow"> & {
     /**
      * Teach calls how to say a word..
      * Side effects: Re-renders the prerecorded prompts of the call flows in the background.
@@ -3708,6 +3708,10 @@ export interface CheckstackClient {
      * Get how many days finished phone calls (number, keys pressed, timeline) are kept before they are deleted.
      */
     getCallRetentionSettings: InferClient<typeof VoiceApi>["getCallRetentionSettings"];
+    /**
+     * Get whether phone calls play the quiet thinking sound while an answer is being worked out.
+     */
+    getCallSoundSettings: InferClient<typeof VoiceApi>["getCallSoundSettings"];
     /**
      * Get a provider's settings form and stored values (secrets removed)..
      */
@@ -3772,6 +3776,11 @@ export interface CheckstackClient {
      * Side effects: Removes or irreversibly changes stored data.
      */
     setCallRetentionSettings: InferClient<typeof VoiceApi>["setCallRetentionSettings"];
+    /**
+     * Turn the quiet thinking sound of phone calls (heard while an answer is transcribed and thought about) on or off.
+     * Side effects: Writes data.
+     */
+    setCallSoundSettings: InferClient<typeof VoiceApi>["setCallSoundSettings"];
     /**
      * Save a provider's settings..
      * Side effects: Stores the config; a blank secret keeps the stored one.

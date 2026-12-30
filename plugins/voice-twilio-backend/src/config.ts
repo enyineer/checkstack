@@ -175,7 +175,7 @@ export function webhookUrl({
 }: {
   config: Pick<TwilioConfig, "publicBaseUrl">;
   hooksPath: string;
-  path: "twiml" | "gather" | "status";
+  path: "twiml" | "gather" | "status" | "wait" | "thinking.wav";
   query: Record<string, string>;
 }): string {
   const base = trimTrailingSlashes({ value: config.publicBaseUrl });

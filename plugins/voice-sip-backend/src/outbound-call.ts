@@ -87,7 +87,13 @@ export interface GatherArgs {
 export type ListenResult =
   | { reason: "digits"; digits: string }
   /** The caller spoke: 8 kHz 16-bit little-endian mono PCM of the answer. */
-  | { reason: "speech"; pcm: Uint8Array; endedBy: "silence" | "max_duration" }
+  | {
+      reason: "speech";
+      pcm: Uint8Array;
+      endedBy: "silence" | "max_duration";
+      /** How long the caller had been quiet when the recording ended. */
+      quietMs: number;
+    }
   | { reason: "timeout" }
   | { reason: "hangup" };
 
@@ -103,6 +109,28 @@ export interface ListenArgs {
   /** Clock for the detector (tests). */
   now?: () => number;
 }
+
+/** The wait between a spoken answer and what the call says to it. */
+export interface Thinking {
+  /** Settles when a key or the hang-up ends the wait early; never otherwise. */
+  readonly interrupted: Promise<
+    { reason: "digits"; digits: string } | { reason: "hangup" }
+  >;
+  /** The key pressed during the wait. */
+  readonly pressed: string | undefined;
+  /** Fade the sound out; resolves once it is silent. Safe to call twice. */
+  stop(): Promise<void>;
+}
+
+export interface ThinkArgs {
+  /** 8 kHz PCM looped while waiting; absent: the wait is silent. */
+  sound?: Uint8Array;
+  /** Silence before the sound starts, so a quick answer has none. */
+  delayMs: number;
+}
+
+/** How long the thinking sound takes to fade away. */
+export const THINKING_FADE_MS = 60;
 
 /** Audio kept from before the speech was detected, so a soft first syllable is not clipped. */
 const PREROLL_MS = 300;
@@ -188,6 +216,57 @@ export class ActiveSipCall {
   async say({ pcm }: { pcm: Uint8Array }): Promise<PlaybackResult> {
     if (this.hasEnded) return "interrupted";
     return this.parts.rtp.play({ pcm });
+  }
+
+  /**
+   * Wait for the answer to what the caller just said: the sound starts after
+   * `delayMs` and loops until `stop`. Keys pressed meanwhile are reported.
+   */
+  think({ sound, delayMs }: ThinkArgs): Thinking {
+    let pressed: string | undefined;
+    let playing: Promise<unknown> | undefined;
+    let interrupt!: (
+      value: { reason: "digits"; digits: string } | { reason: "hangup" },
+    ) => void;
+    const interrupted: Thinking["interrupted"] = new Promise((resolve) => {
+      interrupt = resolve;
+    });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onKey = (digit: string) => {
+      pressed = digit;
+      void stop();
+      interrupt({ reason: "digits", digits: digit });
+    };
+    const onEnd = () => {
+      clearTimeout(timer);
+      interrupt({ reason: "hangup" });
+    };
+    const stop = async () => {
+      clearTimeout(timer);
+      if (this.digitListener === onKey) this.digitListener = undefined;
+      this.endListeners.delete(onEnd);
+      if (playing) this.parts.rtp.fadeOut({ ms: THINKING_FADE_MS });
+      await playing;
+    };
+    if (this.hasEnded) {
+      interrupt({ reason: "hangup" });
+    } else {
+      this.queue.length = 0;
+      this.digitListener = onKey;
+      this.endListeners.add(onEnd);
+      if (sound) {
+        timer = setTimeout(() => {
+          playing = this.parts.rtp.play({ pcm: sound, loop: true });
+        }, delayMs);
+      }
+    }
+    return {
+      interrupted,
+      get pressed() {
+        return pressed;
+      },
+      stop,
+    };
   }
 
   /** Comfort silence for `ms` (the stream keeps flowing). Resolves early on hangup. */
@@ -344,6 +423,7 @@ export class ActiveSipCall {
             joined.byteLength,
           ),
           endedBy: decision.reason,
+          quietMs: Math.max(0, now() - (detector?.lastHeardAt ?? now())),
         });
       };
 

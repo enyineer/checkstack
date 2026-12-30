@@ -162,10 +162,22 @@ export const voiceSettingsPage = defineSettingsPage({
       order: 5,
       label: "Assistant",
       description:
-        "Which AI connection phone calls use to write speech and understand spoken answers.",
-      keywords: ["ai", "connection", "llm", "spend cap", "assistant"],
+        "Which AI connection phone calls use to write speech and understand spoken answers, and the sound heard while it thinks.",
+      keywords: [
+        "ai",
+        "connection",
+        "llm",
+        "spend cap",
+        "assistant",
+        "thinking sound",
+      ],
       gate: { procedure: voiceContract.setAssistantSettings },
-      aiTools: ["voice.getAssistantSettings", "voice.setAssistantSettings"],
+      aiTools: [
+        "voice.getAssistantSettings",
+        "voice.setAssistantSettings",
+        "voice.getCallSoundSettings",
+        "voice.setCallSoundSettings",
+      ],
     },
   ],
 });

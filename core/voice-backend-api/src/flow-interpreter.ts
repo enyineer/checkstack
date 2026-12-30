@@ -1,4 +1,5 @@
 import {
+  MAX_SPOKEN_ANSWERS,
   PORT_NO_ANSWER,
   type CallCommand,
   type CompiledCallFlow,
@@ -7,7 +8,13 @@ import {
   type InterpreterResult,
   type InterpreterState,
 } from "@checkstack/voice-common";
-import type { FlowNodeRegistry, FlowNodeRunContext } from "./flow-node";
+import type {
+  FlowNodeEventStep,
+  FlowNodeRegistry,
+  FlowNodeRunContext,
+} from "./flow-node";
+import { builtInMessages } from "./flow-compile";
+import { historyAfter } from "./call-history";
 
 /** Guards against a loop through nodes that never wait for input. */
 const MAX_NODES_PER_TURN = 200;
@@ -54,7 +61,14 @@ function runContext({
   state: InterpreterState;
   node: CompiledFlowNode;
 }): FlowNodeRunContext {
-  return { composed: state.composed[node.id], messages: flow.messages };
+  return {
+    composed: state.composed[node.id],
+    // A call compiled before a message existed still has one to speak.
+    messages: {
+      ...builtInMessages({ locale: flow.locale }),
+      ...flow.messages,
+    },
+  };
 }
 
 /**
@@ -88,6 +102,16 @@ function leave({
   return advance({ flow, state, nodeId: target, commands, nodes });
 }
 
+function withPrompt(
+  command: CallCommand,
+  prompt: string | undefined,
+): CallCommand {
+  return prompt !== undefined &&
+    (command.type === "gather" || command.type === "listen")
+    ? { ...command, prompt }
+    : command;
+}
+
 /** Run nodes from `nodeId` until one waits for input or the call ends. */
 function advance({
   flow,
@@ -95,12 +119,15 @@ function advance({
   nodeId,
   commands,
   nodes,
+  again,
 }: {
   flow: CompiledCallFlow;
   state: InterpreterState;
   nodeId: string;
   commands: CallCommand[];
   nodes: FlowNodeRegistry;
+  /** How the FIRST node is asked again: without counting a retry, or with another prompt. */
+  again?: { free: boolean; prompt: string | undefined };
 }): InterpreterResult {
   let currentId = nodeId;
   let current = state;
@@ -134,7 +161,9 @@ function advance({
         });
       }
       case "wait": {
-        const visits = (current.visits[node.id] ?? 0) + 1;
+        const repeat = guard === 0 ? again : undefined;
+        const visits =
+          (current.visits[node.id] ?? 0) + (repeat?.free ? 0 : 1);
         // The retry limit: asked more often than the node allows ends the call.
         if (visits > step.maxVisits) {
           return finish({ state: current, commands: out, outcome: "timeout" });
@@ -146,7 +175,7 @@ function advance({
             stepId: node.id,
             visits: { ...current.visits, [node.id]: visits },
           },
-          commands: [...out, step.command],
+          commands: [...out, withPrompt(step.command, repeat?.prompt)],
         };
       }
     }
@@ -194,6 +223,57 @@ function waitingNode({
 }
 
 /**
+ * Ask the waiting node again. An answered question does not use up a retry (up
+ * to `MAX_SPOKEN_ANSWERS` of them); a node out of retries leaves through the
+ * port the step names for that, when it names one.
+ */
+function askAgain({
+  flow,
+  state,
+  node,
+  step,
+  nodes,
+}: {
+  flow: CompiledCallFlow;
+  state: InterpreterState;
+  node: CompiledFlowNode;
+  step: Extract<FlowNodeEventStep, { kind: "ask-again" }>;
+  nodes: FlowNodeRegistry;
+}): InterpreterResult {
+  const given = state.answers?.[node.id] ?? 0;
+  const free = step.answered === true && given < MAX_SPOKEN_ANSWERS;
+  const counted = step.answered
+    ? { ...state, answers: { ...state.answers, [node.id]: given + 1 } }
+    : state;
+  if (step.exhausted) {
+    const entered = nodes
+      .get(node.type)
+      ?.enter({ node, ctx: runContext({ flow, state, node }) });
+    if (
+      entered?.kind === "wait" &&
+      (state.visits[node.id] ?? 0) >= entered.maxVisits
+    ) {
+      return leave({
+        flow,
+        state: counted,
+        node,
+        port: step.exhausted.port,
+        commands: step.exhausted.commands ?? [],
+        nodes,
+      });
+    }
+  }
+  return advance({
+    flow,
+    state: counted,
+    nodeId: node.id,
+    commands: step.commands ?? [],
+    nodes,
+    again: { free, prompt: step.prompt },
+  });
+}
+
+/**
  * The call state machine: `(flow, state, event) -> { state, commands }`.
  * Pure and provider-agnostic; every provider that runs a flow in-process
  * (SIP) or maps a webhook onto it (Twilio) drives this. It knows no node
@@ -202,7 +282,26 @@ function waitingNode({
  * answer. Events for a node that is not the one being waited for, and events
  * after the call is done, are ignored (a late duplicate webhook is harmless).
  */
-export function interpretCall({
+export function interpretCall(args: {
+  flow: CompiledCallFlow;
+  state: InterpreterState;
+  event: InterpreterEvent;
+  nodes: FlowNodeRegistry;
+}): InterpreterResult {
+  const result = turn(args);
+  // An event that changed nothing (late, duplicated, not this node's) is not history.
+  if (result.state === args.state) return result;
+  const history = historyAfter({
+    history: args.state.history ?? [],
+    event: args.event,
+    commands: result.commands,
+  });
+  return history.length === 0
+    ? result
+    : { ...result, state: { ...result.state, history } };
+}
+
+function turn({
   flow,
   state,
   event,
@@ -260,13 +359,7 @@ export function interpretCall({
       return { state, commands: [] };
     }
     case "ask-again": {
-      return advance({
-        flow,
-        state,
-        nodeId: node.id,
-        commands: step.commands ?? [],
-        nodes,
-      });
+      return askAgain({ flow, state, node, step, nodes });
     }
     case "leave": {
       return leave({

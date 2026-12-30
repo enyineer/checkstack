@@ -184,7 +184,10 @@ export function createVoiceRouter(
 ): Omit<
   ContractRouter<typeof voiceContract>,
   // Implemented by `registerSettings`.
-  "getCallRetentionSettings" | "setCallRetentionSettings"
+  | "getCallRetentionSettings"
+  | "setCallRetentionSettings"
+  | "getCallSoundSettings"
+  | "setCallSoundSettings"
 > {
   const { flows, calls, providers, providerConfig } = deps;
   const usesPlatformSpeech = (providerId: string | undefined): boolean =>

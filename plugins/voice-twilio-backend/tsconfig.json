@@ -20,6 +20,12 @@
       "path": "../../core/notification-backend-api"
     },
     {
+      "path": "../../core/problems-backend"
+    },
+    {
+      "path": "../../core/problems-backend-api"
+    },
+    {
       "path": "../../core/storage-backend"
     },
     {
