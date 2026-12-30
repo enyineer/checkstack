@@ -69,6 +69,8 @@ export class QueueProxy<T = unknown> implements Queue<T> {
   private knownStorageId: string | undefined;
   private readonly pendingOperations = new Set<Promise<unknown>>();
   private stopped = false;
+  /** Stored consumers that failed to start on the current delegate. */
+  private readonly failedSubscriptions = new Set<StoredSubscription<T>>();
   /** Set while the delegate changes: operations wait for the new one. */
   private replacing: Promise<void> | undefined;
   /** Set while the new queue starts next to an old one that is not stopped. */
@@ -111,9 +113,29 @@ export class QueueProxy<T = unknown> implements Queue<T> {
     this.stopped = false;
     this.detachedReason = undefined;
     this.knownStorageId = undefined;
+    this.failedSubscriptions.clear();
     for (const subscription of this.subscriptions) {
       subscription.active = undefined;
-      await this.activate({ subscription });
+    }
+    let failure: { error: unknown } | undefined;
+    for (const subscription of this.subscriptions) {
+      try {
+        await this.activate({ subscription });
+      } catch (error) {
+        this.failedSubscriptions.add(subscription);
+        failure ??= { error };
+      }
+    }
+    if (failure) throw failure.error;
+  }
+
+  /** Try the consumers again that did not start in {@link attach}. */
+  async startFailedConsumers(): Promise<void> {
+    for (const subscription of this.failedSubscriptions) {
+      if (this.subscriptions.has(subscription)) {
+        await this.activate({ subscription });
+      }
+      this.failedSubscriptions.delete(subscription);
     }
   }
 

@@ -109,6 +109,8 @@ await db.transaction(async (tx) => {
 
 Every pod runs a relay that leases due rows with `FOR UPDATE SKIP LOCKED`, so each row is relayed by one pod at a time, a crashed holder's rows are taken again after the lease, and a failing hand-over (the bus is down) is retried with backoff (1 second doubling to 5 minutes) and never dropped. Dispatched rows are pruned after a day. The relay starts once every plugin's listeners exist. The incident, maintenance window and anomaly hooks below use the same path.
 
+Whether an event is recorded at all is decided by the pod that emits it: it needs a listener for the hook. The pod that relays the row does not need one. It always puts a recorded row on the hook's queue, which hands it to the consumer groups of the whole cluster and holds it while there is none. That way an event is not lost when another pod claims it, for example during a rolling upgrade, and a row is not retried just because a pod has no listener.
+
 ## Resource lifecycle contract
 
 Every team-scoped resource type announces `created`, `updated` and `deleted` through three generic core hooks, so a plugin can react to any owner's resources without importing the owner.

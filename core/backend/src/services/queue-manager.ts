@@ -22,6 +22,7 @@ import {
   type ConfigView,
   type ConfigService,
   type SettingsService,
+  type AdvisoryLockService,
 } from "@checkstack/backend-api";
 import { z } from "zod";
 import { QueueProxy, type ReplacedDelegate } from "./queue-proxy";
@@ -85,6 +86,11 @@ export class QueueManagerImpl implements QueueManager {
   private loadingBackend: Promise<void> | undefined;
   /** Why the active backend is not serving (`undefined` while it is). */
   private unavailableReason: string | undefined;
+  /**
+   * The backend (or one of its queues) failed to start; the poll loop tries
+   * again and the instance reports itself as not ready meanwhile.
+   */
+  private startFailure: string | undefined;
 
   // Stable queue proxies - survive backend switches
   private queueProxies = new Map<string, QueueProxy<unknown>>();
@@ -108,6 +114,8 @@ export class QueueManagerImpl implements QueueManager {
     private configService: ConfigService,
     private logger: Logger,
     private readonly skippedJobs: SkippedJobsRecorder,
+    /** Serializes backend switches across instances. */
+    private readonly locks: Pick<AdvisoryLockService, "withXactLock">,
   ) {
     this.settings = createSettingsService({ config: configService });
     this.unsubscribeRegistry = registry.subscribe({
@@ -165,27 +173,59 @@ export class QueueManagerImpl implements QueueManager {
     await this.startActiveBackend();
   }
 
-  /** Load the active backend's config and give every queue its delegate. */
+  /**
+   * Load the active backend's config and start every queue that is not
+   * running. Each queue starts on its own: one that fails does not keep the
+   * others from running, and is tried again by the poll loop.
+   */
   private startActiveBackend(): Promise<void> {
     const plugin = this.registry.getPlugin(this.resolveActiveId());
     if (!plugin || !this.pointerLoaded) return Promise.resolve();
     this.loadingBackend ??= (async () => {
       try {
-        this.activeConfig = await this.loadConfigOf({ plugin });
-        this.unavailableReason = undefined;
-        this.backendReady = true;
-        for (const [name, proxy] of this.queueProxies) {
-          if (!proxy.getDelegate()) await this.attachQueue({ plugin, name, proxy });
+        if (!this.backendReady) {
+          this.activeConfig = await this.loadConfigOf({ plugin });
+          this.backendReady = true;
         }
+        const failures: string[] = [];
+        for (const [name, proxy] of this.queueProxies) {
+          try {
+            if (proxy.getDelegate()) await proxy.startFailedConsumers();
+            else await this.attachQueue({ plugin, name, proxy });
+          } catch (error) {
+            this.logger.error(`Failed to start queue '${name}'`, error);
+            failures.push(extractErrorMessage(error));
+          }
+        }
+        if (failures.length > 0) {
+          this.markStartFailed({
+            reason: `Not every queue of ${plugin.label} could be started: ${failures[0]}`,
+          });
+          return;
+        }
+        this.startFailure = undefined;
+        this.unavailableReason = undefined;
         this.logger.info(`📋 Queue backend '${plugin.id}' is running`);
       } catch (error) {
-        this.unavailableReason = `The settings of ${plugin.label} could not be loaded: ${extractErrorMessage(error)}`;
-        this.logger.error(this.unavailableReason);
+        this.markStartFailed({
+          reason: `The settings of ${plugin.label} could not be loaded: ${extractErrorMessage(error)}`,
+        });
       } finally {
         this.loadingBackend = undefined;
       }
     })();
     return this.loadingBackend;
+  }
+
+  private markStartFailed({ reason }: { reason: string }): void {
+    this.startFailure = reason;
+    this.unavailableReason = reason;
+    this.logger.error(reason);
+  }
+
+  /** Why this instance's queues do not run yet; `undefined` otherwise. */
+  getStartFailure(): string | undefined {
+    return this.startFailure;
   }
 
   private async attachQueue<T>({
@@ -219,7 +259,9 @@ export class QueueManagerImpl implements QueueManager {
     const plugin = this.registry.getPlugin(this.resolveActiveId());
     if (this.backendReady && plugin) {
       this.attachQueue({ plugin, name, proxy }).catch((error: unknown) => {
-        this.logger.error(`Failed to initialize queue '${name}'`, error);
+        this.markStartFailed({
+          reason: `Queue '${name}' could not be started: ${extractErrorMessage(error)}`,
+        });
       });
     }
     return proxy;
@@ -247,10 +289,9 @@ export class QueueManagerImpl implements QueueManager {
     plugin: QueuePlugin<unknown>;
     ownerPluginId: string;
   }): void {
-    if (plugin.id !== this.resolveActiveId() || this.unavailableReason !== undefined) {
-      return;
-    }
+    if (plugin.id !== this.resolveActiveId()) return;
     this.backendReady = false;
+    this.startFailure = undefined;
     const reason = `${plugin.label} was removed with its plugin. Choose another queue.`;
     this.unavailableReason = reason;
     this.logger.error(
@@ -420,17 +461,25 @@ export class QueueManagerImpl implements QueueManager {
     // 4. Save the choice first: if that fails, nothing has changed. The other
     // pods see the new version and switch like this one.
     const oldPluginId = this.resolveActiveId();
-    const stored = await this.settings.find(activePluginPointerSettings);
-    const version = Math.max(this.configVersion, stored?.version ?? 0) + 1;
-    await this.configService.set({
-      id: pluginId,
-      config: newPlugin.config,
-      data: config,
-      complete: true,
-    });
-    await this.settings.set({
-      def: activePluginPointerSettings,
-      value: { activePluginId: pluginId, version },
+    // Under a cluster-wide lock, so two switches never get the same version
+    // and every instance follows the one saved last.
+    const version = await this.locks.withXactLock({
+      key: "core.queue.switch",
+      fn: async () => {
+        const stored = await this.settings.find(activePluginPointerSettings);
+        const next = Math.max(this.configVersion, stored?.version ?? 0) + 1;
+        await this.configService.set({
+          id: pluginId,
+          config: newPlugin.config,
+          data: config,
+          complete: true,
+        });
+        await this.settings.set({
+          def: activePluginPointerSettings,
+          value: { activePluginId: pluginId, version: next },
+        });
+        return next;
+      },
     });
 
     // 5. Hand every queue over to the new backend
@@ -476,6 +525,8 @@ export class QueueManagerImpl implements QueueManager {
     this.activeConfig = config;
     this.configVersion = version;
     this.unavailableReason = undefined;
+    this.startFailure = undefined;
+    this.pointerLoaded = true;
     this.backendReady = true;
 
     const total: ReplacedDelegate = {
@@ -494,7 +545,9 @@ export class QueueManagerImpl implements QueueManager {
         total.movedJobs += result.movedJobs;
         total.warnings.push(...result.warnings);
       } catch (error) {
-        this.logger.error(`Failed to switch queue '${name}'`, error);
+        this.markStartFailed({
+          reason: `Queue '${name}' could not be started: ${extractErrorMessage(error)}`,
+        });
         total.warnings.push(
           `"${this.jobLabels.labelOf({ queue: name })}" could not be moved to the new queue: ${extractErrorMessage(error)}`,
         );
@@ -636,20 +689,32 @@ export class QueueManagerImpl implements QueueManager {
       if (reloading) return;
       reloading = true;
       try {
-        const pointer = await this.settings.find(activePluginPointerSettings);
-
-        if (pointer && pointer.version !== this.configVersion) {
-          this.logger.info(
-            `🔄 Queue configuration changed (v${this.configVersion} → v${pointer.version}), reloading...`,
-          );
-          await this.reloadConfiguration(pointer);
-        }
-      } catch (error) {
-        this.logger.error("Error polling queue config", error);
+        await this.pollOnce();
       } finally {
         reloading = false;
       }
     }, intervalMs);
+  }
+
+  /** One poll step (the interval body; exposed for tests). */
+  async pollOnce(): Promise<void> {
+    try {
+      const pointer = await this.settings.find(activePluginPointerSettings);
+      if (
+        pointer &&
+        (pointer.version !== this.configVersion ||
+          pointer.activePluginId !== this.pointerId)
+      ) {
+        this.logger.info(
+          `🔄 Queue configuration changed (v${this.configVersion} → v${pointer.version}), reloading...`,
+        );
+        await this.reloadConfiguration(pointer);
+      } else if (this.startFailure !== undefined) {
+        await this.startActiveBackend();
+      }
+    } catch (error) {
+      this.logger.error("Error polling queue config", error);
+    }
   }
 
   /**

@@ -230,9 +230,12 @@ function makeManager(plugins: QueuePlugin<unknown>[]) {
   const registry = new QueuePluginRegistryImpl();
   for (const p of plugins) registry.register({ plugin: p, owner: { pluginId: "queue-test", firstParty: true } });
   const config = memoryConfigService();
-  const manager = new QueueManagerImpl(registry, config, noopLogger, skippedJobs());
+  const manager = new QueueManagerImpl(registry, config, noopLogger, skippedJobs(), noLock);
   return { manager, registry, config };
 }
+
+/** One instance: nothing to serialize against. */
+const noLock = { withXactLock: async <T,>({ fn }: { fn: () => Promise<T> }) => fn() };
 
 describe("QueuePluginRegistryImpl", () => {
   test("registers and retrieves a plugin by id", () => {
@@ -308,11 +311,11 @@ describe("QueueManagerImpl — defaults", () => {
     registry.register({ plugin: fakePlugin("memory"), owner: { pluginId: "queue-memory", firstParty: true } });
     registry.register({ plugin: fakePlugin("bullmq"), owner: { pluginId: "queue-bullmq", firstParty: true } });
     const config = memoryConfigService();
-    const first = new QueueManagerImpl(registry, config, noopLogger, skippedJobs());
+    const first = new QueueManagerImpl(registry, config, noopLogger, skippedJobs(), noLock);
     await first.loadConfiguration();
     await first.setActiveBackend({ pluginId: "bullmq", config: {} });
 
-    const restarted = new QueueManagerImpl(registry, config, noopLogger, skippedJobs());
+    const restarted = new QueueManagerImpl(registry, config, noopLogger, skippedJobs(), noLock);
     await restarted.loadConfiguration();
     expect(restarted.getActivePlugin()).toBe("bullmq");
   });
@@ -351,12 +354,12 @@ describe("QueueManagerImpl — booting on a stored backend", () => {
   async function restart() {
     const config = memoryConfigService();
     const before = makeManager([fakePlugin("memory"), fakePlugin("bullmq")]);
-    const first = new QueueManagerImpl(before.registry, config, noopLogger, skippedJobs());
+    const first = new QueueManagerImpl(before.registry, config, noopLogger, skippedJobs(), noLock);
     await first.loadConfiguration();
     await first.setActiveBackend({ pluginId: "bullmq", config: { host: "redis" } });
 
     const registry = new QueuePluginRegistryImpl();
-    const manager = new QueueManagerImpl(registry, config, noopLogger, skippedJobs());
+    const manager = new QueueManagerImpl(registry, config, noopLogger, skippedJobs(), noLock);
     // What the host does before it loads any plugin.
     await manager.loadConfiguration();
     return { manager, registry };
@@ -400,8 +403,7 @@ describe("QueueManagerImpl — booting on a stored backend", () => {
         },
       },
       noopLogger,
-      skippedJobs(),
-    );
+      skippedJobs(), noLock);
     await expect(manager.loadConfiguration()).rejects.toThrow(/database is down/);
   });
 });
@@ -531,7 +533,7 @@ describe("QueueManagerImpl — handing over to another backend", () => {
     const registry = new QueuePluginRegistryImpl();
     registry.register({ plugin: memoryB, owner: { pluginId: "queue-memory", firstParty: true } });
     registry.register({ plugin: bullmqB, owner: { pluginId: "queue-bullmq", firstParty: true } });
-    const podB = new QueueManagerImpl(registry, config, noopLogger, skippedJobs());
+    const podB = new QueueManagerImpl(registry, config, noopLogger, skippedJobs(), noLock);
     await podB.loadConfiguration();
     podB.getQueue("exports");
     memoryB.created[0]!.waiting = [waitingJob];
@@ -878,7 +880,7 @@ describe("QueueManagerImpl — watching the schedules", () => {
       owner: { pluginId: "queue-memory", firstParty: true },
     });
     const { logger, warnings } = capturingLogger();
-    const manager = new QueueManagerImpl(registry, memoryConfigService(), logger, skippedJobs());
+    const manager = new QueueManagerImpl(registry, memoryConfigService(), logger, skippedJobs(), noLock);
     await manager.loadConfiguration();
     manager.getQueue("emails");
     const afterChecks = async (count: number) => {
@@ -918,7 +920,7 @@ describe("QueueManagerImpl — uninstalling the active backend's plugin", () => 
     registry.register({ plugin: fakePlugin("memory"), owner: { pluginId: "queue-memory", firstParty: true } });
     registry.register({ plugin: bullmq, owner: { pluginId: "queue-bullmq", firstParty: true } });
     const { logger, errors } = capturingLogger();
-    const manager = new QueueManagerImpl(registry, memoryConfigService(), logger, skippedJobs());
+    const manager = new QueueManagerImpl(registry, memoryConfigService(), logger, skippedJobs(), noLock);
     return { manager, registry, bullmq, created, errors };
   }
 
@@ -1031,5 +1033,87 @@ describe("QueueManagerImpl — testBackend", () => {
     await expect(manager.testBackend({ pluginId: "nope", config: {} })).rejects.toThrow(
       /is not installed/,
     );
+  });
+});
+
+describe("QueueManagerImpl - a start that fails", () => {
+  function flakyConfig({ failures }: { failures: number }) {
+    const config = memoryConfigService();
+    let left = failures;
+    const read = config.get.bind(config);
+    return {
+      ...config,
+      get: (async (args) => {
+        if (args.id === "memory" && left-- > 0) throw new Error("database restart");
+        return read(args);
+      }) satisfies ConfigService["get"],
+    };
+  }
+
+  test("a config read that fails at boot is tried again by the poll", async () => {
+    const registry = new QueuePluginRegistryImpl();
+    const memory = fakePlugin("memory");
+    registry.register({ plugin: memory, owner: { pluginId: "queue-memory", firstParty: true } });
+    const manager = new QueueManagerImpl(registry, flakyConfig({ failures: 1 }), noopLogger, skippedJobs(), noLock);
+    const queue = manager.getQueue("q");
+    await manager.loadConfiguration();
+    expect(manager.getStartFailure()).toContain("database restart");
+    expect(manager.getActiveState().status).toBe("unavailable");
+
+    await manager.pollOnce();
+
+    expect(manager.getStartFailure()).toBeUndefined();
+    expect(manager.getActiveState().status).toBe("active");
+    await queue.enqueue({ data: 1 });
+  });
+
+  test("one queue that cannot start leaves the others running and is retried", async () => {
+    let refused = 1;
+    const memory = fakePlugin("memory", {
+      queueFactory: () => {
+        const queue = new FakeQueue();
+        const consume = queue.consume.bind(queue);
+        queue.consume = async (args) => {
+          if (args.options.consumerGroup === "a" && refused-- > 0) throw new Error("no room");
+          return consume(args);
+        };
+        return queue;
+      },
+    });
+    const registry = new QueuePluginRegistryImpl();
+    const manager = new QueueManagerImpl(registry, memoryConfigService(), noopLogger, skippedJobs(), noLock);
+    for (const group of ["a", "b"]) {
+      await manager.getQueue(group).consume({ consumer: async () => {}, options: { consumerGroup: group } });
+    }
+    await manager.loadConfiguration();
+    registry.register({ plugin: memory, owner: { pluginId: "queue-memory", firstParty: true } });
+    await manager.getQueue("b").enqueue({ data: 1 });
+    expect(manager.getStartFailure()).toContain("no room");
+    expect(memory.created).toHaveLength(2);
+    expect(memory.created[1]!.consumers).toBe(1);
+
+    await manager.pollOnce();
+
+    expect(manager.getStartFailure()).toBeUndefined();
+    expect(memory.created).toHaveLength(2);
+    expect(memory.created[0]!.consumers).toBe(1);
+  });
+});
+
+describe("QueueManagerImpl - switches made on two instances", () => {
+  test("each switch gets its own version and both instances end on the last one", async () => {
+    const config = memoryConfigService();
+    const pods = [0, 1].map(() => {
+      const registry = new QueuePluginRegistryImpl();
+      for (const id of ["memory", "one", "two"]) {
+        registry.register({ plugin: fakePlugin(id), owner: { pluginId: `queue-${id}`, firstParty: true } });
+      }
+      return new QueueManagerImpl(registry, config, noopLogger, skippedJobs(), noLock);
+    });
+    for (const pod of pods) await pod.loadConfiguration();
+    await pods[0]!.setActiveBackend({ pluginId: "one", config: {} });
+    await pods[1]!.setActiveBackend({ pluginId: "two", config: {} });
+    for (const pod of pods) await pod.pollOnce();
+    expect(pods.map((pod) => pod.getActivePlugin())).toEqual(["two", "two"]);
   });
 });

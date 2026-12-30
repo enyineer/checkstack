@@ -126,6 +126,7 @@ import {
   type WebSocketData,
 } from "@checkstack/signal-backend";
 import type { BackendPlugin } from "@checkstack/backend-api";
+import { createAdvisoryLockService } from "@checkstack/backend-api/host";
 import { createDevAuthService } from "./services/dev-auth";
 import {
   findPackageRoot,
@@ -853,6 +854,7 @@ const init = async () => {
       store: createPostgresSkippedJobsStore({ db }),
       logger: rootLogger,
     }),
+    createAdvisoryLockService(lockPool),
   );
   pluginManager.registerExtensionPoint({
     ref: queueBackendExtensionPoint,
@@ -873,7 +875,8 @@ const init = async () => {
   const cacheManager = new CacheManagerImpl(
     cacheRegistry,
     configService,
-    rootLogger
+    rootLogger,
+    createAdvisoryLockService(lockPool),
   );
   pluginManager.registerExtensionPoint({
     ref: cacheBackendExtensionPoint,
@@ -1466,6 +1469,19 @@ const init = async () => {
       label: "Platform initialization has finished",
       critical: true,
       check: async () => ({ ok: initialized, message: initialized ? undefined : "init not complete" }),
+    },
+  });
+
+  pluginManager.getReadinessRegistry().register({
+    owner: { pluginId: "core" },
+    check: {
+      name: "core.queue",
+      label: "The queues of this instance are running",
+      critical: true,
+      check: async () => {
+        const failure = queueManager.getStartFailure();
+        return { ok: failure === undefined, message: failure };
+      },
     },
   });
 
