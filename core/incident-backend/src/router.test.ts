@@ -120,6 +120,8 @@ function buildRouter() {
     },
   );
 
+  const getBulkIncidentUpdates = mock(async (_ids: string[]): Promise<Record<string, unknown[]>> => ({}));
+
   // Existence only - the READ scope comes from the platform middleware, which
   // is exactly what the resolveIncidentRefs tests below prove.
   const findExistingIncidentIds = mock(async (ids: string[]) =>
@@ -192,6 +194,7 @@ function buildRouter() {
     removeLink,
     createIncident,
     getIncident,
+    getBulkIncidentUpdates,
     findIncidentIdByNumber,
     deleteIncident,
     resolveIncident,
@@ -207,7 +210,7 @@ function buildRouter() {
   const removeNotificationResource = mock(async () => ({ removedFollows: 0 }));
   const upsertNotificationResource = mock(async () => ({ success: true }));
   const getSystem = mock(async () => undefined);
-  const getUserById = mock(async () => undefined);
+  const getUserById = mock(async (_input: { userId: string }): Promise<{ name: string } | undefined> => undefined);
 
   // Cast test doubles: the router only touches these members on the bulk paths.
   const router = createRouter({
@@ -242,6 +245,8 @@ function buildRouter() {
 
   return {
     router,
+    getUserById,
+    getBulkIncidentUpdates,
     getIncident,
     findIncidentIdByNumber,
     deleteIncident,
@@ -902,5 +907,66 @@ describe("incident router getIncident by INC reference", () => {
     );
     expect(result?.id).toBe("inc-ok");
     expect(findIncidentIdByNumber).not.toHaveBeenCalled();
+  });
+});
+
+describe("incident router: who wrote an update", () => {
+  const update = (id: string, createdBy: string) => ({
+    id,
+    incidentId: "inc-ok",
+    message: id,
+    visibility: "public" as const,
+    createdAt: new Date("2026-01-01T00:00:00Z"),
+    createdBy,
+  });
+  const updates = [update("own", "u1"), update("other", "u2")];
+  const callerWith = (rules: string[]): RpcContext => {
+    const base = createMockRpcContext({
+      pluginMetadata: testPluginMetadata({ pluginId: "incident" }),
+      user: { type: "user", id: "u1", accessRules: ["incident.incident.read", ...rules] },
+    });
+    return {
+      ...base,
+      auth: {
+        ...base.auth,
+        check: async ({ hasGlobalAccess }: { hasGlobalAccess: boolean }) => ({
+          hasAccess: hasGlobalAccess,
+        }),
+        listAccessibleObjectIds: async ({ objectIds }: { objectIds: string[] }) => objectIds,
+      },
+    };
+  };
+  const routerWithUpdates = () => {
+    const built = buildRouter();
+    built.getIncident.mockImplementation(
+      async (id: string) => ({ ...makeIncident(id), updates }) as never,
+    );
+    built.getBulkIncidentUpdates.mockImplementation(async () => ({ "inc-ok": updates }));
+    built.getUserById.mockImplementation(async ({ userId }) => ({ name: `Name of ${userId}` }));
+    return built;
+  };
+
+  it("is not told to a reader, except for their own updates", async () => {
+    const { router, getUserById } = routerWithUpdates();
+    const context = callerWith([]);
+    const single = await call(router.getIncident, { id: "inc-ok" }, { context });
+    const bulk = await call(router.getBulkIncidentUpdates, { incidentIds: ["inc-ok"] }, { context });
+    for (const list of [single?.updates, bulk.updates["inc-ok"]]) {
+      expect(list?.map((u) => [u.id, u.createdBy, u.createdByName])).toEqual([
+        ["own", "u1", "Name of u1"],
+        ["other", undefined, undefined],
+      ]);
+    }
+    expect(getUserById).not.toHaveBeenCalledWith({ userId: "u2" });
+  });
+
+  it("is told to a manager", async () => {
+    const { router } = routerWithUpdates();
+    const single = await call(
+      router.getIncident,
+      { id: "inc-ok" },
+      { context: callerWith(["incident.incident.manage"]) },
+    );
+    expect(single?.updates.map((u) => u.createdByName)).toEqual(["Name of u1", "Name of u2"]);
   });
 });

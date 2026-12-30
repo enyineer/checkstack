@@ -139,6 +139,10 @@ export const IncidentUpdateSchema = z.object({
    * internal content). Absent/empty means no edit history to show.
    */
   editHistory: z.array(IncidentUpdateEditSnapshotSchema).optional(),
+  /**
+   * Who wrote the update. Present ONLY for the manager audience and on the
+   * caller's own updates.
+   */
   createdBy: z.string().optional(),
   createdByName: z.string().optional(),
 });

@@ -95,8 +95,12 @@ function buildRouter({
     ids.filter((id) => PRESENT.has(id)),
   );
 
+  const getBulkMaintenanceUpdates = mock(async (_ids: string[]): Promise<Record<string, unknown[]>> => ({}));
+  const getUserById = mock(async (_input: { userId: string }): Promise<{ name: string } | undefined> => undefined);
+
   const service = {
     getMaintenance,
+    getBulkMaintenanceUpdates,
     deleteMaintenance,
     closeMaintenance,
     addUpdate,
@@ -135,11 +139,14 @@ function buildRouter({
       removeNotificationResource,
     } as unknown as Parameters<typeof createRouter>[0]["notificationClient"],
     authClient: {
-      getUserById: mock(async () => undefined),
+      getUserById,
       listPrivateObjectIds: privateIds,
     } as unknown as Parameters<typeof createRouter>[0]["authClient"],
     logger: createMockRpcContext().logger,
-    cache: { invalidateForMutation } as unknown as Parameters<
+    cache: {
+      invalidateForMutation,
+      wrapMaintenance: (_id: string, load: () => Promise<unknown>) => load(),
+    } as unknown as Parameters<
       typeof createRouter
     >[0]["cache"],
     entityHandle,
@@ -147,6 +154,9 @@ function buildRouter({
 
   return {
     router,
+    getMaintenance,
+    getBulkMaintenanceUpdates,
+    getUserById,
     deleteMaintenance,
     closeMaintenance,
     addUpdate,
@@ -487,5 +497,66 @@ describe("maintenance router resolveMaintenanceRefs", () => {
         { context: ctx },
       ),
     ).rejects.toThrow();
+  });
+});
+
+describe("maintenance router: who wrote an update", () => {
+  const update = (id: string, createdBy: string) => ({
+    id,
+    maintenanceId: "m-ok",
+    message: id,
+    visibility: "public" as const,
+    createdAt: new Date("2026-01-01T00:00:00Z"),
+    createdBy,
+  });
+  const updates = [update("own", "u1"), update("other", "u2")];
+  const callerWith = (rules: string[]): RpcContext => {
+    const base = createMockRpcContext({
+      pluginMetadata: testPluginMetadata({ pluginId: "maintenance" }),
+      user: { type: "user", id: "u1", accessRules: ["maintenance.maintenance.read", ...rules] },
+    });
+    return {
+      ...base,
+      auth: {
+        ...base.auth,
+        check: async ({ hasGlobalAccess }: { hasGlobalAccess: boolean }) => ({
+          hasAccess: hasGlobalAccess,
+        }),
+        listAccessibleObjectIds: async ({ objectIds }: { objectIds: string[] }) => objectIds,
+      },
+    };
+  };
+  const routerWithUpdates = () => {
+    const built = buildRouter();
+    built.getMaintenance.mockImplementation(
+      async (id: string) => ({ ...makeMaintenance(id), updates }) as never,
+    );
+    built.getBulkMaintenanceUpdates.mockImplementation(async () => ({ "m-ok": updates }));
+    built.getUserById.mockImplementation(async ({ userId }) => ({ name: `Name of ${userId}` }));
+    return built;
+  };
+
+  it("is not told to a reader, except for their own updates", async () => {
+    const { router, getUserById } = routerWithUpdates();
+    const context = callerWith([]);
+    const single = await call(router.getMaintenance, { id: "m-ok" }, { context });
+    const bulk = await call(router.getBulkMaintenanceUpdates, { maintenanceIds: ["m-ok"] }, { context });
+    for (const list of [single?.updates, bulk.updates["m-ok"]]) {
+      expect(list?.map((u) => [u.id, u.createdBy, u.createdByName])).toEqual([
+        ["own", "u1", "Name of u1"],
+        ["other", undefined, undefined],
+      ]);
+    }
+    expect(getUserById).not.toHaveBeenCalledWith({ userId: "u2" });
+  });
+
+  it("is told to a manager", async () => {
+    const { router } = routerWithUpdates();
+    const single = await call(
+      router.getMaintenance,
+      { id: "m-ok" },
+      { context: callerWith(["maintenance.maintenance.manage"]) },
+    );
+    expect(single?.updates.map((u) => u.createdByName)).toEqual(["Name of u1", "Name of u2"]);
   });
 });

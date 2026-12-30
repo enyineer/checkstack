@@ -21,6 +21,7 @@ export const announcementContract = {
    * Get currently active announcements.
    * Public endpoint — anyone can read active announcements.
    * If the caller is authenticated, dismissed announcements are excluded.
+   * `createdBy` is empty unless the caller manages announcements.
    */
   getActiveAnnouncements: proc({
     ai: {
@@ -31,6 +32,10 @@ export const announcementContract = {
     },
     userType: "public",
     access: [],
+    accessNote: {
+      summary:
+        "Announcements for signed-in users are omitted for an anonymous caller. The author (`createdBy`) is empty unless the caller can MANAGE announcements or is a trusted service.",
+    },
   })
     .input(
       z

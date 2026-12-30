@@ -14,6 +14,7 @@ import {
   type EventBus,
   implementContract,
   notFound,
+  type RpcContext,
 } from "@checkstack/backend-api";
 import type { SignalService } from "@checkstack/signal-common";
 import {
@@ -54,7 +55,9 @@ import {
   resolveIncidentManage,
   canEditIncidentUpdate,
   filterByAudience,
+  scopeAuthors,
   scopeEditHistory,
+  type ReadAudience,
 } from "./read-visibility";
 
 export interface IncidentRouterDeps {
@@ -105,6 +108,30 @@ export function createRouter({
     logger,
     cache,
   });
+  /**
+   * The updates the caller may read, as they may read them: filtered by their
+   * CURRENT visibility, then without the manager-only edit history (a prior
+   * version may have been internal) and authors. Names are resolved last, so a
+   * stripped author is not even looked up.
+   */
+  async function readableUpdates({
+    updates,
+    audience,
+    user,
+  }: {
+    updates: IncidentUpdate[];
+    audience: ReadAudience;
+    user: RpcContext["user"];
+  }): Promise<IncidentUpdate[]> {
+    return resolveUserNames(
+      scopeAuthors({
+        updates: scopeEditHistory(filterByAudience(updates, audience), audience),
+        audience,
+        userId: user && "id" in user ? user.id : undefined,
+      }),
+    );
+  }
+
   /**
    * Resolve user IDs to profile names for a list of updates.
    * Falls back to "Unknown User" if the user cannot be found.
@@ -302,11 +329,11 @@ export function createRouter({
       // User-name resolution stays outside the cache: it's a foreign-system
       // lookup with its own freshness needs and is cheap relative to the
       // incident query.
-      // Filter by current visibility, THEN strip the manager-only edit history
-      // (a prior version may have been internal before being made public).
-      const updatesWithNames = await resolveUserNames(
-        scopeEditHistory(filterByAudience(result.updates, audience), audience),
-      );
+      const updatesWithNames = await readableUpdates({
+        updates: result.updates,
+        audience,
+        user: context.user,
+      });
       return {
         ...result,
         updates: updatesWithNames,
@@ -377,9 +404,11 @@ export function createRouter({
               context: { user: context.user, auth: context.auth },
               incidentId,
             });
-            updates[incidentId] = await resolveUserNames(
-              scopeEditHistory(filterByAudience(list, audience), audience),
-            );
+            updates[incidentId] = await readableUpdates({
+              updates: list,
+              audience,
+              user: context.user,
+            });
           }),
         );
         return { updates };

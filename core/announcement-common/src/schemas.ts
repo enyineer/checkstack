@@ -46,6 +46,10 @@ export const AnnouncementSchema = z.object({
   active: z.boolean(),
   startsAt: z.date().optional(),
   expiresAt: z.date().optional(),
+  /**
+   * The account that wrote it. Empty in `getActiveAnnouncements` for a caller
+   * who does not manage announcements.
+   */
   createdBy: z.string(),
   createdAt: z.date(),
   updatedAt: z.date(),
