@@ -25,7 +25,7 @@ The platform automatically calculates these metrics for each bucket:
 - **Success rate**: Calculated as `healthyCount / runCount`
 - **Latency Statistics**: `avgLatencyMs`, `minLatencyMs`, `maxLatencyMs`, `p95LatencyMs`
 
-The run statistics (`getRunStats`, `getBulkRunStats`) compute `p95LatencyMs` for the asked window from the raw runs, and for older hours from the latency distribution stored in each hourly summary. Daily summaries have no distribution, so `p95LatencyMs` is absent for a window or bucket that reaches into them. Runs without a latency (for example a missed push call) do not count for `avgLatencyMs`, except in daily summaries, which do not know how many there were. Pass `percentiles: false` to `getBulkRunStats` when you only need counts and uptime; the average is then approximate too.
+The run statistics (`getRunStats`, `getBulkRunStats`) compute `p95LatencyMs` for the asked window from the raw runs, and for older hours from the latency distribution stored in each hourly summary. Daily summaries have no distribution, so `p95LatencyMs` is absent for a window or bucket that reaches into them. Runs without a latency (for example a missed push call) do not count for `avgLatencyMs`: every summary stores the number of runs that recorded one (`latencyCount`). Daily summaries made before this count was stored count all of their runs. Pass `percentiles: false` to `getBulkRunStats` when you only need counts and uptime.
 
 ### Your own metrics
 
@@ -51,7 +51,7 @@ A daily background job manages the data lifecycle:
 
 1. Identifies hourly aggregates older than `hourlyRetentionDays`
 2. Groups hourly buckets by day
-3. Calculates weighted-average latency: `SUM(avg * runCount) / SUM(runCount)`
+3. Calculates the average latency over the runs that recorded one: `SUM(latencySumMs) / SUM(latencyCount)`
 4. Keeps global min/max latency across all hourly buckets
 5. Inserts daily aggregate (note: P95 and `aggregatedResult` are dropped, **except** per-assertion pass/fail counts - see below)
 6. Deletes processed hourly aggregates
@@ -82,7 +82,7 @@ A collector may attach a transient `_capture` (body and headers) to its result. 
 
 ### Stage 4: State-transition prune
 
-Deletes `health_check_state_transitions` rows older than the longest `rawRetentionDays` across a system's assignments, but always keeps the single most-recent row per system so the "in current status since" timestamp never blanks for an active streak.
+Deletes `health_check_state_transitions` rows older than the longest `rawRetentionDays` across a system's assignments, but always keeps the most recent row of every environment so the "in current status since" timestamp never blanks for an active streak.
 
 ## Aggregate state transitions
 
@@ -166,12 +166,12 @@ const RetentionConfigSchema = z.object({
 
 ## On-the-fly aggregation
 
-For unified chart rendering, the system uses cross-tier aggregation to query from raw, hourly, and daily storage, merging with priority:
+For unified chart rendering, the system uses cross-tier aggregation to query from raw, hourly, and daily storage so that every run is counted exactly once:
 
 1. **Target Points**: Frontend requests a fixed number of data points (e.g., 500)
 2. **Dynamic Bucket Calculation**: `(endDate - startDate) / targetPoints` determines bucket interval
 3. **Tier Selection**: Automatically queries the appropriate tier(s) based on interval
-4. **Priority Merge**: Raw data takes priority over hourly, which takes priority over daily
+4. **One source per span**: an hour (or day) is read from the raw runs while all of them are still stored, and from its summary otherwise
 5. **Re-aggregation**: Merged data is re-aggregated to match target bucket interval
 
 ```typescript
