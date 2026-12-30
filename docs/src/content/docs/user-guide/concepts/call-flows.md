@@ -80,7 +80,7 @@ What a decision does is the meaning of its card, not a setting, so a flow shows 
 If two people press Escalate at the same moment, the alert moves on once. A press that arrives after somebody acknowledged, or after the alert already moved on, changes nothing. The timeline of the on-call alert shows "declined on a phone call", and "asked to escalate on a phone call".
 
 > [!NOTE]
-> The default flow now offers Acknowledge on 1 and Escalate on 2. Flows saved earlier are not replaced. If an outcome card of an older flow led on to a confirmation and a Hang up, that text moved into the card and the extra cards were removed. An outcome card that led on to a question or to an assistant-written text now ends the call after its own confirmation.
+> The default flow now offers Acknowledge on 1 and Escalate on 2. The upgrade also rewrites the default flow Checkstack created at installation, if nobody changed its texts, keys or steps. Every other flow, including a default flow you edited, is kept as it is. If an outcome card of an older flow led on to a confirmation and a Hang up, that text moved into the card and the extra cards were removed. An outcome card that led on to a question or to an assistant-written text now ends the call after its own confirmation.
 
 ### Loops and retry limits
 
