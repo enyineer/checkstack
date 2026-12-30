@@ -115,6 +115,18 @@ describe("healthcheck embed widgets", () => {
     expect(dto.items[0]?.badge).toBe("No linked system");
   });
 
+  it("checks gives no run time for a check that never ran", async () => {
+    const rpc = fakeRpc({
+      statuses: {
+        sys1: { status: "healthy", checkStatuses: [{ configurationName: "New", status: "healthy" }] },
+      },
+    });
+    const dto = (await widget("healthcheck.checks").resolve({
+      context: { systemIds: ["sys1"], rpcClient: rpc, userClient: rpc, systemNames: new Map(), locale: "en", environment: "production" },
+    })) as { checks: Array<Record<string, unknown>> };
+    expect(dto.checks).toEqual([{ check: "New", result: expect.any(String) }]);
+  });
+
   it("checks renders each check with a human result", async () => {
     const rpc = fakeRpc({
       statuses: {

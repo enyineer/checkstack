@@ -7,6 +7,7 @@ import {
 import type { Logger } from "@checkstack/common";
 import { retentionJob } from "./jobs";
 import * as schema from "./schema";
+import { latencySampleCount } from "./aggregation-utils";
 import {
   healthCheckRuns,
   systemHealthChecks,
@@ -20,7 +21,7 @@ import {
   CONFIG_CHANGE_RETENTION_DAYS,
   pruneConfigChanges,
 } from "./config-change-log";
-import { eq, and, lt, sql, desc, notExists } from "drizzle-orm";
+import { eq, and, lt, sql, desc, notExists, notInArray } from "drizzle-orm";
 import {
   ASSERTIONS_AGG_KEY,
   mergeAssertionStats,
@@ -221,10 +222,8 @@ interface PruneStateTransitionsParams {
 
 /**
  * Prune aggregate state-transition rows older than the raw-run retention
- * window, but ALWAYS keep the single most-recent transition for the
- * system so "in current status since" never blanks for an active streak
- * (decision D3). Deletes rows that are both older than the cutoff AND
- * not the newest row.
+ * window, but ALWAYS keep the most recent transition of every environment so
+ * "in current status since" never blanks for an active streak.
  */
 export async function pruneStateTransitions(
   params: PruneStateTransitionsParams,
@@ -234,23 +233,29 @@ export async function pruneStateTransitions(
   const cutoffDate = new Date();
   cutoffDate.setDate(cutoffDate.getDate() - rawRetentionDays);
 
-  const [newest] = await db
-    .select({ id: healthCheckStateTransitions.id })
+  // The newest row of each environment (and of the env-less runs): "in status
+  // since" is asked per environment, however long ago it last changed.
+  const newestPerEnvironment = db
+    .selectDistinctOn([healthCheckStateTransitions.environmentId], {
+      id: healthCheckStateTransitions.id,
+    })
     .from(healthCheckStateTransitions)
     .where(eq(healthCheckStateTransitions.systemId, systemId))
-    .orderBy(desc(healthCheckStateTransitions.transitionedAt))
-    .limit(1);
+    .orderBy(
+      healthCheckStateTransitions.environmentId,
+      desc(healthCheckStateTransitions.transitionedAt),
+      desc(healthCheckStateTransitions.id),
+    );
 
-  const conditions = [
-    eq(healthCheckStateTransitions.systemId, systemId),
-    lt(healthCheckStateTransitions.transitionedAt, cutoffDate),
-  ];
-  if (newest) {
-    // Never delete the most-recent row, even if it predates the cutoff.
-    conditions.push(sql`${healthCheckStateTransitions.id} <> ${newest.id}`);
-  }
-
-  await db.delete(healthCheckStateTransitions).where(and(...conditions));
+  await db
+    .delete(healthCheckStateTransitions)
+    .where(
+      and(
+        eq(healthCheckStateTransitions.systemId, systemId),
+        lt(healthCheckStateTransitions.transitionedAt, cutoffDate),
+        notInArray(healthCheckStateTransitions.id, newestPerEnvironment),
+      ),
+    );
 }
 
 interface RollupParams {
@@ -295,6 +300,7 @@ export interface HourlyAggregateRow {
   degradedCount: number;
   unhealthyCount: number;
   latencySumMs: number | null;
+  latencyCount?: number | null;
   avgLatencyMs: number | null;
   minLatencyMs: number | null;
   maxLatencyMs: number | null;
@@ -314,6 +320,7 @@ export interface DailyAggregateValues {
   degradedCount: number;
   unhealthyCount: number;
   latencySumMs: number | undefined;
+  latencyCount: number;
   avgLatencyMs: number | undefined;
   minLatencyMs: number | undefined;
   maxLatencyMs: number | undefined;
@@ -359,6 +366,7 @@ export function buildDailyAggregates(
     let degradedCount = 0;
     let unhealthyCount = 0;
     let latencySumMs = 0;
+    let latencyCount = 0;
     let assertionStats: BucketAssertionStats | undefined;
 
     for (const a of rows) {
@@ -367,11 +375,14 @@ export function buildDailyAggregates(
       degradedCount += a.degradedCount;
       unhealthyCount += a.unhealthyCount;
       // Use latencySumMs if available, fallback to avg*count approximation.
-      if (a.latencySumMs !== null) {
-        latencySumMs += a.latencySumMs;
-      } else if (a.avgLatencyMs !== null) {
-        latencySumMs += a.avgLatencyMs * a.runCount;
-      }
+      const sum =
+        a.latencySumMs ?? (a.avgLatencyMs === null ? null : a.avgLatencyMs * a.runCount);
+      latencySumMs += sum ?? 0;
+      latencyCount += latencySampleCount({
+        latencyCount: a.latencyCount,
+        latencySumMs: sum,
+        runCount: a.runCount,
+      });
       assertionStats = mergeAssertionStats({
         a: assertionStats,
         b: readAssertionStats({
@@ -399,9 +410,10 @@ export function buildDailyAggregates(
       healthyCount,
       degradedCount,
       unhealthyCount,
-      latencySumMs: latencySumMs > 0 ? latencySumMs : undefined,
+      latencySumMs: latencyCount > 0 ? latencySumMs : undefined,
+      latencyCount,
       avgLatencyMs:
-        runCount > 0 ? Math.round(latencySumMs / runCount) : undefined,
+        latencyCount > 0 ? Math.round(latencySumMs / latencyCount) : undefined,
       minLatencyMs: minValues.length > 0 ? Math.min(...minValues) : undefined,
       maxLatencyMs: maxValues.length > 0 ? Math.max(...maxValues) : undefined,
       // Use max of hourly p95s as an upper-bound approximation.
@@ -461,6 +473,7 @@ async function foldIntoDaily({
   // Fold into daily aggregates, preserving (day, environmentId, sourceId) series.
   for (const daily of buildDailyAggregates(oldHourly)) {
     const newLatencySum = daily.latencySumMs;
+    const storedLatencyCount = sql`coalesce(${healthCheckAggregates.latencyCount}, case when ${healthCheckAggregates.latencySumMs} is null then 0 else ${healthCheckAggregates.runCount} end)`;
 
     // Assertion pass/fail counts are the ONLY aggregatedResult content that
     // survives the daily rollup (strategy/collector states cannot combine
@@ -517,6 +530,7 @@ async function foldIntoDaily({
         degradedCount: daily.degradedCount,
         unhealthyCount: daily.unhealthyCount,
         latencySumMs: newLatencySum,
+        latencyCount: daily.latencyCount,
         avgLatencyMs: daily.avgLatencyMs,
         minLatencyMs: daily.minLatencyMs,
         maxLatencyMs: daily.maxLatencyMs,
@@ -531,8 +545,15 @@ async function foldIntoDaily({
           healthyCount: sql`${healthCheckAggregates.healthyCount} + ${daily.healthyCount}`,
           degradedCount: sql`${healthCheckAggregates.degradedCount} + ${daily.degradedCount}`,
           unhealthyCount: sql`${healthCheckAggregates.unhealthyCount} + ${daily.unhealthyCount}`,
-          latencySumMs: sql`COALESCE(${healthCheckAggregates.latencySumMs}, 0) + ${newLatencySum ?? 0}`,
-          avgLatencyMs: sql`CASE WHEN (${healthCheckAggregates.runCount} + ${daily.runCount}) > 0 THEN (COALESCE(${healthCheckAggregates.latencySumMs}, 0) + ${newLatencySum ?? 0}) / (${healthCheckAggregates.runCount} + ${daily.runCount}) ELSE ${healthCheckAggregates.avgLatencyMs} END`,
+          latencySumMs:
+            newLatencySum === undefined
+              ? sql`${healthCheckAggregates.latencySumMs}`
+              : sql`COALESCE(${healthCheckAggregates.latencySumMs}, 0) + ${newLatencySum}`,
+          latencyCount: sql`${storedLatencyCount} + ${daily.latencyCount}`,
+          avgLatencyMs:
+            newLatencySum === undefined
+              ? sql`${healthCheckAggregates.avgLatencyMs}`
+              : sql`round((COALESCE(${healthCheckAggregates.latencySumMs}, 0) + ${newLatencySum})::numeric / (${storedLatencyCount} + ${daily.latencyCount}))`,
           minLatencyMs:
             daily.minLatencyMs === undefined
               ? sql`${healthCheckAggregates.minLatencyMs}`

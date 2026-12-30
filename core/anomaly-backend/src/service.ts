@@ -278,7 +278,7 @@ export class AnomalyService {
       .select()
       .from(schema.anomalies)
       .where(whereClause)
-      .orderBy(desc(schema.anomalies.startedAt))
+      .orderBy(desc(schema.anomalies.startedAt), desc(schema.anomalies.id))
       .limit(params.limit ?? 50);
 
     return results.map((r) => ({

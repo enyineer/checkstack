@@ -49,7 +49,7 @@ describe("resolveAssignmentWrite", () => {
   it("a new assignment with no settings inherits everything from the defaults", () => {
     const result = resolveAssignmentWrite({
       existing: undefined,
-      body: { includeLocal: true },
+      body: {},
       inherit: undefined,
       defaults,
     });
@@ -70,6 +70,20 @@ describe("resolveAssignmentWrite", () => {
       notificationPolicy: { suppressDeEscalations: true },
       retentionConfig: shortRetention,
     });
+  });
+
+  it("naming only includeLocal stops inheriting the locations and keeps the satellites", () => {
+    for (const existing of [undefined, stored({ satelliteIds: ["sat-eu"], includeLocal: true }, ["locations"])]) {
+      const result = resolveAssignmentWrite({
+        existing,
+        body: { includeLocal: false },
+        inherit: undefined,
+        defaults,
+      });
+      expect(result.inheritedFields).not.toContain("locations");
+      expect(result.values.includeLocal).toBe(false);
+      expect(result.values.satelliteIds).toEqual(["sat-eu"]);
+    }
   });
 
   it("a value sent for a setting is an override, the rest inherit", () => {

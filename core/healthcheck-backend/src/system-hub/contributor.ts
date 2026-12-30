@@ -170,7 +170,7 @@ export function createHealthcheckHubContributor({
               lt(transitions.transitionedAt, before),
             ),
           )
-          .orderBy(desc(transitions.transitionedAt))
+          .orderBy(desc(transitions.transitionedAt), desc(transitions.id))
           .limit(limit),
         listConfigChangesForSystem({
           db,

@@ -237,7 +237,8 @@ const checksSchema = z.object({
       z.object({
         check: z.string().min(1).max(200),
         result: z.string().min(1).max(32),
-        at: z.string().min(1).max(64),
+        /** Absent for a check that has not run yet. */
+        at: z.string().min(1).max(64).optional(),
       }),
     )
     .max(50),
@@ -292,13 +293,13 @@ const checksWidget = defineEmbedWidget({
     const { statuses } = await context.userClient
       .forPlugin(HealthCheckApi)
       .getBulkSystemHealthStatus({ systemIds: [...context.systemIds] });
-    const checks: Array<{ check: string; result: string; at: string }> = [];
+    const checks: Array<{ check: string; result: string; at?: string }> = [];
     for (const id of context.systemIds) {
       for (const check of statuses[id]?.checkStatuses ?? []) {
         checks.push({
           check: clipLabel({ text: check.configurationName }),
           result: CHECK_STATUS_WORD[check.status] ?? STATUS_WORD.nodata,
-          at: (check.lastRunAt ?? new Date(0)).toISOString(),
+          ...(check.lastRunAt ? { at: check.lastRunAt.toISOString() } : {}),
         });
       }
     }

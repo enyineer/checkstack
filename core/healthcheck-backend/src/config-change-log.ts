@@ -264,7 +264,7 @@ export async function listConfigChangesForSystem({
     .select()
     .from(table)
     .where(and(scope, lt(table.createdAt, before)))
-    .orderBy(desc(table.createdAt))
+    .orderBy(desc(table.createdAt), desc(table.id))
     .limit(limit);
 }
 

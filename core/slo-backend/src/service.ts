@@ -694,7 +694,7 @@ export class SloService {
       .select()
       .from(sloDowntimeEvents)
       .where(eq(sloDowntimeEvents.objectiveId, objectiveId))
-      .orderBy(desc(sloDowntimeEvents.startTime))
+      .orderBy(desc(sloDowntimeEvents.startTime), desc(sloDowntimeEvents.id))
       .limit(limit);
     return rows.map((row) => mapDowntimeEventRow(row));
   }
@@ -835,7 +835,7 @@ export class SloService {
     const rows = await this.db
       .select()
       .from(sloAchievements)
-      .orderBy(desc(sloAchievements.unlockedAt))
+      .orderBy(desc(sloAchievements.unlockedAt), desc(sloAchievements.id))
       .limit(limit);
     return rows.map((row) => mapAchievementRow(row));
   }

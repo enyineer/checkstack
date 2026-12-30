@@ -353,15 +353,18 @@ export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
     configurationId,
     action,
     queueManager,
+    scheduleUpdated = false,
   }: {
     systemId: string;
     configurationId: string;
     action: "updated" | "deleted";
     queueManager: QueueManager;
+    /** The caller already updated the schedule of this system. */
+    scheduleUpdated?: boolean;
   }) => {
     await cache?.invalidateSystem(systemId);
     // Also when it was turned off or removed: its jobs and problems go.
-    await updateSchedule({ systemIds: [systemId], queueManager });
+    if (!scheduleUpdated) await updateSchedule({ systemIds: [systemId], queueManager });
     await recomputeRollups([systemId]);
     await emitAssignmentChanged({ systemId, configurationId });
     await broadcastConfigChanged({
@@ -597,11 +600,16 @@ export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
         !stored ||
         stored.intervalSeconds !== config.intervalSeconds ||
         stored.strategyId !== config.strategyId;
-      if (scheduleChanged) {
-        await updateSchedule({
-          systemIds: await service.getAssignedSystemIds(config.id),
-          queueManager,
-        });
+      // One reconcile for all of them: each one reads the whole catalog and queue.
+      const rewritten = result.propagation.rewrites.map((rewrite) => rewrite.systemId);
+      const rescheduled = [
+        ...new Set([
+          ...(scheduleChanged ? await service.getAssignedSystemIds(config.id) : []),
+          ...rewritten,
+        ]),
+      ];
+      if (rescheduled.length > 0) {
+        await updateSchedule({ systemIds: rescheduled, queueManager });
       }
       for (const rewrite of result.propagation.rewrites) {
         await afterAssignmentWrite({
@@ -609,6 +617,7 @@ export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
           configurationId: config.id,
           action: "updated",
           queueManager,
+          scheduleUpdated: true,
         });
       }
       return result;

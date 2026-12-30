@@ -1,49 +1,23 @@
 import { describe, it, expect, mock } from "bun:test";
+import { sql } from "drizzle-orm";
 import { pruneStateTransitions } from "./retention-job";
 
-/**
- * Mock db exposing the two shapes pruneStateTransitions uses:
- * - select(...).from(...).where(...).orderBy(...).limit(...) -> newest row
- * - delete(...).where(...) -> prune
- */
-function makeMockDb(newestRows: Array<{ id: string }>) {
-  const where = mock(() => Promise.resolve());
-  const db = {
-    select: mock(() => ({
-      from: mock(() => ({
-        where: mock(() => ({
-          orderBy: mock(() => ({
-            limit: mock(() => Promise.resolve(newestRows)),
-          })),
-        })),
-      })),
-    })),
-    delete: mock(() => ({ where })),
-  };
-  return { db, deleteWhere: where };
-}
-
+// Which rows survive is proven against real Postgres in
+// `run-history.it.test.ts`; this pins that the sweep is a single delete.
 describe("pruneStateTransitions", () => {
-  it("issues a delete that preserves the newest row when one exists", async () => {
-    const { db, deleteWhere } = makeMockDb([{ id: "newest-id" }]);
+  it("prunes with one delete statement", async () => {
+    const where = mock(() => Promise.resolve());
+    const db = {
+      selectDistinctOn: mock(() => ({
+        from: () => ({ where: () => ({ orderBy: () => sql`select 1` }) }),
+      })),
+      delete: mock(() => ({ where })),
+    };
     await pruneStateTransitions({
       db: db as never,
       systemId: "system-1",
       rawRetentionDays: 7,
     });
-    expect(db.select).toHaveBeenCalledTimes(1);
-    expect(db.delete).toHaveBeenCalledTimes(1);
-    expect(deleteWhere).toHaveBeenCalledTimes(1);
-  });
-
-  it("still issues a delete (cutoff-only) when the table is empty for the system", async () => {
-    const { db, deleteWhere } = makeMockDb([]);
-    await pruneStateTransitions({
-      db: db as never,
-      systemId: "system-1",
-      rawRetentionDays: 7,
-    });
-    expect(db.delete).toHaveBeenCalledTimes(1);
-    expect(deleteWhere).toHaveBeenCalledTimes(1);
+    expect(where).toHaveBeenCalledTimes(1);
   });
 });

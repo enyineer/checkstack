@@ -105,10 +105,16 @@ export function normalizeAssignmentDefaults(
 function explicitValues({
   existing,
   body,
+  defaults,
 }: {
   existing: AssignmentValues | undefined;
   body: AssignmentWriteBody;
+  defaults: AssignmentDefaults | undefined;
 }): AssignmentValues {
+  // A new assignment that only says whether the server runs the check keeps
+  // the check's default satellites.
+  const defaultSatelliteIds =
+    body.includeLocal === undefined ? null : valuesFromDefaults(defaults).satelliteIds;
   return {
     stateThresholds: body.stateThresholds ?? existing?.stateThresholds ?? null,
     recoverySeconds:
@@ -116,7 +122,8 @@ function explicitValues({
         ? (existing?.recoverySeconds ?? null)
         : body.recoverySeconds,
     includeLocal: body.includeLocal ?? existing?.includeLocal ?? true,
-    satelliteIds: body.satelliteIds ?? existing?.satelliteIds ?? null,
+    satelliteIds:
+      body.satelliteIds ?? (existing ? existing.satelliteIds : defaultSatelliteIds),
     environmentIds:
       body.environmentIds === undefined
         ? (existing?.environmentIds ?? null)
@@ -158,7 +165,7 @@ export function resolveAssignmentWrite({
     existing: existing?.inheritedFields,
   });
   const values = applyInheritedValues({
-    current: explicitValues({ existing: existing?.values, body }),
+    current: explicitValues({ existing: existing?.values, body, defaults }),
     defaults,
     inherited: inheritedFields,
   });
