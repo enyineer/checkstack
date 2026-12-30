@@ -13,18 +13,16 @@ import { Button, SettingsForm } from "@checkstack/ui";
 import { playPreview } from "./SpeechPreviewButton";
 
 /** Two rounds of the thinking sound, exactly as a caller hears it. */
-export function thinkingSoundPreview(): Pick<
-  PreviewSpeechResult,
-  "mimeType" | "audioBase64"
+export async function thinkingSoundPreview(): Promise<
+  Pick<PreviewSpeechResult, "mimeType" | "audioBase64">
 > {
-  const cycle = thinkingSoundPcm();
+  const cycle = await thinkingSoundPcm();
   const pcm = new Uint8Array(cycle.byteLength * 2);
   pcm.set(cycle);
   pcm.set(cycle, cycle.byteLength);
-  return {
-    mimeType: "audio/wav",
-    audioBase64: btoa(String.fromCodePoint(...phoneWav({ pcm }))),
-  };
+  let binary = "";
+  for (const byte of phoneWav({ pcm })) binary += String.fromCodePoint(byte);
+  return { mimeType: "audio/wav", audioBase64: btoa(binary) };
 }
 
 /** "Hear it": play the thinking sound in the browser. */
@@ -39,7 +37,7 @@ export function HearThinkingSoundButton(): React.ReactElement {
     }
     setPlaying(true);
     await playPreview({
-      result: thinkingSoundPreview(),
+      result: await thinkingSoundPreview(),
       register: (next) => (stop.current = next),
     });
     stop.current = undefined;

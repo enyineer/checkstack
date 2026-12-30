@@ -1,56 +1,56 @@
 /**
  * The sound a caller hears while Checkstack transcribes their answer, thinks
- * about it and produces the first words of the reply: two soft notes, then a
- * rest, repeated until the speech starts. Generated in code (8 kHz 16-bit mono
- * PCM, the format of a phone line), so every provider that plays audio itself
- * can use it and the settings page can play exactly the same thing.
- *
- * Deliberately unlike everything else on a call: rising notes at a fraction of
- * the level of speech, where the "not ready" tone is two loud joined halves and
- * ringing and busy signals are one steady frequency.
+ * about it and produces the first words of the reply: two soft piano notes that
+ * ring out, repeated until the speech starts. 8 kHz 16-bit mono PCM, the format
+ * of a phone line, so every provider that plays audio itself can use it and the
+ * settings page can play exactly the same thing. The end of the cycle rings on
+ * into its start, so it repeats without a break.
  */
 
 const THINKING_SAMPLE_RATE = 8000;
-/** One cycle: both notes and the rest after them. */
-export const THINKING_CYCLE_MS = 1600;
+/** One cycle: both notes and the time they take to fade. */
+export const THINKING_CYCLE_MS = 4000;
 /** The sound starts this long after the caller stopped talking, and not before. */
 export const THINKING_DELAY_MS = 500;
 
-const AMPLITUDE = 2200;
-const ATTACK_MS = 40;
-const RELEASE_MS = 140;
+/**
+ * One cycle of the sound as 8 kHz 16-bit little-endian mono PCM. The recording
+ * is loaded on first use, so it is not part of any page that does not play it.
+ */
+export async function thinkingSoundPcm(): Promise<Uint8Array<ArrayBuffer>> {
+  const { THINKING_SOUND_BASE64 } = await import("./thinking-sound-data");
+  return Uint8Array.from(
+    atob(THINKING_SOUND_BASE64),
+    (character) => character.codePointAt(0) ?? 0,
+  );
+}
 
-/** G4 and C5: low and warm, still inside what a phone line carries. */
-const NOTES = [
-  { atMs: 0, ms: 240, hz: 392 },
-  { atMs: 320, ms: 300, hz: 523.25 },
-] as const;
-
-const samplesOf = (ms: number) =>
-  Math.round((ms * THINKING_SAMPLE_RATE) / 1000);
-
-/** A soft raised-cosine ramp from 0 to 1, so no note starts or ends with a click. */
-const ramp = (position: number) =>
-  position >= 1 ? 1 : (1 - Math.cos(Math.PI * Math.max(0, position))) / 2;
-
-/** One cycle of the sound as 8 kHz 16-bit little-endian mono PCM. */
-export function thinkingSoundPcm(): Uint8Array {
-  const samples = new Int16Array(samplesOf(THINKING_CYCLE_MS));
-  for (const note of NOTES) {
-    const start = samplesOf(note.atMs);
-    const length = samplesOf(note.ms);
-    for (let index = 0; index < length; index++) {
-      const envelope =
-        ramp(index / samplesOf(ATTACK_MS)) *
-        ramp((length - 1 - index) / samplesOf(RELEASE_MS));
-      samples[start + index] = Math.round(
-        AMPLITUDE *
-          envelope *
-          Math.sin((2 * Math.PI * note.hz * index) / THINKING_SAMPLE_RATE),
-      );
-    }
+/**
+ * The first `ms` of 8 kHz PCM, faded to silence over the last `fadeMs`: for a
+ * provider that can only play a clip to its end and must not wait long for it.
+ */
+export function shortenedPcm({
+  pcm,
+  ms,
+  fadeMs,
+}: {
+  pcm: Uint8Array;
+  ms: number;
+  fadeMs: number;
+}): Uint8Array<ArrayBuffer> {
+  const out = pcm.slice(0, ms * 16);
+  const view = new DataView(out.buffer);
+  const samples = out.byteLength / 2;
+  const fade = Math.min(samples, fadeMs * 8);
+  for (let index = 0; index < fade; index++) {
+    const offset = (samples - 1 - index) * 2;
+    view.setInt16(
+      offset,
+      Math.round(view.getInt16(offset, true) * (index / fade)),
+      true,
+    );
   }
-  return new Uint8Array(samples.buffer);
+  return out;
 }
 
 /** A mono 16-bit WAV file around 8 kHz PCM (a browser or a phone vendor can play it). */

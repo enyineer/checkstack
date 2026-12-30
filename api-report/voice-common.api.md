@@ -1052,7 +1052,7 @@ const StoredCallFlowSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; sc
 
 ### THINKING_CYCLE_MS
 ```ts
-const THINKING_CYCLE_MS: 1600
+const THINKING_CYCLE_MS: 4000
 ```
 
 ### THINKING_DELAY_MS
@@ -1435,9 +1435,14 @@ function replaceNode({ graph, node, catalog, }: { graph: FlowGraph; node: FlowNo
 function resolveLocalized({ text, locale, }: { text: Record<string, string> | undefined; locale: string; }): string
 ```
 
+### shortenedPcm
+```ts
+function shortenedPcm({ pcm, ms, fadeMs, }: { pcm: Uint8Array; ms: number; fadeMs: number; }): Uint8Array<ArrayBuffer>
+```
+
 ### thinkingSoundPcm
 ```ts
-function thinkingSoundPcm(): Uint8Array
+function thinkingSoundPcm(): Promise<Uint8Array<ArrayBuffer>>
 ```
 
 ### validateCallFlow

@@ -77,9 +77,9 @@ export interface RequestCallInput {
 }
 
 /** One cycle of the thinking sound, as the providers that play audio get it. */
-function thinkingSound(): TtsResult {
+async function thinkingSound(): Promise<TtsResult> {
   return {
-    audio: thinkingSoundPcm(),
+    audio: await thinkingSoundPcm(),
     format: "pcm_s16le_8k",
     durationMs: THINKING_CYCLE_MS,
   };
@@ -863,7 +863,7 @@ export function createCallService(deps: CallServiceDeps) {
           }),
           thinkingSound:
             platformSpeech && (await deps.thinkingSoundEnabled())
-              ? thinkingSound()
+              ? await thinkingSound()
               : undefined,
           flowNodes: deps.flowNodes,
           signal: AbortSignal.timeout(CALL_DEADLINE_MS),

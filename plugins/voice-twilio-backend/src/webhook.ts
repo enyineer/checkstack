@@ -11,6 +11,7 @@ import {
   isCompiledListenNode,
   matchSpeech,
   phoneWav,
+  shortenedPcm,
   thinkingSoundPcm,
   type CallEvent,
   type CompiledListenNode,
@@ -47,10 +48,17 @@ export const QUICK_ANSWER_MS = 500;
 const PENDING_GRACE_MS = 3000;
 /** Silence before the sound, so it does not follow the caller's last word at once. */
 const SOUND_LEAD_MS = 300;
+/** Twilio plays a clip to its end, and a finished answer waits for that, so a round is short. */
+const SOUND_ROUND_MS = 2000;
+const SOUND_FADE_MS = 700;
 
 /** What Twilio plays while waiting: a short silence and one round of the sound. */
-export function thinkingWav(): Uint8Array {
-  const sound = thinkingSoundPcm();
+export async function thinkingWav(): Promise<Uint8Array> {
+  const sound = shortenedPcm({
+    pcm: await thinkingSoundPcm(),
+    ms: SOUND_ROUND_MS,
+    fadeMs: SOUND_FADE_MS,
+  });
   const lead = SOUND_LEAD_MS * 16;
   const pcm = new Uint8Array(lead + sound.byteLength);
   pcm.set(sound, lead);
@@ -754,7 +762,7 @@ export function createWebhookHandler({
     const route = url.pathname.split(`${WEBHOOK_PATH}/`)[1];
     // A fixed, public sound that says nothing about any call.
     if (route === "thinking.wav" && req.method === "GET") {
-      return new Response(new Uint8Array(thinkingWav()), {
+      return new Response(new Uint8Array(await thinkingWav()), {
         status: 200,
         headers: {
           "content-type": "audio/wav",

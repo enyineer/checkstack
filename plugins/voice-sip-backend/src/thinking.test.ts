@@ -81,7 +81,7 @@ async function connectedCall() {
   return { call, frames, loud };
 }
 
-const sound = thinkingSoundPcm();
+const sound = await thinkingSoundPcm();
 
 describe("thinking on a call", () => {
   it("starts after the delay, repeats, and fades out instead of being cut", async () => {

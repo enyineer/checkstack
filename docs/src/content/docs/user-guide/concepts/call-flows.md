@@ -155,11 +155,11 @@ The assistant treats the problem the call is about as real. When a lookup finds 
 
 ### The sound while Checkstack thinks
 
-While an answer is transcribed and thought about, the person called hears two soft notes, repeating about every 1.6 seconds. It starts about a second after they stop talking (the call first has to notice that they stopped), fades out as soon as the reply starts, and is not played when the reply is ready at once. A key pressed during it counts immediately.
+While an answer is transcribed and thought about, the person called hears two soft piano notes, repeating every 4 seconds. It starts about a second after they stop talking (the call first has to notice that they stopped), fades out as soon as the reply starts, and is not played when the reply is ready at once. A key pressed during it counts immediately.
 
 It is on by default. Change it, or listen to it with **Hear it**, under Settings > Voice calls > Assistant (**Sound while thinking**).
 
-With Twilio the sound is played in rounds of 1.6 seconds with a short gap, only while the assistant works, and Twilio must be able to fetch it from your public address.
+With Twilio the sound is played in rounds of about 2 seconds with a short gap, only while the assistant works, and Twilio must be able to fetch it from your public address.
 
 ### Checks while you build
 

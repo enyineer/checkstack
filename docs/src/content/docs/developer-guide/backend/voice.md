@@ -389,7 +389,7 @@ env.getExtensionPoint(callConversationEngineExtensionPoint).register(createCallA
 
 ## The thinking sound
 
-`thinkingSoundPcm()` (`@checkstack/voice-common`) is one 1.6 second cycle of 8 kHz PCM, and `phoneWav` wraps it as a WAV file. A provider that plays audio itself gets it as `PlaceCallArgs.thinkingSound` (absent when the setting `voice.call-sounds` is off). Start it `THINKING_DELAY_MS` after the caller stopped talking, loop it, fade it out when the first piece of the reply is ready, and let keys and the hang-up end it. It is never part of the audio you listen to. A provider that reports from webhooks asks `voiceProviderHostRef.thinkingSound()`.
+`await thinkingSoundPcm()` (`@checkstack/voice-common`) is one 4 second cycle of 8 kHz PCM, `shortenedPcm` cuts a shorter clip that fades out, and `phoneWav` wraps it as a WAV file. A provider that plays audio itself gets it as `PlaceCallArgs.thinkingSound` (absent when the setting `voice.call-sounds` is off). Start it `THINKING_DELAY_MS` after the caller stopped talking, loop it, fade it out when the first piece of the reply is ready, and let keys and the hang-up end it. It is never part of the audio you listen to. A provider that reports from webhooks asks `voiceProviderHostRef.thinkingSound()`.
 
 Recognition hints: `recognitionHints({ phrases, variables, spoken })` (`@checkstack/voice-backend-api`) puts the call's names first, then the step's phrases, then distinctive words of what was just spoken.
 
