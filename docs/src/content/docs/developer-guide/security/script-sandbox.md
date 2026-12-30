@@ -466,8 +466,8 @@ docker compose up
 To iterate on locally-built code with parity, build the image and run it with
 the same `security_opt` block from the compose file. For Kubernetes, use the
 example in [`deploy/k8s/checkstack-sandbox.yaml`](https://github.com/enyineer/checkstack/blob/main/deploy/k8s/checkstack-sandbox.yaml)
-(Localhost seccomp profile + `procMount: Unmasked` + `appArmorProfile:
-Unconfined` + non-root).
+(Localhost seccomp profile + `hostUsers: false` + `procMount: Unmasked` +
+`appArmorProfile: Unconfined` + non-root).
 
 ### Option 2: Native dev with the degrade policy (fast iteration)
 
@@ -575,7 +575,7 @@ The shipped `docker-compose.yml` sets all three relaxations
 (`seccomp=deploy/seccomp/checkstack-userns.json`, `systempaths=unconfined` and
 `apparmor=unconfined`),
 and [`deploy/k8s/checkstack-sandbox.yaml`](https://github.com/enyineer/checkstack/blob/main/deploy/k8s/checkstack-sandbox.yaml)
-is a ready Deployment with the `Localhost` seccomp profile, `procMount:
+is a ready Deployment with the `Localhost` seccomp profile, `hostUsers: false`, `procMount:
 Unmasked` and `appArmorProfile: Unconfined`, plus a memory limit (shell scripts have no per-run
 memory cap) and `runAsNonRoot`/`runAsUser: 65532`. An operator using the shipped
 images plus these manifests gets the secure sandbox working without hand-tuning.

@@ -85,6 +85,31 @@ describe("installation guides carry the sandbox runtime settings", () => {
     expect(guide.match(appArmor)).toHaveLength(2);
   });
 
+  // The API server rejects the whole Deployment otherwise.
+  it("every pod that unmasks /proc has its own user namespace", () => {
+    const podSchema = z.object({
+      hostUsers: z.boolean().optional(),
+      containers: z.array(
+        z.object({ securityContext: z.object({ procMount: z.string().optional() }).optional() }),
+      ),
+    });
+    const deploymentSchema = z.object({
+      kind: z.literal("Deployment"),
+      spec: z.object({ template: z.object({ spec: podSchema }) }),
+    });
+    const manifests = [
+      read("deploy/k8s/checkstack-sandbox.yaml"),
+      ...[...readDoc("user-guide/installation/kubernetes.md").matchAll(/```yaml\n([\s\S]*?)```/g)].map((m) => m[1]),
+    ];
+    const unmasked = manifests
+      .map((manifest) => deploymentSchema.safeParse(Bun.YAML.parse(manifest)))
+      .flatMap((result) => (result.success ? [result.data.spec.template.spec] : []))
+      .filter((pod) => pod.containers.some((c) => c.securityContext?.procMount === "Unmasked"));
+    // The example, and the core and satellite Deployments of the guide.
+    expect(unmasked).toHaveLength(3);
+    expect(unmasked.map((pod) => pod.hostUsers)).toEqual([false, false, false]);
+  });
+
   it("the Kubernetes example sets every variable Checkstack refuses to start without", () => {
     const deployment = z
       .object({

@@ -88,6 +88,9 @@ spec:
       labels:
         app: checkstack
     spec:
+      # Script sandbox: Kubernetes accepts `procMount: Unmasked` only in a pod
+      # with its own user namespace.
+      hostUsers: false
       securityContext:
         # Script sandbox: the bundled tuned seccomp profile, installed on
         # every node (see "Script sandbox" below).
@@ -157,10 +160,11 @@ See [Health probes](/checkstack/user-guide/reference/health-probes/) for the ful
 
 ## Script sandbox
 
-Script and shell health checks and the script automation actions run in a sandbox that is fail-closed by default: when the runtime does not allow it, Checkstack refuses the run instead of running the script unconfined. The Deployment above carries the two settings it needs, matching [`deploy/k8s/checkstack-sandbox.yaml`](https://github.com/enyineer/checkstack/blob/main/deploy/k8s/checkstack-sandbox.yaml):
+Script and shell health checks and the script automation actions run in a sandbox that is fail-closed by default: when the runtime does not allow it, Checkstack refuses the run instead of running the script unconfined. The Deployment above carries the four settings it needs, matching [`deploy/k8s/checkstack-sandbox.yaml`](https://github.com/enyineer/checkstack/blob/main/deploy/k8s/checkstack-sandbox.yaml):
 
 - **`seccompProfile: Localhost`** with the bundled tuned profile. The cluster default profile blocks the unprivileged user-namespace calls the sandbox uses; this one permits them and still blocks the dangerous set (kernel modules, `reboot`, `kexec`, `ptrace`, ...). Install [`deploy/seccomp/checkstack-userns.json`](https://github.com/enyineer/checkstack/blob/main/deploy/seccomp/checkstack-userns.json) on every node at `<kubelet-seccomp-root>/checkstack/checkstack-userns.json` (the default root is `/var/lib/kubelet/seccomp`) with your node provisioning (a DaemonSet, an image bake, ...).
-- **`procMount: Unmasked`** so the sandbox can mount a fresh `/proc` for the script. The script never sees the host `/proc`. This needs the `ProcMountType` feature gate on the API server and kubelet; recent Kubernetes versions also accept it only in a pod with its own user namespace (`hostUsers: false`), so add that to the pod spec if the API server rejects the Deployment.
+- **`procMount: Unmasked`** so the sandbox can mount a fresh `/proc` for the script. The script never sees the host `/proc`. Kubernetes 1.33 and later allow it by default; older versions need the `ProcMountType` feature gate on the API server and kubelet.
+- **`hostUsers: false`** gives the pod its own user namespace. Kubernetes rejects a Deployment with `procMount: Unmasked` when this is missing. It is on by default since Kubernetes 1.33 (older versions need the `UserNamespacesSupport` feature gate) and needs containerd 2.0 or CRI-O 1.25 on the node, see [User namespaces](https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/).
 - **`appArmorProfile: Unconfined`** so the sandbox can mount inside its own namespace. On nodes with AppArmor (Ubuntu, Debian), the container runtime's default profile denies that. It changes nothing on other nodes. The field needs Kubernetes 1.30; before that, use the annotation `container.apparmor.security.beta.kubernetes.io/<container>: unconfined`. On nodes with Ubuntu 23.10 or later, also set the sysctl `kernel.apparmor_restrict_unprivileged_userns=0`.
 
 If you cannot install the profile, `seccompProfile: { type: Unconfined }` works too (scripts stay non-root and namespaced, with a looser syscall filter). If your cluster does not allow these settings, choose **Run the script anyway** (`degrade`) for **If a protection is not available** in **Settings > Platform > Script packages > Script safety**; scripts then run with only a timeout and output limits, which is not a security boundary.
@@ -276,6 +280,7 @@ spec:
       labels:
         app: checkstack-satellite
     spec:
+      hostUsers: false
       securityContext:
         seccompProfile:
           type: Localhost
