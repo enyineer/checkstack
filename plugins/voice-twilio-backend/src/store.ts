@@ -55,6 +55,15 @@ export function createTwilioCallStore({
       return { created: false, row };
     },
 
+    /** Whether a call Twilio knows already belongs to one of ours. */
+    async hasSid({ callSid }: { callSid: string }): Promise<boolean> {
+      const [row] = await db
+        .select({ callId: twilioCalls.callId })
+        .from(twilioCalls)
+        .where(eq(twilioCalls.callSid, callSid));
+      return row !== undefined;
+    },
+
     async setSid({
       callId,
       callSid,

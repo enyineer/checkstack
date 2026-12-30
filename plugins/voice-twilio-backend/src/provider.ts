@@ -9,7 +9,11 @@ import {
   type TwilioConfig,
 } from "./config";
 import { TWILIO_LOCAL_PROVIDER_ID, WEBHOOK_PATH } from "./plugin-metadata";
-import { createTwilioRestClient, type TwilioRestClient } from "./rest";
+import {
+  createTwilioRestClient,
+  TwilioApiError,
+  type TwilioRestClient,
+} from "./rest";
 import type { TwilioCallStore } from "./store";
 import { sayOnceTwiml, twilioLanguage } from "./twiml";
 
@@ -21,6 +25,20 @@ export interface TwilioProviderDeps {
   /** Replaceable for tests; defaults to the real Twilio REST API. */
   rest?: TwilioRestClient;
   now?: () => Date;
+  /** Wait before asking Twilio a second time about an unconfirmed call. */
+  reconcileDelayMs?: number;
+}
+
+/** Twilio's clock may differ from this server's. */
+const CLOCK_SKEW_MS = 60_000;
+
+/** Twilio said no: the call was certainly not created. */
+function isRefusal({ error }: { error: unknown }): boolean {
+  return (
+    error instanceof TwilioApiError &&
+    error.status >= 400 &&
+    error.status < 500
+  );
 }
 
 function failed({
@@ -50,7 +68,46 @@ export function createTwilioVoiceProvider({
   store,
   rest = createTwilioRestClient(),
   now = () => new Date(),
+  reconcileDelayMs = 5000,
 }: TwilioProviderDeps): VoiceProvider {
+  /**
+   * Ask Twilio whether it has a call whose creation was never confirmed, so it
+   * is neither dialed a second time nor counted as failed while it rings.
+   * `unknown`: Twilio could not be asked.
+   */
+  async function reconcile({
+    config,
+    to,
+    callId,
+    since,
+  }: {
+    config: TwilioConfig;
+    to: string;
+    callId: string;
+    since: Date;
+  }): Promise<"placed" | "absent" | "unknown"> {
+    try {
+      for (const delayMs of [0, reconcileDelayMs]) {
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+        const calls = await rest.listCalls({
+          config,
+          to,
+          from: config.fromNumber,
+        });
+        for (const call of calls) {
+          if (call.createdAt.getTime() < since.getTime() - CLOCK_SKEW_MS)
+            continue;
+          if (await store.hasSid({ callSid: call.sid })) continue;
+          await store.setSid({ callId, callSid: call.sid });
+          return "placed";
+        }
+      }
+      return "absent";
+    } catch {
+      return "unknown";
+    }
+  }
+
   return {
     id: TWILIO_LOCAL_PROVIDER_ID,
     label: "Twilio",
@@ -72,19 +129,27 @@ export function createTwilioVoiceProvider({
       const config = resolved.config;
 
       // `placeCall` is idempotent on the call id: a call Twilio already has is
-      // never created again, and one whose creation was interrupted is not
-      // guessed at (it might be ringing a phone) but failed.
+      // never created again. One whose creation was never confirmed (it might
+      // be ringing a phone) is looked up at Twilio; when Twilio cannot be
+      // asked it stays open for its webhooks, or the platform's stuck-call
+      // sweep, to decide.
       const { created, row } = await store.begin({ callId: request.callId });
+      const settleUnconfirmed = async ({ detail }: { detail: string }) => {
+        const found = await reconcile({
+          config,
+          to: request.to,
+          callId: request.callId,
+          since: row.createdAt,
+        });
+        if (found !== "absent") return;
+        await onEvent(failed({ callId: request.callId, at: now(), detail }));
+      };
       if (!created) {
         if (row.callSid === null) {
-          await onEvent(
-            failed({
-              callId: request.callId,
-              at: now(),
-              detail:
-                "Placing the call was interrupted before Twilio confirmed it",
-            }),
-          );
+          await settleUnconfirmed({
+            detail:
+              "Placing the call was interrupted before Twilio received it",
+          });
         }
         return;
       }
@@ -113,12 +178,14 @@ export function createTwilioVoiceProvider({
         });
         await store.setSid({ callId: request.callId, callSid: sid });
       } catch (error) {
+        const detail = extractErrorMessage(error);
+        // A timeout or a server error says nothing about the call.
+        if (!isRefusal({ error })) {
+          await settleUnconfirmed({ detail });
+          return;
+        }
         await onEvent(
-          failed({
-            callId: request.callId,
-            at: now(),
-            detail: extractErrorMessage(error),
-          }),
+          failed({ callId: request.callId, at: now(), detail }),
         );
       }
     },

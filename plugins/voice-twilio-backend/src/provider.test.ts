@@ -50,6 +50,7 @@ function setup(options: Parameters<typeof startTwilioStub>[0] = {}) {
     store,
     rest: createTwilioRestClient({ apiBase: stub.url }),
     now: () => new Date("2026-01-01T00:00:00Z"),
+    reconcileDelayMs: 0,
   });
   const events: CallEvent[] = [];
   const place = (config: unknown = TEST_CONFIG, req = request()) =>
@@ -116,12 +117,40 @@ describe("Twilio provider placeCall", () => {
     expect(events).toEqual([]);
   });
 
-  it("fails a call whose creation was interrupted instead of dialing again", async () => {
+  const creates = (stub: ReturnType<typeof startTwilioStub>) =>
+    stub.requests.filter((request) => request.method === "POST");
+
+  it("fails an interrupted creation Twilio never received, without dialing again", async () => {
     const { stub, place, store, events } = setup();
     await store.begin({ callId: "c1" });
     await place();
-    expect(stub.requests).toHaveLength(0);
+    expect(creates(stub)).toHaveLength(0);
     expect(events[0]).toMatchObject({ type: "failed", callId: "c1" });
+  });
+
+  it("keeps a call Twilio created although its answer was lost", async () => {
+    const { stub, place, store, events } = setup({ unconfirmed: "created" });
+    await place();
+    await place();
+    expect(events).toEqual([]);
+    expect(creates(stub)).toHaveLength(1);
+    expect(store.rows.get("c1")?.callSid).toMatch(/^CA/);
+  });
+
+  it("fails a call after an unclear answer only when Twilio does not have it", async () => {
+    const { stub, place, events } = setup({ unconfirmed: "not-created" });
+    await place();
+    expect(creates(stub)).toHaveLength(1);
+    expect(events[0]).toMatchObject({ type: "failed", callId: "c1" });
+  });
+
+  it("leaves the call open when Twilio cannot be asked", async () => {
+    const { place, store, events } = setup({
+      failWith: { status: 503, code: 20_500, message: "unavailable" },
+    });
+    await place();
+    expect(events).toEqual([]);
+    expect(store.rows.get("c1")?.callSid).toBeNull();
   });
 
   it("reports a Twilio refusal as failed, with Twilio's message and no credentials", async () => {
