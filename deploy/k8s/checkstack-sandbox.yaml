@@ -21,7 +21,16 @@
 #     needs Kubernetes 1.30; before that, use the annotation
 #     container.apparmor.security.beta.kubernetes.io/checkstack: unconfined
 #
-# Step 1 - install the seccomp profile on every node at
+# Step 1 - create the Secret with the values Checkstack does not start without
+# (the names are the ones the Kubernetes installation guide uses), and set
+# BASE_URL below to the address people open in the browser:
+#   kubectl create secret generic checkstack-secrets \
+#     --from-literal=DATABASE_URL='postgresql://USER:PASSWORD@HOST:5432/checkstack' \
+#     --from-literal=ENCRYPTION_MASTER_KEY="$(openssl rand -hex 32)" \
+#     --from-literal=BETTER_AUTH_SECRET="$(openssl rand -base64 32)"
+# Keep a copy of ENCRYPTION_MASTER_KEY: stored secrets cannot be read without it.
+#
+# Step 2 - install the seccomp profile on every node at
 #   <kubelet-seccomp-root>/checkstack/checkstack-userns.json
 # (default kubelet seccomp root is /var/lib/kubelet/seccomp). Use your node
 # provisioning (DaemonSet, ignition, image bake) to drop
@@ -63,8 +72,21 @@ spec:
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:
-                  name: checkstack-db
-                  key: url
+                  name: checkstack-secrets
+                  key: DATABASE_URL
+            - name: ENCRYPTION_MASTER_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: checkstack-secrets
+                  key: ENCRYPTION_MASTER_KEY
+            - name: BETTER_AUTH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: checkstack-secrets
+                  key: BETTER_AUTH_SECRET
+            # The public address, exactly as people open it in the browser.
+            - name: BASE_URL
+              value: "https://status.example.com"
           securityContext:
             # The supervisor already runs as non-root (uid 65532) in the image;
             # pin it here too so the script inherits non-root by construction.

@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { z } from "zod";
 import { DEFAULT_SANDBOX_PROFILE } from "../core/backend-api/src/script-sandbox/policy";
 
 /**
@@ -82,6 +83,27 @@ describe("installation guides carry the sandbox runtime settings", () => {
     const appArmor = /appArmorProfile:\n\s+type: Unconfined/g;
     expect(example.match(appArmor)).toHaveLength(1);
     expect(guide.match(appArmor)).toHaveLength(2);
+  });
+
+  it("the Kubernetes example sets every variable Checkstack refuses to start without", () => {
+    const deployment = z
+      .object({
+        spec: z.object({
+          template: z.object({
+            spec: z.object({
+              containers: z.array(z.object({ env: z.array(z.object({ name: z.string() })) })),
+            }),
+          }),
+        }),
+      })
+      .parse(Bun.YAML.parse(read("deploy/k8s/checkstack-sandbox.yaml")));
+    const names = deployment.spec.template.spec.containers[0]?.env.map((entry) => entry.name);
+    expect(names?.toSorted()).toEqual([
+      "BASE_URL",
+      "BETTER_AUTH_SECRET",
+      "DATABASE_URL",
+      "ENCRYPTION_MASTER_KEY",
+    ]);
   });
 
   // Half of the settings is worse than none: the container looks set up, and on
