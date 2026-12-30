@@ -38,6 +38,11 @@ const INTENDED_CHANGES: ReadonlyArray<{ path: string; difference: RegExp; reason
     difference: /^(\.story)?\.trend: "same" became (null|undefined)$/,
     reason: "a trend is only told when a measured value tells it",
   },
+  {
+    path: "notification/v1/listTeamChannels",
+    difference: /\.address\.url: "[^"]+" became undefined$/,
+    reason: "a webhook address is a secret since 1.0 (that it still works is checked below)",
+  },
 ];
 
 export async function verifyCandidate({
@@ -83,6 +88,12 @@ export async function verifyCandidate({
       roles.find(({ id }) => id === role)?.capabilities.effective.includes(capability) ?? false;
     expectThat(has("admin", "embed.manage"), "the administrator cannot manage embeds");
     for (const role of ["admin", "editor", "responder", "viewer"]) expectThat(has(role, "embed.view"), `${role} cannot see embeds`);
+  });
+
+  await check("the address of a team webhook is kept, but no longer shown", async () => {
+    const channels = await call("notification/listTeamChannels", { teamId: ids.ledgerTeam });
+    expectThat(text(channels).includes("Ledger alerts"), text(channels));
+    expectThat(!text(channels).includes(TEAM_HOOK), text(channels));
   });
 
   // --- Sign-ins ---------------------------------------------------------------------------
