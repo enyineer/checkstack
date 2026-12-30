@@ -18,14 +18,21 @@ const VOCAB = new Map<string, number>(
   ]),
 );
 
-function setup({ installed = true }: { installed?: boolean } = {}) {
+function setup({
+  installed = true,
+  idleUnloadMs,
+}: { installed?: boolean; idleUnloadMs?: number } = {}) {
   const files = installed ? { model: "/m.onnx" } : undefined;
   const runs: Array<{ ids: readonly number[]; style: Float32Array }> = [];
   let sessions = 0;
+  let released = 0;
   const runtime: OnnxRuntime = {
     async createSession() {
       sessions++;
       return {
+        release: async () => {
+          released++;
+        },
         // 24 kHz: 100 ms of silence, then 20 ms of a tone per token, then silence.
         async run({ ids, style }) {
           runs.push({ ids, style });
@@ -58,8 +65,9 @@ function setup({ installed = true }: { installed?: boolean } = {}) {
     runtime,
     phonemize: async ({ text }) => text.toLowerCase(),
     threads: 1,
+    ...(idleUnloadMs === undefined ? {} : { idleUnloadMs }),
   });
-  return { engine, runs, sessions: () => sessions };
+  return { engine, runs, sessions: () => sessions, released: () => released };
 }
 
 describe("onnx tts engine", () => {
@@ -83,6 +91,17 @@ describe("onnx tts engine", () => {
     expect(result.durationMs).toBeGreaterThan(150);
     expect(result.durationMs).toBeLessThan(260);
     expect(result.audio.byteLength).toBe(Math.round(result.durationMs * 8) * 2);
+  });
+
+  it("releases a model nobody used for a while, and loads it again for the next text", async () => {
+    const { engine, sessions, released } = setup({ idleUnloadMs: 20 });
+    await engine.synthesize({ text: "one", locale: "en" });
+    expect(released()).toBe(0);
+    await Bun.sleep(60);
+    expect(released()).toBe(1);
+    const again = await engine.synthesize({ text: "two", locale: "en" });
+    expect(again.durationMs).toBeGreaterThan(0);
+    expect(sessions()).toBe(2);
   });
 
   it("loads the model once and keeps it warm", async () => {

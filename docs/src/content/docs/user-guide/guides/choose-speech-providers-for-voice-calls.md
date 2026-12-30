@@ -26,7 +26,7 @@ You cannot remove the last working engine while such a provider is active: the r
 | **Kitten TTS** | Text to speech, English, natural voices, a little less RAM | Installed on your servers (about 90 MB) | No |
 | **Flite** | Text to speech, English, robotic but tiny (fallback) | Installed on your servers | No |
 | **eSpeak NG** | Text to speech, 100+ languages | Installed on your servers (GPL-3.0, see below) | No |
-| **Piper** | Text to speech, German (Thorsten voice) | Installed on your servers (about 63 MB, uses eSpeak NG) | No |
+| **Kokoro (German)** | Text to speech, German, natural voice | Installed on your servers (about 320 MB, uses eSpeak NG) | No |
 | **Whisper** | Speech recognition, English or many languages depending on the model | Installed on your servers (model download) | No |
 | **Your own speech server** | Both | Your own server with an OpenAI-compatible audio API | Only to your server |
 | **OpenAI audio API** | Both | API key | Yes, to OpenAI |
@@ -53,13 +53,26 @@ All voices of a model are installed with it, so switching voices downloads nothi
 
 The **Language** filter and the voice list follow the installed variant: Spanish and the other voices appear only after you install Multilingual. Previews speak a sample in the voice's own language. Call flows are written in English or German; the Spanish, French and other voices are for previews. In the card, **Voice** lists the voices grouped by dialect; **Preview** speaks a sample sentence on the server that answers and plays it in your browser, exactly as a caller hears it on the phone (8 kHz).
 
-Only servers that actually speak load the model (the first time a call or preview needs it) and keep it in memory; a requirement check per server shows whether a server has the cores. The model uses `min(4, cores)` threads; set `CHECKSTACK_VOICE_TTS_THREADS` to change it.
+Only servers that actually speak load the model (the first time a call or preview needs it) and keep it in memory while it is used; a requirement check per server shows whether a server has the cores. The model uses `min(4, cores)` threads; set `CHECKSTACK_VOICE_TTS_THREADS` to change it.
 
 ## German calls
 
-**Piper (German)** speaks German with the Thorsten voice. It runs on the CPU of your servers like Kokoro (about 63 MB to download, about 400 MB of RAM on each server that speaks). The voice model and its recordings are CC0. It reads pronunciations through eSpeak NG (GPL-3.0), which is downloaded on request, runs as a separate program and is installed together with the voice after you accept its license.
+**Kokoro (German)** speaks German with the voice **Anna**. It is a German version of Kokoro made by [Software Mansion](https://huggingface.co/software-mansion/Kokoro-82M-ExecuTorch) and published under Apache-2.0.
 
-A [call flow](/checkstack/user-guide/concepts/call-flows/#languages) set to German uses a German voice automatically. English flows keep their voice. Checkstack reads dates, times, numbers, units and common IT words in German.
+| | Kokoro (German) |
+|---|---|
+| CPU | 2 cores minimum, 4 recommended |
+| RAM | about 1.4 GB on each server that speaks |
+| Download | about 320 MB |
+| Speaks | German only |
+| Also installs | eSpeak NG (GPL-3.0), which knows how German is pronounced. You accept its license first. It runs as a separate program. |
+
+> [!NOTE]
+> The maker does not say whose recordings the voice was trained on. The voice style file is the same as that of Kokoro's English voice Heart.
+
+You can install it next to the English Kokoro, so one server speaks both languages. A server that has spoken with both needs about 1.6 GB while both are loaded. A model that was not used for 15 minutes is released, and the next call loads it again in under a second. The memory is then free for the other model, but the server does not give it back to the system.
+
+A [call flow](/checkstack/user-guide/concepts/call-flows/#languages) set to German uses a German voice automatically. English flows keep their voice. Checkstack reads dates, times, numbers, units, host names and common IT words in German. A rare product name can still sound wrong: add it under Pronunciations.
 
 ### Why the first words are heard quickly
 

@@ -203,3 +203,17 @@ describe("espeak IPA -> Kokoro phonemes, per language", () => {
     ).toBe("ˈola (mˈundo), ¿kˈe tˈal?");
   });
 });
+
+describe("German eSpeak NG phonemes", () => {
+  // eSpeak NG's output for "ich nicht fünf", with the c and the cedilla apart as NFD leaves them.
+  const ipa = "ɪç nɪçt fʏnf";
+
+  it("keeps ç as the one symbol the model knows and writes ʏ as a long y", () => {
+    expect(espeakIpaToKokoro({ ipa, language: "de" })).toBe("ɪç nɪçt fyːnf");
+  });
+
+  it("changes nothing for the other languages", () => {
+    for (const language of ["es", "fr-fr", "it", "pt-br", "hi", undefined])
+      expect(espeakIpaToKokoro({ ipa, language })).toBe(ipa.normalize("NFD"));
+  });
+});

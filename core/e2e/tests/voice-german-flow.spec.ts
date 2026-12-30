@@ -5,6 +5,8 @@ import type { Page } from "@playwright/test";
  * A call flow in German: the builder starts the alert call in German, saves it
  * and lists it with its language, on a desktop and on a narrow phone.
  *
+ * The speech library offers the German voice on a card of its own.
+ *
  * Boot-once, data-isolated: the flow name is namespaced.
  */
 const NS = `${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 8)}`;
@@ -22,6 +24,23 @@ for (const [size, viewport] of [
   ["desktop", { width: 1440, height: 1000 }],
   ["mobile", { width: 360, height: 800 }],
 ] as const) {
+  test(`offers the German voice in the speech library (${size})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await page.goto("/settings/voice/speech", {
+      waitUntil: "domcontentloaded",
+    });
+    const card = page.getByTestId(/^entry-.*kokoro-german$/);
+    await expect(card).toContainText("Kokoro (German)", { timeout: NAV });
+    await card.getByRole("button", { name: "Details", exact: true }).click();
+    await expect(card).toContainText("does not say whose recordings");
+    await expect(card).toContainText("Speaks German only");
+    const dir = process.env.SHOTS_DIR;
+    if (dir)
+      await card.screenshot({ path: `${dir}/german-library-card-${size}.png` });
+  });
+
   test(`creates a German call flow (${size})`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.goto("/settings/voice/builder/new", {

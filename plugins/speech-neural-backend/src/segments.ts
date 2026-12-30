@@ -32,9 +32,12 @@ function escapeRegex({ value }: { value: string }): string {
 export function segmentsOf({
   text,
   pronunciations,
+  toPhonemes = ipaToPhonemes,
 }: {
   text: string;
   pronunciations: readonly PronunciationOverride[];
+  /** How the IPA of an entry becomes the model's symbols. */
+  toPhonemes?: (args: { ipa: string }) => string;
 }): SpeechSegment[] {
   const byWord = new Map<string, PronunciationOverride>();
   for (const entry of pronunciations)
@@ -52,8 +55,8 @@ export function segmentsOf({
     return segments;
   }
   const pattern = new RegExp(
-    String.raw`(?<![A-Za-z0-9])(${words.map((word) => escapeRegex({ value: word })).join("|")})(?![A-Za-z0-9])`,
-    "gi",
+    String.raw`(?<![\p{L}\p{N}])(${words.map((word) => escapeRegex({ value: word })).join("|")})(?![\p{L}\p{N}])`,
+    "giu",
   );
   let cursor = 0;
   for (const match of text.matchAll(pattern)) {
@@ -62,7 +65,7 @@ export function segmentsOf({
     if (entry.kind === "ipa")
       segments.push({
         kind: "phonemes",
-        phonemes: ipaToPhonemes({ ipa: entry.value }),
+        phonemes: toPhonemes({ ipa: entry.value }),
       });
     else pushText(` ${entry.value} `);
     cursor = match.index + match[0].length;

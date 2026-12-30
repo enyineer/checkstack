@@ -153,8 +153,19 @@ function phoneWords({ match }: { match: string }): string | undefined {
     .join(", ")}`;
 }
 
+/** A host name ("jellyfin.home.arpa"): its dots are spoken. */
+const HOST_NAME =
+  /(?<![\w.-])[a-z][a-z0-9-]*(?:\.[a-z0-9][a-z0-9-]*)*\.[a-z]{2,}(?![\w-])/g;
+
 /** Everything the platform normalizes before a German text is spoken. */
-export function normalizeSpokenTextDe({ text }: { text: string }): string {
+export function normalizeSpokenTextDe({
+  text,
+  keep = [],
+}: {
+  text: string;
+  /** Words that are not spelled out, because someone said how they sound. */
+  keep?: readonly string[];
+}): string {
   let out = text.normalize("NFKC").replaceAll("&", " und ");
   for (const [pattern, words] of ABBREVIATIONS)
     out = out.replaceAll(pattern, words);
@@ -220,7 +231,13 @@ export function normalizeSpokenTextDe({ text }: { text: string }): string {
       return `${FEMININE.test(one) ? "eine" : "ein"} ${one}`;
     },
   );
-  out = out.replaceAll(SPELLED, (acronym: string) => [...acronym].join(" "));
+  out = out.replaceAll(HOST_NAME, (host: string) =>
+    host.replaceAll(".", " Punkt "),
+  );
+  const kept = new Set(keep.map((word) => word.toLowerCase()));
+  out = out.replaceAll(SPELLED, (acronym: string) =>
+    kept.has(acronym.toLowerCase()) ? acronym : [...acronym].join(" "),
+  );
   // "db-1", "on-call", "eu_west": separate words.
   out = out
     .replaceAll(/(?<=[A-Za-zÄÖÜäöüß0-9])[-_](?=[A-Za-zÄÖÜäöüß])/g, " ")

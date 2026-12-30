@@ -13,21 +13,8 @@ export interface TtsSession {
     style: Float32Array;
     speed: number;
   }): Promise<Float32Array>;
-}
-
-export interface PiperSession {
-  /** Run a Piper (VITS) model: phoneme ids and [noise, length, noise width] in, mono float audio out. */
-  run(args: {
-    ids: readonly number[];
-    scales: readonly [number, number, number];
-  }): Promise<Float32Array>;
-}
-
-export interface PiperRuntime {
-  createSession(args: {
-    modelPath: string;
-    threads: number;
-  }): Promise<PiperSession>;
+  /** Free the model. The session cannot run afterwards. */
+  release?(): Promise<void>;
 }
 
 export interface OnnxRuntime {
@@ -97,6 +84,7 @@ export const onnxWebRuntime: OnnxRuntime = {
   async createSession(args) {
     const { ort, session } = await openSession(args);
     return {
+      release: () => session.release(),
       async run({ ids, style, speed }) {
         const output = await session.run({
           input_ids: new ort.Tensor("int64", BigInt64Array.from(ids, BigInt), [
@@ -105,29 +93,6 @@ export const onnxWebRuntime: OnnxRuntime = {
           ]),
           style: new ort.Tensor("float32", style, [1, style.length]),
           speed: new ort.Tensor("float32", new Float32Array([speed]), [1]),
-        });
-        return waveformOf({ output });
-      },
-    };
-  },
-};
-
-export const piperWebRuntime: PiperRuntime = {
-  async createSession(args) {
-    const { ort, session } = await openSession(args);
-    return {
-      async run({ ids, scales }) {
-        const output = await session.run({
-          input: new ort.Tensor("int64", BigInt64Array.from(ids, BigInt), [
-            1,
-            ids.length,
-          ]),
-          input_lengths: new ort.Tensor(
-            "int64",
-            BigInt64Array.from([BigInt(ids.length)]),
-            [1],
-          ),
-          scales: new ort.Tensor("float32", Float32Array.from(scales), [3]),
         });
         return waveformOf({ output });
       },

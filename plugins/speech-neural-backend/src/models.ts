@@ -1,4 +1,9 @@
 import { readFile } from "node:fs/promises";
+import {
+  closeUpPunctuation,
+  GERMAN_PRONUNCIATIONS,
+  germanIpaToPhonemes,
+} from "./german-pronunciations";
 import { readNpz } from "./npz";
 import type { EnglishVariant, OnnxTtsSpec } from "./onnx-tts-engine";
 
@@ -9,6 +14,8 @@ import type { EnglishVariant, OnnxTtsSpec } from "./onnx-tts-engine";
 
 export const KOKORO_ENTRY_ID = "kokoro";
 export const KITTEN_ENTRY_ID = "kitten";
+/** The German fine-tune of Kokoro, a library entry of its own (see `entries.ts`). */
+export const KOKORO_GERMAN_ENTRY_ID = "kokoro-german";
 /** The library entry (the eSpeak NG program) that Kokoro's multilingual variant installs and runs. */
 export const KOKORO_REQUIRES_ENTRY = "espeak-ng";
 
@@ -266,6 +273,15 @@ export const KITTEN_VOICES = [
   },
 ] as const;
 
+export const KOKORO_GERMAN_VOICES = [
+  {
+    id: "df_anna",
+    label: "Anna (female)",
+    description: "German. Uses the same voice style as Kokoro's English voice Heart.",
+    language: "de-DE",
+  },
+] as const;
+
 async function readJson({ path }: { path: string }): Promise<unknown> {
   return JSON.parse(await readFile(path, "utf8"));
 }
@@ -292,6 +308,31 @@ function required({
   return found;
 }
 
+async function readKokoroVocab({
+  files,
+}: {
+  files: Record<string, string>;
+}): Promise<ReadonlyMap<string, number>> {
+  const tokenizer = (await readJson({
+    path: required({ files, id: "tokenizer" }),
+  })) as { model?: { vocab?: unknown } };
+  return vocabOf({ raw: tokenizer.model?.vocab });
+}
+
+/** A Kokoro voice file: 256 floats per token count. */
+async function readStyleTable({
+  files,
+  voice,
+}: {
+  files: Record<string, string>;
+  voice: string;
+}): Promise<Float32Array> {
+  const bytes = await readFile(required({ files, id: `voice-${voice}` }));
+  return new Float32Array(
+    bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+  );
+}
+
 export const kokoroSpec: OnnxTtsSpec = {
   id: KOKORO_ENTRY_ID,
   label: "Kokoro",
@@ -299,22 +340,29 @@ export const kokoroSpec: OnnxTtsSpec = {
   defaultVoice: "af_heart",
   voiceIds: KOKORO_VOICES.map((voice) => voice.id),
   phonemizerOf: kokoroPhonemizerOf,
-  async readVocab({ files }) {
-    const tokenizer = (await readJson({
-      path: required({ files, id: "tokenizer" }),
-    })) as { model?: { vocab?: unknown } };
-    return vocabOf({ raw: tokenizer.model?.vocab });
-  },
+  readVocab: readKokoroVocab,
   async readVoice({ files, voice }) {
     if (!files[`voice-${voice}`])
       throw new Error(
         `The voice "${voice}" is not installed. Install the Multilingual variant of Kokoro under Voices in the voice call settings to get the voices of other languages.`,
       );
-    const bytes = await readFile(required({ files, id: `voice-${voice}` }));
-    return new Float32Array(
-      bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
-    );
+    return readStyleTable({ files, voice });
   },
+};
+
+export const kokoroGermanSpec: OnnxTtsSpec = {
+  id: KOKORO_GERMAN_ENTRY_ID,
+  label: "Kokoro (German)",
+  precedence: 15,
+  defaultVoice: KOKORO_GERMAN_VOICES[0].id,
+  voiceIds: KOKORO_GERMAN_VOICES.map((voice) => voice.id),
+  locales: ["de"],
+  phonemizerOf: () => ({ engine: "espeak", language: "de" }),
+  pronunciations: GERMAN_PRONUNCIATIONS,
+  ipaToPhonemes: germanIpaToPhonemes,
+  finishPhonemes: closeUpPunctuation,
+  readVocab: readKokoroVocab,
+  readVoice: readStyleTable,
 };
 
 export const kittenSpec: OnnxTtsSpec = {

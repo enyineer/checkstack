@@ -6,10 +6,11 @@ import {
   TELEPHONY_SAMPLE_RATE,
   type SynthesizeArgs,
   type TtsEngine,
+  type PronunciationOverride,
   type TtsResult,
 } from "@checkstack/voice-backend-api";
 import { DEFAULT_PRONUNCIATIONS } from "./default-pronunciations";
-import { segmentsOf, type SpeechSegment } from "./segments";
+import { ipaToPhonemes, segmentsOf, type SpeechSegment } from "./segments";
 import {
   onnxWebRuntime,
   ttsThreads,
@@ -26,7 +27,9 @@ import { floatToPcm16, resampleFloat, trimSilence } from "./resample";
  * phonemes to token ids, a voice style vector chosen by the token count, and a
  * 24 kHz waveform that is trimmed and resampled to the 8 kHz of a phone line.
  *
- * The model loads once per pod, on first use, and stays warm. Inference runs
+ * The model loads once per pod, on first use, and stays warm while it is used;
+ * a model nobody spoke with for a while is released, so that a second voice (a
+ * German and an English one) does not stay in memory for good. Inference runs
  * one text at a time (the session is not re-entrant); the model's own worker
  * threads provide the parallelism.
  */
@@ -34,6 +37,8 @@ import { floatToPcm16, resampleFloat, trimSilence } from "./resample";
 /** Longest token sequence the models take (style vectors exist for 0..509). */
 export const MAX_TOKENS = 509;
 export const MODEL_SAMPLE_RATE = 24_000;
+/** How long an unused model stays loaded. Loading it again takes under a second. */
+export const IDLE_UNLOAD_MS = 15 * 60_000;
 const STYLE_SIZE = 256;
 
 /** What is different between the model families. */
@@ -46,6 +51,14 @@ export interface OnnxTtsSpec {
   voiceIds: readonly string[];
   /** How a voice's text becomes phonemes. Absent: the American English dictionary. */
   phonemizerOf?: (args: { voice: string }) => KokoroPhonemizer;
+  /** The languages the engine is picked for. Absent: English. */
+  locales?: readonly string[];
+  /** The built-in words of the engine. Absent: the English ones. */
+  pronunciations?: readonly PronunciationOverride[];
+  /** How the IPA of a pronunciation becomes the model's symbols. Absent: the English conversion. */
+  ipaToPhonemes?: (args: { ipa: string }) => string;
+  /** A last pass over the phonemes of a whole text. */
+  finishPhonemes?: (args: { phonemes: string }) => string;
   readVocab(args: {
     files: Record<string, string>;
   }): Promise<ReadonlyMap<string, number>>;
@@ -67,6 +80,8 @@ export interface OnnxTtsEngineOptions {
   /** Text to phonemes through the eSpeak NG program, for the voices of other languages. Absent: those voices are refused. */
   espeakPhonemize?: EspeakPhonemizeFn;
   threads?: number;
+  /** Release the model after this long without a text. */
+  idleUnloadMs?: number;
   log?: (message: string) => void;
 }
 
@@ -163,8 +178,10 @@ export function createOnnxTtsEngine({
   phonemize = misakiPhonemize,
   espeakPhonemize,
   threads = ttsThreads(),
+  idleUnloadMs = IDLE_UNLOAD_MS,
   log = () => {},
 }: OnnxTtsEngineOptions): OnnxTtsEngine {
+  const builtIn = spec.pronunciations ?? DEFAULT_PRONUNCIATIONS;
   interface Loaded {
     key: string;
     session: TtsSession;
@@ -189,6 +206,8 @@ export function createOnnxTtsEngine({
     const key = JSON.stringify(paths);
     const current = loading ? await loading.catch(() => {}) : undefined;
     if (current && current.key === key) return current;
+    // Other files (a new install): the old model goes.
+    if (current) await current.session.release?.();
     loading = (async () => {
       const started = performance.now();
       const modelPath = paths.model;
@@ -241,6 +260,23 @@ export function createOnnxTtsEngine({
     return run;
   }
 
+  let idle: ReturnType<typeof setTimeout> | undefined;
+  /** (Re)start the clock of the idle release. It runs in the queue, never during an inference. */
+  function armIdleUnload(): void {
+    clearTimeout(idle);
+    idle = setTimeout(() => {
+      void exclusive(async () => {
+        const current = loading;
+        loading = undefined;
+        const loaded = await current?.catch(() => {});
+        if (!loaded) return;
+        await loaded.session.release?.();
+        log(`${spec.label} released after being unused`);
+      });
+    }, idleUnloadMs);
+    idle.unref?.();
+  }
+
   async function speak({
     text,
     locale,
@@ -270,18 +306,21 @@ export function createOnnxTtsEngine({
       pronunciations: [
         ...matchingPronunciations({
           text,
-          pronunciations: DEFAULT_PRONUNCIATIONS,
+          pronunciations: builtIn,
         }),
         ...(pronunciations ?? []),
       ],
+      toPhonemes: spec.ipaToPhonemes ?? ipaToPhonemes,
     });
-    const phonemes = await phonemesOf({
+    const joined = await phonemesOf({
       segments,
       phonemize: ({ text: part }) =>
         route.engine === "espeak"
           ? espeakPhonemize!({ text: part, language: route.language })
           : phonemize({ text: part, variant: route.variant }),
     });
+    const phonemes =
+      spec.finishPhonemes?.({ phonemes: joined }) ?? joined;
     const ids = tokenIds({ phonemes, vocab: loaded.vocab });
     if (ids.length <= 2)
       return {
@@ -313,10 +352,10 @@ export function createOnnxTtsEngine({
     id: spec.id,
     label: spec.label,
     libraryEntryId: spec.id,
-    locales: ["en"],
+    locales: spec.locales ?? ["en"],
     precedence: spec.precedence,
     chunked: true,
-    pronunciations: DEFAULT_PRONUNCIATIONS,
+    pronunciations: builtIn,
     async checkAvailable() {
       return (await files())
         ? { available: true as const }
@@ -324,9 +363,18 @@ export function createOnnxTtsEngine({
     },
     warm: async () => {
       await load();
+      armIdleUnload();
     },
     // In call order: the platform starts the next chunk while the previous one runs, and the
     // chunks must come out in that order (the first words are heard first).
-    synthesize: (args: SynthesizeArgs) => exclusive(() => speak(args)),
+    synthesize: (args: SynthesizeArgs) =>
+      exclusive(async () => {
+        clearTimeout(idle);
+        try {
+          return await speak(args);
+        } finally {
+          armIdleUnload();
+        }
+      }),
   };
 }

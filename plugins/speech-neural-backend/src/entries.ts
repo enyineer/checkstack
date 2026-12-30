@@ -6,18 +6,12 @@ import {
   KITTEN_ENTRY_ID,
   KITTEN_VOICES,
   KOKORO_ENTRY_ID,
+  KOKORO_GERMAN_ENTRY_ID,
+  KOKORO_GERMAN_VOICES,
   KOKORO_REQUIRES_ENTRY,
   KOKORO_VOICES,
   kokoroPackVoiceIds,
 } from "./models";
-import {
-  PIPER_BASE,
-  PIPER_ENTRY_ID,
-  PIPER_LICENSE_URL,
-  PIPER_VOICES,
-  piperConfigArtifact,
-  piperModelArtifact,
-} from "./piper-voices";
 
 /**
  * The natural voices this plugin adds to the speech library. Nothing is
@@ -31,6 +25,11 @@ import {
 const HF = "https://huggingface.co";
 const KOKORO_REVISION = "1939ad2a8e416c0acfeecc08a694d14ef25f2231";
 const KITTEN_REVISION = "8e89ae2a718ee4bb893c67d67657e520e6112faf";
+/** Software Mansion's repository (it was renamed from react-native-executorch-kokoro). */
+const GERMAN_SOURCE_REVISION = "3744b57964eab7df6e8c48f0b84badb29e14df07";
+const GERMAN_ONNX_REVISION = "4c2af0d6735dd983eb0dd457f650c6a8ee0bf030";
+const GERMAN_SOURCE = `${HF}/software-mansion/Kokoro-82M-ExecuTorch`;
+const GERMAN_ONNX = `${HF}/ovas10/kokoro-82m-german-onnx`;
 const KOKORO_BASE = `${HF}/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/${KOKORO_REVISION}`;
 const KITTEN_BASE = `${HF}/KittenML/kitten-tts-2-mini/resolve/${KITTEN_REVISION}`;
 
@@ -289,83 +288,74 @@ export const kittenEntry: SpeechLibraryEntry = {
   ],
 };
 
-const piperFiles = PIPER_VOICES.flatMap((voice) =>
-  [
-    { id: piperModelArtifact(voice.id), file: voice.model },
-    { id: piperConfigArtifact(voice.id), file: voice.config },
-  ].map(({ id, file }) => ({
-    id,
-    kind: "file" as const,
-    fileName: file.path.split("/").at(-1)!,
-    sources: {
-      "linux-x64": {
-        url: `${PIPER_BASE}/${file.path}`,
-        sha256: file.sha256,
-        size: file.size,
-      },
-      "linux-arm64": {
-        url: `${PIPER_BASE}/${file.path}`,
-        sha256: file.sha256,
-        size: file.size,
-      },
-    },
-    license: { spdx: "CC0-1.0", url: PIPER_LICENSE_URL },
-  })),
-);
+const GERMAN_LICENSE_URL = `${GERMAN_SOURCE}/blob/${GERMAN_SOURCE_REVISION}/README.md`;
+const GERMAN_ONNX_LICENSE_URL = `${GERMAN_ONNX}/blob/${GERMAN_ONNX_REVISION}/README.md`;
 
-export const piperEntry: SpeechLibraryEntry = {
+/**
+ * The German voice: a fine-tune of Kokoro by Software Mansion, run by the same
+ * engine as the English Kokoro, with eSpeak NG (a separate program) for the
+ * phonemes.
+ *
+ * WEIGHTS: the ONNX file comes from a small converter, so its tensors were
+ * compared with Software Mansion's checkpoint before it was pinned
+ * (`finetunes/kokoro_german_converted.pth` at the source revision, sha256
+ * b8b2ab322963e7662c6036035c76c34a6a5582f814917407c94d632a1c930f71, loaded
+ * with `torch.load(weights_only=True)`): 546 of its 548 tensors are in the
+ * ONNX file, the largest difference of a value is 1.2e-7. The two others are
+ * the pooler of the text encoder, which Kokoro does not use. The ONNX file
+ * holds no other weights. Repeat that comparison when changing either pin.
+ *
+ * VOICE: `df_anna.bin` is byte for byte the style file of Kokoro's English
+ * voice "Heart"; the German weights make it speak German.
+ */
+export const kokoroGermanEntry: SpeechLibraryEntry = {
   meta: {
-    id: PIPER_ENTRY_ID,
+    id: KOKORO_GERMAN_ENTRY_ID,
     recommendedRank: 1,
-    label: "Piper (German)",
+    label: "Kokoro (German)",
     kind: "tts",
     setup: "install",
     quality: "Natural voice",
     summary:
-      "A German voice that runs on your own servers. No account and no graphics card needed.",
+      "A natural German voice by Software Mansion, built on Kokoro. It runs on your own servers, with no account and no graphics card.",
     requirements: {
-      cpuCores: 1,
-      recommendedCpuCores: 2,
-      ramMb: 500,
-      diskMb: 70,
+      cpuCores: 2,
+      recommendedCpuCores: 4,
+      ramMb: 1400,
+      diskMb: 320,
       gpu: "none",
       arches: ["x64", "arm64"],
     },
     latency:
-      "The first words after less than a second on 4 cores. Fixed prompts of your flows are prepared in advance.",
+      "The first words after about 1 to 2 s on 4 cores. Fixed prompts of your flows are prepared in advance.",
     languages: { kind: "tags", tags: ["de-DE"] },
     cost: "Free",
     privacy: "Audio stays on your servers.",
-    pros: [
-      "Speaks German",
-      "Small and fast, about 0.4 GB of memory",
-      "Free, no account needed",
-    ],
+    pros: ["Sounds natural", "Speaks German", "Free, no account needed"],
     cons: [
-      "German only",
+      "Speaks German only",
+      "About 320 MB to download and 1.4 GB of memory on each server that speaks",
+      "Needs 2 CPU cores, better 4",
       "Also installs eSpeak NG, a separate program that knows how German is pronounced",
+      "Its maker does not say whose recordings the voice was trained on",
     ],
     licenses: [
       {
-        spdx: "CC0-1.0",
-        scope: "The Thorsten voice and its training data",
-        url: PIPER_LICENSE_URL,
+        spdx: "Apache-2.0",
+        scope: "The German voice model by Software Mansion and its voice",
+        url: GERMAN_LICENSE_URL,
       },
       ONNX_RUNTIME_LICENSE,
     ],
     installOnRequest: true,
   },
-  voices: PIPER_VOICES.map(({ id, label, description, language }) => ({
-    id,
-    label,
-    description,
-    language,
-    artifactId: piperModelArtifact(id),
+  voices: KOKORO_GERMAN_VOICES.map((voice) => ({
+    ...voice,
+    artifactId: voiceArtifact(voice.id),
   })),
   variants: [
     {
-      artifactId: piperFiles[0]!.id,
-      alsoArtifactIds: piperFiles.slice(1).map((file) => file.id),
+      artifactId: voiceArtifact("df_anna"),
       label: "German",
       description:
         "Also installs eSpeak NG, a separate program that knows how German is pronounced.",
@@ -375,11 +365,40 @@ export const piperEntry: SpeechLibraryEntry = {
         "eSpeak NG has its own license (GPL-3.0). You read and accept it before the installation.",
     },
   ],
-  artifacts: piperFiles,
+  artifacts: [
+    hfFile({
+      id: "model",
+      fileName: "model.onnx",
+      url: `${GERMAN_ONNX}/resolve/${GERMAN_ONNX_REVISION}/onnx/model.onnx`,
+      sha256:
+        "5dc93a63c901e40eae8d3d75010ca29e616bae4c4320a057992fc9634f5aac84",
+      size: 325_537_172,
+      licenseUrl: GERMAN_ONNX_LICENSE_URL,
+    }),
+    // The vocabulary of Kokoro, which the fine-tune did not change.
+    hfFile({
+      id: "tokenizer",
+      fileName: "tokenizer.json",
+      url: `${KOKORO_BASE}/tokenizer.json`,
+      sha256:
+        "77a02c8e164413299b4b4c403b14f8e0e1c1b727db4d46a09d6327b861060a34",
+      size: 3497,
+      licenseUrl: KOKORO_LICENSE_URL,
+    }),
+    hfFile({
+      id: voiceArtifact("df_anna"),
+      fileName: "df_anna.bin",
+      url: `${GERMAN_SOURCE}/resolve/${GERMAN_SOURCE_REVISION}/voices/df_anna.bin`,
+      sha256:
+        "d583ccff3cdca2f7fae535cb998ac07e9fcb90f09737b9a41fa2734ec44a8f0b",
+      size: 522_240,
+      licenseUrl: GERMAN_LICENSE_URL,
+    }),
+  ],
 };
 
 export const NEURAL_ENTRIES: readonly SpeechLibraryEntry[] = [
   kokoroEntry,
   kittenEntry,
-  piperEntry,
+  kokoroGermanEntry,
 ];

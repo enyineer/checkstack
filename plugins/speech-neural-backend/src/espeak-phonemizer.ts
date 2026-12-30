@@ -95,8 +95,20 @@ export function piecesOf({ text }: { text: string }): EspeakPiece[] {
     );
 }
 
-/** The IPA of one chunk as Kokoro's phonemes (before unknown symbols are dropped). */
-export function espeakIpaToKokoro({ ipa }: { ipa: string }): string {
+/**
+ * The IPA of one chunk as Kokoro's phonemes (before unknown symbols are
+ * dropped). German needs two more steps: "ç" (ich, nicht) is composed again,
+ * because the model knows it as one symbol, and the short "ʏ", which the model
+ * lacks, becomes a long "yː": with a plain "y" the voice says "kenne" for
+ * "kümmere". Other languages are left as they were.
+ */
+export function espeakIpaToKokoro({
+  ipa,
+  language,
+}: {
+  ipa: string;
+  language?: string;
+}): string {
   // Decomposed, so a nasal vowel ("ĩ") is its vowel plus a tilde the vocabulary drops, not a symbol it lacks.
   let result = ipa
     .normalize("NFD")
@@ -107,6 +119,8 @@ export function espeakIpaToKokoro({ ipa }: { ipa: string }): string {
     .join(" ");
   for (const [from, to] of ESPEAK_TO_KOKORO)
     result = result.replaceAll(from, to);
+  if (language?.split("-")[0] === "de")
+    result = result.replaceAll("c\u0327", "ç").replaceAll("ʏ", "yː");
   return result
     .replaceAll("^", "")
     .replaceAll("-", "")
@@ -140,23 +154,13 @@ export function assemblePieces({
   return out.trim().replaceAll("«", "(").replaceAll("»", ")");
 }
 
-/** eSpeak NG's IPA as it prints it (stress and length marks kept), for models trained on it (Piper). */
-export function espeakIpaRaw({ ipa }: { ipa: string }): string {
-  return ipa
-    .replaceAll(/\([a-z-]+\)/g, "")
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0)
-    .join(" ");
-}
-
 export function createEspeakPhonemizer({
   program,
   runner = bunEspeakRunner,
-  notation = "kokoro",
+  missingReason = ESPEAK_REQUIRED_REASON,
 }: {
-  /** Which phoneme notation the model expects: Kokoro's single symbols, or eSpeak NG's own IPA. */
-  notation?: "kokoro" | "espeak";
+  /** What to say while the program is not installed. */
+  missingReason?: string;
   /** The installed eSpeak NG program on this server, or undefined while it is not there. */
   program: () => Promise<SpeechProgram | undefined>;
   runner?: EspeakRunner;
@@ -165,7 +169,7 @@ export function createEspeakPhonemizer({
     if (!LANGUAGE_PATTERN.test(language))
       throw new Error(`Invalid language "${language}"`);
     const installed = await program();
-    if (!installed) throw new Error(ESPEAK_REQUIRED_REASON);
+    if (!installed) throw new Error(missingReason);
     const run = async (input: string) => {
       // An argument array, no shell; `--` so text starting with "-" is text.
       const result = await runner.run({
@@ -173,7 +177,7 @@ export function createEspeakPhonemizer({
         args: [
           "-q",
           "--ipa",
-          ...(notation === "kokoro" ? ["--tie=^"] : []),
+          "--tie=^",
           "-v",
           language,
           "--",
@@ -188,7 +192,8 @@ export function createEspeakPhonemizer({
         );
       return result.stdout;
     };
-    const convert = notation === "kokoro" ? espeakIpaToKokoro : espeakIpaRaw;
+    const convert = (args: { ipa: string }) =>
+      espeakIpaToKokoro({ ...args, language });
     const pieces = piecesOf({ text });
     const words = pieces.filter((piece) => piece.kind === "words");
     if (words.length === 0) return assemblePieces({ pieces, phonemes: [] });
