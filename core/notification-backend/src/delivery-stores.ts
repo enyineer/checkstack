@@ -12,6 +12,7 @@ import {
 } from "./delivery-schedule";
 
 type Db = SafeDatabase<typeof schema>;
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Delivery schedule (quiet hours + per-channel mode)
@@ -180,7 +181,8 @@ export interface NewHeldItem {
 }
 
 export interface DigestStore {
-  insert(args: { item: NewHeldItem }): Promise<void>;
+  /** Hold one message; with `tx`, as part of that transaction. */
+  insert(args: { item: NewHeldItem; tx?: Tx }): Promise<void>;
   /**
    * Atomically claim items whose `releaseAt` has passed and that nobody holds a
    * live claim on. Two pods calling this concurrently receive DISJOINT sets
@@ -246,8 +248,8 @@ function toHeldItem(
 export function createDigestStore({ db }: { db: Db }): DigestStore {
   const t = schema.notificationDigestItems;
   return {
-    async insert({ item }) {
-      await db.insert(t).values(item);
+    async insert({ item, tx = db }) {
+      await tx.insert(t).values(item);
     },
 
     async claimDue({ now, claimToken, limit, leaseMs }) {
