@@ -393,7 +393,7 @@ describe("sip VoiceProvider", () => {
         to: "",
       });
       expect(result.ok).toBe(false);
-      expect(result.message).toContain("did not answer OPTIONS");
+      expect(result.message).toContain("did not answer (tried 127.0.0.1:");
     }, 15_000);
 
     it("places a short test call that plays a chime, or speaks when a synthesizer is given", async () => {

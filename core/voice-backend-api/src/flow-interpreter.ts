@@ -154,6 +154,31 @@ function advance({
   return finish({ state: current, commands: out, outcome: "hangup" });
 }
 
+/**
+ * What the call says from node `nodeId` until it next waits for the callee or
+ * ends, so that it can be prepared before the call gets there.
+ */
+export function textsFrom({
+  flow,
+  state,
+  nodeId,
+  nodes,
+}: {
+  flow: CompiledCallFlow;
+  state: InterpreterState;
+  nodeId: string;
+  nodes: FlowNodeRegistry;
+}): string[] {
+  return advance({ flow, state, nodeId, commands: [], nodes }).commands.flatMap(
+    (command) => {
+      if (command.type === "say") return [command.text];
+      if (command.type === "gather" || command.type === "listen")
+        return [command.prompt];
+      return [];
+    },
+  );
+}
+
 /** The node awaiting input, when the event is about it. */
 function waitingNode({
   flow,

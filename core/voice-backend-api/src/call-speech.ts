@@ -1,0 +1,361 @@
+/**
+ * The speech of ONE call, produced ahead of the moment it is heard.
+ *
+ * A model voice on a CPU takes seconds for a sentence. A provider on which
+ * Checkstack speaks therefore gets this synthesizer instead of the platform's:
+ *
+ * - the opening (everything the flow says before it first waits for the callee)
+ *   is produced as soon as the call is created, while the phone rings;
+ * - whatever can follow a question is produced while that question plays;
+ * - when the first sentence is still not ready at pickup, a short fixed line
+ *   (or a tone) is heard first, so nobody hangs up on silence.
+ *
+ * Pod-local and in memory: it lives as long as the call it belongs to and is
+ * never a source of truth (the clips themselves are cached by the platform).
+ */
+import {
+  FALLBACK_LOCALE,
+  initialInterpreterState,
+  type CompiledCallFlow,
+} from "@checkstack/voice-common";
+import { extractErrorMessage } from "@checkstack/common";
+import { interpretCall, textsFrom } from "./flow-interpreter";
+import type { FlowNodeRegistry } from "./flow-node";
+import type { SynthesizeArgs, TtsResult, TtsSynthesizer } from "./index";
+
+/** Sentences one pod produces ahead of time at once; more wait their turn. */
+export const MAX_PARALLEL_PREPARATIONS = 2;
+/** How long the first sentence may take after it is asked for before the opening line plays. */
+export const OPENING_GRACE_MS = 300;
+
+/** The fixed line heard while the first sentence is still being produced. */
+const OPENINGS: Record<string, string> = {
+  en: "This is Checkstack with an alert.",
+  de: "Hier ist Checkstack mit einer Meldung.",
+};
+
+/** The opening line of a locale; undefined without a translation (a tone plays then). */
+export function openingText({ locale }: { locale: string }): string | undefined {
+  return OPENINGS[locale] ?? OPENINGS[locale.split("-")[0] ?? ""];
+}
+
+/** Every opening line, to be prerendered with the other fixed texts. */
+export function openingTexts(): Array<{ text: string; locale: string }> {
+  return Object.entries(OPENINGS).map(([locale, text]) => ({
+    text,
+    locale: locale === "en" ? FALLBACK_LOCALE : locale,
+  }));
+}
+
+/** A short two-tone signal: 8 kHz 16-bit PCM. */
+function tone(): TtsResult {
+  const samples = new Int16Array(4000);
+  for (let index = 0; index < samples.length; index++) {
+    const hz = index < 2000 ? 660 : 880;
+    samples[index] = Math.round(
+      6000 * Math.sin((2 * Math.PI * hz * index) / 8000),
+    );
+  }
+  return {
+    audio: new Uint8Array(samples.buffer),
+    format: "pcm_s16le_8k",
+    durationMs: 500,
+  };
+}
+
+/** One sentence being produced: its pieces can be read while more arrive. */
+interface Sentence {
+  readonly pieces: readonly TtsResult[];
+  readonly done: boolean;
+  /** Set when production failed. */
+  readonly failure: { error: unknown } | undefined;
+  /** Start producing now; later calls return the same run. */
+  produce(): Promise<void>;
+  /** Resolves when a piece is added or production ends. */
+  changed(): Promise<void>;
+}
+
+/** What is spoken for `args`: its text may still be being written. */
+async function spokenArgs({
+  args,
+  rewrite,
+}: {
+  args: SynthesizeArgs;
+  rewrite: Promise<string> | undefined;
+}): Promise<SynthesizeArgs> {
+  return rewrite ? { ...args, text: await rewrite } : args;
+}
+
+function sentence({
+  tts,
+  args,
+  rewrite,
+  signal,
+}: {
+  tts: TtsSynthesizer;
+  args: SynthesizeArgs;
+  rewrite?: Promise<string>;
+  signal?: AbortSignal;
+}): Sentence {
+  const pieces: TtsResult[] = [];
+  let done = false;
+  let failure: { error: unknown } | undefined;
+  let running: Promise<void> | undefined;
+  let next = Promise.withResolvers<void>();
+  const notify = () => {
+    const current = next;
+    next = Promise.withResolvers<void>();
+    current.resolve();
+  };
+  const finish = () => {
+    done = true;
+    notify();
+  };
+  signal?.addEventListener("abort", finish, { once: true });
+  const run = async () => {
+    try {
+      const spoken = await spokenArgs({ args, rewrite });
+      if (signal?.aborted) return;
+      for await (const piece of tts.synthesizeStream(spoken)) {
+        if (signal?.aborted) return;
+        pieces.push(piece);
+        notify();
+      }
+    } catch (error) {
+      failure = { error };
+    } finally {
+      finish();
+    }
+  };
+  return {
+    pieces,
+    get done() {
+      return done;
+    },
+    get failure() {
+      return failure;
+    },
+    produce: () => (running ??= run()),
+    changed: () => (done ? Promise.resolve() : next.promise),
+  };
+}
+
+const keyOf = ({ text, locale, voice }: SynthesizeArgs) =>
+  JSON.stringify([locale, voice ?? "", text]);
+
+/** Runs at most `limit` productions at once, in the order they were added. */
+export function createPreparationQueue({ limit }: { limit: number }) {
+  const waiting: Array<() => Promise<void>> = [];
+  let active = 0;
+  const pump = () => {
+    while (active < limit && waiting.length > 0) {
+      active++;
+      void waiting.shift()!().finally(() => {
+        active--;
+        pump();
+      });
+    }
+  };
+  return {
+    add(job: () => Promise<void>) {
+      waiting.push(job);
+      pump();
+    },
+  };
+}
+
+export type PreparationQueue = ReturnType<typeof createPreparationQueue>;
+
+/** One per pod, shared by all its calls. */
+const podQueue = createPreparationQueue({ limit: MAX_PARALLEL_PREPARATIONS });
+
+/**
+ * For each question of the flow: the texts that can be spoken after it is
+ * answered (or not), up to the next question.
+ */
+function followUpsOf({
+  flow,
+  nodes,
+}: {
+  flow: CompiledCallFlow;
+  nodes: FlowNodeRegistry;
+}): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  const state = initialInterpreterState();
+  for (const node of flow.nodes) {
+    const definition = nodes.get(node.type);
+    if (!definition?.asksCaller) continue;
+    const step = definition.enter({
+      node,
+      ctx: { composed: undefined, messages: flow.messages },
+    });
+    if (step.kind !== "wait") continue;
+    const { command } = step;
+    if (command.type !== "gather" && command.type !== "listen") continue;
+    const texts = Object.values(node.routes).flatMap((nodeId) =>
+      textsFrom({ flow, state, nodeId, nodes }),
+    );
+    out.set(command.prompt, [...new Set(texts)]);
+  }
+  return out;
+}
+
+/**
+ * The synthesizer of one call. Creating it starts producing the opening speech
+ * and returns at once. Abort `signal` when the call is over: nothing further
+ * is produced for it.
+ */
+export function createCallSpeech({
+  tts,
+  flow,
+  nodes,
+  locale,
+  signal,
+  graceMs = OPENING_GRACE_MS,
+  queue = podQueue,
+  rewrites,
+  log,
+}: {
+  tts: TtsSynthesizer;
+  flow: CompiledCallFlow;
+  nodes: FlowNodeRegistry;
+  locale: string;
+  signal?: AbortSignal;
+  graceMs?: number;
+  queue?: PreparationQueue;
+  /**
+   * Texts of the flow that are replaced once written (an assistant's text for
+   * its fallback). A promise must resolve to what is spoken and never reject.
+   */
+  rewrites?: ReadonlyMap<string, Promise<string>>;
+  log?: (message: string) => void;
+}): TtsSynthesizer {
+  const sentences = new Map<string, Sentence>();
+  const sentenceFor = (args: SynthesizeArgs) => {
+    const key = keyOf(args);
+    let found = sentences.get(key);
+    if (!found) {
+      found = sentence({
+        tts,
+        args,
+        rewrite: rewrites?.get(args.text),
+        signal,
+      });
+      sentences.set(key, found);
+    }
+    return found;
+  };
+  const prepare = (texts: readonly string[]) => {
+    for (const text of texts) {
+      if (text.trim() === "") continue;
+      const wanted = sentenceFor({ text, locale });
+      // A text still being written must not hold a place in the queue.
+      void Promise.resolve(rewrites?.get(text)).then(() =>
+        queue.add(() => wanted.produce()),
+      );
+    }
+  };
+
+  // The opening line is prerendered, so it does not wait for a free place.
+  const line = openingText({ locale });
+  const opening =
+    line === undefined ? undefined : sentenceFor({ text: line, locale });
+  void opening?.produce();
+
+  const followUps = followUpsOf({ flow, nodes });
+  prepare(
+    interpretCall({
+      flow,
+      state: initialInterpreterState(),
+      event: { type: "start" },
+      nodes,
+    }).commands.flatMap((command) => {
+      if (command.type === "say") return [command.text];
+      if (command.type === "gather" || command.type === "listen")
+        return [command.prompt];
+      return [];
+    }),
+  );
+
+  async function* read({
+    args,
+    wanted,
+  }: {
+    args: SynthesizeArgs;
+    wanted: Sentence;
+  }): AsyncGenerator<TtsResult, void, undefined> {
+    let index = 0;
+    for (;;) {
+      if (index < wanted.pieces.length) {
+        yield wanted.pieces[index++]!;
+        continue;
+      }
+      if (!wanted.done) {
+        await wanted.changed();
+        continue;
+      }
+      if (!wanted.failure) return;
+      // Producing it ahead failed: try once more now, then let the error through.
+      sentences.delete(keyOf(args));
+      if (index > 0) throw wanted.failure.error;
+      log?.(
+        `Preparing speech failed, trying again: ${extractErrorMessage(wanted.failure.error)}`,
+      );
+      yield* tts.synthesizeStream(
+        await spokenArgs({ args, rewrite: rewrites?.get(args.text) }),
+      );
+      return;
+    }
+  }
+
+  /** The sentence a caller asks for starts at once, whatever the queue holds. */
+  const demand = (args: SynthesizeArgs) => {
+    prepare(followUps.get(args.text) ?? []);
+    const wanted = sentenceFor(args);
+    void wanted.produce();
+    return wanted;
+  };
+
+  let first = true;
+  return {
+    async synthesize(args) {
+      const pieces: TtsResult[] = [];
+      for await (const piece of read({ args, wanted: demand(args) }))
+        pieces.push(piece);
+      return joined({ pieces });
+    },
+    async *synthesizeStream(args) {
+      const isFirst = first;
+      first = false;
+      const wanted = demand(args);
+      if (isFirst && wanted.pieces.length === 0 && !wanted.done) {
+        const { promise, resolve } = Promise.withResolvers<void>();
+        const timer = setTimeout(resolve, graceMs);
+        await Promise.race([wanted.changed(), promise]);
+        clearTimeout(timer);
+        if (wanted.pieces.length === 0 && !wanted.done) {
+          if (opening && opening.done && opening.pieces.length > 0)
+            yield* opening.pieces;
+          else yield tone();
+        }
+      }
+      yield* read({ args, wanted });
+    },
+  };
+}
+
+function joined({ pieces }: { pieces: readonly TtsResult[] }): TtsResult {
+  const audio = new Uint8Array(
+    pieces.reduce((sum, piece) => sum + piece.audio.byteLength, 0),
+  );
+  let offset = 0;
+  for (const piece of pieces) {
+    audio.set(piece.audio, offset);
+    offset += piece.audio.byteLength;
+  }
+  return {
+    audio,
+    format: pieces[0]?.format ?? "pcm_s16le_8k",
+    durationMs: pieces.reduce((sum, piece) => sum + piece.durationMs, 0),
+  };
+}

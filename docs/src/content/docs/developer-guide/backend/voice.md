@@ -246,6 +246,22 @@ A provider without its own speech receives a `TtsSynthesizer`, and a plugin can 
 
 The engines come from the speech library (see [Speech providers](/checkstack/developer-guide/backend/speech-providers/)): Flite and espeak-ng run as subprocesses from the data volume (they are downloaded on request, never part of the image), and remote servers use an OpenAI-compatible client. If no engine is installed or configured, `checkAvailable` reports a configuration error that the voice settings and the test call show; nothing crashes. Synthesized prompts are cached keyed by engine, locale, voice and text, so every pod reuses them; a model engine (`chunked`) is spoken in short chunks that stream to the provider (`TtsSynthesizer.synthesizeStream`) and are cached per chunk in shared storage (see [Speech providers](/checkstack/developer-guide/backend/speech-providers/)). `@checkstack/voice-backend-api` exports `resamplePcm16`; the G.711 codecs live in the SIP provider.
 
+### Speech prepared ahead of a call
+
+For a provider with `usesPlatformSpeech`, the platform passes a synthesizer of that one call, created with `createCallSpeech` from `@checkstack/voice-backend-api`:
+
+```ts
+const tts = createCallSpeech({ tts: platformTts, flow, nodes, locale, signal, rewrites });
+```
+
+- It starts producing everything said up to the first question as soon as the call is created, without delaying the dial.
+- While a question plays, it prepares what can follow each answer. A pod produces at most two such sentences at once.
+- When the first sentence is not ready 300 ms after it is asked for, `synthesizeStream` first yields a fixed line (English and German, prerendered), or a short tone.
+- `rewrites` replaces a fallback text with the assistant's text once that is written.
+- Aborting `signal` stops further production.
+
+A provider only has to call `synthesizeStream` for what it speaks and to play the pieces as they arrive.
+
 ## Speech to text
 
 Contribute an engine with `speechToTextEngineExtensionPoint`; [Speech providers](/checkstack/developer-guide/backend/speech-providers/) has the full contract.
@@ -290,7 +306,7 @@ export interface CallConversationContext {
 
 **Which AI connection.** The voice setting `assistant-settings` (Settings > Voice calls > Assistant; RPCs `getAssistantSettings`, `setAssistantSettings`, rule `voice.provider.manage`) holds the id of the connection calls use. Nothing is ever picked implicitly: with none chosen, or a chosen one that was deleted, the assistant is off and calls speak their fixed texts. The id travels with every `compose` and `respond` call, and the platform reads it again when a spoken answer arrives, so a change applies to calls in progress.
 
-**Composing.** When a call is placed from the queue, the platform asks `compose` for every assistant-written `say` node at once, each within its node's budget (`budgetSeconds`, default 4 seconds), before the provider is called. A node that fails, times out or comes back empty is left out and the interpreter speaks its fallback. The text is sanitized again by the platform (`sanitizeComposedText`: markup, links and control characters out, cut to `maxWords`). The builder's preview uses the same path through the RPC `previewAssistantText`, held to the node's own budget, and reports whether the fallback would be spoken. It is a read that spends AI tokens per call, so it is declared `operationType: "mutation"` (never cached, refetched or retried like a query).
+**Composing.** When a call is placed from the queue, the platform asks `compose` for every assistant-written `say` node at once, each within its node's budget (`budgetSeconds`, default 4 seconds). For a provider with `usesPlatformSpeech` this runs while the phone rings and does not delay the dial (unless another step speaks the same words as a fallback); for other providers it finishes before the provider is called. A node that fails, times out or comes back empty is left out and the interpreter speaks its fallback. The text is sanitized again by the platform (`sanitizeComposedText`: markup, links and control characters out, cut to `maxWords`). The builder's preview uses the same path through the RPC `previewAssistantText`, held to the node's own budget, and reports whether the fallback would be spoken. It is a read that spends AI tokens per call, so it is declared `operationType: "mutation"` (never cached, refetched or retried like a query).
 
 **Responding.** In an assistant-mode `listen` node the provider records, transcribes, and calls `understandSpeech({ step, text, confidence, responder })`. The cheap phrase matcher runs first; only when it finds nothing, and only in `assistant` mode, the platform's `createCallResponder` asks the engine, under hard limits:
 

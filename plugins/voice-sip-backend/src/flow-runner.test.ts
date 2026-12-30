@@ -75,6 +75,12 @@ function stubTts() {
   return { tts, texts };
 }
 
+/** Consume a prompt as a real call does when it plays it. */
+async function play(prompt: GatherArgs["promptPcm"]) {
+  if (prompt === undefined || prompt instanceof Uint8Array) return;
+  for await (const pcm of prompt) void pcm;
+}
+
 /** A scripted call: each gather pops the next answer. */
 function fakeCall({ answers }: { answers: GatherResult[] }) {
   const log: string[] = [];
@@ -91,6 +97,7 @@ function fakeCall({ answers }: { answers: GatherResult[] }) {
       log.push(`pause:${ms}`);
     },
     gather: async (args: GatherArgs) => {
+      await play(args.promptPcm);
       const answer = answers.shift() ?? {
         reason: "timeout" as const,
         digits: "",
