@@ -1,4 +1,7 @@
-import { withBoundedBody } from "@checkstack/backend-api";
+import {
+  withBoundedBody,
+  boundedFetch,
+} from "@checkstack/backend-api";
 import { z } from "zod";
 import type { IntegrationProvider, GetConnectionOptionsParams, ConnectionOption } from "@checkstack/integration-backend-api";
 import {
@@ -81,7 +84,7 @@ async function fetchWebexRooms(
   { success: true; rooms: WebexRoom[] } | { success: false; error: string }
 > {
   try {
-    const answer = await fetch(`${WEBEX_API_BASE}/rooms?type=group&max=100`, {
+    const answer = await boundedFetch(`${WEBEX_API_BASE}/rooms?type=group&max=100`, {
       headers: { Authorization: `Bearer ${botToken}` },
       signal: AbortSignal.timeout(10_000),
     });
@@ -102,7 +105,7 @@ async function testWebexConnection(
   { success: true; botName: string } | { success: false; error: string }
 > {
   try {
-    const answer = await fetch(`${WEBEX_API_BASE}/people/me`, {
+    const answer = await boundedFetch(`${WEBEX_API_BASE}/people/me`, {
       headers: { Authorization: `Bearer ${botToken}` },
       signal: AbortSignal.timeout(10_000),
     });

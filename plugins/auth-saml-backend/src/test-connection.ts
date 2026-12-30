@@ -1,3 +1,4 @@
+import { boundedFetch } from "@checkstack/backend-api";
 import { X509Certificate } from "node:crypto";
 import * as samlify from "samlify";
 import {
@@ -67,7 +68,7 @@ export function describeCertExpiry({
  */
 export async function testSamlConfig({
   config,
-  fetchImpl = fetch,
+  fetchImpl = boundedFetch,
   now = () => new Date(),
 }: {
   config: SamlTestConfig;

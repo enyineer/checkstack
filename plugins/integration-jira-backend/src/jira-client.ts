@@ -1,4 +1,7 @@
-import { withBoundedBody } from "@checkstack/backend-api";
+import {
+  withBoundedBody,
+  boundedFetch,
+} from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/common";
 import type {
   JiraProject,
@@ -277,7 +280,7 @@ export function createJiraClient(options: JiraClientOptions) {
   async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const url = `${baseUrl.replace(/\/$/, "")}/rest/api/${apiVersion}${path}`;
 
-    const answer = await fetch(url, {
+    const answer = await boundedFetch(url, {
       ...init,
       headers: {
         Authorization: authHeader,
@@ -796,7 +799,7 @@ export function createJiraClient(options: JiraClientOptions) {
       // Jira returns 204 No Content for transitions — bypass `request`
       // which always tries to JSON-parse the body.
       const url = plan.url;
-      const answer = await fetch(url, {
+      const answer = await boundedFetch(url, {
         method: plan.method,
         body: JSON.stringify(plan.body),
         headers: {

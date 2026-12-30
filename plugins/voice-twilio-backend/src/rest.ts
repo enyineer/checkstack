@@ -1,3 +1,4 @@
+import { boundedFetch } from "@checkstack/backend-api";
 import { z } from "zod";
 import { trimTrailingSlashes, type TwilioConfig } from "./config";
 
@@ -73,7 +74,7 @@ async function failure({
  * point it at a local stub; production uses the real API.
  */
 export function createTwilioRestClient({
-  fetchImpl = fetch,
+  fetchImpl = boundedFetch,
   apiBase = TWILIO_API_BASE,
 }: { fetchImpl?: FetchLike; apiBase?: string } = {}) {
   const accountUrl = ({ config }: { config: TwilioConfig }) =>

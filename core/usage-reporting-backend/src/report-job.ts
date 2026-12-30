@@ -32,7 +32,7 @@ const daysBefore = ({ date, days }: { date: Date; days: number }): Date =>
 export async function runDailyReport({
   store,
   service,
-  fetch,
+  fetch: send,
   endpoint,
   isSecondaryInstance,
   now = () => new Date(),
@@ -60,7 +60,7 @@ export async function runDailyReport({
 
   let status: string;
   try {
-    const response = await fetch(endpoint, {
+    const response = await send(endpoint, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(report),

@@ -1,4 +1,7 @@
-import { withBoundedBody } from "@checkstack/backend-api";
+import {
+  withBoundedBody,
+  boundedFetch,
+} from "@checkstack/backend-api";
 /**
  * Webex action — post a markdown message to a Webex room.
  *
@@ -125,7 +128,7 @@ async function postWebexMessage(params: {
 > {
   try {
     const request = buildWebexRequest(params);
-    const answer = await fetch(request.url, {
+    const answer = await boundedFetch(request.url, {
       method: request.method,
       headers: request.headers,
       body: JSON.stringify(request.body),

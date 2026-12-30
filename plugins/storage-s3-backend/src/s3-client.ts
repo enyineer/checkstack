@@ -1,5 +1,9 @@
 import tls from "node:tls";
-import { resolveOutboundCaIf } from "@checkstack/backend-api";
+import {
+  resolveOutboundCaIf,
+  readTruncatedText,
+  withBoundedBody,
+} from "@checkstack/backend-api";
 import { signRequest, sha256HexOf, uriEncode } from "./sigv4";
 
 /**
@@ -82,8 +86,14 @@ const decodeXml = (value: string) =>
     .replaceAll("&apos;", "'")
     .replaceAll("&amp;", "&");
 
+/** A listing of 1000 keys, the largest XML answer, stays far below this. */
+const MAX_ANSWER_BYTES = 8 * 1024 * 1024;
+
 async function failure({ response }: { response: Response }): Promise<S3Error> {
-  const text = await response.text().catch(() => "");
+  const { text } = await readTruncatedText({
+    response,
+    maxBytes: MAX_ANSWER_BYTES,
+  }).catch(() => ({ text: "" }));
   return new S3Error(
     response.status,
     tag({ xml: text, name: "Code" }) ?? response.statusText ?? "Error",
@@ -103,7 +113,9 @@ export interface S3Head {
  */
 export function createS3Client(options: S3ClientOptions) {
   const doFetch: S3Fetch =
-    options.fetchImpl ?? ((input, init) => fetch(input, init));
+    options.fetchImpl ??
+    // Objects are streamed; every other answer is limited below.
+    ((input, init) => fetch(input, init));
   const endpoint =
     options.endpoint === undefined
       ? undefined
@@ -202,9 +214,12 @@ export function createS3Client(options: S3ClientOptions) {
     });
     // A download is read at the caller's pace, so only its start is timed.
     // Every other answer is small and read under the same limit.
-    if (method === "GET" && key !== undefined) clearTimeout(timer);
-    else timer.unref?.();
-    return response;
+    if (method === "GET" && key !== undefined) {
+      clearTimeout(timer);
+      return response;
+    }
+    timer.unref?.();
+    return withBoundedBody({ response, maxBytes: MAX_ANSWER_BYTES });
   };
 
   return {

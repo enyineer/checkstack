@@ -1,4 +1,7 @@
-import { withBoundedBody } from "@checkstack/backend-api";
+import {
+  withBoundedBody,
+  boundedFetch,
+} from "@checkstack/backend-api";
 import {
   assertKeptSecretsStayWithDestination,
   type SecretBackend,
@@ -115,7 +118,7 @@ export function createVaultBackend(deps: VaultBackendDeps): SecretBackend {
   const fetchImpl: FetchLike =
     deps.fetchImpl ??
     ((url, init) =>
-      fetch(url, init).then((answer) => {
+      boundedFetch(url, init).then((answer) => {
         const r = withBoundedBody({
           response: answer,
           maxBytes: MAX_VAULT_RESPONSE_BYTES,

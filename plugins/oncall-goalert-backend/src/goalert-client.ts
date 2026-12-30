@@ -1,3 +1,4 @@
+import { boundedFetch } from "@checkstack/backend-api";
 import { z } from "zod";
 import { extractErrorMessage } from "@checkstack/common";
 import type { ProviderShift } from "@checkstack/oncall-backend-api";
@@ -226,7 +227,7 @@ export function shiftsInWindow({
 
 export function createGoAlertClient({
   config,
-  fetchImpl = fetch,
+  fetchImpl = boundedFetch,
 }: {
   config: GoAlertConnectionConfig;
   fetchImpl?: typeof fetch;
@@ -403,7 +404,7 @@ export async function postGenericAlert({
   config,
   integrationKey,
   body,
-  fetchImpl = fetch,
+  fetchImpl = boundedFetch,
 }: {
   config: Pick<GoAlertConnectionConfig, "baseUrl">;
   integrationKey: string;

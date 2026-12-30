@@ -4,6 +4,12 @@
  */
 
 /**
+ * The limit of every outgoing client that sets none of its own. Far above any
+ * API answer, far below what a pod can hold.
+ */
+export const DEFAULT_MAX_RESPONSE_BYTES = 32 * 1024 * 1024;
+
+/**
  * The response with its body cut off at `maxBytes`: reading more fails. The
  * limit counts decompressed bytes. Wrap every response of an outgoing call
  * before reading it with `text()` / `json()`.
@@ -15,8 +21,10 @@ export function withBoundedBody({
   response: Response;
   maxBytes: number;
 }): Response {
-  // A 204/205/304 cannot be rebuilt with a body.
-  if (!response.body || [204, 205, 304].includes(response.status)) return response;
+  // A 101 or a 204/205/304 cannot be rebuilt with a body.
+  if (!response.body || response.status < 200 || [204, 205, 304].includes(response.status)) {
+    return response;
+  }
   const reader = response.body.getReader();
   let read = 0;
   const body = new ReadableStream<Uint8Array>({
@@ -33,10 +41,15 @@ export function withBoundedBody({
     },
     cancel: (reason) => reader.cancel(reason),
   });
-  return new Response(body, {
+  const bounded = new Response(body, {
     status: response.status,
     statusText: response.statusText,
     headers: response.headers,
+  });
+  // A rebuilt Response forgets where it came from.
+  return Object.defineProperties(bounded, {
+    url: { value: response.url },
+    redirected: { value: response.redirected },
   });
 }
 
@@ -71,3 +84,23 @@ export async function readTruncatedText({
     text += decoder.decode(value, { stream: true });
   }
 }
+
+/**
+ * `fetch` whose answer is limited to `maxResponseBytes`. Server code calls this
+ * (or `createExternalFetch` / `createGuardedFetch`), never the global `fetch`:
+ * `scripts/unbounded-response.test.ts` enforces it.
+ */
+export function createBoundedFetch({
+  maxResponseBytes = DEFAULT_MAX_RESPONSE_BYTES,
+}: { maxResponseBytes?: number } = {}): typeof fetch {
+  const bounded = async (input: RequestInfo | URL, init?: RequestInit) =>
+    // Read at call time: tests and the trust wrapper replace the global.
+    withBoundedBody({
+      response: await fetch(input, init),
+      maxBytes: maxResponseBytes,
+    });
+  return Object.assign(bounded, { preconnect: fetch.preconnect });
+}
+
+/** {@link createBoundedFetch} with the default limit. */
+export const boundedFetch: typeof fetch = createBoundedFetch();

@@ -1,3 +1,4 @@
+import { createBoundedFetch } from "@checkstack/backend-api";
 import type {
   GitOpsProviderPreviewArgs,
   GitOpsProviderType,
@@ -147,6 +148,9 @@ function rejectedImports({
   });
 }
 
+/** A whole catalog is one answer, far larger than other API answers. */
+const catalogFetch = createBoundedFetch({ maxResponseBytes: 128 * 1024 * 1024 });
+
 /** Read the raw catalog items and the trimmed base URL. */
 async function readCatalogItems({
   target,
@@ -210,7 +214,7 @@ export async function readBackstageGroups({
   const { items } = await readCatalogItems({
     target,
     ...(authToken === undefined ? {} : { authToken }),
-    fetchFn: fetchFn ?? fetch,
+    fetchFn: fetchFn ?? catalogFetch,
   });
   return items
     .filter((item) => isKind({ item, kind: "group" }))
@@ -236,7 +240,7 @@ export async function readBackstageUserKeys({
   const { items } = await readCatalogItems({
     target,
     ...(authToken === undefined ? {} : { authToken }),
-    fetchFn: fetchFn ?? fetch,
+    fetchFn: fetchFn ?? catalogFetch,
   });
   const entries: Array<{ userRef: string; key: string }> = [];
   for (const item of items) {
@@ -288,7 +292,7 @@ export async function readBackstageCatalogReport({
   const { base, entities, rejected } = await readCatalogEntities({
     target,
     ...(authToken === undefined ? {} : { authToken }),
-    fetchFn: fetchFn ?? fetch,
+    fetchFn: fetchFn ?? catalogFetch,
   });
   // A link or an owner missing from the report would look removed.
   const [unreadable] = rejected;
@@ -320,7 +324,7 @@ export function createBackstageImportScraper(): GitOpsProviderType["scraper"] {
   return {
     async discoverFiles(options) {
       const extras = backstageImportExtrasSchema.parse(options.config ?? {});
-      const doFetch = options.fetch ?? fetch;
+      const doFetch = options.fetch ?? catalogFetch;
       const { base, entities, rejected } = await readCatalogEntities({
         target: options.target,
         ...(options.authToken === undefined ? {} : { authToken: options.authToken }),
@@ -368,7 +372,7 @@ export async function previewBackstageImport(
   options: GitOpsProviderPreviewArgs,
 ): Promise<Record<string, unknown>> {
   const extras = backstageImportExtrasSchema.parse(options.config ?? {});
-  const doFetch = options.fetch ?? fetch;
+  const doFetch = options.fetch ?? catalogFetch;
   const { base, entities, rejected } = await readCatalogEntities({
     target: options.target,
     ...(options.authToken === undefined ? {} : { authToken: options.authToken }),

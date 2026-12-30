@@ -1,3 +1,4 @@
+import { boundedFetch } from "@checkstack/backend-api";
 import { minimatch } from "minimatch";
 import { extractErrorMessage } from "@checkstack/common";
 import type {
@@ -203,7 +204,7 @@ export const gitlabScraper: Scraper = {
       authToken,
       baseUrl,
       logger,
-      fetch: fetchFn = globalThis.fetch,
+      fetch: fetchFn = boundedFetch,
     } = options;
 
     const apiUrl = baseUrl ?? DEFAULT_GITLAB_API_URL;

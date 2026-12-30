@@ -26,7 +26,10 @@ import {
   Versioned,
 } from "@checkstack/common";
 import { z } from "zod";
-import { createBackendPlugin } from "@checkstack/backend-api";
+import {
+  createBackendPlugin,
+  boundedFetch,
+} from "@checkstack/backend-api";
 import { DISCORD_NO_MENTIONS, discordMessageFormat, escapeDiscordText } from "./format";
 import { pluginMetadata } from "./plugin-metadata";
 import {
@@ -232,7 +235,7 @@ export function discordChannelOptions({
 export async function listDiscordChannels({
   token,
   guildId,
-  fetchImpl = globalThis.fetch,
+  fetchImpl = boundedFetch,
 }: {
   token: string;
   guildId: string;
@@ -690,7 +693,7 @@ function createDiscordStrategy({
       const doFetch =
         target.kind === "webhook"
           ? createWebhookFetch({ logger, ...egress })
-          : (apiFetch ?? globalThis.fetch);
+          : (apiFetch ?? boundedFetch);
       const response = await doFetch(url, {
         method: "PATCH",
         headers: {

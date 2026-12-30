@@ -30,7 +30,7 @@ export type JsonFetch = (
  * downstream.
  */
 export async function fetchReleases({
-  fetch,
+  fetch: send,
   url,
   version,
 }: {
@@ -38,7 +38,7 @@ export async function fetchReleases({
   url: string;
   version: string;
 }): Promise<GithubRelease[]> {
-  const response = await fetch(url, {
+  const response = await send(url, {
     method: "GET",
     headers: {
       Accept: GITHUB_ACCEPT,
