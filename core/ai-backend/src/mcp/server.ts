@@ -37,6 +37,7 @@ import {
   renderDocsMarkdown,
 } from "./docs-resources";
 import { buildMcpInstructions, withWorkingRulesGuide } from "./instructions";
+import { handleJsonRpcBody, type McpRequest } from "./json-rpc";
 import type { McpToolMutator } from "./mutator";
 import { InvalidCursorError, MCP_PAGE_SIZE, paginate } from "./pagination";
 import {
@@ -123,13 +124,6 @@ export type McpRecordExecuted = (args: {
   toolName: string;
   argsHash: string;
 }) => Promise<void>;
-
-interface JsonRpcRequest {
-  jsonrpc: string;
-  id?: string | number | null;
-  method: string;
-  params?: Record<string, unknown>;
-}
 
 type JsonRpcId = string | number | null;
 
@@ -801,7 +795,9 @@ export function createMcpRequestHandler({
     }
   };
 
-  return async function handleMcpRequest(req: Request): Promise<Response> {
+  return handleMcpRequest;
+
+  async function handleMcpRequest(req: Request): Promise<Response> {
     if (req.method !== "POST") {
       // No server-initiated SSE stream: clients use POST request/response.
       return new Response(null, { status: 405 });
@@ -824,22 +820,39 @@ export function createMcpRequestHandler({
     // so the answer names no request id.
     if (!principal) return unauthorized(null);
 
-    let payload: JsonRpcRequest;
+    let body: unknown;
     try {
-      payload = (await req.json()) as JsonRpcRequest;
+      body = await req.json();
     } catch {
       return jsonResponse(rpcError(null, RPC_PARSE_ERROR, "Parse error"), {
         status: 400,
       });
     }
 
-    const id = payload.id ?? null;
-    const params = payload.params;
+    return handleJsonRpcBody({
+      body,
+      protocolVersion: req.headers.get("mcp-protocol-version"),
+      handle: (payload) =>
+        handleRequest({ payload, req, principal, bearerToken, toolset }),
+    });
+  };
 
-    // Notifications carry no id and get no body.
-    if (payload.method.startsWith("notifications/")) {
-      return new Response(null, { status: 202 });
-    }
+  /** One JSON-RPC request (it has an id; notifications never reach this). */
+  async function handleRequest({
+    payload,
+    req,
+    principal,
+    bearerToken,
+    toolset,
+  }: {
+    payload: McpRequest;
+    req: Request;
+    principal: AuthUser;
+    bearerToken: ReturnType<typeof opaqueBearerToken>;
+    toolset: McpToolset;
+  }): Promise<Response> {
+    const id = payload.id;
+    const params = payload.params;
 
     switch (payload.method) {
       case "initialize": {
