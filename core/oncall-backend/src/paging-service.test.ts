@@ -35,8 +35,10 @@ function harness({
   policyId = "pol",
   problemId = null as string | null,
   handoff,
+  alertFilter = null,
 }: {
   chain: PagingChain;
+  alertFilter?: ResolvedOnCall["alertFilter"];
   policyId?: string | null;
   problemId?: string | null;
   handoff?: PagingDeps["handoff"];
@@ -56,6 +58,7 @@ function harness({
   const homeAcks: Array<{ userId: string; systemId: string }> = [];
   const state = {
     chain,
+    alertFilter,
     failNotify: false,
     failTeam: false,
     namesDown: false,
@@ -71,6 +74,8 @@ function harness({
     policyId,
     scheduleId: "sch",
     unknownReason: null,
+    alertFilter: state.alertFilter,
+    scheduleUserIds: ["carol"],
     chain: {
       repeatCount: state.chain.repeatCount,
       levels: state.chain.levels.map((l) => ({
@@ -445,6 +450,8 @@ describe("escalation across delayed steps", () => {
     expect(teamNotice).toMatchObject({
       userIds: ["lead"],
       urgency: "normal",
+      // It still rings phones that only take on-call alerts.
+      onCall: true,
       importance: "critical",
     });
     expect(h.emitted.map((e) => e.id)).toContain("oncall.page.expired");
@@ -1759,5 +1766,90 @@ describe("a step whose phone calls all fail", () => {
     };
     await open(h);
     expect(who(h)).toEqual(["alice,dave", "carol"]);
+  });
+});
+
+describe("a policy that only alerts for some problems", () => {
+  const critical = { minSeverity: "error", problemKindIds: null } as const;
+  const warning = {
+    severity: "warning",
+    kindId: "healthcheck.check-failing",
+  } as const;
+  const chain = (): PagingChain => ({
+    levels: [lvl(["alice"])],
+    repeatCount: 0,
+  });
+  const open = (
+    h: ReturnType<typeof harness>,
+    onlyWhen: Parameters<PagingService["openPage"]>[0]["onlyWhen"],
+    episode = 1,
+  ) =>
+    h.service.openPage({
+      systemId: "sys-1",
+      problemId: "p1",
+      occurrence: { episode, since: new Date("2026-03-01T09:00:00Z") },
+      source: "problem",
+      requirePolicy: true,
+      onlyWhen,
+    });
+
+  test("opens nothing and tells nobody for a problem below the minimum", async () => {
+    const h = harness({ chain: chain(), alertFilter: critical });
+    expect(await open(h, { ...warning, cause: "started" })).toEqual({
+      kind: "filtered",
+      decision: "below-severity",
+      scheduleUserIds: ["carol"],
+    });
+    expect(h.store.pages.size).toBe(0);
+    expect(h.notifications).toEqual([]);
+  });
+
+  test("opens when the problem rises to the minimum, once", async () => {
+    const h = harness({ chain: chain(), alertFilter: critical });
+    await open(h, { ...warning, cause: "started" });
+    const risen = { ...warning, severity: "critical", cause: "rose" } as const;
+    expect((await open(h, risen)).kind).toBe("opened");
+    expect((await open(h, risen)).kind).toBe("existing");
+    expect(h.store.pages.size).toBe(1);
+  });
+
+  test("keeps the open alert when the problem falls below the minimum", async () => {
+    const h = harness({ chain: chain(), alertFilter: critical });
+    await open(h, { ...warning, severity: "critical", cause: "started" });
+    expect((await open(h, { ...warning, cause: "started" })).kind).toBe(
+      "existing",
+    );
+    expect([...h.store.pages.values()].map((p) => p.status)).toEqual(["open"]);
+  });
+
+  test("does not alert again for a rise once a person handled this time", async () => {
+    const h = harness({ chain: chain(), alertFilter: critical });
+    const opened = await open(h, {
+      ...warning,
+      severity: "critical",
+      cause: "started",
+    });
+    if (opened.kind !== "opened") throw new Error("not opened");
+    await h.service.resolve({ pageId: opened.pageId });
+    const again = await open(h, {
+      ...warning,
+      severity: "critical",
+      cause: "rose",
+    });
+    expect(again).toEqual({ kind: "existing", pageId: opened.pageId });
+  });
+
+  test("never filters an alert raised by a person or an automation", async () => {
+    for (const source of ["manual", "automation"] as const) {
+      const h = harness({ chain: chain(), alertFilter: critical });
+      const result = await h.service.openPage({
+        systemId: "sys-1",
+        problemId: "p1",
+        severity: "warning",
+        source,
+        requirePolicy: false,
+      });
+      expect(result.kind).toBe("opened");
+    }
   });
 });

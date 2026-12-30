@@ -2,11 +2,12 @@ import type {
   EscalationLevelInput,
   EscalationPolicy,
   EscalationTarget,
+  PolicyAlertFilter,
 } from "@checkstack/oncall-common";
 import { countLabel, requiredMessage } from "@checkstack/common";
 import { minutesText } from "./onCallView.logic";
 
-export type PolicySectionId = "general" | "levels";
+export type PolicySectionId = "general" | "levels" | "alerts";
 
 export interface LevelDraft {
   key: string;
@@ -21,12 +22,16 @@ export interface PolicyDraft {
   repeatCount: number;
   ownerTeamId: string | null;
   levels: LevelDraft[];
+  minSeverity: PolicyAlertFilter["minSeverity"];
+  /** Null: all kinds. Empty: "only some" with none picked yet. */
+  problemKindIds: string[] | null;
 }
 
 export const policyFieldAnchors = {
   name: "ep-name",
   levels: "ep-levels",
   level: (key: string) => `ep-level-${key}`,
+  kinds: "ep-kinds",
 } as const;
 
 export const DEFAULT_LEVEL_TIMEOUT_MINUTES = 15;
@@ -49,6 +54,8 @@ export function newPolicyDraft(): PolicyDraft {
     repeatCount: 0,
     ownerTeamId: null,
     levels: [newLevelDraft()],
+    minSeverity: "info",
+    problemKindIds: null,
   };
 }
 
@@ -62,6 +69,8 @@ export function draftFromPolicy({
     description: policy.description ?? "",
     repeatCount: policy.repeatCount,
     ownerTeamId: null,
+    minSeverity: policy.minSeverity,
+    problemKindIds: policy.problemKindIds,
     levels: policy.levels
       .toSorted((a, b) => a.position - b.position)
       .map((level) => ({
@@ -88,6 +97,7 @@ export function levelInputsFromDraft({
 export interface PolicyErrors {
   name?: string;
   levels?: string;
+  kinds?: string;
   level: Record<string, string>;
 }
 
@@ -99,6 +109,8 @@ export function derivePolicyErrors({
   const errors: PolicyErrors = { level: {} };
   if (draft.name.trim() === "") errors.name = requiredMessage({ field: "name" });
   if (draft.levels.length === 0) errors.levels = "Add at least one step.";
+  if (draft.problemKindIds?.length === 0)
+    errors.kinds = "Pick at least one kind, or alert for all kinds.";
   for (const [index, level] of draft.levels.entries()) {
     const duplicate = level.targets.find((target, at) =>
       level.targets.some(
@@ -162,6 +174,13 @@ export function policyIssues({
       });
     }
   }
+  if (errors.kinds) {
+    issues.push({
+      section: "alerts",
+      anchor: policyFieldAnchors.kinds,
+      message: errors.kinds,
+    });
+  }
   return issues;
 }
 
@@ -219,3 +238,41 @@ export const TARGET_KIND_LABELS = {
   user: "Person",
   team: "Team",
 } as const;
+
+export interface KindChoice {
+  kindId: string;
+  label: string;
+  /** False for a kind the policy still lists although nothing provides it. */
+  installed: boolean;
+}
+
+/**
+ * The kinds to choose from: the installed ones, then the ones the policy lists
+ * whose plugin is gone. Those are named without their id and stay selected
+ * until somebody removes them.
+ */
+export function kindChoices({
+  installed,
+  selected,
+}: {
+  installed: ReadonlyArray<{ kindId: string; label: string }>;
+  selected: readonly string[];
+}): KindChoice[] {
+  const known = new Set(installed.map((kind) => kind.kindId));
+  const gone = selected.filter((kindId) => !known.has(kindId));
+  return [
+    ...installed.map(({ kindId, label }) => ({
+      kindId,
+      label,
+      installed: true,
+    })),
+    ...gone.map((kindId, index) => ({
+      kindId,
+      label:
+        gone.length === 1
+          ? "Unknown kind (its plugin is not installed)"
+          : `Unknown kind ${index + 1} (its plugin is not installed)`,
+      installed: false,
+    })),
+  ];
+}

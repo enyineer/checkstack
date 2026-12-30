@@ -8,9 +8,9 @@ import {
   outputPortsOf,
   type FlowNodeCatalog,
   type FlowNodeTypeInfo,
+  type FlowPort,
 } from "./flow-node-type";
 import { flowStepName } from "./step-name";
-import { VOICE_NODE_TYPES } from "./voice-nodes";
 import {
   VOICE_VARIABLE_NAMES,
   extractVariables,
@@ -37,6 +37,7 @@ export const FLOW_ISSUE_CODES = [
   "unbalanced-braces",
   "missing-fallback",
   "missing-english",
+  "hangup-on-misunderstanding",
 ] as const;
 export type FlowIssueCode = (typeof FLOW_ISSUE_CODES)[number];
 
@@ -121,7 +122,7 @@ interface StructuralNode {
   info: FlowNodeTypeInfo | undefined;
   asksCaller: boolean;
   /** The output ports the node's current configuration gives it. */
-  ports: Array<{ port: string; label: string }>;
+  ports: FlowPort[];
   /** The decision the node records, when its type records one. */
   outcome: string | undefined;
   raw: Record<string, unknown>;
@@ -355,6 +356,41 @@ function structuralIssues({
   return issues;
 }
 
+/**
+ * An output whose node type says ending the call there is worth a warning,
+ * wired straight to a step that only ends the call (no outputs, records no
+ * decision).
+ */
+function earlyEndIssues({
+  structure,
+  nameOf,
+}: {
+  structure: Structure;
+  nameOf: (args: { id: string }) => string;
+}): FlowIssue[] {
+  const byId = new Map(structure.nodes.map((node) => [node.id, node]));
+  return structure.nodes.flatMap((node) =>
+    node.ports.flatMap(({ port, label, endWarning }): FlowIssue[] => {
+      if (!endWarning) return [];
+      const edge = structure.edges.find(
+        (candidate) => candidate.nodeId === node.id && candidate.port === port,
+      );
+      const target = edge && byId.get(edge.to);
+      if (!target?.info || target.ports.length > 0 || target.info.recordsOutcome)
+        return [];
+      return [
+        {
+          severity: "warning",
+          code: "hangup-on-misunderstanding",
+          nodeId: node.id,
+          port,
+          message: `"${label}" of ${nameOf({ id: node.id })} hangs up at once, ${endWarning}. Let it lead back to the question instead.`,
+        },
+      ];
+    }),
+  );
+}
+
 /** A problem a node type's own configuration schema found, with the path from the graph root (`nodes.2.text`). */
 export interface FlowConfigIssue {
   nodeId: string;
@@ -472,7 +508,11 @@ function isUnused({
   node: StructuralNode;
   field: string;
 }): boolean {
-  if (node.type !== VOICE_NODE_TYPES.say) return false;
+  // Only a step whose text the assistant can write has an instruction.
+  const sourced = node.info?.textFields.some(
+    (text) => text.field === "instruction",
+  );
+  if (!sourced) return false;
   return node.raw.source === "assistant"
     ? field === "text"
     : field === "instruction" || field === "fallback";
@@ -601,6 +641,7 @@ export function validateCallFlow({
       ...structuralIssues({ structure, nameOf }),
       ...textIssues({ structure, nameOf }),
       ...languageIssues({ structure, nameOf, language }),
+      ...earlyEndIssues({ structure, nameOf }),
     );
   }
   return finish({ issues });

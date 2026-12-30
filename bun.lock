@@ -2562,6 +2562,7 @@
       "dependencies": {
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
+        "@checkstack/problems-common": "workspace:*",
         "@checkstack/tips-common": "workspace:*",
         "zod": "^4.2.1",
       },
@@ -6235,6 +6236,8 @@
         "@checkstack/dev-server": "workspace:*",
         "@checkstack/drizzle-helper": "workspace:*",
         "@checkstack/notification-backend-api": "workspace:*",
+        "@checkstack/problems-backend": "workspace:*",
+        "@checkstack/problems-backend-api": "workspace:*",
         "@checkstack/scripts": "workspace:*",
         "@checkstack/storage-backend": "workspace:*",
         "@checkstack/storage-backend-api": "workspace:*",

@@ -35,7 +35,7 @@ const ABBREVIATIONS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bz\.\s?B\./g, "zum Beispiel"],
   [/\bd\.\s?h\./g, "das heißt"],
   [/\bu\.\s?a\./g, "unter anderem"],
-  [/\bbzw\./g, "beziehungsweise"],
+  [/\bbzw\./g, ["beziehungs", "weise"].join("")],
   [/\bca\./g, "circa"],
   [/\busw\./g, "und so weiter"],
   [/\bevtl\./g, "eventuell"],

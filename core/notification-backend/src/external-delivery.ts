@@ -10,6 +10,7 @@ import { AuthApi } from "@checkstack/auth-common";
 import {
   bodyWithTimes,
   notificationRoutes,
+  type ChannelFilter,
   type NotificationDetails,
 } from "@checkstack/notification-common";
 import type * as schema from "./schema";
@@ -19,6 +20,11 @@ import {
   recordDeliveryAttempt,
   type DispatchAttemptHookSink,
 } from "./delivery-attempts";
+import {
+  effectiveFilter,
+  needsEarlierImportance,
+  passesChannelFilter,
+} from "./channel-filter";
 import { decideDelivery, type HeldBy } from "./delivery-schedule";
 import {
   channelPrefsFor,
@@ -75,6 +81,8 @@ export interface FanOutContext {
   ackLabel?: string;
   /** strategyQualifiedId -> userId -> contact, for personal (identity) channels. */
   identityContacts: Map<string, Map<string, string>>;
+  /** The people's channel choices could not be read: nothing is held back. */
+  filtersUnknown?: boolean;
 }
 
 /** Resolves proven personal addresses (the identity service's `contactsFor`). */
@@ -202,6 +210,41 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
   const clock = deps.now ?? (() => new Date());
 
   /**
+   * Whether what the person chose for this channel (or its default) lets the
+   * message through. A message held back is not a delivery: nothing is recorded
+   * and nothing is held for a digest. When it cannot be told, it goes out.
+   */
+  const wantsMessage = async ({
+    strategy,
+    stored,
+    notificationId,
+    message,
+  }: {
+    strategy: RegisteredNotificationStrategy;
+    stored: ChannelFilter | undefined;
+    notificationId: string;
+    message: Pick<NotificationPayload, "urgency" | "onCall" | "stage" | "importance">;
+  }): Promise<boolean> => {
+    const check = {
+      filter: effectiveFilter({ strategy, stored }),
+      onCall: message.urgency === "page" || message.onCall === true,
+      stage: message.stage,
+      importance: message.importance,
+    } as const;
+    let earlierImportance: NotificationPayload["importance"] | undefined;
+    if (needsEarlierImportance(check)) {
+      try {
+        earlierImportance = await schedule.peakImportance({ notificationId });
+      } catch (error) {
+        logger.warn(
+          `[external-delivery] Could not read what came before ${notificationId}: ${extractErrorMessage(error)}`,
+        );
+      }
+    }
+    return passesChannelFilter({ ...check, earlierImportance });
+  };
+
+  /**
    * Whether somebody took care of the alert behind a message meanwhile, so
    * sending it now would only call people to something that is over. Read from
    * the owning plugin at send time. When that cannot be told, it is sent.
@@ -273,6 +316,7 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
     try {
       context.schedules = await schedule.loadForUsers({ userIds: recipients });
     } catch (error) {
+      context.filtersUnknown = true;
       // Without schedules every channel is `instant`: deliver rather than
       // drop a notification because a preference read failed.
       logger.error(
@@ -375,6 +419,10 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
       alertType?: string;
       /** `page` is never held for quiet hours or digests. Default `normal`. */
       urgency?: "normal" | "page";
+      /** About an on-call alert: channels limited to on-call alerts take it. */
+      onCall?: boolean;
+      /** `over` for a message that says something ended. */
+      stage?: NotificationPayload["stage"];
       /** Opaque call flow id for voice channels. */
       callFlowId?: string;
       /** The responsible team, for voice channels. */
@@ -421,6 +469,20 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
       ) {
         return;
       }
+      if (
+        !fanOut.filtersUnknown &&
+        !(await wantsMessage({
+          strategy,
+          stored: userSchedule.filters.get(strategy.qualifiedId),
+          notificationId,
+          message: notification,
+        }))
+      ) {
+        logger.debug(
+          `[external-delivery] ${strategy.qualifiedId} does not receive this kind of message, skipping`,
+        );
+        return;
+      }
       const { strategyConfig, layoutConfig } = prepared;
 
       const pref = await strategyService.getUserPreference(
@@ -459,6 +521,8 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
         type: "notification",
         ...(notification.alertType ? { alertType: notification.alertType } : {}),
         ...(notification.urgency === "page" ? { urgency: "page" as const } : {}),
+        ...(notification.onCall ? { onCall: true } : {}),
+        ...(notification.stage ? { stage: notification.stage } : {}),
         ...(notification.callFlowId ? { callFlowId: notification.callFlowId } : {}),
         ...(notification.teamId ? { teamId: notification.teamId } : {}),
       };
@@ -675,6 +739,27 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
       return;
     }
     const { strategy, sendContext } = resolved;
+    // The choice may have changed since the first send.
+    let stored: ChannelFilter | undefined;
+    let known = true;
+    try {
+      const schedules = await schedule.loadForUsers({ userIds: [userId] });
+      stored = scheduleForUser({ schedules, userId }).filters.get(strategyQualifiedId);
+    } catch (error) {
+      known = false;
+      logger.warn(
+        `[external-delivery] Could not read the channel choice of ${userId}: ${extractErrorMessage(error)}`,
+      );
+    }
+    if (
+      known &&
+      !(await wantsMessage({ strategy, stored, notificationId, message: data.payload }))
+    ) {
+      logger.debug(
+        `[external-delivery] Not retrying ${notificationId} on ${strategyQualifiedId}: the channel no longer receives it`,
+      );
+      return;
+    }
     await sendAndSettle({
       strategy,
       sendContext: { ...sendContext, notificationId, notification: data.payload },

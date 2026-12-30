@@ -26,6 +26,7 @@ import {
 } from "./flow-schemas";
 import { pluginMetadata } from "./plugin-metadata";
 import { callRetentionSettings } from "./retention-settings";
+import { callSoundSettings } from "./call-sound-settings";
 import {
   CallFlowSummarySchema,
   CallRecordSchema,
@@ -731,6 +732,8 @@ export const voiceContract = {
 
   // Retention get / update procedures come from `callRetentionSettings`.
   ...callRetentionSettings.procedures,
+  // Get / update of the call sounds come from `callSoundSettings`.
+  ...callSoundSettings.procedures,
 };
 
 export type VoiceContract = typeof voiceContract;

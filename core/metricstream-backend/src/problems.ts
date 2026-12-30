@@ -7,6 +7,7 @@ import {
   severityImportance,
   type ProblemEvidenceOf,
   type ProblemKeyOf,
+  problemMessageStage,
 } from "@checkstack/problems-common";
 import {
   createMetricStreamSubject,
@@ -134,6 +135,7 @@ export function buildScrapeFailingDispatch({
     : (problem.summary ?? title);
   return {
     alertTypeId: metricstreamAlertType.id,
+    stage: problemMessageStage({ message }),
     about: systemIds.map((systemId) => metricstreamAlertType.about(catalogSystemTarget, systemId)),
     ...(problem.environmentId ? { originEnvironmentId: problem.environmentId } : {}),
     subjects: [

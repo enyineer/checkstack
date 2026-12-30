@@ -1,6 +1,7 @@
 import { and, asc, count, eq, gt, inArray, lt, ne, or, sql, type SQL } from "drizzle-orm";
 import type { SafeDatabase, ScopedTransaction } from "@checkstack/backend-api";
-import { NATIVE_SCHEDULE_PROVIDER_ID, participantsWithout } from "@checkstack/oncall-common";
+import {
+  type PolicyAlertFilter, NATIVE_SCHEDULE_PROVIDER_ID, participantsWithout } from "@checkstack/oncall-common";
 import type {
   AttachmentDefinition,
   LayerDefinition,
@@ -825,11 +826,29 @@ export class OncallService {
     return new Map(rows.map((r) => [r.id, r.name]));
   }
 
+  /** Which problems each of these policies alerts for. */
+  async policyAlertFilters({
+    ids,
+  }: {
+    ids: string[];
+  }): Promise<Map<string, PolicyAlertFilter>> {
+    if (ids.length === 0) return new Map();
+    const rows = await this.db
+      .select({
+        id: schema.escalationPolicies.id,
+        minSeverity: schema.escalationPolicies.minSeverity,
+        problemKindIds: schema.escalationPolicies.problemKindIds,
+      })
+      .from(schema.escalationPolicies)
+      .where(inArray(schema.escalationPolicies.id, ids));
+    return new Map(rows.map(({ id, ...filter }) => [id, filter]));
+  }
+
   async getPolicyDefinition({
     id,
   }: {
     id: string;
-  }): Promise<PolicyDefinition | undefined> {
+  }): Promise<(PolicyDefinition & PolicyAlertFilter) | undefined> {
     const policy = await this.getPolicy({ id });
     return policy ? policyDefinition(policy) : undefined;
   }
@@ -879,6 +898,8 @@ export class OncallService {
       name: row.name,
       description: row.description,
       repeatCount: row.repeatCount,
+      minSeverity: row.minSeverity,
+      problemKindIds: row.problemKindIds,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       levels: levels
@@ -907,6 +928,8 @@ export class OncallService {
         name: input.name,
         description: input.description ?? null,
         repeatCount: input.repeatCount ?? 0,
+        minSeverity: input.minSeverity ?? "info",
+        problemKindIds: input.problemKindIds ?? null,
       });
       await this.insertLevels({ tx, policyId: id, levels: input.levels });
       await onWritten?.({ tx, result: { id } });
@@ -930,6 +953,10 @@ export class OncallService {
         patch.description = input.description;
       if (input.repeatCount !== undefined)
         patch.repeatCount = input.repeatCount;
+      if (input.minSeverity !== undefined)
+        patch.minSeverity = input.minSeverity;
+      if (input.problemKindIds !== undefined)
+        patch.problemKindIds = input.problemKindIds;
       const [row] = await tx
         .update(schema.escalationPolicies)
         .set(patch)
@@ -1271,8 +1298,12 @@ function attachmentDefinition(
 }
 
 /** The resolution view of a stored policy. */
-export function policyDefinition(policy: EscalationPolicy): PolicyDefinition {
+export function policyDefinition(
+  policy: EscalationPolicy,
+): PolicyDefinition & PolicyAlertFilter {
   return {
+    minSeverity: policy.minSeverity,
+    problemKindIds: policy.problemKindIds,
     id: policy.id,
     name: policy.name,
     repeatCount: policy.repeatCount,

@@ -60,8 +60,10 @@ export {
   followClosure,
   followRef,
   isEverything,
+  meetsImportance,
   refKey,
 } from "./follows";
+export * from "./channel-filter";
 export * from "./team-channels";
 export * from "./chat-link";
 export {

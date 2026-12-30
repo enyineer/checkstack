@@ -264,11 +264,28 @@ const listenNodeType = defineFlowNodeType({
     // The assistant's decision (assistant mode). It can only pick an intent the
     // node itself offers; anything else is treated like an answer not understood.
     if (node.mode === "assistant" && event.reply !== undefined) {
+      // After a question the whole prompt is not read again.
+      const followUp =
+        node.keys.length > 0
+          ? ctx.messages.followUpWithKeys
+          : ctx.messages.followUp;
       if (event.reply.kind === "speak") {
-        // Speak the short answer, then ask the same node again (counts as a retry).
+        // Speak the short answer, then ask again. An answered question does not use up a retry.
         return {
           kind: "ask-again",
           commands: sayCommand({ text: event.reply.text }),
+          prompt: followUp,
+          answered: true,
+        };
+      }
+      if (event.reply.kind === "unanswered") {
+        // Something was said and heard: say so honestly, and only give up after the retries.
+        const sorry = sayCommand({ text: ctx.messages.cannotAnswer });
+        return {
+          kind: "ask-again",
+          commands: sorry,
+          prompt: followUp,
+          exhausted: { port: PORT_NOT_UNDERSTOOD, commands: sorry },
         };
       }
       const { intent } = event.reply;

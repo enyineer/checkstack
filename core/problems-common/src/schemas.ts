@@ -61,6 +61,21 @@ export const ProblemMessageSchema = z.enum([
 ]);
 export type ProblemMessage = z.infer<typeof ProblemMessageSchema>;
 
+/**
+ * The `stage` of a problem message's notification: only `recovered` says that
+ * something is over (also when the problem was closed without recovering).
+ * `flapping` and `still-open` are news about a problem that is not over.
+ */
+export function problemMessageStage({
+  message,
+}: {
+  message: ProblemMessage;
+}): "opened" | "update" | "over" {
+  if (message === "recovered") return "over";
+  return message === "opened" ? "opened" : "update";
+}
+
+
 /** One entry of a problem's timeline. */
 export const ProblemEventTypeSchema = z.enum([
   "opened",
@@ -325,6 +340,7 @@ export const ACTIVE_PROBLEMS_PAGE = 500;
 /** One problem that is not closed, as paging needs it (service only). */
 export const ActiveProblemSchema = z.object({
   id: z.string(),
+  kindId: z.string(),
   systemId: z.string().nullable(),
   title: z.string(),
   severity: ProblemSeveritySchema,
@@ -340,6 +356,13 @@ export const ActiveProblemSchema = z.object({
   lastBadAt: z.date(),
   /** It passed again and closes soon unless it fails again. */
   recovering: z.boolean(),
+  /** When its severity last rose, or null. */
+  escalatedAt: z.date().nullable(),
+  /**
+   * When a person (not a plugin) chose the responder it has now, or null: a
+   * person knows about the problem.
+   */
+  takenAt: z.date().nullable(),
 });
 export type ActiveProblem = z.infer<typeof ActiveProblemSchema>;
 

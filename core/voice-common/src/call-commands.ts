@@ -40,12 +40,27 @@ export type InterpreterEvent =
   /** The callee hung up. */
   | { type: "hangup" };
 
+/**
+ * Something said on the call, kept on the call record so the assistant can
+ * understand a follow-up question ("where is that error coming from?").
+ * `call` is what the flow said, `assistant` an answer the assistant gave,
+ * `caller` what the person called said (speech to text).
+ */
+export interface CallHistoryEntry {
+  speaker: "call" | "caller" | "assistant";
+  text: string;
+}
+
 export interface InterpreterState {
   status: "idle" | "waiting" | "done";
   /** The node awaiting input. */
   stepId?: string;
   /** How often each waiting node has been asked. */
   visits: Record<string, number>;
+  /** How many spoken answers each node has given (they do not use up its retries). */
+  answers?: Record<string, number>;
+  /** What was said so far, oldest first and bounded. Absent until something was said. */
+  history?: CallHistoryEntry[];
   /** Texts composed for nodes that asked for them, by node id. */
   composed: Record<string, string>;
   /** The decision a node recorded; reported when the call ends. */

@@ -105,6 +105,7 @@ function build({
                 quietEnd: "23:59",
               },
               channels: new Map(),
+              filters: new Map(),
             },
           ],
         ]),

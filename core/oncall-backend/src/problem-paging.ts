@@ -1,5 +1,10 @@
 import { extractErrorMessage } from "@checkstack/common";
 import type { ActiveProblem } from "@checkstack/problems-common";
+import {
+  decideProblemAlert,
+  type PolicyAlertFilter,
+  type ProblemAlertCause,
+} from "@checkstack/oncall-common";
 import type { PagingService, ResolvedOnCall } from "./paging-service";
 import type { PageStore } from "./page-store";
 import { coversOccurrence } from "./paging-service";
@@ -18,11 +23,25 @@ type SetResponder = (args: {
 }) => Promise<void>;
 
 /**
- * A problem started, came back, or stopped being silenced. When its system has
+ * Whether a person chose who handles the problem since it last started, and it
+ * did not get worse after that: nobody needs to be alerted out of nowhere.
+ */
+export function handledByPerson({
+  problem: { takenAt, noticedAt, escalatedAt },
+}: {
+  problem: Pick<ActiveProblem, "takenAt" | "noticedAt" | "escalatedAt">;
+}): boolean {
+  if (takenAt === null || takenAt < noticedAt) return false;
+  return escalatedAt === null || escalatedAt <= takenAt;
+}
+
+/**
+ * A problem started, came back, stopped being silenced, or got worse. When its system has
  * an effective on-call attachment WITH an escalation policy a page opens and
  * escalates, once for every time the problem starts; a schedule alone only
- * assigns the current on-call person as the responder (no page). A silenced or
- * already closed problem does nothing.
+ * assigns the current on-call person as the responder (no page), and so does a
+ * policy whose filter holds the problem back. A silenced or already closed
+ * problem does nothing.
  *
  * Every failure is thrown, so the event is delivered again: nobody may go
  * unpaged because one lookup failed.
@@ -32,6 +51,7 @@ export async function onProblemOpened({
   paging,
   resolveOnCall,
   setResponder,
+  cause = "started",
   now = () => new Date(),
 }: {
   /** The problem now; `undefined` when it is over or gone. */
@@ -39,8 +59,10 @@ export async function onProblemOpened({
   paging: Pick<PagingService, "openPage">;
   resolveOnCall(args: { systemId: string; at: Date }): Promise<ResolvedOnCall>;
   setResponder: SetResponder;
+  cause?: ProblemAlertCause;
   now?: () => Date;
 }): Promise<
+  | "skipped-filtered"
   | "paged"
   | "assigned"
   | "skipped-no-system"
@@ -59,6 +81,11 @@ export async function onProblemOpened({
     severity: problem.severity,
     source: "problem",
     requirePolicy: true,
+    onlyWhen: {
+      severity: problem.severity,
+      kindId: problem.kindId,
+      cause,
+    },
   });
   switch (result.kind) {
     case "opened":
@@ -74,7 +101,17 @@ export async function onProblemOpened({
     case "unattached": {
       return "skipped-unattached";
     }
+    case "filtered": {
+      // A rise changes nothing about who handles it.
+      const first = result.scheduleUserIds[0];
+      if (cause === "started" && first) {
+        await setResponder({ problemId, userId: first, onlyIfUnset: true });
+      }
+      return "skipped-filtered";
+    }
     case "no-policy": {
+      // Nothing held it back before, so getting worse changes nothing.
+      if (cause === "rose") return "skipped-unattached";
       // A schedule without a policy: no paging, but the problem still gets the
       // person who is on call as its responder.
       const resolved = await resolveOnCall({ systemId, at: now() });
@@ -107,7 +144,7 @@ export async function matchPagesWithProblems({
   paging,
   listActiveProblems,
   pageSize,
-  systemsWithPolicy,
+  policyFiltersFor,
   openFor,
   now = () => new Date(),
 }: {
@@ -119,8 +156,13 @@ export async function matchPagesWithProblems({
   }): Promise<ActiveProblem[]>;
   /** How many problems `listActiveProblems` returns, and takes, at most. */
   pageSize: number;
-  /** Which of these systems have an effective attachment with an escalation policy. */
-  systemsWithPolicy(args: { systemIds: string[] }): Promise<Set<string>>;
+  /**
+   * The filter of each of these systems whose effective attachment has an
+   * escalation policy.
+   */
+  policyFiltersFor(args: {
+    systemIds: string[];
+  }): Promise<Map<string, PolicyAlertFilter>>;
   openFor(args: { problem: ActiveProblem }): Promise<unknown>;
   now?: () => Date;
 }): Promise<{ resolved: number; opened: number }> {
@@ -154,15 +196,20 @@ export async function matchPagesWithProblems({
   for (;;) {
     const problems = await listActiveProblems(afterId ? { afterId } : {});
     const at = now().getTime();
+    /** Whether the event of something that happened at `since` is surely lost. */
+    const dueSince = (problem: ActiveProblem, since: Date) =>
+      since.getTime() <= at - EVENT_GRACE_MS &&
+      since.getTime() > at - PAGE_PROBLEMS_SINCE_MS &&
+      Math.max(problem.lastBadAt.getTime(), since.getTime()) >
+        at - REPORTED_WITHIN_MS;
     const recent = problems.filter(
       (problem) =>
         problem.systemId !== null &&
         !problem.muted &&
         !problem.recovering &&
-        problem.noticedAt.getTime() <= at - EVENT_GRACE_MS &&
-        problem.noticedAt.getTime() > at - PAGE_PROBLEMS_SINCE_MS &&
-        Math.max(problem.lastBadAt.getTime(), problem.noticedAt.getTime()) >
-          at - REPORTED_WITHIN_MS,
+        (dueSince(problem, problem.noticedAt) ||
+          (problem.escalatedAt !== null &&
+            dueSince(problem, problem.escalatedAt))),
     );
     const known = await store.pagesOfProblems({
       problemIds: recent.map((problem) => problem.id),
@@ -178,16 +225,32 @@ export async function matchPagesWithProblems({
             }),
         ),
     );
-    const paged =
+    const filters =
       unpaged.length === 0
-        ? new Set<string>()
-        : await systemsWithPolicy({
+        ? new Map<string, PolicyAlertFilter>()
+        : await policyFiltersFor({
             systemIds: [
               ...new Set(unpaged.flatMap((problem) => problem.systemId ?? [])),
             ],
           });
     for (const problem of unpaged) {
-      if (!problem.systemId || !paged.has(problem.systemId)) continue;
+      const filter = problem.systemId ? filters.get(problem.systemId) : undefined;
+      if (!filter || handledByPerson({ problem })) continue;
+      // A rise is only news where the policy has a minimum severity.
+      const since =
+        filter.minSeverity !== "info" &&
+        problem.escalatedAt &&
+        problem.escalatedAt > problem.noticedAt
+          ? problem.escalatedAt
+          : problem.noticedAt;
+      // `openFor` judges it again; skipped here so that a problem the policy
+      // does not alert for is not looked at on every run.
+      if (
+        !dueSince(problem, since) ||
+        decideProblemAlert({ filter, problem, cause: "started" }) !== "alert"
+      ) {
+        continue;
+      }
       try {
         await openFor({ problem });
         opened += 1;

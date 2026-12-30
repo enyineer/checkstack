@@ -8,7 +8,10 @@ import {
 import { AuthApi } from "@checkstack/auth-common";
 import { TeamDetailSectionsSlot } from "@checkstack/auth-common";
 import { IncidentActionsSlot } from "@checkstack/incident-common";
-import { ProblemActionsSlot } from "@checkstack/problems-common";
+import {
+  ProblemActionsSlot,
+  ProblemNoticeSlot,
+} from "@checkstack/problems-common";
 import {
   oncallContract,
   oncallRoutes,
@@ -120,6 +123,15 @@ export default createFrontendPlugin({
       load: () =>
         import("./components/PageOnCallSlots").then((m) => ({
           default: m.ProblemPageOnCallAction,
+        })),
+    }),
+    // Why nobody was alerted for a problem, on its page.
+    ext.slot(ProblemNoticeSlot, {
+      id: "problem-notices.oncall",
+      reads: [oncallContract.whoIsOnCallForSystem, oncallContract.listPages],
+      load: () =>
+        import("./components/ProblemOnCallNotice").then((m) => ({
+          default: m.ProblemOnCallNotice,
         })),
     }),
     ext.slot(IncidentActionsSlot, {

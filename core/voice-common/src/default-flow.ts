@@ -63,3 +63,29 @@ export function defaultCallFlowGraph({
     ],
   };
 }
+
+/** One step that asks for a key, still without a text, then hang up. */
+export function blankCallFlowGraph({
+  language,
+}: {
+  language: FlowLanguage;
+}): FlowGraph {
+  return {
+    entryNodeId: "ask",
+    nodes: [
+      {
+        id: "ask",
+        type: VOICE_NODE_TYPES.keypress,
+        prompt: { [language]: "" },
+        keys: ["1"],
+        timeoutSeconds: 8,
+        maxRetries: 2,
+      },
+      { id: "hangup", type: VOICE_NODE_TYPES.hangup },
+    ],
+    edges: ["1", "no-answer", "invalid"].map((port) => ({
+      from: { nodeId: "ask", port },
+      to: "hangup",
+    })),
+  };
+}

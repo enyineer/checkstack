@@ -8,6 +8,7 @@ import {
   severityImportance,
   type ProblemEvidenceOf,
   type ProblemKeyOf,
+  problemMessageStage,
 } from "@checkstack/problems-common";
 import {
   createTraceStreamSubject,
@@ -149,6 +150,7 @@ export function buildTraceSpikeDispatch({
     : (problem.summary ?? title);
   return {
     alertTypeId: tracestreamAlertType.id,
+    stage: problemMessageStage({ message }),
     about: systemIds.map((systemId) => tracestreamAlertType.about(catalogSystemTarget, systemId)),
     ...(problem.environmentId ? { originEnvironmentId: problem.environmentId } : {}),
     subjects: [

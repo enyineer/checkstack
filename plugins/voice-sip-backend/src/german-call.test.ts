@@ -214,6 +214,7 @@ describe("a German call over a SIP trunk", () => {
         pause: (args) => call.pause(args),
         gather: (args) => call.gather(args),
         hangup: () => call.hangup(),
+        think: (args) => call.think(args),
         listen: (args) => {
           // The callee starts to answer once the call listens.
           if (!answered) {

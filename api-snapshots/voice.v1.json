@@ -910,6 +910,22 @@
         "type": "object"
       }
     },
+    "getCallSoundSettings": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "thinkingSound": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "thinkingSound"
+        ],
+        "type": "object"
+      }
+    },
     "getProviderConfig": {
       "input": {
         "properties": {
@@ -2213,6 +2229,39 @@
                       {
                         "additionalProperties": false,
                         "properties": {
+                          "endWarning": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "consequence": {
+                                "maxLength": 200,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "unless": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "equals": {
+                                    "maxLength": 80,
+                                    "type": "string"
+                                  },
+                                  "field": {
+                                    "maxLength": 80,
+                                    "minLength": 1,
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "field",
+                                  "equals"
+                                ],
+                                "type": "object"
+                              }
+                            },
+                            "required": [
+                              "consequence"
+                            ],
+                            "type": "object"
+                          },
                           "kind": {
                             "maxLength": 40,
                             "type": "string"
@@ -3031,6 +3080,29 @@
         },
         "required": [
           "retentionDays"
+        ],
+        "type": "object"
+      }
+    },
+    "setCallSoundSettings": {
+      "input": {
+        "properties": {
+          "thinkingSound": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "thinkingSound": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "thinkingSound"
         ],
         "type": "object"
       }
@@ -4000,7 +4072,8 @@
                     "unknown-variable",
                     "unbalanced-braces",
                     "missing-fallback",
-                    "missing-english"
+                    "missing-english",
+                    "hangup-on-misunderstanding"
                   ],
                   "type": "string"
                 },
@@ -4059,7 +4132,8 @@
                     "unknown-variable",
                     "unbalanced-braces",
                     "missing-fallback",
-                    "missing-english"
+                    "missing-english",
+                    "hangup-on-misunderstanding"
                   ],
                   "type": "string"
                 },

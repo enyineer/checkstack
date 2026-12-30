@@ -197,7 +197,7 @@ interface NotificationMessageFormat { id: string; syntax: SubjectMarkupSyntax; f
 
 ### NotificationPayload
 ```ts
-interface NotificationPayload { title: string; body?: string; importance: NotificationImportance; action?: { label: string; url: string; }; subjects?: NotificationSubject[]; fields?: NotificationField[]; source?: string; timestamp?: string; imageUrl?: string; type: string; alertType?: string; thread?: NotificationThreadContext; interactive?: NotificationInteractive; urgency?: "normal" | "page"; callFlowId?: string; teamId?: string; }
+interface NotificationPayload { title: string; body?: string; importance: NotificationImportance; action?: { label: string; url: string; }; subjects?: NotificationSubject[]; fields?: NotificationField[]; source?: string; timestamp?: string; imageUrl?: string; type: string; alertType?: string; thread?: NotificationThreadContext; interactive?: NotificationInteractive; urgency?: "normal" | "page"; onCall?: boolean; stage?: NotificationStage; callFlowId?: string; teamId?: string; }
 ```
 
 ### NotificationPersonalChannel
@@ -232,7 +232,7 @@ type NotificationStrategy<TConfig = unknown, TUserConfig = undefined, TLayoutCon
 
 ### NotificationStrategyBase
 ```ts
-interface NotificationStrategyBase<TConfig = unknown, TUserConfig = undefined, TLayoutConfig = undefined, TTeamAddress = undefined> extends RegistryDefinition<TConfig, NotificationChannelCapabilities> { id: string; config: Versioned<TConfig>; messageFormat: NotificationMessageFormat; userConfig?: Versioned<TUserConfig>; layoutConfig?: Versioned<TLayoutConfig>; access?: NotificationChannelAccess; s ...[len=1203 sha1=0658f7dc5d48]
+interface NotificationStrategyBase<TConfig = unknown, TUserConfig = undefined, TLayoutConfig = undefined, TTeamAddress = undefined> extends RegistryDefinition<TConfig, NotificationChannelCapabilities> { id: string; config: Versioned<TConfig>; messageFormat: NotificationMessageFormat; userConfig?: Versioned<TUserConfig>; defaultFilter?: ChannelFilter; layoutConfig?: Versioned<TLayoutConfig>; access ...[len=1234 sha1=46e5dbf6eee0]
 ```
 
 ### NotificationStrategyContributor

@@ -100,6 +100,11 @@ export const VOICE_NODE_PORTS = {
       port: PORT_NOT_UNDERSTOOD,
       label: "Not understood",
       kind: "not-understood",
+      // Assistant mode says it cannot answer and asks again first.
+      endWarning: {
+        consequence: "so one misheard answer ends the call",
+        unless: { field: "mode", equals: "assistant" },
+      },
     },
   ],
   action: [],
@@ -173,6 +178,12 @@ const KeysSchema = z
 export const MAX_RETRIES = 5;
 
 /**
+ * Spoken answers one Listen step gives without using up its retries. Past this
+ * a further answered question counts as a retry, so a conversation always ends.
+ */
+export const MAX_SPOKEN_ANSWERS = 8;
+
+/**
  * Ask for a key press. One output per offered key, plus `no-answer` (nothing
  * pressed in time) and `invalid` (a key that is not offered). `maxRetries` is
  * how often the node may be asked AGAIN (by any path that loops back to it);
@@ -210,8 +221,12 @@ export const LISTEN_MODES = ["keywords", "assistant"] as const;
 /** Longest the person called waits for the speech engine to turn their answer into text. */
 export const DEFAULT_TRANSCRIBE_BUDGET_SECONDS = 10;
 export const MAX_TRANSCRIBE_BUDGET_SECONDS = 30;
-/** Longest the person called waits for the assistant to decide about the transcript. */
-export const DEFAULT_ASSISTANT_BUDGET_SECONDS = 6;
+/**
+ * Longest the person called waits for the assistant to decide about the
+ * transcript. Generous enough for a lookup through a remote model; the caller
+ * hears the thinking sound meanwhile.
+ */
+export const DEFAULT_ASSISTANT_BUDGET_SECONDS = 12;
 export const MAX_ASSISTANT_BUDGET_SECONDS = 20;
 
 /**
@@ -248,7 +263,7 @@ export const ListenConfigSchema = z.object({
     .min(1)
     .max(MAX_TRANSCRIBE_BUDGET_SECONDS)
     .optional(),
-  /** Seconds the assistant gets to decide about the transcript (default 6): past it the node asks again. */
+  /** Seconds the assistant gets to decide about the transcript (default 12): past it the call says it cannot answer and asks again. */
   assistantSeconds: z
     .number()
     .int()

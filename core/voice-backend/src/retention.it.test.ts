@@ -33,7 +33,13 @@ describe.skipIf(!isIntegrationEnabled())("pruneCallRecords (Postgres)", () => {
         locale: "en",
         entryNodeId: "a",
         nodes: [],
-        messages: { invalidKey: "Invalid key.", notUnderstood: "Sorry?" },
+        messages: {
+          invalidKey: "Invalid key.",
+          notUnderstood: "Sorry?",
+          cannotAnswer: "No idea.",
+          followUp: "More?",
+          followUpWithKeys: "More, or a key?",
+        },
       },
       interpreterState: { status: "idle" as const, visits: {}, composed: {} },
     });

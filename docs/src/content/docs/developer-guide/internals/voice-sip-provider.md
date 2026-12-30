@@ -69,6 +69,10 @@ A `listen` node prompts, then records the caller. Keys always win: a digit durin
 
 Received RTP is decoded from G.711 to 16-bit PCM at 8 kHz (a short run of lost packets is bridged with silence) and handed to the platform's speech to text through `placeCall`'s `stt`, with the node's phrases as hints. `understandSpeech` (phrase matcher first, the assistant only in assistant mode) decides the `reply`. When speech recognition is not ready (`stt.available()` is false), the node is answered by key press like a keypress node and nothing is recorded.
 
+### While the answer is worked out
+
+After the recording ends the call plays the thinking sound (`ActiveSipCall.think`): looped on the RTP stream from 500 ms after the caller's last word (at least 200 ms after the recording ended, which end-of-speech detection reaches 900 ms after it), faded out over 60 ms when the first piece of the reply is synthesized. A key or the hang-up ends it at once, and a key wins over the answer. The sound is outbound only, and the next recording starts after it ended.
+
 ## Server selection and failover
 
 `resolveSipCandidates` returns at most four `{ address, family, port }` entries. An IP literal is used as is, and a port other than 5060 disables SRV. A single SRV target of `.` means the service is not offered. Typed and resolved addresses in the link-local or cloud metadata ranges are refused. Private addresses are allowed.

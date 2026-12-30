@@ -1,3 +1,4 @@
+import { defaultFilterOf, effectiveFilter } from "./channel-filter";
 import { randomUUID } from "node:crypto";
 import { replaceResourceParents } from "./resource-parents";
 import { resolveNotificationInstructions } from "@checkstack/notification-backend-api";
@@ -1457,6 +1458,8 @@ export const createNotificationRouter = ({
             source: alertType.displayTitle,
             timestamp: dispatchedAt.toISOString(),
             type: "notification",
+            // A sender that only closes its thread says it too.
+            stage: input.stage ?? (input.thread?.event === "resolve" ? "over" : undefined),
             // Channels with topics (Backstage) group alerts by type.
             alertType: input.alertTypeId,
           },
@@ -1829,10 +1832,12 @@ export const createNotificationRouter = ({
         // Decrypted: a channel may need a secret to know its address. Only the
         // redacted view of the settings is returned below.
         const strategyIds = strategies.map((strategy) => strategy.qualifiedId);
-        const [prefsMap, metas] = await Promise.all([
+        const [prefsMap, metas, schedules] = await Promise.all([
           strategyService.getUserPreferences({ userId, strategyIds }),
           strategyService.getStrategyMetas({ strategyIds }),
+          scheduleStore.loadForUsers({ userIds: [userId] }),
         ]);
+        const schedule = scheduleForUser({ schedules, userId });
 
         // Get enabled strategies only
         const enabledStrategies = strategies.map((strategy) => ({
@@ -1906,6 +1911,7 @@ export const createNotificationRouter = ({
             const userConfigSchema = strategy.userConfig
               ? toJsonSchema(strategy.userConfig.schema)
               : undefined;
+            const defaultFilter = defaultFilterOf({ strategy });
             const userConfigView = strategyService.viewUserConfig({
               strategyId: strategy.qualifiedId,
               userConfig: pref?.userConfig,
@@ -1932,6 +1938,11 @@ export const createNotificationRouter = ({
                 instructions: strategy.userInstructions,
                 publicBaseUrl: publicBaseUrl({ env: process.env }),
               }),
+              filter: effectiveFilter({
+                strategy,
+                stored: schedule.filters.get(strategy.qualifiedId),
+              }),
+              defaultFilter,
             };
           }),
         );
@@ -1943,7 +1954,7 @@ export const createNotificationRouter = ({
     setUserDeliveryPreference: os.setUserDeliveryPreference.handler(
       async ({ input, context }) => {
         const userId = (context.user as RealUser).id;
-        const { strategyId, enabled, userConfig } = input;
+        const { strategyId, enabled, userConfig, filter } = input;
 
         const strategy = strategyRegistry.getStrategy({ qualifiedId: strategyId });
         if (!strategy) {
@@ -1958,6 +1969,13 @@ export const createNotificationRouter = ({
           // Switching a channel on or off sends no settings: keep them.
           ...(userConfig === undefined ? {} : { userConfig }),
         });
+        if (filter !== undefined) {
+          await scheduleStore.setFilter({
+            userId,
+            strategyQualifiedId: strategyId,
+            filter,
+          });
+        }
       }
     ),
 

@@ -50,3 +50,65 @@ export const noSpeechTranscriber: SpeechTranscriber = {
 export const noCallResponder: CallResponder = {
   respond: async (): Promise<undefined> => {},
 };
+
+/** Most words and names handed to a speech engine as recognition hints. */
+const MAX_RECOGNITION_HINTS = 40;
+/** Variables whose value is a name somebody may say back. */
+const NAME_VARIABLES = [
+  "system.name",
+  "team.name",
+  "problem.title",
+  "instance.name",
+];
+
+/** The words of `texts` a recognizer is likely to get wrong: names and long words. */
+function distinctiveWords(texts: readonly string[]): string[] {
+  const names: string[] = [];
+  const starters: string[] = [];
+  const long: string[] = [];
+  // Newest first: what was just said is what gets asked about.
+  for (const text of texts.toReversed()) {
+    for (const match of text.matchAll(/[\p{L}][\p{L}\p{N}'-]{2,}/gu)) {
+      const word = match[0];
+      const before = text.slice(0, match.index).trimEnd();
+      const startsSentence = before === "" || /[.!?:]$/.test(before);
+      const capital = /\p{Lu}/u.test(word);
+      if (capital && !startsSentence) names.push(word);
+      // "Jellyfin fails ...": a name may open the sentence.
+      else if (capital && word.length >= 4) starters.push(word);
+      else if (word.length >= 7) long.push(word);
+    }
+  }
+  return [...names, ...starters, ...long];
+}
+
+/**
+ * What a speech engine is told to expect for one spoken answer: the names of
+ * this call, the step's own phrases and the distinctive words of what the call
+ * just said, so "Jellyfin" is not heard as "Jellifen". Most useful first and
+ * bounded, because an engine only takes a short prompt.
+ */
+export function recognitionHints({
+  phrases,
+  variables = {},
+  spoken = [],
+}: {
+  phrases: readonly string[];
+  variables?: Record<string, string>;
+  /** What the call said so far, oldest first. */
+  spoken?: readonly string[];
+}): string[] {
+  const names = NAME_VARIABLES.map((name) => variables[name] ?? "").filter(
+    (value) => value !== "",
+  );
+  const hints = [...names, ...phrases, ...distinctiveWords(spoken.slice(-4))];
+  const seen = new Set<string>();
+  return hints
+    .filter((hint) => {
+      const key = hint.trim().toLowerCase();
+      if (key === "" || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, MAX_RECOGNITION_HINTS);
+}

@@ -25,10 +25,12 @@
 import {
   FALLBACK_LOCALE,
   initialInterpreterState,
+  isCompiledListenNode,
   type CompiledCallFlow,
 } from "@checkstack/voice-common";
 import { extractErrorMessage } from "@checkstack/common";
 import { interpretCall, textsFrom } from "./flow-interpreter";
+import { builtInMessages } from "./flow-compile";
 import type { FlowNodeRegistry } from "./flow-node";
 import type { SynthesizeArgs, TtsResult, TtsSynthesizer } from "./index";
 
@@ -262,12 +264,18 @@ function followUpsOf({
 }): Map<string, string[]> {
   const out = new Map<string, string[]>();
   const state = initialInterpreterState();
+  const messages = {
+    ...builtInMessages({ locale: flow.locale }),
+    ...flow.messages,
+  };
+  const add = (prompt: string, texts: readonly string[]) =>
+    out.set(prompt, [...new Set([...(out.get(prompt) ?? []), ...texts])]);
   for (const node of flow.nodes) {
     const definition = nodes.get(node.type);
     if (!definition?.asksCaller) continue;
     const step = definition.enter({
       node,
-      ctx: { composed: undefined, messages: flow.messages },
+      ctx: { composed: undefined, messages },
     });
     if (step.kind !== "wait") continue;
     const { command } = step;
@@ -275,7 +283,14 @@ function followUpsOf({
     const texts = Object.values(node.routes).flatMap((nodeId) =>
       textsFrom({ flow, state, nodeId, nodes }),
     );
-    out.set(command.prompt, [...new Set(texts)]);
+    add(command.prompt, texts);
+    // An assistant step also speaks these, and asks the short follow-up after an answer.
+    if (!isCompiledListenNode(node) || node.mode !== "assistant") continue;
+    const followUp =
+      node.keys.length > 0 ? messages.followUpWithKeys : messages.followUp;
+    const spoken = [messages.cannotAnswer, followUp, ...texts];
+    add(command.prompt, spoken);
+    add(followUp, spoken);
   }
   return out;
 }

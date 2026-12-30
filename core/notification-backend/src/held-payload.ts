@@ -10,6 +10,7 @@
  * schema does not carry (and would silently strip) is a type error.
  */
 import { type NotificationPayload } from "@checkstack/notification-backend-api";
+import { NotificationStageSchema } from "@checkstack/notification-common";
 import { z } from "zod";
 
 const ImportanceSchema = z.enum(["info", "warning", "critical"]);
@@ -63,6 +64,8 @@ export const HeldNotificationPayloadSchema = z.object({
   // A page is never held (see `decideDelivery`); accepted so the schema keeps
   // covering every payload key.
   urgency: z.enum(["normal", "page"]).optional(),
+  onCall: z.boolean().optional(),
+  stage: NotificationStageSchema.optional(),
   callFlowId: z.string().optional(),
   teamId: z.string().optional(),
   interactive: z

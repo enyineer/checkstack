@@ -11,6 +11,9 @@
  *
  * Gated behind `CHECKSTACK_IT=1`; connection from `CHECKSTACK_IT_PG_URL`.
  */
+import { problemKindExtensionPoint } from "@checkstack/problems-backend-api";
+import { createInMemoryProblems } from "@checkstack/problems-backend/testing";
+import { phoneProviderProblem } from "@checkstack/voice-common";
 import {
   directAcknowledgeServiceRef,
   notificationStrategyExtensionPoint,
@@ -170,6 +173,8 @@ const fakeAssistant: CallConversationEngine = {
   },
 };
 
+const problems = createInMemoryProblems({ kind: phoneProviderProblem });
+
 const cacheStub = {
   getProvider: () => ({
     get: async () => undefined,
@@ -245,7 +250,17 @@ async function playTwilio({ form }: { form: URLSearchParams }): Promise<void> {
     "say" in behavior
       ? behavior.say.map((text) => ({ SpeechResult: text, Confidence: "0.9" }))
       : behavior.press.map((key) => ({ Digits: key }));
-  for (let guard = 0; guard < 10; guard++) {
+  for (let guard = 0; guard < 20; guard++) {
+    // The thinking sound: play it, then follow its Redirect like Twilio does.
+    if (twiml.includes("<Play>")) {
+      const redirect = /<Redirect method="POST">([^<]+)</.exec(twiml)![1]!;
+      await Bun.sleep(300);
+      twiml = await post({
+        url: new URL(redirect.replaceAll("&amp;", "&")),
+        params: {},
+      });
+      continue;
+    }
     const action = nextActionOf({ twiml });
     if (!action) break;
     const url = new URL(`https://cs.example${action.path}`);
@@ -339,6 +354,10 @@ describe.skipIf(!isIntegrationEnabled())(
             register: (registered: unknown) => {
               strategy = registered as typeof strategy;
             },
+          } as never),
+          // A finished call says something about the provider: its problem goes here.
+          stubExtensionPoint(problemKindExtensionPoint, {
+            register: () => problems.handle,
           } as never),
         ],
       });
@@ -442,6 +461,7 @@ describe.skipIf(!isIntegrationEnabled())(
         call?.timeline.map((entry: { status: string }) => entry.status),
       ).toEqual([
         "queued",
+        "placing",
         "ringing",
         "answered",
         "digits",
@@ -722,6 +742,38 @@ describe.skipIf(!isIntegrationEnabled())(
         ).toBe(true);
         expect(assistantCalls).toHaveLength(1);
         expect(acknowledged).toHaveLength(1);
+      });
+
+      it("plays the thinking sound while a slow assistant works, then speaks its answer from the other pod", async () => {
+        await useFlow({ graph: listenFlow });
+        behavior = { say: ["what is going on", "where is that from", "yes"] };
+        assistantReply = async () => {
+          await Bun.sleep(1500);
+          return { kind: "speak", text: "It answers with status 503." };
+        };
+        await deliver({ notificationId: "n-slow" });
+
+        expect(twimls.some((body) => body.includes("<Play>"))).toBe(true);
+        expect(posted.some((entry) => entry.path === "wait")).toBe(true);
+        expect(
+          twimls.some((body) => body.includes("It answers with status 503.")),
+        ).toBe(true);
+        const [call] = await records();
+        expect(call).toMatchObject({ outcome: "acknowledge" });
+        expect(
+          call?.timeline.map((entry: { status: string }) => entry.status),
+        ).toContain("assistant");
+        // What the call said so far is read from the call record.
+        expect(
+          assistantCalls[0]!.history.map((entry) => entry.text).join(" "),
+        ).toContain("or ask what is wrong");
+        // The second question knows the first answer, on whichever pod it lands.
+        expect(assistantCalls[1]!.history).toContainEqual(
+          expect.objectContaining({
+            speaker: "assistant",
+            text: "It answers with status 503.",
+          }),
+        );
       });
 
       it("a phrase the step already knows never reaches the assistant", async () => {

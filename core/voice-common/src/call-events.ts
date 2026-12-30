@@ -25,14 +25,27 @@ const PLAIN_LIFECYCLE_EVENTS = [
 const AtSchema = z.string().max(40);
 
 /**
+ * Why the assistant had no answer: it took longer than the step allows, it
+ * answered with nothing that may be used, or it could not be reached (the AI
+ * connection failed, is gone or is over its limit).
+ */
+export const UNANSWERED_REASONS = ["budget", "nothing-usable", "connection"] as const;
+export type UnansweredReason = (typeof UNANSWERED_REASONS)[number];
+
+/**
  * The call assistant's decision about a transcript: pick one of the listen
  * node's own intents (by id: the interpreter follows that intent's output and
- * ignores anything the node does not offer), or speak a short answer and ask
- * again.
+ * ignores anything the node does not offer), speak a short answer and ask
+ * again, or `unanswered`: it was asked and has nothing, so the call says so
+ * and asks again.
  */
 export const SpeechReplySchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("intent"), intent: z.string().min(1).max(40) }),
   z.object({ kind: z.literal("speak"), text: z.string().min(1).max(600) }),
+  z.object({
+    kind: z.literal("unanswered"),
+    reason: z.enum(UNANSWERED_REASONS),
+  }),
 ]);
 export type SpeechReply = z.infer<typeof SpeechReplySchema>;
 
@@ -75,6 +88,13 @@ export const CallEventSchema = z.discriminatedUnion("type", [
     confidence: z.number().min(0).max(1),
     /** What the call assistant decided about the transcript (assistant mode only). */
     reply: SpeechReplySchema.optional(),
+    /** How long the caller waited, for the call's timeline. */
+    timing: z
+      .object({
+        recognitionMs: z.number().int().min(0).optional(),
+        answerMs: z.number().int().min(0).optional(),
+      })
+      .optional(),
   }),
 ]);
 export type CallEvent = z.infer<typeof CallEventSchema>;

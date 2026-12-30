@@ -35,6 +35,19 @@ Following a group covers systems added to it later, so a new system in a followe
 
 For the concept overview see [Notifications](/checkstack/user-guide/concepts/notifications/).
 
+## Why did my phone not ring?
+
+A phone rings for **on-call alerts only** until you choose otherwise. A problem you follow reaches your other channels and the bell, but does not call you.
+
+1. Open **Settings > Personal > Notification settings** (`/settings/notifications`) and open **Phone call**.
+2. Set **What to send here** to **On-call and what you follow**.
+3. Set **Minimum importance**, and turn on **Also tell me when it is over** if you want to be called when a problem recovers.
+4. Press **Save changes**.
+
+If it was an on-call alert that did not ring, the choice above is not the reason: on-call alerts are never left out. Check the **Deliveries** page (step 1) for the call, and that your number is saved and the channel is on.
+
+The same applies to any channel on which you miss messages you follow: check **What to send here**. A message left out this way has no row on the **Deliveries** page.
+
 ## Step 3: check integration health
 
 If Deliveries shows **Failed**, the channel could not deliver. Most of the time this is a credential or connectivity problem at the destination.
@@ -71,6 +84,17 @@ An incident with **Hold back alerts** switched on silences problems that start o
 3. If the incident exists and is silencing, either resolve it or switch off **Hold back alerts** on the incident (`/incidents/<id>`).
 
 For the full silencing contract (which read sites honor it and which don't) see [Silence alerts](/checkstack/user-guide/guides/silence-alerts/).
+
+## Why was nobody alerted on-call?
+
+A notification and an on-call alert are different things: only the alert calls and escalates. Open the problem (**Problems**) and check in this order:
+
+1. The page says **On-call is not alerted: this policy only alerts for ...**. The effective policy is narrowed. Change [Which problems alert](/checkstack/user-guide/concepts/on-call/#which-problems-alert), or press **Alert the people on call**.
+2. The system page shows no on-call, or a schedule without a policy. Only an [escalation policy](/checkstack/user-guide/concepts/on-call/#escalation-policies) alerts on its own.
+3. The problem was muted or silenced by maintenance. The alert opens when the silence ends and the problem is still there.
+4. Somebody took the problem over before the alert could open, or an alert for it was already answered. Look at the problem's timeline and at **Incidents > On-call alerts**, with resolved alerts shown.
+
+If an alert did open, its [timeline](/checkstack/user-guide/concepts/on-call/#the-timeline) says who was told on which channel.
 
 ## Step 5: verify the underlying event happened
 

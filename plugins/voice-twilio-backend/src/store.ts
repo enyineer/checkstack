@@ -1,5 +1,8 @@
 import { eq, lt } from "drizzle-orm";
-import type { AdvisoryLockService, SafeDatabase } from "@checkstack/backend-api";
+import type {
+  AdvisoryLockService,
+  SafeDatabase,
+} from "@checkstack/backend-api";
 import { twilioCalls, type TwilioCallRow } from "./schema";
 import type * as schema from "./schema";
 
@@ -7,7 +10,10 @@ type Db = SafeDatabase<typeof schema>;
 
 /** What a locked section changes on the call row. */
 export type CallPatch = Partial<
-  Pick<TwilioCallRow, "turn" | "lastResponse" | "seenStatuses" | "callSid">
+  Pick<
+    TwilioCallRow,
+    "turn" | "lastResponse" | "seenStatuses" | "callSid" | "pending"
+  >
 >;
 
 const MAX_SEEN_STATUSES = 50;

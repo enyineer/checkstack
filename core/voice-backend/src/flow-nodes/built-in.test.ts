@@ -4,6 +4,7 @@ import {
   interpretCall,
   previewCallScript,
   validateFlowGraph,
+  flowNodeTypeInfoOf,
 } from "@checkstack/voice-backend-api";
 import {
   defaultCallFlowGraph,
@@ -503,7 +504,7 @@ describe("the built-in node types, run through the node type registry", () => {
       });
     });
 
-    it("speaks the assistant's short answer and asks again, counting a retry", async () => {
+    it("speaks the assistant's short answer and asks the follow-up without using up a retry", async () => {
       const assistant = await flow({ mode: "assistant", maxRetries: 1 });
       const result = run({
         flow: assistant,
@@ -521,7 +522,49 @@ describe("the built-in node types, run through the node type registry", () => {
       expect(
         result.commands.filter((command) => command.type === "listen"),
       ).toHaveLength(2);
-      expect(result.state.visits.hear).toBe(2);
+      expect(result.state.visits.hear).toBe(1);
+      expect(result.state.answers).toEqual({ hear: 1 });
+      expect(result.commands.at(-1)).toMatchObject({
+        type: "listen",
+        prompt: "Anything else? You can still use the keys.",
+      });
+    });
+
+    it("counts answered questions as retries after eight of them, so a call always ends", async () => {
+      const assistant = await flow({ mode: "assistant", maxRetries: 1 });
+      const question = speech("why", {
+        reply: { kind: "speak", text: "Because." },
+      });
+      const asked = (answers: number) =>
+        run({
+          flow: assistant,
+          events: [start, ...Array.from({ length: answers }, () => question)],
+        });
+      expect(asked(9).state.status).toBe("waiting");
+      expect(asked(10).state.status).toBe("done");
+    });
+
+    it("says it cannot answer and asks again, and leaves through not understood only after the retries", async () => {
+      const assistant = await flow({ mode: "assistant", maxRetries: 1 });
+      const failed = speech("why is it down", {
+        reply: { kind: "unanswered", reason: "budget" },
+      });
+      const once = run({ flow: assistant, events: [start, failed] });
+      expect(once.state.status).toBe("waiting");
+      expect(once.commands).toContainEqual({
+        type: "say",
+        text: "Sorry, I can't answer that.",
+      });
+      expect(once.commands.at(-1)).toMatchObject({
+        prompt: "Anything else? You can still use the keys.",
+      });
+      const twice = run({ flow: assistant, events: [start, failed, failed] });
+      expect(twice.commands).toContainEqual({
+        type: "say",
+        text: "Sorry, I can't answer that.",
+      });
+      // Out of retries: it leaves as "Not understood", never as silence.
+      expect(twice.state.stepId).not.toBe("hear");
     });
 
     it("compiles the phrases of the call's locale, falling back to English", async () => {
@@ -563,7 +606,7 @@ describe("the built-in node types, run through the node type registry", () => {
       expect(
         (await compile({ graph: graphOf({ list: [listen()], edges: [] }) }))
           .nodes[0],
-      ).toMatchObject({ transcribeSeconds: 10, assistantSeconds: 6 });
+      ).toMatchObject({ transcribeSeconds: 10, assistantSeconds: 12 });
       expect(
         (
           await compile({
@@ -678,6 +721,20 @@ describe("the built-in node types, run through the node type registry", () => {
         fallback: true,
       });
       expect(lines[1]).toMatchObject({ kind: "Not complete yet" });
+    });
+  });
+});
+
+describe("the listen node's catalog entry", () => {
+  it("tells the editor to warn when Not understood ends the call", () => {
+    const entry = createBuiltInFlowNodeTypeRegistry()
+      .entries()
+      .find((candidate) => candidate.id === "voice.listen")!;
+    const port = flowNodeTypeInfoOf({ entry }).ports.find(
+      (candidate) => candidate.port === "not-understood",
+    );
+    expect(port).toMatchObject({
+      endWarning: { unless: { field: "mode", equals: "assistant" } },
     });
   });
 });

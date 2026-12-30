@@ -106,6 +106,11 @@ async function run({
       if (next.reason === "hangup") ended = true;
       return next;
     },
+    think: () => ({
+      interrupted: new Promise(() => {}),
+      pressed: undefined,
+      stop: async () => {},
+    }),
     hangup: async () => {
       ended = true;
     },
@@ -153,6 +158,7 @@ const heard = {
   reason: "speech" as const,
   pcm: SPEECH_PCM,
   endedBy: "silence" as const,
+  quietMs: 900,
 };
 
 describe("runFlow: listen steps with speech recognition", () => {
@@ -165,7 +171,7 @@ describe("runFlow: listen steps with speech recognition", () => {
       },
     });
     expect(result.state.outcome).toBe("acknowledge");
-    expect(spoken).toEqual([
+    expect(spoken).toMatchObject([
       { stepId: "ask", text: "Yes, I acknowledge", confidence: 0.9 },
     ]);
     expect(asked).toEqual([]);
@@ -246,7 +252,11 @@ describe("runFlow: listen steps with speech recognition", () => {
         transcripts: [undefined, { text: "yes", confidence: 0.9 }],
       },
     });
-    expect(spoken[0]).toEqual({ stepId: "ask", text: "", confidence: 0 });
+    expect(spoken[0]).toMatchObject({
+      stepId: "ask",
+      text: "",
+      confidence: 0,
+    });
     expect(result.state.outcome).toBe("acknowledge");
   });
 
@@ -283,6 +293,11 @@ describe("runFlow: listen steps without speech recognition", () => {
       listen: async () => {
         throw new Error("must not record");
       },
+      think: () => ({
+        interrupted: new Promise<never>(() => {}),
+        pressed: undefined,
+        stop: async () => {},
+      }),
       hangup: async () => {},
     };
     const result = await runFlow({

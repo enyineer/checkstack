@@ -18,6 +18,7 @@ import {
   type ProblemKeyOf,
   type FactValue,
   type ProblemStoryInput,
+  problemMessageStage,
 } from "@checkstack/problems-common";
 import {
   automationProblemMessages,
@@ -359,6 +360,7 @@ export function buildRunFailingDispatch({
   const recovered = message === "recovered";
   return {
     alertTypeId: automationProblemsAlertType.id,
+    stage: problemMessageStage({ message }),
     about: [automationProblemsAlertType.about(automationTarget, problem.key.automationId)],
     subjects: [
       createAutomationSubject({
@@ -757,6 +759,7 @@ export function buildAutomationProblemDispatch({
   const recovered = message === "recovered";
   return {
     alertTypeId: automationProblemsAlertType.id,
+    stage: problemMessageStage({ message }),
     about: [automationProblemsAlertType.about(automationTarget, problem.key.automationId)],
     subjects: [
       createAutomationSubject({

@@ -142,6 +142,7 @@ function row(overrides: Partial<ProblemRow> = {}): ProblemRow {
     openNotified: true,
     announcedSeverity: null,
     responderUserId: null,
+    responderPickedAt: null,
     seq: 1,
     createdAt: T0,
     updatedAt: T0,

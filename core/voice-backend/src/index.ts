@@ -62,6 +62,7 @@ import {
   phoneProviderProblem,
   phoneProviderTarget,
   callRetentionSettings,
+  callSoundSettings,
 } from "@checkstack/voice-common";
 import { authGrantHooks } from "@checkstack/auth-common";
 import { createAssistantSettingsService } from "./assistant-settings";
@@ -346,6 +347,10 @@ export default createBackendPlugin({
           if (!providerHost) throw hostNotReady();
           return providerHost.respond(args);
         },
+        thinkingSound: () => {
+          if (!providerHost) throw hostNotReady();
+          return providerHost.thinkingSound();
+        },
         resolveConfig: (args) => {
           if (!providerHost) throw hostNotReady();
           return providerHost.resolveConfig(args);
@@ -377,6 +382,7 @@ export default createBackendPlugin({
     });
 
     env.registerSettings({ definition: callRetentionSettings });
+    env.registerSettings({ definition: callSoundSettings });
 
     // ─── Problems: "Phone calls are not working" ────────────────────────────
     let problemNotifications: InferClient<typeof NotificationApi> | undefined;
@@ -729,6 +735,10 @@ export default createBackendPlugin({
             await providerMonitor.check({ trigger: "settings" });
           },
         });
+        const thinkingSoundEnabled = async () => {
+          const sounds = await settings.get(callSoundSettings);
+          return sounds.thinkingSound;
+        };
         const calls = createCallService({
           monitor: providerMonitor,
           db: database,
@@ -742,6 +752,7 @@ export default createBackendPlugin({
           directAcknowledge: () => directAcknowledge,
           conversationEngine: () => conversationEngine(),
           assistantConnectionId: () => assistantSettings.connectionId(),
+          thinkingSoundEnabled,
           enqueue: async ({ callId, jobId = callId, delaySeconds }) => {
             await placeCall.enqueue({
               data: { callId },
@@ -773,7 +784,12 @@ export default createBackendPlugin({
           deliveryReports,
         });
 
-        providerHost = createProviderHost({ calls, providerConfig, flowNodes });
+        providerHost = createProviderHost({
+          calls,
+          providerConfig,
+          flowNodes,
+          thinkingSound: thinkingSoundEnabled,
+        });
 
         // A call whose provider never reported an end is failed, not left open,
         // and a waiting call whose job was lost is queued again.

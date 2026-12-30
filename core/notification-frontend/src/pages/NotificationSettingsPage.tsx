@@ -216,6 +216,14 @@ function UserChannelsSection() {
                   userConfig,
                 });
               }}
+              onSaveFilter={async (strategyId, filter) => {
+                setChannelSaving(strategyId);
+                await setUserPreferenceMutation.mutateAsync({
+                  strategyId,
+                  enabled: channel.enabled,
+                  filter,
+                });
+              }}
               onTest={async (strategyId) => {
                 setChannelTesting(strategyId);
                 return sendTestMutation.mutateAsync({ strategyId });

@@ -239,3 +239,11 @@ describe("createWhisperEngine", () => {
     expect(await english.understands!({ locale: "en" })).toBe(true);
   });
 });
+
+describe("recognition hints in German", () => {
+  it("keeps umlauts and ß in the initial prompt", () => {
+    expect(
+      promptFromHints({ hints: ["ich übernehme", "Schließen", "Prüfung?"] }),
+    ).toBe("ich übernehme, Schließen, Prüfung");
+  });
+});

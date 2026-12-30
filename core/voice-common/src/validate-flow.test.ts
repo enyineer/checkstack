@@ -382,3 +382,22 @@ describe("the built-in texts of a flow language", () => {
     }
   });
 });
+
+describe("hanging up on a misunderstanding", () => {
+  const warnings = (mode: "keywords" | "assistant") =>
+    codes(
+      graphOf({
+        nodes: [listen({ mode }), hangup()],
+        edges: [["hear", "not-understood", "bye"]],
+      }),
+      "warnings",
+    );
+
+  it("warns for a keywords step", () => {
+    expect(warnings("keywords")).toContain("hangup-on-misunderstanding");
+  });
+
+  it("does not warn in assistant mode, which says so and asks again first", () => {
+    expect(warnings("assistant")).not.toContain("hangup-on-misunderstanding");
+  });
+});

@@ -4,7 +4,7 @@ import {
   autoLayout,
   defaultCallFlowGraph,
   describeSince,
-  VOICE_NODE_TYPES,
+  blankCallFlowGraph,
   type FlowLanguage,
   voiceSettingsPage,
   type FlowGraph,
@@ -38,28 +38,6 @@ export const FLOW_STARTS = [
 }>;
 export type FlowStart = (typeof FLOW_STARTS)[number]["value"];
 
-/** One step that asks for a key, still without a text, then hang up. */
-function blankGraph({ language }: { language: FlowLanguage }): FlowGraph {
-  return {
-    entryNodeId: "ask",
-    nodes: [
-      {
-        id: "ask",
-        type: VOICE_NODE_TYPES.keypress,
-        prompt: { [language]: "" },
-        keys: ["1"],
-        timeoutSeconds: 8,
-        maxRetries: 2,
-      },
-      { id: "hangup", type: VOICE_NODE_TYPES.hangup },
-    ],
-    edges: ["1", "no-answer", "invalid"].map((port) => ({
-      from: { nodeId: "ask", port },
-      to: "hangup",
-    })),
-  };
-}
-
 /** A new flow: the alert call in a language, or a blank one, laid out so the canvas shows it tidily. */
 export function newFlowDraft({
   catalog,
@@ -79,7 +57,7 @@ export function newFlowDraft({
     graph: autoLayout({
       graph:
         start === "blank"
-          ? blankGraph({ language: spoken })
+          ? blankCallFlowGraph({ language: spoken })
           : defaultCallFlowGraph({ language: spoken }),
       catalog,
     }),

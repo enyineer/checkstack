@@ -978,6 +978,7 @@ describe.skipIf(!isIntegrationEnabled())(
               },
             }) as never,
           assistantConnectionId: async () => "connection",
+          thinkingSoundEnabled: async () => true,
           enqueue: async () => {},
           onFinished: async () => {},
         });

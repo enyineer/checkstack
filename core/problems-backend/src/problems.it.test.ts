@@ -645,6 +645,9 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
     expect(first).toEqual([
       {
         id: problemId ?? "",
+        kindId: fixtureHealthKind.id,
+        escalatedAt: null,
+        takenAt: null,
         systemId: "sys-1",
         title: "Down",
         severity: "error",
@@ -679,6 +682,43 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
     expect(await env.service.listActiveProblems({ afterId: problemId ?? "" })).toEqual([]);
     await env.drain();
     expect(env.triggers.at(-1)?.event).toBe("unmuted");
+  });
+
+  it("listActiveProblems tells when a problem got worse and whether a person took it", async () => {
+    const now = { value: new Date("2026-06-01T00:00:00Z") };
+    const env = setup({ now });
+    const { problemId } = await reportBad(env, now.value);
+    now.value = new Date(now.value.getTime() + MIN);
+    await env.health.report({
+      key: systemKey,
+      condition: "bad",
+      story: fixtureStory(),
+      severity: "critical",
+      title: "Down",
+      evidence: { failingChecks: [] },
+      observedAt: now.value,
+    });
+    const responder = () => env.service.listActiveProblems({ problemIds: [problemId ?? ""] });
+    expect((await responder())[0]).toMatchObject({ escalatedAt: now.value, takenAt: null });
+    // A plugin naming a responder is not a person taking it.
+    await env.store.setResponder({
+      problemId: problemId ?? "",
+      userId: "u1",
+      onlyIfUnset: false,
+      byPerson: false,
+      note: () => "n",
+      now: now.value,
+    });
+    expect((await responder())[0]?.takenAt).toBeNull();
+    await env.store.setResponder({
+      problemId: problemId ?? "",
+      userId: "u2",
+      onlyIfUnset: false,
+      byPerson: true,
+      note: () => "n",
+      now: now.value,
+    });
+    expect((await responder())[0]?.takenAt).toEqual(now.value);
   });
 
   it("passes the gate-rule holders as default followers for admin-only kinds", async () => {

@@ -99,6 +99,13 @@ export interface ProblemActionsContext {
  */
 export const ProblemActionsSlot = createSlot<ProblemActionsContext>({ plugin: pluginMetadata, id: "detail.actions" });
 
+/**
+ * Short notes on the problem page about what did or did not happen for this
+ * problem (e.g. why on-call was not alerted). A filler gates itself on its own
+ * contract and renders nothing when it has nothing to say.
+ */
+export const ProblemNoticeSlot = createSlot<ProblemActionsContext>({ plugin: pluginMetadata, id: "detail.notices" });
+
 /** Metadata of a {@link ProblemStoryLinkSlot} filler. */
 export type ProblemStoryLinkMetadata = StoryLinkResolver;
 

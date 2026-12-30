@@ -9,6 +9,7 @@ import { resolveRoute } from "@checkstack/common";
 import type {
   FollowSubject,
   NotificationApi,
+  NotificationStage,
 } from "@checkstack/notification-common";
 import { buildUpdateMessageSuffix } from "@checkstack/notification-common";
 import { TRIAGE_ACKNOWLEDGE_ACTION_ID } from "@checkstack/triage-common";
@@ -119,6 +120,7 @@ export async function notifyAffectedSystems(props: {
   try {
     await notificationClient.notifyFollowers({
       alertTypeId: incidentAlertType.id,
+      stage: incidentStage(action),
       about: buildIncidentAbout({ incidentId, systemIds: uniqueSystemIds }),
       title: `Incident ${actionText}: ${incidentTitle}`,
       body: bodyWith(updateMessage),
@@ -174,6 +176,17 @@ async function isPublicIncident({
     );
     return false;
   }
+}
+
+/**
+ * Whether the message says the incident is over, for channels that leave that
+ * out. A reopened incident began again.
+ */
+export function incidentStage(
+  action: "created" | "updated" | "resolved" | "reopened",
+): NotificationStage {
+  if (action === "resolved") return "over";
+  return action === "updated" ? "update" : "opened";
 }
 
 /** Where an incident notification sits in its external-channel thread. */

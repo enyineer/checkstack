@@ -21,6 +21,7 @@ import type {
   ProblemReportInput,
 } from "@checkstack/problems-backend-api";
 import type { ProblemEvidenceOf, ProblemKeyOf } from "@checkstack/problems-common";
+import { problemMessageStage } from "@checkstack/problems-common";
 import { anomalyProblemStory } from "./problem-story";
 
 type Key = ProblemKeyOf<typeof metricAnomalyProblem>;
@@ -220,6 +221,7 @@ export function buildAnomalyProblemDispatch({
   const systemUrl = resolveRoute(catalogRoutes.routes.systemDetail, { systemId });
   return {
     alertTypeId: anomalyAlertType.id,
+    stage: problemMessageStage({ message }),
     about: [anomalyAlertType.about(catalogSystemTarget, systemId)],
     excludeUserIds: [...mutedUserIds],
     ...(environmentId ? { originEnvironmentId: environmentId } : {}),

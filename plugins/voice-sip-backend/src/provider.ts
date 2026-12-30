@@ -18,6 +18,7 @@ import {
   type PhoneConnectionTestOutcome,
   reportAnswer,
   type CallResponder,
+  type TtsResult,
   FlowNodeRegistry,
   SpeechTranscriber,
   TtsSynthesizer,
@@ -82,6 +83,7 @@ export function createSipVoiceProvider({
     tts,
     stt,
     assistant,
+    thinkingSound,
     flowNodes,
     signal,
   }) => {
@@ -98,6 +100,7 @@ export function createSipVoiceProvider({
       onEvent,
       tts,
       speech: { stt, assistant },
+      thinkingSound,
       nodes: flowNodes,
       signal,
       pool,
@@ -141,6 +144,7 @@ async function runCall({
   onEvent,
   tts,
   speech,
+  thinkingSound,
   nodes,
   signal,
   pool,
@@ -152,6 +156,7 @@ async function runCall({
   onEvent: (event: CallEvent) => Promise<void>;
   tts: TtsSynthesizer;
   speech: { stt: SpeechTranscriber; assistant: CallResponder };
+  thinkingSound?: TtsResult;
   nodes: FlowNodeRegistry;
   signal?: AbortSignal;
   pool: EndpointPool;
@@ -217,6 +222,9 @@ async function runCall({
       locale: request.locale,
       tts,
       speech,
+      thinkingSound:
+        thinkingSound && ttsToPcm({ result: thinkingSound }),
+      variables: request.variables,
       nodes,
       signal,
       answerPauseMs,
@@ -227,8 +235,9 @@ async function runCall({
             ? { type: "timeout", stepId }
             : { type: "digits", stepId, digits },
         ),
-      onSpeech: ({ stepId, text, confidence, reply }) =>
+      onSpeech: ({ stepId, text, confidence, reply, timing }) =>
         emit({
+          ...(timing === undefined ? {} : { timing }),
           type: "speech",
           stepId,
           text,

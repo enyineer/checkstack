@@ -95,6 +95,7 @@ Every frontend slot, grouped by plugin. Each plugin heading links to the page wi
 ### [problems](/checkstack/developer-guide/reference/extension-catalog/problems/)
 
 - `problems.detail.actions` (`@checkstack/problems-common`): Actions in the problem page header, next to Follow (e.g. "Open incident" from incident-frontend).
+- `problems.detail.notices` (`@checkstack/problems-common`): Short notes on the problem page about what did or did not happen for this problem (e.g. why on-call was not alerted).
 - `problems.evidence` (`@checkstack/problems-common`): Evidence renderers on the problem page, one per kind.
 - `problems.story-links` (`@checkstack/problems-common`): Resolvers of the links a problem story points at ("Where to look").
 

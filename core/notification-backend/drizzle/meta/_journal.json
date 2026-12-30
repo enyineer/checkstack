@@ -176,6 +176,13 @@
       "when": 1798630497280,
       "tag": "0024_polite_leech",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798654563281,
+      "tag": "0025_familiar_hitman",
+      "breakpoints": true
     }
   ]
 }

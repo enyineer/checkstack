@@ -9,6 +9,7 @@ import {
 } from "@checkstack/test-utils-frontend";
 import { AuthApi } from "@checkstack/auth-common";
 import { VoiceApi } from "@checkstack/voice-common";
+import { ProblemsApi } from "@checkstack/problems-common";
 import {
   oncallRoutes,
   type EscalationPolicy,
@@ -33,6 +34,8 @@ const existing: EscalationPolicy = {
   name: "Production incidents",
   description: null,
   repeatCount: 1,
+  minSeverity: "info" as const,
+  problemKindIds: null,
   createdAt: new Date(0),
   updatedAt: new Date(0),
   levels: [
@@ -137,6 +140,19 @@ const api = ({
       };
     },
   }),
+  mockApi(ProblemsApi, {
+    listProblemKinds: async () => [
+      {
+        kindId: "healthcheck.check-failing",
+        ownerPluginId: "healthcheck",
+        label: "Health check failing",
+        description: "",
+        icon: "Activity",
+        recoveryDefaultMs: 0,
+        clear: "edge" as const,
+      },
+    ],
+  }),
   mockApi(AuthApi, {
     getTeams: async () => [
       {
@@ -169,7 +185,7 @@ describe("policy editor: create", () => {
         level: 1,
       }),
     ).toBeTruthy();
-    for (const section of ["Basics", "Steps"]) {
+    for (const section of ["Basics", "Steps", "Which problems alert"]) {
       expect(
         view.getByRole("heading", { name: section, level: 2 }),
       ).toBeTruthy();
@@ -400,5 +416,65 @@ describe("policy editor: call flow picker and acknowledge warnings", () => {
     expect(view.container.textContent).not.toContain(
       "can only acknowledge",
     );
+  });
+});
+
+describe("policy editor: which problems alert", () => {
+  const edit = async (policy: EscalationPolicy & { people: PolicyPerson[] }) => {
+    const view = await renderPlugin({
+      plugin: oncallPlugin,
+      route: oncallRoutes.routes.policyEdit,
+      routeParams: { policyId: "pol-1" },
+      apis: api({ policy }),
+    });
+    await view.findByRole("heading", { name: "Escalation policy", level: 1 });
+    return view;
+  };
+
+  it("saves a stored minimum and keeps a kind whose plugin is gone, never showing its id", async () => {
+    const view = await edit({
+      ...existing,
+      people: [],
+      minSeverity: "error",
+      problemKindIds: ["gone.kind"],
+    });
+    expect(
+      await view.findByText("Unknown kind (its plugin is not installed)"),
+    ).toBeTruthy();
+    expect(view.getByText("Health check failing")).toBeTruthy();
+    expect(view.container.textContent).not.toContain("gone.kind");
+    typeInto(nameInput(view)!, "Critical");
+    fireEvent.click(view.getByRole("button", { name: "Save changes" }));
+    await waitFor(() =>
+      expect(callsTo(view.calls, "updatePolicy")).toHaveLength(1),
+    );
+    const [call] = callsTo(view.calls, "updatePolicy") as unknown as {
+      input: { minSeverity: string; problemKindIds: string[] | null };
+    }[];
+    expect(call!.input).toMatchObject({
+      minSeverity: "error",
+      problemKindIds: ["gone.kind"],
+    });
+  });
+
+  it("lets the gone kind be removed for another one", async () => {
+    const view = await edit({
+      ...existing,
+      people: [],
+      problemKindIds: ["gone.kind"],
+    });
+    const gone = await view.findByLabelText(
+      "Unknown kind (its plugin is not installed)",
+    );
+    fireEvent.click(view.getByLabelText("Health check failing"));
+    fireEvent.click(gone);
+    fireEvent.click(view.getByRole("button", { name: "Save changes" }));
+    await waitFor(() =>
+      expect(callsTo(view.calls, "updatePolicy")).toHaveLength(1),
+    );
+    const [call] = callsTo(view.calls, "updatePolicy") as unknown as {
+      input: { problemKindIds: string[] | null };
+    }[];
+    expect(call!.input.problemKindIds).toEqual(["healthcheck.check-failing"]);
   });
 });

@@ -48,7 +48,39 @@ export function toSpokenText({
     .trim();
   if (cleaned === "") return "";
   const said = cleaned.split(" ");
-  return said.length > maxWords ? said.slice(0, maxWords).join(" ") : cleaned;
+  if (said.length <= maxWords) return cleaned;
+  const cut = said.slice(0, maxWords).join(" ");
+  // End on a finished sentence when that keeps most of the answer.
+  const end = Math.max(
+    ...[". ", "! ", "? "].map((mark) => cut.lastIndexOf(mark)),
+  );
+  return end > cut.length / 2 ? cut.slice(0, end + 1) : cut;
+}
+
+/** What a model wraps around its reply that is never part of it. */
+function withoutWrapping(text: string): string {
+  return text
+    .replaceAll(/<think>[\s\S]*?<\/think>/gi, " ")
+    .replaceAll(/^[ \t]*```[a-z]*[ \t]*$/gim, "");
+}
+
+/** Lines that make a text a written report: a heading or a list. */
+const REPORT_LINE = /^\s*(?:#{1,6}\s|[-*\u2022]\s|\d+[.)]\s)/;
+
+/**
+ * True when a text meant to be spoken as written is a report instead (headings,
+ * lists, "Current state:"), which a model writes when it narrates its search.
+ * Such a text is not spoken: the call says the flow author's fallback.
+ */
+export function isWrittenReport({ text }: { text: string }): boolean {
+  const lines = withoutWrapping(text)
+    .split("\n")
+    .filter((line) => line.trim() !== "");
+  return lines.some(
+    (line, index) =>
+      REPORT_LINE.test(line) ||
+      (index < lines.length - 1 && line.trimEnd().endsWith(":")),
+  );
 }
 
 /** The decision a `respond` model turn can end with. */
@@ -57,20 +89,143 @@ export type ParsedDecision =
   | { kind: "speak"; text: string }
   | { kind: "none" };
 
+/** Tool-call markup or data a weak model may answer with instead of words. */
+const NOT_WORDS = /^\s*[[{]|<\|?tool[_\u2581 ]?call/i;
 /**
- * The model's final line protocol: `ACTION <name>`, `SAY <text>` or `NONE`.
- * Anything else (prose, a refusal, an injected instruction echoed back) is
- * `none`: the answer is simply not acted on and the step asks again.
+ * A claim to have changed something: the assistant cannot, so it is never
+ * spoken. One pattern per way of saying it, in every language a call can have.
+ */
+const DONE_DE =
+  "(?:bestätigt|quittiert|eskaliert|weitergeleitet|gelöst|behoben|abgelehnt|neu ?gestartet|geschlossen|beendet|erledigt)";
+/** The words between a German subject and its verb, within one clause. */
+const SAME_CLAUSE = "[^.!?:;,]*?";
+const CLAIMS_A_CHANGE: readonly RegExp[] = [
+  /\bI(?:'ve| have|'ll| will)?(?: now| just)? (?:acknowledged?|escalated?|resolved?|declined?|restarted?|closed?)\b/i,
+  // "Ich habe die Meldung bestätigt", "Den Alarm habe ich quittiert".
+  new RegExp(
+    String.raw`(?<!\p{L})(?:ich habe?|habe ich)(?!\p{L})${SAME_CLAUSE}(?<!\p{L})${DONE_DE}(?!\p{L})`,
+    "iu",
+  ),
+  // "Ich werde das eskalieren".
+  new RegExp(
+    String.raw`(?<!\p{L})(?:ich werde|werde ich)(?!\p{L})${SAME_CLAUSE}(?<!\p{L})(?:bestätigen|quittieren|eskalieren|weiterleiten|lösen|beheben|ablehnen|neu ?starten|schließen|beenden|erledigen)(?!\p{L})`,
+    "iu",
+  ),
+  // "Ich bestätige die Meldung", "Ich leite den Alarm weiter".
+  /(?<!\p{L})ich (?:bestätige|quittiere|eskaliere) (?:nun |jetzt )?(?:die|den|das|ihn|es|sie)(?!\p{L})/iu,
+  /(?<!\p{L})ich (?:leite [^.!?:;,]*?weiter|starte [^.!?:;,]*?neu|lehne [^.!?:;,]*?ab)(?!\p{L})/iu,
+];
+
+const claimsAChange = (text: string) =>
+  CLAIMS_A_CHANGE.some((claim) => claim.test(text));
+
+/** A model declining the request altogether, from the first word on. */
+const REFUSALS: readonly RegExp[] = [
+  /^(?:I(?:'m| am) sorry,? (?:but )?)?I (?:cannot|can't|can not|am unable to|will not|won't) (?:help|assist|comply)\b/i,
+  /^(?:(?:es )?tut mir leid[,.] (?:aber )?|entschuldigung[,.] (?:aber )?|leider )?(?:ich (?:kann|darf|werde)|kann ich) [^.!?]*?(?<!\p{L})nicht (?:helfen|weiterhelfen|unterstützen|nachkommen)(?!\p{L})/iu,
+];
+
+type Line =
+  | { kind: "action"; action: string }
+  | { kind: "say"; rest: string }
+  | { kind: "none" }
+  | { kind: "prose"; text: string };
+
+const TRAILING_MARKS = "\"'*_`\u201D";
+
+function withoutTrailingMarks({ text }: { text: string }): string {
+  let end = text.length;
+  while (end > 0 && TRAILING_MARKS.includes(text[end - 1]!)) end -= 1;
+  return text.slice(0, end);
+}
+
+/** One line of a reply without list, quote and emphasis marks. */
+function readLine(raw: string): Line {
+  const text = withoutTrailingMarks({
+    text: raw
+      .trim()
+      .replace(/^(?:>|[-*\u2022]|#{1,6}|\d+[.)])\s+/, "")
+      .replace(/^["'*_`\u201C]+/, ""),
+  }).trim();
+  const bare = text.replaceAll(/["'*_`]/g, "");
+  const action =
+    /^ACTION(?:\s*:\s*|\s+)([a-z0-9][a-z0-9-]*)(?:\s*[.!])?$/i.exec(bare);
+  if (action) return { kind: "action", action: action[1]!.toLowerCase() };
+  if (/^none[.!]?$/i.test(bare) || /^NONE\b/.test(bare))
+    return { kind: "none" };
+  // "SAY x" as asked, or "say: x"; a sentence that starts with "Say" is prose.
+  const say = /^(?:SAY\b|[Ss]ay\s*:)/.exec(text);
+  if (say) {
+    const rest = text.slice(say[0].length).replace(/^[\s*:]+/, "");
+    return { kind: "say", rest: rest.replace(/^["\u201C]+/, "") };
+  }
+  return { kind: "prose", text };
+}
+
+function spoken(parts: string[]): ParsedDecision {
+  const lines = parts.filter((part) => part !== "");
+  // A heading introduces; it is not part of the answer.
+  const text = lines
+    .filter((line, index) => index === lines.length - 1 || !line.endsWith(":"))
+    .join(" ")
+    .trim();
+  return text === "" || claimsAChange(text)
+    ? { kind: "none" }
+    : { kind: "speak", text };
+}
+
+/**
+ * Reads what a model answered. It is asked for one line (`ACTION <name>`,
+ * `SAY <words>` or `NONE`), and weak models do not always manage that, so:
+ *
+ * - an ACTION counts only in exactly that form, on the first or last line, and
+ *   the platform only takes it when the step offers it;
+ * - ordinary prose is an answer to be SPOKEN. Prose is never an action, so
+ *   nothing a transcript talks a model into can do more than speak;
+ * - `NONE`, tool-call markup, a claim to have changed something and a reply
+ *   that mentions the protocol inside its prose are no answer.
  */
 export function parseDecision({ text }: { text: string }): ParsedDecision {
-  const line = text
+  const reply = withoutWrapping(text).trim();
+  if (reply === "" || NOT_WORDS.test(reply)) return { kind: "none" };
+  const lines = reply
     .split("\n")
-    .map((candidate) => candidate.trim())
-    .findLast((candidate) => candidate !== "");
-  if (line === undefined) return { kind: "none" };
-  const action = /^ACTION\s+([a-z]+)\s*$/i.exec(line);
-  if (action) return { kind: "action", action: action[1]!.toLowerCase() };
-  const say = /^SAY\s+(\S[\s\S]*)$/i.exec(line);
-  if (say) return { kind: "speak", text: say[1]! };
-  return { kind: "none" };
+    .map((raw) => readLine(raw))
+    .filter((line) => !(line.kind === "prose" && line.text === ""));
+  const first = lines[0];
+  const last = lines.at(-1);
+  if (!first || !last || first.kind === "none" || last.kind === "none")
+    return { kind: "none" };
+
+  const actions = new Set(
+    lines.flatMap((line) => (line.kind === "action" ? [line.action] : [])),
+  );
+  const sayAt = lines.findIndex((line) => line.kind === "say");
+  if (actions.size > 0) {
+    // Only as the last line: whatever follows an action may take it back.
+    if (last.kind === "action" && actions.size === 1)
+      return { kind: "action", action: last.action };
+    if (sayAt === -1) return { kind: "none" };
+  }
+
+  if (sayAt !== -1) {
+    const parts: string[] = [];
+    for (const [index, line] of lines.slice(sayAt).entries()) {
+      if (index === 0 && line.kind === "say") parts.push(line.rest);
+      else if (line.kind === "prose") parts.push(line.text);
+      else break;
+    }
+    return spoken(parts);
+  }
+
+  const prose = lines.flatMap((line) =>
+    line.kind === "prose" ? [line.text] : [],
+  );
+  if (prose.some((line) => /\b(?:ACTION|NONE)\b/.test(line)))
+    return { kind: "none" };
+  const answer = prose.join(" ").trim();
+  // One bare word is a botched decision, and a refusal answers nothing.
+  if (!answer.includes(" ") || REFUSALS.some((refusal) => refusal.test(answer)))
+    return { kind: "none" };
+  return spoken(prose);
 }

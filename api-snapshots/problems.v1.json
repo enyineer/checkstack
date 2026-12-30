@@ -1685,7 +1685,18 @@
               "minimum": -9007199254740991,
               "type": "integer"
             },
+            "escalatedAt": {
+              "anyOf": [
+                {},
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "id": {
+              "type": "string"
+            },
+            "kindId": {
               "type": "string"
             },
             "lastBadAt": {},
@@ -1711,12 +1722,21 @@
                 "null"
               ]
             },
+            "takenAt": {
+              "anyOf": [
+                {},
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "title": {
               "type": "string"
             }
           },
           "required": [
             "id",
+            "kindId",
             "systemId",
             "title",
             "severity",
@@ -1724,7 +1744,9 @@
             "episode",
             "noticedAt",
             "lastBadAt",
-            "recovering"
+            "recovering",
+            "escalatedAt",
+            "takenAt"
           ],
           "type": "object"
         },

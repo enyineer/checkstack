@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { ResourceIdSchema } from "@checkstack/common";
 import { hmToMinutes, isValidTimeZone, parseLocalDate } from "./time";
+import {
+  AlertMinSeveritySchema,
+  AlertProblemKindIdsSchema,
+  PolicyAlertFilterSchema,
+} from "./alert-filter";
 
 // =============================================================================
 // Building blocks
@@ -351,6 +356,7 @@ export const EscalationPolicySchema = z.object({
   /** How many times the whole chain repeats when nobody acknowledges. */
   repeatCount: z.number().int().min(0).max(10),
   levels: z.array(EscalationLevelSchema).max(ONCALL_LIMITS.levels),
+  ...PolicyAlertFilterSchema.shape,
   createdAt: z.date(),
   updatedAt: z.date(),
 });
@@ -365,11 +371,23 @@ export type EscalationPolicyDetail = z.infer<
   typeof EscalationPolicyDetailSchema
 >;
 
+const ALERT_MIN_SEVERITY_DESCRIPTION =
+  'The lowest problem severity that alerts somebody: "info" every problem, "warning" warning and critical ones, "error" critical ones only. A problem below it stays a normal notification and alerts when it rises. Alerts raised by a person or an automation are not filtered.';
+
+const ALERT_KINDS_DESCRIPTION =
+  "The problem kind ids that alert somebody, or null for all kinds (also kinds installed later).";
+
 export const CreateEscalationPolicyInputSchema = z.object({
   name: z.string().trim().min(1).max(100),
   description: z.string().trim().max(1000).optional(),
   repeatCount: z.number().int().min(0).max(10).default(0),
   levels: z.array(EscalationLevelInputSchema).min(1).max(ONCALL_LIMITS.levels),
+  minSeverity: AlertMinSeveritySchema.default("info").describe(
+    ALERT_MIN_SEVERITY_DESCRIPTION,
+  ),
+  problemKindIds: AlertProblemKindIdsSchema.nullable()
+    .default(null)
+    .describe(ALERT_KINDS_DESCRIPTION),
   teamId: ResourceIdSchema.optional(),
 });
 export type CreateEscalationPolicyInput = z.input<
@@ -424,6 +442,12 @@ export const UpdateEscalationPolicyInputSchema = z.object({
     .min(1)
     .max(ONCALL_LIMITS.levels)
     .optional(),
+  minSeverity: AlertMinSeveritySchema.optional().describe(
+    `${ALERT_MIN_SEVERITY_DESCRIPTION} Omit to keep it.`,
+  ),
+  problemKindIds: AlertProblemKindIdsSchema.nullable()
+    .optional()
+    .describe(`${ALERT_KINDS_DESCRIPTION} Omit to keep them.`),
 });
 export type UpdateEscalationPolicyInput = z.input<
   typeof UpdateEscalationPolicyInputSchema
@@ -479,7 +503,12 @@ export const OnCallResultSchema = z.object({
     .object({ id: ResourceIdSchema, name: z.string().max(100) })
     .nullable(),
   policy: z
-    .object({ id: ResourceIdSchema, name: z.string().max(100) })
+    .object({
+      id: ResourceIdSchema,
+      name: z.string().max(100),
+      /** Which problems make the policy alert somebody by itself. */
+      ...PolicyAlertFilterSchema.shape,
+    })
     .nullable(),
   at: z.date(),
   /** Who is on call at `at`. Empty when the schedule has a gap. */

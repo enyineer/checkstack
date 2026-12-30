@@ -1,6 +1,7 @@
 import { extractErrorMessage } from "@checkstack/common";
 import type { ProviderShift } from "@checkstack/oncall-backend-api";
 import {
+  type PolicyAlertFilter,
   buildEscalationChain,
   computeScheduleSegments,
   nextShifts,
@@ -385,18 +386,29 @@ export class OnCallResolver {
     );
   }
 
-  /** Which of these systems have an escalation policy. */
-  async systemsWithPolicy({
+  /** The alert filter of each of these systems that has an escalation policy. */
+  async policyFiltersFor({
     systemIds,
   }: {
     systemIds: string[];
-  }): Promise<Set<string>> {
+  }): Promise<Map<string, PolicyAlertFilter>> {
     const attachments = await this.deps.service.listAllAttachments();
     if (systemIds.length === 0 || attachments.every((a) => !a.policyId))
-      return new Set();
+      return new Map();
     const effective = await this.attachmentsFor({ systemIds, attachments });
-    return new Set(
-      systemIds.filter((systemId) => effective.get(systemId)?.policyId),
+    const filters = await this.deps.service.policyAlertFilters({
+      ids: [
+        ...new Set(
+          systemIds.flatMap((id) => effective.get(id)?.policyId ?? []),
+        ),
+      ],
+    });
+    return new Map(
+      systemIds.flatMap((systemId): Array<[string, PolicyAlertFilter]> => {
+        const policyId = effective.get(systemId)?.policyId;
+        const filter = policyId ? filters.get(policyId) : undefined;
+        return filter ? [[systemId, filter]] : [];
+      }),
     );
   }
 
@@ -546,7 +558,14 @@ export class OnCallResolver {
       attached: true,
       source: { kind: found.via.kind, id: found.via.id, name: sourceName },
       schedule: { id: schedule.id, name: schedule.name },
-      policy: policy ? { id: policy.id, name: policy.name } : null,
+      policy: policy
+        ? {
+            id: policy.id,
+            name: policy.name,
+            minSeverity: policy.minSeverity,
+            problemKindIds: policy.problemKindIds,
+          }
+        : null,
       at,
       current: this.toShifts({
         shifts: shiftsAt({ shifts: own.shifts, at }),

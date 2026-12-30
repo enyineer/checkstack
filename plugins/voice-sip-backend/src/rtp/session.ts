@@ -64,6 +64,8 @@ interface ActivePlayback {
   /** G.711 bytes still to send. */
   data: Uint8Array;
   offset: number;
+  /** Start over at the end, until faded out or stopped. */
+  loop: boolean;
   resolve: (result: PlaybackResult) => void;
 }
 
@@ -272,13 +274,19 @@ export class RtpSession {
    * Play 8 kHz 16-bit little-endian mono PCM. Resolves when the last frame is
    * out ("completed") or when `stopPlayback` / a newer `play` cut it short.
    */
-  play({ pcm }: { pcm: Uint8Array }): Promise<PlaybackResult> {
+  play({
+    pcm,
+    loop = false,
+  }: {
+    pcm: Uint8Array;
+    loop?: boolean;
+  }): Promise<PlaybackResult> {
     this.stopPlayback();
     if (this.closed) return Promise.resolve("interrupted");
     const data = encodePcm16({ pcm, law: this.law });
     if (data.length === 0) return Promise.resolve("completed");
     return new Promise<PlaybackResult>((resolve) => {
-      this.playback = { data, offset: 0, resolve };
+      this.playback = { data, offset: 0, loop, resolve };
     });
   }
 
@@ -287,6 +295,36 @@ export class RtpSession {
     const active = this.playback;
     this.playback = undefined;
     active?.resolve("interrupted");
+  }
+
+  /**
+   * End what is playing with a short fade instead of a cut: the next `ms` of it
+   * ramp down to silence. Its `play` promise resolves "completed" after that.
+   */
+  fadeOut({ ms }: { ms: number }): void {
+    const active = this.playback;
+    if (!active) return;
+    const length = (ms / FRAME_MS) * SAMPLES_PER_FRAME;
+    const next = new Uint8Array(
+      active.loop
+        ? length
+        : Math.min(length, active.data.length - active.offset),
+    );
+    for (let index = 0; index < next.length; index++) {
+      next[index] = active.data[(active.offset + index) % active.data.length]!;
+    }
+    const samples = decodeToLinear({ data: next, law: this.law });
+    for (let index = 0; index < samples.length; index++) {
+      samples[index] = Math.round(
+        samples[index]! * (1 - (index + 1) / samples.length),
+      );
+    }
+    active.data = encodePcm16({
+      pcm: new Uint8Array(samples.buffer),
+      law: this.law,
+    });
+    active.offset = 0;
+    active.loop = false;
   }
 
   get isPlaying(): boolean {
@@ -344,7 +382,13 @@ export class RtpSession {
       frame.set(chunk);
       active.offset += SAMPLES_PER_FRAME;
       this.stats.promptFramesSent++;
-      if (active.offset >= active.data.length) {
+      // A looping sound is filled up from its start, without a gap.
+      if (active.loop && active.offset >= active.data.length) {
+        const rest = SAMPLES_PER_FRAME - chunk.length;
+        frame.set(active.data.subarray(0, rest), chunk.length);
+        active.offset = rest;
+      }
+      if (!active.loop && active.offset >= active.data.length) {
         finished = active;
         this.playback = undefined;
       }

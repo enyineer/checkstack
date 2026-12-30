@@ -1,3 +1,4 @@
+import { recognitionHints } from "@checkstack/voice-backend-api";
 import {
   isCompiledListenNode,
   type CallCommand,
@@ -59,6 +60,8 @@ export interface RenderTwimlArgs {
   /** The address of the next webhook turn; `stepId` is appended for waiting steps. */
   actionUrl: (args: { stepId: string }) => string;
   voice?: string;
+  /** What the call said so far: its names are recognition hints. */
+  spoken?: readonly string[];
 }
 
 function sayTag({
@@ -112,6 +115,7 @@ export function renderTwiml({
   flow,
   actionUrl,
   voice,
+  spoken,
 }: RenderTwimlArgs): string {
   const language = twilioLanguage({ locale: flow.locale });
   const body: string[] = [];
@@ -152,7 +156,9 @@ export function renderTwiml({
         const phrases = isCompiledListenNode(step)
           ? step.speech.flatMap((intent) => intent.phrases)
           : [];
-        const hints = speechHints({ phrases });
+        const hints = speechHints({
+          phrases: recognitionHints({ phrases, spoken }),
+        });
         const hintAttribute = hints
           ? ` hints="${escapeXml({ text: hints })}"`
           : "";
@@ -170,6 +176,23 @@ export function renderTwiml({
 /** The document for a turn that has nothing more to say: end the call. */
 export function hangupTwiml(): string {
   return '<?xml version="1.0" encoding="UTF-8"?><Response><Hangup/></Response>';
+}
+
+/**
+ * The document that fills the wait for a spoken answer: one round of the
+ * thinking sound (a key pressed during it answers the step), then the next
+ * request asks whether the answer is there.
+ */
+export function thinkingTwiml({
+  soundUrl,
+  keyUrl,
+  waitUrl,
+}: {
+  soundUrl: string;
+  keyUrl: string;
+  waitUrl: string;
+}): string {
+  return `<?xml version="1.0" encoding="UTF-8"?><Response><Gather input="dtmf" numDigits="1" finishOnKey="" timeout="1" action="${escapeXml({ text: keyUrl })}" method="POST"><Play>${escapeXml({ text: soundUrl })}</Play></Gather><Redirect method="POST">${escapeXml({ text: waitUrl })}</Redirect></Response>`;
 }
 
 /** The one-sentence document of a test call. */

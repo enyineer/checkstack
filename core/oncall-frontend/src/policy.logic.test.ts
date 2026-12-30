@@ -4,6 +4,7 @@ import {
   chainDurationMinutes,
   derivePolicyErrors,
   describeChain,
+  kindChoices,
   draftFromPolicy,
   isPolicyDraftDirty,
   levelInputsFromDraft,
@@ -63,6 +64,8 @@ describe("policy drafts", () => {
       name: "Default",
       description: "d",
       repeatCount: 1,
+      minSeverity: "info" as const,
+      problemKindIds: null,
       createdAt: new Date(0),
       updatedAt: new Date(0),
       levels: [
@@ -119,5 +122,41 @@ describe("policy drafts", () => {
     expect(describeChain({ draft })).toBe(
       "2 steps, repeated 2 times, ends after 1 h 30 min without an answer",
     );
+  });
+});
+
+describe("which problems alert", () => {
+  test("is every problem for a new policy", () => {
+    expect(newPolicyDraft()).toMatchObject({
+      minSeverity: "info",
+      problemKindIds: null,
+    });
+  });
+
+  test("needs a kind when only some alert", () => {
+    const draft = { ...newPolicyDraft(), problemKindIds: [] };
+    expect(derivePolicyErrors({ draft }).kinds).toBe(
+      "Pick at least one kind, or alert for all kinds.",
+    );
+    expect(
+      policyIssues({ errors: derivePolicyErrors({ draft }), draft }).some(
+        (issue) => issue.section === "alerts",
+      ),
+    ).toBe(true);
+  });
+
+  test("names a kind whose plugin is gone without its id, and keeps it", () => {
+    const choices = kindChoices({
+      installed: [{ kindId: "slo.breach", label: "SLO breached" }],
+      selected: ["gone.kind"],
+    });
+    expect(choices).toEqual([
+      { kindId: "slo.breach", label: "SLO breached", installed: true },
+      {
+        kindId: "gone.kind",
+        label: "Unknown kind (its plugin is not installed)",
+        installed: false,
+      },
+    ]);
   });
 });

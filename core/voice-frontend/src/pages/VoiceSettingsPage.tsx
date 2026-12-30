@@ -5,6 +5,7 @@ import {
 } from "@checkstack/frontend-api";
 import { SettingsPageLayout, SettingsSection } from "@checkstack/ui";
 import { AssistantSection } from "../components/AssistantSection";
+import { CallSoundSection } from "../components/CallSoundSection";
 import { CallHistorySection } from "../components/CallHistorySection";
 import { CallFlowsSection } from "../components/CallFlowsSection";
 import { PronunciationsSection } from "../components/PronunciationsSection";
@@ -66,9 +67,10 @@ const SettingsContent: React.FC = () => {
           <SettingsSection
             id="assistant"
             title="Assistant"
-            description="Which AI connection calls use to write speech and understand spoken answers."
+            description="Which AI connection calls use to write speech and understand spoken answers, and the sound heard while it thinks."
           >
             <AssistantSection />
+            <CallSoundSection />
           </SettingsSection>
         )}
 

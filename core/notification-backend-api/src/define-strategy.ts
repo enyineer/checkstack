@@ -9,6 +9,7 @@
  */
 import { z } from "zod";
 import { parseStoredConfig, type Versioned } from "@checkstack/common";
+import { ChannelFilterSchema } from "@checkstack/notification-common";
 import type {
   ErasedNotificationStrategy,
   NotificationDeliveryResult,
@@ -162,6 +163,16 @@ export function defineNotificationStrategy<
     throw new Error(
       `Notification strategy ${strategyId} declares no \`messageFormat\` (use markdownMessageFormat, plainTextMessageFormat, htmlMessageFormat or your own)`,
     );
+  }
+  if (strategy.defaultFilter !== undefined) {
+    const parsed = ChannelFilterSchema.safeParse(strategy.defaultFilter);
+    if (!parsed.success) {
+      throw new Error(
+        `Notification strategy ${strategyId} declares an invalid \`defaultFilter\`: ${parsed.error.issues
+          .map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`)
+          .join("; ")}`,
+      );
+    }
   }
   const capabilities = resolveChannelCapabilities({
     strategyId,

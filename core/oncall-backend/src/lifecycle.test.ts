@@ -147,11 +147,14 @@ function build({
       if (removed.length > 0) await onWritten?.({ tx: TX as never, result: removed });
       return removed;
     },
+    policyAlertFilters: async () =>
+      new Map([["p1", { minSeverity: "info", problemKindIds: ["gone.kind"] }]]),
     listAttachmentsForPolicy: async () => [],
     listAttachmentsForTargets: async () => [],
     externalServiceSecretOfTarget: async () => null,
   };
   return createOncallRouter({
+    installedProblemKinds: async () => ["slo.breach"],
     pageLinkReader: () => ({}) as never,
     service: service as never,
     resolver: {} as never,
@@ -414,6 +417,48 @@ describe("cleanup helpers", () => {
     const none = spy();
     await emitUserRemoved({ emitHook: none.emitHook, scheduleIds: [], policyIds: [], tx: TX });
     expect(none.emitted).toEqual([]);
+  });
+});
+
+describe("the problem kinds of a policy", () => {
+  const levels = [
+    { timeoutMinutes: 5, targets: [{ kind: "user" as const, id: "u1" }], callFlowId: null },
+  ];
+  const context = () => ({ emitHook: spy().emitHook });
+
+  test("refuses a kind nothing provides, and accepts an installed one", async () => {
+    const router = build();
+    await expect(
+      callRouter({
+        procedure: router.createPolicy,
+        input: { name: "P", levels, problemKindIds: ["nope.kind"] },
+        as: admin,
+        context: context(),
+      }),
+    ).rejects.toThrow("Unknown problem kind: nope.kind");
+    await callRouter({
+      procedure: router.createPolicy,
+      input: { name: "P", levels, problemKindIds: ["slo.breach"] },
+      as: admin,
+      context: context(),
+    });
+  });
+
+  test("keeps a stored kind whose plugin is gone on update", async () => {
+    await callRouter({
+      procedure: build().updatePolicy,
+      input: { id: "p1", problemKindIds: ["gone.kind", "slo.breach"] },
+      as: admin,
+      context: context(),
+    });
+    await expect(
+      callRouter({
+        procedure: build().updatePolicy,
+        input: { id: "p1", problemKindIds: ["other.kind"] },
+        as: admin,
+        context: context(),
+      }),
+    ).rejects.toThrow("Unknown problem kind");
   });
 });
 

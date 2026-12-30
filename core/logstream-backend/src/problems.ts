@@ -6,6 +6,7 @@ import {
   severityImportance,
   type ProblemEvidenceOf,
   type ProblemKeyOf,
+  problemMessageStage,
 } from "@checkstack/problems-common";
 import {
   logErrorSpikeProblem,
@@ -121,6 +122,7 @@ export function buildLogSpikeDispatch({
     : (problem.summary ?? title);
   return {
     alertTypeId: logstreamAlertType.id,
+    stage: problemMessageStage({ message }),
     about: systemIds.map((systemId) => logstreamAlertType.about(catalogSystemTarget, systemId)),
     ...(problem.environmentId ? { originEnvironmentId: problem.environmentId } : {}),
     subjects: [

@@ -34,7 +34,13 @@ import {
  * Declarations are listed in the order the editors show the ports.
  */
 export type PortDeclaration<TLabel = string> =
-  | { source: "fixed"; port: string; label: TLabel; kind?: string }
+  | {
+      source: "fixed";
+      port: string;
+      label: TLabel;
+      kind?: string;
+      endWarning?: EndWarning;
+    }
   | {
       source: "list";
       field: string;
@@ -43,12 +49,26 @@ export type PortDeclaration<TLabel = string> =
       kind?: string;
     };
 
+/**
+ * Ending the call straight from this port is worth a warning: `consequence`
+ * finishes the sentence '"Label" of Step hangs up at once, ...'. `unless`
+ * switches the warning off for a node whose `field` has the value `equals`.
+ */
+const EndWarningSchema = z.object({
+  consequence: z.string().min(1).max(200),
+  unless: z
+    .object({ field: z.string().min(1).max(80), equals: z.string().max(80) })
+    .optional(),
+});
+export type EndWarning = z.infer<typeof EndWarningSchema>;
+
 export const PortDeclarationSchema = z.discriminatedUnion("source", [
   z.object({
     source: z.literal("fixed"),
     port: PortSchema,
     label: z.string().max(200),
     kind: z.string().max(40).optional(),
+    endWarning: EndWarningSchema.optional(),
   }),
   z.object({
     source: z.literal("list"),
@@ -66,6 +86,8 @@ export interface FlowPort {
   label: string;
   /** What the port means ("next", "key", "intent", "no-answer", ...); open, never a closed enum. */
   kind: string;
+  /** Set when ending the call from here deserves a warning (see {@link EndWarning}). */
+  endWarning?: string;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -114,10 +136,18 @@ export function resolvePorts({
   const ports: FlowPort[] = [];
   for (const declaration of declarations) {
     if (declaration.source === "fixed") {
+      const { endWarning } = declaration;
+      const warns =
+        endWarning &&
+        !(
+          endWarning.unless &&
+          node[endWarning.unless.field] === endWarning.unless.equals
+        );
       ports.push({
         port: declaration.port,
         label: declaration.label,
         kind: declaration.kind ?? "fixed",
+        ...(warns ? { endWarning: endWarning.consequence } : {}),
       });
       continue;
     }

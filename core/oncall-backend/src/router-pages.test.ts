@@ -138,6 +138,7 @@ function build({
       hasGlobalAccess ? systemIds : systemIds.filter((id) => readableSystems.includes(id)),
   };
   const router = createOncallRouter({
+    installedProblemKinds: async () => [],
     pageLinkReader: () => ({}) as never,
     service: service as never,
     resolver: {} as never,

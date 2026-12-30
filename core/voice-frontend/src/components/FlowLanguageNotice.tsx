@@ -2,7 +2,6 @@ import React from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
   FLOW_LANGUAGE_LABELS,
-  VOICE_NODE_TYPES,
   VoiceApi,
   voiceSettingsPage,
   type FlowGraph,
@@ -99,7 +98,8 @@ export function FlowLanguageNotice({
   const missing = missingForLanguage({
     status: status.data,
     language,
-    listens: graph.nodes.some((node) => node.type === VOICE_NODE_TYPES.listen),
+    // A step that listens to a spoken answer has spoken answers to offer.
+    listens: graph.nodes.some((node) => "intents" in node),
   });
   if (!missing.voice && !missing.recognition) return null;
   const name = FLOW_LANGUAGE_LABELS[language];
@@ -111,7 +111,7 @@ export function FlowLanguageNotice({
     <>
       {missing.voice && (
         <Alert tone="warning" data-testid="language-voice-missing">
-          <AlertTitle>No voice speaks {name} yet</AlertTitle>
+          <AlertTitle>Calls in {name} need a voice</AlertTitle>
           <AlertDescription className="space-y-2">
             <p>
               You can save the flow. Before it is used, install a voice for{" "}
@@ -145,7 +145,7 @@ export function FlowLanguageNotice({
       )}
       {missing.recognition && (
         <Alert tone="warning" data-testid="language-recognition-missing">
-          <AlertTitle>Spoken {name} is not understood yet</AlertTitle>
+          <AlertTitle>Spoken {name} needs another speech model</AlertTitle>
           <AlertDescription>
             This flow listens to spoken answers. Choose a speech model for many
             languages under{" "}
