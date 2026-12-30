@@ -51,6 +51,8 @@ describe.skipIf(!isIntegrationEnabled())("team channel dispatch (real Postgres)"
   let result: NotificationDeliveryResult = { ok: true };
   /** Set while a send must never come back. */
   let hang: (() => Promise<never>) | undefined;
+  /** Set while the database commits but its answer never arrives. */
+  let loseCommitAnswer = false;
   let now = new Date();
   const later = (ms: number) => {
     now = new Date(now.getTime() + ms);
@@ -67,7 +69,21 @@ describe.skipIf(!isIntegrationEnabled())("team channel dispatch (real Postgres)"
     retries.length = 0;
     result = { ok: true };
     hang = undefined;
+    loseCommitAnswer = false;
   });
+
+  /** The test database, whose commits can go unanswered. */
+  const serviceDatabase = () =>
+    new Proxy(testDb.db, {
+      get(target, property) {
+        if (property !== "transaction") return Reflect.get(target, property, target);
+        return async (...args: Parameters<typeof target.transaction>) => {
+          const value = await target.transaction(...args);
+          if (loseCommitAnswer) throw new Error("connection lost");
+          return value;
+        };
+      },
+    }) as unknown as SafeDatabase<typeof schema>;
 
   async function setup({ deliveryMode = "instant" }: { deliveryMode?: "instant" | "daily" } = {}) {
     const channelId = randomUUID();
@@ -121,7 +137,7 @@ describe.skipIf(!isIntegrationEnabled())("team channel dispatch (real Postgres)"
     });
     const service = createTeamChannelService({
       configService,
-      database: testDb.db as unknown as SafeDatabase<typeof schema>,
+      database: serviceDatabase(),
       logger: createMockLogger(),
       strategyRegistry: {
         getStrategy: () => strategy,
@@ -366,6 +382,24 @@ describe.skipIf(!isIntegrationEnabled())("team channel dispatch (real Postgres)"
         .from(deliveries)
         .where(eq(deliveries.teamChannelId, channelId)),
     ).toEqual([{ status: "success", errorMessage: null }]);
+  });
+
+  it("holds an alert once when the answer to the commit was lost", async () => {
+    const { dispatch, channelId } = await setup({ deliveryMode: "daily" });
+    const { notificationDigestItems: items } = schema;
+    const alert = { title: "Down", key: "h2", raisedAt: now, importance: "warning" } as const;
+    loseCommitAnswer = true;
+    expect(await dispatch(alert)).toEqual({ deliveredChannels: 0, failedChannels: 1 });
+    loseCommitAnswer = false;
+    expect(await dispatch({ ...alert, resumed: true })).toEqual({
+      deliveredChannels: 0,
+      failedChannels: 0,
+    });
+    const held = await testDb.db
+      .select()
+      .from(items)
+      .where(eq(items.userId, teamChannelRecipient(channelId)));
+    expect(held.map((item) => item.payload.title)).toEqual(["Down"]);
   });
 
   it("never takes the alert's own delivery for a newer message", async () => {

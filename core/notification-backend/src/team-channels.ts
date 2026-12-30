@@ -1336,8 +1336,17 @@ export function createTeamChannelService({
     try {
       prepared = await prepareSend({ row, claimId: claim.id, payload, thread });
     } catch (error) {
-      // Nothing was sent: free the claim for the next dispatch.
-      await database.delete(deliveries).where(eq(deliveries.id, claim.id));
+      // Nothing was sent: free the claim for the next dispatch. A claim that is
+      // settled stays: the message was held, only the answer got lost.
+      await database
+        .delete(deliveries)
+        .where(
+          and(
+            eq(deliveries.id, claim.id),
+            eq(deliveries.status, "failure"),
+            eq(deliveries.errorMessage, PENDING_DELIVERY),
+          ),
+        );
       throw error;
     }
     if (!prepared) return false;
