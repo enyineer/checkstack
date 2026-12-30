@@ -20,9 +20,10 @@ import {
   owningTeamSummary,
 } from "@checkstack/common";
 import {
-  FALLBACK_LOCALE,
   ensurePositions,
-  SUPPORTED_LOCALES,
+  FLOW_LANGUAGES,
+  FLOW_LANGUAGE_LABELS,
+  FlowLanguageSchema,
   VoiceApi,
   voiceAccess,
   voiceRoutes,
@@ -41,11 +42,16 @@ import {
   EditorSaveBar,
   EditorSection,
   FormError,
+  FormRow,
   Input,
   Label,
-  LocaleTabs,
   PageLayout,
   QueryErrorState,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   Toggle,
   useDebouncedValue,
   useEditorSections,
@@ -54,10 +60,15 @@ import {
 } from "@checkstack/ui";
 import {
   flowEditorIssues,
+  FLOW_STARTS,
   isFlowDraftDirty,
+  isUntouchedStart,
   newFlowDraft,
+  withLanguage,
   type FlowDraft,
+  type FlowStart,
 } from "../builder.logic";
+import { FlowLanguageNotice } from "../components/FlowLanguageNotice";
 import { ScriptPreview } from "../components/ScriptPreview";
 import { TestCallPanel } from "../components/TestCallPanel";
 import { FlowEditor } from "../flow-editor/FlowEditor";
@@ -95,6 +106,7 @@ function draftOf({
     graph: ensurePositions({ graph: flow.graph, catalog: nodeTypes.catalog }),
     isDefault: flow.isDefault,
     ownerTeamId: flow.scope.kind === "team" ? flow.scope.teamId : null,
+    language: flow.language,
   };
 }
 
@@ -207,7 +219,9 @@ function CallBuilderForm({
       : newFlowDraft({ catalog: nodeTypes.catalog }),
   );
   const [draft, setDraft] = React.useState<FlowDraft>(baseline);
-  const [locale, setLocale] = React.useState<string>(FALLBACK_LOCALE);
+  const [start, setStart] = React.useState<FlowStart | undefined>(
+    mode === "create" ? "alert-en" : undefined,
+  );
   const [submitAttempted, setSubmitAttempted] = React.useState(false);
   const [ownerTeamError, setOwnerTeamError] = React.useState<string | null>(
     null,
@@ -241,7 +255,37 @@ function CallBuilderForm({
   });
   const gate = mode === "create" ? createMutation : updateMutation;
 
-  const validation = useFlowValidation({ graph: draft.graph, nodeTypes });
+  const locale = draft.language;
+  const startEdited =
+    start !== undefined &&
+    !isUntouchedStart({ draft, start, catalog: nodeTypes.catalog });
+  const chooseStart = (value: string) => {
+    const chosen = FLOW_STARTS.find((candidate) => candidate.value === value);
+    if (!chosen) return;
+    const fresh = newFlowDraft({
+      catalog: nodeTypes.catalog,
+      start: chosen.value,
+      language: draft.language,
+    });
+    setStart(chosen.value);
+    update({ graph: fresh.graph, language: fresh.language });
+  };
+  const chooseLanguage = (value: string) => {
+    const next = withLanguage({
+      draft,
+      language: FlowLanguageSchema.parse(value),
+      start,
+      catalog: nodeTypes.catalog,
+    });
+    setStart(next.start);
+    setDraft(next.draft);
+  };
+
+  const validation = useFlowValidation({
+    graph: draft.graph,
+    nodeTypes,
+    language: draft.language,
+  });
   const issues = flowEditorIssues({
     issues: validation.errors,
     name: draft.name,
@@ -271,6 +315,7 @@ function CallBuilderForm({
         id: flow.id,
         name: draft.name.trim(),
         graph: draft.graph,
+        language: draft.language,
         isDefault: draft.isDefault || undefined,
       });
       return;
@@ -278,6 +323,7 @@ function CallBuilderForm({
     createMutation.mutate({
       name: draft.name.trim(),
       graph: draft.graph,
+      language: draft.language,
       isDefault: draft.isDefault || undefined,
       teamId: draft.ownerTeamId ?? undefined,
     });
@@ -350,6 +396,53 @@ function CallBuilderForm({
             />
             <FormError>{nameError}</FormError>
           </div>
+          {mode === "create" && (
+            <FormRow
+              label="Start with"
+              labelId="vc-start-label"
+              hint={
+                startEdited
+                  ? "Discard your changes to choose another start."
+                  : undefined
+              }
+            >
+              <Select
+                value={start ?? "blank"}
+                onValueChange={chooseStart}
+                disabled={startEdited}
+              >
+                <SelectTrigger aria-labelledby="vc-start-label">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {FLOW_STARTS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FormRow>
+          )}
+          <FormRow
+            label="Language"
+            labelId="vc-language-label"
+            hint="Calls of this flow speak and listen in this language. Every text of the flow is written in it."
+          >
+            <Select value={draft.language} onValueChange={chooseLanguage}>
+              <SelectTrigger aria-labelledby="vc-language-label">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {FLOW_LANGUAGES.map((code) => (
+                  <SelectItem key={code} value={code}>
+                    {FLOW_LANGUAGE_LABELS[code]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </FormRow>
+          <FlowLanguageNotice language={draft.language} graph={draft.graph} />
           <div className="flex items-start gap-3">
             <Toggle
               id="vc-default"
@@ -372,19 +465,6 @@ function CallBuilderForm({
           {...editor.sectionProps("flow")}
           description="What people hear, step by step. Every answer needs a next step: a key, a spoken answer, and no answer at all."
           summary={`${countLabel({ count: draft.graph.nodes.length, singular: "step" })}${validation.valid ? "" : `, ${validation.errors.length} to fix`}`}
-          actions={
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground">Language</span>
-              <LocaleTabs
-                locales={SUPPORTED_LOCALES.map((l) => ({
-                  code: l.code,
-                  label: l.label,
-                }))}
-                value={locale}
-                onValueChange={setLocale}
-              />
-            </div>
-          }
         >
           <FlowEditor
             graph={draft.graph}
@@ -423,6 +503,7 @@ function CallBuilderForm({
           <ScriptPreview lines={script} />
           <TestCallPanel
             graph={draft.graph}
+            language={draft.language}
             blocked={
               validation.valid
                 ? undefined

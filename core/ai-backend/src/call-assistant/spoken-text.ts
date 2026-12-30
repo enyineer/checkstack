@@ -18,21 +18,28 @@ const ISO_TIMESTAMP =
 export function toSpokenText({
   text,
   maxWords,
+  locale = "en",
 }: {
   text: string;
   maxWords: number;
+  /** The language of the call: symbols are read in it. */
+  locale?: string;
 }): string {
   // A credential-shaped string is replaced by the redaction marker; a spoken
   // text containing it is not worth speaking at all.
   if (scrubContent({ text }).text === REDACTED) return "";
+  const words =
+    locale.split("-")[0] === "de"
+      ? { percent: " Prozent", and: " und " }
+      : { percent: " percent", and: " and " };
   const cleaned = text
     .replaceAll(/```[\s\S]*?```/g, " ")
     .replaceAll(/https?:\/\/\S+/gi, " ")
     .replaceAll(ISO_TIMESTAMP, " ")
     .replaceAll(UUID, " ")
     .replaceAll(LONG_TOKEN, " ")
-    .replaceAll(/ ?%/g, " percent")
-    .replaceAll("&", " and ")
+    .replaceAll(/ ?%/g, words.percent)
+    .replaceAll("&", words.and)
     .replaceAll(/[`*_#>~|\\[\]{}<>^=+]/g, " ")
     // eslint-disable-next-line no-control-regex
     .replaceAll(/[\u0000-\u001F\u007F]/g, " ")
@@ -40,9 +47,9 @@ export function toSpokenText({
     .replaceAll(/ ([.,!?;:])/g, "$1")
     .trim();
   if (cleaned === "") return "";
-  const words = cleaned.split(" ");
-  if (words.length <= maxWords) return cleaned;
-  const cut = words.slice(0, maxWords).join(" ");
+  const said = cleaned.split(" ");
+  if (said.length <= maxWords) return cleaned;
+  const cut = said.slice(0, maxWords).join(" ");
   // End on a finished sentence when that keeps most of the answer.
   const end = Math.max(
     ...[". ", "! ", "? "].map((mark) => cut.lastIndexOf(mark)),
@@ -84,13 +91,39 @@ export type ParsedDecision =
 
 /** Tool-call markup or data a weak model may answer with instead of words. */
 const NOT_WORDS = /^\s*[[{]|<\|?tool[_\u2581 ]?call/i;
-/** A claim to have changed something: the assistant cannot, so it is never spoken. */
-const CLAIMS_A_CHANGE =
-  /\bI(?:'ve| have|'ll| will)?(?: now| just)? (?:acknowledged?|escalated?|resolved?|declined?|restarted?|closed?)\b/i;
+/**
+ * A claim to have changed something: the assistant cannot, so it is never
+ * spoken. One pattern per way of saying it, in every language a call can have.
+ */
+const DONE_DE =
+  "(?:bestätigt|quittiert|eskaliert|weitergeleitet|gelöst|behoben|abgelehnt|neu ?gestartet|geschlossen|beendet|erledigt)";
+/** The words between a German subject and its verb, within one clause. */
+const SAME_CLAUSE = "[^.!?:;,]*?";
+const CLAIMS_A_CHANGE: readonly RegExp[] = [
+  /\bI(?:'ve| have|'ll| will)?(?: now| just)? (?:acknowledged?|escalated?|resolved?|declined?|restarted?|closed?)\b/i,
+  // "Ich habe die Meldung bestätigt", "Den Alarm habe ich quittiert".
+  new RegExp(
+    String.raw`(?<!\p{L})(?:ich habe?|habe ich)(?!\p{L})${SAME_CLAUSE}(?<!\p{L})${DONE_DE}(?!\p{L})`,
+    "iu",
+  ),
+  // "Ich werde das eskalieren".
+  new RegExp(
+    String.raw`(?<!\p{L})(?:ich werde|werde ich)(?!\p{L})${SAME_CLAUSE}(?<!\p{L})(?:bestätigen|quittieren|eskalieren|weiterleiten|lösen|beheben|ablehnen|neu ?starten|schließen|beenden|erledigen)(?!\p{L})`,
+    "iu",
+  ),
+  // "Ich bestätige die Meldung", "Ich leite den Alarm weiter".
+  /(?<!\p{L})ich (?:bestätige|quittiere|eskaliere) (?:nun |jetzt )?(?:die|den|das|ihn|es|sie)(?!\p{L})/iu,
+  /(?<!\p{L})ich (?:leite [^.!?:;,]*?weiter|starte [^.!?:;,]*?neu|lehne [^.!?:;,]*?ab)(?!\p{L})/iu,
+];
+
+const claimsAChange = (text: string) =>
+  CLAIMS_A_CHANGE.some((claim) => claim.test(text));
 
 /** A model declining the request altogether, from the first word on. */
-const REFUSAL =
-  /^(?:I(?:'m| am) sorry,? (?:but )?)?I (?:cannot|can't|can not|am unable to|will not|won't) (?:help|assist|comply)\b/i;
+const REFUSALS: readonly RegExp[] = [
+  /^(?:I(?:'m| am) sorry,? (?:but )?)?I (?:cannot|can't|can not|am unable to|will not|won't) (?:help|assist|comply)\b/i,
+  /^(?:(?:es )?tut mir leid[,.] (?:aber )?|entschuldigung[,.] (?:aber )?|leider )?(?:ich (?:kann|darf|werde)|kann ich) [^.!?]*?(?<!\p{L})nicht (?:helfen|weiterhelfen|unterstützen|nachkommen)(?!\p{L})/iu,
+];
 
 type Line =
   | { kind: "action"; action: string }
@@ -136,7 +169,7 @@ function spoken(parts: string[]): ParsedDecision {
     .filter((line, index) => index === lines.length - 1 || !line.endsWith(":"))
     .join(" ")
     .trim();
-  return text === "" || CLAIMS_A_CHANGE.test(text)
+  return text === "" || claimsAChange(text)
     ? { kind: "none" }
     : { kind: "speak", text };
 }
@@ -192,6 +225,7 @@ export function parseDecision({ text }: { text: string }): ParsedDecision {
     return { kind: "none" };
   const answer = prose.join(" ").trim();
   // One bare word is a botched decision, and a refusal answers nothing.
-  if (!answer.includes(" ") || REFUSAL.test(answer)) return { kind: "none" };
+  if (!answer.includes(" ") || REFUSALS.some((refusal) => refusal.test(answer)))
+    return { kind: "none" };
   return spoken(prose);
 }

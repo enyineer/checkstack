@@ -3,6 +3,7 @@ import { ReactFlowProvider, useReactFlow } from "@xyflow/react";
 import { Plus, Scan, Undo2, Workflow } from "lucide-react";
 import {
   addNode,
+  FlowLanguageSchema,
   autoLayout,
   connect,
   paletteItemOf,
@@ -113,11 +114,14 @@ type SetFresh = (id: string | undefined) => void;
 /** The graph edits the inspector, the palette and the outline share. */
 function useActions({
   graph,
+  locale,
   onChange,
   select,
   setFresh,
 }: {
   graph: FlowGraph;
+  /** The language of the flow: new steps start in it. */
+  locale: string;
   onChange: (graph: FlowGraph) => void;
   select: (id: string | undefined) => void;
   setFresh: SetFresh;
@@ -141,6 +145,7 @@ function useActions({
         port,
         choice,
         nodeTypes,
+        language: flowLanguageOf({ locale }),
       });
       onChange(result.graph);
       if (result.createdId) select(result.createdId);
@@ -156,6 +161,7 @@ function useActions({
         graph,
         item: paletteItem,
         nodeTypes,
+        language: flowLanguageOf({ locale }),
         ...(near ? { near } : {}),
       });
       onChange(addNode({ graph, node }));
@@ -165,6 +171,9 @@ function useActions({
     },
   };
 }
+
+const flowLanguageOf = ({ locale }: { locale: string }) =>
+  FlowLanguageSchema.catch("en").parse(locale);
 
 function InspectorFor({
   graph,
@@ -238,7 +247,7 @@ function DesktopEditor({
   const canvasHeight = canvasHeightOf({ graph });
   const rootRef = React.useRef<HTMLDivElement>(null);
   const wide = useIsWide({ ref: rootRef });
-  const actions = useActions({ graph, onChange, select, setFresh });
+  const actions = useActions({ graph, locale, onChange, select, setFresh });
   const selected = graph.nodes.find((node) => node.id === selectedId);
   const fit = React.useCallback(
     (options?: { nodeId?: string }) => {
@@ -266,6 +275,7 @@ function DesktopEditor({
       graph,
       item: paletteItem,
       nodeTypes,
+      language: flowLanguageOf({ locale }),
       ...(selectedId ? { near: selectedId } : {}),
     });
     const added = addNode({ graph, node });
@@ -463,6 +473,7 @@ function PhoneEditor({
   const nodeTypes = useFlowNodeTypes();
   const actions = useActions({
     graph,
+    locale,
     onChange,
     select,
     setFresh,
@@ -496,6 +507,7 @@ function PhoneEditor({
               port,
               choice,
               nodeTypes,
+              language: flowLanguageOf({ locale }),
             });
             onChange(result.graph);
             if (result.createdId) setSheetId(result.createdId);

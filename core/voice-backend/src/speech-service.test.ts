@@ -176,3 +176,42 @@ describe("createGate", () => {
     expect(gate.active).toBe(0);
   });
 });
+
+describe("createSpeechService and the language of a call", () => {
+  const english = engine({ id: "english", precedence: 20, locales: ["en"] });
+  const many = engine({
+    id: "many",
+    locales: ["en", "de"],
+    transcribe: async () => ({ text: "ja", confidence: 0.9 }),
+  });
+
+  it("asks only an engine that understands it, whatever its precedence", async () => {
+    const service = createSpeechService({ engines: () => [english, many] });
+    expect(await service.transcribe({ ...args, locale: "de" })).toMatchObject({
+      text: "ja",
+    });
+    expect(await service.status({ locale: "de" })).toMatchObject({
+      available: true,
+      engineId: "many",
+    });
+  });
+
+  it("follows what the installed model understands, not what the engine could", async () => {
+    const service = createSpeechService({
+      engines: () => [
+        engine({
+          id: "w",
+          locales: ["en", "de"],
+          understands: async ({ locale }) => locale === "en",
+        }),
+      ],
+    });
+    expect(await service.transcribe({ ...args, locale: "de" })).toBeUndefined();
+    const status = await service.status({ locale: "de" });
+    expect(status).toMatchObject({ available: false });
+    expect(JSON.stringify(status)).toContain("German");
+    expect(await service.status({ locale: "en" })).toMatchObject({
+      available: true,
+    });
+  });
+});

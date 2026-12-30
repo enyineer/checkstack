@@ -113,9 +113,8 @@ test("the phone card starts on on-call alerts only and keeps a wider choice", as
 
   await page.reload({ waitUntil: "domcontentloaded" });
   const reloaded = phoneCard(page);
-  await expect(reloaded.getByText("Critical only. Nothing when it is over")).toBeVisible({
-    timeout: 30_000,
-  });
+  // The card's summary is put together from parts.
+  await expect(reloaded.getByText(/Critical only/)).toBeVisible({ timeout: 30_000 });
   await reloaded.getByRole("button", { name: "Channel settings" }).click();
   await expect(page.getByRole("combobox", { name: "Minimum importance" })).toContainText(
     "Critical",

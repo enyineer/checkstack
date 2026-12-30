@@ -29,6 +29,9 @@ describe("the whisper.cpp library entry", () => {
       "whisper-small.en",
       "whisper-base.en",
       "whisper-tiny.en",
+      "whisper-base",
+      "whisper-small-q5_1",
+      "whisper-small",
     ]);
     for (const artifact of whisperEntry.artifacts) {
       expect(artifact.kind).toBe("file");
@@ -44,7 +47,7 @@ describe("the whisper.cpp library entry", () => {
         expect(source.size).toBeGreaterThan(0);
       }
     }
-    expect(SPEECH_MODELS.length).toBe(3);
+    expect(SPEECH_MODELS.length).toBe(6);
   });
 
   it("offers one variant per model, the most accurate first, and declares no recommendedRank", () => {
@@ -53,6 +56,24 @@ describe("the whisper.cpp library entry", () => {
     );
     expect(whisperEntry.variants?.[0]?.minCpuCores).toBe(4);
     expect(whisperEntry.meta.recommendedRank).toBeUndefined();
+  });
+
+  it("says per model what it understands: the default stays English only", () => {
+    const tags = whisperEntry.variants!.map((variant) => ({
+      id: variant.artifactId,
+      german:
+        variant.languages?.kind !== "depends" &&
+        variant.languages?.tags.includes("de"),
+    }));
+    expect(tags.filter((tag) => tag.german).map((tag) => tag.id)).toEqual([
+      "whisper-base",
+      "whisper-small-q5_1",
+      "whisper-small",
+    ]);
+    expect(whisperEntry.meta.languages).toEqual({
+      kind: "tags",
+      tags: ["en"],
+    });
   });
 
   it("has no program layout and no connection (models only)", () => {

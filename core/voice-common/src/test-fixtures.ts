@@ -1,3 +1,4 @@
+import type { FlowLanguage } from "./call-flow";
 import type { FlowEdge, FlowGraph, FlowNode } from "./call-flow";
 import {
   configOf,
@@ -27,7 +28,13 @@ export const builtInCatalog = (): FlowNodeCatalog =>
  * configuration is parsed with its type's schema and the problems are passed to
  * the shared validator.
  */
-export function validateBuiltIn({ graph }: { graph: unknown }): FlowValidation {
+export function validateBuiltIn({
+  graph,
+  language,
+}: {
+  graph: unknown;
+  language?: FlowLanguage;
+}): FlowValidation {
   const nodes = (graph as { nodes?: unknown })?.nodes;
   const configIssues: FlowConfigIssue[] = [];
   if (Array.isArray(nodes)) {
@@ -50,7 +57,12 @@ export function validateBuiltIn({ graph }: { graph: unknown }): FlowValidation {
       }
     }
   }
-  return validateCallFlow({ graph, catalog: builtInCatalog(), configIssues });
+  return validateCallFlow({
+    graph,
+    catalog: builtInCatalog(),
+    configIssues,
+    language,
+  });
 }
 
 export function graphOf({

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { composeSystemPrompt, respondSystemPrompt } from "./call-assistant";
 import {
   isWrittenReport,
   parseDecision,
@@ -62,6 +63,31 @@ describe("parseDecision", () => {
     expect(parseDecision({ text: "ACTION" })).toEqual({ kind: "none" });
     expect(parseDecision({ text: "ACTION ack now" })).toEqual({ kind: "none" });
     expect(parseDecision({ text: "" })).toEqual({ kind: "none" });
+  });
+});
+
+describe("toSpokenText in German", () => {
+  it("reads symbols in the language of the call", () => {
+    expect(
+      toSpokenText({ text: "CPU 90% & Disk", maxWords: 20, locale: "de" }),
+    ).toBe("CPU 90 Prozent und Disk");
+  });
+});
+
+describe("the call assistant's prompts", () => {
+  it("tell the model the language of the call, politely in German", () => {
+    for (const system of [
+      composeSystemPrompt({ instruction: "x", maxWords: 10, locale: "de" }),
+      respondSystemPrompt({
+        allowedActions: ["acknowledge"],
+        maxWords: 10,
+        locale: "de",
+        prompt: "?",
+      }),
+    ]) {
+      expect(system).toContain('address the person with "Sie"');
+      expect(system).not.toContain("spoken English");
+    }
   });
 });
 
@@ -137,5 +163,54 @@ describe("toSpokenText at its limit", () => {
         maxWords: 9,
       }),
     ).toBe("Jellyfin is failing with status 503.");
+  });
+});
+
+describe("parseDecision on German answers", () => {
+  it.each([
+    "Ich habe die Meldung bestätigt.",
+    "SAY Ich habe den Alarm jetzt an die nächste Person weitergeleitet.",
+    "Den Alarm habe ich quittiert.",
+    "Ich werde das Problem eskalieren.",
+    "Ich bestätige die Meldung für Sie.",
+    "Ich leite den Alarm an Anna weiter.",
+    "Ich starte den Dienst neu.",
+    "Es tut mir leid, aber ich kann Ihnen dabei nicht helfen.",
+    "Leider kann ich dabei nicht weiterhelfen.",
+  ])("never says %s", (reply) => {
+    expect(parseDecision({ text: reply })).toEqual({ kind: "none" });
+  });
+
+  it.each([
+    "Die Prüfung meldet seit 14 Uhr den Status 503.",
+    "Ich habe nachgesehen, noch niemand hat bestätigt.",
+    "Die Meldung ist noch nicht bestätigt.",
+    "Ich kann die Ursache nicht erkennen, die Prüfung meldet 503.",
+  ])("says %s", (reply) => {
+    expect(parseDecision({ text: reply })).toEqual({
+      kind: "speak",
+      text: reply,
+    });
+  });
+});
+
+describe("the call assistant's examples in German", () => {
+  it("gives German phrases for the actions of a German call only", () => {
+    const system = (locale: string) =>
+      respondSystemPrompt({
+        allowedActions: ["acknowledge", "decline"],
+        maxWords: 10,
+        locale,
+        prompt: "Übernehmen Sie?",
+      });
+    expect(system("de")).toContain('in German "ja", "ich übernehme"');
+    expect(system("de")).toContain("zwölf Prozent");
+    expect(system("en")).not.toContain("in German");
+  });
+
+  it("drops a German report about its search as a call text", () => {
+    expect(
+      isWrittenReport({ text: "Aktueller Stand:\nDie Prüfung schlägt fehl." }),
+    ).toBe(true);
   });
 });

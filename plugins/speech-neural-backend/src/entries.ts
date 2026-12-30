@@ -10,6 +10,14 @@ import {
   KOKORO_VOICES,
   kokoroPackVoiceIds,
 } from "./models";
+import {
+  PIPER_BASE,
+  PIPER_ENTRY_ID,
+  PIPER_LICENSE_URL,
+  PIPER_VOICES,
+  piperConfigArtifact,
+  piperModelArtifact,
+} from "./piper-voices";
 
 /**
  * The natural voices this plugin adds to the speech library. Nothing is
@@ -281,7 +289,97 @@ export const kittenEntry: SpeechLibraryEntry = {
   ],
 };
 
+const piperFiles = PIPER_VOICES.flatMap((voice) =>
+  [
+    { id: piperModelArtifact(voice.id), file: voice.model },
+    { id: piperConfigArtifact(voice.id), file: voice.config },
+  ].map(({ id, file }) => ({
+    id,
+    kind: "file" as const,
+    fileName: file.path.split("/").at(-1)!,
+    sources: {
+      "linux-x64": {
+        url: `${PIPER_BASE}/${file.path}`,
+        sha256: file.sha256,
+        size: file.size,
+      },
+      "linux-arm64": {
+        url: `${PIPER_BASE}/${file.path}`,
+        sha256: file.sha256,
+        size: file.size,
+      },
+    },
+    license: { spdx: "CC0-1.0", url: PIPER_LICENSE_URL },
+  })),
+);
+
+export const piperEntry: SpeechLibraryEntry = {
+  meta: {
+    id: PIPER_ENTRY_ID,
+    recommendedRank: 1,
+    label: "Piper (German)",
+    kind: "tts",
+    setup: "install",
+    quality: "Natural voice",
+    summary:
+      "A German voice that runs on your own servers. No account and no graphics card needed.",
+    requirements: {
+      cpuCores: 1,
+      recommendedCpuCores: 2,
+      ramMb: 500,
+      diskMb: 70,
+      gpu: "none",
+      arches: ["x64", "arm64"],
+    },
+    latency:
+      "The first words after less than a second on 4 cores. Fixed prompts of your flows are prepared in advance.",
+    languages: { kind: "tags", tags: ["de-DE"] },
+    cost: "Free",
+    privacy: "Audio stays on your servers.",
+    pros: [
+      "Speaks German",
+      "Small and fast, about 0.4 GB of memory",
+      "Free, no account needed",
+    ],
+    cons: [
+      "German only",
+      "Also installs eSpeak NG, a separate program that knows how German is pronounced",
+    ],
+    licenses: [
+      {
+        spdx: "CC0-1.0",
+        scope: "The Thorsten voice and its training data",
+        url: PIPER_LICENSE_URL,
+      },
+      ONNX_RUNTIME_LICENSE,
+    ],
+    installOnRequest: true,
+  },
+  voices: PIPER_VOICES.map(({ id, label, description, language }) => ({
+    id,
+    label,
+    description,
+    language,
+    artifactId: piperModelArtifact(id),
+  })),
+  variants: [
+    {
+      artifactId: piperFiles[0]!.id,
+      alsoArtifactIds: piperFiles.slice(1).map((file) => file.id),
+      label: "German",
+      description:
+        "Also installs eSpeak NG, a separate program that knows how German is pronounced.",
+      minCpuCores: 0,
+      requiresEntries: [KOKORO_REQUIRES_ENTRY],
+      notice:
+        "eSpeak NG has its own license (GPL-3.0). You read and accept it before the installation.",
+    },
+  ],
+  artifacts: piperFiles,
+};
+
 export const NEURAL_ENTRIES: readonly SpeechLibraryEntry[] = [
   kokoroEntry,
   kittenEntry,
+  piperEntry,
 ];

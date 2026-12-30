@@ -135,7 +135,7 @@ export function renderTemplate({
     .trim();
 }
 
-/** The text for `locale`, falling back to English, then to nothing. */
+/** The text for `locale`, falling back to English, then to any text, then to nothing. */
 export function resolveLocalized({
   text,
   locale,
@@ -148,5 +148,9 @@ export function resolveLocalized({
   if (exact !== undefined && exact.trim() !== "") return exact;
   const base = text[locale.split("-")[0] ?? locale];
   if (base !== undefined && base.trim() !== "") return base;
-  return text[FALLBACK_LOCALE] ?? "";
+  return (
+    text[FALLBACK_LOCALE] ??
+    Object.values(text).find((value) => value.trim() !== "") ??
+    ""
+  );
 }

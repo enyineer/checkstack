@@ -26,7 +26,11 @@ export function flowNodeText({
     const texts = node[field];
     if (typeof texts !== "object" || texts === null) continue;
     const byLocale = texts as Record<string, unknown>;
-    for (const text of [byLocale[locale], byLocale[FALLBACK_LOCALE]]) {
+    for (const text of [
+      byLocale[locale],
+      byLocale[FALLBACK_LOCALE],
+      ...Object.values(byLocale),
+    ]) {
       if (typeof text === "string" && text.trim() !== "")
         return readableTemplate({ template: text }).trim();
     }

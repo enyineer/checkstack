@@ -14,8 +14,10 @@ import {
   type FlowNodeRegistry,
 } from "@checkstack/voice-backend-api";
 import {
+  FALLBACK_LOCALE,
   type CallFlowSummary,
   type FlowGraph,
+  type FlowLanguage,
   type CreateCallFlowInput,
   type StoredCallFlow,
   type UpdateCallFlowInput,
@@ -52,6 +54,7 @@ export function toStoredFlow({ row }: { row: CallFlowRow }): StoredCallFlow {
     name: row.name,
     scope: scopeOf({ row }),
     isDefault: row.isDefault,
+    language: row.language,
     graph: row.graph,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -67,11 +70,13 @@ export function toStoredFlow({ row }: { row: CallFlowRow }): StoredCallFlow {
 export async function assertValidGraph({
   graph,
   nodes,
+  language = FALLBACK_LOCALE,
 }: {
   graph: FlowGraph;
   nodes: FlowNodeRegistry;
+  language?: FlowLanguage;
 }): Promise<FlowGraph> {
-  const result = await validateFlowGraph({ graph, nodes });
+  const result = await validateFlowGraph({ graph, nodes, language });
   if (!result.valid) {
     throw new ORPCError("BAD_REQUEST", {
       message: `The call flow is not valid: ${result.errors.map((e) => e.message).join("; ")}`,
@@ -106,6 +111,7 @@ export class FlowService {
       name: row.name,
       scope: scopeOf({ row }),
       isDefault: row.isDefault,
+      language: row.language,
       nodeCount: row.graph.nodes.length,
       updatedAt: row.updatedAt.toISOString(),
     }));
@@ -149,9 +155,11 @@ export class FlowService {
     /** Runs in the write's transaction, after the write (record the outbox event here). */
     onWritten?: FlowWrittenHook;
   }): Promise<FlowWriteResult> {
+    const language = input.language ?? FALLBACK_LOCALE;
     const graph = await assertValidGraph({
       graph: input.graph,
       nodes: this.nodes,
+      language,
     });
     const teamId = input.teamId ?? null;
     const demotedIds: string[] = [];
@@ -173,7 +181,13 @@ export class FlowService {
       }
       const [created] = await tx
         .insert(callFlows)
-        .values({ name: input.name, teamId, isDefault: makeDefault, graph })
+        .values({
+          name: input.name,
+          teamId,
+          isDefault: makeDefault,
+          language,
+          graph,
+        })
         .returning();
       if (!created)
         throw new ORPCError("INTERNAL_SERVER_ERROR", {
@@ -204,9 +218,6 @@ export class FlowService {
     /** Runs in the write's transaction, after the write (record the outbox event here). */
     onWritten?: FlowWrittenHook;
   }): Promise<FlowWriteResult> {
-    const graph = input.graph
-      ? await assertValidGraph({ graph: input.graph, nodes: this.nodes })
-      : undefined;
     const demotedIds: string[] = [];
     const row = await this.db.transaction(async (tx) => {
       const [current] = await tx
@@ -215,6 +226,16 @@ export class FlowService {
         .where(eq(callFlows.id, input.id))
         .for("update");
       if (!current) throw notFound({ what: "Call flow" });
+      // The texts must exist in the flow's language, after this change.
+      const language = input.language ?? current.language;
+      const graph =
+        input.graph === undefined && language === current.language
+          ? undefined
+          : await assertValidGraph({
+              graph: input.graph ?? current.graph,
+              nodes: this.nodes,
+              language,
+            });
       if (input.isDefault === false && current.isDefault) {
         throw new ORPCError("PRECONDITION_FAILED", {
           message:
@@ -240,6 +261,7 @@ export class FlowService {
         .set({
           ...(input.name === undefined ? {} : { name: input.name }),
           ...(graph === undefined ? {} : { graph }),
+          language,
           ...(input.isDefault === undefined
             ? {}
             : { isDefault: input.isDefault }),
@@ -321,6 +343,7 @@ export class FlowService {
         id: row.id,
         teamId: row.teamId,
         isDefault: row.isDefault,
+        language: row.language,
         graph: row.graph,
       })),
       requestedFlowId,

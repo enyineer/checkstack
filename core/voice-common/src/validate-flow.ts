@@ -1,4 +1,9 @@
-import { FlowGraphSchema } from "./call-flow";
+import {
+  FALLBACK_LOCALE,
+  FLOW_LANGUAGE_LABELS,
+  FlowGraphSchema,
+  type FlowLanguage,
+} from "./call-flow";
 import {
   outputPortsOf,
   type FlowNodeCatalog,
@@ -448,7 +453,7 @@ function codeOfConfigIssue({
 }): FlowIssueCode {
   return path.at(-1) === "fallback"
     ? "missing-fallback"
-    : message.includes("English")
+    : /^(Enter|Choose) the (text|instruction)/.test(message)
       ? "missing-english"
       : "node-config";
 }
@@ -492,6 +497,80 @@ function textIssues({
   return issues;
 }
 
+const hasText = (value: unknown): boolean =>
+  typeof value === "string" && value.trim() !== "";
+
+/** A `voice.say` step only speaks the texts of the source it uses. */
+function isUnused({
+  node,
+  field,
+}: {
+  node: StructuralNode;
+  field: string;
+}): boolean {
+  // Only a step whose text the assistant can write has an instruction.
+  const sourced = node.info?.textFields.some(
+    (text) => text.field === "instruction",
+  );
+  if (!sourced) return false;
+  return node.raw.source === "assistant"
+    ? field === "text"
+    : field === "instruction" || field === "fallback";
+}
+
+const isFilledList = (list: unknown) => Array.isArray(list) && list.length > 0;
+
+/**
+ * Every text a flow speaks exists in the flow's language, so a call never
+ * mixes two languages. A text that is missing in every language is reported
+ * by the node's own configuration schema instead. (The code is
+ * `missing-english` for historical reasons: it is part of the API.)
+ */
+function languageIssues({
+  structure,
+  nameOf,
+  language,
+}: {
+  structure: Structure;
+  nameOf: (args: { id: string }) => string;
+  language: FlowLanguage;
+}): FlowIssue[] {
+  const issues: FlowIssue[] = [];
+  const report = ({ node, what }: { node: StructuralNode; what: string }) =>
+    issues.push({
+      severity: "error",
+      code: "missing-english",
+      nodeId: node.id,
+      message: `${nameOf({ id: node.id })}: enter ${what} in ${FLOW_LANGUAGE_LABELS[language]}, the language of this flow.`,
+    });
+  for (const node of structure.nodes) {
+    for (const { field, label } of node.info?.textFields ?? []) {
+      const texts = node.raw[field];
+      if (!isRecord(texts) || isUnused({ node, field })) continue;
+      if (
+        Object.values(texts).some((text) => hasText(text)) &&
+        !hasText(texts[language])
+      )
+        report({ node, what: `the ${label}` });
+    }
+    const intents = node.raw.intents;
+    if (!Array.isArray(intents)) continue;
+    for (const intent of intents) {
+      if (!isRecord(intent) || !isRecord(intent.phrases)) continue;
+      const lists = Object.values(intent.phrases);
+      if (
+        lists.some((list) => isFilledList(list)) &&
+        !isFilledList(intent.phrases[language])
+      )
+        report({
+          node,
+          what: `what the person can say for "${String(intent.label)}"`,
+        });
+    }
+  }
+  return issues;
+}
+
 /**
  * Check a call flow: structure (zod), connections (every output leads
  * somewhere, or deliberately ends the call), reachability, loops without a
@@ -511,10 +590,13 @@ export function validateCallFlow({
   graph,
   catalog,
   configIssues = [],
+  language = FALLBACK_LOCALE,
 }: {
   graph: unknown;
   catalog: FlowNodeCatalog;
   configIssues?: readonly FlowConfigIssue[];
+  /** The language the flow is spoken in; every text must exist in it. */
+  language?: FlowLanguage;
 }): FlowValidation {
   const issues: FlowIssue[] = [];
   const structure = structureOf({ graph, catalog });
@@ -558,6 +640,7 @@ export function validateCallFlow({
     issues.push(
       ...structuralIssues({ structure, nameOf }),
       ...textIssues({ structure, nameOf }),
+      ...languageIssues({ structure, nameOf, language }),
       ...earlyEndIssues({ structure, nameOf }),
     );
   }

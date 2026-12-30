@@ -119,9 +119,9 @@ describe("createWhisperEngine", () => {
   it("declares itself for the whisper-cpp entry, English, the default audio format", () => {
     const engine = engineWith(runtime());
     expect(engine.id).toBe("speech-whisper.whisper.cpp");
-    expect(engine.label).toBe("whisper.cpp (English)");
+    expect(engine.label).toBe("whisper.cpp");
     expect(engine.libraryEntryId).toBe("whisper-cpp");
-    expect(engine.locales).toEqual(["en"]);
+    expect(engine.locales).toEqual(["en", "de"]);
     expect(engine.inputFormats).toBeUndefined();
   });
 
@@ -217,5 +217,33 @@ describe("createWhisperEngine", () => {
     await expect(
       engine.transcribe({ audio: AUDIO, format: "g711_ulaw_8k", locale: "en" }),
     ).rejects.toThrow("Unsupported");
+  });
+
+  it("understands German only with a model for many languages, and passes the call's language", async () => {
+    const rt = runtime();
+    const multilingual = createWhisperEngine({
+      runtime: rt,
+      files: async () => ({ "whisper-base": "/m/ggml-base.bin" }),
+    });
+    expect(await multilingual.understands!({ locale: "de-DE" })).toBe(true);
+    const heard = await multilingual.transcribe({
+      audio: AUDIO,
+      format: "pcm_s16le_8k",
+      locale: "de",
+    });
+    expect(heard.language).toBe("de");
+    expect(rt.calls[0]![rt.calls[0]!.indexOf("-l") + 1]).toBe("de");
+
+    const english = engineWith(runtime());
+    expect(await english.understands!({ locale: "de" })).toBe(false);
+    expect(await english.understands!({ locale: "en" })).toBe(true);
+  });
+});
+
+describe("recognition hints in German", () => {
+  it("keeps umlauts and ß in the initial prompt", () => {
+    expect(
+      promptFromHints({ hints: ["ich übernehme", "Schließen", "Prüfung?"] }),
+    ).toBe("ich übernehme, Schließen, Prüfung");
   });
 });

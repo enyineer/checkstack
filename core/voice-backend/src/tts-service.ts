@@ -84,6 +84,8 @@ const fromCached = ({ stored }: { stored: CachedAudio }): TtsResult => ({
 
 export interface TtsService extends TtsSynthesizer {
   status(): Promise<TtsStatus>;
+  /** Whether an available engine speaks the language (not one that merely reads it with a foreign voice). */
+  speaks(args: { locale: string }): Promise<boolean>;
   /** Speak with the engine of ONE library entry (a preview of an installed voice), whatever the default is. */
   synthesizeWith(
     args: SynthesizeArgs & { entryId: string },
@@ -292,7 +294,7 @@ export function createTtsService({
     assertVoice({ engine, voice });
     const overrides = await pronunciations();
     const chunks = chunkText({
-      text: normalizeSpokenText({ text: args.text }),
+      text: normalizeSpokenText({ text: args.text, locale: args.locale }),
     });
     const start = (index: number) => {
       const promise = chunkAudio({
@@ -336,7 +338,7 @@ export function createTtsService({
     // A whole prompt at once, stored like the chunks of a model engine.
     const { result } = await chunkAudio({
       engine,
-      chunk: normalizeSpokenText({ text: args.text }),
+      chunk: normalizeSpokenText({ text: args.text, locale: args.locale }),
       locale: args.locale,
       voice: args.voice,
       overrides: await pronunciations(),
@@ -403,6 +405,14 @@ export function createTtsService({
   }
 
   return {
+    async speaks({ locale }) {
+      const chosen = await pick({ locale });
+      return (
+        chosen.engine !== undefined &&
+        supportsLocale({ declared: chosen.engine.locales, locale })
+      );
+    },
+
     async status() {
       const chosen = await pick();
       return chosen.engine
@@ -446,7 +456,14 @@ export function createTtsService({
       for (const { text, locale } of texts) {
         if (!engineOf.has(locale)) {
           const chosen = await pick({ locale });
-          engineOf.set(locale, chosen.engine);
+          // A language no voice speaks is not prepared: the engine that stands in may refuse it.
+          engineOf.set(
+            locale,
+            chosen.engine &&
+              supportsLocale({ declared: chosen.engine.locales, locale })
+              ? chosen.engine
+              : undefined,
+          );
         }
         const engine = engineOf.get(locale);
         // No engine ready yet (none installed, or still installing): nothing to
@@ -457,7 +474,7 @@ export function createTtsService({
           skipped = true;
           continue;
         }
-        const spoken = normalizeSpokenText({ text });
+        const spoken = normalizeSpokenText({ text, locale });
         for (const chunk of engine.chunked
           ? chunkText({ text: spoken })
           : [spoken]) {

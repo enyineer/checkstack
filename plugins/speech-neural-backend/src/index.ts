@@ -3,10 +3,11 @@ import {
   speechLibraryExtensionPoint,
   ttsEngineExtensionPoint,
 } from "@checkstack/voice-backend-api";
-import { kittenEntry, kokoroEntry } from "./entries";
+import { kittenEntry, kokoroEntry, piperEntry } from "./entries";
 import { createEspeakPhonemizer } from "./espeak-phonemizer";
 import { KOKORO_REQUIRES_ENTRY, kittenSpec, kokoroSpec } from "./models";
 import { createOnnxTtsEngine } from "./onnx-tts-engine";
+import { createPiperEngine } from "./piper-engine";
 import { pluginMetadata } from "./plugin-metadata";
 
 /**
@@ -46,13 +47,33 @@ export default createBackendPlugin({
             }),
           );
         }
+        const piper = library.register({ entry: piperEntry });
+        engines.register(
+          createPiperEngine({
+            files: () => piper.localFiles(),
+            missingReason: `${piperEntry.meta.label} is not installed. An administrator can install it under Voices in the voice call settings.`,
+            phonemize: createEspeakPhonemizer({
+              notation: "espeak",
+              program: () =>
+                piper.localProgramOf({ entryId: KOKORO_REQUIRES_ENTRY }),
+            }),
+            log: (message) => logger.debug(`[speech-neural] ${message}`),
+          }),
+        );
       },
     });
   },
 });
 
 export { pluginMetadata } from "./plugin-metadata";
-export { kittenEntry, kokoroEntry, NEURAL_ENTRIES } from "./entries";
+export {
+  kittenEntry,
+  kokoroEntry,
+  piperEntry,
+  NEURAL_ENTRIES,
+} from "./entries";
+export { PIPER_ENTRY_ID, PIPER_VOICES } from "./piper-voices";
+export { createPiperEngine, type PiperEngineOptions } from "./piper-engine";
 export {
   kittenSpec,
   kokoroSpec,

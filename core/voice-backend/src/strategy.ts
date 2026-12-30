@@ -14,7 +14,6 @@ import {
 } from "@checkstack/common";
 import {
   phoneProviderAlertType,
-  SUPPORTED_LOCALES,
 } from "@checkstack/voice-common";
 import {
   buildCallVariables,
@@ -29,30 +28,12 @@ import { createHash } from "node:crypto";
 /** The strategy id; qualified with the plugin id it is {@link VOICE_STRATEGY_QUALIFIED_ID}. */
 export const VOICE_STRATEGY_ID = "voice";
 
-const strategyConfigSchema = defineForm(
-  z.object({
-    locale: field.ui(
-      z
-        .enum(SUPPORTED_LOCALES.map((l) => l.code) as [string, ...string[]])
-        .default("en"),
-      {
-        label: "Language",
-        description: "The language calls are placed in",
-        section: "calls",
-      },
-    ),
-  }),
-  {
-    sections: [
-      {
-        id: "calls",
-        title: "Phone calls",
-        description:
-          "Which provider places the calls and what they say is set under Settings > Voice calls.",
-      },
-    ],
-  },
-).schema;
+/**
+ * The channel has no organization setting: the language of a call is the
+ * language of the call flow it runs. (An earlier `locale` setting could only
+ * ever be English; a stored value is ignored.)
+ */
+const strategyConfigSchema = z.object({});
 type VoiceStrategyConfig = z.infer<typeof strategyConfigSchema>;
 
 const userConfigSchema = defineForm(
@@ -163,7 +144,7 @@ export function createVoiceStrategy({
     async send(
       context: NotificationSendContext<VoiceStrategyConfig, VoiceUserConfig>,
     ): Promise<NotificationDeliveryResult> {
-      const { userConfig, notification, strategyConfig, user } = context;
+      const { userConfig, notification, user } = context;
       const to = userConfig?.phoneNumber;
       if (!to) {
         return {
@@ -179,7 +160,6 @@ export function createVoiceStrategy({
           }),
           userId: user.userId,
           to,
-          locale: strategyConfig.locale,
           variables: buildCallVariables({
             notification: {
               title: notification.title,

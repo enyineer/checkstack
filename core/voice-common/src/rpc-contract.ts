@@ -106,7 +106,7 @@ export const voiceContract = {
       label: "Create call flow",
       effect: "mutate",
       description:
-        "Create a call flow as a graph: nodes with English texts, and edges that connect each node output (a key, no-answer, done) to the next node. Each node has a `type` from {{tool:voice.listFlowNodeTypes}} plus that type's own fields (see its configSchema). The flow is validated first (unknown or invalid nodes, unconnected outputs, unreachable nodes and loops without a retry limit are rejected).",
+        "Create a call flow as a graph: nodes with texts in the flow's `language` (en or de, default en), and edges that connect each node output (a key, no-answer, done) to the next node. Each node has a `type` from {{tool:voice.listFlowNodeTypes}} plus that type's own fields (see its configSchema). The flow is validated first (unknown or invalid nodes, unconnected outputs, unreachable nodes and loops without a retry limit are rejected). A flow has ONE language (`language`: en or de): every prompt, say text, confirmation and spoken phrase is keyed by that code, for example {\"de\": \"...\"}, and German addresses the person with \"Sie\". To translate a flow, read it with {{tool:voice.getCallFlow}}, write every text under the new code, keep the variables in double braces unchanged, check it with {{tool:voice.validateFlow}} (pass `language`) and pass `language` with the graph. Before a German flow is used, {{tool:voice.getVoiceStatus}} must report a voice for de (and recognition if it has listen steps); otherwise install a German voice or a speech recognition model for many languages with {{tool:voice.getSpeechLibrary}} and {{tool:voice.installSpeechEntry}}.",
     },
   })
     .input(CreateCallFlowInputSchema)
@@ -125,7 +125,7 @@ export const voiceContract = {
       label: "Update call flow",
       effect: "mutate",
       description:
-        "Rename a call flow, replace its graph or make it the default of its scope. Find the id with {{tool:voice.listCallFlows}}.",
+        "Rename a call flow, replace its graph, change its language (with every text in the new one) or make it the default of its scope. Find the id with {{tool:voice.listCallFlows}}.",
     },
   })
     .input(UpdateCallFlowInputSchema)

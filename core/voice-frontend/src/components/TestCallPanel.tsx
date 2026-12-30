@@ -6,7 +6,9 @@ import { notificationsSettingsPage } from "@checkstack/notification-common";
 import {
   VoiceApi,
   voiceSettingsPage,
+  FLOW_LANGUAGE_LABELS,
   type FlowGraph,
+  type FlowLanguage,
 } from "@checkstack/voice-common";
 import { callOutcomeText, callStatusLabel, callTimelineText } from "../call-status.logic";
 import {
@@ -28,9 +30,12 @@ const ENDED = new Set(["completed", "no_answer", "busy", "failed"]);
  */
 export function TestCallPanel({
   graph,
+  language = "en",
   blocked,
 }: {
   graph: FlowGraph;
+  /** The language of the flow. */
+  language?: FlowLanguage;
   /** Why the draft cannot be called yet (it has blocking problems). */
   blocked: string | undefined;
 }): React.ReactElement {
@@ -77,6 +82,16 @@ export function TestCallPanel({
       link: { page: voiceSettingsPage, section: "speech" },
     });
   }
+  if (
+    language !== "en" &&
+    info?.activeProviderUsesPlatformSpeech &&
+    info.languages.some((entry) => entry.language === language && !entry.voice)
+  ) {
+    problems.push({
+      text: `No installed voice speaks ${FLOW_LANGUAGE_LABELS[language]}. Install one under`,
+      link: { page: voiceSettingsPage, section: "speech" },
+    });
+  }
   if (info && info.activeProviderId === null) {
     problems.push({
       text: "No phone provider is active. An administrator chooses one under",
@@ -101,7 +116,7 @@ export function TestCallPanel({
             place.accessLoading ||
             (callId !== undefined && !ended)
           }
-          onClick={() => place.mutate({ graph })}
+          onClick={() => place.mutate({ graph, language })}
         >
           <PhoneCall className="mr-1.5 h-4 w-4" aria-hidden />
           {place.isPending ? "Placing the call..." : "Test call"}

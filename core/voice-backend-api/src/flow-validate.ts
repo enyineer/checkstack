@@ -2,6 +2,7 @@ import {
   validateCallFlow,
   type FlowConfigIssue,
   type FlowGraph,
+  type FlowLanguage,
   type FlowValidation,
 } from "@checkstack/voice-common";
 import { parseNodeConfig } from "./flow-config";
@@ -17,9 +18,12 @@ import { flowNodeCatalogOf, type FlowNodeRegistry } from "./flow-node";
 export async function validateFlowGraph({
   graph,
   nodes,
+  language,
 }: {
   graph: FlowGraph;
   nodes: FlowNodeRegistry;
+  /** The flow's language (default English): every text must exist in it. */
+  language?: FlowLanguage;
 }): Promise<FlowValidation> {
   const configIssues: FlowConfigIssue[] = [];
   await Promise.all(
@@ -55,5 +59,6 @@ export async function validateFlowGraph({
     graph,
     catalog: flowNodeCatalogOf({ nodes }),
     configIssues,
+    language,
   });
 }

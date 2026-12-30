@@ -34,6 +34,11 @@ export function speechFileTitle({
   }
   const variant = entry.variants?.find((v) => v.artifactId === artifact.id);
   if (variant !== undefined) return resolveText(variant.label);
+  const configured = entry.voices?.find(
+    (v) => `config-${v.id}` === artifact.id,
+  );
+  if (configured !== undefined)
+    return `Settings of the voice ${resolveText(configured.label)}`;
   const known = MODEL_FILES[artifact.id];
   if (known !== undefined) return known;
   if (artifact.kind === "file") return `Data file ${artifact.id}`;

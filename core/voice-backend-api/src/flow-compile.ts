@@ -20,6 +20,13 @@ const BUILT_IN_MESSAGES: Record<string, CompiledCallFlow["messages"]> = {
     followUp: "Anything else?",
     followUpWithKeys: "Anything else? You can still use the keys.",
   },
+  de: {
+    invalidKey: "Entschuldigung, diese Taste ist nicht gültig.",
+    notUnderstood: "Entschuldigung, das habe ich nicht verstanden.",
+    cannotAnswer: "Entschuldigung, das kann ich nicht beantworten.",
+    followUp: "Noch etwas?",
+    followUpWithKeys: "Noch etwas? Sie können auch die Tasten benutzen.",
+  },
 };
 
 export function builtInMessages({ locale }: { locale: string }) {

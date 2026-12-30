@@ -8,6 +8,7 @@ import {
   newFlowDraft,
   speechNotices,
   variablesFromProblem,
+  withLanguage,
 } from "./builder.logic";
 
 const { catalog } = testNodeTypes();
@@ -167,5 +168,52 @@ describe("speechNotices", () => {
     expect(steps.length).toBe(3);
     for (const { page, section } of steps)
       if (section !== undefined) expect(page.sections.map(({ id }) => id)).toContain(section);
+  });
+});
+
+describe("what a new flow starts from", () => {
+  it("offers the alert call in both languages, each in its own", () => {
+    const german = newFlowDraft({ catalog, start: "alert-de" });
+    expect(german.language).toBe("de");
+    expect(JSON.stringify(german.graph)).toContain("Drücken Sie");
+    expect(JSON.stringify(german.graph)).not.toContain('"en":');
+    expect(newFlowDraft({ catalog }).language).toBe("en");
+  });
+
+  it("starts a blank flow in the chosen language", () => {
+    const blank = newFlowDraft({ catalog, start: "blank", language: "de" });
+    expect(blank.language).toBe("de");
+    expect(JSON.stringify(blank.graph)).not.toContain('"en":');
+  });
+
+  it("swaps the texts of an untouched start with the language, never of an edited flow", () => {
+    const draft = newFlowDraft({ catalog });
+    const german = withLanguage({
+      draft,
+      language: "de",
+      start: "alert-en",
+      catalog,
+    });
+    expect(german.start).toBe("alert-de");
+    expect(JSON.stringify(german.draft.graph)).toContain("Drücken Sie");
+    const edited = {
+      ...draft,
+      graph: {
+        ...draft.graph,
+        nodes: draft.graph.nodes.map((node) =>
+          node.id === draft.graph.entryNodeId
+            ? { ...node, prompt: { en: "My own words" } }
+            : node,
+        ),
+      },
+    };
+    const changed = withLanguage({
+      draft: edited,
+      language: "de",
+      start: "alert-en",
+      catalog,
+    });
+    expect(changed.draft.language).toBe("de");
+    expect(changed.draft.graph).toEqual(edited.graph);
   });
 });

@@ -100,7 +100,7 @@ export interface CallAssistantDeps {
 
 const COMMON_RULES =
   "You are Checkstack's phone assistant. Your words are read aloud on a phone call " +
-  "to an on-call engineer, so write plain spoken English: short sentences, no " +
+  "to an on-call engineer, so write plain speech in the language of the call: short sentences, no " +
   "markdown, no lists, no links, no ids or codes, no emoji. Say numbers the way a " +
   'person says them ("twelve percent", "about five minutes ago"), never as long ' +
   "digit strings. You can only READ Checkstack data with the tools you are given, " +
@@ -115,6 +115,15 @@ const COMMON_RULES =
   "tool result about exactly this problem says so. Never talk about your own search " +
   '(no "based on the data"), and write no headings. ' +
   UNTRUSTED_DATA_INSTRUCTION;
+
+/** What the model must know about the language of the call. */
+function languageRule({ locale }: { locale: string }): string {
+  return locale.split("-")[0] === "de"
+    ? 'The call is in German (locale "de"): write German only, address the person with "Sie", ' +
+        'say numbers the way a German speaker does ("zwölf Prozent", "vor etwa fünf Minuten") ' +
+        'and never claim to have done anything ("Ich habe bestätigt").'
+    : `The call is in the language of the locale "${locale}": write that language only.`;
+}
 
 /**
  * Added on the last step, which has no tools. The call's own prompt stays: it
@@ -134,7 +143,7 @@ export function composeSystemPrompt({
   locale: string;
 }): string {
   return (
-    `${COMMON_RULES}\n\n` +
+    `${COMMON_RULES} ${languageRule({ locale })}\n\n` +
     `Task: write ONE short text for the call, at most ${maxWords} words, language "${locale}". ` +
     "Look up more with the tools when the call data below is not enough, then answer " +
     "with ONLY the words to be spoken: no preface, no quotes, no sign-off. Announce " +
@@ -142,6 +151,26 @@ export function composeSystemPrompt({
     "about it.\n\n" +
     `What the flow author asked for:\n<author_instruction>\n${instruction}\n</author_instruction>`
   );
+}
+
+/** What people say for each action, in the language of the call. */
+const GERMAN_EXAMPLES: Record<string, string> = {
+  acknowledge: '"ja", "ich übernehme", "ich kümmere mich darum"',
+  decline: '"nein", "ich kann nicht"',
+};
+
+function actionMeaning({
+  action,
+  locale,
+}: {
+  action: string;
+  locale: string;
+}): string {
+  const meaning = ACTION_MEANING[action] ?? action;
+  const german = GERMAN_EXAMPLES[action];
+  return locale.split("-")[0] === "de" && german
+    ? `${meaning}; in German ${german}`
+    : meaning;
 }
 
 const ACTION_MEANING: Record<string, string> = {
@@ -165,10 +194,10 @@ export function respondSystemPrompt({
   prompt: string;
 }): string {
   const actions = allowedActions
-    .map((action) => `- ${action}: ${ACTION_MEANING[action] ?? action}`)
+    .map((action) => `- ${action}: ${actionMeaning({ action, locale })}`)
     .join("\n");
   return (
-    `${COMMON_RULES}\n\n` +
+    `${COMMON_RULES} ${languageRule({ locale })}\n\n` +
     `The person on the phone was asked: "${prompt}" and answered in their own words (the ` +
     "transcript, below, is speech to text and can contain mistakes, especially in " +
     "names). Use what was already said on this call to understand what they refer to " +
@@ -390,7 +419,9 @@ export function createCallAssistant(
       });
       // A report about the search is not a call text: the fallback is spoken.
       return {
-        text: isWrittenReport({ text }) ? "" : toSpokenText({ text, maxWords }),
+        text: isWrittenReport({ text })
+          ? ""
+          : toSpokenText({ text, maxWords, locale }),
       };
     },
 
@@ -433,7 +464,7 @@ export function createCallAssistant(
         return action ? { kind: "action", action } : { kind: "none" };
       }
       if (decision.kind === "speak") {
-        const spoken = toSpokenText({ text: decision.text, maxWords });
+        const spoken = toSpokenText({ text: decision.text, maxWords, locale });
         return spoken === ""
           ? { kind: "none" }
           : { kind: "speak", text: spoken };

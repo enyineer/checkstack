@@ -115,8 +115,8 @@ export const VOICE_NODE_PORTS = {
 // Configuration schemas (the node fields besides the envelope)
 // ---------------------------------------------------------------------------
 
-function hasEnglish(value: Record<string, string> | undefined): boolean {
-  return (value?.[FALLBACK_LOCALE] ?? "").trim() !== "";
+function hasText(value: Record<string, string> | undefined): boolean {
+  return Object.values(value ?? {}).some((text) => text.trim() !== "");
 }
 
 export const SAY_SOURCES = ["fixed", "assistant"] as const;
@@ -142,22 +142,22 @@ export const SayConfigSchema = z
       .optional(),
   })
   .superRefine((node, ctx) => {
-    if (node.source === "fixed" && !hasEnglish(node.text)) {
+    if (node.source === "fixed" && !hasText(node.text)) {
       ctx.addIssue({
         code: "custom",
         path: ["text"],
-        message: requiredMessage({ field: "the English text" }),
+        message: requiredMessage({ field: "the text" }),
       });
     }
     if (node.source === "assistant") {
-      if (!hasEnglish(node.instruction)) {
+      if (!hasText(node.instruction)) {
         ctx.addIssue({
           code: "custom",
           path: ["instruction"],
-          message: requiredMessage({ field: "the English instruction" }),
+          message: requiredMessage({ field: "the instruction" }),
         });
       }
-      if (!hasEnglish(node.fallback)) {
+      if (!hasText(node.fallback)) {
         ctx.addIssue({
           code: "custom",
           path: ["fallback"],

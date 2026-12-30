@@ -867,7 +867,7 @@ export default createBackendPlugin({
             },
             ttsStatus: () => tts.status(),
             speech: {
-              status: () => speech.status(),
+              status: (args) => speech.status(args),
               conversationEngine: () => conversationEngine(),
             },
             library,

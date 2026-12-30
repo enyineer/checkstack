@@ -118,7 +118,7 @@ An administrator acknowledges a restrictive license before installing; `speech_i
 
 ## Speech to text
 
-A speech-to-text engine registers through `speechToTextEngineExtensionPoint` with the same `libraryEntryId` rule. `transcribe` takes a `TranscribeRequest` (audio, format, locale, hints) and returns a `SpeechTranscript`: `text` and `confidence` are required, `language`, `segments` and `alternatives` are optional and additive. The platform's `SpeechTranscriber` (what a provider calls) takes and returns the same two types. An engine declares `inputFormats` and `locales`; the platform skips an engine that does not understand the call's language and never hands it a format it did not declare.
+A speech-to-text engine registers through `speechToTextEngineExtensionPoint` with the same `libraryEntryId` rule. `transcribe` takes a `TranscribeRequest` (audio, format, locale, hints) and returns a `SpeechTranscript`: `text` and `confidence` are required, `language`, `segments` and `alternatives` are optional and additive. The platform's `SpeechTranscriber` (what a provider calls) takes and returns the same two types. An engine declares `inputFormats` and `locales`; the platform skips an engine that does not understand the call's language and never hands it a format it did not declare. When the answer depends on what is installed (a model), also implement `understands({ locale })`; it wins over `locales`.
 
 ## Audio helpers
 

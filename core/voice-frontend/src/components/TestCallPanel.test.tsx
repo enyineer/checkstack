@@ -5,9 +5,16 @@ import { cleanup, waitFor } from "@testing-library/react";
 import { VoiceApi, defaultCallFlowGraph, voiceAccess, type VoiceStatus } from "@checkstack/voice-common";
 import { TestCallPanel } from "./TestCallPanel";
 
-const renderPanel = (change: Partial<VoiceStatus>) =>
+const renderPanel = (
+  change: Partial<VoiceStatus>,
+  language?: "en" | "de",
+) =>
   renderPlugin({
-    ui: <TestCallPanel graph={defaultCallFlowGraph()} blocked={undefined} />,
+    ui: <TestCallPanel
+        graph={defaultCallFlowGraph()}
+        blocked={undefined}
+        language={language ?? "en"}
+      />,
     as: userPersona({ rules: [voiceAccess.callFlow.operate.qualifiedId] }),
     apis: [
       mockApi(VoiceApi, {
@@ -16,6 +23,7 @@ const renderPanel = (change: Partial<VoiceStatus>) =>
           activeProviderId: "p",
           activeProviderUsesPlatformSpeech: false,
           hasPhoneNumber: true,
+          languages: [],
           speech: { recognition: { available: false }, assistant: { available: false } },
           ...change,
         }),
@@ -38,5 +46,27 @@ describe("TestCallPanel without an installed voice", () => {
     const view = await renderPanel({ activeProviderUsesPlatformSpeech: true });
     expect(await view.findByText(/No voice is installed/)).toBeTruthy();
     expect(view.getByRole("button", { name: "Test call" })).toHaveProperty("disabled", true);
+  });
+});
+
+describe("TestCallPanel for a flow in another language", () => {
+  afterEach(cleanup);
+
+  it("blocks a test call when no voice speaks the language", async () => {
+    const view = await renderPanel(
+      {
+        activeProviderUsesPlatformSpeech: true,
+        tts: { available: true, engineId: "p.v" },
+        languages: [{ language: "de", voice: false, recognition: false }],
+      },
+      "de",
+    );
+    await waitFor(() =>
+      expect(view.getByRole("button", { name: "Test call" })).toHaveProperty(
+        "disabled",
+        true,
+      ),
+    );
+    expect(view.getByText(/German/)).toBeTruthy();
   });
 });

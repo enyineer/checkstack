@@ -760,3 +760,21 @@ describe("tts service: a model engine that fails mid-prompt", () => {
     expect(spoken[0]).toContain("pass it on");
   });
 });
+
+describe("the language of a voice", () => {
+  it("speaks only what an available engine declares", async () => {
+    const english = engine({ id: "en", locales: ["en"] });
+    const tts = createTtsService({ engines: () => [english], cache: memoryCache() });
+    expect(await tts.speaks({ locale: "en" })).toBe(true);
+    expect(await tts.speaks({ locale: "de" })).toBe(false);
+    const german = engine({ id: "de", locales: ["de"] });
+    const both = createTtsService({
+      engines: () => [english, german],
+      cache: memoryCache(),
+    });
+    expect(await both.speaks({ locale: "de" })).toBe(true);
+    await both.synthesize({ text: "Hallo", locale: "de" });
+    await both.synthesize({ text: "Hello", locale: "en" });
+    expect([german.calls(), english.calls()]).toEqual([1, 1]);
+  });
+});

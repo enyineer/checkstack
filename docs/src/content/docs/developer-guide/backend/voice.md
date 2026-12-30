@@ -14,7 +14,7 @@ core/voice-frontend     call flow list and the call flow editor (canvas and phon
 
 ## The call flow model
 
-A flow is a **graph**: `{ nodes, edges, entryNodeId }`. A node has named **output ports**; an edge connects `{ nodeId, port }` to the node that runs next, and there is at most one edge per output. Texts of the built-in node types are `Localized` maps (`{ en: "..." }`) with English as the fallback. Every node may carry an optional canvas `position`; the stored shape is `FlowGraphSchema` in `core/voice-common/src/call-flow.ts`.
+A flow is a **graph**: `{ nodes, edges, entryNodeId }`. A node has named **output ports**; an edge connects `{ nodeId, port }` to the node that runs next, and there is at most one edge per output. Texts of the built-in node types are `Localized` maps (`{ en: "..." }`) keyed by the flow language (`en` or `de`, the `call_flows.language` column). A call runs in the language of its flow, and validation requires every text in it. Every node may carry an optional canvas `position`; the stored shape is `FlowGraphSchema` in `core/voice-common/src/call-flow.ts`.
 
 What a node **does** is open. A node is an **envelope** (`id`, `type`, `position?`, `configVersion?`) plus the fields of its node type, stored flat beside it. `type` is a plugin-qualified node type id; the platform asks the registered node type for the schema, the ports and the behavior of every node.
 

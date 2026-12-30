@@ -8,7 +8,7 @@ import {
 } from "@checkstack/voice-backend-api";
 import {
   defaultCallFlowGraph,
-  FALLBACK_LOCALE,
+  FLOW_LANGUAGES,
   type FlowGraph,
 } from "@checkstack/voice-common";
 import { callFlows } from "../schema";
@@ -57,12 +57,13 @@ export async function fixedTextsOf({
 
 /** The texts the interpreter itself speaks. */
 export function builtInTexts(): FixedText[] {
-  const messages = builtInMessages({ locale: FALLBACK_LOCALE });
   return [
-    ...Object.values(messages).map((text) => ({
-      text,
-      locale: FALLBACK_LOCALE,
-    })),
+    ...FLOW_LANGUAGES.flatMap((locale) =>
+      Object.values(builtInMessages({ locale })).map((text) => ({
+        text,
+        locale,
+      })),
+    ),
     // Heard while a call's first sentence is still being produced.
     ...openingTexts(),
   ];

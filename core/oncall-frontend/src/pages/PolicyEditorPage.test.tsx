@@ -132,6 +132,7 @@ const api = ({
             name: "Urgent",
             scope: { kind: "global" as const },
             isDefault: false,
+            language: "en",
             nodeCount: 3,
             updatedAt: "2026-01-01T00:00:00Z",
           },
