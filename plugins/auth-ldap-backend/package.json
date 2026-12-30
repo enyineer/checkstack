@@ -20,7 +20,7 @@
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
     "better-auth": "1.7.29",
-    "ldapts": "^8.0.0",
+    "ldapts": "9.3.6",
     "zod": "^4.0.0"
   },
   "devDependencies": {
