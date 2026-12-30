@@ -71,6 +71,10 @@ Besides validity and days until expiry, the certificate item now exposes:
 | `protocol`, `protocolVersion` | Negotiated protocol (`TLSv1.3`) and its number (`1.3`). |
 | `cipher` | Negotiated cipher suite. |
 | `hostnameMatch` | Whether the certificate covers the server name asked for. |
+| `trusted` | Whether the system's root certificates trust the certificate. |
+| `selfSigned` | Whether the certificate is signed by itself. |
+
+`valid` means the certificate is not past its end date. It says nothing about trust or the server name: when **Reject untrusted certificates** is off, add a rule on `trusted` or `hostnameMatch` to watch those. With it on, an untrusted certificate already fails the handshake.
 
 A minimum TLS version is one rule: `protocolVersion` greater than or equal to `1.2`. The check connects the way your clients do and reports what the server chose; a server that negotiates TLS 1.0 completes the probe and fails the rule.
 

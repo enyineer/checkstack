@@ -7,6 +7,7 @@ import {
   secret,
 } from "@checkstack/common";
 import {
+  createGuardedFetch,
   resolveAndValidateHost,
   MAX_IDENTIFIER_CHARS,
   MAX_PEM_CHARS,
@@ -152,6 +153,14 @@ export interface KubernetesStrategyOptions {
   loadServiceAccount?: () => Promise<KubernetesConnection>;
 }
 
+/** The guarded fetch only logs at debug; a check has no log sink for that. */
+const silentLogger = {
+  debug: () => {},
+  info: () => {},
+  warn: () => {},
+  error: () => {},
+};
+
 export class KubernetesHealthCheckStrategy extends HealthCheckStrategyBase<
   KubernetesConfig,
   KubernetesTransportClient,
@@ -210,7 +219,9 @@ export class KubernetesHealthCheckStrategy extends HealthCheckStrategyBase<
     loadServiceAccount,
   }: KubernetesStrategyOptions = {}) {
     super();
-    this.fetchImpl = fetchImpl ?? fetch;
+    // Connects to the address the guard checked; a redirect is not followed.
+    this.fetchImpl =
+      fetchImpl ?? createGuardedFetch({ logger: silentLogger, maxRedirects: 0 });
     this.env = env ?? process.env;
     this.loadServiceAccount =
       loadServiceAccount ?? (() => connectionFromServiceAccount({ env: this.env }));
@@ -320,7 +331,6 @@ export class KubernetesHealthCheckStrategy extends HealthCheckStrategyBase<
       const response = await this.fetchImpl(url, {
         method: "GET",
         headers,
-        redirect: "error",
         signal: AbortSignal.timeout(timeout),
         ...(url.protocol === "https:"
           ? {

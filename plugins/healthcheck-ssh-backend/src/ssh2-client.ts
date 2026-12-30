@@ -1,3 +1,4 @@
+import { withGuardedAddress } from "@checkstack/net-probe-utils";
 import { constants } from "node:os";
 import { Client } from "ssh2";
 import type { SshCommandResult } from "./transport-client";
@@ -109,7 +110,8 @@ export function createSsh2Client({
 } = {}): SshClient {
   return {
     connect(config) {
-      return new Promise((resolve, reject) => {
+      const dial = (ip: string) =>
+        new Promise<SshConnection>((resolve, reject) => {
         const client = createClient();
         let settled = false;
         let hostKeyMismatch: string | undefined;
@@ -182,7 +184,7 @@ export function createSsh2Client({
 
         const pinned = config.hostKeyFingerprint;
         client.connect({
-          host: config.host,
+          host: ip,
           port: config.port,
           username: config.username,
           password: config.password,
@@ -204,6 +206,11 @@ export function createSsh2Client({
               }
             : {}),
         });
+      });
+      // Resolved and checked once; the client dials that address.
+      return withGuardedAddress({
+        host: config.host,
+        attempt: ({ ip }) => dial(ip),
       });
     },
   };

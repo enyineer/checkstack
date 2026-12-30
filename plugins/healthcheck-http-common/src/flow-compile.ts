@@ -21,7 +21,13 @@ export function stepResultKey({
   field,
 }: {
   stepId: string;
-  field: "statusCode" | "responseTimeMs" | "ok" | "skipped" | "bodyLength";
+  field:
+    | "statusCode"
+    | "responseTimeMs"
+    | "ok"
+    | "skipped"
+    | "bodyLength"
+    | "bodyTruncated";
 }): string {
   return `steps.${stepId}.${field}`;
 }

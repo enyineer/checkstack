@@ -146,7 +146,8 @@ export const BrowserStepsEditor: React.FC<BrowserStepsEditorProps> = ({
   const [importOpen, setImportOpen] = React.useState(false);
   const [drawerStepId, setDrawerStepId] = React.useState<string>();
   const [picker, setPicker] = React.useState<{
-    index: number;
+    /** The step being picked for: it may have moved by the time of a pick. */
+    stepId: string;
     loading: boolean;
     error?: string;
     snapshot?: PageSnapshot;
@@ -183,23 +184,33 @@ export const BrowserStepsEditor: React.FC<BrowserStepsEditorProps> = ({
     void test?.run({ configPatch: { upToStep: stepId }, strategyConfigPatch: { screenshots: "all" } });
   };
 
-  const startPicker = async (index: number) => {
+  // A test takes a while: only the latest request may still open the picker.
+  const pickerRequest = React.useRef(0);
+  const closePicker = () => {
+    pickerRequest.current += 1;
+    setPicker(undefined);
+  };
+  const startPicker = async (stepId: string) => {
+    const index = steps.findIndex((step) => step.id === stepId);
     const previous = steps[index - 1];
     if (!previous || !test) return;
-    setPicker({ index, loading: true });
+    pickerRequest.current += 1;
+    const request = pickerRequest.current;
+    setPicker({ stepId, loading: true });
     const envelope = await test.run({
       configPatch: { upToStep: previous.id, snapshot: true },
       strategyConfigPatch: { screenshots: "all" },
     });
+    if (request !== pickerRequest.current) return;
     if (!envelope) {
-      setPicker({ index, loading: false, error: "The test could not run. The Test panel says why." });
+      setPicker({ stepId, loading: false, error: "The test could not run. The Test panel says why." });
       return;
     }
     const parsed = parseBrowserRun({ envelope, itemId, steps });
     const pictures = parsed.screenshots.filter((candidate) => pictureOf({ screenshot: candidate }) !== undefined);
     const screenshot = screenshotOf({ screenshots: pictures, stepId: previous.id }) ?? pictures.at(-1);
     setPicker({
-      index,
+      stepId,
       loading: false,
       ...(parsed.snapshot ? { snapshot: parsed.snapshot } : {}),
       ...(screenshot ? { screenshot } : {}),
@@ -245,6 +256,7 @@ export const BrowserStepsEditor: React.FC<BrowserStepsEditorProps> = ({
     list.update({ index, step: withTarget({ step, target: replacePrimary({ target: step.target, locator }) }) });
   };
 
+  const pickerIndex = picker ? steps.findIndex((step) => step.id === picker.stepId) : -1;
   const drawerIndex = drawerStepId === undefined ? -1 : steps.findIndex((step) => step.id === drawerStepId);
   const drawerStep = drawerIndex === -1 ? undefined : steps[drawerIndex];
   const exportPrepared = React.useMemo(
@@ -353,7 +365,7 @@ export const BrowserStepsEditor: React.FC<BrowserStepsEditorProps> = ({
           const availability = pickAvailability({ index, steps, test, unavailableReason });
           const pick: PickOnPage = {
             ...availability,
-            onPick: () => void startPicker(index),
+            onPick: () => void startPicker(step.id),
           };
           const expanded = openKey === stepKey;
           const showBadge = test !== undefined && (hasRun || test.running);
@@ -462,21 +474,21 @@ export const BrowserStepsEditor: React.FC<BrowserStepsEditorProps> = ({
         <SnapshotPicker
           open
           onOpenChange={(open) => {
-            if (!open) setPicker(undefined);
+            if (!open) closePicker();
           }}
           afterLabel={
-            picker.index > 0 && steps[picker.index - 1]
-              ? `after step ${picker.index}: ${stepLabel({ step: steps[picker.index - 1] as BrowserStep })}`
+            pickerIndex > 0
+              ? `after step ${pickerIndex}: ${stepLabel({ step: steps[pickerIndex - 1] as BrowserStep })}`
               : "before the first step"
           }
           loading={picker.loading}
           {...(picker.error ? { error: picker.error } : {})}
           snapshot={picker.snapshot}
           screenshot={picker.screenshot}
-          onRetry={() => void startPicker(picker.index)}
+          onRetry={() => void startPicker(picker.stepId)}
           onPick={(target) => {
-            const step = steps[picker.index];
-            if (step) list.update({ index: picker.index, step: withTarget({ step, target }) });
+            const step = steps[pickerIndex];
+            if (step) list.update({ index: pickerIndex, step: withTarget({ step, target }) });
           }}
         />
       )}

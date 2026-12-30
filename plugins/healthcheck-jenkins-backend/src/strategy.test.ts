@@ -2,7 +2,13 @@ import { describe, expect, it, spyOn, afterEach } from "bun:test";
 import { JenkinsHealthCheckStrategy } from "./strategy";
 
 describe("JenkinsHealthCheckStrategy", () => {
-  const strategy = new JenkinsHealthCheckStrategy();
+  // Looked up per call, so the spies below apply.
+  const strategy = new JenkinsHealthCheckStrategy({
+    fetchImpl: Object.assign(
+      (...args: Parameters<typeof fetch>) => globalThis.fetch(...args),
+      { preconnect: fetch.preconnect },
+    ),
+  });
 
   afterEach(() => {
     spyOn(globalThis, "fetch").mockRestore();

@@ -135,14 +135,15 @@ export const CheckStepEditor: React.FC<{
   const canText = "text" in printed;
   const [text, setText] = React.useState(() => ("text" in printed ? printed.text : ""));
   const [error, setError] = React.useState<string>();
-  // Canonical text of the step the user's own typing produced, so the host
-  // handing the same step back (even as a copy) never rewrites what is typed.
+  // Canonical text of the step the field shows, so the host handing the same
+  // step back (even as a copy) never rewrites what is typed.
   const lastFromText = React.useRef<string>(undefined);
 
   // The step changed from the form (or from outside): show it as text again.
   React.useEffect(() => {
     const next = textOfStep({ step });
     if (!("text" in next) || next.text === lastFromText.current) return;
+    lastFromText.current = next.text;
     setText(next.text);
     setError(undefined);
   }, [step]);

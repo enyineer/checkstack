@@ -36,7 +36,6 @@ export function createImportantEventRecorder({
           signal: TRACESTREAM_IMPORTANT_EVENT,
           payload: {
             streamId: input.streamId,
-            type: input.type,
           },
         });
       } catch (error) {

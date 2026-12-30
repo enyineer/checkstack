@@ -19,9 +19,10 @@ describe("CertificateCollector", () => {
         subject: response.subject ?? "CN=example.com",
         issuer: response.issuer ?? "CN=Let's Encrypt",
         validFrom: response.validFrom ?? "2024-01-01T00:00:00Z",
-        validTo: response.validTo ?? "2025-01-01T00:00:00Z",
+        validTo: response.validTo ?? "2999-01-01T00:00:00Z",
         daysUntilExpiry: response.daysUntilExpiry ?? 365,
         daysRemaining: response.daysRemaining ?? 365,
+        hostnameMatch: response.hostnameMatch,
         error: response.error,
       }),
     ),
@@ -64,18 +65,28 @@ describe("CertificateCollector", () => {
       expect(result.error).toBe("Connection refused");
     });
 
-    it("should mark expired certificate as invalid", async () => {
-      const collector = new CertificateCollector();
-      const client = createMockClient({ daysRemaining: 0 });
-
-      const result = await collector.execute({
+    it.each([
+      ["on its last day", { daysRemaining: 0 }, true],
+      ["expired", { daysRemaining: -1 }, false],
+      // Trust is its own field, so a rule on `valid` keeps its result.
+      ["not trusted", { daysRemaining: 90, isValid: false }, true],
+      ["for another host", { daysRemaining: 90, hostnameMatch: false }, true],
+    ])("judges `valid` of a certificate %s by its end date", async (_name, facts, valid) => {
+      const { result } = await new CertificateCollector().execute({
         config: {},
-        client,
+        client: createMockClient(facts),
         pluginId: "test",
       });
+      expect(result.valid).toBe(valid);
+    });
 
-      expect(result.result.valid).toBe(false);
-      expect(result.result.daysRemaining).toBe(0);
+    it("reports trust and self-signing", async () => {
+      const { result } = await new CertificateCollector().execute({
+        config: {},
+        client: createMockClient({ isValid: false, isSelfSigned: true }),
+        pluginId: "test",
+      });
+      expect(result).toMatchObject({ trusted: false, selfSigned: true });
     });
   });
 

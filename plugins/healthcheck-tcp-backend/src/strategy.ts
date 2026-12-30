@@ -30,6 +30,7 @@ import {
   type TcpConnectRequest,
   type TcpConnectResult,
 } from "./transport-client";
+import { withGuardedAddress } from "@checkstack/net-probe-utils";
 
 // ============================================================================
 // SCHEMAS
@@ -183,7 +184,8 @@ export const defaultSocketFactory: SocketFactory = () => {
 
   return {
     async connect(options: { host: string; port: number }): Promise<void> {
-      return new Promise((resolve, reject) => {
+      const dial = (ip: string) =>
+        new Promise<void>((resolve, reject) => {
         let settled = false;
         const succeed = () => {
           if (settled) return;
@@ -198,7 +200,7 @@ export const defaultSocketFactory: SocketFactory = () => {
 
         try {
           Bun.connect({
-            hostname: options.host,
+            hostname: ip,
             port: options.port,
             socket: {
               open(sock) {
@@ -229,6 +231,11 @@ export const defaultSocketFactory: SocketFactory = () => {
           // Synchronous throw (e.g. invalid arguments).
           fail(error);
         }
+      });
+      // Resolved and checked once; the socket dials that address.
+      return withGuardedAddress({
+        host: options.host,
+        attempt: ({ ip }) => dial(ip),
       });
     },
     async read(timeout: number): Promise<string | undefined> {

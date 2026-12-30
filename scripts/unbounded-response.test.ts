@@ -27,14 +27,6 @@ const ALLOWED = new Set([
   "plugins/storage-s3-backend/src/s3-client.ts",
 ]);
 
-/** TEMPORARY: remove each entry when the file uses a shared client. */
-const PENDING = new Set([
-  "plugins/healthcheck-container-backend/src/runtime-api.ts",
-  "plugins/healthcheck-http-backend/src/strategy.ts",
-  "plugins/healthcheck-jenkins-backend/src/strategy.ts",
-  "plugins/healthcheck-kubernetes-backend/src/strategy.ts",
-]);
-
 /** Browser code, developer tools and test helpers call no third party here. */
 const NOT_SERVER =
   /^core\/(frontend|ui|e2e|screenshots|dev-server|create-checkstack-plugin|scripts|test-utils[^/]*|[^/]*-frontend(-api)?)\/|\/(testing|generated)\/|(\.test|\.it\.test|\.d|test-support|test-utils|-fake|testing)\.ts$/;
@@ -136,12 +128,8 @@ describe("answers of other servers are size limited", () => {
 
   it("uses a shared client in all server code", () => {
     const unexpected = [...offenders]
-      .filter(([path]) => !ALLOWED.has(path) && !PENDING.has(path))
+      .filter(([path]) => !ALLOWED.has(path))
       .map(([path, lines]) => `${path}:${lines.join(",")}`);
     expect(unexpected).toEqual([]);
-  });
-
-  it("lists no file as pending that is done", () => {
-    expect([...PENDING].filter((path) => !offenders.has(path))).toEqual([]);
   });
 });

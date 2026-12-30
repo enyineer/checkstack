@@ -250,7 +250,7 @@ export class NodeHealthCollector implements CollectorStrategy<
     const response = await client.exec({
       path: `/computer/${encodedName}/api/json`,
       query: {
-        tree: "displayName,offline,offlineCauseReason,numExecutors,idle,temporarilyOffline",
+        tree: "displayName,offline,offlineCauseReason,numExecutors,temporarilyOffline,executors[currentExecutable[url]]",
       },
     });
 
@@ -274,13 +274,17 @@ export class NodeHealthCollector implements CollectorStrategy<
       offline?: boolean;
       offlineCauseReason?: string;
       numExecutors?: number;
-      idle?: boolean;
       temporarilyOffline?: boolean;
+      executors?: { currentExecutable?: unknown }[];
     };
 
     const isOffline = data.offline ?? false;
     const numExecutors = data.numExecutors ?? 0;
-    const busyExecutors = isOffline ? 0 : data.idle ? 0 : numExecutors;
+    // `idle` only says whether ANY executor works: count them.
+    const busyExecutors = isOffline
+      ? 0
+      : (data.executors ?? []).filter((executor) => executor.currentExecutable)
+          .length;
     const idleExecutors = numExecutors - busyExecutors;
 
     const result: NodeHealthResult = {

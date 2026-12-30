@@ -84,6 +84,24 @@ const certificateResultSchema = healthResultSchema({
     "x-anomaly-direction": "dominance",
     "x-anomaly-confirmation-window": 3,
   }),
+  // The two facts behind `valid` besides the dates, so a rule can name one.
+  trusted: healthResultBoolean({
+    "x-chart-type": "boolean",
+    "x-chart-label": "Trusted",
+    "x-chart-true-label": "trusted",
+    "x-chart-false-label": "untrusted",
+    "x-chart-priority": 21,
+    "x-chart-good-direction": "up",
+    "x-anomaly-enabled": false,
+  }).optional(),
+  selfSigned: healthResultBoolean({
+    "x-chart-type": "boolean",
+    "x-chart-label": "Self-signed",
+    "x-chart-true-label": "self-signed",
+    "x-chart-false-label": "signed by another certificate",
+    "x-chart-priority": 22,
+    "x-anomaly-enabled": false,
+  }).optional(),
   // Negotiated protocol and cipher. Metrics, never a failure: the handshake
   // completed, so "TLS 1.0 was negotiated" is for an assertion to judge.
   protocol: healthResultString({
@@ -184,7 +202,15 @@ export const certificateResultContract = defineCollectorResult({
     validFrom: { label: "Valid from", symptom: "has an unexpected start date", kind: "string" },
     validTo: { label: "Valid to", symptom: "has an unexpected end date", kind: "string" },
     daysRemaining: { label: "Days remaining", symptom: "has a certificate close to expiring", kind: "number", unit: "days" },
-    valid: { label: "Valid", symptom: "has an invalid certificate", kind: "boolean" },
+    valid: {
+      label: "Valid",
+      symptom: "has an invalid certificate",
+      kind: "boolean",
+      description:
+        "Not past its end date. Trust and the host name are separate fields.",
+    },
+    trusted: { label: "Trusted", symptom: "has an untrusted certificate", kind: "boolean" },
+    selfSigned: { label: "Self-signed", symptom: "has a self-signed certificate", kind: "boolean" },
     protocol: { label: "Protocol", symptom: "uses an unexpected protocol", kind: "string" },
     protocolVersion: { label: "Protocol version", symptom: "uses an unexpected protocol version", kind: "number" },
     cipher: { label: "Cipher", symptom: "uses an unexpected cipher", kind: "string" },
@@ -269,7 +295,11 @@ export class CertificateCollector implements CollectorStrategy<
         validFrom: response.validFrom ?? "",
         validTo: response.validTo ?? "",
         daysRemaining: response.daysRemaining ?? 0,
-        valid: (response.daysRemaining ?? 0) > 0,
+        // Not past its end date: the day count is floored, so 0 is the last
+        // day. Trust and the host name are fields of their own.
+        valid: (response.daysRemaining ?? 0) >= 0,
+        trusted: response.isValid,
+        selfSigned: response.isSelfSigned,
         ...(response.protocol
           ? {
               protocol: response.protocol,

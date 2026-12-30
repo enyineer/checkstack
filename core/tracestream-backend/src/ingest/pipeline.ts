@@ -512,13 +512,12 @@ export function createIngestPipeline({
     s.pendingSpansDelta += delta;
     const nowMs = flushAt.getTime();
     if (nowMs - s.lastActivityBroadcastMs < ACTIVITY_DEBOUNCE_MS) return;
-    const spansDelta = s.pendingSpansDelta;
     s.lastActivityBroadcastMs = nowMs;
     s.pendingSpansDelta = 0;
     void signalService
       .broadcast({
         signal: TRACESTREAM_ACTIVITY,
-        payload: { streamId, spansDelta },
+        payload: { streamId },
       })
       .catch((error: unknown) =>
         logger.warn(

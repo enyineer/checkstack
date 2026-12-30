@@ -10,6 +10,7 @@ Health checks that speak a TCP protocol themselves (mail, directory, messaging, 
 | Helper | What it does |
 | --- | --- |
 | `resolveGuardedTarget({ host })` | Resolves a host and refuses cloud metadata and link-local targets. Returns the validated address to pin to. |
+| `withGuardedAddress({ host, attempt })` | For a driver that takes a host name: resolves once, refuses blocked addresses, and hands `attempt` each checked address until one accepts. Pass `tlsServerName(host)` as the TLS server name. |
 | `connectGuardedTcp`, `connectGuardedTls` | Open a plain or implicit-TLS connection to the validated address, with a timeout. |
 | `upgradeToTls({ socket, host, trust })` | The STARTTLS or STLS upgrade of a connected socket. An untrusted certificate rejects. |
 | `SocketLineReader` | Reads CRLF lines. `readReply({ timeoutMs, isLast })` reads one multi-line reply with one timeout for the whole reply. A server that sends more than 1 MB or 1,000 lines fails the read. `detach()` reports bytes the server sent before the handshake, so a plaintext injection attempt is refused. |
@@ -46,3 +47,5 @@ Follow [Collector plugin development](/checkstack/developer-guide/backend/health
 ## Tests
 
 Protocol suites run against real servers in `docker-compose-it.yml` (see [Real-protocol integration tests](/checkstack/developer-guide/testing/real-protocol-tests/)): GreenMail and Dovecot for mail, Mosquitto for MQTT, OpenLDAP with and without TLS for LDAP. WebSocket uses an in-process server.
+
+`scripts/egress-guard.test.ts` fails when a check plugin opens a connection (`fetch`, `Bun.connect`, a socket or a database driver) without one of these helpers or `createGuardedFetch`.

@@ -1,3 +1,4 @@
+import { withGuardedAddress } from "@checkstack/net-probe-utils";
 import net from "node:net";
 import { z } from "zod";
 import mysql from "mysql2";
@@ -288,12 +289,28 @@ export interface DbClient {
 
 // Default client using mysql2
 const defaultDbClient: DbClient = {
-  async connect(config) {
+  connect(config) {
+    return withGuardedAddress({
+      host: config.host,
+      attempt: ({ ip }) => connectMysql({ config, ip }),
+    });
+  },
+};
+
+/** One connection over a socket to the already checked address `ip`. */
+async function connectMysql({
+  config,
+  ip,
+}: {
+  config: Parameters<DbClient["connect"]>[0];
+  ip: string;
+}): Promise<DbConnection> {
     // The driver can only close politely, behind the running statement, so the
     // socket is ours: destroying it is what frees the server session.
-    const socket = net.connect({ host: config.host, port: config.port });
+    const socket = net.connect({ host: ip, port: config.port });
     socket.setNoDelay(true);
     const connection = mysql.createConnection({
+      // Not dialed (the socket is ours): the name TLS verifies.
       host: config.host,
       port: config.port,
       database: config.database,
@@ -353,8 +370,7 @@ const defaultDbClient: DbClient = {
         socket.destroy();
       },
     };
-  },
-};
+}
 
 // ============================================================================
 // STRATEGY

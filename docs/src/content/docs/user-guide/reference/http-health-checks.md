@@ -46,6 +46,7 @@ Redirects are followed (up to 20 hops) and every hop passes the same destination
 Two limits apply to the body, for different purposes:
 
 - **5 MiB read during the run.** The probe keeps at most the first 5 MiB (5,242,880 bytes) of the body in memory. Bytes past that are still read and counted, then dropped. Rules on `body` see those first 5 MiB. `bodyLength` is always the exact size of the whole body, and `bodyTruncated` is `true` when the body was cut. A JSON body longer than 5 MiB is cut mid-document, so a JSONPath rule on it fails with "body is not valid JSON".
+- **Multi-step checks.** A step's `body` rules read the first 524,288 characters. When the body is longer, the step records `steps.<id>.bodyTruncated`, and a failed rule says that only the start was checked. The request itself still counts as answered, however large the body is.
 - **64 KiB stored for the run viewer.** The raw response kept for the result viewer holds at most the first 64 KiB (65,536 bytes) of the body, cut on a character boundary, together with the real size. The viewer shows when a body was cut. The body is not part of the stored run result itself.
 
 The raw response (body and headers) is stored only for failing runs (degraded or unhealthy) and for the latest healthy run of each check, system, environment and location. A failing run's capture is deleted together with its run.

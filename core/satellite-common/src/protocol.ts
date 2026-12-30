@@ -535,6 +535,11 @@ const ManifestEntryWireSchema = z.object({
   name: z.string(),
   version: z.string(),
   integrity: z.string(),
+  /**
+   * SHA-256 (hex) of the archive core sends for this package, checked before
+   * it is unpacked. An older core omits it.
+   */
+  blobSha256: z.string().optional(),
 });
 
 /** Core reply to `request_script_package_manifest`. */

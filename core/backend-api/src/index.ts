@@ -202,6 +202,7 @@ export * from "./public-host";
 export * from "./public-path";
 export {
   DEFAULT_EGRESS_DENY_CIDRS,
+  LINK_LOCAL_AND_METADATA_CIDRS,
   SsrfBlockedError,
   findBlockingCidr,
   resolveAndValidateAddresses,

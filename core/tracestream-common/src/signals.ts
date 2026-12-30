@@ -1,7 +1,6 @@
 import { createSignal } from "@checkstack/signal-common";
 import { z } from "zod";
 import { pluginMetadata } from "./plugin-metadata";
-import { ImportantEventTypeSchema } from "./schemas";
 
 /**
  * Broadcast (debounced, >=2s per stream) when a stream commits newly assembled
@@ -17,8 +16,6 @@ export const TRACESTREAM_ACTIVITY = createSignal({
   id: "activity",
   payloadSchema: z.object({
     streamId: z.string(),
-    /** Approximate spans committed since the last broadcast (per pod). */
-    spansDelta: z.number(),
   }),
   scope: { resourceKey: (payload) => payload.streamId },
 });
@@ -33,7 +30,6 @@ export const TRACESTREAM_IMPORTANT_EVENT = createSignal({
   id: "important_event",
   payloadSchema: z.object({
     streamId: z.string(),
-    type: ImportantEventTypeSchema,
   }),
   // Same per-stream scoping as TRACESTREAM_ACTIVITY.
   scope: { resourceKey: (payload) => payload.streamId },

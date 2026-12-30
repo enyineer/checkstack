@@ -19,6 +19,8 @@ export const satelliteHooks = {
     legacyIds: ["satellite.removed"],
     version: 1,
     description: "A satellite was removed.",
+    // Recorded in the transaction that deletes it.
+    outbox: true,
     payload: z.object({ satelliteId: z.string() }),
   }),
 } as const;

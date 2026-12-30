@@ -1,8 +1,16 @@
+import {
+  LINK_LOCAL_AND_METADATA_CIDRS,
+  resolveAndValidateAddresses,
+  SsrfBlockedError,
+} from "@checkstack/backend-api";
+import { tlsServerName, withGuardedAddress } from "@checkstack/net-probe-utils";
 import { z } from "zod";
+import { isIPv6 } from "node:net";
 import * as grpc from "@grpc/grpc-js";
 import {
   MAX_HOSTNAME_CHARS,
   MAX_IDENTIFIER_CHARS,
+  resolveEgressProxy,
   resolveOutboundCaIf,
   withTrustCheckstackCertificates,
 } from "@checkstack/backend-api";
@@ -225,17 +233,96 @@ export function buildGrpcCredentials({
     : grpc.credentials.createSsl(Buffer.from(ca.join("\n")));
 }
 
+/** `host:port`, with an IPv6 address in brackets (grpc needs them). */
+export function formatGrpcAddress({
+  host,
+  port,
+}: {
+  host: string;
+  port: number;
+}): string {
+  const bare = host.replaceAll(/^\[|\]$/g, "");
+  return isIPv6(bare) ? `[${bare}]:${port}` : `${bare}:${port}`;
+}
+
+/** Does an egress proxy of the process stand between us and `authority`? */
+function isProxied({ authority }: { authority: string }): boolean {
+  const { proxy } = resolveEgressProxy({
+    url: new URL(`https://${authority}`),
+    proxyUrl: undefined,
+    noProxy: undefined,
+  });
+  return proxy !== undefined;
+}
+
+/**
+ * Behind a proxy the channel dials the name and the proxy resolves it. The
+ * guard still refuses what resolves here to a denied address; a name this host
+ * cannot look up is the proxy's to resolve.
+ */
+async function checkProxiedHost(host: string): Promise<void> {
+  try {
+    await resolveAndValidateAddresses({
+      host,
+      denyCidrs: LINK_LOCAL_AND_METADATA_CIDRS,
+      skipDenied: true,
+    });
+  } catch (error) {
+    if (error instanceof SsrfBlockedError) throw error;
+  }
+}
+
+interface GrpcChannelTarget {
+  address: string;
+  options: grpc.ChannelOptions;
+}
+
+/**
+ * Where the channel connects: the checked address `ip`, with the configured
+ * name as `:authority` and as the TLS server name. Behind an egress proxy the
+ * proxy resolves the name, so it is passed on unchanged.
+ */
+export function grpcChannelTarget({
+  host,
+  port,
+  ip,
+  useTls,
+}: {
+  host: string;
+  port: number;
+  ip: string;
+  useTls: boolean;
+}): GrpcChannelTarget {
+  const authority = formatGrpcAddress({ host, port });
+  if (isProxied({ authority })) return { address: authority, options: {} };
+  const name = tlsServerName(host);
+  return {
+    address: formatGrpcAddress({ host: ip, port }),
+    options: {
+      "grpc.enable_http_proxy": 0,
+      "grpc.default_authority": authority,
+      ...(useTls && name !== undefined
+        ? { "grpc.ssl_target_name_override": name }
+        : {}),
+    },
+  };
+}
+
 // Default client using @grpc/grpc-js
-const defaultGrpcClient: GrpcHealthClient = {
+export const defaultGrpcClient: GrpcHealthClient = {
   check(options) {
-    return new Promise((resolve, reject) => {
-      const address = `${options.host}:${options.port}`;
+    const dial = (channel: GrpcChannelTarget) =>
+      new Promise<{ status: GrpcHealthStatusType }>((resolve, reject) => {
       const credentials = buildGrpcCredentials({
         useTls: options.useTls,
         ca: options.ca,
       });
 
-      const client = new grpc.Client(address, credentials);
+      const client = new grpc.Client(
+        channel.address,
+        credentials,
+        channel.options,
+      );
 
       // Use the standard gRPC Health Checking Protocol
       const healthCheckPath = "/grpc.health.v1.Health/Check";
@@ -296,6 +383,21 @@ const defaultGrpcClient: GrpcHealthClient = {
           });
         },
       );
+      });
+    if (isProxied({ authority: formatGrpcAddress(options) })) {
+      const channel = grpcChannelTarget({ ...options, ip: options.host });
+      return checkProxiedHost(options.host).then(() => dial(channel));
+    }
+    // Resolved and checked once; the channel dials that address.
+    return withGuardedAddress({
+      host: options.host,
+      attempt: ({ ip }) => dial(grpcChannelTarget({ ...options, ip })),
+      // grpc reports an unreachable address as UNAVAILABLE, not a socket code.
+      isUnreachable: (error) =>
+        typeof error === "object" &&
+        error !== null &&
+        "code" in error &&
+        error.code === grpc.status.UNAVAILABLE,
     });
   },
 };

@@ -1,6 +1,7 @@
+import { tlsServerName, withGuardedAddress } from "@checkstack/net-probe-utils";
 import { z } from "zod";
 import { guardClient } from "./driver-guard";
-import { Client, type ClientConfig } from "pg";
+import { Client, type ClientConfig, type QueryResult } from "pg";
 import {
   MAX_HOSTNAME_CHARS,
   MAX_IDENTIFIER_CHARS,
@@ -261,10 +262,14 @@ export interface DbClient {
   }>;
 }
 
-// Default client using pg
-const defaultDbClient: DbClient = {
-  async connect(config) {
-    const client = new Client(config);
+/**
+ * Connect to the checked address of the configured host, keeping the name for
+ * TLS verification. A path is a unix socket and is passed on as it is.
+ */
+async function connectPinned(config: ClientConfig): Promise<Client> {
+  const host = config.host ?? "localhost";
+  const open = async (target: ClientConfig) => {
+    const client = new Client(target);
     guardClient({ client });
     try {
       await client.connect();
@@ -273,10 +278,42 @@ const defaultDbClient: DbClient = {
       client.end().catch(() => {});
       throw error;
     }
+    return client;
+  };
+  if (host.startsWith("/")) return open(config);
+  return withGuardedAddress({
+    host,
+    attempt: ({ ip }) => {
+      const servername = tlsServerName(host);
+      const ssl =
+        typeof config.ssl === "object" && servername !== undefined
+          ? { ...config.ssl, servername }
+          : config.ssl;
+      return open({ ...config, host: ip, ssl });
+    },
+  });
+}
+
+// Default client using pg
+/**
+ * A query with several statements answers with one result per statement. The
+ * last one that returns rows is the query's answer; with none, the last one.
+ */
+export function answerOf(
+  result: QueryResult | QueryResult[],
+): DbQueryResult {
+  const results = Array.isArray(result) ? result : [result];
+  const answer =
+    results.findLast((entry) => entry.fields.length > 0) ?? results.at(-1);
+  return { rowCount: answer?.rowCount ?? null, rows: answer?.rows ?? [] };
+}
+
+const defaultDbClient: DbClient = {
+  async connect(config) {
+    const client = await connectPinned(config);
     return {
       async query(sql: string): Promise<DbQueryResult> {
-        const result = await client.query(sql);
-        return { rowCount: result.rowCount, rows: result.rows };
+        return answerOf(await client.query(sql));
       },
       async end() {
         await client.end();

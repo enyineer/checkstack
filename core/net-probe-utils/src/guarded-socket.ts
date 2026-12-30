@@ -3,6 +3,8 @@ import net, { isIP, type Socket } from "node:net";
 import tls, { type TLSSocket } from "node:tls";
 import {
   DEFAULT_EGRESS_DENY_CIDRS,
+  LINK_LOCAL_AND_METADATA_CIDRS,
+  resolveAndValidateAddresses,
   resolveAndValidateHost,
 } from "@checkstack/backend-api";
 
@@ -10,6 +12,8 @@ type LookupFn = Parameters<typeof resolveAndValidateHost>[0]["lookupFn"];
 
 /** Egress policy every guarded connect applies. */
 export interface EgressPolicy {
+  /** Replaces the denied ranges; a host with any denied address is refused. */
+  denyCidrs?: readonly string[];
   /** Extra CIDRs to deny on top of the platform defaults (cloud metadata, link-local). */
   extraDenyCidrs?: readonly string[];
   /** DNS resolver override (tests). */
@@ -51,7 +55,10 @@ export async function resolveGuardedTarget({
   const started = performance.now();
   const target = await resolveAndValidateHost({
     host,
-    denyCidrs: [...DEFAULT_EGRESS_DENY_CIDRS, ...(policy.extraDenyCidrs ?? [])],
+    denyCidrs: [
+      ...(policy.denyCidrs ?? DEFAULT_EGRESS_DENY_CIDRS),
+      ...(policy.extraDenyCidrs ?? []),
+    ],
     ...(policy.lookupFn ? { lookupFn: policy.lookupFn } : {}),
   });
   return {
@@ -59,6 +66,81 @@ export async function resolveGuardedTarget({
     family: target.family,
     dnsMs: Math.max(0, Math.round(performance.now() - started)),
   };
+}
+
+/** One address the guard checked; connect to `ip`, never to the name again. */
+export interface GuardedAddress {
+  ip: string;
+  family: 4 | 6;
+}
+
+/** Connect errors after which the next address of the same host is worth trying. */
+const NEXT_ADDRESS_ERRORS = new Set([
+  "ECONNREFUSED",
+  "EHOSTUNREACH",
+  "ENETUNREACH",
+  "EADDRNOTAVAIL",
+  "ETIMEDOUT",
+]);
+
+function isNextAddressError(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false;
+  if ("code" in error && typeof error.code === "string") {
+    return NEXT_ADDRESS_ERRORS.has(error.code);
+  }
+  return "cause" in error && isNextAddressError(error.cause);
+}
+
+/**
+ * The connect step of every driver that takes a host name: resolve `host` once,
+ * leave out link-local and cloud metadata addresses (refuse a host that has no
+ * other), and hand `attempt` the checked addresses, IPv4 first, until one
+ * accepts the connection.
+ *
+ * The driver must connect to `ip` and keep the original name for TLS server
+ * name verification ({@link tlsServerName}).
+ */
+export async function withGuardedAddress<T>({
+  host,
+  policy = {},
+  attempt,
+  isUnreachable = isNextAddressError,
+}: {
+  host: string;
+  policy?: EgressPolicy;
+  attempt: (address: GuardedAddress) => Promise<T>;
+  /** For a driver whose errors carry no socket code. */
+  isUnreachable?: (error: unknown) => boolean;
+}): Promise<T> {
+  const { addresses } = await resolveAndValidateAddresses({
+    host,
+    denyCidrs: [
+      ...(policy.denyCidrs ?? LINK_LOCAL_AND_METADATA_CIDRS),
+      ...(policy.extraDenyCidrs ?? []),
+    ],
+    skipDenied: policy.denyCidrs === undefined,
+    ...(policy.lookupFn ? { lookupFn: policy.lookupFn } : {}),
+  });
+  let failure: unknown;
+  // IPv4 first: a driver given one address cannot race past a silent IPv6 one.
+  const ordered =
+    policy.denyCidrs === undefined
+      ? addresses.toSorted((a, b) => a.family - b.family)
+      : addresses;
+  for (const { address, family } of ordered) {
+    try {
+      return await attempt({ ip: address, family });
+    } catch (error) {
+      if (!isUnreachable(error)) throw error;
+      failure = error;
+    }
+  }
+  throw failure;
+}
+
+/** The name TLS verifies when the socket dials an address: `host`, unless it is an IP. */
+export function tlsServerName(host: string): string | undefined {
+  return isIP(host.replaceAll(/^\[|\]$/g, "")) === 0 ? host : undefined;
 }
 
 function withTimeout<T>({
@@ -109,34 +191,41 @@ export async function connectGuardedTcp({
   timeoutMs: number;
   policy?: EgressPolicy;
 }): Promise<ConnectedTcp> {
-  const target = await resolveGuardedTarget({ host, policy });
-  const started = performance.now();
-  const socket = new net.Socket();
-  const connected = new Promise<void>((resolve, reject) => {
-    socket.once("error", reject);
-    socket.connect({ host: target.ip, port, family: target.family }, () => {
-      socket.off("error", reject);
-      resolve();
-    });
+  const resolveStarted = performance.now();
+  return withGuardedAddress({
+    host,
+    policy: { denyCidrs: DEFAULT_EGRESS_DENY_CIDRS, ...policy },
+    attempt: async ({ ip, family }) => {
+      const dnsMs = Math.max(0, Math.round(performance.now() - resolveStarted));
+      const started = performance.now();
+      const socket = new net.Socket();
+      const connected = new Promise<void>((resolve, reject) => {
+        socket.once("error", reject);
+        socket.connect({ host: ip, port, family }, () => {
+          socket.off("error", reject);
+          resolve();
+        });
+      });
+      try {
+        await withTimeout({
+          promise: connected,
+          timeoutMs,
+          what: `Connecting to ${host}:${port}`,
+          onTimeout: () => socket.destroy(),
+        });
+      } catch (error) {
+        socket.destroy();
+        throw error;
+      }
+      socket.setNoDelay(true);
+      return {
+        socket,
+        ip,
+        dnsMs,
+        connectMs: Math.max(0, Math.round(performance.now() - started)),
+      };
+    },
   });
-  try {
-    await withTimeout({
-      promise: connected,
-      timeoutMs,
-      what: `Connecting to ${host}:${port}`,
-      onTimeout: () => socket.destroy(),
-    });
-  } catch (error) {
-    socket.destroy();
-    throw error;
-  }
-  socket.setNoDelay(true);
-  return {
-    socket,
-    ip: target.ip,
-    dnsMs: target.dnsMs,
-    connectMs: Math.max(0, Math.round(performance.now() - started)),
-  };
 }
 
 export interface ConnectedTls extends Omit<ConnectedTcp, "socket"> {

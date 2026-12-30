@@ -30,7 +30,13 @@ function atMinusFive({ uid, arrived }: { uid: number; arrived: Date }): Message 
 }
 
 /** A scripted in-process IMAP server without the WITHIN extension. */
-async function startServer({ messages }: { messages: ReturnType<typeof atMinusFive>[] }) {
+async function startServer({
+  messages,
+  refuseSearch = false,
+}: {
+  messages: ReturnType<typeof atMinusFive>[];
+  refuseSearch?: boolean;
+}) {
   const searches: string[] = [];
   const longestLine = { value: 0 };
   const server = net.createServer((socket) => {
@@ -53,6 +59,10 @@ async function startServer({ messages }: { messages: ReturnType<typeof atMinusFi
         } else if (command.startsWith("STATUS")) socket.write("* STATUS INBOX (UNSEEN 0)\r\n");
         else if (command.startsWith("UID SEARCH")) {
           searches.push(command);
+          if (refuseSearch) {
+            socket.write(`${tag} NO search is not allowed\r\n`);
+            continue;
+          }
           const since = /SINCE "?(\d+-\w+-\d+)"?/.exec(command)?.[1];
           const day = since === undefined ? "" : new Date(`${since} UTC`).toISOString().slice(0, 10);
           const found = messages.filter((message) => message.storedDay >= day);
@@ -134,5 +144,14 @@ describe("an age limit on a server behind UTC", () => {
     const result = await readMailbox({ port, config: { maxAgeMinutes: 1 + 5 } });
     expect(searches[0]).toContain("SINCE");
     expect(result.matchingCount).toBe(1);
+  });
+});
+
+describe("a search the server refuses", () => {
+  it("leaves the count unknown and keeps the rest of the mailbox", async () => {
+    const { port } = await startServer({ messages: [], refuseSearch: true });
+    const result = await readMailbox({ port, config: { subject: "order" } });
+    expect(result).toMatchObject({ mailboxExists: true, searchRefused: true });
+    expect(result.matchingCount).toBeUndefined();
   });
 });

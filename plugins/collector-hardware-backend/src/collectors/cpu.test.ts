@@ -77,6 +77,34 @@ describe("CpuCollector", () => {
       expect(outcome.error).toContain(expected);
     });
 
+    it("does not count guest time twice", async () => {
+      // 100 ticks passed: 50 busy (all of them guest), 50 idle.
+      const result = await new CpuCollector().execute({
+        config: { includeLoadAverage: false, includeCoreCount: false },
+        client: createMockClient({
+          stat1: { stdout: "cpu 0 0 0 0 0 0 0 0 0 0" },
+          stat2: { stdout: "cpu 50 0 0 50 0 0 0 0 50 0" },
+        }),
+        pluginId: "test",
+      });
+      expect(result.result.usagePercent).toBe(50);
+    });
+
+    it("reports an idle host's load of 0.00", async () => {
+      const result = await new CpuCollector().execute({
+        config: { includeLoadAverage: true, includeCoreCount: false },
+        client: createMockClient({
+          loadavg: { stdout: "0.00 0.00 0.00 1/100 1" },
+        }),
+        pluginId: "test",
+      });
+      expect(result.result).toMatchObject({
+        loadAvg1m: 0,
+        loadAvg5m: 0,
+        loadAvg15m: 0,
+      });
+    });
+
     it("should include load averages when configured", async () => {
       const collector = new CpuCollector();
       const client = createMockClient({

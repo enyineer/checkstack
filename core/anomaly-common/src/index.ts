@@ -74,11 +74,10 @@ export const ANOMALY_BASELINE_UPDATED = createSignal({
     /**
      * Environment the recomputed baseline belongs to. null = the env-less
      * slice (no environment membership). Subscribers that only key on
-     * (system, config, fieldPath) keep working; env-aware subscribers can
+     * (system, config) keep working; env-aware subscribers can
      * now scope their refetch.
      */
     environmentId: z.string().nullable(),
-    fieldPath: z.string(),
   }),
 });
 
@@ -91,7 +90,6 @@ export const ANOMALY_TREND_DETECTED = createSignal({
   payloadSchema: z.object({
     systemId: z.string(),
     anomalyId: z.string(),
-    fieldPath: z.string(),
   }),
 });
 export * from "./status-kind";

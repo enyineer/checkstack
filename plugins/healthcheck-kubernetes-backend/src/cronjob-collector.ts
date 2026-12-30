@@ -74,6 +74,14 @@ const cronJobResultSchema = healthResultSchema({
     "x-chart-priority": 30,
     "x-anomaly-enabled": false,
   }).optional(),
+  truncated: healthResultBoolean({
+    "x-chart-type": "boolean",
+    "x-chart-label": "Job list capped",
+    "x-chart-true-label": "capped",
+    "x-chart-false-label": "complete",
+    "x-chart-priority": 70,
+    "x-anomaly-enabled": false,
+  }).optional(),
   activeJobs: healthResultNumber({
     "x-chart-type": "counter",
     "x-chart-label": "Running jobs",
@@ -133,6 +141,7 @@ export const cronJobResultContract = defineCollectorResult({
       kind: "enum",
       options: ["succeeded", "failed", "running", "pending", "none"],
     },
+    truncated: { label: "Job list capped", symptom: "has more jobs than could be listed", kind: "boolean" },
     lastJobName: { label: "Last job name", symptom: "ran an unexpected job", kind: "string" },
   },
   defaults: [
@@ -140,6 +149,63 @@ export const cronJobResultContract = defineCollectorResult({
     { field: "lastJobStatus", operator: "notEquals", value: "failed" },
   ],
 });
+
+/** Jobs read per request. */
+const JOB_PAGE_SIZE = 500;
+/** A bound against a list that never ends (100,000 jobs). */
+const MAX_JOB_PAGES = 200;
+
+const jobPageSchema = z.object({
+  metadata: z.object({ continue: z.string().optional() }).optional(),
+  items: z.array(z.unknown()).optional(),
+});
+
+const ownedJobSchema = z.object({
+  metadata: z.object({
+    ownerReferences: z.array(z.object({ kind: z.string(), name: z.string() })),
+  }),
+});
+
+/**
+ * The CronJob's own Jobs out of every Job of the namespace. The list is in name
+ * order, so it is read page by page to its end; only the owned ones are kept.
+ */
+async function listJobs({
+  client,
+  namespace,
+  owner,
+}: {
+  client: KubernetesTransportClient;
+  namespace: string;
+  owner: string;
+}): Promise<{ items: unknown[]; truncated: boolean } | { error: string }> {
+  const items: unknown[] = [];
+  let token: string | undefined;
+  for (let page = 0; page < MAX_JOB_PAGES; page += 1) {
+    const response = await getPath({
+      client,
+      path: `/apis/batch/v1/namespaces/${namespace}/jobs`,
+      query: {
+        limit: String(JOB_PAGE_SIZE),
+        ...(token === undefined ? {} : { continue: token }),
+      },
+    });
+    if (response.error) return { error: response.error };
+    const parsed = jobPageSchema.safeParse(response.body);
+    if (!parsed.success) return { error: "The job list could not be read" };
+    for (const item of parsed.data.items ?? []) {
+      const job = ownedJobSchema.safeParse(item);
+      const owned = job.data?.metadata.ownerReferences.some(
+        (reference) =>
+          reference.kind === "CronJob" && reference.name === owner,
+      );
+      if (owned) items.push(item);
+    }
+    token = parsed.data.metadata?.continue;
+    if (!token) return { items, truncated: false };
+  }
+  return { items, truncated: true };
+}
 
 /**
  * A CronJob's recent history: age of the last successful run and the status of
@@ -201,22 +267,23 @@ export class CronJobCollector implements CollectorStrategy<
     if (cronJob.error) return { result: MISSING_CRONJOB, error: cronJob.error };
     if (cronJob.statusCode === 404) return { result: MISSING_CRONJOB };
 
-    const jobs = await getPath({
+    const jobs = await listJobs({
       client,
-      path: `/apis/batch/v1/namespaces/${namespace.name}/jobs`,
-      query: { limit: "500" },
+      namespace: namespace.name,
+      owner: name.name,
     });
-    if (jobs.error) return { result: MISSING_CRONJOB, error: jobs.error };
+    if ("error" in jobs) return { result: MISSING_CRONJOB, error: jobs.error };
 
     const summary = summarizeCronJob({
       cronJob: cronJob.body,
-      jobs: jobs.body,
+      jobs,
       name: name.name,
     });
     return {
       result: {
         found: summary.found,
         suspended: summary.suspended,
+        truncated: jobs.truncated,
         activeJobs: summary.activeJobs,
         lastJobStatus: summary.lastJobStatus,
         ...(summary.lastSuccessAgeSeconds === undefined

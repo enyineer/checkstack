@@ -5,6 +5,7 @@ import {
 } from "@checkstack/satellite-common";
 import {
   runDeclaredProcedureEffects,
+  type OutboxExecutor,
   type WriteCaller,
 } from "@checkstack/backend-api";
 import { extractErrorMessage, type Logger } from "@checkstack/common";
@@ -30,19 +31,24 @@ export interface SatelliteLifecycleDeps {
   service: SatelliteLifecycleStore;
   signalService: Pick<SignalService, "broadcast">;
   logger: Logger;
-  /** Removes the deleted satellite's problems (its "Satellite offline" history). */
-  removeProblems: (args: { satelliteId: string }) => Promise<void>;
   /**
-   * Emits the `satellite.removed` hook (health checks scrub the satellite id
-   * from their assignments). Bound once hooks are available
+   * Emits the durable `satellite.removed` hook through the transaction of the
+   * delete: health checks drop the satellite from their assignments, and its
+   * problems are removed. Bound once hooks are available
    * (`afterPluginsReady`); see `index.ts`.
    */
-  emitRemoved: (payload: { satelliteId: string }) => Promise<void>;
+  emitRemoved: (input: SatelliteRemovedEmission) => Promise<void>;
   /**
    * Tells every pod to close the satellite's connections (see
    * `satelliteAccessRevokedHook`).
    */
   emitAccessRevoked: (payload: SatelliteAccessRevoked) => Promise<void>;
+}
+
+export interface SatelliteRemovedEmission {
+  satelliteId: string;
+  /** The transaction that deletes the satellite. */
+  tx: OutboxExecutor;
 }
 
 export type CreateSatelliteInput = Parameters<
@@ -65,7 +71,7 @@ export type UpdateSatelliteInput = Parameters<
  * lifecycle runs the SAME declaration itself.
  */
 export function createSatelliteLifecycle(deps: SatelliteLifecycleDeps) {
-  const { service, signalService, logger, removeProblems, emitRemoved } = deps;
+  const { service, signalService, logger, emitRemoved } = deps;
 
   /**
    * Best-effort: the write is done, and a pod that never hears of it closes
@@ -179,10 +185,12 @@ export function createSatelliteLifecycle(deps: SatelliteLifecycleDeps) {
       const satellite = await service.getSatellite(id);
       if (!satellite) return undefined;
 
-      await service.deleteSatellite(id);
+      // The row and the hook commit together: a delete that fails can be
+      // repeated, and one that succeeds is always cleaned up after.
+      await service.deleteSatellite(id, {
+        record: (tx) => emitRemoved({ satelliteId: id, tx }),
+      });
       await revokeAccess({ satelliteId: id, reason: "deleted" });
-      await removeProblems({ satelliteId: id });
-      await emitRemoved({ satelliteId: id });
 
       logger.info(`Satellite deleted: ${satellite.name} (${satellite.region})`);
 

@@ -41,10 +41,33 @@ import { isBrandedInstance } from "@checkstack/common";
 import {
   resolveAndValidateAddresses,
   DEFAULT_EGRESS_DENY_CIDRS,
+  SsrfBlockedError,
 } from "./ssrf-guard";
-import { pinnedHttpRequest, type PinnedAddress } from "./pinned-http-transport";
+import {
+  pinnedHttpRequest,
+  type PinnedAddress,
+  type PinnedTlsOptions,
+} from "./pinned-http-transport";
+import { z } from "zod";
 import { proxyEnvAppliesTo, type ProxyEnv } from "./egress-proxy-env";
 import { resolveOutboundCa } from "./outbound-tls-trust";
+
+const tlsInitSchema = z.object({
+  tls: z
+    .object({
+      ca: z.union([z.string(), z.array(z.string())]).optional(),
+      cert: z.string().optional(),
+      key: z.string().optional(),
+      rejectUnauthorized: z.boolean().optional(),
+    })
+    .optional(),
+});
+
+/** The `tls` settings of a request init (Bun's `fetch` extension), if any. */
+function tlsOfInit(init: RequestInit): PinnedTlsOptions | undefined {
+  const parsed = tlsInitSchema.safeParse(init);
+  return parsed.success ? parsed.data.tls : undefined;
+}
 
 /** Schemes a guarded fetch may request. */
 const ALLOWED_SCHEMES = new Set(["http:", "https:"]);
@@ -84,6 +107,7 @@ export function createGuardedFetch({
   logger,
   denyCidrs = DEFAULT_EGRESS_DENY_CIDRS,
   lookupFn,
+  skipDenied = false,
   maxRedirects = 5,
   maxResponseBytes = DEFAULT_MAX_RESPONSE_BYTES,
   fetchImpl,
@@ -92,6 +116,8 @@ export function createGuardedFetch({
   logger: Logger;
   denyCidrs?: readonly string[];
   lookupFn?: GuardedLookupFn;
+  /** See `resolveAndValidateAddresses`. */
+  skipDenied?: boolean;
   /**
    * Maximum redirects to follow, re-validating each hop. `0` means "do not
    * follow" - the first 3xx response is returned as-is.
@@ -132,8 +158,16 @@ export function createGuardedFetch({
     }
     // The platform's extra trusted certificates (Settings > Outbound network),
     // resolved per request so a change applies on every pod without a restart.
-    const ca =
-      parsed.protocol === "https:" ? await resolveOutboundCa() : undefined;
+    // A CA the caller states itself takes precedence.
+    const callerTls = tlsOfInit(init);
+    const platformCa =
+      parsed.protocol === "https:" && callerTls?.ca === undefined
+        ? await resolveOutboundCa()
+        : undefined;
+    const tls: PinnedTlsOptions | undefined =
+      platformCa === undefined
+        ? callerTls
+        : { ...callerTls, ca: [...platformCa] };
     if (
       proxyEnvAppliesTo({
         url: parsed,
@@ -143,7 +177,7 @@ export function createGuardedFetch({
       return fetch(url, {
         ...init,
         redirect: "manual",
-        ...(ca === undefined ? {} : ({ tls: { ca } } as object)),
+        ...(tls === undefined ? {} : ({ tls } as object)),
       });
     }
     return pinnedHttpRequest({
@@ -151,7 +185,7 @@ export function createGuardedFetch({
       init,
       addresses,
       denyCidrs,
-      ...(ca === undefined ? {} : { ca }),
+      ...(tls === undefined ? {} : { tls }),
     });
   };
 
@@ -181,12 +215,26 @@ export function createGuardedFetch({
         ({ addresses } = await resolveAndValidateAddresses({
           host: parsed.hostname,
           denyCidrs,
+          skipDenied,
           ...(lookupFn === undefined ? {} : { lookupFn }),
         }));
       } catch (error) {
-        throw new GuardedFetchError(
-          `refusing to fetch ${parsed.hostname}: ${String(error)}`,
-        );
+        // Behind an egress proxy the proxy resolves the name, which may be one
+        // this host cannot look up. A denied address is still refused.
+        const leftToProxy =
+          skipDenied &&
+          !(error instanceof SsrfBlockedError) &&
+          fetchImpl === undefined &&
+          proxyEnvAppliesTo({
+            url: parsed,
+            ...(proxyEnv === undefined ? {} : { env: proxyEnv }),
+          });
+        if (!leftToProxy) {
+          throw new GuardedFetchError(
+            `refusing to fetch ${parsed.hostname}: ${String(error)}`,
+          );
+        }
+        addresses = [];
       }
 
       const response = await issueHop({

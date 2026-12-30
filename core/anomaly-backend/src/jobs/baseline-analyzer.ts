@@ -345,7 +345,6 @@ export function createBaselineAnalyzerJob({
                   systemId: assignment.systemId,
                   configurationId: assignment.configurationId,
                   environmentId,
-                  fieldPath: f.path,
                 },
               });
             }

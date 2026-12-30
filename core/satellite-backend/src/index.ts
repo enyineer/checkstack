@@ -53,13 +53,17 @@ import {
 import { satelliteCapabilityExtensionPoint } from "@checkstack/satellite-backend-api";
 import { SatelliteCapabilityRegistryImpl } from "./capability-registry";
 import { satelliteHooks } from "@checkstack/satellite-common";
+import { createConnectionMirror } from "./connection-mirror";
 import {
   satelliteCapabilityConfigChangedHook,
   satelliteAccessRevokedHook,
   satelliteTestRunRequestedHook,
   type SatelliteAccessRevoked,
 } from "./internal-hooks";
-import { createSatelliteLifecycle } from "./satellite-lifecycle";
+import {
+  createSatelliteLifecycle,
+  type SatelliteRemovedEmission,
+} from "./satellite-lifecycle";
 import { createScopedCache } from "@checkstack/cache-api";
 import { createSatelliteTestRunRouter } from "./test-run-router";
 import { heartbeatCheckJob } from "./jobs";
@@ -192,7 +196,7 @@ export default createBackendPlugin({
         // (afterPluginsReady binds it). Deletes cannot happen before then: the
         // RPC server and GitOps syncs start after every plugin is ready.
         let emitSatelliteRemoved:
-          | ((payload: { satelliteId: string }) => Promise<void>)
+          | ((input: SatelliteRemovedEmission) => Promise<void>)
           | undefined;
         let emitAccessRevoked:
           | ((payload: SatelliteAccessRevoked) => Promise<void>)
@@ -204,20 +208,17 @@ export default createBackendPlugin({
           service,
           signalService,
           logger,
-          removeProblems: async ({ satelliteId }) => {
-            await offlineProblems.deleteForSubject({ satelliteId });
-          },
           emitAccessRevoked: async (payload) => {
             await emitAccessRevoked?.(payload);
           },
-          emitRemoved: async (payload) => {
+          emitRemoved: async ({ satelliteId, tx }) => {
             if (!emitSatelliteRemoved) {
               logger.warn(
-                `satellite.removed for ${payload.satelliteId} not emitted: hooks are not ready yet`,
+                `satellite.removed for ${satelliteId} not emitted: hooks are not ready yet`,
               );
               return;
             }
-            await emitSatelliteRemoved(payload);
+            await emitSatelliteRemoved({ satelliteId, tx });
           },
         });
 
@@ -276,7 +277,7 @@ export default createBackendPlugin({
           offlineProblems,
           service,
           bindSatelliteRemovedEmitter: (
-            emit: (payload: { satelliteId: string }) => Promise<void>,
+            emit: (input: SatelliteRemovedEmission) => Promise<void>,
           ) => {
             emitSatelliteRemoved = emit;
           },
@@ -305,9 +306,27 @@ export default createBackendPlugin({
           bindSatelliteRemovedEmitter,
           bindAccessRevokedEmitter,
         } = initResult;
-        bindSatelliteRemovedEmitter((payload) =>
-          emitHook({ hook: satelliteHooks.satelliteRemoved, payload }),
+        bindSatelliteRemovedEmitter(({ satelliteId, tx }) =>
+          emitHook({
+            hook: satelliteHooks.satelliteRemoved,
+            payload: { satelliteId },
+            tx,
+          }),
         );
+
+        // A consumer of the durable hook, so a failed cleanup is tried again.
+        onHook({
+          hook: satelliteHooks.satelliteRemoved,
+          listener: async ({ satelliteId }) => {
+            await offlineProblems.deleteForSubject({ satelliteId });
+          },
+          options: {
+            mode: "work-queue",
+            workerGroup: "satellite-problems",
+            // Cleaning up is worth doing however late.
+            staleAfterSeconds: "never",
+          },
+        });
         bindAccessRevokedEmitter((payload) =>
           emitHook({ hook: satelliteAccessRevokedHook, payload }),
         );
@@ -352,7 +371,9 @@ export default createBackendPlugin({
             },
           },
           logger,
-          {
+          createConnectionMirror({
+            signalService,
+            logger,
             // Drive connect/disconnect through `handle.mutate` (Model B):
             // `apply` UPDATEs the satellite row's durable liveness columns
             // (`lastHeartbeatAt` + `lastConnectionEvent`) — the globally-
@@ -360,7 +381,7 @@ export default createBackendPlugin({
             // from `lastHeartbeatAt`). The framework snapshots `prev` via
             // `read`, records the transition (durable history), and emits the
             // change; the deriver re-fires the equivalent trigger events.
-            mirror: async ({ satelliteId, lastEvent, lastHeartbeatAt, connectionId }) => {
+            write: async ({ satelliteId, lastEvent, lastHeartbeatAt, connectionId }) => {
               await withEntityWrite({
                 handle: satelliteEntityHandle,
                 id: satelliteId,
@@ -372,9 +393,8 @@ export default createBackendPlugin({
                     connectionId,
                   }),
               });
-
-              if (lastEvent !== "connected") return;
-
+            },
+            onConnected: async ({ satelliteId, lastHeartbeatAt }) => {
               // A reconnect clears its "Satellite offline" problem (a clear with
               // nothing open is a no-op, so a routine redeploy notifies nobody).
               // Best-effort: a failed report must never fail the connection.
@@ -398,7 +418,7 @@ export default createBackendPlugin({
                 );
               }
             },
-          },
+          }),
           {
             // Script-package distribution: carry the desired lockfile hash in
             // assignment payloads + persist per-satellite reconcile state.

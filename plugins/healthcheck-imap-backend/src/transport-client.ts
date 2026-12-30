@@ -49,6 +49,8 @@ export interface ImapMailboxOutcome {
   matchingCount: number | undefined;
   /** Age of the newest matching message in seconds. */
   newestMatchAgeSeconds: number | undefined;
+  /** The server answered the search with NO or BAD: the matches are unknown. */
+  searchRefused?: boolean;
 }
 
 export type ImapRequest =

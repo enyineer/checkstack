@@ -361,3 +361,29 @@ describe("createGuardedFetch", () => {
     ).rejects.toBeInstanceOf(GuardedFetchError);
   });
 });
+
+describe("a name this host cannot look up, behind an egress proxy", () => {
+  const unresolved = async (): Promise<never> => {
+    throw new Error("getaddrinfo ENOTFOUND");
+  };
+  const request = (skipDenied: boolean) =>
+    createGuardedFetch({
+      logger: { debug() {}, info() {}, warn() {}, error() {} },
+      lookupFn: unresolved,
+      proxyEnv: { HTTPS_PROXY: "http://127.0.0.1:1" },
+      skipDenied,
+    })("https://only-the-proxy-knows.invalid/", {
+      signal: AbortSignal.timeout(2000),
+    }).then(
+      () => "sent",
+      (error: unknown) => String(error),
+    );
+
+  it("is left to the proxy", async () => {
+    expect(await request(true)).not.toContain("refusing to fetch");
+  });
+
+  it("is still refused without the option", async () => {
+    expect(await request(false)).toContain("refusing to fetch");
+  });
+});

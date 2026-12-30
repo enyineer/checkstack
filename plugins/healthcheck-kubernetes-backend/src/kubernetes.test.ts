@@ -35,7 +35,10 @@ beforeAll(() => {
       if (request.headers.get("authorization") !== "Bearer test-token") {
         return Response.json({ kind: "Status", code: 401 }, { status: 401 });
       }
-      const route = routes.get(url.pathname);
+      const next = url.searchParams.get("continue");
+      const route =
+        routes.get(`${url.pathname}?continue=${next}`) ??
+        routes.get(url.pathname);
       if (!route) return Response.json({ kind: "Status", code: 404 }, { status: 404 });
       return Response.json(route.body ?? {}, { status: route.status ?? 200 });
     },
@@ -250,6 +253,39 @@ describe("collectors against the fake API server", () => {
     expect(outcome.result.lastJobName).toBe("backup-2");
     expect(outcome.result.lastSuccessAgeSeconds).toBeGreaterThanOrEqual(1799);
     expect(outcome.result.lastSuccessAgeSeconds).toBeLessThanOrEqual(1810);
+  });
+
+  it("cronjob: reads the job list to its end, and says when it stopped", async () => {
+    const path = "/apis/batch/v1/namespaces/big/jobs";
+    routes.set("/apis/batch/v1/namespaces/big/cronjobs/backup", { body: cronJob({}) });
+    routes.set(path, {
+      body: {
+        metadata: { continue: "page2" },
+        items: [job({ name: "backup-1", minutesAgo: 40, state: "Complete" })],
+      },
+    });
+    routes.set(`${path}?continue=page2`, {
+      body: { items: [job({ name: "backup-2", minutesAgo: 5, state: "Failed" })] },
+    });
+    const execute = async () =>
+      new CronJobCollector().execute({
+        config: { namespace: "big", name: "backup" },
+        client: await connect(),
+        pluginId: "healthcheck-kubernetes",
+      });
+    const whole = await execute();
+    expect(whole.error).toBeUndefined();
+    expect(whole.result.lastJobName).toBe("backup-2");
+
+    expect(whole.result.truncated).toBe(false);
+
+    // A list that never ends is cut, and the result says so.
+    routes.set(`${path}?continue=page2`, {
+      body: { metadata: { continue: "page2" }, items: [] },
+    });
+    const endless = await execute();
+    expect(endless.error).toBeUndefined();
+    expect(endless.result.truncated).toBe(true);
   });
 
   it("cronjob: never succeeded leaves the age absent; a missing cronjob is found=false", async () => {

@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { useSignal } from "@checkstack/signal-frontend";
 import {
@@ -17,7 +16,7 @@ export interface QueueLag {
 
 /**
  * The queue lag: an initial read gated on the queue settings read rule (a
- * caller without it is `denied`), then live updates from the lag signal.
+ * caller without it is `denied`), then read again on every lag signal.
  * Shared by the lag alert on the queue settings page and Home's lag chip.
  */
 export function useQueueLag(): QueueLag {
@@ -26,14 +25,12 @@ export function useQueueLag(): QueueLag {
     staleTime: 30_000,
   });
   const lagStatus = readyData(lag);
-  const [signalData, setSignalData] = useState<
-    { pending: number; severity: LagSeverity } | undefined
-  >();
-  useSignal(QUEUE_LAG_CHANGED, (payload) => {
-    setSignalData({ pending: payload.pending, severity: payload.severity });
+  useSignal(QUEUE_LAG_CHANGED, () => {
+    // The signal carries nothing, so read the numbers again.
+    if (lag.state !== "denied") void lag.refetch();
   });
-  const pending = signalData?.pending ?? lagStatus?.pending ?? 0;
-  const severity = signalData?.severity ?? lagStatus?.severity ?? "none";
+  const pending = lagStatus?.pending ?? 0;
+  const severity = lagStatus?.severity ?? "none";
   if (lag.state === "denied") return { state: "denied", pending, severity };
   if (lag.state === "error") return { state: "error", pending, severity };
   if (lag.state !== "ready") return { state: "loading", pending, severity };

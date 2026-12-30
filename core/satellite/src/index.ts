@@ -186,7 +186,7 @@ const client = new SatelliteClient({
     }).then((answer) => client.sendTestResult(answer));
   },
   onDisconnect: () => {
-    scheduler.stop();
+    // Checks keep running: their results wait in the buffer.
     // Requeue in-flight batches + reset the credit window for the next socket.
     telemetryClient?.onDisconnected();
   },

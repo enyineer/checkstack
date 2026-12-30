@@ -470,11 +470,7 @@ export function createIngestPipeline({
     const atMs = at.getTime();
     if (atMs - state.lastBroadcast < ACTIVITY_DEBOUNCE_MS) return;
 
-    const payload = {
-      streamId,
-      linesDelta: state.linesDelta,
-      worstBand: state.worst,
-    };
+    const payload = { streamId };
     state.lastBroadcast = atMs;
     state.linesDelta = 0;
     state.worst = "trace";

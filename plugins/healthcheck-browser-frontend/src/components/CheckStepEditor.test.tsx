@@ -87,4 +87,20 @@ describe("CheckStepEditor", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Playwright" }));
     expect((screen.getByLabelText("Playwright expect line") as HTMLInputElement).value).toContain(".not.toBeVisible()");
   });
+
+  it("shows the form's step after the form undid what was typed", () => {
+    render(<Host onStep={() => {}} />);
+    const field = () => screen.getByLabelText("Playwright expect line") as HTMLInputElement;
+    const view = (name: string) => fireEvent.click(screen.getByRole("radio", { name }));
+    view("Playwright");
+    type(field(), "expect(page.getByRole('button', { name: 'Sign in' })).not.toBeVisible()");
+    view("Form");
+    fireEvent.click(screen.getByLabelText("Not (the opposite)"));
+    view("Playwright");
+    expect(field().value).toBe("expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible()");
+    view("Form");
+    fireEvent.click(screen.getByLabelText("Not (the opposite)"));
+    view("Playwright");
+    expect(field().value).toBe("expect(page.getByRole('button', { name: 'Sign in' })).not.toBeVisible()");
+  });
 });

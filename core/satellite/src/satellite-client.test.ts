@@ -139,6 +139,24 @@ describe("result delivery", () => {
     expect(results(core)).toHaveLength(2);
   });
 
+  test("results finished while the core is away arrive with their age", async () => {
+    const { client, core } = await connect({
+      onMessage: ({ message, core: self }) => {
+        if (message.type === "result") {
+          self.send({ type: "result_ack", resultId: String(message.resultId) });
+        }
+      },
+    });
+    core.drop();
+    await until(() => core.connections === 1 && results(core).length === 0);
+    await Bun.sleep(30);
+    // A check that kept running during the outage.
+    client.sendResult(result("offline"));
+    await Bun.sleep(40);
+    await until(() => results(core).length === 1);
+    expect(Number(results(core)[0].ageMs)).toBeGreaterThanOrEqual(30);
+  });
+
   test("a core that confirms nothing gets each result once", async () => {
     const { client, core } = await connect({ acknowledges: false });
     client.sendResult(result("a"));

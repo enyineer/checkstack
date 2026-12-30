@@ -101,22 +101,10 @@ describe("Scheduler", () => {
     const s = start();
     s.scheduler.updateAssignments([assignment()]);
     await Bun.sleep(20);
-    s.scheduler.stop();
+    // The reconnect sends the same assignments again.
     s.scheduler.updateAssignments([assignment()]);
     await Bun.sleep(50);
     expect(s.started).toHaveLength(1);
-  });
-
-  test("a check that came due while disconnected runs after the reconnect", async () => {
-    const s = start();
-    s.scheduler.updateAssignments([assignment({ intervalSeconds: 0.05 })]);
-    await Bun.sleep(20);
-    s.scheduler.stop();
-    await Bun.sleep(80);
-    expect(s.started).toHaveLength(1);
-    s.scheduler.updateAssignments([assignment({ intervalSeconds: 0.05 })]);
-    await Bun.sleep(20);
-    expect(s.started).toHaveLength(2);
   });
 
   test("a run still in progress is never overlapped", async () => {
@@ -154,7 +142,7 @@ describe("Scheduler", () => {
     expect(s.delivered).toEqual(["cfg-1:new"]);
   });
 
-  test("a removed check's last result is discarded, a disconnected one's is not", async () => {
+  test("a removed check's last result is discarded, another one's is not", async () => {
     const { open, opened } = gate();
     const s = start({
       run: async () => {
@@ -168,13 +156,12 @@ describe("Scheduler", () => {
     ]);
     await Bun.sleep(130);
     s.scheduler.updateAssignments([assignment()]);
-    s.scheduler.stop();
     open();
     await Bun.sleep(10);
     expect(s.delivered).toEqual(["cfg-1:old"]);
   });
 
-  test("a skipped run is tried again soon, not an interval later", async () => {
+  test("a skipped run is tried again with the next assignments", async () => {
     let first = true;
     const s = start({
       run: async () => {
@@ -184,7 +171,11 @@ describe("Scheduler", () => {
       },
     });
     s.scheduler.updateAssignments([assignment({ intervalSeconds: 3600 })]);
-    await Bun.sleep(1100);
+    await Bun.sleep(50);
+    // Without a connection it is not retried in a loop.
+    expect(s.started).toHaveLength(1);
+    s.scheduler.updateAssignments([assignment({ intervalSeconds: 3600 })]);
+    await Bun.sleep(20);
     expect(s.started).toHaveLength(2);
   });
 

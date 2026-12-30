@@ -194,9 +194,9 @@ If you want different routing or richer conditions, the same transitions are als
 
 ### Results while the connection is down
 
-A satellite starts no checks while it has no connection to the core, so an outage leaves a gap in the history of its checks. The checks resume when it is connected again.
+A satellite keeps running its checks while it has no connection to the core, with the assignments it had last. A check that needs a secret from the core cannot run during that time; it runs as soon as the satellite is connected again.
 
-Results the satellite already had are not lost. It keeps every result in memory until the core confirms it, and sends the unconfirmed ones after the reconnect. This also covers a check that was running when the connection dropped, unless it still needed a secret from the core; then it runs again after the reconnect. Each result is recorded once, at the time the check ran. The satellite holds up to 1,000 results and drops the oldest when the memory is full. Restarting the satellite loses what it still held.
+The satellite keeps every result in memory until the core confirms it, and sends the unconfirmed ones after the reconnect. Each result is recorded once, at the time the check ran. The satellite holds up to 1,000 results and drops the oldest when the memory is full, so a long outage with many checks keeps only the newest ones. Restarting the satellite loses what it still held.
 
 ## Tags
 

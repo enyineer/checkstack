@@ -10,5 +10,5 @@
     "emitDeclarationOnly": false,
     "tsBuildInfoFile": "${configDir}/.tsbuild/tsconfig.tsbuildinfo"
   },
-  "include": ["."]
+  "include": [".", "../plugins/healthcheck-snmp-backend/src/net-snmp.d.ts"]
 }

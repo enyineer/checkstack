@@ -55,6 +55,8 @@ The URL keeps its hostname, so the `Host` header, TLS SNI, certificate verificat
 
 Each request opens a fresh connection (no keep-alive pool), so a socket opened under one guard's denylist is never reused under another.
 
+A `tls` option on the request (`ca`, `cert`, `key`, `rejectUnauthorized`) applies to the pinned connection, so a client certificate or a private CA works with the guard.
+
 ## When native fetch is used instead
 
 Two cases keep Bun's native `fetch` for a hop. The host is still validated before every hop, but `fetch` resolves the name again, so a narrow DNS-rebind window remains:

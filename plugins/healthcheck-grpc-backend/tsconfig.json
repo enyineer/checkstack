@@ -17,6 +17,9 @@
       "path": "../../core/healthcheck-common"
     },
     {
+      "path": "../../core/net-probe-utils"
+    },
+    {
       "path": "../../core/test-utils-backend"
     }
   ]

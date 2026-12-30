@@ -782,3 +782,44 @@ describe("secrets in a URL", () => {
     expect(registered).toContain(encodeURIComponent(secret));
   });
 });
+
+describe("a step whose body is too large", () => {
+  const client: HttpTransportClient = {
+    exec: async () => ({
+      statusCode: 200,
+      statusText: "OK",
+      headers: {},
+      body: "start of a very long page",
+      bodyBytes: 50 * 1024 * 1024,
+      bodyTruncated: true,
+    }),
+  };
+  const run = (value: string) =>
+    runFlowCheck({
+      client,
+      config: flowConfig({
+        steps: [
+          {
+            type: "request",
+            id: "page",
+            name: "Page",
+            method: "GET",
+            url: "https://example.com/",
+            assertions: [{ field: "body", operator: "contains", value }],
+          },
+        ],
+      }),
+    });
+
+  it("keeps the status and marks the rule as checked on the start only", async () => {
+    const passed = await run("start of");
+    expect(passed.error).toBeUndefined();
+    expect(passed.verdict).toBe("healthy");
+    expect(passed.result["steps.page.statusCode"]).toBe(200);
+    expect(passed.result["steps.page.bodyTruncated"]).toBe(true);
+
+    const failed = await run("end of the page");
+    expect(failed.error).toBeUndefined();
+    expect(failed.result.failureReason).toContain("only its start was checked");
+  });
+});

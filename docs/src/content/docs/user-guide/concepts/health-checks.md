@@ -161,9 +161,25 @@ For most checks you only ever see strategies. Collectors come into play when a s
 > [!NOTE]
 > Strategies and collectors are both implemented as plugins. If you do not see the strategy you need (for example, gRPC or RCON), check **Settings > Platform > Plugins** for an off-the-shelf plugin before writing a custom one.
 
-### Addresses an HTTP check cannot reach
+### Addresses a check cannot reach
 
-When the HTTP strategy runs on the core (rather than on a satellite), it applies a secure-by-default egress guard. It resolves the target host to its IP and refuses to connect to the cloud-metadata and link-local ranges (`169.254.0.0/16`, the IPv6 link-local and unique-local ranges that cover `fd00:ec2::254`, and similar), so a check cannot be pointed at `http://169.254.169.254/...` to read instance credentials. IPv6 spellings of a blocked IPv4 address (an IPv4-mapped `::ffff:a9fe:a9fe`, a NAT64 `64:ff9b::a9fe:a9fe`, 6to4, and similar) are recognized and blocked too.
+Every check that connects over the network refuses the cloud-metadata and link-local addresses, on the core and on a satellite. Which ranges it refuses depends on the check:
+
+| Checks | Refused |
+| --- | --- |
+| TCP, TLS, gRPC, SSH, Redis, MySQL, PostgreSQL, SNMP, DNS name servers, Jenkins, container runtimes over `http(s)` | `169.254.0.0/16`, `fe80::/10`, and the IPv6 metadata addresses `fd00:ec2::254` and `fd20:ce::254` |
+| HTTP, Kubernetes, RCON, and the mail, directory, messaging and WebSocket checks | `169.254.0.0/16`, `fe80::/10` and all of `fc00::/7` |
+
+The first group leaves out a refused address when a name has others. The second group refuses the whole name. Both connect to the checked address, while TLS still verifies the configured name. Private IPv4 (RFC1918) and loopback addresses stay allowed, and unix sockets are not affected.
+
+A DNS name server on port 53 is not restricted, so a node-local DNS cache or a cloud resolver such as `169.254.169.253` works.
+
+> [!IMPORTANT]
+> A check whose target is only a link-local address fails with a "Refusing to connect" error. A check cannot be told apart from a read of the cloud metadata service there.
+
+For the HTTP check in particular:
+
+When the HTTP strategy runs on the core (rather than on a satellite), it applies the same secure-by-default egress guard. It resolves the target host to its IP and refuses to connect to the cloud-metadata and link-local ranges (`169.254.0.0/16`, the IPv6 link-local and unique-local ranges that cover `fd00:ec2::254`, and similar), so a check cannot be pointed at `http://169.254.169.254/...` to read instance credentials. IPv6 spellings of a blocked IPv4 address (an IPv4-mapped `::ffff:a9fe:a9fe`, a NAT64 `64:ff9b::a9fe:a9fe`, 6to4, and similar) are recognized and blocked too.
 
 Redirects are still followed (up to 20 hops, with the same method and credential rules as a browser), but every hop's host is re-validated against the same denylist, so a target that answers with a redirect to the metadata address fails the check instead of reaching it. Behind a configured proxy, the proxy follows and resolves each hop itself.
 
