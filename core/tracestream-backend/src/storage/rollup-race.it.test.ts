@@ -50,5 +50,16 @@ describe.skipIf(!isIntegrationEnabled())("rollup and late spans (integration)", 
       "SELECT sum(span_count)::int AS n FROM trace_op_hourly_buckets",
     );
     expect(result.rows[0].n).toBe(2);
+    // A health window wider than the minute retention still sees the spans.
+    const window = {
+      streamId: "s",
+      from: new Date("2026-01-01T10:00:00Z"),
+      to: new Date("2026-01-01T11:00:00Z"),
+    };
+    expect((await storage.opBuckets.sumWindowCounts(window)).spanCount).toBe(2);
+    expect(
+      (await storage.opBuckets.queryWindowLatency({ ...window, serviceName: "api" }))
+        .spanCount,
+    ).toBe(2);
   });
 });

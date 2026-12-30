@@ -123,7 +123,6 @@ describe("createStorageReader", () => {
       streamId: "stream-1",
       from,
       to,
-      grain: "minute",
     });
   });
 
@@ -195,7 +194,6 @@ describe("createStorageReader", () => {
       spanName: "POST /pay",
       from,
       to,
-      grain: "minute",
     });
   });
 

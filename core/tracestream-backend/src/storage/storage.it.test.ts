@@ -369,7 +369,6 @@ describe.skipIf(!isIntegrationEnabled())("tracestream storage (integration)", ()
       spanName: "op",
       from: minuteA,
       to: new Date(minuteB.getTime() + 60_000),
-      grain: "minute",
     });
     expect(window.spanCount).toBe(100);
     expect(window.errorCount).toBe(5);
@@ -389,7 +388,6 @@ describe.skipIf(!isIntegrationEnabled())("tracestream storage (integration)", ()
       serviceName: "absent",
       from: minute,
       to: new Date(minute.getTime() + 60_000),
-      grain: "minute",
     });
     expect(window.spanCount).toBe(0);
     expect(window.errorCount).toBe(0);
@@ -413,7 +411,6 @@ describe.skipIf(!isIntegrationEnabled())("tracestream storage (integration)", ()
       streamId,
       from: minuteA,
       to: new Date(minuteB.getTime() + 60_000),
-      grain: "minute",
     });
     expect(totals.spanCount).toBe(6); // 3 + 2 + 1
     expect(totals.errorSpanCount).toBe(4); // 1 + 2 + 1
@@ -427,7 +424,6 @@ describe.skipIf(!isIntegrationEnabled())("tracestream storage (integration)", ()
       streamId,
       from: minute,
       to: new Date(minute.getTime() + 60_000),
-      grain: "minute",
     });
     expect(totals).toEqual({ spanCount: 0, errorSpanCount: 0 });
   });

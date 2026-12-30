@@ -426,11 +426,10 @@ export interface OpBucketStore {
     spanName?: string;
     from: Date;
     to: Date;
-    grain: BucketGrain;
   }): Promise<TraceWindowLatency>;
   /**
-   * SUM of span + error counts across a `[from, to)` window at one tier, computed
-   * ENTIRELY in SQL (`SUM(...)`). The health window collector and the error-spike
+   * SUM of span + error counts across a `[from, to)` window over both tiers (the
+   * hourly one from the hour containing `from`), computed ENTIRELY in SQL (`SUM(...)`). The health window collector and the error-spike
    * detection need only these two integers; going through {@link queryBuckets}
    * would fetch every bucket's t-digest blob and run `mergeTDigestStates` +
    * `percentileFromState` per bucket only to discard all of it - a real hot-path
@@ -441,7 +440,6 @@ export interface OpBucketStore {
     streamId: string;
     from: Date;
     to: Date;
-    grain: BucketGrain;
   }): Promise<{ spanCount: number; errorSpanCount: number }>;
   /** Top services by span volume since `since` (overview). */
   topServices(args: {
