@@ -231,11 +231,6 @@ function teamPersona({ rules, manageableTypes, roles, accessibleIds, canCreate, 
 function typeInto({ element, value, }: { element: HTMLElement; value: string; }): void
 ```
 
-### unsupportedFormFields
-```ts
-function unsupportedFormFields({ schema, }: { schema: Record<string, unknown>; }): string[]
-```
-
 ### userPersona
 ```ts
 function userPersona({ rules, name, }?: { rules?: readonly TestRule[]; name?: string; }): Persona
