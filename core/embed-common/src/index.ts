@@ -112,6 +112,7 @@ export {
 } from "./widget-dto";
 export {
   decideInstanceWidgetAccess,
+  decideViewerWidgetAccess,
   decideWidgetDataAccess,
   type InstanceWidgetAccessDecision,
   type InstanceWidgetAccessInput,

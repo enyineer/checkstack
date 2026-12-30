@@ -5,6 +5,7 @@ import type {
 } from "@checkstack/embed-backend-api";
 import {
   decideInstanceWidgetAccess,
+  decideViewerWidgetAccess,
   decideWidgetDataAccess,
   type EntityLink,
   type WidgetDataEnvelope,
@@ -104,6 +105,7 @@ export function listWidgets({
         dtoVersion: _dtoVersion,
         resolve: _resolve,
         isTruncated: _isTruncated,
+        viewerScoped: _viewerScoped,
         qualifiedId: _qualifiedId,
         ownerPluginId: _ownerPluginId,
         label,
@@ -225,6 +227,47 @@ export async function resolveInstanceWidgetData({
       freshAt: new Date().toISOString(),
       openUrl: await openUrl(),
       truncated: decision.truncatedSystems || (widget.isTruncated?.(data) ?? false),
+    },
+  };
+}
+
+/**
+ * Resolve a viewer-scoped widget: decide with `decideViewerWidgetAccess`, run
+ * the resolver over no system (it reads AS the viewer) and validate the result
+ * against the widget's `dtoSchema` (fail closed).
+ */
+export async function resolveViewerWidgetData({
+  widget,
+  principalType,
+  runResolve,
+  openUrl,
+}: {
+  widget: RegisteredWidget;
+  principalType: EmbedWidgetPrincipal["type"] | undefined;
+  runResolve: (args: { systemIds: readonly string[] }) => Promise<unknown>;
+  openUrl: () => Promise<string>;
+}): Promise<
+  { ok: true; envelope: WidgetDataEnvelope } | { ok: false; reason: "not-signed-in" }
+> {
+  const decision = decideViewerWidgetAccess({ principalType });
+  if (!decision.allowed) return { ok: false, reason: decision.reason };
+  const raw = await runResolve({ systemIds: [] });
+  const parsed = widget.dtoSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new Error(
+      `Widget "${widget.qualifiedId}" produced a payload outside its DTO allow-list.`,
+    );
+  }
+  const data = parsed.data as Record<string, unknown>;
+  return {
+    ok: true,
+    envelope: {
+      widgetId: widget.qualifiedId,
+      data,
+      dtoVersion: widget.dtoVersion,
+      freshAt: new Date().toISOString(),
+      openUrl: await openUrl(),
+      truncated: widget.isTruncated?.(data) ?? false,
     },
   };
 }

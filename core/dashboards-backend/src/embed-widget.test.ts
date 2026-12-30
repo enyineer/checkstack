@@ -30,6 +30,14 @@ describe("dashboards.saved reads as the viewer", () => {
     expect(saved.dtoSchema.safeParse(dto).success).toBe(true);
   });
 
+  it("needs no linked system", () => {
+    const widgets: EmbedWidgetRegistration[] = [];
+    registerDashboardsEmbedWidgets({
+      register: (entry: EmbedWidgetRegistration) => widgets.push(entry),
+    } as unknown as WidgetExtensionPoint);
+    expect(widgets[0]?.viewerScoped).toBe(true);
+  });
+
   it("lists the dashboards the viewer's own read returns, never one only the service client sees", async () => {
     const widgets: EmbedWidgetRegistration[] = [];
     registerDashboardsEmbedWidgets({

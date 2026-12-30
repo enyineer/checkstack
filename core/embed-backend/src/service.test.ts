@@ -9,6 +9,7 @@ import {
   entityRefKind,
   listWidgets,
   resolveInstanceWidgetData,
+  resolveViewerWidgetData,
   resolveWidgetData,
   widgetApplies,
 } from "./service";
@@ -221,6 +222,34 @@ describe("resolveWidgetData", () => {
         runResolve: async () => ({ status: 42 }),
       }),
     ).rejects.toThrow(/DTO allow-list/);
+  });
+});
+
+describe("resolveViewerWidgetData", () => {
+  const widget = registryWith(homeWidget).get("demo.home") as RegisteredWidget;
+  const base = {
+    widget,
+    runResolve: async () => ({ ok: true }),
+    openUrl: async () => "/",
+  };
+
+  it("resolves for a signed-in user who has no linked system", async () => {
+    const result = await resolveViewerWidgetData({ ...base, principalType: "user" });
+    expect(result.ok && result.envelope.data).toEqual({ ok: true });
+  });
+
+  it("denies an anonymous caller without reading anything", async () => {
+    let read = false;
+    const result = await resolveViewerWidgetData({
+      ...base,
+      principalType: undefined,
+      runResolve: async () => {
+        read = true;
+        return { ok: true };
+      },
+    });
+    expect(result).toEqual({ ok: false, reason: "not-signed-in" });
+    expect(read).toBe(false);
   });
 });
 

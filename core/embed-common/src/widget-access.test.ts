@@ -1,6 +1,10 @@
 import { describe, expect, it } from "bun:test";
 
-import { decideInstanceWidgetAccess, decideWidgetDataAccess } from "./index";
+import {
+  decideInstanceWidgetAccess,
+  decideViewerWidgetAccess,
+  decideWidgetDataAccess,
+} from "./index";
 import { INSTANCE_SYSTEM_CAP } from "./widget-access";
 
 describe("decideWidgetDataAccess", () => {
@@ -113,5 +117,22 @@ describe("decideInstanceWidgetAccess", () => {
     });
     expect(decision.allowed && decision.systemIds.length).toBe(INSTANCE_SYSTEM_CAP);
     expect(decision.allowed && decision.truncatedSystems).toBe(true);
+  });
+});
+
+describe("decideViewerWidgetAccess", () => {
+  it("allows a user and an application, with or without any system", () => {
+    for (const principalType of ["user", "application"] as const) {
+      expect(decideViewerWidgetAccess({ principalType })).toEqual({ allowed: true });
+    }
+  });
+
+  it("denies a service and an anonymous caller", () => {
+    for (const principalType of ["service", undefined] as const) {
+      expect(decideViewerWidgetAccess({ principalType })).toEqual({
+        allowed: false,
+        reason: "not-signed-in",
+      });
+    }
   });
 });
