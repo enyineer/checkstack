@@ -138,9 +138,9 @@ export interface IngestAuthenticator {
    */
   verify(token: string): Promise<IngestAuthResult>;
   /**
-   * Evict a token hash from the negative caches (this pod's LRU + the shared
-   * miss entry). Intended for the API mint path if it ever needs a just-minted
-   * token to authenticate before the negative TTL elapses (see module doc).
+   * Evict what is remembered against a token hash: this pod's negative LRU, the
+   * shared miss entry and the cached verdict (which may say "revoked" for a
+   * source that was enabled again). For the mint path.
    * Optional so lightweight test/stub authenticators need not implement it; the
    * real authenticator from {@link createIngestAuthenticator} always does.
    */
@@ -309,6 +309,7 @@ export function createIngestAuthenticator({
       negativeCache.delete(tokenHash);
       try {
         await cache.provider.delete({ key: ingestTokenMissKey(tokenHash) });
+        await cache.provider.delete({ key: ingestTokenCacheKey(tokenHash) });
       } catch {
         // best-effort; the short TTL is the robust guarantee (see module doc)
       }

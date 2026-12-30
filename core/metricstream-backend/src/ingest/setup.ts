@@ -133,6 +133,7 @@ export function registerIngest({
   });
 
   const flushLoop = createFlushLoop({
+    hasPending: () => buffer.size > 0,
     intervalMs: FLUSH_INTERVAL_MS,
     runCycle: async () => {
       const drained = buffer.drain();
@@ -184,7 +185,7 @@ export function registerIngest({
     async stop() {
       if (stopped) return;
       stopped = true;
-      await flushLoop.flushNow();
+      await flushLoop.drain();
       flushLoop.stop();
       try {
         await unsubscribeTokenInvalidation?.();

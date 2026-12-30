@@ -12,6 +12,7 @@ describe("createFlushLoop", () => {
           resolveCycle = resolve;
         });
       },
+      hasPending: () => false,
       intervalMs: 1000,
     });
 
@@ -30,6 +31,7 @@ describe("createFlushLoop", () => {
       runCycle: async () => {
         runs += 1;
       },
+      hasPending: () => false,
       intervalMs: 1000,
     });
 
@@ -46,6 +48,7 @@ describe("createFlushLoop", () => {
         runs += 1;
         throw new Error("boom");
       },
+      hasPending: () => false,
       intervalMs: 1000,
       onError: (error) => errors.push(error),
     });
@@ -62,6 +65,7 @@ describe("createFlushLoop", () => {
       runCycle: async () => {
         runs += 1;
       },
+      hasPending: () => false,
       intervalMs: 5,
     });
 
@@ -74,5 +78,32 @@ describe("createFlushLoop", () => {
 
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(runs).toBe(afterStop); // no further cycles after stop
+  });
+
+  it("drain also flushes what arrived while a cycle was in flight", async () => {
+    const pending: string[] = ["first"];
+    const written: string[] = [];
+    let release: () => void = () => {};
+    let gate: Promise<void> | null = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const loop = createFlushLoop({
+      runCycle: async () => {
+        const taken = pending.splice(0);
+        const wait = gate;
+        gate = null;
+        await wait;
+        written.push(...taken);
+      },
+      hasPending: () => pending.length > 0,
+      intervalMs: 1000,
+    });
+
+    void loop.flushNow();
+    pending.push("late");
+    const drained = loop.drain();
+    release();
+    await drained;
+    expect(written).toEqual(["first", "late"]);
   });
 });

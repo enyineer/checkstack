@@ -82,6 +82,8 @@ export interface IngestPipeline {
   }): IngestResult;
   /** Run one flush cycle now (also used by the size trigger + timer). */
   flushNow(): Promise<void>;
+  /** Flush everything still buffered (shutdown). */
+  drain(): Promise<void>;
   /** Start the periodic flush timer. */
   start(): void;
   /** Stop the timer (test cleanup / shutdown). */
@@ -139,6 +141,7 @@ export function createIngestPipeline({
 
   const loop = createFlushLoop({
     runCycle,
+    hasPending: () => buffer.size > 0,
     intervalMs: flushIntervalMs,
     onError: (error) =>
       logger.error(`tracestream: a flush cycle failed: ${String(error)}`),
@@ -514,6 +517,7 @@ export function createIngestPipeline({
   return {
     ingest,
     flushNow: loop.flushNow,
+    drain: loop.drain,
     start: loop.start,
     stop: loop.stop,
   };

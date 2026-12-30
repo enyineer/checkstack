@@ -92,6 +92,8 @@ export interface IngestPipeline {
   }): IngestResult;
   /** Run one flush cycle now (also used by the size trigger + timer). */
   flushNow(): Promise<void>;
+  /** Flush everything still buffered (shutdown). */
+  drain(): Promise<void>;
   /** Start the periodic flush timer. */
   start(): void;
   /** Stop the timer (test cleanup / shutdown). */
@@ -208,7 +210,11 @@ export function createIngestPipeline({
 
   // The timer + single-inflight flush skeleton is the shared ingest-utils
   // mechanism; this pipeline keeps its drain/worker-specific runCycle on top.
-  const loop = createFlushLoop({ runCycle, intervalMs: flushIntervalMs });
+  const loop = createFlushLoop({
+    runCycle,
+    hasPending: () => buffer.size > 0,
+    intervalMs: flushIntervalMs,
+  });
 
   function ingest({
     streamId,
@@ -482,6 +488,7 @@ export function createIngestPipeline({
   return {
     ingest,
     flushNow: loop.flushNow,
+    drain: loop.drain,
     start: loop.start,
     stop: loop.stop,
   };
