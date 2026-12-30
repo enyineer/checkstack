@@ -140,26 +140,19 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+
       - name: Create the tag on the tested commit
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
           TAG: ${{ needs.plan.outputs.tag }}
-        run: |
-          set -euo pipefail
-          # `gh api` prints the error body on a 404, so trust only its exit
-          # status: a missing tag is an empty value, never the error text.
-          if ! existing="$(gh api "repos/${REPO}/git/ref/tags/${TAG}" --jq '.object.sha' 2>/dev/null)"; then
-            existing=""
-          fi
-          if [ "${existing}" = "${RELEASE_SHA}" ]; then
-            echo "${TAG} already points at ${RELEASE_SHA}"
-          elif [ -n "${existing}" ]; then
-            echo "::error::${TAG} already exists at ${existing}, not at ${RELEASE_SHA}"
-            exit 1
-          else
-            gh api "repos/${REPO}/git/refs" -f "ref=refs/tags/${TAG}" -f "sha=${RELEASE_SHA}"
-          fi
+          SHA: ${{ env.RELEASE_SHA }}
+        run: scripts/create-git-tag.sh
 
   # Publish the npm packages under the `rc` dist-tag.
   npm:

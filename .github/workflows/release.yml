@@ -4,10 +4,15 @@ on:
   push:
     branches:
       - main
+  # Repeats or completes the release of the dispatched commit, for example when an
+  # image tag is missing: `gh workflow run release.yml --ref v1.0.0`. The plan
+  # refuses any commit that is not the released one (scripts/release-plan.ts).
   workflow_dispatch:
 
+# One release run at a time, whatever ref it was started on: a push to main and a
+# manual run on a release tag write the same image tags.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: release
   cancel-in-progress: false
 
 # Nothing by default: every job names exactly the scopes it needs.
@@ -27,9 +32,11 @@ jobs:
   # - `version` (no environment, no npm token) opens or updates the Version
   #   Packages PR on every push to main while changesets are pending.
   # - `release` runs in `npm-publish` (required reviewer, holds NPM_TOKEN) ONLY
-  #   when no changesets are pending and some package version is not on npm
-  #   yet, i.e. after the Version Packages PR is merged. The approval is asked
-  #   for exactly when there is something to publish.
+  #   when no changesets are pending and the version is not released yet, i.e.
+  #   after the Version Packages PR is merged. "Released" is the git tag
+  #   `v<version>`, never what one attempt published: a run that failed halfway
+  #   is completed by the next one, and every path that writes a release image
+  #   tag goes through the approval.
   version:
     name: Version Packages pull request
     runs-on: ubuntu-latest
@@ -38,9 +45,18 @@ jobs:
       contents: write
       pull-requests: write
     outputs:
-      hasChangesets: ${{ steps.changesets.outputs.hasChangesets }}
-      unpublished: ${{ steps.unpublished.outputs.unpublished }}
+      publish: ${{ steps.plan.outputs.publish }}
+      release: ${{ steps.plan.outputs.release }}
+      latest: ${{ steps.plan.outputs.latest }}
+      version: ${{ steps.plan.outputs.version }}
     steps:
+      # First, because the changesets action below pushes a branch and opens a PR.
+      - name: Refuse a manual run on another branch
+        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' && (!startsWith(github.ref, 'refs/tags/v') || contains(github.ref, '-'))
+        run: |
+          echo "::error::Start this workflow on main or on the tag of a release."
+          exit 1
+
       - name: Checkout repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0 # zizmor: ignore[artipacked] changesets/action pushes the Version Packages branch
         with:
@@ -112,16 +128,30 @@ jobs:
           if [ "$count" -gt 0 ]; then unpublished=true; else unpublished=false; fi
           echo "unpublished=$unpublished" >> "$GITHUB_OUTPUT"
 
+      - name: Decide what to release
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          HAS_CHANGESETS: ${{ steps.changesets.outputs.hasChangesets }}
+          UNPUBLISHED: ${{ steps.unpublished.outputs.unpublished || 'false' }}
+        run: |
+          set -euo pipefail
+          version="$(git show "${GITHUB_SHA}:core/release/package.json" | jq -r '.version')"
+          git ls-remote --tags origin > /tmp/tags.txt
+          bun run scripts/release-plan.ts plan \
+            --version "${version}" --sha "${GITHUB_SHA}" --ref "${GITHUB_REF}" --event "${EVENT}" \
+            --has-changesets "${HAS_CHANGESETS}" --unpublished "${UNPUBLISHED}" \
+            < /tmp/tags.txt | tee -a "$GITHUB_OUTPUT"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
   # Build and TEST every image of this exact commit BEFORE anything irreversible:
-  # `release` (npm publish, which also pushes the git tags changesets creates)
-  # needs this job, and the image tags below only retag the digests it tested.
-  # A broken image fails here, with nothing published. It runs whenever a
-  # release will happen, and on a manual dispatch (which re-tags the images of
-  # the current version without publishing npm).
+  # `release` (npm publish, which also pushes the package git tags) needs this
+  # job, and the image tags below only retag the digests it tested. A broken
+  # image fails here, with nothing published.
   preflight:
     name: Preflight
     needs: version
-    if: (needs.version.outputs.hasChangesets == 'false' && needs.version.outputs.unpublished == 'true') || github.event_name == 'workflow_dispatch'
+    if: needs.version.outputs.publish == 'true'
     permissions:
       contents: read
       packages: write
@@ -133,7 +163,7 @@ jobs:
   release:
     name: Release & Publish NPM
     needs: [version, preflight]
-    if: needs.version.outputs.hasChangesets == 'false' && needs.version.outputs.unpublished == 'true'
+    if: needs.version.outputs.publish == 'true'
     runs-on: ubuntu-latest
     # NPM_TOKEN is an environment secret of `npm-publish`, which only `main` and
     # `v*` tags may use and which needs a reviewer, so nothing else can read it.
@@ -142,9 +172,6 @@ jobs:
       contents: write
       # npm provenance.
       id-token: write
-    outputs:
-      published: ${{ steps.changesets.outputs.published }}
-      publishedPackages: ${{ steps.changesets.outputs.publishedPackages }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0 # zizmor: ignore[artipacked] changesets/action pushes the release tags
@@ -168,12 +195,35 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NPM_CONFIG_TOKEN: ${{ secrets.NPM_TOKEN }}
 
-  # Tag the tested digests: the version and `latest`. Retags only; the images
-  # were built and tested by `preflight`, and this runs after the npm publish.
+  # The git tag comes right after the npm publish and before the images: from here
+  # on the version belongs to this commit and no other commit can write its images.
+  tag:
+    name: Create the git tag
+    needs: [version, preflight, release]
+    if: needs.version.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+
+      - name: Create the tag on the released commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          TAG: v${{ needs.version.outputs.version }}
+          SHA: ${{ github.sha }}
+        run: scripts/create-git-tag.sh
+
+  # Tag the tested digests: the version, and `latest` when it is the highest
+  # release. Retags only; the images were built and tested by `preflight`.
   docker-merge:
     name: Merge ${{ matrix.image }} manifest
-    needs: [release, preflight]
-    if: ${{ !cancelled() && !failure() && needs.preflight.result == 'success' && (needs.release.outputs.published == 'true' || github.event_name == 'workflow_dispatch') }}
+    needs: [version, preflight, tag]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -188,20 +238,36 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: |
-            core/release
+            scripts
+            core/common/src
             .github/actions
 
-      - name: Read the release version
-        id: version
-        run: echo "version=$(jq -r '.version' core/release/package.json)" >> "$GITHUB_OUTPUT"
+      - name: Setup Bun
+        uses: ./.github/actions/bun-install
+        with:
+          cache: "false"
+          install: "false"
+
+      # Read again here and not in `version`: a job re-run days later must not
+      # move `latest` back from a newer release.
+      - name: Pick the image tags
+        id: tags
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/${REPO}/git/matching-refs/tags/v" \
+            --jq '.[] | "\(.object.sha)\t\(.ref)"' > /tmp/tags.txt
+          tags="$(bun run scripts/release-plan.ts image-tags --version "${VERSION}" < /tmp/tags.txt)"
+          { echo "tags<<EOF"; echo "${tags}"; echo "EOF"; } >> "$GITHUB_OUTPUT"
 
       - name: Tag the tested image
         uses: ./.github/actions/publish-image-tags
         with:
           image: ${{ matrix.image }}
-          tags: |
-            ${{ steps.version.outputs.version }}
-            latest
+          tags: ${{ steps.tags.outputs.tags }}
           token: ${{ secrets.GITHUB_TOKEN }}
 
   # The usage-report Worker ships with stable releases only (never with a
@@ -209,8 +275,9 @@ jobs:
   # accepts a new report schema is live before instances upgrade to it.
   deploy-usage-ingest:
     name: Deploy usage ingest
-    needs: [release]
-    if: needs.release.outputs.published == 'true'
+    needs: [version, tag]
+    # Repeating an older release must not put its Worker back.
+    if: needs.version.outputs.latest == 'true'
     permissions:
       contents: read
     uses: ./.github/workflows/deploy-usage-ingest.yml
@@ -220,8 +287,7 @@ jobs:
 
   create-github-release:
     name: Create GitHub Release
-    needs: [release, docker-merge]
-    if: ${{ !cancelled() && !failure() && (needs.release.outputs.published == 'true' || github.event_name == 'workflow_dispatch') }}
+    needs: [version, tag, docker-merge]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -239,12 +305,10 @@ jobs:
           install: "false"
 
       - name: Generate release notes
-        id: notes
         env:
           OWNER: ${{ github.repository_owner }}
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
-          VERSION=$(jq -r '.version' ./core/release/package.json)
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           cat > /tmp/changelog.md <<EOF
           ## Docker Images
 
@@ -271,8 +335,12 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
-          tag_name: v${{ steps.notes.outputs.version }}
-          name: Checkstack v${{ steps.notes.outputs.version }}
+          # `tag` created it on the released commit; GitHub would otherwise put a
+          # missing tag on the tip of main.
+          tag_name: v${{ needs.version.outputs.version }}
+          name: Checkstack v${{ needs.version.outputs.version }}
+          # GitHub compares versions, so an older release never becomes "Latest".
+          make_latest: legacy
           body_path: /tmp/changelog.md
           generate_release_notes: false
           token: ${{ secrets.GITHUB_TOKEN }}

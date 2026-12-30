@@ -266,6 +266,13 @@ jobs:
       - name: Satellite starts
         run: scripts/smoke-image.sh satellite preflight/checkstack-satellite:amd64
 
+      # Ping checks spawn the image's own `ping`; each base image brings another.
+      - name: Every image can ping
+        run: |
+          for image in checkstack checkstack-satellite checkstack-browser checkstack-satellite-browser; do
+            scripts/smoke-image.sh ping "preflight/${image}:amd64"
+          done
+
       # An explicit early launch of the Chromium each -browser image installed
       # (Debian's current build): the version lands in the job summary.
       - name: Chromium launches in the browser images
