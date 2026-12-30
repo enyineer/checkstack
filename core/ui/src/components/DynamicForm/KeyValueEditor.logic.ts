@@ -21,3 +21,19 @@ export function duplicateKeyIndexes(
 export function duplicateKeyMessage({ keyLabel }: { keyLabel: string }): string {
   return `This ${keyLabel.toLowerCase()} is already used above. Each ${keyLabel.toLowerCase()} can appear once.`;
 }
+
+/**
+ * What the pairs say once stored: blank keys dropped, the last of a repeated
+ * key winning, order ignored. Two lists with the same content differ only in
+ * rows that are still being typed.
+ */
+export function pairsContent(
+  pairs: ReadonlyArray<{ key: string; value: string }>,
+): string {
+  const entries = new Map<string, string>();
+  for (const pair of pairs) {
+    const key = pair.key.trim();
+    if (key !== "") entries.set(key, pair.value);
+  }
+  return JSON.stringify([...entries].toSorted(([a], [b]) => (a < b ? -1 : 1)));
+}

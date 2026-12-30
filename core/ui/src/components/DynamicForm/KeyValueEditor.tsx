@@ -6,7 +6,11 @@ import { Input } from "../Input";
 import type { TemplateProperty } from "../CodeEditor";
 import { TemplateValueInput } from "../TemplateValueInput";
 import { FormError } from "../FormError";
-import { duplicateKeyIndexes, duplicateKeyMessage } from "./KeyValueEditor.logic";
+import {
+  duplicateKeyIndexes,
+  duplicateKeyMessage,
+  pairsContent,
+} from "./KeyValueEditor.logic";
 
 export interface KeyValuePair {
   key: string;
@@ -60,31 +64,20 @@ export const KeyValueEditor: React.FC<KeyValueEditorProps> = ({
   templateProperties,
 }) => {
   // Use internal state that allows empty keys (for new items)
-  const [internalPairs, setInternalPairs] = React.useState<KeyValuePair[]>(
-    () => (externalValue.length > 0 ? externalValue : []),
-  );
+  const [internalPairs, setInternalPairs] =
+    React.useState<KeyValuePair[]>(externalValue);
 
-  // Track if the last change was from internal editing
-  const isInternalChangeRef = React.useRef(false);
-
-  // Sync internal state only when external value meaningfully changes
-  // (e.g., from format conversion), not from our own serialization
+  // Take over the parent's value only when its content changes to something
+  // the rows do not say (a format conversion, a reset). Parents build a new
+  // array on every render and drop half-typed rows from it.
+  const externalContent = pairsContent(externalValue);
   React.useEffect(() => {
-    // Skip sync if we just made an internal change
-    if (isInternalChangeRef.current) {
-      isInternalChangeRef.current = false;
-      return;
-    }
-
-    // Only sync if external value has content we don't have
-    // This handles cases like switching from JSON -> formdata
-    if (externalValue.length > 0) {
+    if (pairsContent(internalPairs) !== externalContent) {
       setInternalPairs(externalValue);
     }
-  }, [externalValue]);
+  }, [externalContent]);
 
   const notifyChange = (pairs: KeyValuePair[]) => {
-    isInternalChangeRef.current = true;
     setInternalPairs(pairs);
     // Notify parent - they will filter empty keys when serializing
     onValueChange(pairs);
