@@ -1,8 +1,7 @@
 {
   "extends": "@checkstack/tsconfig/frontend.json",
   "include": [
-    "src",
-    "e2e"
+    "src"
   ],
   "references": [
     {

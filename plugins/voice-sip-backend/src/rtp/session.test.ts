@@ -1,5 +1,6 @@
 import { createSocket } from "node:dgram";
 import { afterEach, describe, expect, it } from "bun:test";
+import { strangerAddress } from "../test-support/stranger-address";
 import { buildRtpPacket } from "./packet";
 import { RtpSession } from "./session";
 
@@ -11,7 +12,8 @@ afterEach(() => {
 async function sender({ address }: { address: string }) {
   const socket = createSocket("udp4");
   closers.push(() => socket.close());
-  await new Promise<void>((resolve) => {
+  await new Promise<void>((resolve, reject) => {
+    socket.once("error", reject);
     socket.bind(0, address, () => resolve());
   });
   let sequenceNumber = 0;
@@ -43,7 +45,7 @@ describe("a media address given as a host name", () => {
       law: "ulaw",
       audioPayloadType: 0,
     });
-    const stranger = await sender({ address: "127.0.0.2" });
+    const stranger = await sender({ address: strangerAddress() });
     const callee = await sender({ address: "127.0.0.1" });
     for (let round = 0; round < 5; round++)
       await stranger({ port: session.localPort });

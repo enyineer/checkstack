@@ -66,13 +66,14 @@ describe("local folder backend", () => {
   });
 
   it("refuses an object the disk took only in part, and replaces a partial one", async () => {
-    // A file size limit stands in for a full disk: the write is cut short.
+    // A file size limit stands in for a full disk: the write is cut short. The
+    // unit of `ulimit -f` is 512 or 1024 bytes, depending on the shell.
     const script = `
       import { bytesToStream, sha256Hex } from "@checkstack/storage-backend-api";
       import { createLocalBackend } from "./local-backend";
-      const bytes = new Uint8Array(1500);
+      const bytes = new Uint8Array(5000);
       await createLocalBackend({ root: process.env.STORAGE_ROOT }).put({
-        namespace: "models", sha256: sha256Hex({ bytes }), size: 1500,
+        namespace: "models", sha256: sha256Hex({ bytes }), size: 5000,
         contentType: "text/plain", body: bytesToStream({ bytes }),
       });
       console.log("stored");`;
@@ -85,14 +86,14 @@ describe("local folder backend", () => {
     expect(child.exitCode).not.toBe(0);
 
     const backend = createLocalBackend({ root });
-    const bytes = new Uint8Array(1500);
-    const data = { bytes, sha256: sha256Hex({ bytes }), size: 1500 };
+    const bytes = new Uint8Array(5000);
+    const data = { bytes, sha256: sha256Hex({ bytes }), size: 5000 };
     const id = { namespace: "models", sha256: data.sha256 };
     expect(await backend.head(id)).toBeUndefined();
     await mkdir(path.dirname(objectPath({ root, ...id })), { recursive: true });
     await writeFile(objectPath({ root, ...id }), bytes.subarray(0, 1024));
     await put({ backend, data });
-    expect(await backend.head(id)).toEqual({ size: 1500 });
+    expect(await backend.head(id)).toEqual({ size: 5000 });
   });
 
   it("keeps nothing - no final file, no temp file - when the SHA-256 is wrong", async () => {

@@ -20,6 +20,7 @@ import {
   type FakeTrunk,
   type RequestContext,
 } from "./test-support/fake-trunk";
+import { strangerAddress } from "./test-support/stranger-address";
 
 const pools: EndpointPool[] = [];
 const trunks: FakeTrunk[] = [];
@@ -391,8 +392,9 @@ describe("who a call listens to", () => {
     const socket = createSocket("udp4");
     let received = 0;
     socket.on("message", () => received++);
-    await new Promise<void>((resolve) => {
-      socket.bind(0, "127.0.0.2", () => resolve());
+    await new Promise<void>((resolve, reject) => {
+      socket.once("error", reject);
+      socket.bind(0, strangerAddress(), () => resolve());
     });
     return {
       received: () => received,

@@ -72,15 +72,9 @@ async function discover(): Promise<DiscoveredPackage[]> {
 }
 
 function readJsonc(file: string): TsConfig {
-  // tsconfig.json may have // comments and trailing commas. Strip them
-  // before JSON.parse — naive but sufficient for our well-formed configs.
-  const raw = readFileSync(file, "utf8");
-  const stripped = raw
-    .replaceAll(/\/\*[\s\S]*?\*\//g, "")
-    // eslint-disable-next-line regexp/no-super-linear-move -- build-time only, over this repo's own checked-in tsconfig.json files (trusted, small)
-    .replaceAll(/(^|[^:])\/\/.*$/gm, "$1")
-    .replaceAll(/,(\s*[}\]])/g, "$1");
-  return JSON.parse(stripped) as TsConfig;
+  // tsconfig.json may have comments and trailing commas. A real parser, because
+  // the `/**/` of a glob such as `src/**/*` is not a comment.
+  return Bun.JSONC.parse(readFileSync(file, "utf8")) as TsConfig;
 }
 
 function writeJson(file: string, data: unknown): boolean {

@@ -7,7 +7,7 @@
     "scripts",
     "tailwind-preset.d.ts",
     "stories",
-    ".storybook"
+    ".storybook/**/*"
   ],
   "references": [
     {

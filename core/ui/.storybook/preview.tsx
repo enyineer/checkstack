@@ -1,7 +1,6 @@
 import type { Preview } from "@storybook/react";
 import { withThemeByClassName } from "@storybook/addon-themes";
 import { MINIMAL_VIEWPORTS } from "storybook/viewport";
-import React from "react";
 import { MemoryRouter } from "react-router";
 import {
   ApiRegistryBuilder,
