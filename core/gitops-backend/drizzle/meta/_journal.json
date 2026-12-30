@@ -78,6 +78,13 @@
       "when": 1798632462535,
       "tag": "0010_magenta_whistler",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798638059033,
+      "tag": "0011_luxuriant_smasher",
+      "breakpoints": true
     }
   ]
 }

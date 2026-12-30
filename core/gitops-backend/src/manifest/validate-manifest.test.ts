@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { testDeleteProcedure } from "../test-delete-procedure";
-import { CHECKSTACK_API_VERSION } from "@checkstack/gitops-common";
+import { CHECKSTACK_API_VERSION, entityRefTo } from "@checkstack/gitops-common";
 import { createEntityKindRegistry } from "../kind-registry";
 import { validateManifest } from "./validate-manifest";
 import { validateKindDocs } from "./validate-kind-docs";
@@ -32,6 +32,7 @@ spec:
   size: 3
   color: red
   ownerRef:
+    apiVersion: ${CHECKSTACK_API_VERSION}
     kind: Owner
     name: o1
 `,
@@ -79,7 +80,7 @@ function buildRegistry({ badDocs = false }: { badDocs?: boolean } = {}) {
       specSchema: z.object({
         size: z.number().int().min(1),
         color: z.enum(["red", "blue"]).optional(),
-        ownerRef: z.object({ kind: z.literal("Owner"), name: z.string() }).optional(),
+        ownerRef: entityRefTo({ kind: "Owner" }).optional(),
       }),
       reconcile: noop,
       delete: async () => {},
@@ -103,15 +104,25 @@ const widget = ({ name = "w1", spec = "size: 3" }: { name?: string; spec?: strin
 async function validate({
   content,
   synced = [],
+  detached = [],
 }: {
   content: string;
-  synced?: Array<{ kind: string; entityName: string; hash?: string }>;
+  synced?: Array<{
+    kind: string;
+    entityName: string;
+    hash?: string;
+    /** Whether the object may still use the deprecated spelling. */
+    existed?: boolean;
+  }>;
+  detached?: Array<{ kind: string; entityName: string; existed: boolean }>;
 }) {
   return validateManifest({
     content,
     kindRegistry: buildRegistry(),
     lookupProvenance: async () =>
       synced.map((row) => ({
+        namespace: "checkstack.dev",
+        deprecatedSpellingAllowed: row.existed ?? false,
         kind: row.kind,
         entityId: "id-1",
         entityName: row.entityName,
@@ -120,6 +131,13 @@ async function validate({
         providerId: "p",
         repository: "r",
         filePath: "f.yaml",
+      })),
+    lookupDetached: async () =>
+      detached.map((row) => ({
+        namespace: "checkstack.dev",
+        kind: row.kind,
+        entityName: row.entityName,
+        deprecatedSpellingAllowed: row.existed,
       })),
     secretExists: async ({ name }) => name === "KNOWN",
   });
@@ -133,26 +151,73 @@ describe("validateManifest", () => {
     expect(result.summary.create).toBe(1);
   });
 
-  it("treats a v1alpha1 manifest exactly like a v1 one", async () => {
-    const v1 = await validate({ content: widget() });
-    const alpha = await validate({
-      content: widget().replace("checkstack.io/v1", "checkstack.io/v1alpha1"),
+  describe("deprecated spelling", () => {
+    const oldForm = `apiVersion: checkstack.io/v1alpha1
+kind: Widget
+metadata:
+  name: w1
+spec:
+  size: 0
+  ownerRef:
+    kind: Owner
+    name: o1
+`;
+
+    it("rejects it for a new object, every place at once with the other problems", async () => {
+      const result = await validate({
+        content: oldForm,
+        synced: [{ kind: "Owner", entityName: "o1" }],
+      });
+      expect(result.valid).toBe(false);
+      const issues = result.documents[0]?.issues ?? [];
+      expect(
+        issues
+          .filter((i) => i.code === "deprecated-spelling")
+          .map((i) => [i.severity, i.path, i.fix]),
+      ).toEqual([
+        ["error", "apiVersion", "Write checkstack.dev/v1 instead of checkstack.io/v1alpha1."],
+        ["error", "spec.ownerRef", "Add apiVersion: checkstack.dev/v1."],
+      ]);
+      // The kind's schema saw the current form: only the real problem is left.
+      expect(issues.filter((i) => i.code !== "deprecated-spelling").map((i) => i.path)).toEqual([
+        "spec.size",
+      ]);
     });
-    // The alias is not a deprecation: no error, no warning, and the result is
-    // byte-identical (the echoed apiVersion is normalized to the current one).
-    expect(alpha).toEqual(v1);
-    expect(alpha.valid).toBe(true);
-    expect(alpha.documents[0]?.apiVersion).toBe(CHECKSTACK_API_VERSION);
-    const codes = [
-      ...alpha.issues,
-      ...alpha.documents.flatMap((d) => d.issues),
-    ].map((i) => i.code);
-    expect(codes).not.toContain("unsupported-api-version");
+
+    it("warns for an object that existed before, synced or detached", async () => {
+      const content = oldForm.replace("size: 0", "size: 3");
+      for (const facts of [
+        { synced: [{ kind: "Widget", entityName: "w1", existed: true }, { kind: "Owner", entityName: "o1" }] },
+        {
+          synced: [{ kind: "Owner", entityName: "o1" }],
+          detached: [{ kind: "Widget", entityName: "w1", existed: true }],
+        },
+      ]) {
+        const result = await validate({ content, ...facts });
+        expect(result.valid).toBe(true);
+        const codes = result.documents[0]?.issues.map((i) => [i.code, i.severity]);
+        expect(codes).toEqual([
+          ["deprecated-spelling", "warning"],
+          ["deprecated-spelling", "warning"],
+        ]);
+      }
+    });
+
+    it("rejects it again once the object moved to the current form", async () => {
+      const result = await validate({
+        content: oldForm.replace("size: 0", "size: 3"),
+        synced: [
+          { kind: "Widget", entityName: "w1", existed: false },
+          { kind: "Owner", entityName: "o1" },
+        ],
+      });
+      expect(result.valid).toBe(false);
+    });
   });
 
   it("still rejects an unknown apiVersion for a known kind", async () => {
     const result = await validate({
-      content: widget().replace("checkstack.io/v1", "checkstack.io/v2"),
+      content: widget().replace("checkstack.dev/v1", "checkstack.dev/v2"),
     });
     expect(result.valid).toBe(false);
     const issue = result.documents[0]?.issues.find(
@@ -222,7 +287,7 @@ describe("validateManifest", () => {
   });
 
   it("resolves references from the manifest, from synced rows, or reports them missing", async () => {
-    const ref = `${widget({ spec: "size: 3\n  ownerRef:\n    kind: Owner\n    name: o1" })}`;
+    const ref = `${widget({ spec: "size: 3\n  ownerRef:\n    apiVersion: checkstack.dev/v1\n    kind: Owner\n    name: o1" })}`;
     const missing = await validate({ content: ref });
     expect(missing.documents[0]?.references[0]?.resolution).toBe("missing");
     expect(missing.valid).toBe(false);
@@ -423,6 +488,7 @@ describe("validateManifest completeness and lines", () => {
       content,
       kindRegistry: probeRegistry(),
       lookupProvenance: async () => [],
+      lookupDetached: async () => [],
       secretExists: async () => true,
     });
   const doc = `apiVersion: ${CHECKSTACK_API_VERSION}

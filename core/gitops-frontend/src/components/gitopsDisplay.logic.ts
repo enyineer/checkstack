@@ -1,3 +1,4 @@
+import { CHECKSTACK_NAMESPACE } from "@checkstack/gitops-common";
 import type {
   Provenance,
   ProvenanceStatus,
@@ -35,12 +36,21 @@ export function provenanceStatusLabel({
 
 /**
  * A kind name in words: `Healthcheck` and `HealthCheck` are "Health check". A
- * kind that is a single word stays as written ("System").
+ * kind that is a single word stays as written ("System"). A kind outside
+ * Checkstack's namespace names it, "System (acme.com)", so it cannot be taken
+ * for ours.
  */
-export function kindLabel({ kind }: { kind: string }): string {
+export function kindLabel({
+  kind,
+  namespace = CHECKSTACK_NAMESPACE,
+}: {
+  kind: string;
+  namespace?: string;
+}): string {
   const words = kind.replaceAll(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/([a-z])check$/, "$1 check").split(" ");
   const [first = "", ...rest] = words;
-  return [first, ...rest.map((word) => word.toLowerCase())].join(" ");
+  const label = [first, ...rest.map((word) => word.toLowerCase())].join(" ");
+  return namespace === CHECKSTACK_NAMESPACE ? label : `${label} (${namespace})`;
 }
 
 /**

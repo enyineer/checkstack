@@ -74,6 +74,7 @@ export async function validateKindDocs({
         content: sample.yaml,
         kindRegistry,
         lookupProvenance: async () => [],
+        lookupDetached: async () => [],
         secretExists: async () => true,
       });
       const issues = [

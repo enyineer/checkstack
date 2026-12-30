@@ -156,7 +156,7 @@ describe("SLO writes: router and GitOps share one path", () => {
     const viaGitOps = harness();
     const result = await viaGitOps.kind.reconcile({
       entity: sloEntity({
-        systemRef: { kind: "System", name: "payments-api" },
+        systemRef: { apiVersion: "checkstack.dev/v1", kind: "System", name: "payments-api" },
         target: 99.9,
         windowDays: 30,
       }),
@@ -199,7 +199,7 @@ describe("SLO writes: router and GitOps share one path", () => {
       } else {
         await h.kind.reconcile({
           entity: sloEntity({
-            systemRef: { kind: "System", name: "payments-api" },
+            systemRef: { apiVersion: "checkstack.dev/v1", kind: "System", name: "payments-api" },
             target: 99.5,
             windowDays: 30,
           }),
@@ -275,8 +275,8 @@ describe("SLO writes: router and GitOps share one path", () => {
     await expect(
       viaGitOps.kind.reconcile({
         entity: sloEntity({
-          systemRef: { kind: "System", name: "payments-api" },
-          healthcheckRef: { kind: "Healthcheck", name: "other-http" },
+          systemRef: { apiVersion: "checkstack.dev/v1", kind: "System", name: "payments-api" },
+          healthcheckRef: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "other-http" },
           target: 99.9,
           windowDays: 30,
         }),

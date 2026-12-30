@@ -409,6 +409,11 @@ export interface ProcedureMetadataBase {
 
 /** See {@link ProcedureMetadata.gitops}. */
 export interface GitOpsLockDeclaration {
+  /**
+   * Namespace of the kind (the part of its apiVersion before the slash).
+   * Left out for Checkstack's own kinds.
+   */
+  namespace?: string;
   /** The GitOps kind the object is managed as (e.g. `"System"`). */
   kind: string;
   /** Input path (dotted) of the managed object's platform id. */

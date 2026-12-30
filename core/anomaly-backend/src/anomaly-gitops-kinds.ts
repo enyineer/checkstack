@@ -1,6 +1,9 @@
 import { resolveText } from "@checkstack/common";
 import { z } from "zod";
-import { CHECKSTACK_API_VERSION } from "@checkstack/gitops-common";
+import {
+  CHECKSTACK_API_VERSION,
+  entityRefTo,
+} from "@checkstack/gitops-common";
 import { type EntityKindExtensionDefinition, type GitOpsKindExtensionPoint, type ReconcileContext } from "@checkstack/gitops-backend-api";
 import {
   AnomalySettingsSchema,
@@ -29,12 +32,9 @@ interface AnomalyGitOpsKindsDeps {
  * A reference to a Healthcheck entity. Constrained so YAML callers can't
  * accidentally point an anomaly override at a non-Healthcheck kind.
  */
-const healthcheckRefSchema = z
-  .object({
-    kind: z.literal("Healthcheck"),
-    name: z.string().min(1),
-  })
-  .describe("Reference to the Healthcheck this anomaly override applies to.");
+const healthcheckRefSchema = entityRefTo({ kind: "Healthcheck" }).describe(
+  "Reference to the Healthcheck this anomaly override applies to.",
+);
 
 // ─── Healthcheck → anomaly extension ────────────────────────────────────────
 //
@@ -146,6 +146,7 @@ export function buildSystemAnomalyExtension(
 
       for (const entry of extensionSpec) {
         const configurationId = await context.resolveEntityRef({
+          apiVersion: entry.healthcheckRef.apiVersion,
           kind: entry.healthcheckRef.kind,
           entityName: entry.healthcheckRef.name,
         });

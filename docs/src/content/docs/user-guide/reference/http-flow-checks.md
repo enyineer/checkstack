@@ -149,7 +149,7 @@ if (result.ok) console.log(result.step.method, result.step.url, result.warnings)
 A login followed by an authorized call, as a GitOps document:
 
 ```yaml
-apiVersion: checkstack.io/v1
+apiVersion: checkstack.dev/v1
 kind: Healthcheck
 metadata:
   name: api-login-flow

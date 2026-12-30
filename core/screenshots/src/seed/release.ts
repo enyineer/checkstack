@@ -537,21 +537,21 @@ const BACKSTAGE_PEOPLE = [
 ] as const;
 
 const MANIFESTS: Record<string, string> = {
-  ".checkstack/groups/edge.yaml": `apiVersion: checkstack.io/v1
+  ".checkstack/groups/edge.yaml": `apiVersion: checkstack.dev/v1
 kind: Group
 metadata:
   name: edge
   title: Edge and delivery
 spec: {}
 `,
-  ".checkstack/groups/data.yaml": `apiVersion: checkstack.io/v1
+  ".checkstack/groups/data.yaml": `apiVersion: checkstack.dev/v1
 kind: Group
 metadata:
   name: data-platform
   title: Data platform
 spec: {}
 `,
-  ".checkstack/environments/canary.yaml": `apiVersion: checkstack.io/v1
+  ".checkstack/environments/canary.yaml": `apiVersion: checkstack.dev/v1
 kind: Environment
 metadata:
   name: canary

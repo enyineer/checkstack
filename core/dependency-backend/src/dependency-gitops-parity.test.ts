@@ -175,7 +175,7 @@ function world() {
   } as unknown as ReconcileContext;
   const reconcile = (
     spec: Array<{
-      targetRef: { kind: "System"; name: string };
+      targetRef: { apiVersion: string; kind: "System"; name: string };
       impactType: "informational" | "degraded" | "critical";
       transitive: boolean;
       label?: string;
@@ -216,7 +216,7 @@ describe("Dependency: GitOps and RPC writes have the same side effects", () => {
 
     const gitops = world();
     await gitops.reconcile([
-      { targetRef: { kind: "System", name: "dst" }, impactType: "critical", transitive: false },
+      { targetRef: { apiVersion: "checkstack.dev/v1", kind: "System", name: "dst" }, impactType: "critical", transitive: false },
     ]);
     const [gitopsEdge] = [...gitops.store.rows.keys()];
 
@@ -257,7 +257,7 @@ describe("Dependency: GitOps and RPC writes have the same side effects", () => {
     const gitopsEdge = await seed(gitops);
     await gitops.reconcile([
       {
-        targetRef: { kind: "System", name: "dst" },
+        targetRef: { apiVersion: "checkstack.dev/v1", kind: "System", name: "dst" },
         impactType: "critical",
         transitive: true,
         label: "db",
@@ -340,7 +340,7 @@ describe("Dependency: GitOps and RPC writes have the same side effects", () => {
     await seedReverse(gitops);
     await expect(
       gitops.reconcile([
-        { targetRef: { kind: "System", name: "dst" }, impactType: "critical", transitive: false },
+        { targetRef: { apiVersion: "checkstack.dev/v1", kind: "System", name: "dst" }, impactType: "critical", transitive: false },
       ]),
     ).rejects.toThrow(/circular chain/);
 

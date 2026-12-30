@@ -27,8 +27,11 @@ import {
   type SpecSchemaDocumentationProvider,
 } from "@checkstack/gitops-backend-api";
 import {
+  CHECKSTACK_API_VERSION,
   entityMetadataSchema,
   gitopsKindSchemaPath,
+  isReservedNamespace,
+  namespaceOf,
   normalizeApiVersion,
 } from "@checkstack/gitops-common";
 import { buildDocumentSchema } from "./kind-schemas";
@@ -245,9 +248,8 @@ function isOwnNamespace({
   return namespace === pluginId || namespace.startsWith(`${pluginId}-`);
 }
 
-/** A registration the host removed because a first-party plugin claimed the name. */
+/** An extension the host removed because a first-party plugin claimed the name. */
 export interface DisplacedRegistration {
-  what: "kind" | "extension";
   name: string;
   /** The third-party plugin that held it. */
   pluginId: string;
@@ -257,8 +259,8 @@ export interface DisplacedRegistration {
 
 /** Composite key for looking up kinds by apiVersion + kind. */
 function kindKey(params: { apiVersion: string; kind: string }): string {
-  // Normalize the alias so a kind registered as `checkstack.io/v1` answers a
-  // manifest that still says `checkstack.io/v1alpha1` (same registry entry).
+  // Normalize, so a registration or lookup with a deprecated spelling finds the
+  // same entry.
   return `${normalizeApiVersion(params.apiVersion)}::${params.kind}`;
 }
 
@@ -329,7 +331,7 @@ function describeRegisteredKind({
       mergedSpecSchema,
       docs,
     }),
-    schemaPath: gitopsKindSchemaPath({ kind: definition.kind }),
+    schemaPath: gitopsKindSchemaPath(definition),
     extensions,
     specSchemaDocumentation,
   };
@@ -353,7 +355,7 @@ export function createEntityKindRegistry() {
     idMode: "global", notNamespaced: "manifests name kinds by apiVersion and kind",
     idOf: (entry) => entry.key,
   });
-  /** Third-party registrations a first-party plugin took the name of. */
+  /** Third-party extensions a first-party plugin took the name of. */
   const displaced: DisplacedRegistration[] = [];
   const extensionEntries = createOwnedRegistry<ExtensionEntry>({
     name: "gitops.entityKindExtension",
@@ -439,7 +441,7 @@ export function createEntityKindRegistry() {
       provider: SpecSchemaDocumentationProvider,
       pluginMetadata?: PluginMetadata,
     ): void;
-    /** Third-party registrations removed because a first-party plugin claimed the name. */
+    /** Third-party extensions removed because a first-party plugin claimed the name. */
     displacedRegistrations: () => DisplacedRegistration[];
     /** Get a registered kind definition. */
     getKind: (params: {
@@ -462,7 +464,10 @@ export function createEntityKindRegistry() {
     bindGrantReleaser: (releaser: GrantReleaser) => void;
     /** Describe all registered kinds with docs and JSON Schema representations. */
     describeKinds: () => KindDescription[];
-    /** Describe one registered kind; `undefined` when it is not registered. */
+    /**
+     * Describe one registered kind; `undefined` when it is not registered.
+     * `apiVersion` names its namespace, Checkstack's own when left out.
+     */
     describeKind: (params: {
       kind: string;
       apiVersion?: string;
@@ -473,42 +478,19 @@ export function createEntityKindRegistry() {
       pluginMetadata?: PluginMetadata,
     ) {
       const key = kindKey(definition);
-      const wanted = lookalike({ name: definition.kind });
+      const namespace = namespaceOf(definition.apiVersion);
       if (pluginMetadata?.firstParty === false) {
-        // Reserved: a third-party plugin never registers a kind that is, or
-        // reads as, one a first-party plugin registered.
-        const taken = kindEntries
-          .list()
-          .find(
-            (entry) =>
-              entry.firstParty !== false &&
-              lookalike({ name: entry.definition.kind }) === wanted,
-          );
-        if (taken) {
+        // Checkstack's namespaces are its own. In a plugin's namespace any kind
+        // name is fine: the namespace tells the kinds apart.
+        if (isReservedNamespace(namespace)) {
           throw new Error(
-            `gitops.entityKind "${definition.kind}": plugin '${pluginMetadata.pluginId}' is a third-party plugin and cannot register a kind named like the first-party kind "${taken.definition.kind}" ` +
-              `(registered by plugin '${taken.plugin?.id ?? "unowned"}'). Kind names of first-party plugins are reserved: extend that kind with a kind extension, or pick another name.`,
+            `gitops.entityKind "${definition.kind}": plugin '${pluginMetadata.pluginId}' is a third-party plugin and cannot register a kind in the namespace "${namespace}", which is reserved for Checkstack. ` +
+              `Use a domain of your own in apiVersion (for example "your-domain.example/v1"), or extend Checkstack's kind with a kind extension.`,
           );
         }
       } else {
-        // A first-party plugin always wins its name: a third-party registration
-        // that took it earlier (load order is arbitrary) is removed.
-        for (const entry of kindEntries.list()) {
-          if (
-            entry.firstParty === false &&
-            lookalike({ name: entry.definition.kind }) === wanted
-          ) {
-            kindEntries.unregister({ id: entry.key });
-            displaced.push({
-              what: "kind",
-              name: entry.definition.kind,
-              pluginId: entry.plugin?.id ?? "unowned",
-              displacedBy: pluginMetadata?.pluginId ?? "unowned",
-            });
-          }
-        }
         // A third-party extension whose namespace is now a field of the
-        // kind's own spec would shadow it.
+        // kind's own spec would shadow it (load order is arbitrary).
         const spec = definition.specSchema;
         if (spec instanceof z.ZodObject) {
           for (const entry of extensionsOf(key)) {
@@ -517,7 +499,6 @@ export function createEntityKindRegistry() {
                 id: `${entry.key}::${entry.definition.namespace}`,
               });
               displaced.push({
-                what: "extension",
                 name: entry.definition.namespace,
                 pluginId: entry.plugin?.id ?? "unowned",
                 displacedBy: pluginMetadata?.pluginId ?? "unowned",
@@ -578,7 +559,6 @@ export function createEntityKindRegistry() {
         if (held && held.firstParty === false) {
           extensionEntries.unregister({ id });
           displaced.push({
-            what: "extension",
             name: namespace,
             pluginId: held.plugin?.id ?? "unowned",
             displacedBy: pluginMetadata?.pluginId ?? "unowned",
@@ -682,21 +662,12 @@ export function createEntityKindRegistry() {
         .map((entry) => describeEntry({ entry, providedDocsByKey }));
     },
 
-    describeKind({ kind, apiVersion }) {
-      const providedDocsByKey = collectProvidedDocs();
-      const wanted =
-        apiVersion === undefined ? undefined : normalizeApiVersion(apiVersion);
-      for (const entry of kindEntries.list()) {
-        const { definition } = entry;
-        if (definition.kind !== kind) continue;
-        if (
-          wanted !== undefined &&
-          normalizeApiVersion(definition.apiVersion) !== wanted
-        ) {
-          continue;
-        }
-        return describeEntry({ entry, providedDocsByKey });
+    describeKind({ kind, apiVersion = CHECKSTACK_API_VERSION }) {
+      const entry = kindEntries.get(kindKey({ apiVersion, kind }));
+      if (entry) {
+        return describeEntry({ entry, providedDocsByKey: collectProvidedDocs() });
       }
+      // Another version of the namespace's kind is not the one asked for.
       return;
     },
   };

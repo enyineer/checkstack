@@ -54,21 +54,22 @@ export const GITOPS_OVERVIEW_SECTIONS: readonly GitOpsOverviewSection[] = [
     sample: {
       language: "yaml",
       code: [
-        "apiVersion: checkstack.io/v1",
+        "apiVersion: checkstack.dev/v1",
         "kind: Group",
         "metadata:",
         "  name: payments",
         "  title: Payments",
         "spec: {}",
         "---",
-        "apiVersion: checkstack.io/v1",
+        "apiVersion: checkstack.dev/v1",
         "kind: System",
         "metadata:",
         "  name: payments-api",
         "  title: Payments API",
         "spec:",
         "  groups:",
-        "    - kind: Group",
+        "    - apiVersion: checkstack.dev/v1",
+        "      kind: Group",
         "      name: payments",
       ].join("\n"),
     },
@@ -77,7 +78,7 @@ export const GITOPS_OVERVIEW_SECTIONS: readonly GitOpsOverviewSection[] = [
     id: "identity",
     title: "Names and identity",
     body: [
-      "`metadata.name` is the identity of an object: lowercase letters, digits and hyphens, at most 63 characters. Together with `kind` it must be unique across **all** providers. `metadata.title` is the display name (it defaults to the name). Renaming `metadata.name` creates a new object; the old one is then no longer in Git.",
+      "An object is identified by the **namespace** of its kind (the part of `apiVersion` before the `/`, `checkstack.dev` for Checkstack), its `kind` and `metadata.name`: lowercase letters, digits and hyphens, at most 63 characters. That combination must be unique across **all** providers, so a plugin kind with the same name in its own namespace does not collide. `metadata.title` is the display name (it defaults to the name). Renaming `metadata.name` creates a new object; the old one is then no longer in Git.",
       "`metadata.labels`, `metadata.annotations` and `metadata.tags` are free-form. A few kinds give specific labels a meaning (for example `Satellite` tags and the `Automation` run-as label); each kind page says which.",
     ].join("\n\n"),
   },
@@ -85,7 +86,7 @@ export const GITOPS_OVERVIEW_SECTIONS: readonly GitOpsOverviewSection[] = [
     id: "references",
     title: "References and apply order",
     body: [
-      "Objects point at each other with a **reference**: `{ kind: System, name: payments-api }`. A reference uses the target's `kind` and `metadata.name`, never its database id. Where an object lives is irrelevant: the target may be in another file or another repository, as long as a provider syncs it.",
+      "Objects point at each other with a **reference**: `{ apiVersion: checkstack.dev/v1, kind: System, name: payments-api }`. A reference names the target's `apiVersion`, `kind` and `metadata.name`, never its database id. Where an object lives is irrelevant: the target may be in another file or another repository, as long as a provider syncs it.",
       "Checkstack finds every reference in a document and applies the documents **dependencies first**, whatever the file order. A reference to something that does not exist (yet) fails that document; it is retried on the next sync, so a target synced later heals it. A cycle between documents fails the whole sync.",
     ].join("\n\n"),
   },
@@ -119,7 +120,7 @@ export const GITOPS_OVERVIEW_SECTIONS: readonly GitOpsOverviewSection[] = [
     id: "versions",
     title: "Versions and stability",
     body: [
-      "Every document carries `apiVersion`. The current version is `checkstack.io/v1`; a manifest that still says `checkstack.io/v1alpha1` keeps syncing unchanged, because that spelling is accepted forever as an alias. A kind keeps its shape within a version: fields are only added, never removed or narrowed. A deprecated kind or field is marked on its page with the release it was deprecated in and what replaces it, and keeps working until the next `apiVersion`.",
+      "Every document carries `apiVersion`. The current version is `checkstack.dev/v1`; The part before the `/` is the namespace of the kind, which every reference names too. Writing a reference without `apiVersion`, or Checkstack's former domain in one, is deprecated: objects that are already synced keep working and show a warning that says what to write, and new objects are rejected. A kind keeps its shape within a version: fields are only added, never removed or narrowed. A deprecated kind or field is marked on its page with the release it was deprecated in and what replaces it, and keeps working until the next `apiVersion`.",
     ].join("\n\n"),
   },
   {

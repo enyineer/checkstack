@@ -24,9 +24,12 @@ export interface ReconcileContext {
    * Used by extension reconcilers to look up cross-kind references
    * (e.g., a System extension resolving a Healthcheck ref name → config UUID).
    *
+   * `apiVersion` names the namespace of the kind: pass the reference's own.
+   *
    * Returns `undefined` if the entity is not found in provenance.
    */
   resolveEntityRef: (params: {
+    apiVersion: string;
     kind: string;
     entityName: string;
   }) => Promise<string | undefined>;
@@ -95,7 +98,11 @@ export interface KindSpecIssue {
  * what `reconcile` reads is a compile error in the owning plugin.
  */
 export interface EntityKindDefinitionBase<TSpec = unknown> {
-  /** The API version this kind belongs to (e.g., "checkstack.io/v1"). */
+  /**
+   * The API version this kind belongs to (e.g., "acme.com/v1"). The part before
+   * the slash is the kind's namespace: a third-party plugin uses a domain of
+   * its own, never `checkstack.dev`.
+   */
   apiVersion: string;
 
   /** The kind name (e.g., "System", "Healthcheck"). Must be unique per apiVersion. */
@@ -354,7 +361,7 @@ export interface GitOpsKindExtensionPoint {
  * import { entityKindExtensionPoint } from "@checkstack/gitops-backend-api";
  *
  * env.getExtensionPoint(entityKindExtensionPoint).register({
- *   apiVersion: "checkstack.io/v1",
+ *   apiVersion: "checkstack.dev/v1",
  *   kind: "System",
  *   label: "System",
  *   description: "A system of the catalog.",

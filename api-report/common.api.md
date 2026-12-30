@@ -652,7 +652,7 @@ interface GatePrincipal { isAuthenticated: boolean; accessRules: readonly string
 
 ### GitOpsLockDeclaration
 ```ts
-interface GitOpsLockDeclaration { kind: string; idParam: string; }
+interface GitOpsLockDeclaration { namespace?: string; kind: string; idParam: string; }
 ```
 
 ### GroupMemberRule

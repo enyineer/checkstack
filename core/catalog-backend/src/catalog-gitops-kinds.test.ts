@@ -444,6 +444,7 @@ describe("Catalog GitOps Kind Extension: System -> groups", () => {
 
       for (const entry of extensionSpec) {
         const groupId = await context.resolveEntityRef({
+          apiVersion: entry.apiVersion,
           kind: entry.kind,
           entityName: entry.name,
         });
@@ -466,7 +467,7 @@ describe("Catalog GitOps Kind Extension: System -> groups", () => {
 
     await reconcileExt({
       entity: { metadata: { name: "my-system" } },
-      extensionSpec: [{ kind: "Group", name: "new-group" }],
+      extensionSpec: [{ apiVersion: "checkstack.dev/v1", kind: "Group", name: "new-group" }],
       entityId: "sys-1",
       context: mockExtContext,
     });
@@ -774,7 +775,7 @@ describe("Catalog GitOps Kind Extension: System -> environments", () => {
       entityId,
       context,
     }: {
-      extensionSpec?: { kind: string; name: string }[];
+      extensionSpec?: { apiVersion: string; kind: string; name: string }[];
       entityId: string;
       context: ReconcileContext;
     }) => {
@@ -784,6 +785,7 @@ describe("Catalog GitOps Kind Extension: System -> environments", () => {
 
       for (const entry of extensionSpec) {
         const environmentId = await context.resolveEntityRef({
+          apiVersion: entry.apiVersion,
           kind: entry.kind,
           entityName: entry.name,
         });
@@ -809,7 +811,7 @@ describe("Catalog GitOps Kind Extension: System -> environments", () => {
     };
 
     await reconcileExt({
-      extensionSpec: [{ kind: "Environment", name: "new-env" }],
+      extensionSpec: [{ apiVersion: "checkstack.dev/v1", kind: "Environment", name: "new-env" }],
       entityId: "sys-1",
       context: mockExtContext,
     });

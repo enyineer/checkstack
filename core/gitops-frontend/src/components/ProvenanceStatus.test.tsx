@@ -13,7 +13,8 @@ const OPERATE = ruleId(gitopsAccess.provider.operate);
 const MANAGE = ruleId(gitopsAccess.provider.manage);
 
 const entry = (over: Partial<Provenance> & Pick<Provenance, "id" | "status">): Provenance => ({
-  apiVersion: "checkstack.io/v1",
+  apiVersion: "checkstack.dev/v1",
+  namespace: "checkstack.dev",
   kind: "System",
   entityName: "payments-api",
   entityTitle: "Payments API",

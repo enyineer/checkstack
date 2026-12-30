@@ -4,7 +4,7 @@ import { managedEntityOf } from "./managed-entity";
 
 const manifest = (title: string) =>
   JSON.stringify({
-    apiVersion: "checkstack.io/v1",
+    apiVersion: "checkstack.dev/v1",
     kind: "System",
     metadata: { name: "payments-api", title },
     spec: {},

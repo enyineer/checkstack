@@ -3,7 +3,17 @@ import type { SafeDatabase } from "@checkstack/backend-api";
 import { extractErrorMessage, toJsonSchema, type Logger } from "@checkstack/common";
 import { withScopedTransaction } from "@checkstack/backend-api";
 import type { EntityEnvelope } from "@checkstack/gitops-common";
-import { normalizeApiVersion } from "@checkstack/gitops-common";
+import {
+  allowsDeprecatedSpelling,
+  CHECKSTACK_API_VERSION,
+  entityKeyOf,
+  formatDeprecationWarning,
+  isDeprecationWarning,
+  namespaceOf,
+  normalizeApiVersion,
+  qualifiedKindName,
+  type DeprecatedSpelling,
+} from "@checkstack/gitops-common";
 import { collectSecretNames } from "@checkstack/secrets-common";
 import { z } from "zod";
 import type { InternalEntityKindRegistry } from "../kind-registry";
@@ -13,7 +23,6 @@ import {
   brokenFileOf,
   collectDocuments,
   describeSyncProblems,
-  entityKeyOf,
   type SyncIssue,
 } from "./collect-documents";
 import { adoptDetachedObject, findDetachedObject } from "./detached-objects";
@@ -65,7 +74,7 @@ interface ReconcileProviderParams {
   scraper: Scraper;
   fetchFn?: FetchFn;
   /**
-   * Serializes taking ownership of a (kind, name) across providers (see
+   * Serializes taking ownership of one identity across providers (see
    * `SyncLocks.withClaim`). Omitted only in tests that run one provider.
    */
   withClaim?: SyncLocks["withClaim"];
@@ -87,10 +96,37 @@ interface ReconcileResult {
 
 // ─── Main Reconciler ───────────────────────────────────────────────────────
 
+/** The kind of an entity as people read it (`System`, `acme.com/System`). */
+const kindNameOf = ({ apiVersion, kind }: { apiVersion: string; kind: string }) =>
+  qualifiedKindName({ namespace: namespaceOf(apiVersion), kind });
+
+/** What identifies an entity's rows. */
+const identityOf = (entity: EntityEnvelope) => ({
+  namespace: namespaceOf(entity.apiVersion),
+  kind: entity.kind,
+  entityName: entity.metadata.name,
+});
+
+const whereProvenanceIdentity = ({
+  namespace,
+  kind,
+  entityName,
+}: {
+  namespace: string;
+  kind: string;
+  entityName: string;
+}) =>
+  and(
+    eq(schema.provenance.namespace, namespace),
+    eq(schema.provenance.kind, kind),
+    eq(schema.provenance.entityName, entityName),
+  );
+
 /**
  * Runs a full reconciliation cycle for a single provider:
  * 1. Scrape files from the Git provider
- * 2. Parse YAML → entity envelopes, one document per kind and name
+ * 2. Parse YAML → entity envelopes (old spellings read into the current form),
+ *    one document per identity
  * 3. For each entity: validate → resolve secrets → reconcile → update provenance
  * 4. Detect orphans (provenance entries not seen in this sync), unless a file
  *    could not be read or parsed
@@ -146,6 +182,8 @@ export async function reconcileProvider(
   const { entities, seenEntityKeys, unread, broken, foreign, conflicts } = await collectDocuments({
     discovery,
     loadProvenance: () => loadProviderProvenance({ db, providerId }),
+    isCheckstackKind: (kind) =>
+      kindRegistry.getKind({ apiVersion: CHECKSTACK_API_VERSION, kind }) !== undefined,
   });
   for (const { repository, filePath, message } of [...unread, ...broken, ...foreign, ...conflicts]) {
     logger.error(
@@ -157,14 +195,14 @@ export async function reconcileProvider(
   /** Objects that failed, named on the provider's last sync error. */
   const failed: SyncIssue[] = [];
   const recordFailure = async ({
-    entry: { entity, contentHash, file, secretRefs },
+    entry: { entity, contentHash, file, secretRefs, deprecations },
     error,
   }: {
     entry: CollectedEntity;
     error: unknown;
   }) => {
     logger.error(
-      `Reconciler: error reconciling ${entity.kind}::${entity.metadata.name} from ${file.repository}/${file.filePath}: ${error}`,
+      `Reconciler: error reconciling ${kindNameOf(entity)} "${entity.metadata.name}" from ${file.repository}/${file.filePath}: ${error}`,
     );
     await upsertProvenance({
       logger,
@@ -176,12 +214,13 @@ export async function reconcileProvider(
       secretRefs: secretRefs ?? [],
       status: "error",
       errorMessage: String(error),
+      warnings: (deprecations ?? []).map((d) => formatDeprecationWarning(d)),
     });
     result.errors++;
     failed.push({
       repository: file.repository,
       filePath: file.filePath,
-      message: `${entity.kind} "${entity.metadata.name}": ${extractErrorMessage(error)}`,
+      message: `${kindNameOf(entity)} "${entity.metadata.name}": ${extractErrorMessage(error)}`,
     });
   };
 
@@ -199,10 +238,11 @@ export async function reconcileProvider(
   // 4. Reconcile in dependency order (provenance written immediately per entity)
   const references = createReferenceIndex({ db });
   for (const entry of sorted) {
-    const { entity, contentHash, file, secretRefs } = entry;
+    const { entity, contentHash, file, secretRefs, deprecations } = entry;
     try {
       await reconcileEntity({
         entity,
+        deprecations: deprecations ?? [],
         contentHash,
         secretRefs: secretRefs ?? [],
         file,
@@ -239,7 +279,11 @@ export async function reconcileProvider(
         providerId,
         appliedEntityKeys: new Set(
           entities.map(({ entity }) =>
-            entityKeyOf({ kind: entity.kind, name: entity.metadata.name }),
+            entityKeyOf({
+              namespace: namespaceOf(entity.apiVersion),
+              kind: entity.kind,
+              name: entity.metadata.name,
+            }),
           ),
         ),
         broken,
@@ -262,6 +306,7 @@ export async function reconcileProvider(
 
 async function reconcileEntity(params: {
   entity: EntityEnvelope;
+  deprecations: DeprecatedSpelling[];
   contentHash: string;
   secretRefs: string[];
   file: DiscoveredFile;
@@ -276,6 +321,7 @@ async function reconcileEntity(params: {
 }): Promise<void> {
   const {
     entity,
+    deprecations,
     contentHash,
     secretRefs,
     file,
@@ -288,22 +334,29 @@ async function reconcileEntity(params: {
     references,
     withClaim,
   } = params;
+  const identity = identityOf(entity);
+  const deprecationWarnings = deprecations.map((d) => formatDeprecationWarning(d));
 
   // What every reference pointed at, stored with the entity (see `resolvedRefs`).
   const resolvedRefs: ResolvedRefs = {};
 
   // Build resolve function that queries local provenance (no RPC round-trip)
   const resolveEntityRef = async (refParams: {
+    apiVersion: string;
     kind: string;
     entityName: string;
   }): Promise<string | undefined> => {
+    const namespace = namespaceOf(refParams.apiVersion);
     const rows = await db
       .select({ entityId: schema.provenance.entityId })
       .from(schema.provenance)
       .where(
         and(
-          eq(schema.provenance.kind, refParams.kind),
-          eq(schema.provenance.entityName, refParams.entityName),
+          whereProvenanceIdentity({
+            namespace,
+            kind: refParams.kind,
+            entityName: refParams.entityName,
+          }),
           eq(schema.provenance.status, "synced"),
           // Only the OWNER row holds a real object id (a conflicting
           // provider's row is a `pending-` placeholder, a claim has no
@@ -314,7 +367,7 @@ async function reconcileEntity(params: {
       );
     const entityId = rows[0]?.entityId;
     resolvedRefs[
-      entityKeyOf({ kind: refParams.kind, name: refParams.entityName })
+      entityKeyOf({ namespace, kind: refParams.kind, name: refParams.entityName })
     ] = entityId ?? null;
     return entityId;
   };
@@ -354,6 +407,26 @@ async function reconcileEntity(params: {
     );
   }
 
+  // Check THIS provider's provenance for diff (provenance is provider-scoped).
+  const existing = await findOwnProvenance({ db, providerId, ...identity });
+  // The object this repository created under the name, no longer tracked.
+  const detached =
+    existing && hasObjectId(existing.entityId)
+      ? undefined
+      : await findDetachedObject({ db, ...identity, repository: file.repository });
+
+  // The old spelling keeps working only for an object that had it before the
+  // upgrade. Reported with every other problem of the spec, all at once.
+  const rejectedSpellings = allowsDeprecatedSpelling({
+    row: existing && {
+      deprecatedSpellingAllowed: existing.deprecatedSpellingAllowed,
+      tracksObject: hasObjectId(existing.entityId),
+    },
+    detached,
+  })
+    ? []
+    : deprecations;
+
   // Validate spec against merged schema
   const mergedSchema = kindRegistry.getMergedSpecSchema({
     apiVersion: entity.apiVersion,
@@ -361,6 +434,19 @@ async function reconcileEntity(params: {
   });
 
   const validationResult = mergedSchema.safeParse(entity.spec);
+  if (rejectedSpellings.length > 0) {
+    const problems = [
+      ...rejectedSpellings.map(({ path, fix }) => `${path}: ${fix}`),
+      ...(validationResult.success
+        ? []
+        : validationResult.error.issues.map(
+            (issue) => `spec.${issue.path.join(".")}: ${issue.message}`,
+          )),
+    ];
+    throw new Error(
+      `The deprecated spelling is not accepted for new files. ${problems.join("; ")}`,
+    );
+  }
   if (!validationResult.success) {
     throw new Error(
       `Spec validation failed: ${validationResult.error.message}`,
@@ -396,14 +482,6 @@ async function reconcileEntity(params: {
     await secretStore.resolve(name);
   }
 
-  // Check THIS provider's provenance for diff (provenance is provider-scoped).
-  const existing = await findOwnProvenance({
-    db,
-    providerId,
-    kind: entity.kind,
-    entityName: entity.metadata.name,
-  });
-
   const appliedSections = kindRegistry
     .getExtensions({ apiVersion: entity.apiVersion, kind: entity.kind })
     .map((extension) => extension.namespace)
@@ -421,11 +499,26 @@ async function reconcileEntity(params: {
     }))
   ) {
     // Unchanged and synced: skip reconciliation. Only where it comes from may
-    // have changed (the file was moved), and later syncs rely on that.
-    if (existing.repository !== file.repository || existing.filePath !== file.filePath) {
+    // have changed (the file was moved), and later syncs rely on that. A file
+    // still written the old way says so on the object, without being applied
+    // again and without a history entry.
+    const stored = existing.warnings ?? [];
+    const warnings = [
+      ...stored.filter((warning) => !isDeprecationWarning(warning)),
+      ...deprecationWarnings,
+    ];
+    const moved =
+      existing.repository !== file.repository || existing.filePath !== file.filePath;
+    const migrated = existing.deprecatedSpellingAllowed && deprecations.length === 0;
+    if (moved || migrated || warnings.join("\n") !== stored.join("\n")) {
       await db
         .update(schema.provenance)
-        .set({ repository: file.repository, filePath: file.filePath })
+        .set({
+          repository: file.repository,
+          filePath: file.filePath,
+          warnings,
+          ...(migrated ? { deprecatedSpellingAllowed: false } : {}),
+        })
         .where(eq(schema.provenance.id, existing.id));
     }
     result.unchanged++;
@@ -440,25 +533,13 @@ async function reconcileEntity(params: {
 
   if (!ownsName) {
     // Fail fast with the owner's details (re-checked under the claim lock).
-    await assertNotOwnedByAnotherProvider({
-      db,
-      providerId,
-      kind: entity.kind,
-      entityName: entity.metadata.name,
-    });
+    await assertNotOwnedByAnotherProvider({ db, providerId, ...identity });
   }
 
   // An object this repository created and GitOps stopped tracking (its provider
   // was deleted, or someone kept it in Checkstack) is taken up again. A kind
   // creates a new object when that one no longer exists.
-  const existingEntityId =
-    ownedEntityId ??
-    (await findDetachedObject({
-      db,
-      kind: entity.kind,
-      entityName: entity.metadata.name,
-      repository: file.repository,
-    }));
+  const existingEntityId = ownedEntityId ?? detached?.entityId;
 
   // Semantic checks the kind (and its extensions) declare. The manifest
   // validator runs the very same function, so the two cannot disagree.
@@ -483,10 +564,15 @@ async function reconcileEntity(params: {
     // no other provider can create the name, and a failed reconcile leaves
     // the claim for the next sync to retry, never an object it cannot track.
     const claim = () =>
-      claimName({ db, providerId, entity, file, secretRefs });
-    await (withClaim
-      ? withClaim({ kind: entity.kind, entityName: entity.metadata.name, fn: claim })
-      : claim());
+      claimName({
+        db,
+        providerId,
+        entity,
+        file,
+        secretRefs,
+        deprecatedSpellingAllowed: detached?.deprecatedSpellingAllowed ?? false,
+      });
+    await (withClaim ? withClaim({ ...identity, fn: claim }) : claim());
   }
 
   // Call base kind reconciler with raw spec (secrets NOT pre-resolved).
@@ -542,15 +628,13 @@ async function reconcileEntity(params: {
     entityId: reconcileResult.entityId,
     status: "synced",
     appliedSections,
-    warnings: reconcileWarnings,
+    warnings: [...deprecationWarnings, ...reconcileWarnings],
+    // Moved to the current form: from now on the old one is rejected.
+    ...(deprecations.length === 0 ? { deprecatedSpellingAllowed: false } : {}),
     resolvedRefs,
     created,
   });
-  references.record({
-    kind: entity.kind,
-    entityName: entity.metadata.name,
-    entityId: reconcileResult.entityId,
-  });
+  references.record({ ...identity, entityId: reconcileResult.entityId });
 
   if (created) {
     result.created++;
@@ -560,7 +644,7 @@ async function reconcileEntity(params: {
 }
 
 /**
- * Claim (kind, name) for this provider: re-check that no other provider owns
+ * Claim an identity for this provider: re-check that no other provider owns
  * it, then turn this provider's row (inserted, or its `pending-` placeholder)
  * into a claim. Runs under the claim lock; the one-owner index is the
  * backstop, so a racing second claim fails instead of creating a duplicate.
@@ -571,19 +655,18 @@ async function claimName({
   entity,
   file,
   secretRefs,
+  deprecatedSpellingAllowed,
 }: {
   db: Db;
   providerId: string;
   entity: EntityEnvelope;
   file: DiscoveredFile;
   secretRefs: string[];
+  /** Carried over from a detached object the claim takes up again. */
+  deprecatedSpellingAllowed: boolean;
 }): Promise<void> {
-  await assertNotOwnedByAnotherProvider({
-    db,
-    providerId,
-    kind: entity.kind,
-    entityName: entity.metadata.name,
-  });
+  const identity = identityOf(entity);
+  await assertNotOwnedByAnotherProvider({ db, providerId, ...identity });
   const claimId = `${CLAIM_ENTITY_ID_PREFIX}${uuidv4()}`;
   const claimMessage =
     "Claimed by this provider: the object is created by this sync.";
@@ -593,8 +676,8 @@ async function claimName({
       .values({
         id: uuidv4(),
         apiVersion: normalizeApiVersion(entity.apiVersion),
-        kind: entity.kind,
-        entityName: entity.metadata.name,
+        ...identity,
+        deprecatedSpellingAllowed,
         entityId: claimId,
         providerId,
         repository: file.repository,
@@ -608,6 +691,7 @@ async function claimName({
       .onConflictDoUpdate({
         target: [
           schema.provenance.providerId,
+          schema.provenance.namespace,
           schema.provenance.kind,
           schema.provenance.entityName,
         ],
@@ -615,18 +699,14 @@ async function claimName({
           entityId: claimId,
           lastSyncHash: "",
           errorMessage: claimMessage,
+          ...(deprecatedSpellingAllowed ? { deprecatedSpellingAllowed } : {}),
           apiVersion: normalizeApiVersion(entity.apiVersion),
         },
       });
   } catch (error) {
     // Another provider claimed it in between (the one-owner index): report
     // that owner, never a raw constraint error.
-    await assertNotOwnedByAnotherProvider({
-      db,
-      providerId,
-      kind: entity.kind,
-      entityName: entity.metadata.name,
-    });
+    await assertNotOwnedByAnotherProvider({ db, providerId, ...identity });
     throw error;
   }
 }
@@ -659,16 +739,10 @@ async function trackObject({
     .where(
       and(
         eq(schema.provenance.providerId, providerId),
-        eq(schema.provenance.kind, entity.kind),
-        eq(schema.provenance.entityName, entity.metadata.name),
+        whereProvenanceIdentity(identityOf(entity)),
       ),
     );
-  await adoptDetachedObject({
-    db,
-    kind: entity.kind,
-    entityName: entity.metadata.name,
-    repository,
-  });
+  await adoptDetachedObject({ db, ...identityOf(entity), repository });
 }
 
 /** Every provenance row of one provider. */
@@ -678,15 +752,17 @@ const loadProviderProvenance = ({ db, providerId }: { db: Db; providerId: string
     .from(schema.provenance)
     .where(eq(schema.provenance.providerId, providerId));
 
-/** This provider's provenance row for one (kind, name), if any. */
+/** This provider's provenance row for one identity, if any. */
 async function findOwnProvenance({
   db,
   providerId,
+  namespace,
   kind,
   entityName,
 }: {
   db: Db;
   providerId: string;
+  namespace: string;
   kind: string;
   entityName: string;
 }): Promise<typeof schema.provenance.$inferSelect | undefined> {
@@ -696,15 +772,14 @@ async function findOwnProvenance({
     .where(
       and(
         eq(schema.provenance.providerId, providerId),
-        eq(schema.provenance.kind, kind),
-        eq(schema.provenance.entityName, entityName),
+        whereProvenanceIdentity({ namespace, kind, entityName }),
       ),
     );
   return rows[0];
 }
 
 /**
- * A (kind, name) another provider already OWNS (its row holds a real object
+ * An identity another provider already OWNS (its row holds a real object
  * id) is a conflict: one provider may never take over, overwrite or later
  * delete another provider's object.
  */
@@ -726,11 +801,13 @@ export class ProvenanceOwnershipConflictError extends Error {
 async function assertNotOwnedByAnotherProvider({
   db,
   providerId,
+  namespace,
   kind,
   entityName,
 }: {
   db: Db;
   providerId: string;
+  namespace: string;
   kind: string;
   entityName: string;
 }): Promise<void> {
@@ -739,15 +816,14 @@ async function assertNotOwnedByAnotherProvider({
     .from(schema.provenance)
     .where(
       and(
-        eq(schema.provenance.kind, kind),
-        eq(schema.provenance.entityName, entityName),
+        whereProvenanceIdentity({ namespace, kind, entityName }),
         ne(schema.provenance.providerId, providerId),
         notLike(schema.provenance.entityId, "pending-%"),
       ),
     );
   if (owner) {
     throw new ProvenanceOwnershipConflictError({
-      kind,
+      kind: qualifiedKindName({ namespace, kind }),
       entityName,
       ownerProviderId: owner.providerId,
       ownerRepository: owner.repository,
@@ -778,7 +854,12 @@ async function detectOrphans(params: {
   const allProvenance = await loadProviderProvenance({ db, providerId });
 
   for (const prov of allProvenance) {
-    const key = `${prov.kind}::${prov.entityName}`;
+    const key = entityKeyOf({
+      namespace: prov.namespace,
+      kind: prov.kind,
+      name: prov.entityName,
+    });
+    const kindName = qualifiedKindName(prov);
     if (!seenEntityKeys.has(key)) {
       if (deletionPolicy === "auto") {
         // Call the kind's delete reconciler before removing provenance
@@ -790,7 +871,7 @@ async function detectOrphans(params: {
         // An object of a kind nobody provides right now cannot be deleted, so
         // its record stays and the deletion is tried again by the next sync.
         if (!kindDef && hasObjectId(prov.entityId)) {
-          const message = missingKindMessage({ kind: prov.kind });
+          const message = missingKindMessage({ kind: kindName });
           await db
             .update(schema.provenance)
             .set({ status: "orphaned", errorMessage: message })
@@ -799,7 +880,7 @@ async function detectOrphans(params: {
           failed.push({
             repository: prov.repository,
             filePath: prov.filePath,
-            message: `${prov.kind} "${prov.entityName}": ${message}`,
+            message: `${kindName} "${prov.entityName}": ${message}`,
           });
           continue;
         }
@@ -828,7 +909,7 @@ async function detectOrphans(params: {
             failed.push({
               repository: prov.repository,
               filePath: prov.filePath,
-              message: `${prov.kind} "${prov.entityName}": could not be deleted: ${extractErrorMessage(deleteError)}`,
+              message: `${kindName} "${prov.entityName}": could not be deleted: ${extractErrorMessage(deleteError)}`,
             });
             continue;
           }
@@ -874,7 +955,12 @@ async function markObjectsOfBrokenFiles({
 }): Promise<void> {
   if (broken.length === 0) return;
   for (const row of await loadProviderProvenance({ db, providerId })) {
-    if (appliedEntityKeys.has(entityKeyOf({ kind: row.kind, name: row.entityName }))) continue;
+    const key = entityKeyOf({
+      namespace: row.namespace,
+      kind: row.kind,
+      name: row.entityName,
+    });
+    if (appliedEntityKeys.has(key)) continue;
     const issue = brokenFileOf({ row, broken });
     if (!issue) continue;
     await db
@@ -908,6 +994,8 @@ async function upsertProvenance(params: {
   resolvedRefs?: ResolvedRefs;
   /** This sync created the object. */
   created?: boolean;
+  /** Set to false once the object syncs in the current form. */
+  deprecatedSpellingAllowed?: false;
   logger?: Pick<Logger, "warn">;
 }): Promise<void> {
   const {
@@ -925,7 +1013,9 @@ async function upsertProvenance(params: {
     warnings,
     resolvedRefs,
     created = false,
+    deprecatedSpellingAllowed,
   } = params;
+  const identity = identityOf(entity);
   // The sync-history event decided inside the upsert, appended after it.
   let pendingEvent: NewProvenanceEvent | undefined;
   // Pure-db select + upsert (no plugin/secret RPC between them): one scoped
@@ -939,8 +1029,7 @@ async function upsertProvenance(params: {
         .where(
           and(
             eq(schema.provenance.providerId, providerId),
-            eq(schema.provenance.kind, entity.kind),
-            eq(schema.provenance.entityName, entity.metadata.name),
+            whereProvenanceIdentity(identity),
           ),
         );
 
@@ -977,6 +1066,7 @@ async function upsertProvenance(params: {
         if (!outcome) return;
         pendingEvent = {
           provenanceId: args.provenanceId,
+          namespace: identity.namespace,
           kind: entity.kind,
           entityId: args.resolvedEntityId,
           entityName: entity.metadata.name,
@@ -1009,8 +1099,6 @@ async function upsertProvenance(params: {
           .set({
             lastSyncHash: contentHash,
             secretRefs,
-            // Rewrite an alias to the current version on every re-sync, so a
-            // stored row converges to `checkstack.io/v1` without a data migration.
             apiVersion: normalizeApiVersion(entity.apiVersion),
             entityTitle: entity.metadata.title ?? null,
             // Preserve existing entityId on error retries; update on successful reconcile
@@ -1020,6 +1108,7 @@ async function upsertProvenance(params: {
             status,
             errorMessage: errorMessage ?? null,
             warnings: warnings ?? [],
+            ...(deprecatedSpellingAllowed === undefined ? {} : { deprecatedSpellingAllowed }),
             repository: file.repository,
             filePath: file.filePath,
             lastSyncedAt: new Date(),
@@ -1037,8 +1126,7 @@ async function upsertProvenance(params: {
       await tx.insert(schema.provenance).values({
         id: provenanceId,
         apiVersion: normalizeApiVersion(entity.apiVersion),
-        kind: entity.kind,
-        entityName: entity.metadata.name,
+        ...identity,
         entityTitle: entity.metadata.title ?? null,
         entityId: resolvedEntityId,
         providerId,
@@ -1077,7 +1165,7 @@ async function appendEventBestEffort({
     await appendProvenanceEvent({ db, event });
   } catch (error) {
     logger?.warn(
-      `Reconciler: failed to record sync history for ${event.kind}/${event.entityName}: ${error}`,
+      `Reconciler: failed to record sync history for ${entityKeyOf({ namespace: event.namespace, kind: event.kind, name: event.entityName })}: ${error}`,
     );
   }
 }
@@ -1120,6 +1208,7 @@ export async function recordDeletion({
     logger,
     event: {
       provenanceId: provenance.id,
+      namespace: provenance.namespace,
       kind: provenance.kind,
       entityId: provenance.entityId,
       entityName: provenance.entityName,

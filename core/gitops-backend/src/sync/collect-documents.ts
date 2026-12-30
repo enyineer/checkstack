@@ -1,5 +1,11 @@
 import type { DiscoveryResult } from "@checkstack/gitops-backend-api";
 import { countLabel } from "@checkstack/common";
+import {
+  entityKeyOf,
+  namespaceOf,
+  qualifiedKindName,
+  upgradeDeprecatedSpelling,
+} from "@checkstack/gitops-common";
 import { collectSecretNames } from "@checkstack/secrets-common";
 import type * as schema from "../schema";
 import { parseEntityDocuments, type ParseResult } from "./document-parser";
@@ -37,10 +43,6 @@ const parseFile = ({ content }: { content: string }): ParseResult =>
       }
     : parseEntityDocuments({ content });
 
-/** The key an object is known by within a provider. */
-export const entityKeyOf = ({ kind, name }: { kind: string; name: string }): string =>
-  `${kind}::${name}`;
-
 /** Something a sync could not read or did not apply, and where. */
 export interface SyncIssue {
   repository: string;
@@ -49,9 +51,9 @@ export interface SyncIssue {
 }
 
 export interface CollectedDocuments {
-  /** The documents to apply, at most one per kind and name. */
+  /** The documents to apply, at most one per identity (see `entityKeyOf`). */
   entities: CollectedEntity[];
-  /** Every kind and name a readable document declares, applied or not. */
+  /** Every identity a readable document declares, applied or not. */
   seenEntityKeys: Set<string>;
   /** Repositories and files the scraper could not read. */
   unread: SyncIssue[];
@@ -91,8 +93,11 @@ const isAt = ({
 export async function collectDocuments({
   discovery,
   loadProvenance,
+  isCheckstackKind,
 }: {
   discovery: DiscoveryResult;
+  /** Whether Checkstack's namespace has a kind of this name. */
+  isCheckstackKind: (kind: string) => boolean;
   /** This provider's rows. Only called when they are needed to decide. */
   loadProvenance: () => Promise<ProvenanceRow[]>;
 }): Promise<CollectedDocuments> {
@@ -117,11 +122,22 @@ export async function collectDocuments({
         mentions: mentionsCheckstack(file.content),
       });
     }
-    for (const { entity, contentHash } of entities) {
-      const key = entityKeyOf({ kind: entity.kind, name: entity.metadata.name });
+    for (const { entity: authored, contentHash } of entities) {
+      // The old spelling is read here, so everything after sees the current
+      // form. The hash stays that of the text as written.
+      const { entity, deprecations } = upgradeDeprecatedSpelling({
+        entity: authored,
+        isCheckstackKind,
+      });
+      const key = entityKeyOf({
+        namespace: namespaceOf(entity.apiVersion),
+        kind: entity.kind,
+        name: entity.metadata.name,
+      });
       const list = candidates.get(key) ?? [];
       list.push({
         entity,
+        deprecations,
         contentHash,
         file,
         secretRefs: collectSecretNames({ value: entity.spec }),
@@ -135,7 +151,7 @@ export async function collectDocuments({
     invalid.length > 0 || [...candidates.values()].some((list) => list.length > 1);
   const rows = new Map(
     (mustDecide ? await loadProvenance() : []).map((row) => [
-      entityKeyOf({ kind: row.kind, name: row.entityName }),
+      entityKeyOf({ namespace: row.namespace, kind: row.kind, name: row.entityName }),
       row,
     ]),
   );
@@ -160,7 +176,11 @@ export async function collectDocuments({
       list.find(({ file }) => file.repository === row?.repository) ??
       list[0];
     if (!winner) continue;
-    const { kind, metadata } = winner.entity;
+    const { metadata } = winner.entity;
+    const kind = qualifiedKindName({
+      namespace: namespaceOf(winner.entity.apiVersion),
+      kind: winner.entity.kind,
+    });
 
     // The file the object comes from may still declare it, but could not be
     // read or understood this time.

@@ -7,10 +7,12 @@ import { GitOpsApi } from "@checkstack/gitops-common";
  * Returns provenance data and loading state so callers can
  * disable editing and show a lock banner.
  *
+ * @param params.namespace - Namespace of the kind; Checkstack's when left out
  * @param params.kind - Entity kind (e.g. "System", "Group")
  * @param params.entityId - Plugin-specific entity ID (e.g. catalog system UUID)
  */
 export const useProvenanceLock = (params: {
+  namespace?: string;
   kind: string;
   entityId: string | undefined;
 }) => {
@@ -21,7 +23,11 @@ export const useProvenanceLock = (params: {
   // editor. Without the rule there is no lock to show; the backend still
   // refuses edits to a managed entity.
   const read = gitopsClient.getProvenance.useGatedQuery(
-    { kind: params.kind, entityId: params.entityId ?? "" },
+    {
+      namespace: params.namespace,
+      kind: params.kind,
+      entityId: params.entityId ?? "",
+    },
     { enabled: !!params.entityId },
   );
   // A lock is only shown from a ready answer; a failed read shows no lock

@@ -34,7 +34,7 @@ export const Default: Story = {
         </TableHeader>
         <TableBody>
           <TableRow>
-            <TableCell>api.checkstack.io</TableCell>
+            <TableCell>api.example.com</TableCell>
             <TableCell>HTTP probe</TableCell>
             <TableCell><StatusBadge status="up" label="Healthy" /></TableCell>
             <TableCell className="text-right">42 ms</TableCell>

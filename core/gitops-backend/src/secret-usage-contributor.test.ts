@@ -4,6 +4,7 @@ import { provenanceRowsToCandidates } from "./secret-usage-contributor";
 const rows = [
   {
     id: "p1",
+    namespace: "checkstack.dev",
     kind: "HealthCheck",
     entityName: "orders",
     repository: "infra",
@@ -12,6 +13,7 @@ const rows = [
   },
   {
     id: "p2",
+    namespace: "checkstack.dev",
     kind: "Automation",
     entityName: "nightly",
     repository: "infra",

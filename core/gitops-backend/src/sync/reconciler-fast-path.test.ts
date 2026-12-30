@@ -11,8 +11,8 @@ metadata:
   name: test-entity
 spec: {}`;
 
-describe("GitOps reconciler accepts the v1alpha1 alias", () => {
-  it("syncs a v1alpha1 manifest through the same kind and stores v1", async () => {
+describe("GitOps reconciler and the deprecated apiVersion", () => {
+  it("does not create a new object written with it", async () => {
     const aliasYaml = DUMMY_YAML.replace(
       `apiVersion: ${CHECKSTACK_API_VERSION}`,
       "apiVersion: checkstack.io/v1alpha1",
@@ -67,17 +67,15 @@ describe("GitOps reconciler accepts the v1alpha1 alias", () => {
       },
     });
 
-    // The alias resolved to the registered kind, so the sync created the object.
-    expect(result.created).toBe(1);
-    expect(reconcileMock).toHaveBeenCalledTimes(1);
-    // Stored provenance is normalized to the current version, not the alias.
-    const stored = inserted.filter(
-      (row) => row.kind === "TestKind" && "apiVersion" in row,
-    );
-    expect(stored.length).toBeGreaterThan(0);
-    for (const row of stored) {
-      expect(row.apiVersion).toBe(CHECKSTACK_API_VERSION);
-    }
+    expect(result.created).toBe(0);
+    expect(result.errors).toBe(1);
+    expect(reconcileMock).not.toHaveBeenCalled();
+    const [row] = inserted.filter((entry) => "apiVersion" in entry);
+    expect(row?.status).toBe("error");
+    expect(row?.errorMessage).toContain("write checkstack.dev/v1");
+    // Stored under the current version and namespace.
+    expect(row?.apiVersion).toBe(CHECKSTACK_API_VERSION);
+    expect(row?.namespace).toBe("checkstack.dev");
   });
 });
 

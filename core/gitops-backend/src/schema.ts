@@ -7,6 +7,7 @@ import {
   index,
   uniqueIndex,
   jsonb,
+  boolean,
   primaryKey,
   customType,
 } from "drizzle-orm/pg-core";
@@ -73,6 +74,8 @@ export const providers = pgTable("providers", {
 export const provenance = pgTable("provenance", {
   id: text("id").primaryKey(),
   apiVersion: text("api_version").notNull(),
+  /** Namespace of the kind (`checkstack.dev`); part of the object's identity. */
+  namespace: text("namespace").notNull(),
   kind: text("kind").notNull(),
   entityName: text("entity_name").notNull(),
   /** The manifest's human title (`metadata.title`), when it has one. */
@@ -106,47 +109,64 @@ export const provenance = pgTable("provenance", {
   errorMessage: text("error_message"),
   /** Warnings about unresolved secret templates in non-secret fields. */
   warnings: text("warnings").array().default([]),
+  /**
+   * The manifest may still use the deprecated spelling: true only for an object
+   * that existed when Checkstack was upgraded, until it syncs in the current
+   * form (see `allowsDeprecatedSpelling`).
+   */
+  deprecatedSpellingAllowed: boolean("deprecated_spelling_allowed")
+    .notNull()
+    .default(false),
   lastSyncedAt: timestamp("last_synced_at").defaultNow().notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (t) => ({
   /**
    * Provenance is scoped by provider: each provider has at most one row per
-   * (kind, name), its own view of that manifest (synced, error, orphaned).
+   * (namespace, kind, name), its own view of that manifest (synced, error,
+   * orphaned).
    */
-  providerKindNameUnique: uniqueIndex("provenance_provider_kind_name_unique").on(
+  providerIdentityUnique: uniqueIndex("provenance_provider_identity_unique").on(
     t.providerId,
+    t.namespace,
     t.kind,
     t.entityName,
   ),
   /**
-   * One OWNER per (kind, name) across all providers: only one row may hold a
+   * One OWNER per (namespace, kind, name) across all providers: only one row may hold a
    * real object id. A second provider declaring the same name gets a
    * `pending-` placeholder row with a conflict error, never the object. A
    * `claimed-` row (a name claimed before its object is created) counts as
    * the owner too.
    */
-  ownerKindNameUnique: uniqueIndex("provenance_owner_kind_name_unique")
-    .on(t.kind, t.entityName)
+  ownerIdentityUnique: uniqueIndex("provenance_owner_identity_unique")
+    .on(t.namespace, t.kind, t.entityName)
     .where(sql`${t.entityId} NOT LIKE 'pending-%'`),
 }));
 
 /**
  * Objects GitOps created and no longer tracks, because their provider was
  * deleted or someone chose to keep them in Checkstack. When a file of the same
- * repository declares the same kind and name again, the sync continues with this
+ * repository declares the same namespace, kind and name again, the sync continues with this
  * object instead of creating a second one.
  */
 export const detachedObjects = pgTable(
   "detached_objects",
   {
+    namespace: text("namespace").notNull(),
     kind: text("kind").notNull(),
     entityName: text("entity_name").notNull(),
     repository: text("repository").notNull(),
     entityId: text("entity_id").notNull(),
+    /** Carried over from the provenance row, see there. */
+    deprecatedSpellingAllowed: boolean("deprecated_spelling_allowed")
+      .notNull()
+      .default(false),
     detachedAt: timestamp("detached_at").defaultNow().notNull(),
   },
   (t) => ({
-    pk: primaryKey({ columns: [t.kind, t.entityName, t.repository] }),
+    pk: primaryKey({
+      columns: [t.namespace, t.kind, t.entityName, t.repository],
+    }),
   }),
 );
 
@@ -163,6 +183,7 @@ export const provenanceEvents = pgTable(
     provenanceId: text("provenance_id").references(() => provenance.id, {
       onDelete: "set null",
     }),
+    namespace: text("namespace").notNull(),
     kind: text("kind").notNull(),
     entityId: text("entity_id").notNull(),
     entityName: text("entity_name").notNull(),

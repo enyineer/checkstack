@@ -1,3 +1,4 @@
+import { qualifiedKindName } from "@checkstack/gitops-common";
 import { sql } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import { gitopsAccess, pluginMetadata } from "@checkstack/gitops-common";
@@ -10,6 +11,7 @@ import * as schema from "./schema";
 /** Rows of `provenance` that carry secret references. */
 export interface ProvenanceSecretRow {
   id: string;
+  namespace: string;
   kind: string;
   entityName: string;
   repository: string;
@@ -35,7 +37,7 @@ export function provenanceRowsToCandidates({
         secretName,
         objectType: `${pluginMetadata.pluginId}.provenance`,
         objectId: row.id,
-        objectName: `${row.kind} ${row.entityName}`,
+        objectName: `${qualifiedKindName(row)} ${row.entityName}`,
         fieldPath: `${row.repository}:${row.filePath}`,
       });
     }
@@ -65,6 +67,7 @@ export function createGitOpsSecretReferenceContributor({
       const rows = await db
         .select({
           id: p.id,
+          namespace: p.namespace,
           kind: p.kind,
           entityName: p.entityName,
           repository: p.repository,

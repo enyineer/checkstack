@@ -260,7 +260,7 @@ export default createBackendPlugin({
         const { resolver: secretResolver } = secrets;
         for (const taken of kindRegistry.displacedRegistrations()) {
           logger.warn(
-            `GitOps ${taken.what} "${taken.name}" of third-party plugin '${taken.pluginId}' was removed: first-party plugin '${taken.displacedBy}' claimed the name.`,
+            `GitOps kind extension "${taken.name}" of third-party plugin '${taken.pluginId}' was removed: first-party plugin '${taken.displacedBy}' claimed the name.`,
           );
         }
         // A rotated or deleted secret changes what entities referencing it

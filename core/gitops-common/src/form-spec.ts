@@ -1,13 +1,14 @@
 import { z } from "zod";
 import { field, getConfigMeta, type FormDefinition } from "@checkstack/common";
 import { entityRefSchema, entityRefTo, type EntityRef } from "./entity-ref";
+import { CHECKSTACK_API_VERSION, normalizeApiVersion } from "./namespace";
 
 /**
  * Derive a GitOps kind spec from the SAME schema the editor form, the contract
  * and the AI propose tool use, so the three cannot drift.
  *
  * - Every `field.resource` field (an id the form picks) becomes an entity
- *   reference (`{ kind, name }`) under the key you map it to in `refs`. A
+ *   reference (`{ apiVersion, kind, name }`) under the key you map it to in `refs`. A
  *   resource field you neither map nor `omit` throws when the module loads, so
  *   a new picker in the form cannot silently become an unresolvable id in YAML.
  * - Every other field keeps its schema, bounds, labels and descriptions.
@@ -87,17 +88,19 @@ export function toGitOpsSpec<
       specKey = ref.as;
       const label = labelOf(child) ?? key;
       const multiple = resource?.multiple === true || unwrapAll(child) instanceof z.ZodArray;
+      const apiVersion = ref.apiVersion ?? CHECKSTACK_API_VERSION;
+      const shape = `{ apiVersion: ${apiVersion}, kind: ${ref.kind}, name: <metadata.name> }`;
       const description =
         ref.description ??
         (multiple
-          ? `${label}: a list of { kind: ${ref.kind}, name: <metadata.name> } references.`
-          : `${label}: { kind: ${ref.kind}, name: <metadata.name> }.`);
+          ? `${label}: a list of ${shape} references.`
+          : `${label}: ${shape}.`);
       // The reference's `kind` is a literal: a ref to another kind is a schema
       // error, never an id of the wrong kind stored in this field.
-      const target = entityRefTo(ref.kind);
+      const target = entityRefTo({ apiVersion, kind: ref.kind });
       const base = multiple ? z.array(target) : target;
       schema = (optional ? base.optional() : base).describe(description);
-      fields.push({ formKey: key, specKey, ref: { kind: ref.kind, label, multiple } });
+      fields.push({ formKey: key, specKey, ref: { apiVersion, kind: ref.kind, label, multiple } });
     } else {
       if (resource !== undefined) {
         problems.push(
@@ -157,7 +160,11 @@ export function toGitOpsSpec<
       }
       const resolveOne = async (candidate: unknown): Promise<string> => {
         const parsed = entityRefSchema.parse(candidate);
-        if (entry.ref && parsed.kind !== entry.ref.kind) {
+        if (
+          entry.ref &&
+          (parsed.kind !== entry.ref.kind ||
+            normalizeApiVersion(parsed.apiVersion) !== normalizeApiVersion(entry.ref.apiVersion))
+        ) {
           throw new Error(
             `${entry.ref.label} ref "${parsed.name}" has kind ${parsed.kind}; it must reference a ${entry.ref.kind}.`,
           );
@@ -190,12 +197,14 @@ export interface GitOpsSpecField {
   formKey: string;
   specKey: string;
   /** Set when the field is an entity reference in the spec. */
-  ref?: { kind: string; label: string; multiple: boolean };
+  ref?: { apiVersion: string; kind: string; label: string; multiple: boolean };
 }
 
 interface RefTarget {
   /** The spec key, e.g. `systemRef` for the form's `systemId`. */
   as: string;
+  /** The apiVersion of that kind; Checkstack's own when left out. */
+  apiVersion?: string;
   /** The GitOps kind the reference points at, e.g. `System`. */
   kind: string;
   /** GitOps-specific description of the reference. */

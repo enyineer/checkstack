@@ -1,11 +1,10 @@
 import type { SafeDatabase } from "@checkstack/backend-api";
-import { extractEntityRefs } from "@checkstack/gitops-common";
+import { entityKeyOf, extractEntityRefs, namespaceOf } from "@checkstack/gitops-common";
 import { notLike } from "drizzle-orm";
 import * as schema from "../schema";
-import { entityKeyOf } from "./collect-documents";
 import { hasObjectId } from "./provenance-event.logic";
 
-/** `<Kind>::<name>` to the object id it resolved to, null when to nothing. */
+/** `entityKeyOf` (`<Kind>::<name>` for our kinds) to the object id it resolved to, null when to nothing. */
 export type ResolvedRefs = Record<string, string | null>;
 
 export interface ReferenceIndex {
@@ -21,7 +20,12 @@ export interface ReferenceIndex {
     spec: unknown;
   }): Promise<boolean>;
   /** An object this sync applied, so files after it are compared with its id. */
-  record(args: { kind: string; entityName: string; entityId: string }): void;
+  record(args: {
+    namespace: string;
+    kind: string;
+    entityName: string;
+    entityId: string;
+  }): void;
 }
 
 interface CurrentObjects {
@@ -45,6 +49,7 @@ export function createReferenceIndex({
     const { provenance, detachedObjects } = schema;
     const rows = await db
       .select({
+        namespace: provenance.namespace,
         kind: provenance.kind,
         entityName: provenance.entityName,
         entityId: provenance.entityId,
@@ -57,15 +62,15 @@ export function createReferenceIndex({
       owners: new Map(
         rows
           .filter(({ entityId }) => hasObjectId(entityId))
-          .map(({ kind, entityName, entityId, status }) => [
-            entityKeyOf({ kind, name: entityName }),
+          .map(({ namespace, kind, entityName, entityId, status }) => [
+            entityKeyOf({ namespace, kind, name: entityName }),
             { entityId, synced: status === "synced" },
           ]),
       ),
       detached: new Set(
         detached.map(
-          ({ kind, entityName, entityId }) =>
-            `${entityKeyOf({ kind, name: entityName })}::${entityId}`,
+          ({ namespace, kind, entityName, entityId }) =>
+            `${entityKeyOf({ namespace, kind, name: entityName })}::${entityId}`,
         ),
       ),
     };
@@ -73,7 +78,9 @@ export function createReferenceIndex({
 
   return {
     async areCurrent({ stored, spec }) {
-      const keys = stored ? Object.keys(stored) : extractEntityRefs(spec).map((ref) => entityKeyOf(ref));
+      const keys = stored ? Object.keys(stored) : extractEntityRefs(spec).map((ref) =>
+            entityKeyOf({ namespace: namespaceOf(ref.apiVersion), kind: ref.kind, name: ref.name }),
+          );
       if (keys.length === 0) return true;
       current ??= await load();
       const { owners, detached } = current;
@@ -87,8 +94,8 @@ export function createReferenceIndex({
         return detached.has(`${key}::${entityId}`);
       });
     },
-    record({ kind, entityName, entityId }) {
-      current?.owners.set(entityKeyOf({ kind, name: entityName }), {
+    record({ namespace, kind, entityName, entityId }) {
+      current?.owners.set(entityKeyOf({ namespace, kind, name: entityName }), {
         entityId,
         synced: true,
       });

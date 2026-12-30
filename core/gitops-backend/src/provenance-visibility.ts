@@ -14,7 +14,11 @@ import {
   type AccessRule,
   type ReadScope,
 } from "@checkstack/common";
-import { gitopsAccess } from "@checkstack/gitops-common";
+import {
+  gitopsAccess,
+  parseQualifiedKindName,
+  qualifiedKindName,
+} from "@checkstack/gitops-common";
 import * as schema from "./schema";
 
 /**
@@ -34,7 +38,11 @@ import * as schema from "./schema";
  */
 export type ProvenanceVisibility =
   | { readonly mode: "full" }
-  | { readonly mode: "scoped"; readonly byKind: ReadonlyMap<string, ReadScope> };
+  | {
+      readonly mode: "scoped";
+      /** By `qualifiedKindName`: a same-named kind elsewhere is another kind. */
+      readonly byKind: ReadonlyMap<string, ReadScope>;
+    };
 
 const PENDING_PREFIX = "pending-";
 
@@ -44,27 +52,29 @@ export function isProvenanceRowVisible({
   row,
 }: {
   visibility: ProvenanceVisibility;
-  row: { kind: string; entityId: string };
+  row: { namespace: string; kind: string; entityId: string };
 }): boolean {
   if (visibility.mode === "full") return true;
   // A placeholder or a claim names no object yet: admins only.
   if (!hasObjectId(row.entityId)) return false;
-  const scope = visibility.byKind.get(row.kind);
+  const scope = visibility.byKind.get(qualifiedKindName(row));
   return scope !== undefined && readScopeAllows({ scope, id: row.entityId });
 }
 
 /** The visible subset of `entityIds` of one kind, in input order (pure). */
 export function filterVisibleEntityIds({
   visibility,
+  namespace,
   kind,
   entityIds,
 }: {
   visibility: ProvenanceVisibility;
+  namespace: string;
   kind: string;
   entityIds: readonly string[];
 }): string[] {
   return entityIds.filter((entityId) =>
-    isProvenanceRowVisible({ visibility, row: { kind, entityId } }),
+    isProvenanceRowVisible({ visibility, row: { namespace, kind, entityId } }),
   );
 }
 
@@ -80,9 +90,14 @@ export function provenanceVisibilitySql({
 }): SQL | undefined {
   if (visibility.mode === "full") return undefined;
   const perKind: SQL[] = [];
-  for (const [kind, scope] of visibility.byKind) {
+  for (const [qualified, scope] of visibility.byKind) {
     const scoped = readScopeSql({ scope, column: schema.provenance.entityId });
-    const clause = and(eq(schema.provenance.kind, kind), scoped);
+    const { namespace, kind } = parseQualifiedKindName(qualified);
+    const clause = and(
+      eq(schema.provenance.namespace, namespace),
+      eq(schema.provenance.kind, kind),
+      scoped,
+    );
     if (clause) perKind.push(clause);
   }
   if (perKind.length === 0) return sql`false`;
@@ -103,7 +118,7 @@ export async function resolveProvenanceVisibility({
   kinds,
 }: {
   context: Pick<RpcContext, "auth" | "user">;
-  /** The `readAccess` rule of every registered kind that declares one. */
+  /** `readAccess` of every registered kind that declares one, by `qualifiedKindName`. */
   readRules: ReadonlyMap<string, AccessRule>;
   kinds?: readonly string[];
 }): Promise<ProvenanceVisibility> {

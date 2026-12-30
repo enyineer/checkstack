@@ -146,7 +146,7 @@ export const ProvenanceStatus = () => {
     },
   });
   const requestDelete = async (entry: Provenance) => {
-    const kind = kindLabel({ kind: entry.kind });
+    const kind = kindLabel({ kind: entry.kind, namespace: entry.namespace });
     const confirmed = await confirm.confirmDelete({
       type: kind.toLowerCase(),
       name: entityDisplayName(entry),
@@ -225,7 +225,7 @@ export const ProvenanceStatus = () => {
         priority: "medium",
         card: true,
         width: "10rem",
-        cell: ({ kind }) => kindLabel({ kind }),
+        cell: ({ kind, namespace }) => kindLabel({ kind, namespace }),
       },
       timeColumn<Provenance>({
         id: "lastSynced",

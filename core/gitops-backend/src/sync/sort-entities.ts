@@ -1,5 +1,9 @@
-import type { EntityEnvelope } from "@checkstack/gitops-common";
-import { extractEntityRefs } from "@checkstack/gitops-common";
+import type { DeprecatedSpelling, EntityEnvelope } from "@checkstack/gitops-common";
+import {
+  entityKeyOf,
+  extractEntityRefs,
+  namespaceOf,
+} from "@checkstack/gitops-common";
 import type { DiscoveredFile } from "@checkstack/gitops-backend-api";
 
 // ─── Types ─────────────────────────────────────────────────────────────────
@@ -8,9 +12,18 @@ export interface CollectedEntity {
   entity: EntityEnvelope;
   contentHash: string;
   file: DiscoveredFile;
+  /** Places written the old way (the entity itself is in the current form). */
+  deprecations?: DeprecatedSpelling[];
   /** Secret names referenced via ${{ secrets.NAME }} in this entity's spec. */
   secretRefs?: string[];
 }
+
+const keyOf = ({ entity }: CollectedEntity): string =>
+  entityKeyOf({
+    namespace: namespaceOf(entity.apiVersion),
+    kind: entity.kind,
+    name: entity.metadata.name,
+  });
 
 /** Entities that reference each other in a circle, so no order exists. */
 export class DependencyCycleError extends Error {
@@ -21,7 +34,7 @@ export class DependencyCycleError extends Error {
   constructor({ sorted, blocked }: { sorted: CollectedEntity[]; blocked: CollectedEntity[] }) {
     super(
       `Dependency cycle detected among entities: ${blocked
-        .map(({ entity }) => `${entity.kind}::${entity.metadata.name}`)
+        .map((entry) => keyOf(entry))
         .join(", ")}`,
     );
     this.name = "DependencyCycleError";
@@ -35,7 +48,7 @@ export class DependencyCycleError extends Error {
 /**
  * Sort entities by dependency order using entity refs found in their specs.
  *
- * 1. Build a map of all collected entities keyed by "Kind::name"
+ * 1. Build a map of all collected entities keyed by `entityKeyOf`
  * 2. For each entity, extract entity refs from its spec via extractEntityRefs()
  * 3. Filter to refs that exist in the collected set (ignore external/unknown refs)
  * 4. Exclude self-references (an entity referencing itself is not a dependency)
@@ -53,7 +66,7 @@ export function sortEntitiesByDependency({
   // Build entity key → index map
   const keyToIndex = new Map<string, number>();
   for (const [i, e] of entities.entries()) {
-    keyToIndex.set(`${e.entity.kind}::${e.entity.metadata.name}`, i);
+    keyToIndex.set(keyOf(e), i);
   }
 
   // Build adjacency list: edges[i] = indices that i depends on
@@ -65,11 +78,15 @@ export function sortEntitiesByDependency({
     const spec = collected.entity.spec;
     if (!spec) continue;
 
-    const selfKey = `${collected.entity.kind}::${collected.entity.metadata.name}`;
+    const selfKey = keyOf(collected);
     const refs = extractEntityRefs(spec);
 
     for (const ref of refs) {
-      const refKey = `${ref.kind}::${ref.name}`;
+      const refKey = entityKeyOf({
+        namespace: namespaceOf(ref.apiVersion),
+        kind: ref.kind,
+        name: ref.name,
+      });
 
       // Skip self-references and refs to entities not in this batch
       if (refKey === selfKey) continue;

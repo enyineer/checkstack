@@ -19,6 +19,11 @@ export const gitopsHooks = {
     version: 1,
     description: "A GitOps sync event was recorded.",
     payload: z.object({
+      /**
+       * Namespace of the kind. Absent on an event queued before the upgrade,
+       * which is always one of Checkstack's own kinds.
+       */
+      namespace: z.string().optional(),
       /** The entity kind, e.g. `"System"`. */
       kind: z.string(),
       /** The platform id of the managed entity. */

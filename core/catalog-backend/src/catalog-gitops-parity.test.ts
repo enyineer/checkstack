@@ -436,7 +436,7 @@ function createWorld() {
     }: {
       namespace: string;
       systemId: string;
-      refs: Array<{ kind: string; name: string }>;
+      refs: Array<{ apiVersion: string; kind: string; name: string }>;
     }) =>
       extension(namespace).reconcile({
         entity: envelope({ kind: "System", name: "sys" }),
@@ -720,7 +720,7 @@ describe("catalog GitOps writes have the same side effects as the API", () => {
     await git.gitops.extension({
       namespace: systemGroupsExtensionStatic.namespace,
       systemId: "sys-1",
-      refs: [{ kind: "Group", name: "b" }],
+      refs: [{ apiVersion: "checkstack.dev/v1", kind: "Group", name: "b" }],
     });
 
     const gitLog = git.take();
@@ -749,7 +749,7 @@ describe("catalog GitOps writes have the same side effects as the API", () => {
     await world.gitops.extension({
       namespace: systemGroupsExtensionStatic.namespace,
       systemId: "sys-b",
-      refs: [{ kind: "Group", name: "shared" }],
+      refs: [{ apiVersion: "checkstack.dev/v1", kind: "Group", name: "shared" }],
     });
     // A re-syncs its Group and its System (which declares other groups).
     await world.gitops.reconcile({
@@ -760,7 +760,7 @@ describe("catalog GitOps writes have the same side effects as the API", () => {
     await world.gitops.extension({
       namespace: systemGroupsExtensionStatic.namespace,
       systemId: "sys-a",
-      refs: [{ kind: "Group", name: "other" }],
+      refs: [{ apiVersion: "checkstack.dev/v1", kind: "Group", name: "other" }],
     });
     expect(world.systemGroups).toContainEqual({ groupId: "g-shared", systemId: "sys-b" });
     expect(world.systemGroups).toContainEqual({ groupId: "g-other", systemId: "sys-a" });
@@ -769,7 +769,7 @@ describe("catalog GitOps writes have the same side effects as the API", () => {
     await world.gitops.extension({
       namespace: systemGroupsExtensionStatic.namespace,
       systemId: "sys-b",
-      refs: [{ kind: "Group", name: "other" }],
+      refs: [{ apiVersion: "checkstack.dev/v1", kind: "Group", name: "other" }],
     });
     expect(world.systemGroups.toSorted((x, y) => x.systemId.localeCompare(y.systemId))).toEqual([
       { groupId: "g-other", systemId: "sys-a" },
@@ -801,7 +801,7 @@ describe("catalog GitOps writes have the same side effects as the API", () => {
     await git.gitops.extension({
       namespace: systemEnvironmentsExtensionStatic.namespace,
       systemId: "sys-1",
-      refs: [{ kind: "Environment", name: "prod" }],
+      refs: [{ apiVersion: "checkstack.dev/v1", kind: "Environment", name: "prod" }],
     });
 
     const gitLog = git.take();

@@ -1,14 +1,26 @@
 import { useMemo } from "react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
-import { GitOpsApi, type Provenance } from "@checkstack/gitops-common";
+import {
+  CHECKSTACK_NAMESPACE,
+  entityKeyOf,
+  GitOpsApi,
+  type Provenance,
+} from "@checkstack/gitops-common";
 
 export interface ProvenanceLock {
   isLocked: boolean;
   provenance: Provenance | null;
 }
 
-const lockKey = ({ kind, entityId }: { kind: string; entityId: string }) =>
-  `${kind}::${entityId}`;
+const lockKey = ({
+  namespace,
+  kind,
+  entityId,
+}: {
+  namespace: string;
+  kind: string;
+  entityId: string;
+}) => entityKeyOf({ namespace, kind, name: entityId });
 
 /**
  * Bulk variant of `useProvenanceLock`. Issues a single `listSyncedProvenance` query
@@ -27,17 +39,26 @@ export const useProvenanceLocks = () => {
   const lockMap = useMemo(() => {
     const map = new Map<string, Provenance>();
     for (const p of provenances ?? []) {
-      map.set(lockKey({ kind: p.kind, entityId: p.entityId }), p);
+      map.set(lockKey(p), p);
     }
     return map;
   }, [provenances]);
 
   const getLock = (params: {
+    /** Namespace of the kind; Checkstack's when left out. */
+    namespace?: string;
     kind: string;
     entityId: string | undefined;
   }): ProvenanceLock => {
     if (!params.entityId) return { isLocked: false, provenance: null };
-    const provenance = lockMap.get(lockKey({ kind: params.kind, entityId: params.entityId })) ?? null;
+    const provenance =
+      lockMap.get(
+        lockKey({
+          namespace: params.namespace ?? CHECKSTACK_NAMESPACE,
+          kind: params.kind,
+          entityId: params.entityId,
+        }),
+      ) ?? null;
     return { isLocked: !!provenance, provenance };
   };
 

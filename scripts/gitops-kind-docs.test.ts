@@ -140,6 +140,7 @@ spec:
 `,
       kindRegistry,
       lookupProvenance: async () => [],
+      lookupDetached: async () => [],
       secretExists: async () => true,
     });
     const paths = result.documents[0]?.issues.map((issue) => issue.path) ?? [];
@@ -213,19 +214,49 @@ describe("GitOps YAML accepted before the form-derived specs", () => {
     }
     const frozen = JSON.parse(readFileSync(FROZEN_EXAMPLES_FILE, "utf8")) as FrozenExample[];
     expect(frozen.length).toBeGreaterThan(10);
+    // These are the manifests of objects that already exist: written the old
+    // way, they are accepted with a warning.
     const failures: string[] = [];
+    const rejectedAsNew: string[] = [];
     for (const example of frozen) {
-      const result = await validateManifest({
-        content: example.yaml,
-        kindRegistry,
-        lookupProvenance: async () => [],
-        secretExists: async () => true,
-      });
-      const issues = [
+      const check = (existing: boolean) =>
+        validateManifest({
+          content: example.yaml,
+          kindRegistry,
+          lookupProvenance: async ({ keys }) =>
+            existing
+              ? keys.map(({ namespace, kind, name }) => ({
+                  namespace,
+                  kind,
+                  entityName: name,
+                  entityId: "existing",
+                  status: "synced" as const,
+                  lastSyncHash: "",
+                  providerId: "p",
+                  repository: "r",
+                  filePath: "f.yaml",
+                  deprecatedSpellingAllowed: true,
+                }))
+              : [],
+          lookupDetached: async () => [],
+          secretExists: async () => true,
+        });
+      const issuesOf = (result: Awaited<ReturnType<typeof check>>) => [
         ...result.issues,
         ...result.documents.flatMap((document) => document.issues),
-      ].filter(
+      ];
+      // As an existing object it is accepted: no error. The kind's own check of
+      // a stored object needs a running service, which this test has not.
+      const spelling = issuesOf(await check(true)).filter(
+        (issue) => issue.code === "deprecated-spelling",
+      );
+      expect(spelling.filter((issue) => issue.severity === "error")).toEqual([]);
+      expect(spelling.length).toBeGreaterThan(0);
+      // Everything but the spelling is checked as for a new object.
+      const asNew = issuesOf(await check(false));
+      const issues = asNew.filter(
         (issue) =>
+          issue.code !== "deprecated-spelling" &&
           // References to documents outside the example resolve at sync time.
           issue.code !== "reference-unresolved" &&
           (issue.severity === "error" || issue.code === "unknown-field"),
@@ -233,7 +264,13 @@ describe("GitOps YAML accepted before the form-derived specs", () => {
       for (const issue of issues) {
         failures.push(`${example.kind} ${example.source}: ${issue.code} at ${issue.path}: ${issue.message}`);
       }
+      if (asNew.some((i) => i.code === "deprecated-spelling" && i.severity === "error")) {
+        rejectedAsNew.push(example.yaml);
+      }
     }
+    // Every frozen example predates the current spelling, so none of them is
+    // accepted for a new object.
+    expect(rejectedAsNew).toHaveLength(frozen.length);
     // The one manifest 1.0 refuses on purpose: a NEW check that sends a
     // credential to an address the environment decides must list its hosts. A
     // check that is already stored keeps syncing.
@@ -248,7 +285,7 @@ describe("Emitted GitOps manifests use the current apiVersion", () => {
   const descriptions = kindRegistry.describeKinds();
 
   it("every kind's document schema pins the current version", () => {
-    expect(CHECKSTACK_API_VERSION).toBe("checkstack.io/v1");
+    expect(CHECKSTACK_API_VERSION).toBe("checkstack.dev/v1");
     expect(descriptions.length).toBeGreaterThan(0);
     for (const description of descriptions) {
       const properties = description.documentSchema["properties"] as Record<
@@ -274,10 +311,7 @@ describe("Emitted GitOps manifests use the current apiVersion", () => {
       ];
       for (const yaml of examples) {
         if (!yaml.includes(`apiVersion: ${CHECKSTACK_API_VERSION}`)) {
-          offenders.push(`${description.kind}: example does not write v1`);
-        }
-        if (yaml.includes("checkstack.io/v1alpha1")) {
-          offenders.push(`${description.kind}: example still writes v1alpha1`);
+          offenders.push(`${description.kind}: example does not write the current version`);
         }
       }
       const projected = projectKindForAi(description);

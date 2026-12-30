@@ -45,13 +45,13 @@ const readRules = new Map<string, AccessRule>([
 ]);
 
 const ROWS = [
-  { kind: "System", entityId: "sys-team" },
-  { kind: "System", entityId: "sys-other" },
-  { kind: "Healthcheck", entityId: "hc-1" },
+  { namespace: "checkstack.dev", kind: "System", entityId: "sys-team" },
+  { namespace: "checkstack.dev", kind: "System", entityId: "sys-other" },
+  { namespace: "checkstack.dev", kind: "Healthcheck", entityId: "hc-1" },
   // A kind that declares no read rule: never visible to a scoped caller.
-  { kind: "Undeclared", entityId: "x-1" },
+  { namespace: "checkstack.dev", kind: "Undeclared", entityId: "x-1" },
   // A placeholder of an object that does not exist (conflict / failed create).
-  { kind: "System", entityId: "pending-123" },
+  { namespace: "checkstack.dev", kind: "System", entityId: "pending-123" },
 ];
 
 async function visibleRows({ as }: { as: Principal }) {
@@ -65,6 +65,22 @@ async function visibleRows({ as }: { as: Principal }) {
 }
 
 describe("provenance visibility per principal kind", () => {
+  it("does not give another namespace's same-named kind our read rule", async () => {
+    const visibility = await resolveProvenanceVisibility({
+      context: createCallContext({
+        principal: userPrincipal({ rules: [systems.rules.read.qualifiedId] }),
+      }),
+      readRules,
+    });
+    const row = { kind: "System", entityId: "sys-team" };
+    expect(
+      isProvenanceRowVisible({ visibility, row: { ...row, namespace: "checkstack.dev" } }),
+    ).toBe(true);
+    expect(
+      isProvenanceRowVisible({ visibility, row: { ...row, namespace: "acme.com" } }),
+    ).toBe(false);
+  });
+
   it("a gitops.provider.read holder (the GitOps admin page) sees every row", async () => {
     expect(
       await visibleRows({
@@ -130,6 +146,7 @@ describe("provenance visibility per principal kind", () => {
     expect(
       filterVisibleEntityIds({
         visibility,
+        namespace: "checkstack.dev",
         kind: "System",
         entityIds: ["sys-other", "sys-team"],
       }),

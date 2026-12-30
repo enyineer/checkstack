@@ -1,3 +1,5 @@
+import { CHECKSTACK_NAMESPACE, CHECKSTACK_API_VERSION, namespaceOf } from "./namespace";
+
 /**
  * Stable location of the published JSON Schemas of the GitOps kinds. They let
  * an editor validate manifests as you type (VS Code with the YAML extension:
@@ -6,9 +8,22 @@
  */
 export const GITOPS_SCHEMA_BASE_PATH = "/api/gitops/v1/schemas";
 
-/** Path of the schema of one kind, for example `/api/gitops/v1/schemas/System.json`. */
-export function gitopsKindSchemaPath({ kind }: { kind: string }): string {
-  return `${GITOPS_SCHEMA_BASE_PATH}/${encodeURIComponent(kind)}.json`;
+/**
+ * Path of the schema of one kind, for example
+ * `/api/gitops/v1/schemas/System.json`. A kind outside Checkstack's namespace
+ * names it: `/api/gitops/v1/schemas/acme.com/System.json`.
+ */
+export function gitopsKindSchemaPath({
+  kind,
+  apiVersion = CHECKSTACK_API_VERSION,
+}: {
+  kind: string;
+  apiVersion?: string;
+}): string {
+  const namespace = namespaceOf(apiVersion);
+  const prefix =
+    namespace === CHECKSTACK_NAMESPACE ? "" : `${encodeURIComponent(namespace)}/`;
+  return `${GITOPS_SCHEMA_BASE_PATH}/${prefix}${encodeURIComponent(kind)}.json`;
 }
 
 /** Path of the schema that accepts a manifest of ANY registered kind. */
@@ -21,11 +36,15 @@ export const GITOPS_SCHEMA_INDEX_PATH = `${GITOPS_SCHEMA_BASE_PATH}/index.json`;
 export function gitopsSchemaModeline({
   origin,
   kind,
+  apiVersion,
 }: {
   origin: string;
   kind: string | undefined;
+  apiVersion?: string;
 }): string {
   const path =
-    kind === undefined ? GITOPS_ANY_KIND_SCHEMA_PATH : gitopsKindSchemaPath({ kind });
+    kind === undefined
+      ? GITOPS_ANY_KIND_SCHEMA_PATH
+      : gitopsKindSchemaPath({ kind, apiVersion });
   return `# yaml-language-server: $schema=${origin}${path}`;
 }

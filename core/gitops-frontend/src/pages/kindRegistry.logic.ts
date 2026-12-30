@@ -1,4 +1,10 @@
-import type { KindDescription } from "@checkstack/gitops-common";
+import {
+  CHECKSTACK_NAMESPACE,
+  namespaceOf,
+  parseQualifiedKindName,
+  qualifiedKindName,
+  type KindDescription,
+} from "@checkstack/gitops-common";
 import { kindLabel } from "../components/gitopsDisplay.logic";
 
 export interface KindGroup {
@@ -8,6 +14,10 @@ export interface KindGroup {
 }
 
 const OTHER = "Other";
+
+/** What tells a kind apart: `System`, or `acme.com/System`. */
+export const kindIdOf = ({ apiVersion, kind }: KindDescription): string =>
+  qualifiedKindName({ namespace: namespaceOf(apiVersion), kind });
 
 /** Whether a kind matches a free-text search (name, plugin, summary, extensions). */
 export function kindMatches({
@@ -21,7 +31,7 @@ export function kindMatches({
   if (needle === "") return true;
   const haystack = [
     kind.kind,
-    kindLabel({ kind: kind.kind }),
+    kindLabel({ kind: kind.kind, namespace: namespaceOf(kind.apiVersion) }),
     kind.plugin?.title ?? "",
     kind.docs?.summary ?? "",
     ...kind.extensions.map((extension) => extension.namespace),
@@ -61,6 +71,7 @@ export type KindView = "overview" | "validate" | "kind";
 
 export interface KindSelection {
   view: KindView;
+  /** The kind's `kindIdOf`. */
   kind?: string;
   tab: KindTab;
 }
@@ -68,7 +79,7 @@ export interface KindSelection {
 export const KIND_TABS = ["about", "fields", "examples", "extensions", "variants", "editor"] as const;
 export type KindTab = (typeof KIND_TABS)[number];
 
-/** Parse `?view=` / `?kind=` / `?tab=`. An unknown kind falls back to the overview. */
+/** Parse `?view=` / `?kind=` (with `&namespace=` outside Checkstack) / `?tab=`. An unknown kind falls back to the overview. */
 export function parseSelection({
   search,
   kinds,
@@ -80,8 +91,15 @@ export function parseSelection({
   const kindName = search.get("kind");
   const tabParam = search.get("tab");
   const tab = KIND_TABS.find((candidate) => candidate === tabParam) ?? "about";
-  if (kindName !== null && kinds.some((kind) => kind.kind === kindName)) {
-    return { view: "kind", kind: kindName, tab };
+  const wanted =
+    kindName === null
+      ? undefined
+      : qualifiedKindName({
+          namespace: search.get("namespace") ?? CHECKSTACK_NAMESPACE,
+          kind: kindName,
+        });
+  if (wanted !== undefined && kinds.some((kind) => kindIdOf(kind) === wanted)) {
+    return { view: "kind", kind: wanted, tab };
   }
   if (view === "validate") return { view: "validate", tab };
   return { view: "overview", tab };
@@ -95,7 +113,10 @@ export function selectionToSearch({
 }): string {
   const params = new URLSearchParams();
   if (selection.view === "kind" && selection.kind) {
-    params.set("kind", selection.kind);
+    // Checkstack's kinds keep their URLs.
+    const { namespace, kind } = parseQualifiedKindName(selection.kind);
+    params.set("kind", kind);
+    if (namespace !== CHECKSTACK_NAMESPACE) params.set("namespace", namespace);
     if (selection.tab !== "about") params.set("tab", selection.tab);
   } else if (selection.view === "validate") {
     params.set("view", "validate");

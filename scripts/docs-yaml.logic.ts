@@ -4,7 +4,11 @@
  */
 import { parseAllDocuments } from "yaml";
 import { isRecord } from "./automation-registrations.logic";
-import { CHECKSTACK_API_VERSION } from "../core/gitops-common/src";
+import {
+  CHECKSTACK_API_VERSION,
+  CHECKSTACK_NAMESPACE,
+  namespaceOf,
+} from "../core/gitops-common/src";
 
 export type YamlExample =
   /** A whole or partial automation definition. */
@@ -89,7 +93,7 @@ export function classifyYaml({ code, meta }: { code: string; meta: string }): Ya
   if (!isRecord(first)) return { kind: "invalid", problem: "not a mapping or a list" };
 
   if (typeof first.apiVersion === "string") {
-    return first.apiVersion.startsWith("checkstack.io/")
+    return namespaceOf(first.apiVersion) === CHECKSTACK_NAMESPACE
       ? { kind: "manifest", yaml: code }
       : { kind: "foreign" };
   }

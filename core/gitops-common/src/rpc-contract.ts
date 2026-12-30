@@ -28,6 +28,16 @@ const kindSchema = z
   .max(100)
   .describe("Entity kind, for example System.");
 
+/** The namespace that goes with a kind name; Checkstack's own when left out. */
+const namespaceSchema = z
+  .string()
+  .min(1)
+  .max(255)
+  .optional()
+  .describe(
+    "Namespace of the kind (the part of its apiVersion before the slash). Leave it out for Checkstack's own kinds.",
+  );
+
 export const gitopsContract = {
   // ═══════════════════════════════════════════════════════════════════════════
   // PROVENANCE QUERIES (public read access)
@@ -54,6 +64,7 @@ export const gitopsContract = {
     .input(
       z.object({
         kind: kindSchema,
+        namespace: namespaceSchema,
         /** Look up by envelope entity name. */
         entityName: z
           .string()
@@ -94,6 +105,7 @@ export const gitopsContract = {
           .optional()
           .describe("Only entries of this provider, from gitops.listProviders."),
         kind: kindSchema.optional().describe("Only entries of this entity kind."),
+        namespace: namespaceSchema,
       }),
     )
     .output(PaginatedResult(provenanceSchema)),
@@ -125,6 +137,7 @@ export const gitopsContract = {
         kind: kindSchema
           .optional()
           .describe("Only entries of this entity kind."),
+        namespace: namespaceSchema,
       }),
     )
     .output(
@@ -159,6 +172,7 @@ export const gitopsContract = {
     .input(
       z.object({
         kind: kindSchema,
+        namespace: namespaceSchema,
         /** One or more plugin-specific entity ids of that kind. */
         entityIds: z.array(ResourceIdSchema).min(1).max(100),
         limit: z.number().int().min(1).max(100).default(20).describe("Maximum events to return."),
@@ -471,7 +485,9 @@ export const gitopsContract = {
           .string()
           .max(100)
           .optional()
-          .describe("apiVersion of the kind; defaults to the only registered version."),
+          .describe(
+            "apiVersion of the kind, to name its namespace. Leave it out for Checkstack's own kinds.",
+          ),
       }),
     )
     .output(kindDescriptionSchema),
@@ -490,6 +506,13 @@ export const gitopsContract = {
     .input(
       z.object({
         kind: kindSchema.describe("Kind name, from gitops.listKinds."),
+        apiVersion: z
+          .string()
+          .max(100)
+          .optional()
+          .describe(
+            "apiVersion of the kind, from gitops.listKinds. Leave it out for Checkstack's own kinds.",
+          ),
         fieldPath: z
           .string()
           .min(1)

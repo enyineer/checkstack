@@ -151,7 +151,7 @@ describe("Anomaly settings: GitOps and RPC writes have the same side effects", (
     await gitops.system.reconcile({
       entity: {} as never,
       extensionSpec: [
-        { healthcheckRef: { kind: "Healthcheck", name: "api" }, ...overrides },
+        { healthcheckRef: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "api" }, ...overrides },
       ],
       entityId: SYSTEM_ID,
       context: gitops.reconcileContext,

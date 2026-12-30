@@ -21,7 +21,11 @@ import {
   readyData,
   usePluginClient,
 } from "@checkstack/frontend-api";
-import { GitOpsApi, gitopsRoutes } from "@checkstack/gitops-common";
+import {
+  GitOpsApi,
+  gitopsRoutes,
+  namespaceOf,
+} from "@checkstack/gitops-common";
 import { resolveRoute, userFacingErrorText } from "@checkstack/common";
 import { useState } from "react";
 import { KindDetail } from "../components/KindDetail";
@@ -30,6 +34,7 @@ import { kindLabel } from "../components/gitopsDisplay.logic";
 import { ValidateYamlPanel } from "../components/ValidateYamlPanel";
 import {
   groupKinds,
+  kindIdOf,
   parseSelection,
   selectionToSearch,
   type KindSelection,
@@ -85,7 +90,7 @@ export function KindRegistryPage() {
       ? `kind:${selection.kind}`
       : `view:${selection.view}`;
 
-  const current = kinds.find((kind) => kind.kind === selection.kind);
+  const current = kinds.find((kind) => kindIdOf(kind) === selection.kind);
 
   return (
     <SettingsPageLayout
@@ -127,8 +132,8 @@ export function KindRegistryPage() {
                   <SelectGroup key={group.title}>
                     <SelectLabel>{group.title}</SelectLabel>
                     {group.kinds.map((kind) => (
-                      <SelectItem key={kind.kind} value={`kind:${kind.kind}`}>
-                        {kindLabel({ kind: kind.kind })}
+                      <SelectItem key={kindIdOf(kind)} value={`kind:${kindIdOf(kind)}`}>
+                        {kindLabel({ kind: kind.kind, namespace: namespaceOf(kind.apiVersion) })}
                       </SelectItem>
                     ))}
                   </SelectGroup>
@@ -170,15 +175,15 @@ export function KindRegistryPage() {
                 </Subheading>
                 <ul className="space-y-0.5">
                   {group.kinds.map((kind) => {
-                    const active = selection.view === "kind" && selection.kind === kind.kind;
+                    const active = selection.view === "kind" && selection.kind === kindIdOf(kind);
                     return (
                       <li key={`${kind.apiVersion}::${kind.kind}`}>
                         <Link
-                          to={hrefFor({ view: "kind", kind: kind.kind, tab: "about" })}
+                          to={hrefFor({ view: "kind", kind: kindIdOf(kind), tab: "about" })}
                           className={navLinkClass({ active })}
                           aria-current={active ? "page" : undefined}
                         >
-                          {kindLabel({ kind: kind.kind })}
+                          {kindLabel({ kind: kind.kind, namespace: namespaceOf(kind.apiVersion) })}
                         </Link>
                       </li>
                     );
@@ -205,7 +210,7 @@ export function KindRegistryPage() {
                 kind={current}
                 tab={selection.tab}
                 onTabChange={(tab: KindTab) =>
-                  go({ view: "kind", kind: current.kind, tab })
+                  go({ view: "kind", kind: kindIdOf(current), tab })
                 }
                 hrefForKind={(name) => hrefFor({ view: "kind", kind: name, tab: "about" })}
               />

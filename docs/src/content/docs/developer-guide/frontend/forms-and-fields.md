@@ -335,7 +335,7 @@ Plugin field kinds in use today: `telemetry.sample-rate` (a fraction from 0 to 1
 
 ## GitOps kinds from the same form
 
-A GitOps kind derives its spec from the editor form with `toGitOpsSpec({ form, refs?, omit?, rename?, override?, describe?, keepDefaults? })` from `@checkstack/gitops-common`, so the kind, the form and the propose tool cannot drift. `refs` swaps a `field.resource` field for an entity reference (`{ kind: System, name }`). Defaulted fields become optional in the spec. A form with object-level checks must be used unchanged (`keepDefaults`, no mapping). The SLO, health check, automation, satellite, system, group and environment kinds are derived this way, and `scripts/fixtures/gitops-kind-examples.json` freezes the documented examples so existing YAML keeps parsing.
+A GitOps kind derives its spec from the editor form with `toGitOpsSpec({ form, refs?, omit?, rename?, override?, describe?, keepDefaults? })` from `@checkstack/gitops-common`, so the kind, the form and the propose tool cannot drift. `refs` swaps a `field.resource` field for an entity reference (`{ apiVersion: checkstack.dev/v1, kind: System, name }`). Defaulted fields become optional in the spec. A form with object-level checks must be used unchanged (`keepDefaults`, no mapping). The SLO, health check, automation, satellite, system, group and environment kinds are derived this way, and `scripts/fixtures/gitops-kind-examples.json` freezes the documented examples so existing YAML keeps parsing.
 
 ```ts
 import { toGitOpsSpec } from "@checkstack/gitops-common";

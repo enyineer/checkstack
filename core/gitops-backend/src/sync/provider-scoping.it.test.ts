@@ -7,7 +7,7 @@
  */
 import { createAdvisoryLockService } from "@checkstack/backend-api/host";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
@@ -321,6 +321,7 @@ describe.skipIf(!isIntegrationEnabled())(
         testDb.db.insert(schema.provenance).values({
           id: crypto.randomUUID(),
           apiVersion: CHECKSTACK_API_VERSION,
+          namespace: "checkstack.dev",
           kind: "System",
           entityName: "dup",
           entityId,
@@ -341,8 +342,15 @@ describe.skipIf(!isIntegrationEnabled())(
     });
 
     it("the 0005 migration keeps one owner per name when duplicates exist", async () => {
-      await testDb.pool.query("DROP INDEX provenance_provider_kind_name_unique");
-      await testDb.pool.query("DROP INDEX provenance_owner_kind_name_unique");
+      const dropIndexes = async (suffix: string) => {
+        await testDb.pool.query(`DROP INDEX provenance_provider_${suffix}`);
+        await testDb.pool.query(`DROP INDEX provenance_owner_${suffix}`);
+      };
+      await dropIndexes("identity_unique");
+      // 0005 predates namespaces.
+      await testDb.pool.query(
+        "ALTER TABLE provenance ALTER COLUMN namespace SET DEFAULT 'checkstack.dev'",
+      );
       const row = (id: string, providerId: string, entityId: string, status: string, at: string) =>
         testDb.pool.query(
           `INSERT INTO provenance (id, api_version, kind, entity_name, entity_id, provider_id, repository, file_path, last_sync_hash, status, created_at)
@@ -365,6 +373,20 @@ describe.skipIf(!isIntegrationEnabled())(
         "SELECT id FROM provenance WHERE entity_name = 'raced' ORDER BY id",
       );
       expect(kept.rows.map((r: { id: string }) => r.id)).toEqual(["keep"]);
+
+      // Back to the current schema for the tests that follow.
+      await dropIndexes("kind_name_unique");
+      await testDb.pool.query(
+        "ALTER TABLE provenance ALTER COLUMN namespace DROP DEFAULT",
+      );
+      const current = readdirSync(migrationsFolder).find((file) =>
+        file.startsWith("0011_"),
+      )!;
+      for (const statement of readFileSync(resolve(migrationsFolder, current), "utf8")
+        .split("--> statement-breakpoint")
+        .filter((text) => text.includes("CREATE UNIQUE INDEX"))) {
+        await testDb.pool.query(statement);
+      }
     });
 
     describe("provenance read filter and orphan confirmation", () => {
@@ -444,6 +466,7 @@ describe.skipIf(!isIntegrationEnabled())(
         await testDb.db.insert(schema.provenance).values({
           id,
           apiVersion: CHECKSTACK_API_VERSION,
+          namespace: "checkstack.dev",
           kind: "System",
           entityName: "never-created",
           entityId: "pending-abc",
