@@ -8,6 +8,7 @@ import {
   json,
   boolean,
   index,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 // =============================================================================
@@ -114,7 +115,8 @@ export const sloDailySnapshots = pgTable("slo_daily_snapshots", {
   streakDays: integer("streak_days").notNull().default(0),
 }, (t) => ({
   // Trend read per chart request: snapshots for an objective ordered by date.
-  objectiveDateIdx: index("slo_daily_snapshots_objective_date_idx").on(
+  // One snapshot per objective and day.
+  objectiveDateIdx: uniqueIndex("slo_daily_snapshots_objective_date_unique").on(
     t.objectiveId,
     t.date,
   ),

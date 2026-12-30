@@ -32,8 +32,7 @@ function percent(value: number): string {
 
 /**
  * Build the digest notification. Pure, so wording and importance are pinned by
- * tests. `systemNames` maps the system ids the digest names to display names;
- * a system without one was deleted since, and says so.
+ * tests.
  *
  * Importance is `warning` while any objective breaches, so a quiet-hours
  * follower still gets a bad week through the normal rules, never `critical`:
@@ -41,12 +40,9 @@ function percent(value: number): string {
  */
 export function buildSloDigestNotification({
   digest,
-  systemNames,
 }: {
   digest: WeeklyDigestPayload;
-  systemNames: ReadonlyMap<string, string>;
 }): SloDigestNotification {
-  const name = (systemId: string) => systemNames.get(systemId) ?? "A deleted system";
   const lines = [
     `Of ${digest.totalObjectives} SLOs, ${digest.healthyCount} are on target, ${digest.atRiskCount} at risk and ${digest.breachingCount} missed.`,
   ];
@@ -56,7 +52,7 @@ export function buildSloDigestNotification({
       "**Best performers**",
       ...digest.topPerformers.map(
         (p) =>
-          `- ${name(p.systemName)}: up ${formatAvailability({ value: p.availability })}%` +
+          `- ${p.systemName}: up ${formatAvailability({ value: p.availability })}%` +
           (p.streakDays > 0 ? `, ${countLabel({ count: p.streakDays, singular: "day" })} on target` : ""),
       ),
     );
@@ -67,7 +63,7 @@ export function buildSloDigestNotification({
       "**Least downtime left**",
       ...digest.worstPerformers.map(
         (p) =>
-          `- ${name(p.systemName)}: ${percent(p.budgetRemainingPercent)} of the allowed downtime left, up ${formatAvailability({ value: p.availability })}%`,
+          `- ${p.systemName}: ${percent(p.budgetRemainingPercent)} of the allowed downtime left, up ${formatAvailability({ value: p.availability })}%`,
       ),
     );
   }
@@ -88,16 +84,6 @@ export function buildSloDigestNotification({
   };
 }
 
-/** The system ids a digest names (best and worst performers). */
-export function digestSystemIds({ digest }: { digest: WeeklyDigestPayload }): string[] {
-  return [
-    ...new Set([
-      ...digest.topPerformers.map((p) => p.systemName),
-      ...digest.worstPerformers.map((p) => p.systemName),
-    ]),
-  ];
-}
-
 /**
  * Send the digest to everyone who follows the "All SLOs" digest resource (or
  * everything). The notification service decides who receives it (follows,
@@ -106,13 +92,10 @@ export function digestSystemIds({ digest }: { digest: WeeklyDigestPayload }): st
 export async function deliverSloDigest({
   digest,
   notificationClient,
-  resolveSystemNames,
 }: {
   digest: WeeklyDigestPayload;
   notificationClient: Pick<InferClient<typeof NotificationApi>, "notifyFollowers">;
-  resolveSystemNames: (systemIds: string[]) => Promise<Map<string, string>>;
 }): Promise<void> {
-  const systemNames = await resolveSystemNames(digestSystemIds({ digest }));
   await notificationClient.notifyFollowers({
     alertTypeId: sloDigestAlertType.id,
     about: [sloDigestAlertType.about(sloDigestTarget, SLO_DIGEST_RESOURCE.key)],
@@ -123,7 +106,7 @@ export async function deliverSloDigest({
         url: resolveRoute(sloRoutes.routes.overview),
       }),
     ],
-    ...buildSloDigestNotification({ digest, systemNames }),
+    ...buildSloDigestNotification({ digest }),
   });
 }
 

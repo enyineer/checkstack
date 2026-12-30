@@ -16,6 +16,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { eq } from "drizzle-orm";
+import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import {
@@ -459,5 +460,60 @@ describe.skipIf(!isIntegrationEnabled())("SloService (real Postgres)", () => {
       expect(closed?.endTime?.getTime()).toBe(start.getTime());
       expect(closed?.durationSeconds).toBe(0);
     });
+  });
+
+  it("records a day once, however often the job is delivered", async () => {
+    const objectiveId = await seedObjective(`sys-${crypto.randomUUID()}`);
+    const snapshot = {
+      objectiveId,
+      date: new Date("2026-01-15T00:00:00.000Z"),
+      availabilityPercent: 100,
+      budgetConsumedMinutes: 0,
+      budgetRemainingPercent: 100,
+      burnRate: null,
+      streakDays: 0,
+    };
+    const results = await Promise.all([
+      service.recordDay({ snapshot, streak: "increment" }),
+      service.recordDay({ snapshot, streak: "increment" }),
+    ]);
+    expect(results.map((r) => r.recorded).toSorted()).toEqual([false, true]);
+    expect(await service.getStreak({ objectiveId })).toMatchObject({
+      currentStreak: 1,
+      bestStreak: 1,
+    });
+    await service.recordDay({
+      snapshot: { ...snapshot, date: new Date("2026-01-16T00:00:00.000Z") },
+      streak: "reset",
+    });
+    const streak = await service.getStreak({ objectiveId });
+    expect(streak).toMatchObject({ currentStreak: 0, bestStreak: 1 });
+    expect(streak?.bestStreakEnd).toBeInstanceOf(Date);
+  });
+
+  it("keeps one snapshot of each day when the unique index is added", async () => {
+    const objectiveId = await seedObjective(`sys-${crypto.randomUUID()}`);
+    await testDb.pool.query("DROP INDEX slo_daily_snapshots_objective_date_unique");
+    await testDb.pool.query(
+      "CREATE INDEX slo_daily_snapshots_objective_date_idx ON slo_daily_snapshots (objective_id, date)",
+    );
+    for (const id of ["a", "b", "c"]) {
+      await testDb.pool.query(
+        `INSERT INTO slo_daily_snapshots (id, objective_id, date, availability_percent,
+           budget_consumed_minutes, budget_remaining_percent)
+         VALUES ($1, $2, '2026-01-15', 100, 0, 100)`,
+        [`${objectiveId}-${id}`, objectiveId],
+      );
+    }
+    const folder = migrationsFolder;
+    const file = readdirSync(folder).find((name) => name.startsWith("0005_"))!;
+    for (const statement of readFileSync(resolve(folder, file), "utf8").split("--> statement-breakpoint")) {
+      await testDb.pool.query(statement);
+    }
+    const { rows } = await testDb.pool.query(
+      "SELECT id FROM slo_daily_snapshots WHERE objective_id = $1",
+      [objectiveId],
+    );
+    expect(rows).toHaveLength(1);
   });
 });

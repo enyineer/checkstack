@@ -141,31 +141,26 @@ function makeDeps(args: {
       args.objectives.find((o) => o.id === id) ?? null,
     getStreak: async ({ objectiveId }: { objectiveId: string }) =>
       streaks[objectiveId] ?? null,
-    insertDailySnapshot: async ({
+    recordDay: async ({
       snapshot,
+      streak: change,
     }: {
       snapshot: SnapshotInput;
+      streak: "increment" | "reset" | "keep";
     }) => {
       rec.inserted.push(snapshot);
-    },
-    incrementStreak: async ({ objectiveId }: { objectiveId: string }) => {
-      rec.incremented.push(objectiveId);
-      const prev = streaks[objectiveId];
-      const nextStreak = (prev?.currentStreak ?? 0) + 1;
-      streaks[objectiveId] = streak({
-        objectiveId,
-        currentStreak: nextStreak,
-        bestStreak: Math.max(prev?.bestStreak ?? 0, nextStreak),
-      });
-    },
-    resetStreak: async ({ objectiveId }: { objectiveId: string }) => {
-      rec.reset.push(objectiveId);
-      const prev = streaks[objectiveId];
-      streaks[objectiveId] = streak({
-        objectiveId,
-        currentStreak: 0,
-        bestStreak: prev?.bestStreak ?? 0,
-      });
+      if (change === "increment") rec.incremented.push(snapshot.objectiveId);
+      if (change === "reset") rec.reset.push(snapshot.objectiveId);
+      const prev = streaks[snapshot.objectiveId];
+      if (change !== "keep") {
+        const currentStreak = change === "increment" ? (prev?.currentStreak ?? 0) + 1 : 0;
+        streaks[snapshot.objectiveId] = streak({
+          objectiveId: snapshot.objectiveId,
+          currentStreak,
+          bestStreak: Math.max(prev?.bestStreak ?? 0, currentStreak),
+        });
+      }
+      return { recorded: true };
     },
   } as unknown as SloService;
 

@@ -20,20 +20,17 @@ const digest: WeeklyDigestPayload = {
   atRiskCount: 2,
   healthyCount: 2,
   topPerformers: [
-    { systemName: "sys-a", availability: 99.987, streakDays: 12 },
-    { systemName: "sys-b", availability: 99.9, streakDays: 0 },
+    { systemId: "sys-a", systemName: "Payments API", availability: 99.987, streakDays: 12 },
+    { systemId: "sys-b", systemName: "Search", availability: 99.9, streakDays: 0 },
   ],
-  worstPerformers: [{ systemName: "sys-c", availability: 98.5, budgetRemainingPercent: 0 }],
+  worstPerformers: [
+    { systemId: "sys-c", systemName: "Checkout", availability: 98.5, budgetRemainingPercent: 0 },
+  ],
 };
-
-const names = new Map([
-  ["sys-a", "Payments API"],
-  ["sys-c", "Checkout"],
-]);
 
 describe("buildSloDigestNotification", () => {
   test("states the healthy / at-risk / breaching counts", () => {
-    const n = buildSloDigestNotification({ digest, systemNames: names });
+    const n = buildSloDigestNotification({ digest });
     expect(n.body).toContain("Of 5 SLOs, 2 are on target, 2 at risk and 1 missed.");
     expect(n.fields).toEqual([
       { name: "On target", value: "2", inline: true },
@@ -42,24 +39,23 @@ describe("buildSloDigestNotification", () => {
     ]);
   });
 
-  test("lists best and worst performers by system name, never by a raw id", () => {
-    const n = buildSloDigestNotification({ digest, systemNames: names });
+  test("lists best and worst performers by system name", () => {
+    const n = buildSloDigestNotification({ digest });
     expect(n.body).toContain("**Best performers**");
     expect(n.body).toContain("- Payments API: up 99.98%, 12 days on target");
-    // No name known: a plain phrase; no streak: no streak suffix.
-    expect(n.body).toContain("- A deleted system: up 99.9%\n");
+    // No streak: no streak suffix.
+    expect(n.body).toContain("- Search: up 99.9%\n");
     expect(n.body).not.toContain("sys-");
     expect(n.body).toContain("**Least downtime left**");
     expect(n.body).toContain("- Checkout: 0% of the allowed downtime left, up 98.5%");
   });
 
   test("a breaching week is a warning with the count in the title, never critical", () => {
-    const bad = buildSloDigestNotification({ digest, systemNames: names });
+    const bad = buildSloDigestNotification({ digest });
     expect(bad.title).toBe("Weekly SLO digest: 1 missed");
     expect(bad.importance).toBe("warning");
     const good = buildSloDigestNotification({
       digest: { ...digest, breachingCount: 0, topPerformers: [], worstPerformers: [] },
-      systemNames: names,
     });
     expect(good.title).toBe("Weekly SLO digest");
     expect(good.importance).toBe("info");
@@ -70,7 +66,6 @@ describe("buildSloDigestNotification", () => {
 describe("deliverSloDigest", () => {
   test("dispatches the digest alert type about the single All SLOs resource", async () => {
     const calls: unknown[] = [];
-    let asked: string[] = [];
     await deliverSloDigest({
       digest,
       notificationClient: {
@@ -79,12 +74,7 @@ describe("deliverSloDigest", () => {
           return undefined as never;
         },
       },
-      resolveSystemNames: async (ids) => {
-        asked = ids;
-        return names;
-      },
     });
-    expect(asked.toSorted()).toEqual(["sys-a", "sys-b", "sys-c"]);
     expect(calls).toHaveLength(1);
     expect(calls[0]).toMatchObject({
       alertTypeId: sloDigestAlertType.id,
