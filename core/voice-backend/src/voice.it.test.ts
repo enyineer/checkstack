@@ -798,6 +798,41 @@ describe.skipIf(!isIntegrationEnabled())(
         ]);
       });
 
+      it("does not announce a covered alert somebody took care of before the redial", async () => {
+        await useScriptedProvider("busy", "busy", "answered");
+        for (const id of ["a", "b", "c"]) await notify(id);
+        await placeQueuedCalls();
+        expect(placed[0]?.said).toContain("You have 3 new alerts.");
+        handled.add("handle-b");
+        await placeQueuedCalls();
+        expect(placed[1]?.said).toContain("You have 2 new alerts.");
+        handled.add("handle-c");
+        await placeQueuedCalls();
+        expect(placed).toHaveLength(3);
+        expect(placed[2]?.said).not.toContain("new alerts");
+        expect(await summary()).toEqual([
+          "a/1: busy",
+          "a/2: busy",
+          "a/3: completed",
+          "b/2: completed",
+          "c/3: completed",
+        ]);
+        const reports = await deliverFinishedHooks();
+        for (const id of ["b", "c"]) {
+          expect(
+            reports.filter((report) => report.notificationId === id),
+          ).toMatchObject([
+            {
+              result: {
+                ok: true,
+                notNeeded: expect.stringContaining("Not called"),
+              },
+              willRetry: false,
+            },
+          ]);
+        }
+      });
+
       it("gives an alert that joined the last attempt of an older one attempts of its own", async () => {
         await useScriptedProvider("busy", "busy", "busy", "answered");
         await notify("a");

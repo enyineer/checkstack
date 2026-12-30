@@ -131,6 +131,25 @@ export async function waitingTogether({
     );
 }
 
+/** The alerts that `callIds` announce along with their own, from an earlier attempt. */
+export async function coveredByCalls({
+  db,
+  callIds,
+}: {
+  db: Db;
+  callIds: string[];
+}): Promise<CallRecordRow[]> {
+  return db
+    .select()
+    .from(callRecords)
+    .where(
+      and(
+        inArray(callRecords.coveredBy, callIds),
+        eq(callRecords.status, "queued"),
+      ),
+    );
+}
+
 /**
  * Claim the call to place now: the most urgent of those waiting with `callId`.
  * The others are marked as covered by it. Undefined when there is nothing to
@@ -445,9 +464,10 @@ export const TOO_LATE_REASON =
   "it could not start within 15 minutes, because Checkstack was not running or had too many calls to make";
 
 /**
- * End a waiting call whose alert somebody already took care of. The alerts it
- * covered are still open, so one of them takes its place. Undefined when the
- * call no longer waits.
+ * End a waiting call whose alert somebody already took care of, whether it
+ * waits on its own or is covered by another one. The alerts it covered may
+ * still be open, so one of them takes its place. Undefined when the call no
+ * longer waits.
  */
 export async function skipCall({
   tx,
@@ -469,7 +489,12 @@ export async function skipCall({
       }),
       updatedAt: now,
     })
-    .where(and(eq(callRecords.callId, call.callId), waitingForPlacement))
+    .where(
+      and(
+        eq(callRecords.callId, call.callId),
+        eq(callRecords.status, "queued"),
+      ),
+    )
     .returning();
   if (!skipped) return;
   const reason = finishedDetail({ status: "failed", detail: TOO_LATE_REASON });

@@ -23,6 +23,7 @@ import {
 import { createCallResponder } from "./assistant-responder";
 import {
   claimCall,
+  coveredByCalls,
   isTooLate,
   nextWaiting,
   settleCall,
@@ -323,7 +324,8 @@ export function createCallService(deps: CallServiceDeps) {
   /**
    * End the waiting calls that are not wanted anymore, and return one of those
    * that are. A call that ends may hand its place to another alert, which is
-   * then looked at as well.
+   * then looked at as well. So are the alerts the calls cover, or the call
+   * would announce more alerts than are open.
    */
   async function firstPlaceable({
     callId,
@@ -342,15 +344,20 @@ export function createCallService(deps: CallServiceDeps) {
           await fail({ callId: call.callId, detail: TOO_LATE_REASON });
           ended = true;
         } else if (!(await isStillNeeded({ call }))) {
-          await db.transaction(async (tx) => {
-            const settled = await skipCall({ tx, call, now });
-            for (const finished of settled?.finished ?? [])
-              await deps.onFinished({ ...finished, tx });
-          });
+          await skip({ call, now });
           ended = true;
         }
       }
-      if (!ended) return first;
+      if (!ended) {
+        const covered = await coveredByCalls({
+          db,
+          callIds: waiting.map((call) => call.callId),
+        });
+        for (const call of covered) {
+          if (!(await isStillNeeded({ call }))) await skip({ call, now });
+        }
+        return first;
+      }
       asked = await nextWaiting({
         db,
         to: first.toAddress,
@@ -358,6 +365,13 @@ export function createCallService(deps: CallServiceDeps) {
       });
     }
   }
+
+  const skip = ({ call, now }: { call: CallRecordRow; now: Date }) =>
+    db.transaction(async (tx) => {
+      const settled = await skipCall({ tx, call, now });
+      for (const finished of settled?.finished ?? [])
+        await deps.onFinished({ ...finished, tx });
+    });
 
   const fail = ({ callId, detail }: { callId: string; detail: string }) =>
     handleEvent({
