@@ -281,7 +281,7 @@ An automation is not attached to a system, so it does not follow a team's role o
 
 ## The AI analyze action
 
-The `ai_analyze` action runs a bounded AI agent on the automation's context (the event and the results of earlier steps). It investigates and acts through the same tools the chat assistant uses, but as the automation's service account, so it can never exceed that identity's permissions. It can emit a structured field (for example a `severity`) that a following `choose` branches on, keeping the decision visible in the automation rather than hidden in a prompt.
+The `ai_analyze` action runs a bounded AI agent on the automation's context (the event and the results of earlier steps). It investigates and acts through the same tools the chat assistant uses, but as the automation's service account, so it can never exceed that identity's permissions. The service account also needs the permission to use the assistant (`ai.chat.read`): saving, testing and running the step check it. It can emit a structured field (for example a `severity`) that a following `choose` branches on, keeping the decision visible in the automation rather than hidden in a prompt.
 
 ## Modes
 

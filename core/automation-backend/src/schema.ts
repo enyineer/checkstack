@@ -757,6 +757,22 @@ export const automationTargetLatches = pgTable(
  * once. The automation itself is no record of that: it can be deleted, and must
  * then not come back on the next start.
  */
+/**
+ * Permissions that stored automations need since a release made their steps ask
+ * for one. The migration that added the requirement fills this once; a startup
+ * step grants them to the service accounts and deletes the rows.
+ */
+export const automationPendingRuleGrants = pgTable(
+  "automation_pending_rule_grants",
+  {
+    applicationId: text("application_id").notNull(),
+    accessRuleId: text("access_rule_id").notNull(),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.applicationId, t.accessRuleId] }),
+  }),
+);
+
 export const automationConvertedSubscriptions = pgTable(
   "automation_converted_subscriptions",
   {

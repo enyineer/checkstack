@@ -362,3 +362,11 @@ describe("AI analysis action config field help", () => {
     }
   });
 });
+
+describe("ai_analyze permission", () => {
+  it("asks the service account for the permission to use the assistant", () => {
+    expect(aiAnalyzeAction.requiredAccessRules?.map((rule) => rule.qualifiedId)).toEqual([
+      "ai.chat.read",
+    ]);
+  });
+});

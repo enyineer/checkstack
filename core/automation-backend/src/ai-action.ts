@@ -27,6 +27,7 @@ import {
 import { aiAgentRunnerRef, aiSkillResolverRef } from "@checkstack/ai-backend-api";
 import {
   pluginMetadata as aiPluginMetadata,
+  aiAccess,
   OPENAI_COMPATIBLE_PROVIDER_LOCAL_ID,
   type AiSkill,
 } from "@checkstack/ai-common";
@@ -325,6 +326,9 @@ export const aiAnalyzeAction = defineAction({
   category: "AI",
   icon: "Sparkles",
   connectionProviderId: AI_CONNECTION_PROVIDER_ID,
+  // The step spends the model connection, so the account needs the permission
+  // a person needs to use the assistant.
+  requiredAccessRules: [aiAccess.chatUse],
   config: new Versioned({ version: 1, schema: aiActionConfigSchema }),
   // The action registry qualifies `produces` with the owning plugin id, so this
   // is the UNqualified local id (matching the artifact type's `id: "analysis"`).

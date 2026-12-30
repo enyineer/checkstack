@@ -870,7 +870,7 @@ describe("trigger ids that are used twice", () => {
         id: "made",
         label: "Made",
         payloadSchema: z.object({}),
-        hook: defineHook<Record<string, never>>({ plugin: meta, id: "made" }),
+        hook: defineHook({ plugin: meta, id: "made", payload: z.object({}) }),
       }),
       meta,
     );

@@ -16,7 +16,7 @@ import {
   emitResourceLifecycle,
   type EmitHookFn,
 } from "@checkstack/backend-api";
-import { isRuleGranted, type InferClient } from "@checkstack/common";
+import { isRuleGranted, type AccessRule, type InferClient } from "@checkstack/common";
 import type { AuthApi } from "@checkstack/auth-common";
 import {
   automationResourceTypes,
@@ -39,6 +39,8 @@ import {
 } from "./validate-definition";
 import { collectReferenceIssues, type ReferenceIssues } from "./reference-validation";
 import type { TriggerRegistry } from "./trigger-registry";
+import type { ActionRegistry } from "./action-registry";
+import { providerStepsOf } from "./action-steps";
 import { definitionsEqual } from "./write-access";
 
 type AuthClient = Pick<InferClient<typeof AuthApi>, "enrichApplicationPrincipal">;
@@ -123,31 +125,58 @@ function missingRunAsMessage(runAs: string): string {
 }
 
 /**
- * The triggers whose events the service account may not receive. Such a trigger
- * would never start a run, so a save does not add one.
+ * The triggers whose events the service account may not receive, and the steps
+ * it may not run. Such a trigger would never start a run and such a step would
+ * always fail, so a save does not add one.
  */
-function triggerRuleIssues({
+function runAsRuleIssues({
   definition,
   runAs,
   triggerRegistry,
+  actionRegistry,
 }: {
   definition: AutomationDefinition;
   runAs: RunAsApplication | undefined;
   triggerRegistry: Pick<TriggerRegistry, "getTrigger">;
+  actionRegistry: Pick<ActionRegistry, "getAction">;
 }): DefinitionIssue[] {
   if (!runAs) return [];
-  return definition.triggers.flatMap(({ event }, index) => {
-    const missing = (triggerRegistry.getTrigger(event)?.requiredAccessRules ?? [])
-      .map((rule) => rule.qualifiedId)
+  const issueFor = ({
+    rules,
+    path,
+    subject,
+  }: {
+    rules: ReadonlyArray<AccessRule | string> | undefined;
+    path: DefinitionIssue["path"];
+    subject: string;
+  }): DefinitionIssue[] => {
+    const missing = (rules ?? [])
+      .map((rule) => (typeof rule === "string" ? rule : rule.qualifiedId))
       .filter((rule) => !isRuleGranted({ granted: runAs.accessRules, rule }));
     if (missing.length === 0) return [];
     return [
       {
-        path: ["triggers", index, "event"],
-        message: `Service account "${runAs.name}" may not receive "${event}": it lacks the permission ${missing.join(", ")}. Add it to a role of the service account, or pick another account to run as.`,
+        path,
+        message: `Service account "${runAs.name}" may not ${subject}: it lacks the permission ${missing.join(", ")}. Add it to a role of the service account, or pick another account to run as.`,
       },
     ];
-  });
+  };
+  return [
+    ...definition.triggers.flatMap(({ event }, index) =>
+      issueFor({
+        rules: triggerRegistry.getTrigger(event)?.requiredAccessRules,
+        path: ["triggers", index, "event"],
+        subject: `receive "${event}"`,
+      }),
+    ),
+    ...providerStepsOf({ actions: definition.actions }).flatMap(({ actionId, path }) =>
+      issueFor({
+        rules: actionRegistry.getAction(actionId)?.requiredAccessRules,
+        path: [...path, "action"],
+        subject: `run "${actionId}"`,
+      }),
+    ),
+  ];
 }
 
 /** Store errors that mean "the draft is invalid" become write errors. */
@@ -182,7 +211,7 @@ export function createAutomationWrites({
    */
   emitHook: EmitHookFn;
 }): AutomationWrites {
-  const { triggerRegistry } = registries;
+  const { triggerRegistry, actionRegistry } = registries;
 
   // The SAME checks the editor and the AI dry run show (`validateDefinition`),
   // so an API / SDK / GitOps write cannot store what the editor refuses.
@@ -222,10 +251,10 @@ export function createAutomationWrites({
   };
 
   /**
-   * The {@link triggerRuleIssues} a write introduces, by its definition or by
+   * The {@link runAsRuleIssues} a write introduces, by its definition or by
    * its service account. What the stored automation already has is left out.
    */
-  const newTriggerRuleIssues = async ({
+  const newRuleIssues = async ({
     definition,
     runAs,
     stored,
@@ -234,21 +263,22 @@ export function createAutomationWrites({
     runAs: RunAsApplication | undefined;
     stored: Automation | undefined;
   }): Promise<DefinitionIssue[]> => {
-    const issues = triggerRuleIssues({ definition, runAs, triggerRegistry });
+    const issues = runAsRuleIssues({ definition, runAs, triggerRegistry, actionRegistry });
     if (issues.length === 0 || !stored?.runAs) return issues;
-    const known = triggerRuleIssues({
+    const known = runAsRuleIssues({
       definition: stored.definition,
       runAs:
         stored.runAs === runAs?.id ? runAs : await findRunAs(stored.runAs),
       triggerRegistry,
+      actionRegistry,
     });
     return withoutKnownIssues({ issues, known });
   };
 
-  const assertTriggersAllowed = async (
-    args: Parameters<typeof newTriggerRuleIssues>[0],
+  const assertRunAsAllowed = async (
+    args: Parameters<typeof newRuleIssues>[0],
   ): Promise<void> => {
-    const issues = await newTriggerRuleIssues(args);
+    const issues = await newRuleIssues(args);
     if (issues.length === 0) return;
     throw new AutomationWriteError({
       message: formatDefinitionIssues(issues),
@@ -300,7 +330,7 @@ export function createAutomationWrites({
       }
       return [
         ...issues,
-        ...(await newTriggerRuleIssues({
+        ...(await newRuleIssues({
           definition,
           runAs: application,
           stored: existing,
@@ -315,7 +345,7 @@ export function createAutomationWrites({
       });
       const runAsApplication =
         input.runAs === null ? undefined : await requireRunAs(input.runAs);
-      await assertTriggersAllowed({
+      await assertRunAsAllowed({
         definition: input.definition,
         runAs: runAsApplication,
         stored: undefined,
@@ -358,7 +388,7 @@ export function createAutomationWrites({
       const runAsApplication =
         typeof input.runAs === "string" ? await requireRunAs(input.runAs) : undefined;
       if (definitionChanged || runAsApplication) {
-        await assertTriggersAllowed({
+        await assertRunAsAllowed({
           definition: input.definition ?? existing.definition,
           runAs:
             runAsApplication ??

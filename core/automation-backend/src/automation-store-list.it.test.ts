@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isIntegrationEnabled, withTestDb, type TestDb } from "@checkstack/test-utils-backend";
+import { AutomationDefinitionSchema } from "@checkstack/automation-common";
 import * as schema from "./schema";
 import { createAutomationStore } from "./automation-store";
 
@@ -18,15 +19,13 @@ let testDb: TestDb<typeof schema>;
 const automation = (name: string) => ({
   name,
   description: "what it does",
-  definition: {
+  status: "enabled" as const,
+  definition: AutomationDefinitionSchema.parse({
     name,
     triggers: [{ event: "incident.incident.created" }],
     conditions: [],
     actions: [],
-    mode: "single" as const,
-    concurrency_scope: "automation" as const,
-    max_runs: 10,
-  },
+  }),
   runAs: null,
 });
 
