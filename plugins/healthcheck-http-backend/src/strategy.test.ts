@@ -15,6 +15,8 @@ import {
   httpHealthCheckConfigSchema,
 } from "./strategy";
 
+const HUGE_MIB = 33;
+
 describe("HttpHealthCheckStrategy", () => {
   // Inject a deterministic DNS resolver so the in-process SSRF guard does not
   // depend on real network DNS in unit tests. By default every host resolves
@@ -43,6 +45,15 @@ describe("HttpHealthCheckStrategy", () => {
       if (url === "/bad-gateway") {
         res.writeHead(502, { "content-type": "text/plain" });
         res.end("bad gateway");
+        return;
+      }
+      // Larger than the platform's default response cap. Also answers as a
+      // forward proxy, which gets the absolute URL.
+      if (url.endsWith("/huge")) {
+        res.writeHead(200, { "content-type": "text/plain" });
+        const chunk = Buffer.alloc(1024 * 1024, "a");
+        for (let i = 0; i < HUGE_MIB; i++) res.write(chunk);
+        res.end();
         return;
       }
       if (url === "/notfound") {
@@ -1024,6 +1035,29 @@ describe("HttpHealthCheckStrategy", () => {
       connectedClient.close();
     });
   });
+
+  it.each(["direct", "through a proxy"])(
+    "completes a request whose answer is larger than the response cap (%s)",
+    async (route) => {
+      const proxied = route === "through a proxy";
+      const connected = await localStrategy.createClient({
+        config: proxied
+          ? { timeout: 30_000, proxyUrl: `http://127.0.0.1:${serverPort}` }
+          : { timeout: 30_000 },
+      });
+      const response = await connected.client.exec({
+        url: proxied ? "http://target.example/huge" : localUrl("/huge"),
+        method: "GET",
+      });
+      expect(response.statusCode).toBe(200);
+      expect(response.headers["content-type"]).toBe("text/plain");
+      expect(response.bodyTruncated).toBe(true);
+      expect(response.bodyBytes).toBe(HUGE_MIB * 1024 * 1024);
+      expect(connected.timings?.transferMs).toBeGreaterThanOrEqual(0);
+      connected.close();
+    },
+    60_000,
+  );
 });
 
 /**

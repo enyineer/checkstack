@@ -10,6 +10,7 @@ export const STEP_FIELD_LABELS: Record<string, string> = {
   responseTimeMs: "response time",
   ok: "answered 2xx or 3xx",
   bodyLength: "body size",
+  bodyTruncated: "body too large to check completely",
   skipped: "skipped",
 };
 

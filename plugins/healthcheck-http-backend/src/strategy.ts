@@ -12,6 +12,7 @@ import {
 import {
   resolveOutboundCaIf,
   withTrustCheckstackCertificates,
+  createBoundedFetch,
   createGuardedFetch,
   DEFAULT_EGRESS_DENY_CIDRS,
   resolveAndValidateHost,
@@ -69,6 +70,16 @@ import {
 const MAX_REDIRECTS = 20;
 
 /** The guarded fetch only logs at debug; the collector has no log sink here. */
+/**
+ * No limit that FAILS the request: a server answering with a huge body has
+ * answered, so the status, timing and headers are still results. Memory is
+ * bounded by `readBodyCapped`, which keeps the start of the body and discards
+ * the rest; the request timeout bounds the time.
+ */
+const probeFetch = createBoundedFetch({
+  maxResponseBytes: Number.POSITIVE_INFINITY,
+});
+
 const silentLogger: Logger = {
   info() {},
   warn() {},
@@ -785,11 +796,12 @@ export class HttpHealthCheckStrategy extends HealthCheckStrategyBase<
           // hop itself), so native redirect following is kept unchanged there.
           const manualRedirect = request.redirect === "manual";
           const fetchImpl = guarded.viaProxy
-            ? fetch
+            ? probeFetch
             : createGuardedFetch({
                 logger: silentLogger,
                 denyCidrs,
                 lookupFn: runLookup,
+                maxResponseBytes: Number.POSITIVE_INFINITY,
                 // `0` returns the first 3xx unfollowed: a multi-step caller
                 // follows it itself, through this same guarded exec.
                 maxRedirects: manualRedirect ? 0 : MAX_REDIRECTS,
@@ -807,11 +819,11 @@ export class HttpHealthCheckStrategy extends HealthCheckStrategyBase<
                           address:
                             input instanceof Request ? input.url : String(input),
                         });
-                        return fetch(...args);
+                        return probeFetch(...args);
                       },
-                      { preconnect: fetch.preconnect },
+                      { preconnect: probeFetch.preconnect },
                     )
-                  : fetch,
+                  : probeFetch,
               });
           const fetchStart = performance.now();
           const response = await fetchImpl(request.url, {

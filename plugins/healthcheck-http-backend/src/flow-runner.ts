@@ -576,6 +576,14 @@ export async function runFlow({
         response.statusCode >= 200 && response.statusCode < 400;
       flat[stepResultKey({ stepId: step.id, field: "bodyLength" })] =
         response.bodyBytes ?? bodyText.length;
+      // A body rule then reads only the start of the body: say so.
+      const bodyRuleOnCutBody =
+        (response.bodyTruncated === true ||
+          bodyText.length > ASSERTION_BODY_CAP_CHARS) &&
+        (step.assertions ?? []).some((rule) => rule.field === "body");
+      if (bodyRuleOnCutBody) {
+        flat[stepResultKey({ stepId: step.id, field: "bodyTruncated" })] = true;
+      }
       responses[step.id] = {
         body: bodyText.slice(0, ASSERTION_BODY_CAP_CHARS),
         ...(json === undefined ? {} : { json }),
@@ -616,7 +624,11 @@ export async function runFlow({
       if (verdict === "unhealthy") {
         throw new FlowStop(
           "assertion",
-          graded.summary ?? "a rule failed",
+          `${graded.summary ?? "a rule failed"}${
+            bodyRuleOnCutBody
+              ? " (the body is too large, only its start was checked)"
+              : ""
+          }`,
         );
       }
       record.status = verdict === "healthy" ? "passed" : "failed";

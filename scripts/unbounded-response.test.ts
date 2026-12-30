@@ -30,10 +30,6 @@ const ALLOWED = new Set([
 /** TEMPORARY: remove each entry when the file uses a shared client. */
 const PENDING = new Set([
   "core/ai-backend/src/openai-provider.ts",
-  "plugins/healthcheck-container-backend/src/runtime-api.ts",
-  "plugins/healthcheck-http-backend/src/strategy.ts",
-  "plugins/healthcheck-jenkins-backend/src/strategy.ts",
-  "plugins/healthcheck-kubernetes-backend/src/strategy.ts",
 ]);
 
 /** Browser code, developer tools and test helpers call no third party here. */
