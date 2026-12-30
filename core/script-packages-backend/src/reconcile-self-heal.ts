@@ -1,5 +1,6 @@
 import { extractErrorMessage } from "@checkstack/common";
 import { BlobIntegrityError, BlobUnavailableError } from "./blob-hash";
+import type { InstallOutcome } from "./install-controller";
 
 const isStaleArchive = (error: unknown): boolean =>
   error instanceof BlobIntegrityError || error instanceof BlobUnavailableError;
@@ -19,6 +20,7 @@ const isStaleArchive = (error: unknown): boolean =>
  *
  * When another pod holds the installer lock it is repairing the same archives,
  * so this pod retries until they are there instead of staying without packages.
+ * When the re-install itself failed there is nothing to wait for.
  */
 export async function reconcileWithSelfHeal({
   reconcile,
@@ -30,7 +32,7 @@ export async function reconcileWithSelfHeal({
   /** Reconcile against the CURRENT durable state (reloads it each call). */
   reconcile(): Promise<void>;
   /** Resolve the INSTALLED packages again (never the edited allowlist). */
-  reinstall(): Promise<{ started: boolean; reason?: string }>;
+  reinstall(): Promise<InstallOutcome>;
   logger?: { warn(msg: string): void };
   /** How long to wait for a pod that is already repairing. */
   waitMs?: number;
@@ -46,7 +48,7 @@ export async function reconcileWithSelfHeal({
     );
     const outcome = await reinstall();
     if (!outcome.started) {
-      const deadline = Date.now() + waitMs;
+      const deadline = outcome.busy ? Date.now() + waitMs : 0;
       while (Date.now() < deadline) {
         await new Promise((resolve) => setTimeout(resolve, pollMs));
         try {
@@ -94,9 +96,9 @@ export async function convergeOnStartup({
   }>;
   reconcile(): Promise<void>;
   /** Install the packages that are installed again. */
-  repair(): Promise<{ started: boolean; reason?: string }>;
+  repair(): Promise<InstallOutcome>;
   /** Install the current allowlist, as the unfinished install wanted to. */
-  retryInstall(): Promise<{ started: boolean; reason?: string }>;
+  retryInstall(): Promise<InstallOutcome>;
   logger?: { warn(msg: string): void };
 }): Promise<void> {
   const { status, hasLockfile, incompleteLockfile } = await loadStatus();

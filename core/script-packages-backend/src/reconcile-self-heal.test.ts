@@ -83,13 +83,29 @@ describe("reconcileWithSelfHeal", () => {
     expect(reinstalls).toBe(0);
   });
 
+  test("does not wait when the reinstall itself failed", async () => {
+    let calls = 0;
+    await expect(
+      reconcileWithSelfHeal({
+        reconcile: async () => {
+          calls++;
+          throw mismatch();
+        },
+        reinstall: async () => ({ started: false, reason: "registry down" }),
+        waitMs: 60_000,
+        pollMs: 1,
+      }),
+    ).rejects.toThrow("registry down");
+    expect(calls).toBe(1);
+  });
+
   test("reports when the reinstall could not run", async () => {
     await expect(
       reconcileWithSelfHeal({
         reconcile: async () => {
           throw mismatch();
         },
-        reinstall: async () => ({ started: false, reason: "locked" }),
+        reinstall: async () => ({ started: false, busy: true, reason: "locked" }),
         waitMs: 5,
         pollMs: 1,
       }),
@@ -102,7 +118,7 @@ describe("reconcileWithSelfHeal", () => {
       reconcile: async () => {
         if (++calls < 4) throw new BlobUnavailableError({ integrity: "sha-a" });
       },
-      reinstall: async () => ({ started: false, reason: "locked" }),
+      reinstall: async () => ({ started: false, busy: true, reason: "locked" }),
       logger: { warn: () => {} },
       pollMs: 1,
     });

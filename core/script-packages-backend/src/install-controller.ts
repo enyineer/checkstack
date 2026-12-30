@@ -51,6 +51,8 @@ export interface InstallControllerDeps {
 export interface InstallOutcome {
   started: boolean;
   reason?: string;
+  /** Not started because another server holds the installer lock. */
+  busy?: boolean;
 }
 
 /**
@@ -65,6 +67,7 @@ export async function runInstallNow(
   if (!lock) {
     return {
       started: false,
+      busy: true,
       reason: "Another server is installing right now.",
     };
   }

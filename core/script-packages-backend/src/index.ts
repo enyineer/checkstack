@@ -601,32 +601,34 @@ export default createBackendPlugin({
         });
 
         // Startup backstop: converge to the durable desired hash regardless
-        // of whether this pod ever saw the broadcast.
-        try {
-          await convergeOnStartup({
-            loadStatus: async () => {
-              const state = await installState.load();
-              return {
-                status: state.status,
-                hasLockfile: Boolean(state.lockfileHash),
-                incompleteLockfile:
-                  !state.bunLock && hasSeveralVersions(state.manifest),
-              };
-            },
-            reconcile: reconcileFromState,
-            repair: repairInstall,
-            retryInstall: triggerInstall,
-            logger,
-          });
-        } catch (error) {
-          logger.error(
-            `Startup script-package reconcile failed: ${extractErrorMessage(error)}`,
-          );
-        } finally {
-          finishStartupSync?.();
-        }
-        convergeAgain.start();
+        // of whether this pod ever saw the broadcast. In the background: an
+        // unreachable registry must not keep the server from getting ready.
+        // Scripts wait for `packageSync` themselves.
         stopConverging = convergeAgain.stop;
+        void convergeOnStartup({
+          loadStatus: async () => {
+            const state = await installState.load();
+            return {
+              status: state.status,
+              hasLockfile: Boolean(state.lockfileHash),
+              incompleteLockfile:
+                !state.bunLock && hasSeveralVersions(state.manifest),
+            };
+          },
+          reconcile: reconcileFromState,
+          repair: repairInstall,
+          retryInstall: triggerInstall,
+          logger,
+        })
+          .catch((error: unknown) => {
+            logger.error(
+              `Startup script-package reconcile failed: ${extractErrorMessage(error)}`,
+            );
+          })
+          .finally(() => {
+            finishStartupSync?.();
+            convergeAgain.start();
+          });
 
         // Scheduled recurring vulnerability audit: run `bun audit` against the
         // installed tree, persist advisories (cluster-wide source of truth),
