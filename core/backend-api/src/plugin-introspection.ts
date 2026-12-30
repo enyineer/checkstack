@@ -20,8 +20,9 @@ export interface PluginIntrospection {
   getAllAccessRules(): AccessRule[];
   /**
    * Qualified ids of access rules an anonymous caller can actually use (rules
-   * required by at least one `public` procedure). Used to guard the role
-   * editor against granting inert permissions to the anonymous role.
+   * required by at least one `public` procedure, or declared `isPublic`). Used
+   * to guard the role editor against granting inert permissions to the
+   * anonymous role.
    */
   getAnonymousUsableAccessRuleIds(): string[];
   /**

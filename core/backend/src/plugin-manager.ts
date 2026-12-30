@@ -88,14 +88,24 @@ import { systemClock, type ShutdownClock } from "./shutdown/run-with-timeout";
 
 /**
  * Collect the qualified ids (`{pluginId}.{ruleId}`) of access rules an ANONYMOUS
- * caller can actually use: a rule is included iff at least one procedure that
- * requires it has `userType: "public"` (the only userType where the anonymous
- * role's rules are consulted). Pure + exported for unit testing.
+ * caller can actually use: a rule at least one procedure with
+ * `userType: "public"` requires (the only userType where the anonymous role's
+ * rules are consulted), or one its plugin declares `isPublic`. The second covers
+ * a rule that a public procedure checks in its handler, which no contract shows.
+ * Pure + exported for unit testing.
  */
-export function collectAnonymousUsableRuleIds(
-  contracts: Iterable<unknown>,
-): string[] {
+export function collectAnonymousUsableRuleIds({
+  contracts,
+  registeredRules,
+}: {
+  contracts: Iterable<unknown>;
+  /** Every registered rule, with its qualified id. */
+  registeredRules: Iterable<Pick<AccessRule, "id" | "isPublic">>;
+}): string[] {
   const usable = new Set<string>();
+  for (const rule of registeredRules) {
+    if (rule.isPublic) usable.add(rule.id);
+  }
   for (const contract of contracts) {
     for (const procedure of Object.values(
       contract as Record<string, unknown>,
@@ -729,18 +739,19 @@ export class PluginManager {
 
   /**
    * Qualified ids (`{pluginId}.{ruleId}`) of access rules an ANONYMOUS caller can
-   * actually USE: a rule is included iff at least one registered procedure that
-   * requires it has `userType: "public"` - the only userType where the anonymous
-   * role's granted rules are consulted. Rules used solely by
+   * actually USE: a registered procedure with `userType: "public"` requires it
+   * (the only userType where the anonymous role's granted rules are consulted),
+   * or its plugin declares it `isPublic`. Other rules used solely by
    * authenticated/user/service procedures are excluded: granting them to the
    * anonymous role is inert (the auth middleware rejects unauthenticated callers
    * before access rules are checked), so the role editor uses this to avoid
    * misleading "granted but unusable" anonymous permissions.
    */
   getAnonymousUsableAccessRuleIds(): string[] {
-    return collectAnonymousUsableRuleIds(
-      this.pluginContractRegistry.values(),
-    );
+    return collectAnonymousUsableRuleIds({
+      contracts: this.pluginContractRegistry.values(),
+      registeredRules: this.getAllAccessRules(),
+    });
   }
 
   /**
