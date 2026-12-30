@@ -104,17 +104,10 @@ export async function rollupStreamMinuteBuckets({
     const processed = await withScopedTransaction({
       db,
       run: async (tx) => {
-        const rows = await tx
+        const batch = tx
           .select({
             seriesId: metricMinuteBuckets.seriesId,
             bucketStart: metricMinuteBuckets.bucketStart,
-            count: metricMinuteBuckets.count,
-            sum: metricMinuteBuckets.sum,
-            min: metricMinuteBuckets.min,
-            max: metricMinuteBuckets.max,
-            last: metricMinuteBuckets.last,
-            lastTs: metricMinuteBuckets.lastTs,
-            deltaSum: metricMinuteBuckets.deltaSum,
           })
           .from(metricMinuteBuckets)
           .innerJoin(
@@ -129,6 +122,24 @@ export async function rollupStreamMinuteBuckets({
           )
           .orderBy(asc(metricMinuteBuckets.bucketStart))
           .limit(batchSize);
+        // The delete returns the rows it removed, and only those are folded: a
+        // late datapoint written between a read and a delete would be lost.
+        const rows = await tx
+          .delete(metricMinuteBuckets)
+          .where(
+            sql`(${metricMinuteBuckets.seriesId}, ${metricMinuteBuckets.bucketStart}) in ${batch}`,
+          )
+          .returning({
+            seriesId: metricMinuteBuckets.seriesId,
+            bucketStart: metricMinuteBuckets.bucketStart,
+            count: metricMinuteBuckets.count,
+            sum: metricMinuteBuckets.sum,
+            min: metricMinuteBuckets.min,
+            max: metricMinuteBuckets.max,
+            last: metricMinuteBuckets.last,
+            lastTs: metricMinuteBuckets.lastTs,
+            deltaSum: metricMinuteBuckets.deltaSum,
+          });
         if (rows.length === 0) return 0;
 
         // Pre-aggregate minute rows that fold into the SAME hourly bucket within
@@ -192,16 +203,6 @@ export async function rollupStreamMinuteBuckets({
             });
         }
 
-        // Delete EXACTLY the folded minute rows by their (seriesId, bucketStart)
-        // pairs, so the batch bound holds even under concurrent writes.
-        for (const part of chunk({ items: rows, size: STORAGE_CHUNK_SIZE })) {
-          await tx.delete(metricMinuteBuckets).where(
-            sql`(${metricMinuteBuckets.seriesId}, ${metricMinuteBuckets.bucketStart}) in (${sql.join(
-              part.map((p) => sql`(${p.seriesId}, ${p.bucketStart})`),
-              sql`, `,
-            )})`,
-          );
-        }
         return rows.length;
       },
     });

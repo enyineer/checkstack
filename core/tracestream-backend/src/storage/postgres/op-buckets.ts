@@ -220,8 +220,12 @@ export function createOpBucketStore({
         const processed = await withScopedTransaction({
           db,
           run: async (tx) => {
-          const source = await tx
-            .select()
+          const batch = tx
+            .select({
+              serviceName: traceOpMinuteBuckets.serviceName,
+              spanName: traceOpMinuteBuckets.spanName,
+              bucketStart: traceOpMinuteBuckets.bucketStart,
+            })
             .from(traceOpMinuteBuckets)
             .where(
               and(
@@ -231,6 +235,17 @@ export function createOpBucketStore({
             )
             .orderBy(asc(traceOpMinuteBuckets.bucketStart))
             .limit(batchSize);
+          // The delete returns the rows it removed, and only those are folded:
+          // a late span written between a read and a delete would be lost.
+          const source = await tx
+            .delete(traceOpMinuteBuckets)
+            .where(
+              and(
+                eq(traceOpMinuteBuckets.streamId, streamId),
+                sql`(${traceOpMinuteBuckets.serviceName}, ${traceOpMinuteBuckets.spanName}, ${traceOpMinuteBuckets.bucketStart}) in ${batch}`,
+              ),
+            )
+            .returning();
           if (source.length === 0) return 0;
 
           // Pre-aggregate minute rows that fold into the SAME hourly bucket
@@ -324,7 +339,6 @@ export function createOpBucketStore({
               });
           }
 
-          await deleteMinuteTuples(tx, streamId, source);
           return source.length;
         },
         });
@@ -594,23 +608,4 @@ function maxNullable(a: number | null, b: number | null): number | null {
   if (a === null) return b;
   if (b === null) return a;
   return Math.max(a, b);
-}
-
-/** Delete the exact minute rows just folded, by their `(service, span, bucketStart)`. */
-async function deleteMinuteTuples(
-  tx: Runner,
-  streamId: string,
-  rows: { serviceName: string; spanName: string; bucketStart: Date }[],
-): Promise<void> {
-  for (const part of chunk({ items: rows, size: STORAGE_CHUNK_SIZE })) {
-    await tx.delete(traceOpMinuteBuckets).where(
-      sql`(${traceOpMinuteBuckets.streamId}, ${traceOpMinuteBuckets.serviceName}, ${traceOpMinuteBuckets.spanName}, ${traceOpMinuteBuckets.bucketStart}) in (${sql.join(
-        part.map(
-          (p) =>
-            sql`(${streamId}, ${p.serviceName}, ${p.spanName}, ${p.bucketStart})`,
-        ),
-        sql`, `,
-      )})`,
-    );
-  }
 }

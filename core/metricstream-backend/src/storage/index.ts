@@ -17,7 +17,6 @@ import {
   readPerSeriesWindowAggregates,
   readCumulativeBaselines,
   readCumulativePoints,
-  rollupMinuteToHourly,
 } from "./buckets";
 import { touchStreamActivity, readStreamActivity } from "./activity";
 import { updateSeriesExemplars, readSeriesExemplars } from "./exemplars";
@@ -55,8 +54,7 @@ export function createStorage({ db }: { db: SafeDatabase<typeof schema> }) {
     readPerSeriesWindowAggregates,
     readCumulativeBaselines,
     readCumulativePoints,
-    rollupMinuteToHourly,
-    // activity
+      // activity
     touchStreamActivity,
     readStreamActivity,
     // exemplars

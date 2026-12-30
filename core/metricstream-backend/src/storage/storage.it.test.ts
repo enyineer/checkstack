@@ -1,3 +1,4 @@
+import { rollupStreamMinuteBuckets } from "../health/retention";
 import { describe, it, expect, beforeAll, afterAll } from "bun:test";
 import path from "node:path";
 import { eq } from "drizzle-orm";
@@ -20,7 +21,6 @@ import {
   upsertMinuteBuckets,
   readWindowAggregate,
   readCumulativePoints,
-  rollupMinuteToHourly,
   type MinuteBucketDelta,
 } from "./buckets";
 import { touchStreamActivity, readStreamActivity } from "./activity";
@@ -220,11 +220,15 @@ describe.skipIf(!isIntegrationEnabled())(
           { seriesId, bucketStart: m1, count: 3, sum: 33, min: 3, max: 20, last: 11, lastTs: m1, deltaSum: 0 },
         ],
       });
-      const cutoff = new Date(Date.now());
-      // The rollup is a GLOBAL maintenance op (all series), so it also folds
-      // earlier tests' minute buckets - assert it folded at least this test's 2.
-      const folded = await rollupMinuteToHourly({ runner, olderThan: cutoff, limit: 1000 });
-      expect(folded).toBeGreaterThanOrEqual(2);
+      await insertNewSeries({
+        runner,
+        rows: [{ ...newSeries("s5", "g", {}, m1), id: seriesId }],
+      });
+      await rollupStreamMinuteBuckets({
+        db: test.db,
+        streamId: "s5",
+        minuteCutoff: new Date(),
+      });
 
       const agg = await readWindowAggregate({
         runner,
