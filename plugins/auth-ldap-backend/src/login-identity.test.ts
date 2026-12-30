@@ -156,3 +156,32 @@ it("takes the attempt before the password is checked and keeps it only when that
     "Username or password is not right.",
   ]);
 });
+
+it("signs nobody in for a page of another website", async () => {
+  const post = (headers: Record<string, string>) =>
+    handler(
+      new Request("http://localhost:3000/api/auth-ldap/ldap/login", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ username: "jdoe", password: "right" }),
+      }),
+    );
+  const foreign: Array<Record<string, string>> = [
+    { "content-type": "text/plain", origin: "https://other.example.net" },
+    { "content-type": "application/json", origin: "null" },
+    { "content-type": "text/plain", "sec-fetch-site": "cross-site" },
+  ];
+  for (const headers of foreign) {
+    const response = await post(headers);
+    expect(refusalOf(response)).toContain("Sign in on the Checkstack login page");
+    expect(response.headers.getSetCookie().join()).not.toContain("session=");
+  }
+  expect(directory.searches).toEqual([]);
+
+  const own = await post({
+    "content-type": "application/json",
+    origin: "http://localhost:3000",
+    "sec-fetch-site": "same-origin",
+  });
+  expect(own.headers.getSetCookie()).toEqual(["session=abc"]);
+});

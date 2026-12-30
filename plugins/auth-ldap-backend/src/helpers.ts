@@ -95,6 +95,10 @@ export const ldapAccountIds = ({
 /** Single message for "user not found" AND "wrong password" (no enumeration). */
 export const INVALID_CREDENTIALS_MESSAGE = "Username or password is not right.";
 
+/** Shown when a page of another website sent the sign-in. */
+export const FOREIGN_SIGN_IN_MESSAGE =
+  "This sign-in came from another website. Sign in on the Checkstack login page.";
+
 /** Shown while a username is temporarily throttled after repeated failures. */
 export const TOO_MANY_ATTEMPTS_MESSAGE =
   "Too many failed sign-in attempts. Please wait a few minutes and try again.";

@@ -95,6 +95,11 @@ function clearLinkFlowCookieHeader({ secure, }: { secure: boolean; }): string
 function clientIpForLimits({ headers, trustedProxyHops, }: { headers: Headers; trustedProxyHops: number | undefined; }): string | undefined
 ```
 
+### isForeignSignInRequest
+```ts
+function isForeignSignInRequest({ request, baseUrl, }: { request: Request; baseUrl?: string; }): boolean
+```
+
 ### isSecureBaseUrl
 ```ts
 function isSecureBaseUrl({ baseUrl, }: { baseUrl: string | undefined; }): boolean

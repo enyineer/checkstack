@@ -21,6 +21,7 @@
       "authStrategyExtensionPoint": "const",
       "clearLinkFlowCookieHeader": "function",
       "clientIpForLimits": "function",
+      "isForeignSignInRequest": "function",
       "isSecureBaseUrl": "function",
       "linkCodeChannelExtensionPoint": "const",
       "linkFlowCookieHeader": "function",
