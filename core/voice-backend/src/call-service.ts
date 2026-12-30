@@ -301,6 +301,7 @@ export function createCallService(deps: CallServiceDeps) {
               call: updated,
               wasPlaced: row.status !== "queued",
               detail: eventDetail({ event }),
+              failure: event.type === "failed" ? event.failure : undefined,
               now,
             })
           : undefined;

@@ -13,10 +13,15 @@ import {
 import type { SafeDatabase } from "@checkstack/backend-api";
 import {
   initialInterpreterState,
+  type CallFailure,
   type CallStatus,
 } from "@checkstack/voice-common";
 import { announceMoreAlerts } from "./flow-nodes/more-alerts";
-import { callRecords, type CallRecordRow, type CallTimelineEntry } from "./schema";
+import {
+  callRecords,
+  type CallRecordRow,
+  type CallTimelineEntry,
+} from "./schema";
 import type * as schema from "./schema";
 
 /**
@@ -46,6 +51,22 @@ export const LIVE_CALL_SILENCE_MS = 3 * 60_000;
 
 /** A call still queued after this long lost its job: the sweep queues it again. */
 export const REQUEUE_AFTER_MS = 2 * 60_000;
+
+/**
+ * How often a number may be dialed for one alert after `failure`. A provider
+ * that rejects the sign-in or is set up wrong is not tried again: three wrong
+ * sign-ins per alert can lock the account. One that cannot be reached gets one
+ * redial, after the usual short pause.
+ */
+export function attemptsAllowed({
+  failure,
+}: {
+  failure: CallFailure | undefined;
+}): number {
+  if (failure?.cause !== "provider") return MAX_CALL_ATTEMPTS;
+  if (failure.stage === "setup" || failure.stage === "sign-in") return 1;
+  return failure.stage === "reach" ? 2 : MAX_CALL_ATTEMPTS;
+}
 
 const LIVE_STATUSES: CallStatus[] = ["placing", "ringing", "answered"];
 
@@ -212,22 +233,25 @@ export async function claimCall({
 }
 
 /** The person heard the call: it was picked up, whatever happened then. */
-const wasAnswered = ({ call }: { call: CallRecordRow }) =>
+export const wasAnswered = ({ call }: { call: CallRecordRow }) =>
   call.interpreterState.status !== "idle";
 
 /** Whether an unanswered call is placed once more. A phone nobody picks up is not: the escalation goes on. */
 export function redials({
   call,
+  failure,
   now,
 }: {
   call: CallRecordRow;
+  /** Why the call failed, when the provider said so. */
+  failure?: CallFailure;
   now: Date;
 }): boolean {
   return (
     call.notificationId !== null &&
     (call.status === "busy" || call.status === "failed") &&
     !wasAnswered({ call }) &&
-    call.attempt < MAX_CALL_ATTEMPTS &&
+    call.attempt < attemptsAllowed({ failure }) &&
     !isTooLate({ call, now })
   );
 }
@@ -242,7 +266,8 @@ export function finishedDetail({
 }): string | undefined {
   if (status === "busy") return "The line was busy";
   if (status === "no_answer") return "Nobody answered the call";
-  if (status === "failed") return `The call failed: ${detail ?? "no reason given"}`;
+  if (status === "failed")
+    return `The call failed: ${detail ?? "no reason given"}`;
   return undefined;
 }
 
@@ -277,10 +302,12 @@ async function handOverCovered({
   wasPlaced,
   status,
   reason,
+  failure,
   now,
 }: {
   tx: Tx;
   call: CallRecordRow;
+  failure?: CallFailure;
   /** The number was dialed, which used up an attempt of everybody in the call. */
   wasPlaced: boolean;
   /** How the alerts that get no further call end, and why. */
@@ -297,7 +324,7 @@ async function handOverCovered({
     .filter(
       (other) =>
         !isTooLate({ call: other, now }) &&
-        (!wasPlaced || other.attempt < MAX_CALL_ATTEMPTS),
+        (!wasPlaced || other.attempt < attemptsAllowed({ failure })),
     )
     .toSorted(byUrgency);
   if (heir) {
@@ -347,6 +374,7 @@ export async function settleCall({
   call,
   wasPlaced,
   detail,
+  failure,
   now,
 }: {
   tx: Tx;
@@ -354,10 +382,11 @@ export async function settleCall({
   /** False when the call ended while it still waited to be placed. */
   wasPlaced: boolean;
   detail: string | undefined;
+  failure?: CallFailure;
   now: Date;
 }): Promise<SettledCall> {
   const reason = finishedDetail({ status: call.status, detail });
-  if (redials({ call, now })) {
+  if (redials({ call, failure, now })) {
     const attempt = call.attempt + 1;
     const callId = `${call.callId.replace(/-r\d+$/, "")}-r${attempt}`;
     await tx
@@ -416,6 +445,7 @@ export async function settleCall({
       wasPlaced,
       status: call.status,
       reason,
+      failure,
       now,
     });
     return {

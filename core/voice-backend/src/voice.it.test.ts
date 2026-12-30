@@ -21,11 +21,25 @@ import {
   expect,
   it,
 } from "bun:test";
-import { mkdir, mkdtemp, readFile, readdir, rename, rm, stat, unlink, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rename,
+  rm,
+  stat,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path, { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { coreHooks, coreServices, emitResourceLifecycle } from "@checkstack/backend-api";
+import {
+  coreHooks,
+  coreServices,
+  emitResourceLifecycle,
+} from "@checkstack/backend-api";
 import type { ConfigService } from "@checkstack/backend-api";
 import { createAdvisoryLockService } from "@checkstack/backend-api/host";
 import { storageSchema } from "@checkstack/storage-backend";
@@ -226,7 +240,9 @@ describe.skipIf(!isIntegrationEnabled())(
       await realStorage?.dispose();
     });
     beforeEach(async () => {
-      await testDb.pool.query("TRUNCATE call_flows, call_records, provider_health");
+      await testDb.pool.query(
+        "TRUNCATE call_flows, call_records, provider_health",
+      );
       acknowledged.length = 0;
       ackFailures = 0;
       handled.clear();
@@ -401,8 +417,11 @@ describe.skipIf(!isIntegrationEnabled())(
       const outbox = createOutboxEmitHook();
       const outboxRows = () => readHookOutbox({ pool: testDb.pool });
       const flowCount = async () =>
-        (await testDb.pool.query<{ n: number }>("SELECT count(*)::int AS n FROM call_flows"))
-          .rows[0]!.n;
+        (
+          await testDb.pool.query<{ n: number }>(
+            "SELECT count(*)::int AS n FROM call_flows",
+          )
+        ).rows[0]!.n;
 
       beforeAll(async () => {
         await createHookOutboxTable({ pool: testDb.pool });
@@ -424,7 +443,10 @@ describe.skipIf(!isIntegrationEnabled())(
         expect(await outboxRows()).toEqual([
           {
             hook_id: coreHooks.resourceCreated.id,
-            payload: { resourceType: voiceResourceTypes.callFlow, ids: [created.id] },
+            payload: {
+              resourceType: voiceResourceTypes.callFlow,
+              ids: [created.id],
+            },
           },
         ]);
 
@@ -463,7 +485,10 @@ describe.skipIf(!isIntegrationEnabled())(
         expect(await outboxRows()).toEqual([
           {
             hook_id: coreHooks.resourceDeleted.id,
-            payload: { resourceType: voiceResourceTypes.callFlow, ids: [second.id] },
+            payload: {
+              resourceType: voiceResourceTypes.callFlow,
+              ids: [second.id],
+            },
           },
         ]);
         expect(await flowCount()).toBe(1);
@@ -570,7 +595,8 @@ describe.skipIf(!isIntegrationEnabled())(
     }
 
     /** What the next calls of the scripted phone provider run into, in order. */
-    const script: Array<"busy" | "failed" | "answered"> = [];
+    const script: Array<"busy" | "failed" | "answered" | "sign-in" | "reach"> =
+      [];
     const placed: Array<{ callId: string; said: string }> = [];
     let duringCall: (() => Promise<void>) | undefined;
     /** Set to press 1 on an answered call; runs while the call is still up. */
@@ -611,7 +637,12 @@ describe.skipIf(!isIntegrationEnabled())(
                 const stepId = request.flow.nodes.find(
                   (node) => node.type === "voice.keypress",
                 )!.id;
-                await onEvent({ ...event, type: "digits", stepId, digits: "1" });
+                await onEvent({
+                  ...event,
+                  type: "digits",
+                  stepId,
+                  digits: "1",
+                });
                 await afterKey();
               }
               await onEvent(
@@ -622,7 +653,14 @@ describe.skipIf(!isIntegrationEnabled())(
                     : {
                         ...event,
                         type: "failed",
-                        failure: { cause: "unknown", message: "trunk is down" },
+                        failure:
+                          outcome === "sign-in" || outcome === "reach"
+                            ? {
+                                cause: "provider",
+                                stage: outcome,
+                                message: "trunk is down",
+                              }
+                            : { cause: "unknown", message: "trunk is down" },
                       },
               );
             },
@@ -702,7 +740,9 @@ describe.skipIf(!isIntegrationEnabled())(
             notificationId: "late",
             result: {
               ok: false,
-              error: expect.stringContaining("could not start within 15 minutes"),
+              error: expect.stringContaining(
+                "could not start within 15 minutes",
+              ),
             },
             willRetry: false,
           },
@@ -721,9 +761,9 @@ describe.skipIf(!isIntegrationEnabled())(
           "c/1: completed",
         ]);
         const reports = await deliverFinishedHooks();
-        expect(reports.map((report) => report.notificationId).toSorted()).toEqual(
-          ["a", "b", "c"],
-        );
+        expect(
+          reports.map((report) => report.notificationId).toSorted(),
+        ).toEqual(["a", "b", "c"]);
         expect(reports.every((report) => report.result.ok)).toBe(true);
       });
 
@@ -774,7 +814,10 @@ describe.skipIf(!isIntegrationEnabled())(
         expect(placed).toHaveLength(1);
         expect(placed[0]?.said).not.toContain("new alerts");
         const rows = await callsOf();
-        expect(rows.map((row) => row.status)).toEqual(["completed", "completed"]);
+        expect(rows.map((row) => row.status)).toEqual([
+          "completed",
+          "completed",
+        ]);
         expect(rows[0]?.timeline).toContain("already took care");
       });
     });
@@ -785,14 +828,51 @@ describe.skipIf(!isIntegrationEnabled())(
         await notify("n");
         for (let round = 0; round < 5; round++) await placeQueuedCalls();
         expect(placed).toHaveLength(3);
-        expect(await summary()).toEqual(["n/1: busy", "n/2: failed", "n/3: busy"]);
+        expect(await summary()).toEqual([
+          "n/1: busy",
+          "n/2: failed",
+          "n/3: busy",
+        ]);
         expect(await deliverFinishedHooks()).toMatchObject([
-          { result: { ok: false, error: "The line was busy" }, willRetry: true },
+          {
+            result: { ok: false, error: "The line was busy" },
+            willRetry: true,
+          },
           {
             result: { ok: false, error: "The call failed: trunk is down" },
             willRetry: true,
           },
-          { result: { ok: false, error: "The line was busy" }, willRetry: false },
+          {
+            result: { ok: false, error: "The line was busy" },
+            willRetry: false,
+          },
+        ]);
+      });
+
+      it("does not dial again when the provider rejects the sign-in", async () => {
+        await useScriptedProvider("sign-in");
+        await notify("a");
+        await notify("b");
+        for (let round = 0; round < 3; round++) await placeQueuedCalls();
+        // One wrong sign-in, not one per redial or covered alert.
+        expect(placed).toHaveLength(1);
+        expect(await summary()).toEqual(["a/1: failed", "b/1: failed"]);
+        expect(await deliverFinishedHooks()).toMatchObject([
+          { willRetry: false },
+          { willRetry: false },
+        ]);
+      });
+
+      it("dials once more when the provider cannot be reached", async () => {
+        await useScriptedProvider("reach", "reach", "answered");
+        await notify("a");
+        await notify("b");
+        for (let round = 0; round < 4; round++) await placeQueuedCalls();
+        expect(placed).toHaveLength(2);
+        expect(await summary()).toEqual([
+          "a/1: failed",
+          "a/2: failed",
+          "b/2: failed",
         ]);
       });
 
@@ -834,7 +914,10 @@ describe.skipIf(!isIntegrationEnabled())(
           ]),
         );
         expect(last.a).toMatchObject({
-          result: { ok: true, notNeeded: expect.stringContaining("Not called") },
+          result: {
+            ok: true,
+            notNeeded: expect.stringContaining("Not called"),
+          },
           willRetry: false,
         });
         expect(last.b?.result).toEqual({ ok: true });
@@ -1020,7 +1103,13 @@ describe.skipIf(!isIntegrationEnabled())(
     });
 
     describe("the connection check of a provider", () => {
-      const check = ({ to, as = admin }: { to?: string; as?: typeof admin }) => ({
+      const check = ({
+        to,
+        as = admin,
+      }: {
+        to?: string;
+        as?: typeof admin;
+      }) => ({
         procedure:
           plugin.routerAt<ReturnType<typeof createVoiceRouter>>()
             .testProviderConnection,
@@ -1031,7 +1120,9 @@ describe.skipIf(!isIntegrationEnabled())(
       it("calls a number at most once per half minute, and keeps a record of it", async () => {
         await useScriptedProvider();
         testedNumbers.length = 0;
-        expect(await callRouter(check({ to: "+49 151 2345-678" }))).toMatchObject({
+        expect(
+          await callRouter(check({ to: "+49 151 2345-678" })),
+        ).toMatchObject({
           ok: false,
         });
         const { rows } = await testDb.pool.query(
@@ -1045,9 +1136,9 @@ describe.skipIf(!isIntegrationEnabled())(
             notification_id: null,
           },
         ]);
-        expect(await callRouterError(check({ to: "+491512345679" }))).toMatchObject(
-          { code: "TOO_MANY_REQUESTS" },
-        );
+        expect(
+          await callRouterError(check({ to: "+491512345679" })),
+        ).toMatchObject({ code: "TOO_MANY_REQUESTS" });
         expect(testedNumbers).toEqual(["+491512345678"]);
         await age({ minutes: 1 });
         await callRouter(check({ to: "+491512345679" }));
@@ -1219,9 +1310,7 @@ describe.skipIf(!isIntegrationEnabled())(
               locale: "en",
               messages: { invalidKey: "x", notUnderstood: "y" },
               entryNodeId: "h",
-              nodes: [
-                { id: "h", type: "voice.hangup", routes: {} },
-              ],
+              nodes: [{ id: "h", type: "voice.hangup", routes: {} }],
             }),
             JSON.stringify({ status: "idle", visits: {}, composed: {} }),
             String(minutesAgo),
