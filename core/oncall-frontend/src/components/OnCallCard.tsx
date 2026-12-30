@@ -8,7 +8,11 @@ import {
 } from "@checkstack/frontend-api";
 import { countLabel, resolveRoute } from "@checkstack/common";
 import { SystemRailSectionsSlot } from "@checkstack/catalog-common";
-import { oncallRoutes, type OnCallResult } from "@checkstack/oncall-common";
+import {
+  alertFilterSentence,
+  oncallRoutes,
+  type OnCallResult,
+} from "@checkstack/oncall-common";
 import {
   QueryErrorState,
   QueryBoundary,
@@ -56,6 +60,9 @@ const OnCallBody: React.FC<{
       </div>
     );
   }
+  const scope = result.policy
+    ? alertFilterSentence({ filter: result.policy })
+    : null;
   return (
     <div className="space-y-1.5 text-sm" data-testid="oncall-card">
       <p>
@@ -84,6 +91,7 @@ const OnCallBody: React.FC<{
           ))}
         </div>
       )}
+      {scope && <p className="text-muted-foreground">{scope}</p>}
       {(summary.inheritedFrom || result.schedule) && (
         <p className="text-muted-foreground">
           {summary.inheritedFrom ? `${summary.inheritedFrom}. ` : ""}

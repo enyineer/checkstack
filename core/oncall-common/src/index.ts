@@ -8,6 +8,7 @@ export {
 export { oncallCapabilities } from "./capabilities";
 export { oncallRoutes } from "./routes";
 export * from "./schemas";
+export * from "./alert-filter";
 export {
   ACKNOWLEDGE_PAGE_ACTION_ID,
   AcknowledgeNotifiedPageInputSchema,

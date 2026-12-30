@@ -25,6 +25,7 @@ import { PageOnCallButton } from "./components/PageOnCallButton";
 import { PageTimeline } from "./components/PageTimeline";
 import oncallPlugin from "./index";
 import { PagesPage } from "./pages/PagesPage";
+import { PoliciesPage } from "./pages/PoliciesPage";
 
 afterEach(() => cleanup());
 
@@ -81,6 +82,8 @@ const threeSteps: EscalationPolicy = {
   name: "Default",
   description: null,
   repeatCount: 0,
+  minSeverity: "info" as const,
+  problemKindIds: null,
   createdAt: new Date(0),
   updatedAt: new Date(0),
   levels: [0, 1, 2].map((position) => ({
@@ -489,5 +492,34 @@ describe("Alert the people on call", () => {
     const view = await button({ result: { attached: false, schedule: null } });
     await settle();
     expect(view.queryByRole("button", { name })).toBeNull();
+  });
+});
+
+describe("the policy list", () => {
+  it("sums up a filter and says when every problem alerts", async () => {
+    const view = await renderPlugin({
+      ui: wrap(<PoliciesPage />),
+      as: userPersona({
+        rules: [oncallAccess.policy.read.qualifiedId],
+      }),
+      apis: [
+        mockApi(OncallApi, {
+          listPolicies: async () => [
+            threeSteps,
+            {
+              ...threeSteps,
+              id: "pol-2",
+              name: "Nights",
+              minSeverity: "error" as const,
+            },
+          ],
+        }),
+      ],
+      overrides: [session],
+    });
+    expect(
+      (await view.findAllByText("Critical problems only")).length,
+    ).toBeGreaterThan(0);
+    expect(view.getAllByText("Every problem").length).toBeGreaterThan(0);
   });
 });

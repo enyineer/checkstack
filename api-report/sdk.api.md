@@ -157,7 +157,7 @@ const NotificationApi: ClientDefinition<{ getTeamChannelAccess: ContractProcedur
 
 ### OncallApi
 ```ts
-const OncallApi: ClientDefinition<{ listSchedules: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; timeZone: z.ZodString; providerId: z.ZodString; providerConfigRef: z.ZodNullable<z.ZodString>; externalScheduleId: z.ZodNullable<z.ZodString>; createdAt: z.ZodD ...[len=42958 sha1=1626349027b3]
+const OncallApi: ClientDefinition<{ listSchedules: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; timeZone: z.ZodString; providerId: z.ZodString; providerConfigRef: z.ZodNullable<z.ZodString>; externalScheduleId: z.ZodNullable<z.ZodString>; createdAt: z.ZodD ...[len=44288 sha1=b486b334f3b4]
 ```
 
 ### OutboundProxyApi
@@ -172,7 +172,7 @@ const PluginManagerApi: ClientDefinition<{ listExtensionPoints: ContractProcedur
 
 ### ProblemsApi
 ```ts
-const ProblemsApi: ClientDefinition<{ getRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, z.core.$ZodTypeInternals<SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.Zod ...[len=17535 sha1=aaf58e1aa2cc]
+const ProblemsApi: ClientDefinition<{ getRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, z.core.$ZodTypeInternals<SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.Zod ...[len=17630 sha1=8eeb6f571dab]
 ```
 
 ### PushApi

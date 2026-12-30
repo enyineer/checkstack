@@ -744,10 +744,12 @@ export function createProblemStore({ db }: { db: ProblemsDb }) {
         .select({
           id: t.id,
           systemId: t.systemId,
+          kindId: t.kindId,
           title: t.title,
           severity: t.severity,
           mutedByKind: t.mutedByKind,
           openedAt: t.openedAt,
+          responderPickedAt: t.responderPickedAt,
           lastBadAt: t.lastBadAt,
           recoveringSince: t.recoveringSince,
         })
@@ -777,13 +779,14 @@ export function createProblemStore({ db }: { db: ProblemsDb }) {
               events.problemId,
               rows.map((row) => row.id),
             ),
-            inArray(events.type, ["opened", "reopened", "unmuted"]),
+            inArray(events.type, ["opened", "reopened", "unmuted", "escalated"]),
           ),
         )
         .groupBy(events.problemId, events.type);
       const byProblem = Map.groupBy(starts, (start) => start.problemId);
-      return rows.map(({ mutedByKind, openedAt, recoveringSince, ...row }) => {
-        const own = byProblem.get(row.id) ?? [];
+      return rows.map(({ mutedByKind, openedAt, recoveringSince, responderPickedAt, ...row }) => {
+        const all = byProblem.get(row.id) ?? [];
+        const own = all.filter(({ type }) => type !== "escalated");
         return {
           ...row,
           muted: mutedByKind !== null,
@@ -795,6 +798,8 @@ export function createProblemStore({ db }: { db: ProblemsDb }) {
             Math.max(openedAt.getTime(), ...own.map(({ at }) => at?.getTime() ?? 0)),
           ),
           recovering: recoveringSince !== null,
+          escalatedAt: all.find(({ type }) => type === "escalated")?.at ?? null,
+          takenAt: responderPickedAt,
         };
       });
     },
@@ -994,12 +999,15 @@ export function createProblemStore({ db }: { db: ProblemsDb }) {
       problemId,
       userId,
       onlyIfUnset,
+      byPerson,
       note,
       now,
     }: {
       problemId: string;
       userId: string | null;
       onlyIfUnset: boolean;
+      /** A person chose it, not a plugin. */
+      byPerson: boolean;
       /** Timeline text for a change (the caller knows the names). */
       note: (args: { previous: string | null }) => string;
       now: Date;
@@ -1024,7 +1032,12 @@ export function createProblemStore({ db }: { db: ProblemsDb }) {
         });
         await tx
           .update(t)
-          .set({ responderUserId: next.responderUserId, seq, updatedAt: now })
+          .set({
+            responderUserId: next.responderUserId,
+            responderPickedAt: byPerson && next.responderUserId !== null ? now : null,
+            seq,
+            updatedAt: now,
+          })
           .where(eq(t.id, problemId));
         return next;
       });
@@ -1069,7 +1082,7 @@ export function createProblemStore({ db }: { db: ProblemsDb }) {
     async clearResponder({ userId }: { userId: string }): Promise<number> {
       const rows = await db
         .update(t)
-        .set({ responderUserId: null })
+        .set({ responderUserId: null, responderPickedAt: null })
         .where(eq(t.responderUserId, userId))
         .returning({ id: t.id });
       return rows.length;

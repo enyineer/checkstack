@@ -60,6 +60,7 @@
       "ProblemLinkTypeInput": "interface",
       "ProblemMessage": "type",
       "ProblemMessageSchema": "const",
+      "ProblemNoticeSlot": "const",
       "ProblemPage": "type",
       "ProblemPageSchema": "const",
       "ProblemRetentionSettingsSchema": "const",

@@ -36,6 +36,35 @@ ext.slot(ProblemActionsSlot, {
 });
 ```
 
+### `problems.detail.notices`
+
+Short notes on the problem page about what did or did not happen for this problem (e.g. why on-call was not alerted). A filler gates itself on its own contract and renders nothing when it has nothing to say.
+
+- Export: `ProblemNoticeSlot` from `@checkstack/problems-common`
+- Defined in: `core/problems-common/src/slots.ts`
+- Context: `ProblemActionsContext`
+
+Context (`ProblemActionsContext`):
+
+```ts
+problem: ProblemDetail;
+```
+
+Usage:
+
+```tsx
+import { extensionScope } from "@checkstack/frontend-api";
+import { ProblemNoticeSlot } from "@checkstack/problems-common";
+
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
+
+// in createFrontendPlugin({ extensions: [...] })
+ext.slot(ProblemNoticeSlot, {
+  id: "<what-it-adds>",
+  component: MyComponent, // props: ProblemActionsContext
+});
+```
+
 ### `problems.evidence`
 
 Evidence renderers on the problem page, one per kind. Do not fill it by hand: use `defineProblemEvidenceRenderer`, which types the props from the kind and parses the stored evidence first. Kinds without a renderer show their evidence as a table.

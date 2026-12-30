@@ -98,6 +98,7 @@ describe("backfilled problems (the condition predates tracking)", () => {
       flapStartedAt: null,
       occurrence: 1,
       responderUserId: null,
+    responderPickedAt: null,
       recoveryMs: 2 * MIN,
       flapLookbackMs: null,
       evidenceAtOpen: {},

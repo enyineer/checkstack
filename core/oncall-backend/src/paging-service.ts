@@ -5,6 +5,7 @@ import {
   NO_CHANNEL_DELIVERY_ID,
 } from "@checkstack/notification-common";
 import type { AcknowledgeSource } from "@checkstack/triage-common";
+import type { ProblemSeverity } from "@checkstack/problems-common";
 import type { Hook } from "@checkstack/common";
 import { extractErrorMessage, resolveRoute } from "@checkstack/common";
 import {
@@ -19,6 +20,10 @@ import {
   pageExpiredHook,
   pageNotificationKey,
   pageOpenedHook,
+  decideProblemAlert,
+  type PolicyAlertFilter,
+  type ProblemAlertCause,
+  type ProblemAlertDecision,
   planCatchUp,
   planFrom,
   planOpen,
@@ -68,6 +73,10 @@ export interface ResolvedOnCall {
   scheduleId: string | null;
   unknownReason: string | null;
   chain: PagingChain;
+  /** Which problems the policy alerts for; null without a policy. */
+  alertFilter: PolicyAlertFilter | null;
+  /** The Checkstack users on call on the attached schedule. */
+  scheduleUserIds: string[];
 }
 
 /** The chain of a resolver answer; users that are not Checkstack users cannot be paged. */
@@ -81,6 +90,13 @@ export function chainOfResult({
     policyId: result.policy?.id ?? null,
     scheduleId: result.schedule?.id ?? null,
     unknownReason: result.unknownReason,
+    alertFilter: result.policy
+      ? {
+          minSeverity: result.policy.minSeverity,
+          problemKindIds: result.policy.problemKindIds,
+        }
+      : null,
+    scheduleUserIds: result.current.flatMap(({ user }) => user.userId ?? []),
     chain: {
       repeatCount: result.repeatCount,
       levels: result.escalation.map((level) => ({
@@ -353,7 +369,14 @@ export type OpenPageResult =
   /** The problem resolved meanwhile: nothing was opened. */
   | { kind: "closed" }
   | { kind: "unknown"; reason: string }
-  | { kind: "no-policy" };
+  | { kind: "no-policy" }
+  /** The policy does not alert for this problem. */
+  | {
+      kind: "filtered";
+      decision: Exclude<ProblemAlertDecision, "alert">;
+      /** Who is on call on the attached schedule. */
+      scheduleUserIds: string[];
+    };
 
 /** Why a page moves on: the level's timer ran out, or somebody asked for it in a phone call. */
 export type EscalationReason = "timeout" | "requested";
@@ -446,6 +469,7 @@ export class PagingService {
     source,
     openedByUserId = null,
     requirePolicy,
+    onlyWhen,
   }: {
     systemId: string;
     problemId?: string | null;
@@ -458,6 +482,15 @@ export class PagingService {
     openedByUserId?: string | null;
     /** Automatic paging needs a policy; a person may page on a bare schedule. */
     requirePolicy: boolean;
+    /**
+     * The problem as the policy's filter judges it. Given for automatic
+     * alerts only: a person or an automation is never filtered.
+     */
+    onlyWhen?: {
+      severity: ProblemSeverity;
+      kindId: string;
+      cause: ProblemAlertCause;
+    };
   }): Promise<OpenPageResult> {
     const resolved = await this.deps.resolveOnCall({
       systemId,
@@ -490,6 +523,22 @@ export class PagingService {
       // Left over from the last time: it would stand in the way of this one.
       for (const page of known) {
         if (isActivePage(page)) await this.resolve({ pageId: page.id });
+      }
+    }
+    // After the pages there are: an alert already open stays, whatever the
+    // problem's severity is now.
+    if (onlyWhen && resolved.alertFilter) {
+      const decision = decideProblemAlert({
+        filter: resolved.alertFilter,
+        problem: onlyWhen,
+        cause: onlyWhen.cause,
+      });
+      if (decision !== "alert") {
+        return {
+          kind: "filtered",
+          decision,
+          scheduleUserIds: resolved.scheduleUserIds,
+        };
       }
     }
     const systemName = await this.deps.systemName({ systemId });

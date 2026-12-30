@@ -51,6 +51,7 @@ function build() {
     [];
   const resolved: string[] = [];
   const router = createOncallRouter({
+    installedProblemKinds: async () => [],
     pageLinkReader: () => ({}) as never,
     service: {} as never,
     resolver: {} as never,

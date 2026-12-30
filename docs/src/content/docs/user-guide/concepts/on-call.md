@@ -70,6 +70,30 @@ When you attach a schedule you may also attach a policy. Without a policy there 
 | Person | That person |
 | Team | Every member of the team |
 
+### Which problems alert
+
+A policy alerts for every problem unless you narrow it. In the editor, under **Which problems alert**:
+
+| Setting | Choices | Default |
+| --- | --- | --- |
+| Minimum severity | Every problem, Warning and critical, Critical only | Every problem |
+| Kinds of problems | All kinds, or Only some (picked from the [problem kinds](/checkstack/user-guide/reference/problem-kinds/) installed on your instance) | All kinds |
+
+**All kinds** includes kinds added by plugins you install later. A kind whose plugin you removed stays on the policy, shown as unknown, until you take it off.
+
+A problem that does not qualify stays a normal notification: nobody is called and no on-call alert is opened. The person on call still becomes its responder, as with a schedule without a policy. The policy list, the on-call card of a system and the problem page say that the policy is narrowed.
+
+The rule decides only what Checkstack alerts for on its own:
+
+- A problem that gets worse alerts at the moment it reaches the minimum. When you choose a minimum above **Every problem** and somebody is already handling the problem, it still alerts when it gets worse after they took it.
+- An open alert stays open when its problem becomes less severe. It resolves with the problem.
+- **Alert the people on call** and the automation action are never filtered.
+- When you widen a policy, open problems that now qualify and started in the last 24 hours are alerted within about a minute. A problem that somebody took over (acknowledged its alert or became its responder) and that did not get worse since is left alone, and a problem that already had an alert is not alerted again.
+
+The policy that counts is the effective one: the system's, else its group's, else its team's.
+
+A schedule from another tool is filtered the same way, because the Checkstack policy decides first: a filtered problem creates no on-call alert, so nothing is sent to GoAlert or mirrored to the other tool. What that tool alerts for on its own is set up there.
+
 ## Where you see it
 
 - **System page:** the right rail shows who is on call now and who is next, and where the answer is inherited from.
@@ -102,7 +126,7 @@ An **on-call alert** goes to the people on call and must be acknowledged. It is 
 
 ### When an on-call alert opens
 
-- **A problem opens** on a system whose effective attachment has an escalation policy (the system's, else its group's, else its team's). A problem that is muted or silenced by maintenance alerts nobody while it is silenced; when the mute ends and the problem is still there, the alert opens then. A problem that comes back after it was over alerts again. With a schedule but no policy nobody is alerted, but the person on call becomes the problem's responder.
+- **A problem opens** on a system whose effective attachment has an escalation policy (the system's, else its group's, else its team's), and the policy [alerts for it](#which-problems-alert). A problem that gets worse and only then qualifies alerts at that moment. A problem that is muted or silenced by maintenance alerts nobody while it is silenced; when the mute ends and the problem is still there, the alert opens then. A problem that comes back after it was over alerts again. With a schedule but no policy nobody is alerted, but the person on call becomes the problem's responder.
 - **Someone presses Alert the people on call** on a system page, a problem or an incident. Checkstack asks first and names who is alerted, for which system, and who is next. On an incident with several affected systems that have somebody on call, you choose the system. No alert is sent for a problem that has already resolved. This needs the **Respond to on-call alerts** capability (or the Responder role of a team on the system) and works with a schedule alone.
 - **An automation** runs the action *Alert the people on call for a system*.
 

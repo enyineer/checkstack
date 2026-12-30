@@ -64,6 +64,13 @@
       "when": 1798651894838,
       "tag": "0008_sudden_jazinda",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798654577796,
+      "tag": "0009_shiny_spectrum",
+      "breakpoints": true
     }
   ]
 }

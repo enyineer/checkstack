@@ -110,6 +110,8 @@ describe.skipIf(!isIntegrationEnabled())(
           policyId: "pol",
           scheduleId: "sch",
           unknownReason: null,
+      alertFilter: null,
+      scheduleUserIds: [],
           chain: { repeatCount: state.repeatCount, levels: state.levels },
         }),
         userNames: async ({ ids }) => new Map(ids.map((id) => [id, id])),

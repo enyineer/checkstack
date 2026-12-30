@@ -539,6 +539,9 @@
     "problems.detail.actions": [
       "oncall.problem-actions.page-oncall"
     ],
+    "problems.detail.notices": [
+      "oncall.problem-notices.oncall"
+    ],
     "tips.tour.chapters": [
       "oncall.tour"
     ]

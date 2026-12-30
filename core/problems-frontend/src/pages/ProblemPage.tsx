@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router";
 import { useMemo } from "react";
 import {
   problemsRoutes,
+  ProblemNoticeSlot,
   diffStories,
   storyHasFindings,
   type ProblemDetail,
@@ -23,7 +24,7 @@ import {
   cn,
   touchTargetTiny,
 } from "@checkstack/ui";
-import { isObjectMissing, readyData, useBreadcrumbLabel, usePluginClient } from "@checkstack/frontend-api";
+import { ExtensionSlot, isObjectMissing, readyData, useBreadcrumbLabel, usePluginClient } from "@checkstack/frontend-api";
 import { ProblemsApi } from "@checkstack/problems-common";
 import { ResponderControl } from "../components/ResponderControl";
 import { ActionBar } from "../components/story/ActionBar";
@@ -148,8 +149,9 @@ function ProblemView({ problem }: { problem: ProblemDetail }) {
         </ul>
       )}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_21rem] lg:grid-rows-[auto_auto_auto_1fr]">
-        <div className="min-w-0 lg:col-start-1 lg:row-start-1">
+        <div className="min-w-0 space-y-2 lg:col-start-1 lg:row-start-1">
           <HeadlineCard problem={problem} diff={diff} />
+          <ExtensionSlot slot={ProblemNoticeSlot} context={{ problem }} />
         </div>
         <div className="min-w-0 lg:col-start-1 lg:row-start-2">
           <ActionBar problem={problem} primary={primary} />

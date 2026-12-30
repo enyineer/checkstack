@@ -853,6 +853,7 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
         problemId: id,
         userId,
         onlyIfUnset,
+        byPerson: user?.type === "user",
         note: () => (name === null ? "Nobody is handling it" : `${name} is handling it`),
         now: runtime.now(),
       });

@@ -1,5 +1,6 @@
 import { ORPCError } from "@orpc/server";
 import { resolvePolicyPeople } from "./policy-people";
+import { unknownProblemKinds } from "./policy-kinds";
 import {
   emitResourceLifecycle,
   implementContract,
@@ -161,7 +162,14 @@ const SCHEDULE_FIELDS = [
   "externalScheduleId",
   "layers",
 ] as const;
-const POLICY_FIELDS = ["name", "description", "repeatCount", "levels"] as const;
+const POLICY_FIELDS = [
+  "name",
+  "description",
+  "repeatCount",
+  "levels",
+  "minSeverity",
+  "problemKindIds",
+] as const;
 
 export function createOncallRouter({
   service,
@@ -177,6 +185,7 @@ export function createOncallRouter({
   systemAccess,
   teamAccess,
   secretNames,
+  installedProblemKinds,
   usersWithOperate,
   usersWithTeamOperate,
   usersWithoutAlertChannel,
@@ -198,6 +207,8 @@ export function createOncallRouter({
   teamAccess: TeamAccessReader;
   /** Every secret name that exists (names only), from the secrets platform. */
   secretNames: () => Promise<string[]>;
+  /** The ids of the problem kinds installed on this instance. */
+  installedProblemKinds: () => Promise<string[]>;
   /** Of these users, the ones no channel outside the app can reach. */
   usersWithoutAlertChannel: (args: { userIds: string[] }) => Promise<string[]>;
   /** Of these users, the ones holding the page operate rule (auth plugin). */
@@ -243,6 +254,30 @@ export function createOncallRouter({
     const unique = [...new Set(ids)];
     const names = await directory.userNames({ ids: unique });
     return unique.map((id) => ({ userId: id, name: names.get(id) ?? null }));
+  }
+
+  /** A policy names installed problem kinds, or ones it already had. */
+  async function assertProblemKinds({
+    requested,
+    policyId,
+  }: {
+    requested: string[] | null | undefined;
+    policyId?: string;
+  }): Promise<void> {
+    if (!requested) return;
+    const stored = policyId
+      ? await service.policyAlertFilters({ ids: [policyId] })
+      : undefined;
+    const unknown = unknownProblemKinds({
+      requested,
+      stored: (policyId && stored?.get(policyId)?.problemKindIds) || null,
+      installed: await installedProblemKinds(),
+    });
+    if (unknown.length > 0) {
+      throw badRequest(
+        `Unknown problem kind${unknown.length > 1 ? "s" : ""}: ${unknown.join(", ")}. Use the ids of problems.listProblemKinds.`,
+      );
+    }
   }
 
   /**
@@ -1055,6 +1090,10 @@ export function createOncallRouter({
             `Who is on call could not be determined. ${result.reason}`,
           );
         }
+        case "filtered": {
+          // Only automatic alerts give the problem to the policy's filter.
+          throw new Error("A person's alert is never filtered");
+        }
         case "no-policy": {
           throw badRequest("This system has no escalation policy.");
         }
@@ -1171,6 +1210,7 @@ export function createOncallRouter({
 
     createPolicy: os.createPolicy.handler(async ({ input, context }) => {
       await assertPolicyTargets({ levels: input.levels, context });
+      await assertProblemKinds({ requested: input.problemKindIds });
       const created = await service.createPolicy({
         input,
         onWritten: async ({ tx, result }) => {
@@ -1196,6 +1236,12 @@ export function createOncallRouter({
     updatePolicy: os.updatePolicy.handler(async ({ input, context }) => {
       if (input.levels)
         await assertPolicyTargets({ levels: input.levels, context });
+      if (input.problemKindIds) {
+        await assertProblemKinds({
+          requested: input.problemKindIds,
+          policyId: input.id,
+        });
+      }
       const updated = await service.updatePolicy({
         input,
         onWritten: async ({ tx, result }) => {

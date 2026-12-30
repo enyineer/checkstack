@@ -112,6 +112,8 @@ export const problems = pgTable(
      * the user is deleted.
      */
     responderUserId: text("responder_user_id"),
+    /** When a person (not a plugin) chose that responder. */
+    responderPickedAt: timestamp("responder_picked_at", { withTimezone: true }),
     /** Last timeline / outbox sequence number used. */
     seq: integer("seq").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

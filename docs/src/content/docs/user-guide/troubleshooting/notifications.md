@@ -72,6 +72,17 @@ An incident with **Hold back alerts** switched on silences problems that start o
 
 For the full silencing contract (which read sites honor it and which don't) see [Silence alerts](/checkstack/user-guide/guides/silence-alerts/).
 
+## Why was nobody alerted on-call?
+
+A notification and an on-call alert are different things: only the alert calls and escalates. Open the problem (**Problems**) and check in this order:
+
+1. The page says **On-call is not alerted: this policy only alerts for ...**. The effective policy is narrowed. Change [Which problems alert](/checkstack/user-guide/concepts/on-call/#which-problems-alert), or press **Alert the people on call**.
+2. The system page shows no on-call, or a schedule without a policy. Only an [escalation policy](/checkstack/user-guide/concepts/on-call/#escalation-policies) alerts on its own.
+3. The problem was muted or silenced by maintenance. The alert opens when the silence ends and the problem is still there.
+4. Somebody took the problem over before the alert could open, or an alert for it was already answered. Look at the problem's timeline and at **Incidents > On-call alerts**, with resolved alerts shown.
+
+If an alert did open, its [timeline](/checkstack/user-guide/concepts/on-call/#the-timeline) says who was told on which channel.
+
 ## Step 5: verify the underlying event happened
 
 If steps 1-4 all look fine and you still got nothing, sanity-check that the event actually happened.

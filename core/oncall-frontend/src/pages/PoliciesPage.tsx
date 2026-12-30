@@ -10,6 +10,7 @@ import {
 } from "@checkstack/frontend-api";
 import { countLabel, resolveRoute, doneText } from "@checkstack/common";
 import {
+  alertFilterSummary,
   oncallAccess,
   oncallResourceTypes,
   oncallRoutes,
@@ -76,6 +77,15 @@ const PoliciesPageContent: React.FC = () => {
               ? `, repeated ${p.repeatCount === 1 ? "once" : countLabel({ count: p.repeatCount, singular: "time" })}`
               : ""
           }`,
+      },
+      {
+        id: "alerts",
+        header: "Alerts for",
+        priority: "medium",
+        card: true,
+        width: "18rem",
+        sortValue: (p) => alertFilterSummary({ filter: p }) ?? "",
+        cell: (p) => alertFilterSummary({ filter: p }) ?? "Every problem",
       },
     ],
     actions: (p) =>
