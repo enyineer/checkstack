@@ -3,6 +3,7 @@ import type { SystemWrite } from "../assignments/staged-systems.logic";
 import {
   buildSavePlan,
   executeSavePlan,
+  savedSystemIds,
   stepKey,
   type SaveStep,
 } from "./save-plan.logic";
@@ -102,5 +103,27 @@ describe("executeSavePlan", () => {
       buildSavePlan({ configurationId: "new-id", configDirty: true, canCreateConfig: true, systemWrites: [], parts: [] })[0]
         ?.kind,
     ).toBe("updateConfig");
+  });
+});
+
+describe("savedSystemIds", () => {
+  it("keeps the system of createAndAssign staged when its retention write failed", async () => {
+    const retention = { rawRetentionDays: 3, hourlyRetentionDays: 30, dailyRetentionDays: 365 };
+    const steps = buildSavePlan({
+      configurationId: undefined,
+      configDirty: true,
+      canCreateConfig: false,
+      systemWrites: [associate("s1", "Payments", retention), associate("s2", "Billing")],
+      parts: [],
+    });
+    const { results } = await executeSavePlan({
+      steps,
+      configurationId: undefined,
+      run: async ({ step }) => {
+        if (step.kind === "createAndAssign") return "c1";
+        if (step.kind === "system" && step.write.kind === "retention") throw new Error("nope");
+      },
+    });
+    expect([...savedSystemIds({ steps, results })]).toEqual(["s2"]);
   });
 });

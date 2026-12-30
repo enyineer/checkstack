@@ -119,6 +119,28 @@ export interface SaveStepResult {
   message?: string;
 }
 
+/**
+ * The systems whose every write of this save succeeded. A system with a failed
+ * write stays staged, so the next save retries it.
+ */
+export function savedSystemIds({
+  steps,
+  results,
+}: {
+  steps: ReadonlyArray<SaveStep>;
+  results: ReadonlyArray<SaveStepResult>;
+}): Set<string> {
+  const ids = (ok: boolean) =>
+    results
+      .filter((result) => result.ok === ok && result.key.startsWith("system:"))
+      .map((result) => result.key.slice("system:".length));
+  const saved = new Set(ids(true));
+  // createAndAssign wrote its system with the check.
+  for (const step of steps) if (step.kind === "createAndAssign") saved.add(step.write.systemId);
+  for (const failed of ids(false)) saved.delete(failed);
+  return saved;
+}
+
 export interface SaveOutcome {
   /** The check id after the save (set by a create step). */
   configurationId: string | undefined;

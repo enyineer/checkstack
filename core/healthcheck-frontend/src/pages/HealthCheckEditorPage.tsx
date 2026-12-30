@@ -154,10 +154,12 @@ import {
 } from "../components/editor/editor-handoff";
 import {
   buildSavePlan,
+  savedSystemIds,
   executeSavePlan,
   type SaveStep,
   type SaveStepResult,
 } from "../components/editor/save-plan.logic";
+import { createLatestRequest } from "../components/editor/latest-request.logic";
 import {
   defaultTestContext,
   sampleFingerprint,
@@ -467,14 +469,17 @@ const HealthCheckEditorPageContent = () => {
   );
   const draftRef = React.useRef(draft);
   draftRef.current = draft;
-  const pickType = React.useCallback(
-    async (choice: Pick<TypeChoice, "strategyId" | "templateId" | "label">) => {
-      const nextStrategy = strategies.find((candidate) => candidate.id === choice.strategyId);
-      if (!nextStrategy) return;
-      const collectorDefs =
-        nextStrategy.id === draftRef.current.strategyId && collectorsLoaded
-          ? availableCollectors
-          : await healthCheckClient.getCollectors.call({ strategyId: nextStrategy.id });
+  const latestTypePick = React.useMemo(() => createLatestRequest(), []);
+  const applyPickedType = React.useCallback(
+    ({
+      choice,
+      nextStrategy,
+      collectorDefs,
+    }: {
+      choice: Pick<TypeChoice, "strategyId" | "templateId" | "label">;
+      nextStrategy: (typeof strategies)[number];
+      collectorDefs: typeof availableCollectors;
+    }) => {
       const previous = draftRef.current;
       const change = applyType({
         draft: previous,
@@ -501,7 +506,23 @@ const HealthCheckEditorPageContent = () => {
         ]);
       }
     },
-    [strategies, collectorsLoaded, availableCollectors, healthCheckClient, setForm],
+    [setForm],
+  );
+  const pickType = React.useCallback(
+    async (choice: Pick<TypeChoice, "strategyId" | "templateId" | "label">) => {
+      const nextStrategy = strategies.find((candidate) => candidate.id === choice.strategyId);
+      if (!nextStrategy) return;
+      await latestTypePick({
+        load: async () =>
+          nextStrategy.id === draftRef.current.strategyId && collectorsLoaded
+            ? availableCollectors
+            : await healthCheckClient.getCollectors.call({ strategyId: nextStrategy.id }),
+        onLoaded: (collectorDefs) => applyPickedType({ choice, nextStrategy, collectorDefs }),
+        onError: (error) =>
+          toast.error(userFacingErrorText({ error, fallback: `Could not change the type to ${choice.label}.` })),
+      });
+    },
+    [strategies, collectorsLoaded, availableCollectors, healthCheckClient, latestTypePick, applyPickedType, toast],
   );
 
   // Create prefill: a type picked elsewhere (`?strategy=`).
@@ -889,13 +910,9 @@ const HealthCheckEditorPageContent = () => {
       setResults(outcome.results);
       if (outcome.aborted) return;
       editor.markSaved();
-      const savedSystems = new Set(
-        outcome.results.filter((result) => result.ok && result.key.startsWith("system:")).map((result) => result.key.slice(7)),
-      );
-      // createAndAssign wrote its system with the check.
-      for (const step of steps) if (step.kind === "createAndAssign") savedSystems.add(step.write.systemId);
+      const saved = savedSystemIds({ steps, results: outcome.results });
       const afterSave = (current: StagedSystems) =>
-        unstageSaved({ current, sent: staged, server: serverRows, savedSystemIds: savedSystems });
+        unstageSaved({ current, sent: staged, server: serverRows, savedSystemIds: saved });
       setStaged(afterSave);
       const failed = outcome.results.filter((result) => !result.ok);
       if (failed.length === 0) toast.success(mode === "create" ? doneText({ thing: "Health check", done: "created" }) : CHANGES_SAVED);
