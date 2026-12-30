@@ -299,6 +299,32 @@ describe.skipIf(!isIntegrationEnabled())(
         });
       });
 
+      it("deletes a team's default flow, and every flow of a deleted team", async () => {
+        const global = await flows.create({
+          input: { name: "Global", graph: ackFlow() },
+        });
+        const own = await flows.create({
+          input: { name: "Team", teamId: "team-1", graph: ackFlow() },
+        });
+        expect(own.isDefault).toBe(true);
+        await flows.remove({ id: own.id });
+        expect(await flows.resolve({ teamId: "team-1" })).toMatchObject({
+          id: global.id,
+        });
+
+        const again = await flows.create({
+          input: { name: "Again", teamId: "team-1", graph: ackFlow() },
+        });
+        const kept = await flows.create({
+          input: { name: "Kept", teamId: "team-2", graph: ackFlow() },
+        });
+        expect(await flows.removeOfTeams({ teamIds: ["team-1"] })).toEqual([
+          again.id,
+        ]);
+        await expect(flows.get({ id: kept.id })).resolves.toBeDefined();
+        await expect(flows.get({ id: global.id })).resolves.toBeDefined();
+      });
+
       it("resolves the requested flow, then the team default, then the global default, then the built-in text", async () => {
         expect((await flows.resolve({ teamId: "team-1" })).source).toBe(
           "built-in",

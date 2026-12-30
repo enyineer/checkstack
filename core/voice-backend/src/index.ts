@@ -5,7 +5,8 @@ import {
   type DirectAcknowledgeService,
 } from "@checkstack/notification-backend-api";
 import { hostServices } from "@checkstack/backend-api/host";
-import { runUpgradeStep,
+import { emitResourceLifecycle,
+  runUpgradeStep,
   createBackendPlugin,
   coreServices,
   type EmitHookFn,
@@ -46,8 +47,10 @@ import {
   voiceCallFlowResource,
   voiceCapabilities,
   voiceContract,
+  voiceResourceTypes,
   callRetentionSettings,
 } from "@checkstack/voice-common";
+import { authGrantHooks } from "@checkstack/auth-common";
 import { createAssistantSettingsService } from "./assistant-settings";
 import { createVoiceConnectionUsage } from "./connection-usage";
 import { connectionUsageExtensionPoint } from "@checkstack/integration-backend-api";
@@ -339,6 +342,9 @@ export default createBackendPlugin({
     let queuePrerender: (() => Promise<void>) | undefined;
     let directAcknowledge: DirectAcknowledgeService | undefined;
     let reportFinishedCall: ReturnType<typeof createCallReporter> | undefined;
+    let removeTeamFlows:
+      | ((args: { teamIds: string[]; emitHook: EmitHookFn }) => Promise<void>)
+      | undefined;
 
     // A pod that leaves on purpose removes its own speech library report, so the
     // settings page does not count it until the report expires. Idempotent.
@@ -727,6 +733,23 @@ export default createBackendPlugin({
           .getExtensionPoint(notificationStrategyExtensionPoint)
           .register(createVoiceStrategy({ callService: calls, instanceName }));
 
+        removeTeamFlows = async ({ teamIds, emitHook }) => {
+          const ids = await flows.removeOfTeams({
+            teamIds,
+            onRemoved: ({ tx, ids: removed }) =>
+              emitResourceLifecycle({
+                emitHook,
+                event: "deleted",
+                resourceType: voiceResourceTypes.callFlow,
+                ids: removed,
+                tx,
+              }),
+          });
+          for (const flowId of ids) {
+            await clips.unpin({ owner: flowId }).catch(() => {});
+          }
+        };
+
         rpc.registerRouter({
           router: createVoiceRouter({
             flows,
@@ -785,6 +808,20 @@ export default createBackendPlugin({
           options: {
             mode: "work-queue",
             workerGroup: "voice-delivery-report",
+            staleAfterSeconds: "never",
+          },
+        });
+        // A deleted team takes its call flows with it (a change without an
+        // object type is a deleted team). One pod claims each change.
+        onHook({
+          hook: authGrantHooks.teamGrantsChanged,
+          listener: async (change) => {
+            if (change.objectType !== undefined) return;
+            await removeTeamFlows?.({ teamIds: change.teamIds, emitHook });
+          },
+          options: {
+            mode: "work-queue",
+            workerGroup: "voice-team-cleanup",
             staleAfterSeconds: "never",
           },
         });

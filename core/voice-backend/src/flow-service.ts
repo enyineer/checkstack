@@ -269,7 +269,8 @@ export class FlowService {
         .where(eq(callFlows.id, id))
         .for("update");
       if (!row) throw notFound({ what: "Call flow" });
-      if (row.isDefault) {
+      // A team's default may go: its calls then use the default for everyone.
+      if (row.isDefault && !row.teamId) {
         throw new ORPCError("PRECONDITION_FAILED", {
           message:
             "This is the default flow. Make another flow the default before deleting it.",
@@ -277,6 +278,27 @@ export class FlowService {
       }
       await tx.delete(callFlows).where(eq(callFlows.id, id));
       await onRemoved?.({ tx });
+    });
+  }
+
+  /** Delete every flow of deleted teams, their defaults included. */
+  async removeOfTeams({
+    teamIds,
+    onRemoved,
+  }: {
+    teamIds: string[];
+    /** Runs in the delete's transaction, with the ids that were deleted. */
+    onRemoved?: (input: { tx: FlowTransaction; ids: string[] }) => Promise<void>;
+  }): Promise<string[]> {
+    if (teamIds.length === 0) return [];
+    return this.db.transaction(async (tx) => {
+      const removed = await tx
+        .delete(callFlows)
+        .where(inArray(callFlows.teamId, teamIds))
+        .returning({ id: callFlows.id });
+      const ids = removed.map((row) => row.id);
+      if (ids.length > 0) await onRemoved?.({ tx, ids });
+      return ids;
     });
   }
 
