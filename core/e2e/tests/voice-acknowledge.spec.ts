@@ -29,7 +29,8 @@ test.describe.configure({ mode: "serial" });
 
 const NS = `${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 8)}`;
 const SYSTEM_NAME = `Voice ack ${NS}`;
-const NUMBER = "+4915112345678";
+/** As people write it. It is stored like this and cleaned up for the call. */
+const NUMBER = "+49 151 1234 5678";
 
 async function orpc<T = Record<string, unknown>>({
   request,
@@ -55,6 +56,7 @@ async function orpc<T = Record<string, unknown>>({
 }
 
 test("a key press on a phone call acknowledges the notification it was placed for", async ({
+  page,
   request,
 }) => {
   test.setTimeout(90_000);
@@ -81,15 +83,34 @@ test("a key press on a phone call acknowledges the notification it was placed fo
       config: { locale: "en" },
     },
   });
+  // The number is entered on the page.
+  await page.goto("/settings/notifications", { waitUntil: "domcontentloaded" });
+  await page
+    .getByText("Phone call", { exact: true })
+    .first()
+    .locator('xpath=ancestor::*[.//button[@aria-label="Channel settings"]][1]')
+    .getByRole("button", { name: "Channel settings" })
+    .click({ timeout: 30_000 });
+  await page.getByLabel(/^Phone number or SIP address/).fill(NUMBER);
+  const saved = page.waitForResponse((response) =>
+    response.url().includes("setUserDeliveryPreference"),
+  );
+  await page.getByRole("button", { name: "Save changes" }).click();
+  const answer = await saved;
+  expect(answer.ok()).toBeTruthy();
+  const channels = await orpc<Array<{ strategyId: string; userConfig?: unknown }>>({
+    request,
+    plugin: "notification",
+    proc: "getUserDeliveryChannels",
+  });
+  expect(channels.find((channel) => channel.strategyId === "voice.voice")?.userConfig).toEqual({
+    phoneNumber: NUMBER,
+  });
   await orpc({
     request,
     plugin: "notification",
     proc: "setUserDeliveryPreference",
-    input: {
-      strategyId: "voice.voice",
-      enabled: true,
-      userConfig: { phoneNumber: NUMBER },
-    },
+    input: { strategyId: "voice.voice", enabled: true },
   });
 
   // A system the admin follows, so a notification about it reaches the admin.
