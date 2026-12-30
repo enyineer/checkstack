@@ -43,6 +43,16 @@ const INTENDED_CHANGES: ReadonlyArray<{ path: string; difference: RegExp; reason
     difference: /\.address\.url: "[^"]+" became undefined$/,
     reason: "a webhook address is a secret since 1.0 (that it still works is checked below)",
   },
+  {
+    path: "voice/v1/listCallFlows",
+    difference: /^\.flows\[id=default-alert-call\]\.nodeCount: 3 became 4$/,
+    reason: "a default call flow nobody edited gets the steps of the release",
+  },
+  {
+    path: "storage/v1/getOverview",
+    difference: /^\.adapters\[id=[^\]]+\]\.configSchema\..*\.(x-placeholder|description|title): /,
+    reason: "the texts of a settings form ship with the release",
+  },
 ];
 
 export async function verifyCandidate({
