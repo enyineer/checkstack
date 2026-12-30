@@ -75,6 +75,32 @@ function applyConfigMeta(
   }
 }
 
+/** The keywords that say what a value looks like. */
+const SHAPE_KEYS = ["type", "enum", "const", "anyOf", "oneOf", "allOf", "$ref"];
+
+/**
+ * The result of a `.transform()` has no JSON Schema, so a form field that tidies
+ * its value would lose its type and could not be drawn. A person fills in the
+ * value BEFORE the transform: describe that one.
+ */
+function describeWhatIsTyped(
+  pipe: z.ZodPipe,
+  jsonSchema: Record<string, unknown>,
+): void {
+  const isFormField = getConfigMeta(pipe) !== undefined || "title" in jsonSchema;
+  if (!isFormField) return;
+  if (SHAPE_KEYS.some((key) => key in jsonSchema)) return;
+  let typed: z.ZodTypeAny = pipe;
+  while (typed instanceof z.ZodPipe && typed.out instanceof z.ZodTransform) {
+    typed = typed.in as z.ZodTypeAny;
+  }
+  if (typed === pipe) return;
+  const { $schema: _, ...shape } = z.toJSONSchema(typed, {
+    unrepresentable: "any",
+  }) as Record<string, unknown>;
+  for (const [key, value] of Object.entries(shape)) jsonSchema[key] ??= value;
+}
+
 /** Apply a schema's own hints and its children's to one JSON Schema node. */
 function annotate(zodSchema: z.ZodTypeAny, jsonNode: unknown): void {
   if (typeof jsonNode !== "object" || jsonNode === null) return;
@@ -122,6 +148,7 @@ function addSchemaMetadata(
   // describes the side that carries a shape, so its field hints must be read
   // from there too, or a field under a preprocess loses every `x-*` hint.
   if (zodSchema instanceof z.ZodPipe) {
+    describeWhatIsTyped(zodSchema, jsonSchema);
     for (const side of [zodSchema.in, zodSchema.out] as z.ZodTypeAny[]) {
       if (side instanceof z.ZodTransform) continue;
       applyConfigMeta(side, jsonSchema);

@@ -35,4 +35,24 @@ describe("toJsonSchema: hints under a pipe", () => {
       b: { label: "Beta" },
     });
   });
+
+  test("describes the typed value of a field that tidies it", () => {
+    const schema = z.object({
+      phone: field.ui(
+        z.string().min(3).transform((value) => value.trim()).refine((value) => value !== ""),
+        { label: "Phone number" },
+      ),
+      optional: field.ui(z.string().transform(Number).optional(), { label: "Count" }),
+    });
+    const json = toJsonSchema(schema) as { properties: Record<string, Record<string, unknown>> };
+    expect(json.properties.phone).toMatchObject({ type: "string", minLength: 3, title: "Phone number" });
+    expect(json.properties.optional.type).toBe("string");
+  });
+
+  test("leaves a transform that is no form field open", () => {
+    const json = toJsonSchema(z.object({ at: z.string().transform((v) => new Date(v)) })) as {
+      properties: { at: Record<string, unknown> };
+    };
+    expect(json.properties.at.type).toBeUndefined();
+  });
 });

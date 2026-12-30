@@ -8,7 +8,7 @@ import {
   configString,
   secret,
 } from "@checkstack/common";
-import { MAX_URL_CHARS } from "@checkstack/backend-api";
+import { boundedFetch, MAX_URL_CHARS } from "@checkstack/backend-api";
 import {
   oauthCallbackUrl,
   type AuthStrategy,
@@ -26,7 +26,7 @@ export const STRATEGY_ID = qualifyId({
 // what is still missing.
 export const {{localNameCamel}}ConfigSchema = defineForm(
   z.object({
-    discoveryUrl: field.ui(configString({}).url().max(MAX_URL_CHARS).optional(), {
+    discoveryUrl: field.ui(configString({ "x-destination": true }).url().max(MAX_URL_CHARS).optional(), {
       label: "Discovery URL",
       description: "The provider's OpenID Connect discovery document",
       help: {
@@ -73,7 +73,7 @@ export async function testDiscovery({
       message: "Enter the discovery URL, the client ID and the client secret.",
     };
   }
-  const response = await fetch(config.discoveryUrl, {
+  const response = await boundedFetch(config.discoveryUrl, {
     signal: AbortSignal.any([
       AbortSignal.timeout(10_000),
       ...(signal ? [signal] : []),

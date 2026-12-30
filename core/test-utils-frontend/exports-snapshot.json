@@ -48,6 +48,7 @@
       "screen": "const",
       "teamPersona": "function",
       "typeInto": "function",
+      "unsupportedFormFields": "function",
       "userPersona": "function",
       "waitFor": "function"
     },

@@ -845,7 +845,16 @@ export const FormField: React.FC<FormFieldProps> = ({
   const discriminator = Object.entries(variants?.[0]?.properties ?? {}).find(
     ([, fieldSchema]) => fieldSchema.const !== undefined,
   )?.[0];
-  if (!variants || discriminator === undefined) return null;
+  if (!variants || discriminator === undefined) {
+    // Never leave the field out silently: nobody could tell what is missing.
+    return (
+      <FormRow {...outerRow} htmlFor={id} group>
+        <p data-unsupported-field={path} className="text-sm text-muted-foreground">
+          This setting cannot be edited here.
+        </p>
+      </FormRow>
+    );
+  }
 
   const values = value as Record<string, unknown> | undefined;
   const constOf = (variant: JsonSchemaProperty): unknown =>

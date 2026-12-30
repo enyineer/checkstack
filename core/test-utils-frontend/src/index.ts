@@ -115,3 +115,6 @@ export {
   findDuplicateActions,
   type DuplicateAction,
 } from "./duplicate-actions";
+
+// Which settings of a config schema have no input in the form.
+export { unsupportedFormFields } from "./unsupported-form-fields";

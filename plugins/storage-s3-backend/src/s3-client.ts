@@ -218,8 +218,19 @@ export function createS3Client(options: S3ClientOptions) {
       clearTimeout(timer);
       return response;
     }
-    timer.unref?.();
-    return withBoundedBody({ response, maxBytes: MAX_ANSWER_BYTES });
+    // Read here, so the timer ends with the answer. A running timer would keep
+    // the uploaded part in memory for as long as it may take.
+    try {
+      const bounded = withBoundedBody({ response, maxBytes: MAX_ANSWER_BYTES });
+      if (!bounded.body) return bounded;
+      return new Response(await bounded.arrayBuffer(), {
+        status: response.status,
+        statusText: response.statusText,
+        headers: response.headers,
+      });
+    } finally {
+      clearTimeout(timer);
+    }
   };
 
   return {

@@ -47,6 +47,16 @@ describe("collectAnonymousUsableRuleIds", () => {
     ]);
   });
 
+  test("includes a public rule that only a handler checks", () => {
+    const registered = [
+      { id: "dashboards.published.read", isPublic: true },
+      { id: "dashboards.home.manage" },
+    ];
+    expect(collectAnonymousUsableRuleIds([{ get: proc("public", []) }], registered)).toEqual([
+      "dashboards.published.read",
+    ]);
+  });
+
   test("ignores procedures without metadata and anonymous-userType ones", () => {
     const contracts = [
       { notAProc: {} as unknown },

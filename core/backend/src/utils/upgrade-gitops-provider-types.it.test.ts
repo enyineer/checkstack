@@ -54,6 +54,11 @@ describe.skipIf(!isIntegrationEnabled())(
       }
     });
 
+    /** Every migration of the plugin; later ones may be added. */
+    const wholeChain = journalSchema.parse(
+      JSON.parse(readFileSync(path.join(GITOPS_MIGRATIONS, "meta", "_journal.json"), "utf8")),
+    ).entries.length;
+
     /** The chain as the host prepares it, optionally only up to `until`. */
     function migrationsCopy({ until }: { until?: string } = {}): string {
       const prepared = prepareRuntimeMigrationsFolder({
@@ -168,7 +173,7 @@ describe.skipIf(!isIntegrationEnabled())(
       expect(failure).toBeUndefined();
       expect([...seen].toSorted()).toEqual(["github", "gitlab"]);
       expect(await readTypes(db)).toEqual(["github", "gitlab"]);
-      expect(await appliedCount(db)).toBe(10);
+      expect(await appliedCount(db)).toBe(wholeChain);
     });
 
     it("leaves none behind when the run fails before the end, and continues on the next start", async () => {
@@ -186,7 +191,7 @@ describe.skipIf(!isIntegrationEnabled())(
 
       await upgrade({ db, folder: migrationsCopy() });
       expect(await readTypes(db)).toEqual(["github", "gitlab"]);
-      expect(await appliedCount(db)).toBe(10);
+      expect(await appliedCount(db)).toBe(wholeChain);
     });
 
     it("finishes a database that already has a part of the range", async () => {
@@ -204,7 +209,7 @@ describe.skipIf(!isIntegrationEnabled())(
 
       await upgrade({ db, folder: migrationsCopy() });
       expect(await readTypes(db)).toEqual(["github", "gitlab"]);
-      expect(await appliedCount(db)).toBe(10);
+      expect(await appliedCount(db)).toBe(wholeChain);
     });
   },
 );

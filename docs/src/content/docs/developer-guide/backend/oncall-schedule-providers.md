@@ -42,7 +42,7 @@ A schedule stores only a connection id (`providerConfigRef`). `oncall-backend` w
 ```ts
 export const GoAlertConnectionSchema = defineForm(
   z.object({
-    baseUrl: field.ui(configString({}).url().max(2048), { label: "GoAlert URL", section: "connection" }),
+    baseUrl: field.ui(configString({ "x-destination": true }).url().max(2048), { label: "GoAlert URL", section: "connection" }),
     authMode: field.enum(["apiKey", "password"], {
       label: "Sign in with",
       section: "auth",

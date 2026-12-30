@@ -64,7 +64,7 @@ Use zod with the config helpers from `@checkstack/backend-api`. Declare every cr
 import { z } from "zod";
 
 export const MyServiceConnectionConfigSchema = z.object({
-  baseUrl: configString({}).url().max(2048).describe("Service API URL"),
+  baseUrl: configString({ "x-destination": true }).url().max(2048).describe("Service API URL"),
   email: configString({}).email().max(320).describe("User email"),
   apiToken: secret({ id: "apiToken" }).max(4096).describe("API token"),
 });
@@ -85,6 +85,7 @@ import {
   secret,
   Versioned,
 } from "@checkstack/common";
+import { boundedFetch } from "@checkstack/backend-api";
 import type { IntegrationProvider } from "@checkstack/integration-backend-api";
 
 export const MYSERVICE_PROVIDER_LOCAL_ID = "myservice";
@@ -107,7 +108,7 @@ export const myServiceProvider: IntegrationProvider<MyServiceConnectionConfig> =
 
   async testConnection({ config }): Promise<ConnectionTestOutcome> {
     try {
-      const response = await fetch(`${config.baseUrl}/health`, {
+      const response = await boundedFetch(`${config.baseUrl}/health`, {
         headers: { Authorization: `Bearer ${config.apiToken}` },
         signal: AbortSignal.timeout(5_000),
       });

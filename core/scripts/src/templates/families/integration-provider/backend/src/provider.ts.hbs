@@ -8,7 +8,7 @@ import {
   configString,
   secret,
 } from "@checkstack/common";
-import { MAX_URL_CHARS } from "@checkstack/backend-api";
+import { boundedFetch, MAX_URL_CHARS } from "@checkstack/backend-api";
 import type { ConnectionOption, GetConnectionOptionsParams, IntegrationProvider } from "@checkstack/integration-backend-api";
 
 /**
@@ -19,7 +19,7 @@ import type { ConnectionOption, GetConnectionOptionsParams, IntegrationProvider 
  */
 export const {{localNameCamel}}ConnectionSchema = defineForm(
   z.object({
-    baseUrl: field.ui(configString({}).url().max(MAX_URL_CHARS), {
+    baseUrl: field.ui(configString({ "x-destination": true }).url().max(MAX_URL_CHARS), {
       label: "Base URL",
       description: "Where the service's API lives",
       placeholder: "https://api.example.com",
@@ -91,7 +91,7 @@ export const {{localNameCamel}}Provider: IntegrationProvider<{{localNamePascal}}
     config: {{localNamePascal}}Connection;
   }): Promise<ConnectionTestOutcome> {
     try {
-      const response = await fetch(endpoint({ connection: config, path: "/health" }), {
+      const response = await boundedFetch(endpoint({ connection: config, path: "/health" }), {
         headers: { Authorization: `Bearer ${config.token}` },
         signal: AbortSignal.timeout(10_000),
       });
@@ -116,7 +116,7 @@ export const {{localNameCamel}}Provider: IntegrationProvider<{{localNamePascal}}
     if (resolverName !== "projects") return [];
     const connection = await getConnectionWithCredentials(connectionId);
     if (!connection) return [];
-    const response = await fetch(
+    const response = await boundedFetch(
       endpoint({ connection: connection.config, path: "/projects" }),
       {
         headers: { Authorization: `Bearer ${connection.config.token}` },
