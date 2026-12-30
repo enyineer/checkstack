@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 import {
+  copyFile,
+  link,
   mkdir,
   open,
   readFile,
@@ -8,6 +10,7 @@ import {
   rm,
   stat,
   statfs,
+  utimes,
   writeFile,
 } from "node:fs/promises";
 import path from "node:path";
@@ -35,6 +38,10 @@ import { extractArchive, installDirectory } from "./archive";
  * Nothing downloaded is executed during extraction. Archives are written to a
  * temp directory and renamed into place atomically; a checksum mismatch deletes
  * the partial file and reports `failed` with the reason.
+ *
+ * Several pods may share one data volume. Every pod downloads and unpacks
+ * under names of its own, publishes by atomic rename, and clears another
+ * pod's leftovers only once nothing has touched them for {@link ABANDONED_MS}.
  */
 
 export const VOICE_SPEECH_NAMESPACE = "voice-speech";
@@ -61,6 +68,10 @@ export function speechNamespaceDefinition({
 }
 export const LEASE_MS = 20 * 60_000;
 export const WAIT_FOR_PEER_MS = 25 * 60_000;
+/** A temporary file or folder untouched this long belongs to nobody. */
+export const ABANDONED_MS = 60 * 60_000;
+/** How often a pod marks its staging folder as in use. */
+const HEARTBEAT_MS = 60_000;
 const STAMP_FILE = ".installed.json";
 
 export type PodEntryState =
@@ -283,7 +294,7 @@ async function fetchArtifactFile({
   file: string;
   onProgress: (received: number) => void;
 }): Promise<{ from: "storage" | "upstream" }> {
-  const partial = `${file}.partial`;
+  const partial = `${file}.${deps.podId}.partial`;
   const sleep =
     deps.sleep ??
     ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
@@ -405,10 +416,15 @@ async function installEntry({
   let done = 0;
   const staged = path.join(
     enginesDirOf({ voiceDir }),
-    `.staging-${entry.entryId}-${process.pid}-${Date.now()}`,
+    `.staging-${entry.entryId}-${deps.podId}-${crypto.randomUUID().slice(0, 8)}`,
   );
   await mkdir(downloadsDirOf({ voiceDir }), { recursive: true });
   await mkdir(staged, { recursive: true });
+  // Writing into a file does not touch the folder: say that it is in use.
+  const heartbeat = setInterval(() => {
+    const at = new Date();
+    void utimes(staged, at, at).catch(() => {});
+  }, HEARTBEAT_MS);
   try {
     for (const artifact of entry.pins.artifacts) {
       const source = artifact.sources[platform]!;
@@ -416,11 +432,14 @@ async function installEntry({
         downloadsDirOf({ voiceDir }),
         `${source.sha256}.bin`,
       );
-      const have = await stat(file).then(
-        (info) => info.isFile() && info.size === source.size,
-        () => false,
-      );
-      if (!have) {
+      // A hard link of this pod's own, so another pod removing the download
+      // cannot take it away halfway.
+      const own = path.join(staged, `.download-${source.sha256}`);
+      for (let attempt = 0; !(await claimDownload({ file, own, source })); ) {
+        if (++attempt > 3)
+          throw new Error(
+            "The downloaded file kept disappearing. It will be retried.",
+          );
         await assertFreeSpace({ dir: staged, needed: source.size });
         await fetchArtifactFile({
           deps,
@@ -430,21 +449,22 @@ async function installEntry({
             setProgress(Math.min(1, (done + received) / total)),
         });
       }
+      await rm(file, { force: true });
       if (artifact.kind === "file") {
-        await rename(file, path.join(staged, artifact.fileName ?? artifact.id));
+        await rename(own, path.join(staged, artifact.fileName ?? artifact.id));
       } else {
         if (artifact.kind !== "apk" && artifact.kind !== "tar.gz") {
           throw new Error(
             `"${artifact.id}" has the artifact kind "${artifact.kind}", which this version of Checkstack cannot unpack.`,
           );
         }
-        const archive = new Uint8Array(await readFile(file));
+        const archive = new Uint8Array(await readFile(own));
+        await rm(own, { force: true });
         await extractArchive({
           archive,
           kind: artifact.kind,
           destination: staged,
         });
-        await rm(file, { force: true });
       }
       done += source.size;
       setProgress(Math.min(1, done / total));
@@ -456,13 +476,79 @@ async function installEntry({
         at: new Date().toISOString(),
       }),
     );
-    await installDirectory({
-      staged,
-      final: entryDirOf({ voiceDir, entryId: entry.entryId }),
-    });
+    try {
+      await installDirectory({
+        staged,
+        final: entryDirOf({ voiceDir, entryId: entry.entryId }),
+      });
+    } catch (error) {
+      // Another pod on this volume may have published the same entry first.
+      const published = await isInstalledLocally({
+        voiceDir,
+        entryId: entry.entryId,
+        pins: entry.pins,
+        platform,
+      });
+      if (!published) throw error;
+      await rm(staged, { recursive: true, force: true });
+    }
   } catch (error) {
     await rm(staged, { recursive: true, force: true });
     throw error;
+  } finally {
+    clearInterval(heartbeat);
+  }
+}
+
+/** Link the finished download `file` to `own`. False when there is none. */
+async function claimDownload({
+  file,
+  own,
+  source,
+}: {
+  file: string;
+  own: string;
+  source: { size: number };
+}): Promise<boolean> {
+  try {
+    const info = await stat(file);
+    if (!info.isFile() || info.size !== source.size) return false;
+    await link(file, own).catch(async (error: unknown) => {
+      if (isNotFound(error)) throw error;
+      // A volume without hard links.
+      await copyFile(file, own);
+    });
+    return true;
+  } catch (error) {
+    if (isNotFound(error)) return false;
+    throw error;
+  }
+}
+
+const isNotFound = (error: unknown): boolean =>
+  typeof error === "object" &&
+  error !== null &&
+  "code" in error &&
+  error.code === "ENOENT";
+
+/** Remove temporary files and folders no pod has touched for a long time. */
+async function removeAbandoned({
+  dir,
+  names,
+  now,
+}: {
+  dir: string;
+  names: string[];
+  now: number;
+}): Promise<void> {
+  for (const name of names) {
+    const target = path.join(dir, name);
+    const touched = await stat(target).then(
+      (info) => info.mtimeMs,
+      () => undefined,
+    );
+    if (touched === undefined || now - touched < ABANDONED_MS) continue;
+    await rm(target, { recursive: true, force: true });
   }
 }
 
@@ -495,18 +581,34 @@ export async function reconcileSpeechEngines({
   const present = await readdir(
     enginesDirOf({ voiceDir: deps.voiceDir }),
   ).catch((): string[] => []);
+  // Names starting with a dot, and replaced installs, are temporary.
+  const isTemporary = (name: string) =>
+    name.startsWith(".") || name.includes(".old-");
   for (const name of removeUnlisted ? present : []) {
-    if (wanted.has(name)) continue;
+    if (wanted.has(name) || isTemporary(name)) continue;
     await rm(path.join(enginesDirOf({ voiceDir: deps.voiceDir }), name), {
       recursive: true,
       force: true,
     });
-    if (!name.startsWith(".staging-")) {
-      await deps.forgetEntry({ entryId: name });
-      result.removed.push(name);
-      log(`Removed speech engine ${name} (no longer installed).`);
-    }
+    await deps.forgetEntry({ entryId: name });
+    result.removed.push(name);
+    log(`Removed speech engine ${name} (no longer installed).`);
   }
+
+  const time = (deps.now ?? Date.now)();
+  await removeAbandoned({
+    dir: enginesDirOf({ voiceDir: deps.voiceDir }),
+    names: present.filter((name) => isTemporary(name)),
+    now: time,
+  });
+  const downloads = await readdir(
+    downloadsDirOf({ voiceDir: deps.voiceDir }),
+  ).catch((): string[] => []);
+  await removeAbandoned({
+    dir: downloadsDirOf({ voiceDir: deps.voiceDir }),
+    names: downloads,
+    now: time,
+  });
 
   for (const entry of desired) {
     if (
