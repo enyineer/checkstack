@@ -100,6 +100,7 @@ import {
 } from "./action-config-secret-store";
 import { createAutomationRouter } from "./router";
 import { runWebhookSubscriptionMigration } from "./migration/from-webhook-subscriptions";
+import { createWebhookSubscriptionStep } from "./migration/webhook-subscription-step";
 import { runDefinitionUpgradeMigration } from "./migration/definition-upgrades";
 import {
   createDelayQueueWorker,
@@ -1334,6 +1335,8 @@ export default createBackendPlugin({
           logger,
         });
 
+        const upgradeDefinitions = () =>
+          runDefinitionUpgradeMigration({ db: database, logger, emitHook });
         const scheduleSecretBackfill = () =>
           scheduleActionConfigSecretBackfill({
             db: database,
@@ -1351,17 +1354,13 @@ export default createBackendPlugin({
         await runUpgradeStep({
           name: "Turning webhook subscriptions into automations",
           logger,
-          run: async ({ isRetry }) => {
-            await initResult.advisoryLock.withXactLock({
-              key: "automation-webhook-subscription-conversion",
-              fn: () =>
-                runWebhookSubscriptionMigration({ db: database, rpcClient, logger, emitHook }),
-            });
-            if (!isRetry) return;
-            // The two steps below ran before these automations existed.
-            await runDefinitionUpgradeMigration({ db: database, logger, emitHook });
-            scheduleSecretBackfill();
-          },
+          run: createWebhookSubscriptionStep({
+            advisoryLock: initResult.advisoryLock,
+            convertSubscriptions: () =>
+              runWebhookSubscriptionMigration({ db: database, rpcClient, logger, emitHook }),
+            upgradeDefinitions,
+            scheduleSecretBackfill,
+          }),
         });
 
         // Definition upgrades (legacy flapping trigger -> windowed
@@ -1372,7 +1371,7 @@ export default createBackendPlugin({
         await runUpgradeStep({
           name: "Bringing stored automations to the current format",
           logger,
-          run: () => runDefinitionUpgradeMigration({ db: database, logger, emitHook }),
+          run: upgradeDefinitions,
         });
 
         // Tell the admin which stored automations can never run as written
