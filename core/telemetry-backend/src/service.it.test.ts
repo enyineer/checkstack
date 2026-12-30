@@ -447,6 +447,19 @@ describe.skipIf(!isIntegrationEnabled())("TelemetryService (integration)", () =>
     expect(secretStore.get(storedKey)).toBe(rotated.secret);
   });
 
+  it("rotating the webhook secret ends an error that no run caused", async () => {
+    const { service } = build(testDb.db);
+    const created = await service.createSource({ input: createInput, user });
+    await testDb.db
+      .update(telemetrySources)
+      .set({ lastError: "Deliveries are refused" });
+
+    await service.rotateWebhookSecret({ id: created.id });
+
+    const [row] = await testDb.db.select().from(telemetrySources);
+    expect(row!.lastError).toBeNull();
+  });
+
   it("clears the raw webhook secret on delete", async () => {
     const { service, secretStore } = build(testDb.db);
     const created = await service.createSource({

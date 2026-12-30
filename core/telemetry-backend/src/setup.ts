@@ -264,10 +264,11 @@ export function registerTelemetry({
         await reportHealth({ sourceId, condition: "recovered" });
         return { recovered: true };
       }
-      // Already healthy: just stamp the run time (no counter change needed).
+      // No failures to reset: stamp the run time. An error noted without a
+      // failed run (a missing signing key) is over too.
       await db
         .update(telemetrySources)
-        .set({ lastRunAt: at, updatedAt: at })
+        .set({ lastRunAt: at, lastError: null, updatedAt: at })
         .where(eq(telemetrySources.id, sourceId));
       return { recovered: false };
     },
@@ -454,11 +455,15 @@ export function registerTelemetry({
             bindings: telemetrySources.bindings,
             enabled: telemetrySources.enabled,
             webhookSecretHash: telemetrySources.webhookSecretHash,
+            lastError: telemetrySources.lastError,
           })
           .from(telemetrySources)
           .where(eq(telemetrySources.id, sourceId))
           .limit(1);
         return row ?? null;
+      },
+      recordDelivery: async (input) => {
+        await runStore.markSuccess(input);
       },
       sourceRegistry,
       sinkRegistry,

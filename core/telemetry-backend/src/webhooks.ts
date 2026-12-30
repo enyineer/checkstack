@@ -11,6 +11,7 @@
  * Handler errors never leak internals: a thrown handler maps to a bare 500.
  */
 
+import { PUSH_SEEN_STAMP_THROTTLE_MS } from "./push-tokens";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { Logger } from "@checkstack/common";
 import {
@@ -57,12 +58,16 @@ export interface WebhookSourceRow {
   bindings: SourceBinding[];
   enabled: boolean;
   webhookSecretHash: string | null;
+  /** Set while the source shows an error; an accepted delivery ends it. */
+  lastError: string | null;
 }
 
 /** Seams the handler is built over (DB-backed in setup, faked in tests). */
 export interface WebhookHandlerDeps {
   /** Load an instance by id, or null when unknown. */
   loadSource(sourceId: string): Promise<WebhookSourceRow | null>;
+  /** Record an accepted delivery: it stamps the run time and ends errors. */
+  recordDelivery(input: { sourceId: string; at: Date }): Promise<void>;
   sourceRegistry: TelemetrySourceRegistry;
   sinkRegistry: TelemetrySinkRegistry;
   /** Resolve a stored config's markers to plaintext and parse it for the seam. */
@@ -118,6 +123,7 @@ export function createWebhookHandler(
 ): (request: Request) => Promise<Response> {
   const {
     loadSource,
+    recordDelivery,
     sourceRegistry,
     sinkRegistry,
     resolveRunnableConfig,
@@ -136,6 +142,24 @@ export function createWebhookHandler(
   // HMAC key, so the warn fires ONCE per source per process instead of on every
   // delivery. Purely a log/write dedupe; the durable condition lives on the row.
   const missingKeyNotified = new Set<string>();
+  /** Last time this pod stamped a delivery per source (write throttle). */
+  const lastStampMs = new Map<string, number>();
+
+  async function stampDelivery(row: WebhookSourceRow): Promise<void> {
+    const at = now();
+    const last = lastStampMs.get(row.id) ?? 0;
+    if (row.lastError === null && at.getTime() - last < PUSH_SEEN_STAMP_THROTTLE_MS) {
+      return;
+    }
+    lastStampMs.set(row.id, at.getTime());
+    try {
+      await recordDelivery({ sourceId: row.id, at });
+    } catch (error) {
+      logger.warn(
+        `telemetry: could not record a delivery to source ${row.id}: ${String(error)}`,
+      );
+    }
+  }
 
   return async (request) => {
     if (request.method !== "POST") return status(405);
@@ -277,7 +301,12 @@ export function createWebhookHandler(
     });
 
     try {
-      return await type.webhook.handle({ config, sink, logger }, handlerRequest);
+      const response = await type.webhook.handle(
+        { config, sink, logger },
+        handlerRequest,
+      );
+      if (response.ok) await stampDelivery(row);
+      return response;
     } catch (error) {
       logger.warn(
         `telemetry: webhook handler threw for source ${sourceId}: ${String(error)}`,

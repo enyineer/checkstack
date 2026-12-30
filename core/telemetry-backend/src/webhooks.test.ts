@@ -153,12 +153,16 @@ function makeHandler(
     now?: () => Date;
     logger?: Logger;
     unverifiableCalls?: Array<{ sourceId: string; message: string }>;
+    deliveries?: string[];
   } = {},
 ) {
   lastHandled = null;
   const unverifiableCalls = opts.unverifiableCalls;
   return createWebhookHandler({
     loadSource: async () => row,
+    recordDelivery: async (input) => {
+      opts.deliveries?.push(input.sourceId);
+    },
     sourceRegistry: registry(),
     sinkRegistry: emptySinks,
     resolveRunnableConfig: async ({ config }) => config,
@@ -191,6 +195,7 @@ const goodRow: WebhookSourceRow = {
   bindings: [{ signal: "logs", streamId: "stream-1" }],
   enabled: true,
   webhookSecretHash: kit.hashToken(secret),
+  lastError: null,
 };
 
 function post(headers: Record<string, string> = {}): Request {
@@ -250,6 +255,27 @@ describe("webhook handler", () => {
       post({ "x-checkstack-webhook-secret": secret }),
     );
     expect(res.status).toBe(202);
+  });
+
+  it("records an accepted delivery, throttled unless an error is shown", async () => {
+    const deliveries: string[] = [];
+    const bearer = () => post({ authorization: `Bearer ${secret}` });
+    const handler = makeHandler(goodRow, { deliveries });
+    await handler(bearer());
+    await handler(bearer());
+    expect(deliveries).toEqual(["src-1"]);
+
+    const failed = makeHandler({ ...goodRow, lastError: "boom" }, { deliveries });
+    await failed(bearer());
+    await failed(bearer());
+    expect(deliveries).toHaveLength(3);
+  });
+
+  it("records nothing for a refused delivery", async () => {
+    const deliveries: string[] = [];
+    const handler = makeHandler(goodRow, { deliveries });
+    await handler(post({ authorization: "Bearer wrong" }));
+    expect(deliveries).toEqual([]);
   });
 
   it("rejects a wrong secret with 401", async () => {

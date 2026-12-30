@@ -36,7 +36,7 @@ export function deriveSourceHealth(source: TelemetrySource): SourceHealthView {
 export interface SourceStatusView {
   status: Extract<StatusOrNeutral, "up" | "down" | "neutral">;
   label: string;
-  /** Failed tries in a row. 0 when it does not fail. */
+  /** Failed tries in a row. 0 when no run failed. */
   failures: number;
   error: string | null;
 }
@@ -53,6 +53,15 @@ export function deriveSourceStatus(source: TelemetrySource): SourceStatusView {
       status: "down",
       label: "Not working",
       failures: source.consecutiveFailures,
+      error: source.lastError,
+    };
+  }
+  // An error without a failed run: deliveries are refused before anything runs.
+  if (source.lastError !== null) {
+    return {
+      status: "down",
+      label: "Not working",
+      failures: 0,
       error: source.lastError,
     };
   }

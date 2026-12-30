@@ -1032,6 +1032,8 @@ export function createTelemetryService({
           .set({
             webhookSecretHash: generated.tokenHash,
             webhookSecretPrefix: generated.tokenPrefix,
+            // An error without failed runs was about the old secret.
+            lastError: sql`CASE WHEN ${telemetrySources.consecutiveFailures} > 0 THEN ${telemetrySources.lastError} END`,
             updatedAt: now(),
           })
           .where(eq(telemetrySources.id, id));

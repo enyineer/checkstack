@@ -64,6 +64,17 @@ describe("derivePushLiveness", () => {
 });
 
 describe("deriveSourceStatus", () => {
+  it("shows an error noted without a failed run", () => {
+    expect(
+      deriveSourceStatus(source({ lastError: "Deliveries are refused" })),
+    ).toEqual({
+      status: "down",
+      label: "Not working",
+      failures: 0,
+      error: "Deliveries are refused",
+    });
+  });
+
   it("says Working only for a source that is on and brought data", () => {
     expect(deriveSourceStatus(source({ lastRunAt: runAt }))).toMatchObject({
       status: "up",
