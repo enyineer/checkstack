@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { extractErrorMessage } from "@checkstack/common";
 import type { CachedScope } from "@checkstack/cache-utils";
 import {
   matchingPronunciations,
@@ -126,7 +127,7 @@ class SynthesisFailed extends Error {
     readonly remaining: string,
     readonly cause: unknown,
   ) {
-    super(cause instanceof Error ? cause.message : String(cause), { cause });
+    super(extractErrorMessage(cause), { cause });
   }
 }
 
@@ -406,7 +407,7 @@ export function createTtsService({
         if (error instanceof SynthesisFailed) text = error.remaining;
         failure ??= error instanceof SynthesisFailed ? error.cause : error;
         log?.(
-          `The speech engine "${engine.id}" failed, trying the next one: ${error instanceof Error ? error.message : String(error)}`,
+          `The speech engine "${engine.id}" failed, trying the next one: ${extractErrorMessage(error)}`,
         );
       }
     }

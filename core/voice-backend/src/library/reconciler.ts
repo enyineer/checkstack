@@ -545,11 +545,17 @@ async function removeAbandoned({
     const target = path.join(dir, name);
     const touched = await stat(target).then(
       (info) => info.mtimeMs,
-      () => undefined,
+      // Gone meanwhile: nothing to remove.
+      () => now,
     );
-    if (touched === undefined || now - touched < ABANDONED_MS) continue;
+    if (now - touched < ABANDONED_MS) continue;
     await rm(target, { recursive: true, force: true });
   }
+}
+
+/** Names starting with a dot, and replaced installs, are temporary. */
+function isTemporary(name: string): boolean {
+  return name.startsWith(".") || name.includes(".old-");
 }
 
 export interface ReconcileResult {
@@ -581,9 +587,6 @@ export async function reconcileSpeechEngines({
   const present = await readdir(
     enginesDirOf({ voiceDir: deps.voiceDir }),
   ).catch((): string[] => []);
-  // Names starting with a dot, and replaced installs, are temporary.
-  const isTemporary = (name: string) =>
-    name.startsWith(".") || name.includes(".old-");
   for (const name of removeUnlisted ? present : []) {
     if (wanted.has(name) || isTemporary(name)) continue;
     await rm(path.join(enginesDirOf({ voiceDir: deps.voiceDir }), name), {

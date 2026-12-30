@@ -138,6 +138,7 @@ function build({
       hasGlobalAccess ? systemIds : systemIds.filter((id) => readableSystems.includes(id)),
   };
   const router = createOncallRouter({
+    pageLinkReader: () => ({}) as never,
     service: service as never,
     resolver: {} as never,
     directory: directory as never,
@@ -161,7 +162,9 @@ function build({
     } as never,
     pageStore: {
       getPage: async ({ id }: { id: string }) => pages.find((p) => p.id === id),
-      listPages: async () => pages,
+      pageSystemIds: async () => [...new Set(pages.map((p) => p.systemId))],
+      listPages: async ({ systemIds }: { systemIds?: string[] }) =>
+        pages.filter((p) => systemIds?.includes(p.systemId) ?? true),
       listEvents: async () => [],
       pageIdsNotifiedTo: async () => new Set<string>(),
     } as never,

@@ -1165,7 +1165,11 @@ describe("a fresh acknowledgement and cached source data", () => {
     // The source really reads a copy: the cached list does not change.
     const drafts: TriageIssueDraft[] = [];
     const { service, store, cache } = setup({ hcDrafts: drafts });
-    await cache.read({ sourceId: "test.healthcheck", load: async () => [] });
+    await cache.read({
+      sourceId: "test.healthcheck",
+      ttlMs: 60_000,
+      load: async () => [],
+    });
     await service.getIssues({ principal: admin, input: {} });
     // Somebody acknowledges a problem the cached data does not know yet.
     await store.upsertAck({ systemId: "s1", userId: "admin", userName: "Ada", fingerprint: "test.healthcheck:error", note: null, at: NOW });

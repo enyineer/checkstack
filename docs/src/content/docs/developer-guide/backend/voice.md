@@ -314,6 +314,15 @@ env.getExtensionPoint(callConversationEngineExtensionPoint).register(createCallA
 
 The plugin registers a `voice` notification strategy. A user saves a phone number or SIP address as their channel config. The flow of a call is chosen in this order: the `callFlowId` the notification carries (an on-call escalation level sets it; `NotificationPayload.callFlowId` is an opaque string the strategy passes on as `requestedFlowId`), else the default flow of the responsible team (`NotificationPayload.teamId`, set by the plugin that sends the notification), else the global default, else the built-in text. An unknown or deleted `callFlowId` falls through to the defaults. The platform mints an acknowledge handle for every message to the channel; a key mapped to **acknowledge** resolves it through `directAcknowledgeServiceRef` from `@checkstack/notification-backend-api`, which runs the action as the person called, exactly like a chat button click after the chat account is linked.
 
+A provider's `onEvent` (and `voiceProviderHostRef.reportEvent`) rejects when an answer could not be stored, including when the acknowledgement it asks for failed. Report a callee's answer with `reportAnswer`, and never speak the confirmation when it returns `false`:
+
+```ts
+const stored = await reportAnswer({ report: () => onEvent(event) });
+if (!stored) await say(ANSWER_NOT_RECORDED_TEXT);
+```
+
+Finished call records are deleted after the call history retention (90 days by default) by the hourly `voice-prune-call-records` job, in batches.
+
 Placing a call is a queue job (`voice-place-call`, idempotent on the call id) so it runs on exactly one pod. Call records, the interpreter state and the acknowledge handle live in Postgres, so any pod can handle the next provider event.
 
 Which waiting call is placed next is decided on the call records (`call-queue.ts`), under a database lock per number:

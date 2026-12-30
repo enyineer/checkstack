@@ -51,6 +51,7 @@ function build() {
     [];
   const resolved: string[] = [];
   const router = createOncallRouter({
+    pageLinkReader: () => ({}) as never,
     service: {} as never,
     resolver: {} as never,
     directory: {} as never,

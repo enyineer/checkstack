@@ -8,7 +8,7 @@ import {
   optional,
 } from "@checkstack/backend-api";
 import { coreServices } from "@checkstack/backend-api";
-import { and, asc, inArray, ilike, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, ilike, sql } from "drizzle-orm";
 import { aiGuidanceExtensionPoint, aiSystemScopeExtensionPoint } from "@checkstack/ai-backend-api";
 import { buildCatalogGuidance } from "./ai/guidance";
 import { widgetExtensionPoint } from "@checkstack/embed-backend-api";

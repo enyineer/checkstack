@@ -32,7 +32,7 @@ You need a SIP trunk or PBX extension that:
 | Local SIP port | Fixed local port for SIP. `0` picks a free port. |
 | RTP port range | The UDP ports used for audio. Default `20000-20099`. Each concurrent call uses one even port, so the default range allows 50 calls at once. |
 | Ring timeout | Hang up (SIP `CANCEL`) when nobody answers within this many seconds. |
-| Maximum call length | Safety limit for a single call. |
+| Maximum call length | Safety limit for a single call, at most 12 minutes. |
 
 To keep a saved password or token, leave its field blank. When you change the address it is sent to, Checkstack asks for it again, unless you may use secrets.
 

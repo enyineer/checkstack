@@ -232,18 +232,22 @@ export function createWebhookHandler({
   now = () => new Date(),
   assistantLimitMs = ASSISTANT_LIMIT_MS,
 }: WebhookHandlerDeps) {
-  /** `work`, or undefined when it takes longer than the limit. */
+  /** The result of `work`, or nothing when it takes longer than the limit. */
   async function withinLimit<T>({
     work,
   }: {
     work: Promise<T>;
   }): Promise<T | undefined> {
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const limit = new Promise<undefined>((resolve) => {
-      timer = setTimeout(() => resolve(undefined), assistantLimitMs);
+    const limit = new Promise<"late">((resolve) => {
+      timer = setTimeout(() => resolve("late"), assistantLimitMs);
     });
     try {
-      return await Promise.race([work, limit]);
+      const first = await Promise.race([
+        work.then((value) => ({ value })),
+        limit,
+      ]);
+      return first === "late" ? undefined : first.value;
     } finally {
       clearTimeout(timer);
     }

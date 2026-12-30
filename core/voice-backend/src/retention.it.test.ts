@@ -28,7 +28,13 @@ describe.skipIf(!isIntegrationEnabled())("pruneCallRecords (Postgres)", () => {
       userId: "alice",
       providerId: "voice.fake",
       toAddress: "+100",
-      compiledFlow: { id: "f", locale: "en", entryNodeId: "a", nodes: [], edges: [] },
+      compiledFlow: {
+        flowId: "f",
+        locale: "en",
+        entryNodeId: "a",
+        nodes: [],
+        messages: { invalidKey: "Invalid key.", notUnderstood: "Sorry?" },
+      },
       interpreterState: { status: "idle" as const, visits: {}, composed: {} },
     });
     await testDb.db.insert(callRecords).values([
