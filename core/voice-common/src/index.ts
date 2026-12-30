@@ -150,6 +150,8 @@ export {
   type Pronunciation,
   type PronunciationInput,
   PronunciationInputSchema,
+  BuiltInPronunciationSchema,
+  type BuiltInPronunciation,
   PronunciationListSchema,
   PronunciationSchema,
   SPEECH_KINDS,

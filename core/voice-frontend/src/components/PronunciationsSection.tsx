@@ -6,6 +6,7 @@ import {
   PronunciationInputSchema,
   VoiceApi,
   type Pronunciation,
+  type BuiltInPronunciation,
   type PronunciationInput,
 } from "@checkstack/voice-common";
 import {
@@ -67,7 +68,7 @@ const KIND_HELP: Record<
 
 export interface PronunciationsViewProps {
   custom: Pronunciation[];
-  builtIn: PronunciationInput[];
+  builtIn: BuiltInPronunciation[];
   canManage: boolean;
   busy: boolean;
   onAdd: (

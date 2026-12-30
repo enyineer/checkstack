@@ -45,6 +45,16 @@ type AssistantSettings = z.infer<typeof AssistantSettingsSchema>;
 const AssistantSettingsSchema: z.ZodObject<{ engineInstalled: z.ZodBoolean; connectionId: z.ZodNullable<z.ZodString>; connections: z.ZodArray<z.ZodObject<{ id: z.ZodString; label: z.ZodString; }, z.core.$strip>>; available: z.ZodBoolean; reason: z.ZodOptional<z.ZodString>; }, z.core.$strip>
 ```
 
+### BuiltInPronunciation
+```ts
+type BuiltInPronunciation = z.infer<typeof BuiltInPronunciationSchema>;
+```
+
+### BuiltInPronunciationSchema
+```ts
+const BuiltInPronunciationSchema: z.ZodObject<{ word: z.ZodString; kind: z.ZodEnum<{ respelling: "respelling"; ipa: "ipa"; }>; value: z.ZodString; }, z.core.$strip>
+```
+
 ### CALL_OUTCOMES
 ```ts
 const CALL_OUTCOMES: readonly ["acknowledge", "escalate", "decline", "timeout", "hangup"]

@@ -457,6 +457,21 @@ test("an installed model voice: preview returns playable audio, and the voice ca
   await shoot({ page, name: "voice-picker" });
 });
 
+test("the pronunciations section lists the words of every voice, German ones included", async ({
+  page,
+}) => {
+  await page.goto("/settings/voice/pronunciations", { waitUntil: "domcontentloaded" });
+  const words = page
+    .locator("#section-pronunciations")
+    .getByTestId("pronunciations-builtin")
+    .getByRole("listitem");
+  await page.getByRole("button", { name: /^Built-in pronunciations/ }).click({ timeout: NAV });
+  await expect(words.filter({ hasText: /^Kubernetes$/ })).toHaveCount(1, { timeout: NAV });
+  await expect(words.filter({ hasText: /^Home Assistant$/ })).toHaveCount(1);
+  await expect(words.filter({ hasText: /^HTTP$/ })).toHaveCount(1);
+  await shoot({ page, name: "voice-pronunciations-builtin" });
+});
+
 test("pronunciations: add, reject a duplicate, edit, hear, delete", async ({
   page,
 }) => {
@@ -470,11 +485,6 @@ test("pronunciations: add, reject a duplicate, edit, hear, delete", async ({
   await page.goto("/settings/voice/pronunciations", { waitUntil: "domcontentloaded" });
   const section = page.locator("#section-pronunciations");
   await expect(section).toBeVisible({ timeout: NAV });
-  // The platform lists what the installed engines already know.
-  await expect(section.getByTestId("pronunciations-builtin")).toContainText(
-    "Kubernetes",
-  );
-
   const word = `Zorb${Date.now().toString(36)}`;
   const row = page.getByTestId(`pronunciation-${word.toLowerCase()}`);
   await section.getByLabel("Word").fill(word);
@@ -768,8 +778,8 @@ test.describe("install without internet access (upload the pinned files)", () =>
     await card
       .getByRole("button", { name: /Install without internet access/ })
       .click();
-    // Large-file storage is configured by the previous test: the three model files can be uploaded.
-    await expect(card.locator('[data-testid^="file-"]')).toHaveCount(3);
+    // Large-file storage is configured by the previous test: the six model files (three English, three multilingual) can be uploaded.
+    await expect(card.locator('[data-testid^="file-"]')).toHaveCount(6);
     await card.scrollIntoViewIfNeeded();
     await shoot({ page, name: "whisper-card" });
   });

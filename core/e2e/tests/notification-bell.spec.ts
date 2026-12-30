@@ -17,6 +17,8 @@ test.describe.configure({ mode: "serial" });
 
 const NS = `${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 6)}`;
 const TITLE = `Checkout is slow ${NS}`;
+/** Its own words: other specs leave notifications with "View problem" in the same bell. */
+const ACTION = `View problem ${NS}`;
 const NAMES = [1, 2, 3, 4].map((index) => `Bell ${index} ${NS}`);
 
 async function orpc<T = Record<string, unknown>>({
@@ -87,7 +89,7 @@ test.beforeAll(async ({ playwright, baseURL }) => {
       title: TITLE,
       body: "Error rate above 20 percent.",
       importance: "warning",
-      action: { label: "View problem", url: `/systems/${systemIds[0]}` },
+      action: { label: ACTION, url: `/systems/${systemIds[0]}` },
       // Three chips are drawn; the fourth is behind "+1 more".
       subjects: NAMES.map((name, index) => ({
         kind: "catalog.system",
@@ -117,7 +119,7 @@ interface BellLink {
 const LINKS: BellLink[] = [
   {
     kind: "action",
-    follow: (page) => page.getByRole("link", { name: "View problem" }).first().click(),
+    follow: (page) => page.getByRole("link", { name: ACTION }).first().click(),
     path: () => `/systems/${systemIds[0]}`,
   },
   {
@@ -171,7 +173,7 @@ for (const [device, viewport] of [
     test("closes on a link to the page already shown", async ({ page }) => {
       await page.goto(`/systems/${systemIds[0]}`, { waitUntil: "domcontentloaded" });
       await openBell(page);
-      await page.getByRole("link", { name: "View problem" }).first().click();
+      await page.getByRole("link", { name: ACTION }).first().click();
       await expect(viewAll(page)).toHaveCount(0);
       await expect(page).toHaveURL((url) => url.pathname === `/systems/${systemIds[0]}`);
     });

@@ -348,11 +348,23 @@ export const PronunciationSchema = PronunciationInputSchema.extend({
 });
 export type Pronunciation = z.infer<typeof PronunciationSchema>;
 
+/**
+ * A word an installed voice already knows. It is only shown, so the rules of
+ * the form for your own words do not apply: an engine may know several words
+ * together ("Home Assistant").
+ */
+export const BuiltInPronunciationSchema = z.object({
+  word: z.string(),
+  kind: z.enum(PRONUNCIATION_KINDS),
+  value: z.string(),
+});
+export type BuiltInPronunciation = z.infer<typeof BuiltInPronunciationSchema>;
+
 export const PronunciationListSchema = z.object({
   /** Your own words; they win over the built-in ones. */
   custom: z.array(PronunciationSchema),
   /** The words Checkstack already pronounces (read only). */
-  builtIn: z.array(PronunciationInputSchema),
+  builtIn: z.array(BuiltInPronunciationSchema),
 });
 
 export const PreviewSpeechInputSchema = z.object({

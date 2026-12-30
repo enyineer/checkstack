@@ -104,6 +104,8 @@ export const {{pluginNameCamel}}Contract = {
     ai: {
       label: "Update {{pluginBaseName}} item",
       effect: "mutate",
+      // A confirm card shows the name of a record, never its id: this says where the name comes from.
+      names: { id: { noun: "item", read: { procedure: "getItem", args: { id: "$id" } } } },
       description:
         "Rename or re-describe a {{pluginBaseName}} item. Find the id with \{{tool:{{pluginBaseName}}.listItems}}.",
     },
@@ -125,6 +127,7 @@ export const {{pluginNameCamel}}Contract = {
     ai: {
       label: "Delete {{pluginBaseName}} item",
       effect: "destructive",
+      names: { id: { noun: "item", read: { procedure: "getItem", args: { id: "$id" } } } },
       description:
         "Permanently delete a {{pluginBaseName}} item. Find the id with \{{tool:{{pluginBaseName}}.listItems}}.",
     },

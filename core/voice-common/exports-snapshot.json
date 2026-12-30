@@ -11,6 +11,8 @@
       "AssistantConnectionSchema": "const",
       "AssistantSettings": "type",
       "AssistantSettingsSchema": "const",
+      "BuiltInPronunciation": "type",
+      "BuiltInPronunciationSchema": "const",
       "CALL_OUTCOMES": "const",
       "CALL_STATUSES": "const",
       "CallCommand": "type",

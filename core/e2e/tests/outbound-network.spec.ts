@@ -240,7 +240,7 @@ test("the mirror fallback switch saves and the offline bundle lists the pinned d
   // words what it is, with its address and checksum behind "Details".
   const bundle = page.getByRole("region", { name: "Offline bundle" });
   await expect(bundle.getByText(/^\d+ files, .* MB, Apache-2.0$/).first()).toBeVisible();
-  await bundle.getByRole("button", { name: /^Kokoro/ }).click();
+  await bundle.getByRole("button", { name: /^Kokoro (?!\(German\))/ }).click();
   await expect(bundle.getByText(/^Voice Heart \(female\), American English/)).toBeVisible();
   await bundle.getByRole("button", { name: "Details" }).first().click();
   await expect(bundle.getByText(/^[0-9a-f]{64}$/).first()).toBeVisible();

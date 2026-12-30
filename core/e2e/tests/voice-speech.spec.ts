@@ -190,7 +190,7 @@ test("a listen node shows spoken answers, the assistant mode and what spoken ans
   await expect(page.getByLabel(/Time for the assistant/)).toHaveCount(0);
   await toggle.click();
   await expect(toggle).toBeChecked();
-  await expect(page.getByLabel(/Time for the assistant/)).toHaveValue("6");
+  await expect(page.getByLabel(/Time for the assistant/)).toHaveValue("12");
   await toggle.scrollIntoViewIfNeeded();
   await shot({ page, name: "voice-builder-listen-step" });
   await page
