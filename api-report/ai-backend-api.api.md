@@ -35,6 +35,11 @@ interface AiGuidanceExtensionPoint { register(section: AiGuidanceSection): void;
 interface AiGuidanceSection { id: string; label: Text; body: string; tools: string[]; order?: number; }
 ```
 
+### AiModelConnections
+```ts
+interface AiModelConnections { describe(args: { connectionId: string; }): Promise<{ name: string; } | undefined>; }
+```
+
 ### AiScopeRules
 ```ts
 interface AiScopeRules { read: AccessRule; manage: AccessRule; }
@@ -123,6 +128,11 @@ const aiGuidanceExtensionPoint: ExtensionPoint<AiGuidanceExtensionPoint>
 ### aiHooks
 ```ts
 const aiHooks: { toolCalled: Hook<{ principalKind: "user" | "application"; principalId: string; transport: "chat" | "mcp" | "automation"; toolName: string; effect: "read" | "mutate" | "destructive"; status: "proposed" | "applied" | "executed" | "failed"; }>; }
+```
+
+### aiModelConnectionsRef
+```ts
+const aiModelConnectionsRef: ServiceRef<AiModelConnections>
 ```
 
 ### aiScriptContextCatalogRef

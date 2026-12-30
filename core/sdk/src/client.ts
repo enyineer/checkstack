@@ -252,7 +252,7 @@ export interface CheckstackClient {
      */
     searchEndpoints: InferClient<typeof ApiDocsApi>["searchEndpoints"];
   };
-  auth: Omit<InferClient<typeof AuthApi>, "addApplicationToTeam" | "addTeamManager" | "addUserToTeam" | "authorizeCreate" | "bindLinkIntent" | "canCreate" | "canManageObjectAccess" | "check" | "checkLoginThrottle" | "completeOnboarding" | "confirmLinkCode" | "consumeOneTimeId" | "createApplication" | "createCredentialUser" | "createCustomRole" | "createLinkIntent" | "createPersonalAccessToken" | "createSession" | "createTeam" | "decideAccountLinkRequests" | "deleteApplication" | "deleteOAuthClient" | "deleteObjectRelations" | "deleteRole" | "deleteTeam" | "deleteUser" | "enrichApplicationPrincipal" | "enrichUserPrincipal" | "explainAccess" | "filterTeamReadable" | "filterTeamsVouchedByManagers" | "filterUsersByAccessRule" | "findUserByEmail" | "getAccessRules" | "getAnonymousAccessRules" | "getApplications" | "getBindableApplications" | "getCapabilities" | "getCurrentUserProfile" | "getEnabledStrategies" | "getIdentityAuditLog" | "getMcpConnectionInfo" | "getMcpOAuthSettings" | "getMcpWriteToolsPolicy" | "getMyAccessRules" | "getMyLinkRequest" | "getMyManagingTeams" | "getMyTeams" | "getObjectOwners" | "getOnboardingStatus" | "getOwnStrategyConfig" | "getPendingLinkByCode" | "getRegistrationSettings" | "getRegistrationStatus" | "getReplacedRoles" | "getResourceKinds" | "getRoles" | "getStrategies" | "getTeam" | "getTeamCoverage" | "getTeams" | "getUserById" | "getUsers" | "hasAnyTypeGrant" | "hasCreateCapability" | "hasPeopleFromBeforeAccessModel" | "isManagerOfTeam" | "isTeamManager" | "keepChildrenPrivate" | "listAccessibleObjectIds" | "listAccountLinkRequests" | "listMyAccessibleResources" | "listMySessions" | "listMySignInMethods" | "listOAuthClients" | "listObjectRelations" | "listObjectRelationsBulk" | "listObjectsForTeams" | "listPersonalAccessTokens" | "listPrivateObjectIds" | "listSubjectRelations" | "listTeamCreateGrants" | "listUserIdentityFacts" | "listUserSessions" | "listUsersWithAccessRule" | "markEmailVerified" | "myAccessibleTypes" | "myManageableTypes" | "myTeamGrantTypes" | "pickResources" | "previewRoleChange" | "recordIdentityAuditEvent" | "recordLoginFailure" | "regenerateApplicationSecret" | "releaseLoginAttempt" | "reloadAuth" | "removeApplicationFromTeam" | "removeRelation" | "removeTeamManager" | "removeUserFromTeam" | "reportLinkRequestNotMe" | "reserveLoginAttempt" | "resolveReadScope" | "resolveResourceNames" | "revokeAllMyOtherSessions" | "revokeAllUserSessions" | "revokeMySession" | "revokePersonalAccessToken" | "revokeUserSession" | "searchResources" | "searchShareableResources" | "searchUsers" | "sendLinkCode" | "setCreateGrant" | "setMcpOAuthSettings" | "setObjectPublic" | "setOwner" | "setRegistrationStatus" | "testStrategy" | "updateApplication" | "updateCurrentUser" | "updateCustomRole" | "updateStrategy" | "updateTeam" | "updateUserRoles" | "upsertExternalUser" | "validateResetToken" | "writeRelation"> & {
+  auth: Omit<InferClient<typeof AuthApi>, "addApplicationToTeam" | "addTeamManager" | "addUserToTeam" | "authorizeCreate" | "bindLinkIntent" | "canCreate" | "canManageObjectAccess" | "check" | "checkLoginThrottle" | "completeOnboarding" | "confirmLinkCode" | "consumeOneTimeId" | "createApplication" | "createCredentialUser" | "createCustomRole" | "createLinkIntent" | "createPersonalAccessToken" | "createSession" | "createTeam" | "decideAccountLinkRequests" | "deleteApplication" | "deleteOAuthClient" | "deleteObjectRelations" | "deleteRole" | "deleteTeam" | "deleteUser" | "enrichApplicationPrincipal" | "enrichUserPrincipal" | "explainAccess" | "filterTeamReadable" | "filterTeamsVouchedByManagers" | "filterUsersByAccessRule" | "findUserByEmail" | "getAccessRules" | "getAnonymousAccessRules" | "getApplications" | "getBindableApplications" | "getCapabilities" | "getCurrentUserProfile" | "getEnabledStrategies" | "getIdentityAuditLog" | "getMcpConnectionInfo" | "getMcpOAuthSettings" | "getMcpWriteToolsPolicy" | "getMyAccessRules" | "getMyLinkRequest" | "getMyManagingTeams" | "getMyTeams" | "getObjectOwners" | "getOnboardingStatus" | "getOwnStrategyConfig" | "getPendingLinkByCode" | "getRegistrationSettings" | "getRegistrationStatus" | "getReplacedRoles" | "getResourceKinds" | "getRoles" | "getStrategies" | "getTeam" | "getTeamCoverage" | "getTeams" | "getUserById" | "getUsers" | "grantApplicationRules" | "hasAnyTypeGrant" | "hasCreateCapability" | "hasPeopleFromBeforeAccessModel" | "isManagerOfTeam" | "isTeamManager" | "keepChildrenPrivate" | "listAccessibleObjectIds" | "listAccountLinkRequests" | "listMyAccessibleResources" | "listMySessions" | "listMySignInMethods" | "listOAuthClients" | "listObjectRelations" | "listObjectRelationsBulk" | "listObjectsForTeams" | "listPersonalAccessTokens" | "listPrivateObjectIds" | "listSubjectRelations" | "listTeamCreateGrants" | "listUserIdentityFacts" | "listUserSessions" | "listUsersWithAccessRule" | "markEmailVerified" | "myAccessibleTypes" | "myManageableTypes" | "myTeamGrantTypes" | "pickResources" | "previewRoleChange" | "recordIdentityAuditEvent" | "recordLoginFailure" | "regenerateApplicationSecret" | "releaseLoginAttempt" | "reloadAuth" | "removeApplicationFromTeam" | "removeRelation" | "removeTeamManager" | "removeUserFromTeam" | "reportLinkRequestNotMe" | "reserveLoginAttempt" | "resolveReadScope" | "resolveResourceNames" | "revokeAllMyOtherSessions" | "revokeAllUserSessions" | "revokeMySession" | "revokePersonalAccessToken" | "revokeUserSession" | "searchResources" | "searchShareableResources" | "searchUsers" | "sendLinkCode" | "setCreateGrant" | "setMcpOAuthSettings" | "setObjectPublic" | "setOwner" | "setRegistrationStatus" | "testStrategy" | "updateApplication" | "updateCurrentUser" | "updateCustomRole" | "updateStrategy" | "updateTeam" | "updateUserRoles" | "upsertExternalUser" | "validateResetToken" | "writeRelation"> & {
     /**
      * Add an application to a team.
      * Side effects: The application holds the team's roles from its next request on, on private resources too. Automations that run as the application get the same access.
@@ -526,6 +526,11 @@ export interface CheckstackClient {
      * List all users with their roles and account details.
      */
     getUsers: InferClient<typeof AuthApi>["getUsers"];
+    /**
+     * Give service accounts a role holding the given access rules (service only).
+     * Side effects: Writes data.
+     */
+    grantApplicationRules: InferClient<typeof AuthApi>["grantApplicationRules"];
     /**
      * Ask whether a principal holds any team grant of a level on an object type (service only).
      */
@@ -3634,7 +3639,7 @@ export interface CheckstackClient {
      */
     setLevel: InferClient<typeof UsageReportingApi>["setLevel"];
   };
-  voice: Omit<InferClient<typeof VoiceApi>, "addPronunciation" | "configureSpeechServer" | "createCallFlow" | "deleteCallFlow" | "deletePronunciation" | "getAssistantSettings" | "getCall" | "getCallFlow" | "getProviderConfig" | "getSpeechLibrary" | "getVoiceStatus" | "installSpeechEntry" | "listCallFlows" | "listFlowNodeTypes" | "listPronunciations" | "listProviders" | "previewAssistantText" | "previewFlow" | "previewSpeech" | "setActiveProvider" | "setAssistantSettings" | "setProviderConfig" | "setSpeechDefaults" | "setSpeechVoice" | "testCall" | "testProviderConnection" | "testSpeechServer" | "uninstallSpeechEntry" | "updateCallFlow" | "updatePronunciation" | "validateFlow"> & {
+  voice: Omit<InferClient<typeof VoiceApi>, "addPronunciation" | "configureSpeechServer" | "createCallFlow" | "deleteCallFlow" | "deletePronunciation" | "getAssistantSettings" | "getCall" | "getCallFlow" | "getCallRetentionSettings" | "getProviderConfig" | "getSpeechLibrary" | "getVoiceStatus" | "installSpeechEntry" | "listCallFlows" | "listFlowNodeTypes" | "listPronunciations" | "listProviders" | "previewAssistantText" | "previewFlow" | "previewSpeech" | "setActiveProvider" | "setAssistantSettings" | "setCallRetentionSettings" | "setProviderConfig" | "setSpeechDefaults" | "setSpeechVoice" | "testCall" | "testProviderConnection" | "testSpeechServer" | "uninstallSpeechEntry" | "updateCallFlow" | "updatePronunciation" | "validateFlow"> & {
     /**
      * Teach calls how to say a word..
      * Side effects: Re-renders the prerecorded prompts of the call flows in the background.
@@ -3672,6 +3677,10 @@ export interface CheckstackClient {
      * Get one call flow with its graph..
      */
     getCallFlow: InferClient<typeof VoiceApi>["getCallFlow"];
+    /**
+     * Get how many days finished phone calls (number, keys pressed, timeline) are kept before they are deleted.
+     */
+    getCallRetentionSettings: InferClient<typeof VoiceApi>["getCallRetentionSettings"];
     /**
      * Get a provider's settings form and stored values (secrets removed)..
      */
@@ -3727,6 +3736,11 @@ export interface CheckstackClient {
      * Side effects: Writes data.
      */
     setAssistantSettings: InferClient<typeof VoiceApi>["setAssistantSettings"];
+    /**
+     * Change how many days finished phone calls are kept (7 to 3650).
+     * Side effects: Removes or irreversibly changes stored data.
+     */
+    setCallRetentionSettings: InferClient<typeof VoiceApi>["setCallRetentionSettings"];
     /**
      * Save a provider's settings..
      * Side effects: Stores the config; a blank secret keeps the stored one.

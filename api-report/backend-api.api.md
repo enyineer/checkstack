@@ -145,6 +145,11 @@ type CreateOwnedRegistryOptions<TDefinition> = CommonRegistryOptions<TDefinition
 const DEFAULT_EGRESS_DENY_CIDRS: readonly string[]
 ```
 
+### DEFAULT_MAX_RESPONSE_BYTES
+```ts
+const DEFAULT_MAX_RESPONSE_BYTES: number
+```
+
 ### DEFAULT_RETRY_AFTER_MS
 ```ts
 const DEFAULT_RETRY_AFTER_MS: 60000
@@ -497,7 +502,7 @@ interface PublicHostResolverExtensionPoint { register(resolver: PublicHostResolv
 
 ### PublicPathExtensionPoint
 ```ts
-interface PublicPathExtensionPoint { register(def: { pathPrefix: string; }): void; }
+interface PublicPathExtensionPoint { register(def: { pathPrefix: string; }): void; allowFraming(def: { pathPrefix: string; }): void; }
 ```
 
 ### QueueBackendExtensionPoint
@@ -800,6 +805,11 @@ type WriteCaller = "rpc" | "internal";
 function auditConfigBounds({ schema, }: { schema: z.ZodType; }): string[]
 ```
 
+### boundedFetch
+```ts
+const boundedFetch: typeof fetch
+```
+
 ### cacheBackendExtensionPoint
 ```ts
 const cacheBackendExtensionPoint: ExtensionPoint<CacheBackendExtensionPoint>
@@ -845,6 +855,11 @@ const coreServices: { database: ServiceRef<SafeDatabase<Record<string, unknown>>
 function createBackendPlugin(config: BackendPlugin): BackendPlugin
 ```
 
+### createBoundedFetch
+```ts
+function createBoundedFetch({ maxResponseBytes, tooLarge, }?: { maxResponseBytes?: number; tooLarge?: (args: { response: Response; }) => Error; }): typeof fetch
+```
+
 ### createExtensionPoint
 ```ts
 function createExtensionPoint<T>({ plugin, id, ...options }: ExtensionPointOptions<T>): ExtensionPoint<T>
@@ -852,7 +867,7 @@ function createExtensionPoint<T>({ plugin, id, ...options }: ExtensionPointOptio
 
 ### createGuardedFetch
 ```ts
-function createGuardedFetch({ logger, denyCidrs, lookupFn, maxRedirects, fetchImpl, proxyEnv, }: { logger: Logger; denyCidrs?: readonly string[]; lookupFn?: GuardedLookupFn; maxRedirects?: number; fetchImpl?: typeof fetch; proxyEnv?: ProxyEnv; }): typeof fetch
+function createGuardedFetch({ logger, denyCidrs, lookupFn, maxRedirects, maxResponseBytes, fetchImpl, proxyEnv, }: { logger: Logger; denyCidrs?: readonly string[]; lookupFn?: GuardedLookupFn; maxRedirects?: number; maxResponseBytes?: number; fetchImpl?: typeof fetch; proxyEnv?: ProxyEnv; }): typeof fetch
 ```
 
 ### createLateBoundHook
@@ -933,6 +948,11 @@ function filterReadableObjectIds({ user, auth, objectType, rule, ids, }: { user:
 ### findBlockingCidr
 ```ts
 function findBlockingCidr({ ip, denyCidrs, }: { ip: string; denyCidrs: readonly string[]; }): string | null
+```
+
+### findOrphanedParentIds
+```ts
+function findOrphanedParentIds<S extends Record<string, unknown>>({ db, table, column, parentTable, parentColumn, }: { db: SafeDatabase<S>; table: PgTable; column: PgColumn; parentTable: PgTable; parentColumn: PgColumn; }): Promise<string[]>
 ```
 
 ### formatVerificationCode
@@ -1028,6 +1048,11 @@ function listAccessibleInBatches({ objectIds, list, }: { objectIds: Iterable<str
 ### listConfigSecrets
 ```ts
 function listConfigSecrets({ schema, data, }: { schema: z.ZodTypeAny; data: Record<string, unknown> | undefined; }): ConfigSecretLeaf[]
+```
+
+### lockParentRow
+```ts
+function lockParentRow<S extends Record<string, unknown>>({ tx, table, column, id, }: { tx: ScopedTransaction<S>; table: PgTable; column: PgColumn; id: string; }): Promise<boolean>
 ```
 
 ### maxEntries
@@ -1128,6 +1153,11 @@ function readScopeOf({ context, }: { context: { readScope?: ReadScopeHandle; }; 
 ### readScopeSql
 ```ts
 function readScopeSql({ scope, column, }: { scope: ReadScope; column: AnyColumn; }): SQL | undefined
+```
+
+### readTruncatedText
+```ts
+function readTruncatedText({ response, maxBytes, }: { response: Response; maxBytes: number; }): Promise<{ text: string; truncated: boolean; }>
 ```
 
 ### redactConfigSecrets
@@ -1265,6 +1295,11 @@ function versionedConfigOf({ config, }: { config: unknown; }): Versioned<unknown
 function visitConfigSecrets({ schema, data, visit, }: { schema: z.ZodTypeAny; data: unknown; visit: (leaf: ConfigSecretLeaf & { value: string; }) => Promise<string>; }): Promise<unknown>
 ```
 
+### withBoundedBody
+```ts
+function withBoundedBody({ response, maxBytes, tooLarge, }: { response: Response; maxBytes: number; tooLarge?: (args: { response: Response; }) => Error; }): Response
+```
+
 ### withDecryptedField
 ```ts
 function withDecryptedField<T extends object, K extends string>({ data, key, }: { data: T; key: K; }): T
@@ -1280,6 +1315,11 @@ function withFields(fields: (record: Record<string, unknown>) => Record<string, 
 function withItemFields(fields: (record: Record<string, unknown>) => Record<string, unknown>): (output: unknown) => unknown
 ```
 
+### withReadSnapshot
+```ts
+function withReadSnapshot<S extends Record<string, unknown>, R>({ db, run, }: { db: SafeDatabase<S>; run: (tx: ScopedTransaction<S>) => Promise<R>; }): Promise<R>
+```
+
 ### withScopedTransaction
 ```ts
 function withScopedTransaction<S extends Record<string, unknown>, R>({ db, run, }: { db: SafeDatabase<S>; run: (tx: ScopedTransaction<S>) => Promise<R>; }): Promise<R>
@@ -1288,6 +1328,11 @@ function withScopedTransaction<S extends Record<string, unknown>, R>({ db, run, 
 ### withTrustCheckstackCertificates
 ```ts
 function withTrustCheckstackCertificates<T>(data: T): T & { trustCheckstackCertificates: boolean; }
+```
+
+### writeWhileParentExists
+```ts
+function writeWhileParentExists<S extends Record<string, unknown>>({ runner, table, column, id, write, }: { runner: ScopedQueryRunner<S>; table: PgTable; column: PgColumn; id: string; write: (tx: ScopedTransaction<S>) => Promise<unknown>; }): Promise<void>
 ```
 
 ## entry ./sandbox
@@ -1324,7 +1369,7 @@ interface ResolvedActiveSandboxPolicy { policy: SandboxPolicy; failedClosed: boo
 
 ### SandboxCapabilities
 ```ts
-interface SandboxCapabilities { platform: "linux" | "darwin" | "other"; euidIsRoot: boolean; hasPrlimit: boolean; rlimitNative: boolean; wrapper: "bwrap" | "nsjail" | "firejail" | null; userNamespaces: boolean; netNamespaces: boolean; userNsCreatable: boolean; netEgressIface: string | null; netEgressAddressing: MacvlanAddressing | null; netEgressRootless: boolean; isolationError?: string; }
+interface SandboxCapabilities { platform: "linux" | "darwin" | "other"; euidIsRoot: boolean; hasPrlimit: boolean; rlimitNative: boolean; wrapper: "bwrap" | "firejail" | null; userNamespaces: boolean; netNamespaces: boolean; userNsCreatable: boolean; netEgressRootless: boolean; isolationError?: string; }
 ```
 
 ### SandboxDowngrade
@@ -1369,7 +1414,7 @@ interface ShellScriptRunOptions { script: string; timeoutMs: number; cwd?: strin
 
 ### ShellScriptRunResult
 ```ts
-interface ShellScriptRunResult { exitCode: number; stdout: string; stderr: string; timedOut: boolean; error?: string; outputTruncated?: boolean; sandbox?: EffectiveSandbox; }
+interface ShellScriptRunResult { exitCode: number; stdout: string; stderr: string; timedOut: boolean; error?: string; outputTruncated?: boolean; notice?: string; sandbox?: EffectiveSandbox; }
 ```
 
 ### ShellScriptRunner

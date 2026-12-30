@@ -5,6 +5,7 @@
     ".": {
       "ConsumeOptions": "interface",
       "CreateQueueArgs": "interface",
+      "DEFAULT_CRON_TIMEZONE": "const",
       "EnqueueOptions": "interface",
       "JobLabel": "interface",
       "JobState": "type",
@@ -38,6 +39,7 @@
       "assertConsumeOptions": "function",
       "assertEnqueueOptions": "function",
       "assertRecurringOptions": "function",
+      "cronTimezone": "function",
       "isUnrecoverableJobError": "function",
       "nextCronRun": "function",
       "parseCron": "function",

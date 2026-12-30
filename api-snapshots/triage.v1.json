@@ -2064,6 +2064,19 @@
             "additionalProperties": false,
             "properties": {
               "state": {
+                "const": "scope_removed",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "state": {
                 "const": "unavailable",
                 "type": "string"
               }

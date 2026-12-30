@@ -67,6 +67,7 @@
       "getPackageVersions": "function",
       "logSandboxStartupReadiness": "function",
       "meetsThreshold": "function",
+      "needsBunLock": "function",
       "packDir": "function",
       "packageSync": "const",
       "parseBunAudit": "function",

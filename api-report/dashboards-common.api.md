@@ -202,7 +202,7 @@ interface DashboardWidgetSpec { id: string; label: Text; description: Text; defa
 
 ### DashboardsApi
 ```ts
-const DashboardsApi: ClientDefinition<{ listDashboards: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ dashboards: z.ZodArray<z.ZodObject<{ id: z.ZodString; systemId: z.ZodNullable<z.ZodString>; title: z.ZodString; description: z.ZodNullable<z.ZodString>; tags: z.ZodArray<z.ZodString>; visibility: z.ZodEnum<{ public: "public"; authenticated: "authenticated"; roles: "rol ...[len=14406 sha1=4de86d0c8633]
+const DashboardsApi: ClientDefinition<{ listDashboards: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ dashboards: z.ZodArray<z.ZodObject<{ id: z.ZodString; systemId: z.ZodNullable<z.ZodString>; title: z.ZodString; description: z.ZodNullable<z.ZodString>; tags: z.ZodArray<z.ZodString>; visibility: z.ZodEnum<{ public: "public"; authenticated: "authenticated"; roles: "rol ...[len=14366 sha1=a1b689b14dc2]
 ```
 
 ### DataFrame
@@ -687,7 +687,7 @@ const dashboardsCapabilities: Record<"view" | "build" | "viewPublished" | "setHo
 
 ### dashboardsContract
 ```ts
-const dashboardsContract: { listDashboards: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ dashboards: z.ZodArray<z.ZodObject<{ id: z.ZodString; systemId: z.ZodNullable<z.ZodString>; title: z.ZodString; description: z.ZodNullable<z.ZodString>; tags: z.ZodArray<z.ZodString>; visibility: z.ZodEnum<{ public: "public"; authenticated: "authenticated"; roles: "roles"; team: " ...[len=14393 sha1=b130c2fb8d5b]
+const dashboardsContract: { listDashboards: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ dashboards: z.ZodArray<z.ZodObject<{ id: z.ZodString; systemId: z.ZodNullable<z.ZodString>; title: z.ZodString; description: z.ZodNullable<z.ZodString>; tags: z.ZodArray<z.ZodString>; visibility: z.ZodEnum<{ public: "public"; authenticated: "authenticated"; roles: "roles"; team: " ...[len=14353 sha1=35aac47739ac]
 ```
 
 ### dashboardsHomeRule

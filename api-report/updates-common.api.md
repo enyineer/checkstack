@@ -67,7 +67,7 @@ const UpdateOutcomeSchema: z.ZodEnum<{ error: "error"; ok: "ok"; }>
 
 ### UpdatesApi
 ```ts
-const UpdatesApi: ClientDefinition<{ getUpdatesSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, ZodType<SettingsReadOf<ZodObject<{ enabled: ZodDefault<ZodBoolean>; releaseLine: ZodDefault<ZodEnum<{ stable: "stable"; rc: "rc"; }>>; notifyAdmins: ZodDefault<ZodBoolean>; }, $strip>>, SettingsReadOf<ZodObject<{ enabled: ZodDefault<ZodBoolean>; releaseLine: ZodDefault<ZodEnum<{ st ...[len=4409 sha1=187ce0946e28]
+const UpdatesApi: ClientDefinition<{ getUpdatesSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, ZodType<SettingsReadOf<ZodObject<{ enabled: ZodDefault<ZodBoolean>; releaseLine: ZodDefault<ZodEnum<{ stable: "stable"; rc: "rc"; }>>; notifyAdmins: ZodDefault<ZodBoolean>; }, $strip>>, SettingsReadOf<ZodObject<{ enabled: ZodDefault<ZodBoolean>; releaseLine: ZodDefault<ZodEnum<{ st ...[len=4657 sha1=c46b2ba4f558]
 ```
 
 ### UpdatesFollowResource
@@ -102,7 +102,7 @@ type UpdatesStatus = z.infer<typeof UpdatesStatusSchema>;
 
 ### UpdatesStatusSchema
 ```ts
-const UpdatesStatusSchema: z.ZodObject<{ runningVersion: z.ZodString; releaseLine: z.ZodEnum<{ stable: "stable"; rc: "rc"; }>; enabled: z.ZodBoolean; source: z.ZodEnum<{ admin: "admin"; environment: "environment"; }>; lastCheck: z.ZodNullable<z.ZodObject<{ checkedAt: z.ZodString; outcome: z.ZodEnum<{ error: "error"; ok: "ok"; }>; latestVersion: z.ZodNullable<z.ZodString>; updateAvailable: z.ZodBoolean; url: z.ZodNullable<z.ZodString>; reason: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>
+const UpdatesStatusSchema: z.ZodObject<{ runningVersion: z.ZodString; releaseLine: z.ZodEnum<{ stable: "stable"; rc: "rc"; }>; enabled: z.ZodBoolean; source: z.ZodEnum<{ admin: "admin"; environment: "environment"; }>; lastCheck: z.ZodNullable<z.ZodObject<{ checkedAt: z.ZodString; outcome: z.ZodEnum<{ error: "error"; ok: "ok"; }>; latestVersion: z.ZodNullable<z.ZodString>; updateAvailable: z.ZodBoolean; url: z.ZodNullable<z.ZodString>; reason: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; lastError: z.ZodNullable<z.ZodObject<{ checkedAt: z.ZodString; outcome: z.ZodEnum<{ error: "error"; ok: "ok"; }>; latestVersion: z.ZodNullable<z.ZodString>; updateAvailable: z.ZodBoolean; url: z.ZodNullable<z.ZodString>; reason: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### UpgradeNoticeEntry
@@ -140,9 +140,19 @@ const createUpdatesSubject: (props: { id: string; name: string; url?: string; st
 function evaluateUpdateCheck({ releases, releaseLine, runningVersion, }: { releases: readonly GithubRelease[]; releaseLine: ReleaseLine; runningVersion: string; }): UpdateEvaluation
 ```
 
+### isNewer
+```ts
+function isNewer({ candidate, running, }: { candidate: string; running: string; }): boolean
+```
+
 ### pluginMetadata
 ```ts
 const pluginMetadata: { pluginId: string; title: string; }
+```
+
+### selectNewestRelease
+```ts
+function selectNewestRelease({ releases, releaseLine, }: { releases: readonly GithubRelease[]; releaseLine: ReleaseLine; }): CandidateRelease | null
 ```
 
 ### updatesAccess
@@ -167,7 +177,7 @@ const updatesCollapseKey: (entityIds_0: string, ...entityIds: string[]) => strin
 
 ### updatesContract
 ```ts
-const updatesContract: { getUpdatesSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, ZodType<SettingsReadOf<ZodObject<{ enabled: ZodDefault<ZodBoolean>; releaseLine: ZodDefault<ZodEnum<{ stable: "stable"; rc: "rc"; }>>; notifyAdmins: ZodDefault<ZodBoolean>; }, $strip>>, SettingsReadOf<ZodObject<{ enabled: ZodDefault<ZodBoolean>; releaseLine: ZodDefault<ZodEnum<{ stable: "stabl ...[len=4396 sha1=fac39ac22b2b]
+const updatesContract: { getUpdatesSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, ZodType<SettingsReadOf<ZodObject<{ enabled: ZodDefault<ZodBoolean>; releaseLine: ZodDefault<ZodEnum<{ stable: "stable"; rc: "rc"; }>>; notifyAdmins: ZodDefault<ZodBoolean>; }, $strip>>, SettingsReadOf<ZodObject<{ enabled: ZodDefault<ZodBoolean>; releaseLine: ZodDefault<ZodEnum<{ stable: "stabl ...[len=4644 sha1=f05f283a4892]
 ```
 
 ### updatesRoutes

@@ -3,6 +3,7 @@
   "hasExportsMap": true,
   "entryPoints": {
     ".": {
+      "ANSWER_NOT_RECORDED_TEXT": "const",
       "AudioFormat": "type",
       "CALL_NOT_NEEDED": "const",
       "CallConversationComposeArgs": "type",
@@ -98,6 +99,7 @@
       "pcm16ToBytes": "function",
       "prepareSpeechText": "function",
       "previewCallScript": "function",
+      "reportAnswer": "function",
       "resamplePcm16": "function",
       "speechLibraryExtensionPoint": "const",
       "speechToTextEngineExtensionPoint": "const",

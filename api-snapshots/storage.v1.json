@@ -226,6 +226,19 @@
                     }
                   ]
                 },
+                "missing": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "missingObjects": {
+                  "items": {
+                    "maxLength": 300,
+                    "type": "string"
+                  },
+                  "maxItems": 100,
+                  "type": "array"
+                },
                 "moved": {
                   "maximum": 9007199254740991,
                   "minimum": 0,
@@ -281,6 +294,8 @@
                 "total",
                 "moved",
                 "bytesMoved",
+                "missing",
+                "missingObjects",
                 "error",
                 "startedAt",
                 "finishedAt"
@@ -878,6 +893,19 @@
                   }
                 ]
               },
+              "missing": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "missingObjects": {
+                "items": {
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
               "moved": {
                 "maximum": 9007199254740991,
                 "minimum": 0,
@@ -933,6 +961,8 @@
               "total",
               "moved",
               "bytesMoved",
+              "missing",
+              "missingObjects",
               "error",
               "startedAt",
               "finishedAt"

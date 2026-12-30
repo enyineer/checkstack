@@ -47,7 +47,7 @@ const DEFAULT_TOKEN_SECRET_BYTES: 32
 
 ### FlushLoop
 ```ts
-interface FlushLoop { flushNow(): Promise<void>; start(): void; stop(): void; }
+interface FlushLoop { flushNow(): Promise<void>; drain(): Promise<void>; start(): void; stop(): void; }
 ```
 
 ### GeneratedSourceToken
@@ -93,6 +93,11 @@ interface IngestTokenRow { tokenId: string; resourceId: string; tokenHash: strin
 ### MAX_COMPRESSED_BYTES
 ```ts
 const MAX_COMPRESSED_BYTES: number
+```
+
+### MAX_DRAIN_CYCLES
+```ts
+const MAX_DRAIN_CYCLES: 50
 ```
 
 ### MAX_INFLATED_BYTES
@@ -167,7 +172,7 @@ function constantTimeHexEqual(a: string, b: string): boolean
 
 ### createFlushLoop
 ```ts
-function createFlushLoop({ runCycle, intervalMs, onError, }: { runCycle: () => Promise<void>; intervalMs: number; onError?: (error: unknown) => void; }): FlushLoop
+function createFlushLoop({ runCycle, hasPending, intervalMs, onError, }: { runCycle: () => Promise<void>; hasPending: () => boolean; intervalMs: number; onError?: (error: unknown) => void; }): FlushLoop
 ```
 
 ### createIngestAuthenticator

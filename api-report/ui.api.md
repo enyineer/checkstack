@@ -4145,6 +4145,11 @@ function useShellScrollContainer(): { isPageScroll: boolean; getElement: () => H
 function useStableKeys<T>({ items, prefix, }: { items: readonly T[]; prefix: string; }): { keys: string[]; claim: (args: { item: T; index: number; }) => string; }
 ```
 
+### useStepBackFromEmptyPage
+```ts
+function useStepBackFromEmptyPage({ isEmptyLaterPage, page, total, pageSize, onPageChange, }: { isEmptyLaterPage: boolean; page: number; total: number | null; pageSize: number; onPageChange: (page: number) => void; }): void
+```
+
 ### useStepList
 ```ts
 function useStepList<T>({ steps, onStepsChange, keyPrefix, noun, cloneStep, getLabel, }: { steps: readonly T[]; onStepsChange: (next: T[]) => void; keyPrefix?: string; noun?: string; cloneStep?: (args: { step: T; index: number; }) => T; getLabel?: (args: { step: T; index: number; }) => string | undefined; }): StepListController<T>

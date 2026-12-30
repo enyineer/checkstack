@@ -17,7 +17,7 @@ interface DownloadProgress { receivedBytes: number; totalBytes: number | undefin
 
 ### ExternalFetchOptions
 ```ts
-interface ExternalFetchOptions { userAgent: string; timeoutMs?: number; useMirrors?: boolean; }
+interface ExternalFetchOptions { userAgent: string; timeoutMs?: number; maxResponseBytes?: number; useMirrors?: boolean; }
 ```
 
 ### FetchVerifiedInput

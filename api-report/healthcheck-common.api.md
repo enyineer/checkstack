@@ -182,7 +182,7 @@ type CollectorDto = z.infer<typeof CollectorDtoSchema>;
 
 ### CollectorDtoSchema
 ```ts
-const CollectorDtoSchema: z.ZodObject<{ id: z.ZodString; displayName: z.ZodString; description: z.ZodOptional<z.ZodString>; configSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; resultSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; aggregatedResultSchema: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; allowMultiple: z.ZodBoolean; result: z.ZodObject<{ assertable: z.ZodArray<z.ZodObject<{ f ...[len=4339 sha1=34d52f1f5ef4]
+const CollectorDtoSchema: z.ZodObject<{ id: z.ZodString; displayName: z.ZodString; description: z.ZodOptional<z.ZodString>; configSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; resultSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; aggregatedResultSchema: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; allowMultiple: z.ZodBoolean; result: z.ZodObject<{ assertable: z.ZodArray<z.ZodObject<{ f ...[len=4339 sha1=a6264ae41123]
 ```
 
 ### CollectorEditorHostProvider
@@ -247,7 +247,7 @@ const ConsecutiveThresholdsSchema: z.ZodObject<{ mode: z.ZodLiteral<"consecutive
 
 ### CreateAndAssignHealthCheckSchema
 ```ts
-const CreateAndAssignHealthCheckSchema: z.ZodObject<{ configuration: z.ZodObject<{ name: z.ZodString; strategyId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; intervalSeconds: z.ZodNumber; collectors: z.ZodOptional<z.ZodArray<z.ZodObject<{ id: z.ZodString; collectorId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; assertions: z.ZodOptional<z.ZodArray<z.ZodUnion<reado ...[len=5866 sha1=58332931a44d]
+const CreateAndAssignHealthCheckSchema: z.ZodObject<{ configuration: z.ZodObject<{ name: z.ZodString; strategyId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; intervalSeconds: z.ZodNumber; collectors: z.ZodOptional<z.ZodArray<z.ZodObject<{ id: z.ZodString; collectorId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; assertions: z.ZodOptional<z.ZodArray<z.ZodUnion<reado ...[len=5867 sha1=1eed9fbac296]
 ```
 
 ### CreateHealthCheckConfiguration
@@ -387,7 +387,7 @@ const HEALTH_STORY_LINK_NAMESPACE: "healthcheck"
 
 ### HealthCheckApi
 ```ts
-const HealthCheckApi: ClientDefinition<{ disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { label: string; effect: "destruct ...[len=109688 sha1=50d7ad526543]
+const HealthCheckApi: ClientDefinition<{ disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { label: string; effect: "destruct ...[len=109689 sha1=2318f015a864]
 ```
 
 ### HealthCheckConfigDetailsSlot
@@ -412,7 +412,7 @@ const HealthCheckDiagramSlot: SlotDefinition<HealthCheckDiagramSlotContext<unkno
 
 ### HealthCheckDiagramSlotContext
 ```ts
-interface HealthCheckDiagramSlotContext<TAggregatedResult = unknown> { systemId: string; configurationId: string; strategyId: string; buckets: TypedAggregatedBucket<TAggregatedResult>[]; }
+interface HealthCheckDiagramSlotContext<TAggregatedResult = unknown> { systemId: string; configurationId: string; strategyId: string; environmentId?: string | null; buckets: TypedAggregatedBucket<TAggregatedResult>[]; }
 ```
 
 ### HealthCheckEditorSectionContext
@@ -717,7 +717,7 @@ const PLATFORM_ASSIGNMENT_VALUES: AssignmentValues
 
 ### ProvidedAssignmentSettings
 ```ts
-interface ProvidedAssignmentSettings { stateThresholds?: unknown; recoverySeconds?: unknown; satelliteIds?: unknown; environmentIds?: unknown; notificationPolicy?: unknown; retentionConfig?: unknown; }
+interface ProvidedAssignmentSettings { stateThresholds?: unknown; recoverySeconds?: unknown; satelliteIds?: unknown; includeLocal?: unknown; environmentIds?: unknown; notificationPolicy?: unknown; retentionConfig?: unknown; }
 ```
 
 ### REASON_NOT_SAVED
@@ -1178,7 +1178,7 @@ const healthCheckCollectorRegistry: ConfigRegistryRef
 
 ### healthCheckContract
 ```ts
-const healthCheckContract: { disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { label: string; effect: "destructive"; descri ...[len=109675 sha1=7bf205e2a3e2]
+const healthCheckContract: { disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { label: string; effect: "destructive"; descri ...[len=109676 sha1=0bd09d0b94cc]
 ```
 
 ### healthCheckEditorSectionAnchor

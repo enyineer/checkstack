@@ -79,6 +79,7 @@
       "WidgetTone": "type",
       "dataBindingSchema": "const",
       "decideInstanceWidgetAccess": "function",
+      "decideViewerWidgetAccess": "function",
       "decideWidgetDataAccess": "function",
       "embedAccess": "const",
       "embedCapabilities": "const",

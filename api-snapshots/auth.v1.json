@@ -3599,6 +3599,77 @@
         "type": "array"
       }
     },
+    "grantApplicationRules": {
+      "input": {
+        "properties": {
+          "accessRuleIds": {
+            "items": {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "type": "array"
+          },
+          "applicationIds": {
+            "items": {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 10000,
+            "type": "array"
+          },
+          "role": {
+            "properties": {
+              "description": {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              "id": {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              "name": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "description"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "role",
+          "applicationIds",
+          "accessRuleIds"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "applicationIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "applicationIds"
+        ],
+        "type": "object"
+      }
+    },
     "hasAnyTypeGrant": {
       "input": {
         "properties": {

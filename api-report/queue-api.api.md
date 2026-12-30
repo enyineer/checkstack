@@ -15,6 +15,11 @@ interface ConsumeOptions { consumerGroup: string; groupLifetime?: "shared" | "in
 interface CreateQueueArgs<Config> { name: string; config: Config; logger: Logger; }
 ```
 
+### DEFAULT_CRON_TIMEZONE
+```ts
+const DEFAULT_CRON_TIMEZONE: "UTC"
+```
+
 ### EnqueueOptions
 ```ts
 interface EnqueueOptions { priority?: number; startDelay?: number; jobId?: string; }
@@ -142,7 +147,7 @@ interface RecurringJobSpec<T> { jobId: string; intervalSeconds: number; data: T;
 
 ### RecurringSchedule
 ```ts
-type RecurringSchedule = { intervalSeconds: number; cronPattern?: never; } | { cronPattern: string; intervalSeconds?: never; };
+type RecurringSchedule = { intervalSeconds: number; cronPattern?: never; timezone?: never; } | { cronPattern: string; intervalSeconds?: never; timezone?: string; };
 ```
 
 ### ScheduleRecurringOptions
@@ -180,6 +185,11 @@ function assertEnqueueOptions(options: EnqueueOptions | undefined): void
 function assertRecurringOptions(options: ScheduleRecurringOptions): void
 ```
 
+### cronTimezone
+```ts
+function cronTimezone({ cronPattern, timezone, }: { cronPattern?: string; timezone?: string; }): string | undefined
+```
+
 ### isUnrecoverableJobError
 ```ts
 function isUnrecoverableJobError(error: unknown): error is UnrecoverableJobError
@@ -187,7 +197,7 @@ function isUnrecoverableJobError(error: unknown): error is UnrecoverableJobError
 
 ### nextCronRun
 ```ts
-function nextCronRun({ cronPattern, after, }: { cronPattern: string; after?: Date; }): Date
+function nextCronRun({ cronPattern, after, timezone, }: { cronPattern: string; after?: Date; timezone?: string; }): Date
 ```
 
 ### parseCron

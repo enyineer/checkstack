@@ -267,7 +267,7 @@ const ScopedRegistrySchema: z.ZodObject<{ scope: z.ZodString; registryUrl: z.Zod
 
 ### ScriptPackagesApi
 ```ts
-const ScriptPackagesApi: ClientDefinition<{ listPackages: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ items: z.ZodArray<z.ZodObject<{ name: z.ZodString; version: z.ZodString; enabled: z.ZodDefault<z.ZodBoolean>; addedBy: z.ZodOptional<z.ZodNullable<z.ZodString>>; addedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; updatedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; } ...[len=13676 sha1=a430b2d8253f]
+const ScriptPackagesApi: ClientDefinition<{ listPackages: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ items: z.ZodArray<z.ZodObject<{ name: z.ZodString; version: z.ZodString; enabled: z.ZodDefault<z.ZodBoolean>; addedBy: z.ZodOptional<z.ZodNullable<z.ZodString>>; addedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; updatedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; } ...[len=13675 sha1=6a073f902b65]
 ```
 
 ### ScriptPackagesChangedPayloadSchema
@@ -343,6 +343,11 @@ function hostSyncStatusToKind({ status }: { status: HostSyncStatus; }): StatusOr
 ### installStatusToKind
 ```ts
 function installStatusToKind({ status }: { status: InstallStatus; }): StatusOrNeutral
+```
+
+### isNpmPackageName
+```ts
+function isNpmPackageName(value: string): boolean
 ```
 
 ### parseSdkTypesPath
@@ -427,7 +432,7 @@ const scriptPackagesChangedHook: Hook<{ lockfileHash: string; }>
 
 ### scriptPackagesContract
 ```ts
-const scriptPackagesContract: { listPackages: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ items: z.ZodArray<z.ZodObject<{ name: z.ZodString; version: z.ZodString; enabled: z.ZodDefault<z.ZodBoolean>; addedBy: z.ZodOptional<z.ZodNullable<z.ZodString>>; addedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; updatedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; }, z.core.$st ...[len=13663 sha1=c04a67818936]
+const scriptPackagesContract: { listPackages: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ items: z.ZodArray<z.ZodObject<{ name: z.ZodString; version: z.ZodString; enabled: z.ZodDefault<z.ZodBoolean>; addedBy: z.ZodOptional<z.ZodNullable<z.ZodString>>; addedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; updatedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; }, z.core.$st ...[len=13662 sha1=a0e47912ed1f]
 ```
 
 ### scriptPackagesRoutes

@@ -377,12 +377,17 @@ type WidgetTone = z.infer<typeof widgetToneSchema>;
 
 ### dataBindingSchema
 ```ts
-const dataBindingSchema: z.ZodObject<{ path: z.ZodString; format: z.ZodOptional<z.ZodEnum<{ number: "number"; raw: "raw"; bytes: "bytes"; duration: "duration"; percent: "percent"; "relative-time": "relative-time"; "absolute-time": "absolute-time"; }>>; fallback: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+const dataBindingSchema: z.ZodObject<{ path: z.ZodString; format: z.ZodOptional<z.ZodEnum<{ number: "number"; raw: "raw"; duration: "duration"; bytes: "bytes"; percent: "percent"; "relative-time": "relative-time"; "absolute-time": "absolute-time"; }>>; fallback: z.ZodOptional<z.ZodString>; }, z.core.$strip>
 ```
 
 ### decideInstanceWidgetAccess
 ```ts
 function decideInstanceWidgetAccess({ readableSystemIds, filteredSystemIds, }: InstanceWidgetAccessInput): InstanceWidgetAccessDecision
+```
+
+### decideViewerWidgetAccess
+```ts
+function decideViewerWidgetAccess({ principalType, }: { principalType: "user" | "application" | "service" | undefined; }): { allowed: true; } | { allowed: false; reason: "not-signed-in"; }
 ```
 
 ### decideWidgetDataAccess
@@ -532,7 +537,7 @@ const widgetFilterSchema: z.ZodObject<{ groupId: z.ZodOptional<z.ZodString>; min
 
 ### widgetFormatSchema
 ```ts
-const widgetFormatSchema: z.ZodEnum<{ number: "number"; raw: "raw"; bytes: "bytes"; duration: "duration"; percent: "percent"; "relative-time": "relative-time"; "absolute-time": "absolute-time"; }>
+const widgetFormatSchema: z.ZodEnum<{ number: "number"; raw: "raw"; duration: "duration"; bytes: "bytes"; percent: "percent"; "relative-time": "relative-time"; "absolute-time": "absolute-time"; }>
 ```
 
 ### widgetLayoutSchema

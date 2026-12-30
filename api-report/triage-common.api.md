@@ -177,7 +177,7 @@ type GetWallLinkSnapshotOutput = z.infer<typeof GetWallLinkSnapshotOutputSchema>
 
 ### GetWallLinkSnapshotOutputSchema
 ```ts
-const GetWallLinkSnapshotOutputSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ state: z.ZodLiteral<"ok">; snapshot: z.ZodObject<{ title: z.ZodString; generatedAt: z.ZodString; window: z.ZodObject<{ from: z.ZodString; to: z.ZodString; buckets: z.ZodNumber; }, z.core.$strip>; kpis: z.ZodObject<{ down: z.ZodNumber; degraded: z.ZodNumber; maintenance: z.ZodNumber; up: z.ZodNumber; nodata: z.ZodNumber;  ...[len=1543 sha1=a859731acbb2]
+const GetWallLinkSnapshotOutputSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ state: z.ZodLiteral<"ok">; snapshot: z.ZodObject<{ title: z.ZodString; generatedAt: z.ZodString; window: z.ZodObject<{ from: z.ZodString; to: z.ZodString; buckets: z.ZodNumber; }, z.core.$strip>; kpis: z.ZodObject<{ down: z.ZodNumber; degraded: z.ZodNumber; maintenance: z.ZodNumber; up: z.ZodNumber; nodata: z.ZodNumber;  ...[len=1614 sha1=3c041e58d878]
 ```
 
 ### HOME_PREFERENCES_IMPORTED_KEY
@@ -422,7 +422,7 @@ const TriageAcknowledgementSchema: z.ZodObject<{ byUserId: z.ZodString; byName: 
 
 ### TriageApi
 ```ts
-const TriageApi: ClientDefinition<{ getIssues: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ scope: z.ZodOptional<z.ZodString>; systemId: z.ZodOptional<z.ZodString>; systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; includeSnoozed: z.ZodOptional<z.ZodBoolean>; includeAcknowledged: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>, z.Z ...[len=19420 sha1=25a397db7967]
+const TriageApi: ClientDefinition<{ getIssues: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ scope: z.ZodOptional<z.ZodString>; systemId: z.ZodOptional<z.ZodString>; systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; includeSnoozed: z.ZodOptional<z.ZodBoolean>; includeAcknowledged: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>, z.Z ...[len=19491 sha1=6945daf97770]
 ```
 
 ### TriageCreatorIssueReader
@@ -897,7 +897,7 @@ const triageCapabilities: Record<"viewIssues" | "acknowledgeIssues" | "viewWalls
 
 ### triageContract
 ```ts
-const triageContract: { getIssues: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ scope: z.ZodOptional<z.ZodString>; systemId: z.ZodOptional<z.ZodString>; systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; includeSnoozed: z.ZodOptional<z.ZodBoolean>; includeAcknowledged: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>, z.ZodObject<{ g ...[len=19407 sha1=d1ea6e3dfaae]
+const triageContract: { getIssues: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ scope: z.ZodOptional<z.ZodString>; systemId: z.ZodOptional<z.ZodString>; systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; includeSnoozed: z.ZodOptional<z.ZodBoolean>; includeAcknowledged: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>, z.ZodObject<{ g ...[len=19478 sha1=b46e03a9c5ad]
 ```
 
 ### triageHooks

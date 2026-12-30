@@ -120,6 +120,11 @@ const INFRASTRUCTURE_KEY_PATTERN: RegExp
 const INFRASTRUCTURE_VALUE_PATTERN: RegExp
 ```
 
+### KNOWN_BACKEND_IDS
+```ts
+const KNOWN_BACKEND_IDS: { readonly queue: readonly ["bullmq", "memory"]; readonly cache: readonly ["memory", "redis"]; }
+```
+
 ### LastReportOutputSchema
 ```ts
 const LastReportOutputSchema: z.ZodObject<{ report: z.ZodNullable<z.ZodDiscriminatedUnion<[z.ZodObject<{ schemaVersion: z.ZodLiteral<1>; installationId: z.ZodString; level: z.ZodEnum<{ errors: "errors"; basic: "basic"; usage: "usage"; }>; periodStart: z.ZodString; periodEnd: z.ZodString; basic: z.ZodObject<{ version: z.ZodString; deployment: z.ZodEnum<{ other: "other"; docker: "docker"; kubernetes ...[len=2712 sha1=69f2397e12f6]
@@ -550,6 +555,11 @@ const INFRASTRUCTURE_KEY_PATTERN: RegExp
 ### INFRASTRUCTURE_VALUE_PATTERN
 ```ts
 const INFRASTRUCTURE_VALUE_PATTERN: RegExp
+```
+
+### KNOWN_BACKEND_IDS
+```ts
+const KNOWN_BACKEND_IDS: { readonly queue: readonly ["bullmq", "memory"]; readonly cache: readonly ["memory", "redis"]; }
 ```
 
 ### MAX_ERROR_FINGERPRINTS

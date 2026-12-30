@@ -102,7 +102,7 @@ class StorageUnknownNamespaceError { cause?: unknown; constructor(__0: { namespa
 
 ### StoredObject
 ```ts
-interface StoredObject { namespace: string; sha256: string; size: number; contentType: string; adapterId: string; createdAt: Date; }
+interface StoredObject { namespace: string; sha256: string; size: number; contentType: string; adapterId: string; createdAt: Date; lastUsedAt: Date; }
 ```
 
 ### bytesToStream

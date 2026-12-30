@@ -410,6 +410,9 @@
               "type": "object"
             },
             "type": "array"
+          },
+          "stale": {
+            "type": "boolean"
           }
         },
         "required": [

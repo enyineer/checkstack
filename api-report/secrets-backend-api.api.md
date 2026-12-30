@@ -10,6 +10,11 @@
 type AuthorizeSettings = (change: SettingsChange) => Promise<void>;
 ```
 
+### REENTER_SECRET_MESSAGE
+```ts
+const REENTER_SECRET_MESSAGE: "Enter this again. A saved secret is not sent to a new address."
+```
+
 ### SecretBackend
 ```ts
 interface SecretBackend extends Omit<RegistryDefinition<unknown, SecretBackendCapabilities>, "config"> { capabilities: SecretBackendCapabilities; get(input: { name: string; signal?: AbortSignal; }): Promise<SecretValue | undefined>; set?(input: { name: string; value: string; description?: string; createdBy?: string; }): Promise<void>; delete?(input: { name: string; }): Promise<void>; list(input: { cursor?: string; limit: number; signal?: AbortSignal; }): Promise<SecretMetadataPage>; testConnection?(): Promise<ConnectionTestOutcome>; connection?: SecretBackendConnection; dispose?(): Promise<void> | void; }
@@ -65,6 +70,11 @@ interface SettingsChange { schema: z.ZodType; stored: Record<string, unknown> | 
 type SettingsSecretVerdict = { allowed: true; } | { allowed: false; reason: "forbidden" | "unreadable"; message: string; } | { allowed: false; reason: "reenter"; fields: string[]; };
 ```
 
+### assertKeptSecretsStayWithDestination
+```ts
+function assertKeptSecretsStayWithDestination({ what, ...change }: Parameters<typeof keptSecretsAtNewDestination>[0] & { what: string; }): Promise<void>
+```
+
 ### assertSettingsSecretUse
 ```ts
 function assertSettingsSecretUse({ context, what, ...change }: SettingsChange & { context: Pick<RpcContext, "auth" | "user">; what: string; }): Promise<void>
@@ -83,6 +93,11 @@ function decideSettingsSecretUse({ principal, secretReadScope, schema, stored, i
 ### findSecretReferencePaths
 ```ts
 function findSecretReferencePaths({ value, basePath, }: { value: unknown; basePath?: string; }): Array<{ secretName: string; fieldPath: string; }>
+```
+
+### keptSecretsAtNewDestination
+```ts
+function keptSecretsAtNewDestination({ schema, stored, incoming, }: { schema: z.ZodType; stored: Record<string, unknown> | undefined; incoming: Record<string, unknown>; }): Promise<string[]>
 ```
 
 ### secretBackendExtensionPoint

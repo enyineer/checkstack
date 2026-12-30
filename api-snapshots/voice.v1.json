@@ -869,6 +869,24 @@
         "type": "object"
       }
     },
+    "getCallRetentionSettings": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "retentionDays": {
+            "maximum": 3650,
+            "minimum": 7,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "retentionDays"
+        ],
+        "type": "object"
+      }
+    },
     "getProviderConfig": {
       "input": {
         "properties": {
@@ -2857,6 +2875,33 @@
           "connectionId",
           "connections",
           "available"
+        ],
+        "type": "object"
+      }
+    },
+    "setCallRetentionSettings": {
+      "input": {
+        "properties": {
+          "retentionDays": {
+            "maximum": 3650,
+            "minimum": 7,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "retentionDays": {
+            "maximum": 3650,
+            "minimum": 7,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "retentionDays"
         ],
         "type": "object"
       }

@@ -5,6 +5,11 @@
 
 ## entry .
 
+### ANSWER_NOT_RECORDED_TEXT
+```ts
+const ANSWER_NOT_RECORDED_TEXT: "Your answer could not be recorded. The alert is still open. Please acknowledge it in Checkstack."
+```
+
 ### AudioFormat
 ```ts
 type AudioFormat = KnownAudioFormat | (string & {});
@@ -478,6 +483,11 @@ function prepareSpeechText({ text }: { text: string; }): string
 ### previewCallScript
 ```ts
 function previewCallScript({ flow, locale, variables, nodes, }: { flow: Pick<CallFlow, "id" | "graph">; locale: string; variables?: Record<string, string>; nodes: FlowNodeRegistry; }): Promise<ScriptLine[]>
+```
+
+### reportAnswer
+```ts
+function reportAnswer({ report, onFailure, delaysMs, }: { report: () => Promise<void>; onFailure?: (error: unknown) => void; delaysMs?: readonly number[]; }): Promise<boolean>
 ```
 
 ### resamplePcm16

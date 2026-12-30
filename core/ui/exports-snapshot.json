@@ -831,6 +831,7 @@
       "useShellBottomBar": "function",
       "useShellScrollContainer": "function",
       "useStableKeys": "function",
+      "useStepBackFromEmptyPage": "function",
       "useStepList": "function",
       "useStepPanelItem": "function",
       "useStepper": "function",

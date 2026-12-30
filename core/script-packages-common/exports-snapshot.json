@@ -71,6 +71,7 @@
       "createScriptPackageSubject": "const",
       "hostSyncStatusToKind": "function",
       "installStatusToKind": "function",
+      "isNpmPackageName": "function",
       "parseSdkTypesPath": "function",
       "parseTypeAcquisitionPath": "function",
       "pluginMetadata": "const",
