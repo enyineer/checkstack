@@ -1,7 +1,8 @@
 import { z } from "zod";
-import { MAX_URL_CHARS } from "@checkstack/backend-api";
+import { createGuardedFetch, MAX_URL_CHARS } from "@checkstack/backend-api";
 import {
   defineTransportPlugin,
+  type Logger,
   type TransportClient,
   Versioned,
   configString,
@@ -33,6 +34,21 @@ import { pluginMetadata } from "./plugin-metadata";
 // ============================================================================
 // TRANSPORT
 // ============================================================================
+
+/** A refused address fails the run with its reason, so nothing is logged too. */
+const silentLogger: Logger = {
+  debug: () => {},
+  info: () => {},
+  warn: () => {},
+  error: () => {},
+};
+
+/**
+ * `fetch` that reaches private hosts, but never a cloud-metadata or link-local
+ * address, and that limits the size of the answer. `maxRedirects: 0` hands a
+ * redirect back as the answer.
+ */
+const guardedFetch = createGuardedFetch({ logger: silentLogger, maxRedirects: 0 });
 
 /** What a collector asks the connected client for. */
 export interface {{localNamePascal}}Request {
@@ -128,7 +144,7 @@ type {{localNamePascal}}Aggregated = InferAggregatedResult<
 
 /**
  * The strategy fails ONLY when the probe could not complete (DNS, refused
- * connection, timeout): `fetch` rejects and `connect` lets it propagate. An
+ * connection, timeout): `guardedFetch` rejects and `connect` lets it propagate. An
  * HTTP 404 or 500 is a COMPLETED request: it is returned as `statusCode` for
  * assertions and the anomaly engine to judge. See
  * https://enyineer.github.io/checkstack/developer-guide/backend/healthchecks/collectors/
@@ -193,9 +209,8 @@ export class {{localNamePascal}}HealthCheckStrategy extends HealthCheckStrategyB
   > {
     const started = performance.now();
     // Rejects on DNS failure, refused connection or timeout: a transport failure.
-    const response = await fetch(config.url, {
+    const response = await guardedFetch(config.url, {
       method: "HEAD",
-      redirect: "manual",
       signal: AbortSignal.any([
         AbortSignal.timeout(config.timeout),
         ...(signal ? [signal] : []),

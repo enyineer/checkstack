@@ -52,6 +52,14 @@ describe("{{pluginBaseName}} health check strategy", () => {
     ).rejects.toThrow();
   });
 
+  it("refuses a cloud-metadata address", async () => {
+    await expect(
+      strategy.createClient({
+        config: { url: "http://169.254.169.254/", timeout: 2000 },
+      }),
+    ).rejects.toThrow();
+  });
+
   it("folds runs into a success rate and an average response time", () => {
     const first = strategy.mergeResult({
       existing: undefined,

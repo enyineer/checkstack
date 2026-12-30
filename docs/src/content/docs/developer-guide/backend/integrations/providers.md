@@ -59,12 +59,14 @@ The `id` is local; the registry namespaces it to `{pluginId}.{id}` (the provider
 
 Use zod with the config helpers from `@checkstack/backend-api`. Declare every credential with `secret()`. Give it an `id` when the field may be renamed later: the stored value is keyed by the id, which defaults to the field path. A secret must sit at a fixed field of an object, not inside an array or record, or registration fails. The value is stored through the secrets service and never returned by the read procedures.
 
+Mark every address the credentials are sent to with `"x-destination": true`. When it changes, the saved credentials have to be entered again, so they never follow a changed address.
+
 ```ts
 // src/provider.ts
 import { z } from "zod";
 
 export const MyServiceConnectionConfigSchema = z.object({
-  baseUrl: configString({}).url().max(2048).describe("Service API URL"),
+  baseUrl: configString({ "x-destination": true }).url().max(2048).describe("Service API URL"),
   email: configString({}).email().max(320).describe("User email"),
   apiToken: secret({ id: "apiToken" }).max(4096).describe("API token"),
 });
@@ -85,6 +87,7 @@ import {
   secret,
   Versioned,
 } from "@checkstack/common";
+import { boundedFetch } from "@checkstack/backend-api";
 import type { IntegrationProvider } from "@checkstack/integration-backend-api";
 
 export const MYSERVICE_PROVIDER_LOCAL_ID = "myservice";
@@ -107,7 +110,7 @@ export const myServiceProvider: IntegrationProvider<MyServiceConnectionConfig> =
 
   async testConnection({ config }): Promise<ConnectionTestOutcome> {
     try {
-      const response = await fetch(`${config.baseUrl}/health`, {
+      const response = await boundedFetch(`${config.baseUrl}/health`, {
         headers: { Authorization: `Bearer ${config.apiToken}` },
         signal: AbortSignal.timeout(5_000),
       });
@@ -120,6 +123,8 @@ export const myServiceProvider: IntegrationProvider<MyServiceConnectionConfig> =
   },
 };
 ```
+
+`boundedFetch` is `fetch` with a limit on the size of the answer, so a service that misbehaves cannot fill the memory of the server.
 
 Export ONE provider object and reuse it everywhere: connection reads pass this same object (see [Reading a connection from an action](#reading-a-connection-from-an-action)).
 

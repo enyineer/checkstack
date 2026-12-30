@@ -27,7 +27,8 @@ import {
  */
 export const {{localNameCamel}}ConfigSchema = defineForm(
   z.object({
-    url: field.ui(configString({}).url().max(MAX_URL_CHARS), {
+    // A destination: when it changes, the saved token has to be entered again.
+    url: field.ui(configString({ "x-destination": true }).url().max(MAX_URL_CHARS), {
       label: "Endpoint URL",
       description: "Where each notification is posted as JSON",
       help: {
