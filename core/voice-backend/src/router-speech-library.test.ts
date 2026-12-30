@@ -87,6 +87,8 @@ function setup({
             ? { id, capabilities: { usesPlatformSpeech: false } }
             : undefined,
     } as never,
+    monitor: { observe: async () => {}, status: async () => {} },
+    recheckProvider: async () => {},
     providerConfig: {
       getActiveId: async () => activeProviderId,
       setActive: async (args: unknown) => void calls.push({ setActive: args }),

@@ -35,6 +35,7 @@ import {
   PreviewAssistantTextInputSchema,
   PreviewAssistantTextOutputSchema,
   ProviderConfigViewSchema,
+  ProviderHealthSchema,
   StoredCallFlowSchema,
   TestCallInputSchema,
   VoiceStatusSchema,
@@ -237,6 +238,25 @@ export const voiceContract = {
   })
     .input(z.object({ providerId: z.string().min(1).max(64) }))
     .output(ProviderConfigViewSchema),
+
+  getProviderHealth: proc({
+    userType: "authenticated",
+    access: [voiceAccess.provider],
+    instanceAccess: { by: "global" },
+    docs: {
+      summary: "Whether the active phone provider can place calls.",
+      description:
+        "`broken` is present while phone calls are not working: why, since when and how many alert calls failed. It is kept from real calls and from a connection check every five minutes that places no call.",
+    },
+    ai: {
+      label: "Get phone provider health",
+      effect: "read",
+      description:
+        "Find out why phone calls are not working: whether the phone provider is broken, the reason, since when and how many alert calls failed.",
+    },
+  })
+    .input(z.object({}).optional())
+    .output(ProviderHealthSchema),
 
   setProviderConfig: proc({
     userType: "authenticated",

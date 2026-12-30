@@ -47,3 +47,22 @@ export const tidyClipsJob = {
   label: "Delete unused speech",
   intervalSeconds: 3600,
 } as const;
+
+/**
+ * Checks the active phone provider without calling anybody, on one pod per
+ * tick, and again right after its settings are saved. See `provider-monitor.ts`.
+ */
+export const checkProviderJob = {
+  id: "check-phone-provider",
+  label: "Check the phone provider",
+  intervalSeconds: 300,
+} as const;
+
+export const recheckProviderWorker = {
+  id: "recheck-phone-provider",
+  label: "Check the phone provider after a change",
+  staleAfterSeconds: "never",
+  retries: 1,
+} satisfies WorkerSpec;
+
+export const RecheckProviderPayloadSchema = z.object({});

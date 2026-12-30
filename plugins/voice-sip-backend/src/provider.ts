@@ -15,6 +15,7 @@
  */
 import { extractErrorMessage } from "@checkstack/common";
 import {
+  type PhoneConnectionTestOutcome,
   reportAnswer,
   type CallResponder,
   FlowNodeRegistry,
@@ -22,13 +23,18 @@ import {
   TtsSynthesizer,
   VoiceProvider,
 } from "@checkstack/voice-backend-api";
-import type { CallEvent, PlaceCallRequest } from "@checkstack/voice-common";
+import type {
+  CallEvent,
+  CallFailure,
+  PlaceCallRequest,
+} from "@checkstack/voice-common";
 import {
   describeConfig,
   resolveSipConfig,
   sipVersionedConfig,
   type SipConfig,
 } from "./config";
+import { connectFailure, setupFailure, unexplained } from "./failure";
 import { runFlow, ttsToPcm } from "./flow-runner";
 import { dial, type DialLogger, type DialResult } from "./outbound-call";
 import { defaultEndpointPool, type EndpointPool } from "./sip/endpoint-pool";
@@ -50,7 +56,7 @@ type EventInput = CallEvent extends infer E
   : never;
 
 type LifecycleType =
-  "ringing" | "answered" | "no_answer" | "busy" | "failed" | "completed";
+  "ringing" | "answered" | "no_answer" | "busy" | "completed";
 
 const noopLogger: DialLogger = { debug: () => {}, warn: () => {} };
 
@@ -158,10 +164,13 @@ async function runCall({
   const lifecycle = async (type: LifecycleType, detail?: string) => {
     await emit({ type, ...(detail === undefined ? {} : { detail }) });
   };
+  const failed = async (failure: CallFailure) => {
+    await emit({ type: "failed", failure });
+  };
 
   const resolved = resolveSipConfig({ input: rawConfig });
   if (!resolved.ok) {
-    await lifecycle("failed", resolved.message);
+    await failed(setupFailure(resolved.message));
     return;
   }
   const config: SipConfig = resolved.config;
@@ -180,11 +189,13 @@ async function runCall({
       onRinging: () => void lifecycle("ringing"),
     });
   } catch (error) {
-    await lifecycle("failed", extractErrorMessage(error));
+    await failed(unexplained(extractErrorMessage(error)));
     return;
   }
   if (result.kind !== "answered") {
-    await lifecycle(result.kind, result.detail);
+    await (result.kind === "failed"
+      ? failed(result.failure)
+      : lifecycle(result.kind, result.detail));
     return;
   }
 
@@ -236,7 +247,7 @@ async function runCall({
       `Call ${request.callId} failed during the flow: ${extractErrorMessage(error)}`,
     );
     await call.hangup().catch(() => {});
-    await lifecycle("failed", `Call flow error: ${extractErrorMessage(error)}`);
+    await failed(unexplained(`Call flow error: ${extractErrorMessage(error)}`));
   } finally {
     signal?.removeEventListener("abort", onAbort);
   }
@@ -260,9 +271,15 @@ async function testTrunk({
   tts?: TtsSynthesizer;
   pool: EndpointPool;
   logger: DialLogger;
-}): Promise<{ ok: boolean; message: string }> {
+}): Promise<PhoneConnectionTestOutcome> {
   const resolved = resolveSipConfig({ input: rawConfig });
-  if (!resolved.ok) return { ok: false, message: resolved.message };
+  if (!resolved.ok) {
+    return {
+      ok: false,
+      message: resolved.message,
+      failure: setupFailure(resolved.message),
+    };
+  }
   const { config } = resolved;
 
   if (to.trim() === "") {
@@ -270,7 +287,8 @@ async function testTrunk({
     try {
       lease = await pool.acquire({ config });
     } catch (error) {
-      return { ok: false, message: extractErrorMessage(error) };
+      const message = extractErrorMessage(error);
+      return { ok: false, message, failure: connectFailure(message) };
     }
     try {
       const probe = await probeOptions({
@@ -278,15 +296,34 @@ async function testTrunk({
         domain: config.domain ?? config.host,
         user: config.fromNumber,
       });
-      return probe.reachable
-        ? {
-            ok: true,
-            message: `The trunk answered OPTIONS with ${probe.status} ${probe.reason} (${describeConfig({ config })})`,
-          }
-        : {
-            ok: false,
-            message: `The trunk did not answer OPTIONS: ${probe.detail}`,
-          };
+      // A registration that succeeded proves the sign-in, also for a trunk
+      // that ignores OPTIONS.
+      const registered = config.register && config.username !== undefined;
+      const checked = registered ? "sign-in" : "reach";
+      if (probe.reachable) {
+        return {
+          ok: true,
+          checked,
+          message: `The trunk answered OPTIONS with ${probe.status} ${probe.reason} (${describeConfig({ config })})`,
+        };
+      }
+      if (registered) {
+        return {
+          ok: true,
+          checked,
+          message: `The trunk accepted the registration but did not answer OPTIONS (${describeConfig({ config })})`,
+        };
+      }
+      const message = `The trunk did not answer OPTIONS: ${probe.detail}`;
+      return {
+        ok: false,
+        message,
+        failure: {
+          cause: "provider",
+          stage: "reach",
+          message: `The phone provider does not answer: ${probe.detail}`.slice(0, 500),
+        },
+      };
     } finally {
       await lease.release();
     }
@@ -297,6 +334,10 @@ async function testTrunk({
     return {
       ok: false,
       message: `Test call to ${to} did not connect: ${result.kind} (${result.detail})`,
+      failure:
+        result.kind === "failed"
+          ? result.failure
+          : { cause: "callee", message: result.detail },
     };
   }
   const { call } = result;
@@ -323,6 +364,7 @@ async function testTrunk({
     }
     return {
       ok: true,
+      checked: "call",
       message: `Test call to ${to} was answered and played ${spoke ? "a spoken test sentence" : "a test chime"}`,
     };
   } finally {

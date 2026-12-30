@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CompiledCallFlowSchema } from "./call-flow";
+import { CallFailureSchema } from "./call-failure";
 
 /** What a provider is asked to call. `callId` is Checkstack's idempotency key. */
 export const PlaceCallRequestSchema = z.object({
@@ -12,12 +13,12 @@ export const PlaceCallRequestSchema = z.object({
 });
 export type PlaceCallRequest = z.infer<typeof PlaceCallRequestSchema>;
 
-export const CALL_LIFECYCLE_EVENTS = [
+/** The lifecycle events that carry nothing but an optional note. */
+const PLAIN_LIFECYCLE_EVENTS = [
   "ringing",
   "answered",
   "no_answer",
   "busy",
-  "failed",
   "completed",
 ] as const;
 
@@ -38,10 +39,17 @@ export type SpeechReply = z.infer<typeof SpeechReplySchema>;
 /** What a provider reports back while a call runs. */
 export const CallEventSchema = z.discriminatedUnion("type", [
   z.object({
-    type: z.enum(CALL_LIFECYCLE_EVENTS),
+    type: z.enum(PLAIN_LIFECYCLE_EVENTS),
     callId: z.string().min(1).max(64),
     at: AtSchema,
     detail: z.string().max(500).optional(),
+  }),
+  /** The call did not work: `failure` says whose side it is on. */
+  z.object({
+    type: z.literal("failed"),
+    callId: z.string().min(1).max(64),
+    at: AtSchema,
+    failure: CallFailureSchema,
   }),
   z.object({
     type: z.literal("digits"),

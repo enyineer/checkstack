@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PhoneCheckStageSchema } from "./call-failure";
 import {
   FlowGraphSchema,
   CallFlowNameSchema,
@@ -63,6 +64,23 @@ export const VoiceProviderInfoSchema = z.object({
   usesPlatformSpeech: z.boolean().default(false),
 });
 export type VoiceProviderInfo = z.infer<typeof VoiceProviderInfoSchema>;
+
+/** Whether the active provider can place calls; `broken` only while it cannot. */
+export const ProviderHealthSchema = z.object({
+  broken: z
+    .object({
+      providerId: IdSchema,
+      providerName: z.string().max(120),
+      stage: PhoneCheckStageSchema,
+      reason: z.string().max(500),
+      since: z.string().max(40),
+      failedAlertCalls: z.number().int().min(0),
+      /** The open problem, when one exists. */
+      problemId: z.string().max(64).optional(),
+    })
+    .optional(),
+});
+export type ProviderHealth = z.infer<typeof ProviderHealthSchema>;
 
 export const ProviderConfigViewSchema = z.object({
   providerId: IdSchema,

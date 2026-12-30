@@ -17,6 +17,7 @@ import type {
   FlowGraph,
   CompiledCallFlow,
   InterpreterState,
+  PhoneCheckStage,
 } from "@checkstack/voice-common";
 
 /**
@@ -258,3 +259,27 @@ export const voicePronunciations = pgTable(
     uniqueIndex("voice_pronunciations_word_idx").on(sql`lower(${table.word})`),
   ],
 );
+
+/**
+ * What the calls and connection checks say about each phone provider (see
+ * `provider-health.ts`). One row per provider, shared by every pod.
+ */
+export const providerHealth = pgTable("provider_health", {
+  providerId: text("provider_id").primaryKey(),
+  stage: text("stage").$type<PhoneCheckStage>(),
+  message: text("message"),
+  failingSince: timestamp("failing_since", { withTimezone: true }),
+  unknownDestinations: jsonb("unknown_destinations")
+    .$type<string[]>()
+    .notNull()
+    .default([]),
+  unknownAlerts: jsonb("unknown_alerts").$type<string[]>().notNull().default([]),
+  failedAlerts: jsonb("failed_alerts").$type<string[]>().notNull().default([]),
+  signInFailures: integer("sign_in_failures").notNull().default(0),
+  nextProbeAt: timestamp("next_probe_at", { withTimezone: true }),
+  lastSuccessAt: timestamp("last_success_at", { withTimezone: true }),
+  resetAt: timestamp("reset_at", { withTimezone: true }),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});

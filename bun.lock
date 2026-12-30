@@ -4497,6 +4497,8 @@
         "@checkstack/notification-backend-api": "workspace:*",
         "@checkstack/notification-common": "workspace:*",
         "@checkstack/outbound-proxy-backend-api": "workspace:*",
+        "@checkstack/problems-backend-api": "workspace:*",
+        "@checkstack/problems-common": "workspace:*",
         "@checkstack/secrets-backend-api": "workspace:*",
         "@checkstack/secrets-common": "workspace:*",
         "@checkstack/storage-backend-api": "workspace:*",
@@ -4508,6 +4510,7 @@
       },
       "devDependencies": {
         "@checkstack/drizzle-helper": "workspace:*",
+        "@checkstack/problems-backend": "workspace:*",
         "@checkstack/scripts": "workspace:*",
         "@checkstack/storage-backend": "workspace:*",
         "@checkstack/storage-common": "workspace:*",
@@ -4540,6 +4543,8 @@
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
+        "@checkstack/notification-common": "workspace:*",
+        "@checkstack/problems-common": "workspace:*",
         "@orpc/contract": "1.15.0",
         "zod": "^4.2.1",
       },

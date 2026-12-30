@@ -16,7 +16,7 @@ export function createProviderHost({
   providerConfig,
   flowNodes,
 }: {
-  calls: Pick<CallService, "getRecord" | "handleEvent" | "respondToSpeech">;
+  calls: Pick<CallService, "getRecord" | "handleProviderEvent" | "respondToSpeech">;
   providerConfig: Pick<ProviderConfigService, "resolve">;
   flowNodes: FlowNodeRegistry;
 }): VoiceProviderHost {
@@ -25,7 +25,7 @@ export function createProviderHost({
     async reportEvent({ providerId, event }) {
       const row = await calls.getRecord({ callId: event.callId });
       if (!row || row.providerId !== providerId) return;
-      await calls.handleEvent({ event });
+      await calls.handleProviderEvent({ event });
     },
     async getCall({ providerId, callId }) {
       const row = await calls.getRecord({ callId });

@@ -1,6 +1,6 @@
 import { extractErrorMessage, Versioned } from "@checkstack/common";
 import type { VoiceProvider } from "@checkstack/voice-backend-api";
-import type { CallEvent } from "@checkstack/voice-common";
+import type { CallEvent, CallFailure } from "@checkstack/voice-common";
 import {
   describeConfig,
   resolveTwilioConfig,
@@ -14,6 +14,11 @@ import {
   TwilioApiError,
   type TwilioRestClient,
 } from "./rest";
+import {
+  inactiveAccountFailure,
+  requestFailure,
+  setupFailure,
+} from "./failure";
 import type { TwilioCallStore } from "./store";
 import { sayOnceTwiml, twilioLanguage } from "./twiml";
 
@@ -44,18 +49,13 @@ function isRefusal({ error }: { error: unknown }): boolean {
 function failed({
   callId,
   at,
-  detail,
+  failure,
 }: {
   callId: string;
   at: Date;
-  detail: string;
+  failure: CallFailure;
 }): CallEvent {
-  return {
-    type: "failed",
-    callId,
-    at: at.toISOString(),
-    detail: detail.slice(0, 500),
-  };
+  return { type: "failed", callId, at: at.toISOString(), failure };
 }
 
 /**
@@ -121,7 +121,7 @@ export function createTwilioVoiceProvider({
           failed({
             callId: request.callId,
             at: now(),
-            detail: resolved.message,
+            failure: setupFailure(resolved.message),
           }),
         );
         return;
@@ -134,7 +134,11 @@ export function createTwilioVoiceProvider({
       // asked it stays open for its webhooks, or the platform's stuck-call
       // sweep, to decide.
       const { created, row } = await store.begin({ callId: request.callId });
-      const settleUnconfirmed = async ({ detail }: { detail: string }) => {
+      const settleUnconfirmed = async ({
+        failure,
+      }: {
+        failure: CallFailure;
+      }) => {
         const found = await reconcile({
           config,
           to: request.to,
@@ -142,13 +146,16 @@ export function createTwilioVoiceProvider({
           since: row.createdAt,
         });
         if (found !== "absent") return;
-        await onEvent(failed({ callId: request.callId, at: now(), detail }));
+        await onEvent(failed({ callId: request.callId, at: now(), failure }));
       };
       if (!created) {
         if (row.callSid === null) {
           await settleUnconfirmed({
-            detail:
-              "Placing the call was interrupted before Twilio received it",
+            failure: {
+              cause: "unknown",
+              message:
+                "Placing the call was interrupted before Twilio received it",
+            },
           });
         }
         return;
@@ -178,30 +185,38 @@ export function createTwilioVoiceProvider({
         });
         await store.setSid({ callId: request.callId, callSid: sid });
       } catch (error) {
-        const detail = extractErrorMessage(error);
+        const failure = requestFailure({ error });
         // A timeout or a server error says nothing about the call.
         if (!isRefusal({ error })) {
-          await settleUnconfirmed({ detail });
+          await settleUnconfirmed({ failure });
           return;
         }
-        await onEvent(
-          failed({ callId: request.callId, at: now(), detail }),
-        );
+        await onEvent(failed({ callId: request.callId, at: now(), failure }));
       }
     },
 
     async testConnection({ config: rawConfig, to }) {
       const resolved = resolveTwilioConfig({ input: rawConfig });
-      if (!resolved.ok) return { ok: false, message: resolved.message };
+      if (!resolved.ok) {
+        return {
+          ok: false,
+          message: resolved.message,
+          failure: setupFailure(resolved.message),
+        };
+      }
       const config: TwilioConfig = resolved.config;
       try {
         const target = to.trim();
         if (target === "") {
           const account = await rest.fetchAccount({ config });
-          return {
-            ok: account.status === "active",
-            message: `Twilio accepted the credentials for ${describeConfig({ config })} (account status: ${account.status}). No call was placed.`,
-          };
+          const message = `Twilio accepted the credentials for ${describeConfig({ config })} (account status: ${account.status}). No call was placed.`;
+          return account.status === "active"
+            ? { ok: true, checked: "sign-in", message }
+            : {
+                ok: false,
+                message,
+                failure: inactiveAccountFailure({ status: account.status }),
+              };
         }
         const { sid } = await rest.createCall({
           config,
@@ -218,10 +233,15 @@ export function createTwilioVoiceProvider({
         });
         return {
           ok: true,
+          checked: "call",
           message: `Test call placed (${sid}). Answer it to hear one sentence.`,
         };
       } catch (error) {
-        return { ok: false, message: extractErrorMessage(error) };
+        return {
+          ok: false,
+          message: extractErrorMessage(error),
+          failure: requestFailure({ error }),
+        };
       }
     },
   };

@@ -1,6 +1,8 @@
 import {
   deliveryReportServiceRef,
   directAcknowledgeServiceRef,
+  notificationFollowExtensionPoint,
+  notificationResourceAccessExtensionPoint,
   notificationStrategyExtensionPoint,
   type DirectAcknowledgeService,
 } from "@checkstack/notification-backend-api";
@@ -19,7 +21,13 @@ import {
   pinnedArtifactExtensionPoint,
 } from "@checkstack/outbound-proxy-backend-api";
 import { storageServiceRef } from "@checkstack/storage-backend-api";
-import { resolveText } from "@checkstack/common";
+import { resolveText, type InferClient } from "@checkstack/common";
+import { AuthApi } from "@checkstack/auth-common";
+import { NotificationApi } from "@checkstack/notification-common";
+import {
+  deferProblemKind,
+  problemKindExtensionPoint,
+} from "@checkstack/problems-backend-api";
 import {
   SpeechLibraryEntrySchema,
   currentSpeechPlatform,
@@ -48,6 +56,10 @@ import {
   voiceCapabilities,
   voiceContract,
   voiceResourceTypes,
+  evaluateSpeechReadiness,
+  phoneProviderAlertType,
+  phoneProviderProblem,
+  phoneProviderTarget,
   callRetentionSettings,
 } from "@checkstack/voice-common";
 import { authGrantHooks } from "@checkstack/auth-common";
@@ -79,8 +91,11 @@ import { eq } from "drizzle-orm";
 import { createFakeVoiceProvider, offersFakeProvider } from "./fake-provider";
 import { FlowService } from "./flow-service";
 import {
+  checkProviderJob,
   PlaceCallPayloadSchema,
   placeCallWorker,
+  recheckProviderWorker,
+  RecheckProviderPayloadSchema,
   PrerenderPayloadSchema,
   prerenderWorker,
   tidyClipsJob,
@@ -96,6 +111,10 @@ import {
   type ProviderConfigService,
 } from "./provider-config";
 import { createProviderHost } from "./provider-host";
+import { createProviderHealthStore } from "./provider-health-store";
+import { createProviderMonitor } from "./provider-monitor";
+import { buildPhoneProviderDispatch } from "./problems";
+import { createPhoneProviderNotificationAccessResolver } from "./notification-access";
 import { createProviderRegistry } from "./provider-registry";
 import { callsWithoutJob } from "./call-queue";
 import { createCallReporter } from "./call-report";
@@ -358,8 +377,23 @@ export default createBackendPlugin({
 
     env.registerSettings({ definition: callRetentionSettings });
 
+    // ─── Problems: "Phone calls are not working" ────────────────────────────
+    let problemNotifications: InferClient<typeof NotificationApi> | undefined;
+    const providerProblems = deferProblemKind({
+      kind: phoneProviderProblem,
+      notify: async (context) => {
+        if (!problemNotifications) {
+          throw new Error("Notification client not ready yet; the outbox retries");
+        }
+        await problemNotifications.notifyFollowers(
+          buildPhoneProviderDispatch({ context }),
+        );
+      },
+    });
+
     env.registerInit({
       schema,
+      clients: { notification: NotificationApi, authClient: AuthApi },
       deps: {
         settings: coreServices.settings,
         rpc: coreServices.rpc,
@@ -376,6 +410,7 @@ export default createBackendPlugin({
         auth: coreServices.auth,
       },
       init: async ({
+        clients: { notification, authClient },
         database,
         settings,
         rpc,
@@ -391,6 +426,19 @@ export default createBackendPlugin({
         auth: coreAuth,
       }) => {
         directAcknowledge = acknowledgeService;
+        providerProblems.registerOn({
+          extensionPoint: env.getExtensionPoint(problemKindExtensionPoint),
+          logger,
+        });
+        problemNotifications = notification;
+        const follows = env.getExtensionPoint(notificationFollowExtensionPoint);
+        follows.registerTarget(phoneProviderTarget);
+        follows.registerAlertType(phoneProviderAlertType);
+        env
+          .getExtensionPoint(notificationResourceAccessExtensionPoint)
+          .register(
+            createPhoneProviderNotificationAccessResolver({ authClient }),
+          );
 
         const flows = new FlowService(database, flowNodes);
         const providerConfig = createProviderConfigService({
@@ -648,7 +696,36 @@ export default createBackendPlugin({
             attempt,
           });
         };
+        const providerMonitor = createProviderMonitor({
+          store: createProviderHealthStore({ db: database }),
+          problems: providerProblems,
+          providers,
+          providerConfig,
+          // Cluster wide: a voice is usable when it is ready on some server or connected.
+          voiceProblem: async () => {
+            const { entries } = await library.list();
+            const readiness = evaluateSpeechReadiness({ entries });
+            return readiness.canActivate ? undefined : readiness.message;
+          },
+          hasLiveCall: ({ providerId }) =>
+            calls.hasLiveCall({ providerId, now: new Date() }),
+          logger,
+        });
+        env.registerJob({
+          ...checkProviderJob,
+          run: async () => {
+            await providerMonitor.check({ trigger: "scheduled" });
+          },
+        });
+        const recheck = env.registerWorker({
+          ...recheckProviderWorker,
+          payload: RecheckProviderPayloadSchema,
+          handler: async () => {
+            await providerMonitor.check({ trigger: "settings" });
+          },
+        });
         const calls = createCallService({
+          monitor: providerMonitor,
           db: database,
           logger,
           flows,
@@ -757,6 +834,13 @@ export default createBackendPlugin({
             calls,
             providers,
             providerConfig,
+            monitor: providerMonitor,
+            recheckProvider: async () => {
+              await recheck.enqueue({
+                data: {},
+                jobId: `recheck-${Date.now()}`,
+              });
+            },
             ttsStatus: () => tts.status(),
             speech: {
               status: () => speech.status(),

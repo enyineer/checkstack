@@ -1,5 +1,5 @@
 import { type DirectAcknowledgeService } from "@checkstack/notification-backend-api";
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import { ORPCError } from "@orpc/server";
 import type { EmitHookFn, SafeDatabase } from "@checkstack/backend-api";
 import type { ConnectionTestResult, Logger } from "@checkstack/common";
@@ -25,6 +25,7 @@ import {
   claimCall,
   coveredByCalls,
   isTooLate,
+  LIVE_CALL_SILENCE_MS,
   nextWaiting,
   settleCall,
   skipCall,
@@ -32,7 +33,8 @@ import {
   waitingTogether,
   type SettledCall,
 } from "./call-queue";
-import { applyCallEvent, isTerminalStatus } from "./call-state";
+import { applyCallEvent, eventDetail, isTerminalStatus } from "./call-state";
+import type { ProviderMonitor } from "./provider-monitor";
 import { isDialable, normalizeAddress } from "./call-variables";
 import { composeAssistantTexts } from "./compose";
 import { compileForCall } from "./compile-for-call";
@@ -64,6 +66,22 @@ export interface RequestCallInput {
   notificationId?: string;
   ackActionId?: string;
   strategyQualifiedId?: string;
+}
+
+/** A failure the platform noticed itself: nothing says whose side it is on. */
+function failedEvent({
+  callId,
+  detail,
+}: {
+  callId: string;
+  detail: string;
+}): CallEvent {
+  return {
+    type: "failed",
+    callId,
+    at: new Date().toISOString(),
+    failure: { cause: "unknown", message: detail.slice(0, 500) || "The call failed" },
+  };
 }
 
 export function toCallRecord({ row }: { row: CallRecordRow }): CallRecord {
@@ -138,6 +156,8 @@ export interface CallServiceDeps {
   /** Speech to text for providers that record the caller's answer themselves. */
   stt: SpeechTranscriber;
   directAcknowledge: () => DirectAcknowledgeService | undefined;
+  /** Told what every call says about its provider (see `provider-monitor.ts`). */
+  monitor: Pick<ProviderMonitor, "observe">;
   conversationEngine: () => CallConversationEngine | undefined;
   /** The AI connection chosen for calls (the voice setting), or undefined for none. */
   assistantConnectionId: () => Promise<string | undefined>;
@@ -201,7 +221,14 @@ export function createCallService(deps: CallServiceDeps) {
    * REJECTS, so the provider never says it was acknowledged, and reporting the
    * event again tries again.
    */
-  async function handleEvent({ event }: { event: CallEvent }): Promise<void> {
+  async function handleEvent({
+    event,
+    fromProvider = false,
+  }: {
+    event: CallEvent;
+    /** The provider said so (not the platform): it says how the provider is doing. */
+    fromProvider?: boolean;
+  }): Promise<void> {
     const now = new Date();
     const result = await db.transaction(async (tx) => {
       const [row] = await tx
@@ -245,14 +272,19 @@ export function createCallService(deps: CallServiceDeps) {
               tx,
               call: updated,
               wasPlaced: row.status !== "queued",
-              detail: "detail" in event ? event.detail : undefined,
+              detail: eventDetail({ event }),
               now,
             })
           : undefined;
       for (const finished of settled?.finished ?? []) {
         await deps.onFinished({ ...finished, tx });
       }
-      return { row: updated, needsAck, settled };
+      return {
+        row: updated,
+        needsAck,
+        settled,
+        wasOpen: !isTerminalStatus({ status: row.status }),
+      };
     });
     if (!result) {
       logger.warn(
@@ -260,9 +292,55 @@ export function createCallService(deps: CallServiceDeps) {
       );
       return;
     }
+    if (fromProvider && result.wasOpen)
+      await observeProvider({ event, call: result.row, at: now });
     if (result.settled)
       await afterCall({ call: result.row, settled: result.settled });
     if (result.needsAck) await resolveAcknowledge({ row: result.row });
+  }
+
+  /**
+   * What an event of a call says about the provider. Never fails the call: the
+   * next call or scheduled check says it again.
+   */
+  async function observeProvider({
+    event,
+    call,
+    at,
+  }: {
+    event: CallEvent;
+    call: CallRecordRow;
+    at: Date;
+  }): Promise<void> {
+    if (
+      event.type === "digits" ||
+      event.type === "speech" ||
+      event.type === "timeout"
+    ) {
+      return;
+    }
+    try {
+      await deps.monitor.observe({
+        providerId: call.providerId,
+        observation: {
+          at,
+          source: "call",
+          ...(event.type === "failed"
+            ? {
+                ok: false,
+                failure: event.failure,
+                destination: call.toAddress,
+                callId: call.callId,
+                alertId: call.notificationId ?? undefined,
+              }
+            : { ok: true, checked: "call" }),
+        },
+      });
+    } catch (error) {
+      logger.warn(
+        `[voice] Could not record what call ${call.callId} says about the provider: ${extractErrorMessage(error)}`,
+      );
+    }
   }
 
   /**
@@ -375,9 +453,21 @@ export function createCallService(deps: CallServiceDeps) {
         await deps.onFinished({ ...finished, tx });
     });
 
+  /** End a call the platform itself gave up on. */
   const fail = ({ callId, detail }: { callId: string; detail: string }) =>
+    handleEvent({ event: failedEvent({ callId, detail }) });
+
+  /** A provider that throws instead of reporting says nothing about whose side it is on. */
+  const failedByProvider = ({
+    callId,
+    detail,
+  }: {
+    callId: string;
+    detail: string;
+  }) =>
     handleEvent({
-      event: { type: "failed", callId, at: new Date().toISOString(), detail },
+      event: failedEvent({ callId, detail }),
+      fromProvider: true,
     });
 
   /** A key mapped to acknowledge resolves the notification exactly like a chat button. */
@@ -449,6 +539,32 @@ export function createCallService(deps: CallServiceDeps) {
 
   return {
     handleEvent,
+
+    /** An event a provider reports from outside `placeCall` (a webhook). */
+    handleProviderEvent: ({ event }: { event: CallEvent }) =>
+      handleEvent({ event, fromProvider: true }),
+
+    /** Whether a call of the provider is running (and recently reported). */
+    async hasLiveCall({
+      providerId,
+      now,
+    }: {
+      providerId: string;
+      now: Date;
+    }): Promise<boolean> {
+      const [live] = await db
+        .select({ callId: callRecords.callId })
+        .from(callRecords)
+        .where(
+          and(
+            eq(callRecords.providerId, providerId),
+            inArray(callRecords.status, ["placing", "ringing", "answered"]),
+            gt(callRecords.updatedAt, new Date(now.getTime() - LIVE_CALL_SILENCE_MS)),
+          ),
+        )
+        .limit(1);
+      return live !== undefined;
+    },
 
     /** Record a call and queue it. Idempotent on `callId`. */
     async requestCall(request: RequestCallInput): Promise<{ callId: string }> {
@@ -557,6 +673,7 @@ export function createCallService(deps: CallServiceDeps) {
         });
         return;
       }
+      let placing = false;
       try {
         const config = await deps.providerConfig.resolve({
           providerId: provider.id,
@@ -581,6 +698,7 @@ export function createCallService(deps: CallServiceDeps) {
           flow: claimed.compiledFlow,
           composed,
         });
+        placing = true;
         await provider.placeCall({
           config,
           request: {
@@ -590,7 +708,7 @@ export function createCallService(deps: CallServiceDeps) {
             flow,
             variables: claimed.variables,
           },
-          onEvent: (event) => handleEvent({ event }),
+          onEvent: (event) => handleEvent({ event, fromProvider: true }),
           tts: deps.tts,
           stt: deps.stt,
           assistant: createCallResponder({
@@ -608,7 +726,10 @@ export function createCallService(deps: CallServiceDeps) {
         logger.error(
           `[voice] Call ${callId} failed: ${extractErrorMessage(error)}`,
         );
-        await fail({ callId, detail: extractErrorMessage(error) });
+        await (placing ? failedByProvider : fail)({
+          callId,
+          detail: extractErrorMessage(error),
+        });
       }
     },
 
@@ -713,7 +834,10 @@ export function createCallService(deps: CallServiceDeps) {
       await handleEvent({
         event: result.ok
           ? { ...event, type: "completed" }
-          : { ...event, type: "failed", detail: result.message.slice(0, 500) },
+          : {
+              ...failedEvent({ callId, detail: result.message }),
+              at: event.at,
+            },
       });
     },
   };

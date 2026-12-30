@@ -547,6 +547,8 @@ describe("the flow editor's RPCs see a plugin's node type", () => {
     calls: {} as never,
     providers: {} as never,
     providerConfig: {} as never,
+    monitor: {} as never,
+    recheckProvider: async () => {},
     ttsStatus: async () => ({}) as never,
     speech: {
       status: async () => ({}) as never,

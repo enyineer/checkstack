@@ -98,7 +98,11 @@ export function createFakeVoiceProvider({
       await emit({ type: "completed" });
     },
     async testConnection() {
-      return { ok: true, message: "The fake provider is always available." };
+      return {
+        ok: true,
+        checked: "call",
+        message: "The fake provider is always available.",
+      };
     },
   };
 }

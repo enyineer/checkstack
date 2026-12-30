@@ -58,6 +58,12 @@ function appendTimeline({
   return [...timeline, entry].slice(-MAX_TIMELINE_KEPT);
 }
 
+/** What an event says in words: a failure's message, else its note. */
+export function eventDetail({ event }: { event: CallEvent }): string | undefined {
+  if (event.type === "failed") return event.failure.message;
+  return "detail" in event ? event.detail : undefined;
+}
+
 /**
  * Apply one provider event to a call. Pure: the platform derives the outcome
  * of EVERY call from the events a provider reports by running the same
@@ -88,7 +94,7 @@ export function applyCallEvent({
   let status = call.status;
   let state = call.interpreterState;
   let digits = call.digits;
-  const detail = "detail" in event ? event.detail : undefined;
+  const detail = eventDetail({ event });
   let timeline = appendTimeline({
     timeline: call.timeline,
     entry: {

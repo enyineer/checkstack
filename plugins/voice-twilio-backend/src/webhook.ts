@@ -19,6 +19,7 @@ import {
   webhookUrl,
   type TwilioConfig,
 } from "./config";
+import { statusFailure } from "./failure";
 import { TWILIO_PROVIDER_ID, WEBHOOK_PATH } from "./plugin-metadata";
 import { parseFormParams, validateTwilioSignature } from "./signature";
 import type { TwilioCallRow } from "./schema";
@@ -439,18 +440,26 @@ export function createWebhookHandler({
       run: async (row) => {
         if (row.seenStatuses.includes(key)) return { result: true };
         if (eventType) {
-          const detail =
-            status === "canceled"
-              ? "The call was canceled"
-              : first({ value: params.ErrorMessage });
+          const detail = first({ value: params.ErrorMessage });
+          const base = { callId, at: now().toISOString() };
           await host.reportEvent({
             providerId: TWILIO_PROVIDER_ID,
-            event: {
-              type: eventType,
-              callId,
-              at: now().toISOString(),
-              ...(detail ? { detail: detail.slice(0, 500) } : {}),
-            },
+            event:
+              eventType === "failed"
+                ? {
+                    ...base,
+                    type: eventType,
+                    failure: statusFailure({
+                      status,
+                      sipResponseCode: first({ value: params.SipResponseCode }),
+                      errorMessage: detail,
+                    }),
+                  }
+                : {
+                    ...base,
+                    type: eventType,
+                    ...(detail ? { detail: detail.slice(0, 500) } : {}),
+                  },
           });
         }
         return {

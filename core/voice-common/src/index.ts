@@ -12,6 +12,17 @@ export * from "./schemas";
 export * from "./flow-schemas";
 export * from "./call-flow";
 export * from "./call-events";
+export * from "./call-failure";
+export {
+  PHONE_PROVIDER_PROBLEM_RECOVERY_MS,
+  createPhoneProviderSubject,
+  phoneProviderAlertType,
+  phoneProviderCollapseKey,
+  phoneProviderProblem,
+  phoneProviderTarget,
+  type PhoneProviderFollowResource,
+} from "./problems";
+export { phoneProviderProblemMessages } from "./problem-messages";
 export {
   SAMPLE_VARIABLES,
   VOICE_TEMPLATE_VARIABLES,

@@ -77,7 +77,8 @@ export async function sweepStuckCalls({
           type: "failed",
           callId: call.callId,
           at: now.toISOString(),
-          detail: STUCK_CALL_REASON,
+          // Nothing says whose side a lost call is on.
+          failure: { cause: "unknown", message: STUCK_CALL_REASON },
         },
       });
     } catch (error) {

@@ -22,6 +22,7 @@ const GOVERNANCE: Record<string, { by: "resolver"; registeredIn: string } | { by
   sloDigestTarget: { by: "resolver", registeredIn: "core/slo-backend/src/digest-notification.ts" },
   automationTarget: { by: "resolver", registeredIn: "core/automation-backend/src/notification-access.ts" },
   gitopsProviderTarget: { by: "resolver", registeredIn: "core/gitops-backend/src/notification-access.ts" },
+  phoneProviderTarget: { by: "resolver", registeredIn: "core/voice-backend/src/notification-access.ts" },
   queueTarget: { by: "resolver", registeredIn: "core/queue-backend/src/notification-access.ts" },
   scriptPackagesTarget: { by: "resolver", registeredIn: "core/script-packages-backend/src/notification-access.ts" },
   telemetrySourceTarget: { by: "resolver", registeredIn: "core/telemetry-backend/src/notification-access.ts" },

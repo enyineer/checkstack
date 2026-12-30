@@ -73,6 +73,10 @@ import voiceBackend from "./index";
 import type { createVoiceRouter } from "./router";
 import { FlowService } from "./flow-service";
 import { createBuiltInFlowNodeTypeRegistry } from "./flow-nodes";
+import { createProviderHealthStore } from "./provider-health-store";
+import { problemKindExtensionPoint } from "@checkstack/problems-backend-api";
+import { createInMemoryProblems } from "@checkstack/problems-backend/testing";
+import { phoneProviderProblem } from "@checkstack/voice-common";
 import * as schema from "./schema";
 import { STUCK_CALL_AFTER_MS, STUCK_CALL_REASON } from "./sweep";
 
@@ -160,6 +164,8 @@ const reported: Array<Parameters<DeliveryReportService["report"]>[0]> = [];
 const testedNumbers: string[] = [];
 let scriptedRegistered = false;
 
+const problems = createInMemoryProblems({ kind: phoneProviderProblem });
+
 const cacheStub = {
   getProvider: () => ({
     get: async () => undefined,
@@ -208,6 +214,9 @@ describe.skipIf(!isIntegrationEnabled())(
               strategy = registered as typeof strategy;
             },
           } as never),
+          stubExtensionPoint(problemKindExtensionPoint, {
+            register: () => problems.handle,
+          } as never),
         ],
       });
       await plugin.boot();
@@ -217,7 +226,7 @@ describe.skipIf(!isIntegrationEnabled())(
       await realStorage?.dispose();
     });
     beforeEach(async () => {
-      await testDb.pool.query("TRUNCATE call_flows, call_records");
+      await testDb.pool.query("TRUNCATE call_flows, call_records, provider_health");
       acknowledged.length = 0;
       ackFailures = 0;
       handled.clear();
@@ -600,12 +609,20 @@ describe.skipIf(!isIntegrationEnabled())(
                   ? { ...event, type: "completed" }
                   : outcome === "busy"
                     ? { ...event, type: "busy" }
-                    : { ...event, type: "failed", detail: "trunk is down" },
+                    : {
+                        ...event,
+                        type: "failed",
+                        failure: { cause: "unknown", message: "trunk is down" },
+                      },
               );
             },
             testConnection: async ({ to }) => {
               testedNumbers.push(to);
-              return { ok: false, message: "Nobody picked up." };
+              return {
+                ok: false,
+                message: "Nobody picked up.",
+                failure: { cause: "callee", message: "Nobody picked up." },
+              };
             },
           });
       }
@@ -945,6 +962,50 @@ describe.skipIf(!isIntegrationEnabled())(
         await notify("n");
         expect(await placeQueuedCalls()).toBe(2);
         expect(placed).toHaveLength(1);
+      });
+    });
+
+    describe("what is known about the phone provider", () => {
+      it("applies observations of several pods one after the other", async () => {
+        const stores = [1, 2].map(() =>
+          createProviderHealthStore({ db: testDb.db }),
+        );
+        await Promise.all(
+          Array.from({ length: 10 }, (_, index) =>
+            stores[index % 2]!.update({
+              providerId: "p",
+              change: (state) => ({
+                state: {
+                  ...state,
+                  failedAlerts: [...state.failedAlerts, `n${index}`],
+                },
+                result: undefined,
+              }),
+            }),
+          ),
+        );
+        const state = await stores[0]!.read({ providerId: "p" });
+        expect(state.failedAlerts).toHaveLength(10);
+      });
+
+      it("checks again right after the settings are saved", async () => {
+        await useScriptedProvider();
+        const recheck = plugin.workers.find(
+          (entry) => entry.definition.id === "recheck-phone-provider",
+        )!;
+        // Saving the settings and switching the provider each ask for one.
+        expect(recheck.enqueued.length).toBeGreaterThanOrEqual(2);
+      });
+
+      it("remembers an unexplained failed call without opening for one number", async () => {
+        await useScriptedProvider("failed", "failed", "failed");
+        await notify("a");
+        await placeQueuedCalls();
+        const state = await createProviderHealthStore({ db: testDb.db }).read({
+          providerId: "test-plugin.scripted",
+        });
+        expect(state.stage).toBeNull();
+        expect(state.unknownAlerts).toEqual(["a"]);
       });
     });
 

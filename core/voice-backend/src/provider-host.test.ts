@@ -27,7 +27,7 @@ function setup() {
   const host = createProviderHost({
     calls: {
       getRecord: async ({ callId }) => (callId === "c1" ? row : undefined),
-      handleEvent: async ({ event }) => {
+      handleProviderEvent: async ({ event }) => {
         handled.push(event);
       },
       respondToSpeech: async () => ({

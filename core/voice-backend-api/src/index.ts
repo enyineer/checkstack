@@ -10,7 +10,9 @@ import type {
 import type { PronunciationOverride } from "./pronunciation";
 import type {
   CallEvent,
+  CallFailure,
   CallStatus,
+  PhoneCheckStage,
   PlaceCallRequest,
   SpeechReply,
 } from "@checkstack/voice-common";
@@ -333,8 +335,27 @@ export interface VoiceProvider<TConfig = unknown>
    * platform measures the time and turns a throw into a failed outcome (see
    * `runConnectionTest` in `@checkstack/common`).
    */
-  testConnection?(args: { config: TConfig; to: string }): Promise<ConnectionTestOutcome>;
+  testConnection?(args: {
+    config: TConfig;
+    to: string;
+  }): Promise<PhoneConnectionTestOutcome>;
 }
+
+/**
+ * The result of a provider's connection check. The platform also runs it on a
+ * schedule with an empty `to` (no phone rings) to notice a broken provider
+ * before an alert call fails, so both halves are required:
+ *
+ * - passed: `checked` says how far the check looked, so a later problem of a
+ *   deeper stage (a rejected sign-in) is not closed by a check that only saw
+ *   that the server answers;
+ * - failed: `failure` says whose side it is on (see {@link CallFailure}).
+ */
+export type PhoneConnectionTestOutcome = ConnectionTestOutcome &
+  (
+    | { ok: true; checked: PhoneCheckStage }
+    | { ok: false; failure: CallFailure }
+  );
 
 export interface VoiceProviderExtensionPoint {
   /** The plugin that contributes is bound by the host; never pass its metadata. */

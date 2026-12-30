@@ -6,6 +6,7 @@ import {
   VOICE_STRATEGY_QUALIFIED_ID,
 } from "./strategy";
 import type { RequestCallInput } from "./call-service";
+import { phoneProviderAlertType } from "@checkstack/voice-common";
 
 function setup({ fail }: { fail?: string } = {}) {
   const requests: RequestCallInput[] = [];
@@ -44,6 +45,16 @@ function setup({ fail }: { fail?: string } = {}) {
 }
 
 describe("voice notification strategy", () => {
+  it("never announces broken phone calls by a phone call", () => {
+    const { strategy } = setup();
+    expect(
+      strategy.acceptsAlertType?.({ alertType: phoneProviderAlertType.id }),
+    ).toBe(false);
+    expect(
+      strategy.acceptsAlertType?.({ alertType: "healthcheck.failing" }),
+    ).toBe(true);
+  });
+
   it("queues a call to the user's number, carrying the acknowledge handle", async () => {
     const { strategy, requests, context } = setup();
     const result = await strategy.send(context() as never);

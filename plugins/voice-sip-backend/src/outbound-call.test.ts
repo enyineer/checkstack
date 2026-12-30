@@ -480,6 +480,10 @@ describe("who a call listens to", () => {
     expect(result).toEqual({
       kind: "failed",
       detail: "The trunk answered without a usable audio stream",
+      failure: {
+        cause: "unknown",
+        message: "The trunk answered without a usable audio stream",
+      },
     });
     await until(() => methods(active).includes("BYE"));
   });
@@ -823,6 +827,11 @@ describe("dial: unsuccessful outcomes", () => {
     expect(result).toEqual({
       kind: "failed",
       detail: "No response from the SIP trunk (timeout)",
+      failure: {
+        cause: "provider",
+        stage: "reach",
+        message: "No response from the SIP trunk (timeout)",
+      },
     });
   });
 

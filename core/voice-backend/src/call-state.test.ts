@@ -32,8 +32,16 @@ const fresh = (): CallStateInput => ({
 
 const at = "2026-01-01T00:00:00.000Z";
 const ev = (
-  event: Omit<CallEvent, "callId" | "at"> & Partial<CallEvent>,
-): CallEvent => ({ callId: "c1", at, ...event }) as CallEvent;
+  event: { type: CallEvent["type"] } & Record<string, unknown>,
+): CallEvent =>
+  ({
+    callId: "c1",
+    at,
+    ...(event.type === "failed"
+      ? { failure: { cause: "unknown", message: "x" } }
+      : {}),
+    ...event,
+  }) as CallEvent;
 
 function play({ events }: { events: CallEvent[] }): {
   call: CallStateInput;

@@ -97,6 +97,7 @@ export const voiceSettingsPage = defineSettingsPage({
       aiTools: [
         "voice.listProviders",
         "voice.getProviderConfig",
+        "voice.getProviderHealth",
         "voice.setProviderConfig",
         "voice.setActiveProvider",
       ],

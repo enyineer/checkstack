@@ -41,6 +41,8 @@ import {
 import type { FlowService } from "./flow-service";
 import type { ProviderConfigService } from "./provider-config";
 import type { ProviderRegistry } from "./provider-registry";
+import type { ProviderMonitor } from "./provider-monitor";
+import type { PhoneConnectionTestOutcome } from "@checkstack/voice-backend-api";
 import { previewComposedText } from "./compose";
 import type { AssistantSettingsService } from "./assistant-settings";
 import type { SpeechStatus } from "./speech-service";
@@ -60,6 +62,9 @@ export interface VoiceRouterDeps {
   calls: CallService;
   providers: ProviderRegistry;
   providerConfig: ProviderConfigService;
+  monitor: Pick<ProviderMonitor, "observe" | "status">;
+  /** Check the active provider soon: its settings changed. */
+  recheckProvider: () => Promise<void>;
   ttsStatus: () => Promise<TtsStatus>;
   speech: {
     status: () => Promise<SpeechStatus>;
@@ -320,7 +325,15 @@ export function createVoiceRouter(
           context,
         }),
       });
+      await deps.recheckProvider();
       return { success: true };
+    }),
+
+    getProviderHealth: os.getProviderHealth.handler(async () => {
+      const status = await deps.monitor.status();
+      return status
+        ? { broken: { ...status, since: status.since.toISOString() } }
+        : {};
     }),
 
     setActiveProvider: os.setActiveProvider.handler(async ({ input }) => {
@@ -337,6 +350,7 @@ export function createVoiceRouter(
         }
       }
       await providerConfig.setActive({ providerId: input.providerId });
+      await deps.recheckProvider();
       return { success: true };
     }),
 
@@ -352,16 +366,47 @@ export function createVoiceRouter(
           throw new ORPCError("BAD_REQUEST", {
             message: `${resolveText(provider.label)} has no connection check.`,
           });
-        const runTest = ({ to }: { to: string }) =>
-          runConnectionTest({
-            test: async () =>
-              test.call(provider, {
+        const runTest = async ({ to }: { to: string }) => {
+          const at = clock();
+          const ran: { outcome?: PhoneConnectionTestOutcome } = {};
+          const result = await runConnectionTest({
+            test: async () => {
+              ran.outcome = await test.call(provider, {
                 config: await providerConfig.resolve({
                   providerId: provider.id,
                 }),
                 to,
-              }),
+              });
+              return ran.outcome;
+            },
           });
+          // A test an administrator runs says how the provider is doing.
+          const { outcome } = ran;
+          if (outcome) {
+            // The test answers even when this cannot be recorded.
+            await deps.monitor.observe({
+              providerId: provider.id,
+              observation: {
+                at,
+                ...(outcome.ok
+                  ? {
+                      source: to === "" ? "check" : "call",
+                      ok: true,
+                      checked: outcome.checked,
+                    }
+                  : {
+                      source: to === "" ? "check" : "call",
+                      ok: false,
+                      failure: outcome.failure,
+                      ...(to === "" ? {} : { destination: to }),
+                    }),
+              },
+            }).catch(() => {
+              // The next call or scheduled check says it again.
+            });
+          }
+          return result;
+        };
         const to = normalizeAddress({ address: input.to ?? "" });
         if (to === "") return runTest({ to });
         // With a number the check is a real call: the same limits as a test call.

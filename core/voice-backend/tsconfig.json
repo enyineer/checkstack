@@ -32,6 +32,15 @@
       "path": "../outbound-proxy-backend-api"
     },
     {
+      "path": "../problems-backend"
+    },
+    {
+      "path": "../problems-backend-api"
+    },
+    {
+      "path": "../problems-common"
+    },
+    {
       "path": "../secrets-backend-api"
     },
     {

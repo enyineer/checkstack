@@ -12,7 +12,10 @@ import {
   field,
   Versioned,
 } from "@checkstack/common";
-import { SUPPORTED_LOCALES } from "@checkstack/voice-common";
+import {
+  phoneProviderAlertType,
+  SUPPORTED_LOCALES,
+} from "@checkstack/voice-common";
 import {
   buildCallVariables,
   isDialable,
@@ -149,6 +152,9 @@ export function createVoiceStrategy({
     userConfig: new Versioned({ version: 1, schema: userConfigSchema }),
     userInstructions,
     interactions: acknowledgeHandle,
+    // Never announce broken phone calls by a phone call: it would fail, and
+    // hide the alert behind failed calls. Every other channel delivers it.
+    acceptsAlertType: ({ alertType }) => alertType !== phoneProviderAlertType.id,
 
     async send(
       context: NotificationSendContext<VoiceStrategyConfig, VoiceUserConfig>,

@@ -13,6 +13,7 @@ import { sloBreachProblemStory } from "../core/slo-backend/src/problem-story";
 import { buildWebhookDeliveryStory } from "../plugins/integration-webhook-backend/src/delivery-health";
 import { buildDefinitionAttentionStory } from "../core/automation-backend/src/definition-attention";
 import { buildHealthProblemStory } from "../core/healthcheck-backend/src/problem-story";
+import { buildPhoneProviderStory } from "../core/voice-backend/src/problems";
 
 /**
  * One case per problem kind: its real story builder with the input of the
@@ -241,7 +242,22 @@ const webhook = ({ failures }: { failures: number }) =>
     runId: "run-3",
   });
 
+const phoneProvider = ({ failedAlertCalls }: { failedAlertCalls: number }) =>
+  buildPhoneProviderStory({
+    providerId: "voice-sip.sip",
+    providerName: "SIP trunk",
+    stage: "sign-in",
+    reason: "The phone provider rejected the sign-in.",
+    failedAlertCalls,
+  });
+
 export const problemStoryCases: ProblemStoryCase[] = [
+  {
+    kind: "phone provider",
+    builder: "buildPhoneProviderStory",
+    open: phoneProvider({ failedAlertCalls: 1 }),
+    worse: phoneProvider({ failedAlertCalls: 5 }),
+  },
   {
     kind: "health check",
     builder: "buildHealthProblemStory",

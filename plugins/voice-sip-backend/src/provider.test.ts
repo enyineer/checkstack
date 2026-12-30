@@ -255,9 +255,12 @@ describe("sip VoiceProvider", () => {
         flowNodes: nodes,
       });
       expect(events.map((event) => event.type)).toEqual([expected]);
-      expect((events[0] as { detail?: string }).detail).toContain(
-        String(status),
-      );
+      const [event] = events;
+      expect(
+        event?.type === "failed"
+          ? event.failure.message
+          : (event as { detail?: string }).detail,
+      ).toContain(String(status));
     }
   });
 
@@ -274,7 +277,7 @@ describe("sip VoiceProvider", () => {
     });
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({ type: "failed" });
-    expect((events[0] as { detail?: string }).detail).toContain(
+    expect((events[0] as { failure: { message: string } }).failure.message).toContain(
       "Invalid SIP configuration",
     );
   });

@@ -12,6 +12,13 @@ import { extractErrorMessage } from "@checkstack/common";
  */
 import { buildTargetUri, type SipConfig } from "./config";
 import {
+  connectFailure,
+  inviteFailure,
+  mediaFailure,
+  unexplained,
+} from "./failure";
+import type { CallFailure } from "@checkstack/voice-common";
+import {
   type PlaybackResult,
   RtpSession,
   type RtpSessionStats,
@@ -50,7 +57,16 @@ export interface DialArgs {
 
 export type DialResult =
   | { kind: "answered"; call: ActiveSipCall }
-  | { kind: "busy" | "no_answer" | "failed"; detail: string };
+  | { kind: "busy" | "no_answer"; detail: string }
+  | { kind: "failed"; detail: string; failure: CallFailure };
+
+const failedDial = ({
+  detail,
+  classify,
+}: {
+  detail: string;
+  classify: (detail: string) => CallFailure;
+}): DialResult => ({ kind: "failed", detail, failure: classify(detail) });
 
 export type GatherResult =
   | { reason: "digits"; digits: string }
@@ -399,12 +415,18 @@ export async function dial({
   signal,
 }: DialArgs): Promise<DialResult> {
   if (signal?.aborted)
-    return { kind: "failed", detail: "Call canceled before dialing" };
+    return failedDial({
+      detail: "Call canceled before dialing",
+      classify: unexplained,
+    });
   let lease: EndpointLease;
   try {
     lease = await pool.acquire({ config });
   } catch (error) {
-    return { kind: "failed", detail: extractErrorMessage(error) };
+    return failedDial({
+      detail: extractErrorMessage(error),
+      classify: connectFailure,
+    });
   }
 
   let rtp: RtpSession;
@@ -416,7 +438,10 @@ export async function dial({
     });
   } catch (error) {
     await lease.release();
-    return { kind: "failed", detail: extractErrorMessage(error) };
+    return failedDial({
+      detail: extractErrorMessage(error),
+      classify: mediaFailure,
+    });
   }
 
   const codecs =
@@ -473,7 +498,9 @@ export async function dial({
   if (outcome.kind !== "answered") {
     rtp.close();
     await lease.release();
-    return { kind: outcome.kind, detail: outcome.detail };
+    return outcome.kind === "failed"
+      ? failedDial({ detail: outcome.detail, classify: inviteFailure })
+      : { kind: outcome.kind, detail: outcome.detail };
   }
 
   const answer = parseAudioSdp({ sdp: outcome.answerSdp });
@@ -482,13 +509,13 @@ export async function dial({
     await call.hangup();
     rtp.close();
     await lease.release();
-    return {
-      kind: "failed",
+    return failedDial({
       detail:
         answer === undefined
           ? "The trunk answered without a usable audio stream"
           : "The trunk answered without PCMU/PCMA audio (only G.711 is supported)",
-    };
+      classify: unexplained,
+    });
   }
   rtp.configure({
     remote:

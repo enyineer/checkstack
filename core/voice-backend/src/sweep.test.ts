@@ -52,7 +52,7 @@ describe("stuck call sweep", () => {
       type: "failed" as const,
       callId: "c",
       at: "2026-01-01T01:00:00Z",
-      detail: "no result from provider",
+      failure: { cause: "unknown" as const, message: "no result from provider" },
     };
     const first = applyCallEvent({ call, event, nodes });
     expect(first).toMatchObject({

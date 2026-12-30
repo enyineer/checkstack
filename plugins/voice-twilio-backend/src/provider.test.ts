@@ -164,10 +164,13 @@ describe("Twilio provider placeCall", () => {
     await place();
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({ type: "failed", callId: "c1" });
-    const detail = (events[0] as { detail?: string }).detail ?? "";
+    const detail =
+      (events[0] as { failure: { message: string } }).failure.message;
     expect(detail).toContain("21211");
     expect(detail).toContain("not a valid phone number");
     expect(detail).not.toContain(TEST_CONFIG.authToken);
+    // One invalid number says nothing about Twilio.
+    expect(events[0]).toMatchObject({ failure: { cause: "callee" } });
   });
 
   it("reports an invalid config as failed without echoing values", async () => {
@@ -178,9 +181,13 @@ describe("Twilio provider placeCall", () => {
       authToken: "secret-token-secret-token",
     });
     expect(stub.requests).toHaveLength(0);
-    const detail = (events[0] as { detail?: string }).detail ?? "";
+    const detail =
+      (events[0] as { failure: { message: string } }).failure.message;
     expect(detail).toContain("https");
     expect(detail).not.toContain("secret-token");
+    expect(events[0]).toMatchObject({
+      failure: { cause: "provider", stage: "setup" },
+    });
   });
 });
 
