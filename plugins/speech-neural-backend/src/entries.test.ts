@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { SpeechLibraryEntrySchema } from "@checkstack/voice-backend-api";
-import { kittenEntry, kokoroEntry } from "./entries";
+import { kittenEntry, kokoroEntry, piperEntry } from "./entries";
 import { KITTEN_VOICES, KOKORO_VOICES, kokoroPhonemizerOf } from "./models";
 
 describe("the natural voices (Kokoro, Kitten TTS)", () => {
@@ -170,6 +170,29 @@ describe("the natural voices (Kokoro, Kitten TTS)", () => {
           (artifact) => artifact.id === voice.artifactId,
         ),
       ).toBe(true);
+  });
+
+  it("Piper (German): CC0 files pinned by checksum, German only, and it installs eSpeak NG as a separate entry", () => {
+    expect(SpeechLibraryEntrySchema.safeParse(piperEntry).success).toBe(true);
+    expect(piperEntry.meta.languages).toEqual({
+      kind: "tags",
+      tags: ["de-DE"],
+    });
+    for (const artifact of piperEntry.artifacts) {
+      expect(artifact.license.spdx).toBe("CC0-1.0");
+      for (const source of Object.values(artifact.sources)) {
+        expect(source.url).toMatch(/\/resolve\/[0-9a-f]{40}\//);
+        expect(source.sha256).toMatch(/^[0-9a-f]{64}$/);
+      }
+    }
+    expect(piperEntry.variants![0]!.requiresEntries).toEqual(["espeak-ng"]);
+    // Kokoro stays the recommended voice of an English server.
+    expect(piperEntry.meta.recommendedRank!).toBeLessThan(
+      kokoroEntry.meta.recommendedRank!,
+    );
+    // The Lessac-based "high" voice forbids commercial use.
+    for (const artifact of piperEntry.artifacts)
+      expect(artifact.sources["linux-x64"]!.url).not.toContain("/high/");
   });
 
   it("never lists the GPL program as an artifact of Kokoro: it is the eSpeak entry's, run as a separate process", () => {

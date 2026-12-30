@@ -140,10 +140,23 @@ export function assemblePieces({
   return out.trim().replaceAll("«", "(").replaceAll("»", ")");
 }
 
+/** eSpeak NG's IPA as it prints it (stress and length marks kept), for models trained on it (Piper). */
+export function espeakIpaRaw({ ipa }: { ipa: string }): string {
+  return ipa
+    .replaceAll(/\([a-z-]+\)/g, "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0)
+    .join(" ");
+}
+
 export function createEspeakPhonemizer({
   program,
   runner = bunEspeakRunner,
+  notation = "kokoro",
 }: {
+  /** Which phoneme notation the model expects: Kokoro's single symbols, or eSpeak NG's own IPA. */
+  notation?: "kokoro" | "espeak";
   /** The installed eSpeak NG program on this server, or undefined while it is not there. */
   program: () => Promise<SpeechProgram | undefined>;
   runner?: EspeakRunner;
@@ -157,7 +170,15 @@ export function createEspeakPhonemizer({
       // An argument array, no shell; `--` so text starting with "-" is text.
       const result = await runner.run({
         command: installed.command,
-        args: ["-q", "--ipa", "--tie=^", "-v", language, "--", input],
+        args: [
+          "-q",
+          "--ipa",
+          ...(notation === "kokoro" ? ["--tie=^"] : []),
+          "-v",
+          language,
+          "--",
+          input,
+        ],
         env: installed.env,
         timeoutMs: TIMEOUT_MS,
       });
@@ -167,6 +188,7 @@ export function createEspeakPhonemizer({
         );
       return result.stdout;
     };
+    const convert = notation === "kokoro" ? espeakIpaToKokoro : espeakIpaRaw;
     const pieces = piecesOf({ text });
     const words = pieces.filter((piece) => piece.kind === "words");
     if (words.length === 0) return assemblePieces({ pieces, phonemes: [] });
@@ -175,10 +197,10 @@ export function createEspeakPhonemizer({
     const lines = output.split(/\r?\n/).filter((line) => line.trim() !== "");
     const phonemes =
       lines.length === words.length
-        ? lines.map((line) => espeakIpaToKokoro({ ipa: line }))
+        ? lines.map((line) => convert({ ipa: line }))
         : await Promise.all(
             words.map(async (piece) =>
-              espeakIpaToKokoro({ ipa: await run(piece.text) }),
+              convert({ ipa: await run(piece.text) }),
             ),
           );
     return assemblePieces({ pieces, phonemes });

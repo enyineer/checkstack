@@ -1,3 +1,4 @@
+import { normalizeSpokenTextDe } from "./german";
 import { cardinal, digitWords, MONTHS, ordinal, yearWords } from "./numbers";
 
 /**
@@ -113,7 +114,18 @@ export function splitCompounds({ text }: { text: string }): string {
     .replaceAll(/(?<=[A-Za-z])[-_](?=[0-9])/g, " ");
 }
 
-/** Everything the platform normalizes before chunking and synthesis. */
-export function normalizeSpokenText({ text }: { text: string }): string {
+/**
+ * Everything the platform normalizes before chunking and synthesis, in the
+ * language of the text: German for `de`, English for everything else.
+ */
+export function normalizeSpokenText({
+  text,
+  locale = "en",
+}: {
+  text: string;
+  locale?: string;
+}): string {
+  if (locale.toLowerCase().split(/[-_]/)[0] === "de")
+    return normalizeSpokenTextDe({ text });
   return splitCompounds({ text: normalizeNumbersAndDates({ text }) });
 }
