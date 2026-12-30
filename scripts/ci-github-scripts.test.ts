@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import {
+import runReport, {
   buildReport,
 } from "../.github/scripts/pr-checks-report.mjs";
 import { execFileSync } from "node:child_process";
@@ -139,6 +139,65 @@ describe("pr-checks report", () => {
     expect(allPassed).toBe(false);
     expect(body).toContain("| Security (deps) | ❌ Failed |");
     expect(body).toContain("| Lint | ⏭️ Skipped |");
+  });
+
+  it("stays below GitHub's comment limit when every job fails with huge output, and keeps the end", () => {
+    const dir = emptyDir();
+    const allJobs = [...JOBS, "protocol_integration", "kubernetes_integration", "scaffold_matrix", "browser_image"];
+    const artifacts = [
+      "workflows", "checks", "typecheck", "lint", "deps", "test", "storybook", "integration",
+      "protocol-integration", "kubernetes-integration", "scaffold", "browser-image", "security-deps", "security", "e2e",
+    ].map((name) => `${name}-output`);
+    for (const name of artifacts) {
+      mkdirSync(path.join(dir, name));
+      writeFileSync(
+        path.join(dir, name, "out.txt"),
+        `${Array.from({ length: 300 }, () => "x".repeat(5000)).join("\n")}\nlast line of ${name}`,
+      );
+    }
+    const { body } = report.buildReport({
+      needs: Object.fromEntries(allJobs.map((job) => [job, { result: "failure" }])),
+      artifactsDir: dir,
+      previousStreak: 9,
+    });
+    expect(body.length).toBeLessThanOrEqual(65_536);
+    for (const name of artifacts) expect(body).toContain(`last line of ${name}`);
+    expect(body).toContain("(line cut)");
+  });
+
+  it("posts the new report before it deletes the previous one", async () => {
+    const calls: string[] = [];
+    const run = runReport as (props: Record<string, unknown>) => Promise<void>;
+    const saved = { needs: process.env["NEEDS"], artifacts: process.env["ARTIFACTS"] };
+    process.env["NEEDS"] = JSON.stringify(needsWith());
+    process.env["ARTIFACTS"] = emptyDir();
+    try {
+      await run({
+        core: { summary: { addRaw: () => ({ write: async () => {} }) }, setFailed: () => {} },
+        context: {
+          repo: { owner: "o", repo: "r" },
+          payload: {
+            pull_request: { number: 1, head: { repo: { full_name: "o/r" } } },
+            repository: { full_name: "o/r" },
+          },
+        },
+        github: {
+          paginate: async () => [{ id: 7, body: "<!-- pr-checks-report: pass -->" }],
+          rest: {
+            issues: {
+              createComment: async () => calls.push("create"),
+              deleteComment: async ({ comment_id }: { comment_id: number }) => calls.push(`delete ${comment_id}`),
+            },
+          },
+        },
+      });
+    } finally {
+      for (const [key, value] of [["NEEDS", saved.needs], ["ARTIFACTS", saved.artifacts]] as const) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+    expect(calls).toEqual(["create", "delete 7"]);
   });
 
   it("treats a cancelled job as a failure", () => {

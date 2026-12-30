@@ -1,8 +1,9 @@
 /**
  * Builds the PR Checks report from the `needs` results of every gating job,
  * writes it to the job summary and keeps ONE report comment on the PR: the
- * previous report comment is deleted and a fresh one is posted, so the PR
- * shows only the latest result while the mention still notifies.
+ * fresh report is posted and then the previous comment is deleted, so the PR
+ * shows only the latest result while the mention still notifies, and a failed
+ * post never leaves the PR without a report.
  *
  * The number of consecutive failed runs is carried in a hidden marker inside
  * the comment, so the escalation note survives the delete-and-repost.
@@ -17,6 +18,9 @@ import process from "node:process";
 
 const MAINTAINER = "@enyineer";
 const MARKER = "<!-- pr-checks-report";
+/** GitHub rejects a comment above 65536 characters; stay below it. */
+const MAX_BODY_LENGTH = 65_000;
+const MAX_LINE_LENGTH = 1000;
 const STREAK_RE = /<!-- pr-checks-failures: (\d+) -->/;
 
 /**
@@ -131,11 +135,12 @@ const ICONS = { pass: "✅ Passed", fail: "❌ Failed", skipped: "⏭️ Skipped
 
 /**
  * Concatenate every `.txt` of every artifact directory whose name starts with
- * `prefix`, keeping the last 100 lines so the comment stays readable.
- * @param {string} root
- * @param {string} prefix
+ * `prefix`, keeping the last 100 lines so the comment stays readable. Lines and
+ * the whole excerpt are also cut by length: 100 lines of serialized output alone
+ * can exceed what GitHub accepts.
+ * @param {{ root: string, prefix: string, maxLength: number }} props
  */
-function readOutput(root, prefix) {
+function readOutput({ root, prefix, maxLength }) {
   try {
     const dirs = fs
       .readdirSync(root)
@@ -152,8 +157,20 @@ function readOutput(root, prefix) {
       .join("\n");
     if (!content) return "Output not available.";
     const lines = content.split("\n");
-    if (lines.length <= 100) return content;
-    return `... (truncated ${lines.length - 100} lines)\n${lines.slice(-100).join("\n")}`;
+    const kept = [];
+    let length = 0;
+    for (const line of lines.slice(-100).toReversed()) {
+      const short =
+        line.length > MAX_LINE_LENGTH
+          ? `${line.slice(0, MAX_LINE_LENGTH)}... (line cut)`
+          : line;
+      if (length + short.length + 1 > maxLength) break;
+      kept.unshift(short);
+      length += short.length + 1;
+    }
+    const dropped = lines.length - kept.length;
+    if (dropped > 0) kept.unshift(`... (truncated ${dropped} lines)`);
+    return kept.join("\n");
   } catch {
     return "Output not available.";
   }
@@ -191,22 +208,25 @@ export function buildReport({ needs, artifactsDir, previousStreak }) {
     };
   }
 
-  const sections = rows
-    .filter((row) => row.status === "fail")
-    .map((row) =>
-      [
-        "<details>",
-        `<summary>❌ ${row.label}</summary>`,
-        "",
-        "```",
-        readOutput(artifactsDir, row.artifact),
-        "```",
-        "",
-        `**How to fix:** ${row.fix}`,
-        "",
-        "</details>",
-      ].join("\n"),
-    );
+  const failed = rows.filter((row) => row.status === "fail");
+  // Every failed check gets an equal share, after the table, hints and markup.
+  const fixed = failed.reduce((sum, row) => sum + row.fix.length + 200, 2000);
+  const maxLength = Math.floor((MAX_BODY_LENGTH - fixed) / failed.length);
+
+  const sections = failed.map((row) =>
+    [
+      "<details>",
+      `<summary>❌ ${row.label}</summary>`,
+      "",
+      "```",
+      readOutput({ root: artifactsDir, prefix: row.artifact, maxLength }),
+      "```",
+      "",
+      `**How to fix:** ${row.fix}`,
+      "",
+      "</details>",
+    ].join("\n"),
+  );
 
   return {
     allPassed,
@@ -249,6 +269,7 @@ export default async function report({ github, context, core }) {
   await core.summary.addRaw(body).write();
 
   if (canComment) {
+    await github.rest.issues.createComment({ ...issue, body });
     for (const comment of previous) {
       await github.rest.issues.deleteComment({
         owner: context.repo.owner,
@@ -256,7 +277,6 @@ export default async function report({ github, context, core }) {
         comment_id: comment.id,
       });
     }
-    await github.rest.issues.createComment({ ...issue, body });
   }
 
   if (!allPassed) core.setFailed("One or more PR checks failed. See the report for details.");
