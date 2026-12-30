@@ -175,6 +175,132 @@ describe("createCallSpeech", () => {
   });
 });
 
+/**
+ * A voice on one CPU: every piece costs work, and pieces computed at the same
+ * time share it, so both take longer.
+ */
+function oneCpu({ pieceMs, pieces }: { pieceMs: number; pieces: number }) {
+  const jobs = new Set<{ left: number; done: () => void }>();
+  const log: string[] = [];
+  let last = performance.now();
+  const timer = setInterval(() => {
+    const now = performance.now();
+    const share = (now - last) / Math.max(jobs.size, 1);
+    last = now;
+    for (const job of jobs) {
+      job.left -= share;
+      if (job.left <= 0) {
+        jobs.delete(job);
+        job.done();
+      }
+    }
+  }, 2);
+  const work = (ms: number) =>
+    new Promise<void>((done) => {
+      if (jobs.size === 0) last = performance.now();
+      jobs.add({ left: ms, done });
+    });
+  const result: TtsResult = {
+    audio: new Uint8Array(2),
+    format: "pcm_s16le_8k",
+    durationMs: 1,
+  };
+  const tts: TtsSynthesizer = {
+    synthesize: async () => result,
+    async *synthesizeStream({ text }) {
+      // The opening line is a ready clip and costs nothing.
+      if (text === OPENING) {
+        yield result;
+        return;
+      }
+      for (let index = 0; index < pieces; index++) {
+        log.push(`start ${text} ${index}`);
+        await work(pieceMs);
+        log.push(`end ${text} ${index}`);
+        yield result;
+      }
+    },
+  };
+  return { tts, log, stop: () => clearInterval(timer) };
+}
+
+async function timed(speech: TtsSynthesizer, text: string) {
+  const started = performance.now();
+  await heard(speech, text);
+  return performance.now() - started;
+}
+
+describe("priority of the sentence a caller waits for", () => {
+  /** Three pieces of 60 ms: 180 ms when the sentence has the CPU alone. */
+  const engine = () => oneCpu({ pieceMs: 60, pieces: 3 });
+  const ALONE_MS = 180;
+
+  it("is not slowed down by what can follow the question, which starts afterwards", async () => {
+    const cpu = engine();
+    const speech = speechOf(cpu.tts, {
+      queue: createPreparationQueue({ limit: 1 }),
+      graceMs: 5000,
+    });
+    const took = await timed(speech, PROMPT);
+    expect(took).toBeLessThan(ALONE_MS * 1.3);
+    // The other sentences of the opening, then what follows the question.
+    await Bun.sleep(500);
+    expect(cpu.log.indexOf("start Thanks. 0")).toBeGreaterThan(
+      cpu.log.indexOf(`end ${PROMPT} 2`),
+    );
+    cpu.stop();
+  });
+
+  it("makes the preparations of other calls on the pod wait", async () => {
+    const cpu = engine();
+    const queue = createPreparationQueue({ limit: 1 });
+    const caller = speechOf(cpu.tts, { queue, graceMs: 5000 });
+    const live = timed(caller, "Somebody is waiting for this.");
+    // Another call is created while that sentence is produced.
+    speechOf(cpu.tts, { queue });
+    expect(await live).toBeLessThan(ALONE_MS * 1.3);
+    const end = cpu.log.indexOf("end Somebody is waiting for this. 2");
+    await Bun.sleep(30);
+    // Started only once the sentence somebody waited for was done.
+    expect(end).toBeGreaterThan(-1);
+    expect(cpu.log.indexOf("start Hello. 0")).toBeGreaterThan(end);
+    cpu.stop();
+  });
+
+  it("pauses a running preparation before its next piece", async () => {
+    const cpu = oneCpu({ pieceMs: 60, pieces: 6 });
+    const queue = createPreparationQueue({ limit: 1 });
+    speechOf(cpu.tts, { queue });
+    await Bun.sleep(20);
+    const caller = speechOf(cpu.tts, { queue, graceMs: 5000 });
+    const took = await timed(caller, "Somebody is waiting for this.");
+    // 360 ms alone, plus at most the one piece that was in flight.
+    expect(took).toBeLessThan(360 + 60 * 1.6);
+    cpu.stop();
+  });
+
+  it("starts the first words of a new call before the later ones of an earlier call", async () => {
+    const cpu = oneCpu({ pieceMs: 20, pieces: 1 });
+    const queue = createPreparationQueue({ limit: 1 });
+    const release = queue.hold();
+    speechOf(cpu.tts, { queue });
+    speechOf(cpu.tts, {
+      queue,
+      rewrites: new Map([["Hello.", Promise.resolve("Second call.")]]),
+    });
+    await Bun.sleep(10);
+    release();
+    await Bun.sleep(150);
+    const started = cpu.log.filter((line) => line.startsWith("start"));
+    expect(started.slice(0, 3)).toEqual([
+      "start Hello. 0",
+      "start Second call. 0",
+      `start ${PROMPT} 0`,
+    ]);
+    cpu.stop();
+  });
+});
+
 describe("createPreparationQueue", () => {
   it("runs no more jobs at once than its limit", async () => {
     const queue = createPreparationQueue({ limit: 2 });

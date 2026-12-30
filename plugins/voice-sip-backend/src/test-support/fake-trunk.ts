@@ -60,6 +60,9 @@ export interface FakeTrunk {
 }
 
 const REASONS: Record<number, string> = {
+  504: "Server Time-out",
+  503: "Service Unavailable",
+  502: "Bad Gateway",
   100: "Trying",
   180: "Ringing",
   183: "Session Progress",

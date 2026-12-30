@@ -10,6 +10,12 @@
  * - when the first sentence is still not ready at pickup, a short fixed line
  *   (or a tone) is heard first, so nobody hangs up on silence.
  *
+ * A voice on one or two CPUs cannot do two sentences at once without both
+ * taking twice as long, so a sentence a caller is hearing or waiting for has
+ * priority: it starts at once, and nothing is prepared on the pod while it is
+ * produced. A preparation that is already running pauses before its next
+ * piece (the piece in flight cannot be stopped).
+ *
  * Pod-local and in memory: it lives as long as the call it belongs to and is
  * never a source of truth (the clips themselves are cached by the platform).
  */
@@ -24,7 +30,7 @@ import type { FlowNodeRegistry } from "./flow-node";
 import type { SynthesizeArgs, TtsResult, TtsSynthesizer } from "./index";
 
 /** Sentences one pod produces ahead of time at once; more wait their turn. */
-export const MAX_PARALLEL_PREPARATIONS = 2;
+export const MAX_PARALLEL_PREPARATIONS = 1;
 /** How long the first sentence may take after it is asked for before the opening line plays. */
 export const OPENING_GRACE_MS = 300;
 
@@ -71,6 +77,11 @@ interface Sentence {
   readonly failure: { error: unknown } | undefined;
   /** Start producing now; later calls return the same run. */
   produce(): Promise<void>;
+  /**
+   * A caller waits for this sentence: it has priority until the returned
+   * function is called or it is produced.
+   */
+  listen(): () => void;
   /** Resolves when a piece is added or production ends. */
   changed(): Promise<void>;
 }
@@ -91,11 +102,16 @@ function sentence({
   args,
   rewrite,
   signal,
+  queue,
+  urgent = false,
 }: {
   tts: TtsSynthesizer;
   args: SynthesizeArgs;
   rewrite?: Promise<string>;
   signal?: AbortSignal;
+  queue: PreparationQueue;
+  /** Produced without waiting even while nobody listens (the opening line). */
+  urgent?: boolean;
 }): Sentence {
   const pieces: TtsResult[] = [];
   let done = false;
@@ -107,8 +123,23 @@ function sentence({
     next = Promise.withResolvers<void>();
     current.resolve();
   };
+  let listeners = 0;
+  let synthesizing = false;
+  let release: (() => void) | undefined;
+  let wake = Promise.withResolvers<void>();
+  /** Hold the preparations of the pod while a caller waits for this synthesis. */
+  const update = () => {
+    const live = listeners > 0 && synthesizing && !done;
+    if (live && !release) release = queue.hold();
+    if (!live && release) {
+      release();
+      release = undefined;
+    }
+  };
   const finish = () => {
     done = true;
+    update();
+    wake.resolve();
     notify();
   };
   signal?.addEventListener("abort", finish, { once: true });
@@ -116,11 +147,20 @@ function sentence({
     try {
       const spoken = await spokenArgs({ args, rewrite });
       if (signal?.aborted) return;
-      for await (const piece of tts.synthesizeStream(spoken)) {
-        if (signal?.aborted) return;
-        pieces.push(piece);
+      synthesizing = true;
+      update();
+      const stream = tts.synthesizeStream(spoken)[Symbol.asyncIterator]();
+      for (;;) {
+        while (listeners === 0 && !urgent && queue.isHeld() && !done) {
+          await Promise.race([queue.whenFree(), wake.promise]);
+        }
+        const next = await stream.next();
+        if (next.done || signal?.aborted) break;
+        pieces.push(next.value);
         notify();
       }
+      // Stops an engine that would compute further pieces.
+      if (signal?.aborted) await stream.return?.();
     } catch (error) {
       failure = { error };
     } finally {
@@ -136,6 +176,19 @@ function sentence({
       return failure;
     },
     produce: () => (running ??= run()),
+    listen() {
+      listeners++;
+      update();
+      wake.resolve();
+      wake = Promise.withResolvers<void>();
+      let left = false;
+      return () => {
+        if (left) return;
+        left = true;
+        listeners--;
+        update();
+      };
+    },
     changed: () => (done ? Promise.resolve() : next.promise),
   };
 }
@@ -143,24 +196,45 @@ function sentence({
 const keyOf = ({ text, locale, voice }: SynthesizeArgs) =>
   JSON.stringify([locale, voice ?? "", text]);
 
-/** Runs at most `limit` productions at once, in the order they were added. */
+/**
+ * Runs at most `limit` preparations at once, `first` ones ahead of the others,
+ * and starts none while a sentence somebody waits for is held.
+ */
 export function createPreparationQueue({ limit }: { limit: number }) {
-  const waiting: Array<() => Promise<void>> = [];
+  const firsts: Array<() => Promise<void>> = [];
+  const others: Array<() => Promise<void>> = [];
   let active = 0;
+  let held = 0;
+  let free = Promise.withResolvers<void>();
   const pump = () => {
-    while (active < limit && waiting.length > 0) {
+    while (held === 0 && active < limit) {
+      const job = firsts.shift() ?? others.shift();
+      if (!job) return;
       active++;
-      void waiting.shift()!().finally(() => {
+      void job().finally(() => {
         active--;
         pump();
       });
     }
   };
   return {
-    add(job: () => Promise<void>) {
-      waiting.push(job);
+    add(job: () => Promise<void>, { first = false }: { first?: boolean } = {}) {
+      (first ? firsts : others).push(job);
       pump();
     },
+    /** A sentence somebody waits for is being produced; call the result when it is done. */
+    hold(): () => void {
+      held++;
+      return () => {
+        held--;
+        if (held > 0) return;
+        free.resolve();
+        free = Promise.withResolvers<void>();
+        pump();
+      };
+    },
+    isHeld: () => held > 0,
+    whenFree: () => free.promise,
   };
 }
 
@@ -231,7 +305,10 @@ export function createCallSpeech({
   log?: (message: string) => void;
 }): TtsSynthesizer {
   const sentences = new Map<string, Sentence>();
-  const sentenceFor = (args: SynthesizeArgs) => {
+  const sentenceFor = (
+    args: SynthesizeArgs,
+    { urgent }: { urgent?: boolean } = {},
+  ) => {
     const key = keyOf(args);
     let found = sentences.get(key);
     if (!found) {
@@ -240,18 +317,26 @@ export function createCallSpeech({
         args,
         rewrite: rewrites?.get(args.text),
         signal,
+        queue,
+        urgent,
       });
       sentences.set(key, found);
     }
     return found;
   };
-  const prepare = (texts: readonly string[]) => {
-    for (const text of texts) {
+  const prepare = (
+    texts: readonly string[],
+    { opening: isOpening = false }: { opening?: boolean } = {},
+  ) => {
+    for (const [index, text] of texts.entries()) {
       if (text.trim() === "") continue;
       const wanted = sentenceFor({ text, locale });
       // A text still being written must not hold a place in the queue.
       void Promise.resolve(rewrites?.get(text)).then(() =>
-        queue.add(() => wanted.produce()),
+        // The first words of a call go before anything else that is waiting.
+        queue.add(() => wanted.produce(), {
+          first: isOpening && index === 0,
+        }),
       );
     }
   };
@@ -259,7 +344,9 @@ export function createCallSpeech({
   // The opening line is prerendered, so it does not wait for a free place.
   const line = openingText({ locale });
   const opening =
-    line === undefined ? undefined : sentenceFor({ text: line, locale });
+    line === undefined
+      ? undefined
+      : sentenceFor({ text: line, locale }, { urgent: true });
   void opening?.produce();
 
   const followUps = followUpsOf({ flow, nodes });
@@ -275,14 +362,18 @@ export function createCallSpeech({
         return [command.prompt];
       return [];
     }),
+    { opening: true },
   );
 
+  /** Reads a sentence that the reader listens to. */
   async function* read({
     args,
     wanted,
+    retried = false,
   }: {
     args: SynthesizeArgs;
     wanted: Sentence;
+    retried?: boolean;
   }): AsyncGenerator<TtsResult, void, undefined> {
     let index = 0;
     for (;;) {
@@ -297,49 +388,65 @@ export function createCallSpeech({
       if (!wanted.failure) return;
       // Producing it ahead failed: try once more now, then let the error through.
       sentences.delete(keyOf(args));
-      if (index > 0) throw wanted.failure.error;
+      if (retried || index > 0) throw wanted.failure.error;
       log?.(
         `Preparing speech failed, trying again: ${extractErrorMessage(wanted.failure.error)}`,
       );
-      yield* tts.synthesizeStream(
-        await spokenArgs({ args, rewrite: rewrites?.get(args.text) }),
-      );
+      const again = demand(args);
+      try {
+        yield* read({ args, wanted: again.wanted, retried: true });
+      } finally {
+        again.leave();
+      }
       return;
     }
   }
 
-  /** The sentence a caller asks for starts at once, whatever the queue holds. */
-  const demand = (args: SynthesizeArgs) => {
-    prepare(followUps.get(args.text) ?? []);
+  /**
+   * The sentence a caller asks for starts at once, whatever the queue holds.
+   * What can follow it is prepared once it is produced, never beside it.
+   */
+  function demand(args: SynthesizeArgs) {
     const wanted = sentenceFor(args);
-    void wanted.produce();
-    return wanted;
-  };
+    const leave = wanted.listen();
+    void wanted.produce().then(() => {
+      if (!signal?.aborted) prepare(followUps.get(args.text) ?? []);
+    });
+    return { wanted, leave };
+  }
 
   let first = true;
   return {
     async synthesize(args) {
-      const pieces: TtsResult[] = [];
-      for await (const piece of read({ args, wanted: demand(args) }))
-        pieces.push(piece);
-      return joined({ pieces });
+      const { wanted, leave } = demand(args);
+      try {
+        const pieces: TtsResult[] = [];
+        for await (const piece of read({ args, wanted })) pieces.push(piece);
+        return joined({ pieces });
+      } finally {
+        leave();
+      }
     },
     async *synthesizeStream(args) {
       const isFirst = first;
       first = false;
-      const wanted = demand(args);
-      if (isFirst && wanted.pieces.length === 0 && !wanted.done) {
-        const { promise, resolve } = Promise.withResolvers<void>();
-        const timer = setTimeout(resolve, graceMs);
-        await Promise.race([wanted.changed(), promise]);
-        clearTimeout(timer);
-        if (wanted.pieces.length === 0 && !wanted.done) {
-          if (opening && opening.done && opening.pieces.length > 0)
-            yield* opening.pieces;
-          else yield tone();
+      const { wanted, leave } = demand(args);
+      try {
+        if (isFirst && wanted.pieces.length === 0 && !wanted.done) {
+          const { promise, resolve } = Promise.withResolvers<void>();
+          const timer = setTimeout(resolve, graceMs);
+          await Promise.race([wanted.changed(), promise]);
+          clearTimeout(timer);
+          if (wanted.pieces.length === 0 && !wanted.done) {
+            if (opening && opening.done && opening.pieces.length > 0)
+              yield* opening.pieces;
+            else yield tone();
+          }
         }
+        yield* read({ args, wanted });
+      } finally {
+        leave();
       }
-      yield* read({ args, wanted });
     },
   };
 }

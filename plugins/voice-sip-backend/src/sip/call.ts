@@ -40,6 +40,8 @@ export type InviteOutcome =
       detail: string;
       /** Nothing at all was heard from this address. */
       unanswered?: boolean;
+      /** 503 with no provisional response but 100: another address may be tried. */
+      unavailable?: boolean;
     };
 
 /** Map a final non-2xx INVITE status to the CallEvent vocabulary. */
@@ -115,6 +117,8 @@ export class SipCall {
   private gotProvisional = false;
   /** Any response ever received for this call. */
   private heard = false;
+  /** A provisional response beyond 100: the call may be ringing somewhere. */
+  private progressed = false;
   /** Given up unanswered: a late answer is canceled or hung up. */
   private abandoned = false;
   private ringingReported = false;
@@ -342,8 +346,14 @@ export class SipCall {
       );
       return;
     }
+    const outcome = mapFailureStatus({
+      status: response.status,
+      reason: response.reason,
+    });
     this.finish(
-      mapFailureStatus({ status: response.status, reason: response.reason }),
+      outcome.kind === "failed" && response.status === 503 && !this.progressed
+        ? { ...outcome, unavailable: true }
+        : outcome,
     );
   }
 
@@ -356,6 +366,7 @@ export class SipCall {
     // From here the trunk is alive; the ring timer governs how long we wait.
     if (this.inviteDeadline !== undefined) clearTimeout(this.inviteDeadline);
     this.inviteDeadline = undefined;
+    if (response.status > 100) this.progressed = true;
     if (response.status > 100 && this.cancelRequested === undefined) {
       this.captureRemoteTag({ response });
       if (

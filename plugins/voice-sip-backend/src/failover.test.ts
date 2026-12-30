@@ -275,3 +275,76 @@ describe("failover between the servers of a provider", () => {
     expect(result.ok).toBe(true);
   });
 });
+
+/** A trunk that answers every INVITE (or sign-in) with 503. */
+const overloaded = ({ before = [] }: { before?: number[] } = {}) =>
+  trunk(({ request, reply }) => {
+    if (request.method === "ACK") return;
+    for (const status of before) reply({ status });
+    reply({ status: 503 });
+  });
+
+describe("503 Service Unavailable", () => {
+  it("moves the call to the next server", async () => {
+    const busy = await overloaded({ before: [100] });
+    const good = await working();
+    const result = await dial({
+      config: config(),
+      to: "+4915112345678",
+      pool: poolFor(busy.sipPort, good.sipPort),
+    });
+    expect(result.kind).toBe("answered");
+    if (result.kind === "answered") await result.call.hangup();
+    expect(methods(good)).toContain("INVITE");
+  });
+
+  it("moves the sign-in and the call to the next server", async () => {
+    const busy = await overloaded();
+    const good = await working();
+    const result = await dial({
+      config: config(signIn),
+      to: "+4915112345678",
+      pool: poolFor(busy.sipPort, good.sipPort),
+    });
+    expect(result.kind).toBe("answered");
+    if (result.kind === "answered") await result.call.hangup();
+    expect(methods(busy)).not.toContain("INVITE");
+  });
+
+  it("never places a second call after ringing", async () => {
+    const rang = await overloaded({ before: [180] });
+    const good = await working();
+    const result = await dial({
+      config: config(),
+      to: "+4915112345678",
+      pool: poolFor(rang.sipPort, good.sipPort),
+    });
+    expect(result).toEqual({ kind: "failed", detail: "503 Service Unavailable" });
+    expect(good.requests).toHaveLength(0);
+  });
+
+  it.each([500, 502, 504])("does not fail over on %i", async (status) => {
+    const failing = await trunk(({ request, reply }) => {
+      if (request.method !== "ACK") reply({ status });
+    });
+    const good = await working();
+    const result = await dial({
+      config: config(),
+      to: "+4915112345678",
+      pool: poolFor(failing.sipPort, good.sipPort),
+    });
+    expect(result.kind).toBe("failed");
+    expect(good.requests).toHaveLength(0);
+  });
+
+  it("is reported when no other server does better", async () => {
+    const busy = await overloaded();
+    const silent = await trunk(() => {});
+    const result = await dial({
+      config: config(),
+      to: "+4915112345678",
+      pool: poolFor(busy.sipPort, silent.sipPort),
+    });
+    expect(result).toEqual({ kind: "failed", detail: "503 Service Unavailable" });
+  });
+});
