@@ -1,6 +1,6 @@
 ---
 "@checkstack/healthcheck-frontend": patch
-"@checkstack/healthcheck-common": patch
+"@checkstack/healthcheck-common": minor
 ---
 
 - A failed retention write of a system stays staged, so saving again retries it.

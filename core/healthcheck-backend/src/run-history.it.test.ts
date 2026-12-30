@@ -4,6 +4,7 @@
  * Gated on CHECKSTACK_IT.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
   createMockLogger,
@@ -154,5 +155,28 @@ describe.skipIf(!isIntegrationEnabled())("run history (real Postgres)", () => {
     const rows = await testDb.db.select().from(schema.healthCheckAggregates);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ bucketSize: "daily", runCount: 2, latencyCount: 2, avgLatencyMs: 200 });
+  });
+
+  it("corrects the average of hourly summaries stored before the latency count", async () => {
+    await testDb.pool.query(
+      `INSERT INTO health_check_aggregates (configuration_id, system_id, bucket_start, bucket_size,
+         run_count, healthy_count, degraded_count, unhealthy_count, latency_sum_ms, avg_latency_ms, tdigest_state)
+       VALUES ($1, 's1', '2026-01-01T00:00:00Z', 'hourly', 10, 10, 0, 0, 900, 90, '[100, 3, 200, 3]'),
+              ($1, 's1', '2026-01-01T01:00:00Z', 'daily', 10, 10, 0, 0, 900, 90, NULL)`,
+      [CHECK],
+    );
+    const folder = resolve(import.meta.dir, "../drizzle");
+    const file = readdirSync(folder).find((name) => name.startsWith("0031_"))!;
+    const statements = readFileSync(resolve(folder, file), "utf8").split("--> statement-breakpoint");
+    await testDb.pool.query("ALTER TABLE health_check_aggregates DROP COLUMN latency_count");
+    for (const statement of statements) await testDb.pool.query(statement);
+
+    const { rows } = await testDb.pool.query(
+      "SELECT bucket_size, latency_count, avg_latency_ms FROM health_check_aggregates ORDER BY bucket_start",
+    );
+    expect(rows).toEqual([
+      { bucket_size: "hourly", latency_count: 6, avg_latency_ms: 150 },
+      { bucket_size: "daily", latency_count: null, avg_latency_ms: 90 },
+    ]);
   });
 });
