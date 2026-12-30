@@ -4,6 +4,7 @@ import { PaginationInput } from "@checkstack/common";
 
 import {
   readImportedLinksFromProvenance,
+  reportAllProviderLinks,
   reportProviderLinks,
   type AnnotationReporterPort,
   type ProvenancePage,
@@ -97,6 +98,29 @@ describe("reportProviderLinks", () => {
       "catalog read failed",
     );
     expect([...annotations, ...declared]).toEqual([]);
+  });
+});
+
+describe("reportAllProviderLinks", () => {
+  it("reports the providers after an unreachable one and then fails", async () => {
+    const { port: p, annotations } = port();
+    const readCatalog = p.readCatalog.bind(p);
+    const lines: string[] = [];
+    await expect(
+      reportAllProviderLinks({
+        port: {
+          ...p,
+          readCatalog: async (providerId) => {
+            if (providerId === "down") throw new Error("connect ECONNREFUSED");
+            return readCatalog(providerId);
+          },
+        },
+        providerIds: ["down", "up"],
+        log: (line) => lines.push(line),
+      }),
+    ).rejects.toThrow("provider down: connect ECONNREFUSED");
+    expect(annotations.map((link) => link.providerId)).toEqual(["up"]);
+    expect(lines).toHaveLength(1);
   });
 });
 
