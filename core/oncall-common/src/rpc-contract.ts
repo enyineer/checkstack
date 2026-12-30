@@ -612,6 +612,7 @@ export const oncallContract = {
       effect: "mutate",
       names: {
         "levels.targets.id": { resourceFrom: "kind", types: { user: "auth.users", team: "auth.teams", schedule: "oncall.schedule" } },
+        problemKindIds: { noun: "problem kind", read: { plugin: "problems", procedure: "listProblemKinds", match: "kindId" } },
       },
       description:
         "Create an escalation policy: ordered levels, each with targets (a schedule, a user or a team) and a timeout in minutes, plus how often the chain repeats. Optionally limit which problems alert somebody: minSeverity (default every problem) and problemKindIds (default all kinds; ids from {{tool:problems.listProblemKinds}}).",
@@ -632,6 +633,7 @@ export const oncallContract = {
       effect: "mutate",
       names: {
         "levels.targets.id": { resourceFrom: "kind", types: { user: "auth.users", team: "auth.teams", schedule: "oncall.schedule" } },
+        problemKindIds: { noun: "problem kind", read: { plugin: "problems", procedure: "listProblemKinds", match: "kindId" } },
       },
       description:
         "Rename an escalation policy, change its repeat count, replace its levels or change which problems alert somebody (minSeverity, and problemKindIds with ids from {{tool:problems.listProblemKinds}}). Find the id with {{tool:oncall.listPolicies}}. Omitted fields keep their value.",

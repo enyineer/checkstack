@@ -182,15 +182,23 @@ test("a warning problem opens no alert under Critical only, until it gets worse"
     }>(request, "problems", "listProblems", { systemIds: [systemId] });
     return found.problems[0];
   };
+  const severityNow = async () => {
+    const found = await problem();
+    return found?.severity;
+  };
+  const responderNow = async () => {
+    const found = await problem();
+    return found?.responderUserId;
+  };
   await expect
-    .poll(async () => (await problem())?.severity, {
+    .poll(severityNow, {
       timeout: 90_000,
       intervals: [2000],
     })
     .toBe("warning");
   // The person on call is its responder, so paging has seen the problem.
   await expect
-    .poll(async () => (await problem())?.responderUserId, {
+    .poll(responderNow, {
       timeout: 60_000,
       intervals: [2000],
     })
@@ -202,7 +210,7 @@ test("a warning problem opens no alert under Critical only, until it gets worse"
     });
   expect(await alerts()).toEqual([]);
 
-  const { id: problemId } = (await problem())!;
+  const { id: problemId } = (await problem()) ?? { id: "" };
   await page.goto(`/problems/${problemId}`);
   await expect(page.getByText(SKIP_TEXT)).toBeVisible({ timeout: NAV });
   await shoot(page, "problem-page");
@@ -218,7 +226,10 @@ test("a warning problem opens no alert under Critical only, until it gets worse"
     body: { collectors: [collector("unhealthy")] },
   });
   await expect
-    .poll(async () => (await alerts()).length, {
+    .poll(async () => {
+      const open = await alerts();
+      return open.length;
+    }, {
       timeout: 120_000,
       intervals: [2000],
     })
