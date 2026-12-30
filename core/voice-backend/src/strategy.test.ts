@@ -126,7 +126,7 @@ describe("voice notification strategy", () => {
   it("declares the acknowledge handle so the platform mints one, and has no HTTP surface", async () => {
     const { strategy } = setup();
     expect(
-      strategy.interactions?.isEnabled({ strategyConfig: { locale: "en" } }),
+      strategy.interactions?.isEnabled({ strategyConfig: {} }),
     ).toBe(true);
     const response = await strategy.interactions!.handle({} as never);
     expect(response).toEqual({

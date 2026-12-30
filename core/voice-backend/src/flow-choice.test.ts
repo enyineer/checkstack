@@ -38,6 +38,7 @@ const flow = (
   id,
   teamId,
   isDefault,
+  language: "en",
   graph: graph(id),
 });
 
@@ -90,6 +91,7 @@ describe("chooseFlow", () => {
     expect(chosen).toEqual({
       id: null,
       graph: defaultCallFlowGraph(),
+      language: "en",
       source: "built-in",
     });
     expect(

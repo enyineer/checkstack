@@ -20,6 +20,7 @@ import {
   voiceResourceTypes,
   voiceRoutes,
   type CallFlowSummary,
+  FLOW_LANGUAGE_LABELS,
 } from "@checkstack/voice-common";
 import {
   Badge,
@@ -100,12 +101,18 @@ export function CallFlowsSection(): React.ReactElement {
       text: (flow) => flow.name,
       to: (flow) =>
         canAccess(flow.id) ? editHref({ flowId: flow.id }) : undefined,
-      badge: (flow) =>
-        flow.isDefault && (
-          <Badge variant="secondary">
-            {flowDefaultLabel({ flow, teamNames })}
-          </Badge>
-        ),
+      badge: (flow) => (
+        <>
+          {flow.isDefault && (
+            <Badge variant="secondary">
+              {flowDefaultLabel({ flow, teamNames })}
+            </Badge>
+          )}
+          {flow.language !== "en" && (
+            <Badge variant="outline">{FLOW_LANGUAGE_LABELS[flow.language]}</Badge>
+          )}
+        </>
+      ),
     },
     facts: [
       {

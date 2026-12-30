@@ -44,6 +44,7 @@ const stored: StoredCallFlow = {
   name: "Platform alert call",
   scope: { kind: "global" },
   isDefault: true,
+  language: "en",
   graph: defaultCallFlowGraph(),
   createdAt: "2026-12-01T00:00:00Z",
   updatedAt: "2026-12-01T00:00:00Z",
@@ -53,6 +54,7 @@ const summary: CallFlowSummary = {
   name: "Platform alert call",
   scope: { kind: "global" },
   isDefault: true,
+  language: "en",
   nodeCount: 3,
   updatedAt: "2026-12-01T00:00:00Z",
 };
@@ -62,6 +64,7 @@ const status = async (): Promise<VoiceStatus> => ({
   activeProviderId: "fake",
   activeProviderUsesPlatformSpeech: false,
   hasPhoneNumber: true,
+      languages: [],
   speech: {
     recognition: {
       available: false,
@@ -102,7 +105,8 @@ describe("call builder page", () => {
     expect(
       (await view.findAllByText(/High error rate on Checkout API/)).length,
     ).toBeGreaterThan(0);
-    expect(view.getByRole("tab", { name: "English" })).toBeTruthy();
+    expect(view.getByRole("combobox", { name: "Language" })).toBeTruthy();
+    expect(view.getByRole("combobox", { name: "Start with" })).toBeTruthy();
   });
 
   it("shows validation problems live and does not save: Save names what to fix", async () => {
@@ -147,7 +151,7 @@ describe("call builder page", () => {
       view.getByRole("button", { name: "Add step: Ask for a key" }),
     );
     expect(
-      (await view.findAllByText(/enter the English text/i)).length,
+      (await view.findAllByText(/enter the text/i)).length,
     ).toBeGreaterThan(0);
     // The new node is also unreachable and has unconnected outputs; the list says so.
     expect(view.getAllByText(/The call never gets to/).length).toBeGreaterThan(0);

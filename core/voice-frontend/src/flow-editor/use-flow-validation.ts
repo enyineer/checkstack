@@ -6,6 +6,7 @@ import {
   validateCallFlow,
   type FlowGraph,
   type FlowIssue,
+  type FlowLanguage,
   type FlowValidation,
 } from "@checkstack/voice-common";
 import type { FlowNodeTypes } from "./node-types";
@@ -33,18 +34,21 @@ const keyOf = ({ issue }: { issue: FlowIssue }) =>
 export function useFlowValidation({
   graph,
   nodeTypes,
+  language = "en",
 }: {
   graph: FlowGraph;
   nodeTypes: FlowNodeTypes;
+  /** The language of the flow: every text must exist in it. */
+  language?: FlowLanguage;
 }): FlowValidation {
   const client = usePluginClient(VoiceApi);
   const local = React.useMemo(
-    () => validateCallFlow({ graph, catalog: nodeTypes.catalog }),
-    [graph, nodeTypes],
+    () => validateCallFlow({ graph, catalog: nodeTypes.catalog, language }),
+    [graph, nodeTypes, language],
   );
   const settled = useDebouncedValue(graph, VALIDATION_DEBOUNCE_MS);
   const remote = client.validateFlow.useGatedQuery(
-    { graph: settled },
+    { graph: settled, language },
     { gcTime: 0 },
   );
   // The last answer stays while the next one is on its way.

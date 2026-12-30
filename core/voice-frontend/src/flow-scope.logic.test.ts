@@ -7,6 +7,7 @@ const flow = (scope: CallFlowSummary["scope"]): CallFlowSummary => ({
   name: "Critical incident call",
   scope,
   isDefault: true,
+  language: "en",
   nodeCount: 3,
   updatedAt: "2026-01-01T00:00:00.000Z",
 });

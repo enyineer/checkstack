@@ -16,6 +16,7 @@ const renderPanel = (change: Partial<VoiceStatus>) =>
           activeProviderId: "p",
           activeProviderUsesPlatformSpeech: false,
           hasPhoneNumber: true,
+          languages: [],
           speech: { recognition: { available: false }, assistant: { available: false } },
           ...change,
         }),

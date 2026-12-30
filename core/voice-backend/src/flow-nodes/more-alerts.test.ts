@@ -3,6 +3,7 @@ import type { CompiledCallFlow } from "@checkstack/voice-common";
 import { announceMoreAlerts } from "./more-alerts";
 
 const flow = {
+  locale: "en",
   entryNodeId: "ask",
   nodes: [{ id: "ask", type: "voice.keypress", routes: {} }],
 } as unknown as CompiledCallFlow;
@@ -24,5 +25,13 @@ describe("announceMoreAlerts", () => {
     expect(second.nodes).toHaveLength(2);
     expect(second.nodes[0]?.text).toContain("You have 2 new alerts.");
     expect(announceMoreAlerts({ flow: first, count: 0 })).toEqual(flow);
+  });
+
+  it("announces in the language of the call", () => {
+    const german = announceMoreAlerts({
+      flow: { ...flow, locale: "de" },
+      count: 2,
+    });
+    expect(german.nodes[0]?.text).toContain("Sie haben 3 neue Alarme.");
   });
 });

@@ -17,6 +17,9 @@ import {
   type FlowNode,
   type FlowPort,
   type PaletteItem,
+  FlowNodeSchema,
+  localizeNodeConfig,
+  type FlowLanguage,
 } from "@checkstack/voice-common";
 import { nodeSummary, type FlowNodeTypes } from "./node-types";
 import { edgeIdOf } from "./flow-routing";
@@ -201,12 +204,14 @@ export function applyDestination({
   port,
   choice,
   nodeTypes,
+  language,
 }: {
   graph: FlowGraph;
   nodeId: string;
   port: string;
   choice: DestinationChoice;
   nodeTypes: FlowNodeTypes;
+  language?: FlowLanguage;
 }): { graph: FlowGraph; createdId?: string } {
   switch (choice.kind) {
     case "node": {
@@ -222,6 +227,7 @@ export function applyDestination({
         port,
         choice: { kind: "new", item: item.key },
         nodeTypes,
+        language,
       });
     }
     case "none": {
@@ -233,7 +239,13 @@ export function applyDestination({
         key: choice.item,
       });
       if (!item) return { graph };
-      const created = createNode({ graph, item, near: nodeId, nodeTypes });
+      const created = createNode({
+        graph,
+        item,
+        near: nodeId,
+        nodeTypes,
+        language,
+      });
       return {
         graph: connect({
           graph: addNode({ graph, node: created }),
@@ -253,7 +265,10 @@ export function createNode({
   item,
   near,
   nodeTypes,
+  language = "en",
 }: {
+  /** The language of the flow: the step's default texts start in it. */
+  language?: FlowLanguage;
   graph: FlowGraph;
   item: PaletteItem;
   near?: string;
@@ -265,10 +280,10 @@ export function createNode({
     catalog: nodeTypes.catalog,
     ...(item.variantKey ? { variantKey: item.variantKey } : {}),
   });
-  return {
-    ...node,
+  return FlowNodeSchema.parse({
+    ...localizeNodeConfig({ config: node, language }),
     position: freePosition({ graph, ...(near ? { near } : {}) }),
-  };
+  });
 }
 
 /** What an output that leads back to its own step says. */

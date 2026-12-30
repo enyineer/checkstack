@@ -23,6 +23,7 @@ const stored = (id: string): StoredCallFlow => ({
   name: "Flow",
   scope: { kind: "global" },
   isDefault: true,
+  language: "en",
   graph,
   createdAt: "2026-01-01T00:00:00.000Z",
   updatedAt: "2026-01-01T00:00:00.000Z",

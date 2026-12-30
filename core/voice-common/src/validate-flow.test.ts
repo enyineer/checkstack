@@ -1,8 +1,9 @@
 import { describe, expect, it } from "bun:test";
 import type { FlowGraph } from "./call-flow";
 import { defaultCallFlowGraph } from "./default-flow";
+import { localizeNodeConfig } from "./default-texts";
 import { FLOW_ISSUE_CODES } from "./validate-flow";
-import { VOICE_NODE_TYPES } from "./voice-nodes";
+import { builtInFlowNodeTypeInfos, VOICE_NODE_TYPES } from "./voice-nodes";
 import {
   ack,
   decline,
@@ -253,15 +254,45 @@ describe("validateCallFlow", () => {
     expect(codes(graph)).toContain("unbalanced-braces");
   });
 
-  it("requires English text", () => {
+  it("requires every text in the flow's language, so a call never mixes languages", () => {
     const graph = {
       ...base(),
       nodes: [keypress({ prompt: { de: "Hallo" } }), ack()],
     };
-    expect(validateCallFlow({ graph }).errors[0]).toMatchObject({
-      code: "missing-english",
-      nodeId: "ask",
+    // An English flow with only a German text.
+    expect(codes(graph)).toContain("missing-english");
+    // The same text is all a German flow needs of this step.
+    const german = validateCallFlow({ graph, language: "de" });
+    expect(
+      german.errors.filter((issue) => issue.nodeId === "ask").map((i) => i.code),
+    ).not.toContain("missing-english");
+    // ... and a step that only has English is reported, with the language named.
+    const english = validateCallFlow({ graph: base(), language: "de" });
+    expect(english.errors[0]?.message).toContain("in German");
+    expect(english.errors.map((issue) => issue.code)).toContain(
+      "missing-english",
+    );
+  });
+
+  it("requires the phrases of a spoken answer in the flow's language", () => {
+    const listen = {
+      id: "ask",
+      type: VOICE_NODE_TYPES.listen,
+      prompt: { de: "Wie bitte?" },
+      timeoutSeconds: 5,
+      maxSeconds: 5,
+      mode: "keywords",
+      keys: [],
+      intents: [{ id: "yes", label: "Yes", phrases: { en: ["yes"] } }],
+      maxRetries: 1,
+    };
+    const result = validateCallFlow({
+      graph: graphOf({ nodes: [listen] }),
+      language: "de",
     });
+    expect(
+      result.errors.some((issue) => issue.message.includes('"Yes"')),
+    ).toBe(true);
   });
 
   it("requires a fallback for an assistant-written say node", () => {
@@ -319,5 +350,35 @@ describe("validateCallFlow", () => {
 
   it("reports every code it can produce in FLOW_ISSUE_CODES", () => {
     expect(new Set(FLOW_ISSUE_CODES).size).toBe(FLOW_ISSUE_CODES.length);
+  });
+});
+
+describe("the built-in texts of a flow language", () => {
+  it("the German alert call is a valid German flow and needs no English", () => {
+    const graph = defaultCallFlowGraph({ language: "de" });
+    const result = validateCallFlow({ graph, language: "de" });
+    expect(result.errors).toEqual([]);
+    expect(codes(graph)).toContain("missing-english");
+    expect(JSON.stringify(graph)).toContain("Drücken Sie die 1");
+  });
+
+  it("new steps of a German flow start with German texts and phrases", () => {
+    for (const node of builtInFlowNodeTypeInfos()) {
+      for (const config of [
+        node.defaultConfig,
+        ...node.variants.map((variant) => variant.config),
+      ]) {
+        const localized = JSON.stringify(
+          localizeNodeConfig({ config, language: "de" }),
+        );
+        // No English default is left behind.
+        expect(localized).not.toContain('"en":');
+        for (const [, text] of JSON.stringify(config).matchAll(
+          /"en":"([^"]+)"/g,
+        ))
+          expect(localized).not.toContain(text);
+        expect(localizeNodeConfig({ config, language: "en" })).toBe(config);
+      }
+    }
   });
 });
