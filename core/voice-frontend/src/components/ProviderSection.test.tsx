@@ -22,6 +22,45 @@ const provider = {
 };
 
 describe("phone provider settings", () => {
+  it("says why phone calls are not working and offers a test", async () => {
+    const tested: unknown[] = [];
+    const view = await renderPlugin({
+      plugin: voicePlugin,
+      ui: <ProviderSection />,
+      apis: [
+        mockApi(VoiceApi, {
+          listProviders: async () => ({ providers: [] }),
+          getProviderHealth: async () => ({
+            broken: {
+              providerId: provider.id,
+              providerName: provider.displayName,
+              stage: "sign-in",
+              reason: "The sign-in was rejected.",
+              since: "2026-01-01T10:00:00.000Z",
+              failedAlertCalls: 2,
+              problemId: "p1",
+            },
+          }),
+          testProviderConnection: async (input) => {
+            tested.push(input);
+            return { ok: false, message: "Still rejected." };
+          },
+        }),
+      ],
+    });
+    await view.findByText("Phone calls are not working");
+    expect(view.container.textContent).toContain("The sign-in was rejected.");
+    expect(view.container.textContent).toContain("2 alert calls failed.");
+    expect(
+      view.getByRole("link", { name: "View problem" }).getAttribute("href"),
+    ).toContain("p1");
+    const button = view.getByRole("button", { name: "Test" });
+    await waitFor(() => expect(button.hasAttribute("disabled")).toBe(false));
+    fireEvent.click(button);
+    await view.findByText("Still rejected.");
+    expect(tested).toEqual([{ providerId: provider.id }]);
+  });
+
   it("has nothing unsaved after a typed secret was saved", async () => {
     const view = await renderPlugin({
       plugin: voicePlugin,
@@ -42,6 +81,7 @@ describe("phone provider settings", () => {
             storedSecretFields: ["token"],
           }),
           setProviderConfig: async () => ({ success: true }),
+          getProviderHealth: async () => ({}),
         }),
       ],
     });

@@ -761,6 +761,12 @@
     ]
   },
   "voice": {
+    "problems.evidence": [
+      "voice.problem-evidence.voice.provider-down"
+    ],
+    "problems.story-links": [
+      "voice.story-links.voice"
+    ],
     "voice.flow-node-editor": [
       "voice.action.editor",
       "voice.hangup.editor",

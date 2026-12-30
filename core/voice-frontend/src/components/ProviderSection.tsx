@@ -26,6 +26,7 @@ import {
   activationBlockReason,
   useVoiceRequirement,
 } from "./SpeechRequirementStep";
+import { ProviderHealthNotice } from "./ProviderHealthNotice";
 
 function ProviderForm({
   provider,
@@ -191,6 +192,7 @@ export function ProviderSection(): React.ReactElement {
 
   return (
     <div className="space-y-4">
+      <ProviderHealthNotice />
       {statusFailed && (
         <Alert tone="warning">
           <AlertTitle>Could not check the voices</AlertTitle>

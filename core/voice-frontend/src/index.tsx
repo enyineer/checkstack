@@ -1,6 +1,8 @@
 import { createFrontendPlugin } from "@checkstack/frontend-api";
 import { pluginMetadata, voiceSettingsPage } from "@checkstack/voice-common";
 import { builtInFlowNodeEditors } from "./flow-editor/builtin-editors";
+import { phoneProviderEvidence } from "./problem-evidence";
+import { voiceStoryLinkResolver } from "./story-links";
 
 /**
  * Frontend plugin for the voice platform.
@@ -15,7 +17,11 @@ export default createFrontendPlugin({
   metadata: pluginMetadata,
   // The editors of the voice plugin's own node types, contributed to the same
   // slot a plugin's editors go to.
-  extensions: [...builtInFlowNodeEditors],
+  extensions: [
+    ...builtInFlowNodeEditors,
+    phoneProviderEvidence,
+    voiceStoryLinkResolver,
+  ],
   settings: {
     pages: [
       {
