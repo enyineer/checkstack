@@ -12,14 +12,17 @@ export const DEFAULT_MAX_RESPONSE_BYTES = 32 * 1024 * 1024;
 /**
  * The response with its body cut off at `maxBytes`: reading more fails. The
  * limit counts decompressed bytes. Wrap every response of an outgoing call
- * before reading it with `text()` / `json()`.
+ * before reading it with `text()` / `json()`. `tooLarge` replaces the error a
+ * reader gets at the limit.
  */
 export function withBoundedBody({
   response,
   maxBytes,
+  tooLarge = () => new Error("The answer is too large"),
 }: {
   response: Response;
   maxBytes: number;
+  tooLarge?: (args: { response: Response }) => Error;
 }): Response {
   // A 101 or a 204/205/304 cannot be rebuilt with a body.
   if (!response.body || response.status < 200 || [204, 205, 304].includes(response.status)) {
@@ -34,7 +37,7 @@ export function withBoundedBody({
       read += value.byteLength;
       if (read > maxBytes) {
         await reader.cancel();
-        controller.error(new Error("The answer is too large"));
+        controller.error(tooLarge({ response }));
         return;
       }
       controller.enqueue(value);
@@ -92,12 +95,17 @@ export async function readTruncatedText({
  */
 export function createBoundedFetch({
   maxResponseBytes = DEFAULT_MAX_RESPONSE_BYTES,
-}: { maxResponseBytes?: number } = {}): typeof fetch {
+  tooLarge,
+}: {
+  maxResponseBytes?: number;
+  tooLarge?: (args: { response: Response }) => Error;
+} = {}): typeof fetch {
   const bounded = async (input: RequestInfo | URL, init?: RequestInit) =>
     // Read at call time: tests and the trust wrapper replace the global.
     withBoundedBody({
       response: await fetch(input, init),
       maxBytes: maxResponseBytes,
+      tooLarge,
     });
   return Object.assign(bounded, { preconnect: fetch.preconnect });
 }
