@@ -5,11 +5,12 @@ import { pluginMetadata } from "./plugin-metadata";
 export const phoneProviderProblemMessages = defineMessages({
   plugin: pluginMetadata,
   messages: {
-    headlineSetup: "Phone calls are not working: the phone setup is incomplete",
-    headlineReach: "Phone calls are not working: the phone provider cannot be reached",
-    headlineSignIn: "Phone calls are not working: the phone provider rejected the sign-in",
-    headlineCall: "Phone calls are not working: the phone provider refuses calls",
-    symptom: "On-call alerts can't reach people by phone; other channels still work",
+    headlineSetup: "The phone setup is incomplete",
+    headlineReach: "The phone provider cannot be reached",
+    headlineSignIn: "The phone provider rejected the sign-in",
+    headlineCall: "The phone provider refuses calls",
+    symptom:
+      "On-call alerts can't reach people by phone; other channels still work",
     itemName: "{name}",
     itemContext: "The phone provider that places calls",
     factReason: "What went wrong",

@@ -20,7 +20,14 @@ import {
  */
 export function ProviderHealthNotice(): React.ReactElement | null {
   const client = usePluginClient(VoiceApi);
-  const health = client.getProviderHealth.useGatedQuery({}, { keepOnError: true });
+  const health = client.getProviderHealth.useGatedQuery(
+    {},
+    {
+      keepOnError: true,
+      // The check after a saved setting runs on a server: ask until it is over.
+      refetchInterval: (data) => (data?.broken ? 10_000 : false),
+    },
+  );
   const test = client.testProviderConnection.useGatedMutation({
     toast: { fail: "Could not test the phone provider" },
   });
@@ -70,7 +77,13 @@ export function ProviderHealthNotice(): React.ReactElement | null {
               </Link>
             )}
           </div>
-          {test.data && <p role="status">{test.data.message}</p>}
+          {test.data && (
+            <p role="status">
+              {test.data.message === broken.reason
+                ? "Checked again: it still does not work."
+                : test.data.message}
+            </p>
+          )}
         </div>
       </AlertDescription>
     </Alert>

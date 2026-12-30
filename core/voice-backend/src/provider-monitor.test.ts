@@ -6,7 +6,11 @@ import {
   staticGateFacts,
 } from "@checkstack/problems-common";
 import { createMockLogger } from "@checkstack/test-utils-backend";
-import { measuredValueText, resolveStoredText, Versioned } from "@checkstack/common";
+import {
+  measuredValueText,
+  resolveStoredText,
+  Versioned,
+} from "@checkstack/common";
 import type {
   PhoneConnectionTestOutcome,
   VoiceProvider,
@@ -17,7 +21,7 @@ import {
   voiceAccess,
 } from "@checkstack/voice-common";
 import { z } from "zod";
-import { buildPhoneProviderDispatch } from "./problems";
+import { buildPhoneProviderDispatch, wholeSentences } from "./problems";
 import { HEALTHY_STATE, type ProviderHealthState } from "./provider-health";
 import type { ProviderHealthStore } from "./provider-health-store";
 import { CONFIRM_DELAY_MS, createProviderMonitor } from "./provider-monitor";
@@ -36,23 +40,36 @@ function memoryStore(): ProviderHealthStore {
   };
 }
 
-const ok: PhoneConnectionTestOutcome = { ok: true, checked: "sign-in", message: "fine" };
+const ok: PhoneConnectionTestOutcome = {
+  ok: true,
+  checked: "sign-in",
+  message: "fine",
+};
 const unreachable: PhoneConnectionTestOutcome = {
   ok: false,
   message: "no answer",
-  failure: { cause: "provider", stage: "reach", message: "The phone provider does not answer." },
+  failure: {
+    cause: "provider",
+    stage: "reach",
+    message: "The phone provider does not answer.",
+  },
 };
 const rejected: PhoneConnectionTestOutcome = {
   ok: false,
   message: "rejected",
-  failure: { cause: "provider", stage: "sign-in", message: "The sign-in was rejected." },
+  failure: {
+    cause: "provider",
+    stage: "sign-in",
+    message: "The sign-in was rejected.",
+  },
 };
 
 function harness() {
   const sent: Array<ReturnType<typeof buildPhoneProviderDispatch>> = [];
   const sim = createInMemoryProblems({
     kind: phoneProviderProblem,
-    notify: async (context) => void sent.push(buildPhoneProviderDispatch({ context })),
+    notify: async (context) =>
+      void sent.push(buildPhoneProviderDispatch({ context })),
     defaultFollowerUserIds: ["admin-1"],
   });
   const world = {
@@ -69,7 +86,10 @@ function harness() {
     id,
     label: "Test trunk",
     capabilities: { usesPlatformSpeech: true },
-    config: new Versioned({ version: 1, schema: z.record(z.string(), z.unknown()) }),
+    config: new Versioned({
+      version: 1,
+      schema: z.record(z.string(), z.unknown()),
+    }),
     placeCall: async () => {},
     testConnection: async ({ to }) => {
       world.probed.push(to);
@@ -176,7 +196,9 @@ describe("phone provider monitor", () => {
     world.voice = "No voice is ready.";
     await scheduled();
     expect(world.probed).toEqual([]);
-    expect(sim.snapshots()[0]!.evidenceLatest).toMatchObject({ stage: "setup" });
+    expect(sim.snapshots()[0]!.evidenceLatest).toMatchObject({
+      stage: "setup",
+    });
   });
 
   it("closes the problem of a replaced or deactivated provider", async () => {
@@ -196,7 +218,11 @@ describe("phone provider monitor", () => {
         at: sim.date(),
         source: "call",
         ok: false,
-        failure: { cause: "provider", stage: "call", message: "The provider refused the call." },
+        failure: {
+          cause: "provider",
+          stage: "call",
+          message: "The provider refused the call.",
+        },
         alertId: "n1",
         destination: "+15550001",
       },
@@ -204,7 +230,7 @@ describe("phone provider monitor", () => {
     const problem = sim.snapshots()[0]!;
     const story = normalizeStory({ story: problem.story });
     expect(resolveStoredText(story.headline)).toBe(
-      "Phone calls are not working: the phone provider refuses calls",
+      "The phone provider refuses calls",
     );
     const group = story.findings[0]!;
     expect(resolveStoredText(group.symptom)).toBe(
@@ -213,13 +239,19 @@ describe("phone provider monitor", () => {
     const item = group.items[0]!;
     expect(resolveStoredText(item.label)).toBe("Test trunk");
     expect(
-      item.facts.map((fact) => [resolveStoredText(fact.field), measuredValueText({ value: fact.value })]),
+      item.facts.map((fact) => [
+        resolveStoredText(fact.field),
+        measuredValueText({ value: fact.value }),
+      ]),
     ).toEqual([
       ["What went wrong", "The provider refused the call."],
       ["Alert calls that failed", "1 call"],
     ]);
     expect(story.links.map((link) => link.namespace)).toContain("voice");
-    expect(await monitor.status()).toMatchObject({ failedAlertCalls: 1, problemId: problem.id });
+    expect(await monitor.status()).toMatchObject({
+      failedAlertCalls: 1,
+      problemId: problem.id,
+    });
   });
 
   it("ignores calls of a provider that is no longer active", async () => {
@@ -247,5 +279,18 @@ describe("phone provider monitor", () => {
     expect(read({ rules: [voiceAccess.callFlow.manage] })).toBe(false);
     expect(read({})).toBe(false);
     expect(phoneProviderProblem.defaultFollowers).toBe("gate-rule-holders");
+  });
+});
+
+describe("wholeSentences", () => {
+  it("keeps the whole sentences that fit a story fact", () => {
+    const advice = `${"word ".repeat(50)}.`;
+    expect(
+      wholeSentences(
+        `There is no address for sip.invalid. Check it. ${advice}`,
+      ),
+    ).toBe("There is no address for sip.invalid. Check it.");
+    expect(wholeSentences(advice)).toBe(advice);
+    expect(wholeSentences("Short.")).toBe("Short.");
   });
 });

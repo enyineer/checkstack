@@ -13,6 +13,7 @@ import {
   type ProblemEvidenceOf,
   type ProblemKeyOf,
   type ProblemStoryInput,
+  STORY_LIMITS,
 } from "@checkstack/problems-common";
 import {
   createPhoneProviderSubject,
@@ -37,12 +38,30 @@ export const PHONE_PROVIDER_STORY_IDS = {
 export const PHONE_PROBLEM_IMPACT =
   "On-call alerts can't reach people by phone; other channels still work.";
 
-const headlines: Record<PhoneCheckStage, keyof typeof phoneProviderProblemMessages> = {
+const headlines: Record<
+  PhoneCheckStage,
+  keyof typeof phoneProviderProblemMessages
+> = {
   setup: "headlineSetup",
   reach: "headlineReach",
   "sign-in": "headlineSignIn",
   call: "headlineCall",
 };
+
+/**
+ * The sentences of `reason` that fit into a story fact, so the page never cuts
+ * one off. The settings page and the technical details show all of it.
+ */
+export function wholeSentences(reason: string): string {
+  let kept = "";
+  for (const sentence of reason.split(/(?<=[.!?])\s+/)) {
+    const next = kept === "" ? sentence : `${kept} ${sentence}`;
+    // A first sentence that is too long on its own is cut by the platform.
+    if (kept !== "" && next.length > STORY_LIMITS.factText) break;
+    kept = next;
+  }
+  return kept;
+}
 
 export function buildPhoneProviderStory({
   providerId,
@@ -83,7 +102,7 @@ export function buildPhoneProviderStory({
             context: text("itemContext"),
             state: "failing",
             facts: [
-              { field: text("factReason"), value: reason },
+              { field: text("factReason"), value: wholeSentences(reason) },
               ...(failedAlertCalls === 0
                 ? []
                 : [
@@ -137,7 +156,11 @@ export function buildPhoneProviderReport({
     observedAt,
   };
   return condition === "clear"
-    ? { ...base, condition, summary: `**${providerName}** can place calls again.` }
+    ? {
+        ...base,
+        condition,
+        summary: `**${providerName}** can place calls again.`,
+      }
     : {
         ...base,
         condition,
@@ -158,8 +181,13 @@ export function buildPhoneProviderDispatch({
 }: {
   context: ProblemNotifyContext<Key, Evidence>;
 }) {
-  const { message, problem, idempotencyKey, flapSummary, defaultFollowerUserIds } =
-    context;
+  const {
+    message,
+    problem,
+    idempotencyKey,
+    flapSummary,
+    defaultFollowerUserIds,
+  } = context;
   const recovered = message === "recovered";
   const title = recovered
     ? "Phone calls work again"

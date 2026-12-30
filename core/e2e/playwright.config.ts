@@ -71,7 +71,8 @@ process.env.CHECKSTACK_SPEECH_FIXTURE_PORT = String(SPEECH_FIXTURE_PORT);
  * assume none is selected. `visitor-access.spec` closes everything for people
  * who are not signed in, which every spec with a visitor would notice.
  */
-const GLOBAL_STATE_SPECS = /(storage|visitor-access)\.spec\.ts$/;
+const GLOBAL_STATE_SPECS =
+  /(storage|visitor-access|voice-provider-problem)\.spec\.ts$/;
 
 /**
  * Runs after every other admin spec and fails when one of them left a
