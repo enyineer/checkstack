@@ -180,8 +180,10 @@ docker run -d \
 Verify Checkstack is running:
 
 ```bash
-curl http://localhost:3000/api/health
+curl http://localhost:3000/.checkstack/ready
 ```
+
+It answers `200` once Checkstack has started and can take requests, and `503` until then. See [Health probes](/checkstack/user-guide/reference/health-probes/).
 
 ## Troubleshooting
 

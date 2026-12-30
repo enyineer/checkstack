@@ -103,14 +103,43 @@ From the UI:
 2. Open **Settings > Personal > Profile** and click **Change password** (`/settings/profile/password`).
 3. Enter your current password and the new one, then click **Change password**.
 
-For a forgotten admin password where you're the only admin: if you have the credential auth strategy enabled, click **Forgot password?** on the sign-in page; the reset link is dispatched through your configured notification strategy. If you can't get the reset email out (no notification plugin yet), you'll need to reset the user record directly in Postgres - the user table is `auth_user`, the credential rows are in `auth_account`. Restart the container after editing so cached sessions are dropped.
+For a forgotten admin password where you're the only admin: if you have the credential auth strategy enabled, click **Forgot password?** on the sign-in page; the reset link is dispatched through your configured notification strategy. If the reset link cannot reach you (no notification channel yet), set a new password in the database:
+
+1. Create the hash of a new password (8 to 128 characters) in the Checkstack container. The command asks for the password and prints the hash.
+
+   ```bash
+   docker exec -it -w /app/core/auth-backend checkstack-checkstack-1 \
+     bun -e 'import { hashPassword } from "better-auth/crypto"; console.log(await hashPassword(prompt("New password:") ?? ""))'
+   ```
+
+2. Store the hash for your account. The people are in the table `plugin_auth."user"`, their passwords in `plugin_auth.account`.
+
+   ```bash
+   docker exec -i checkstack-postgres-1 psql -U checkstack checkstack <<'SQL'
+   UPDATE plugin_auth.account SET password = 'PASTE_THE_HASH', updated_at = now()
+   WHERE provider_id = 'credential'
+     AND user_id = (SELECT id FROM plugin_auth."user" WHERE lower(email) = lower('admin@example.com'));
+   SQL
+   ```
+
+   `UPDATE 1` means it worked. `UPDATE 0` means that no account with this email address has a password.
+
+3. Sign in with the new password. Then open **Settings > Personal > Profile** and click **Sign out all other sessions** under **Sessions and connected apps**.
+
+If signing in with a password is turned off, turn it on again first with the [break-glass command](/checkstack/user-guide/guides/connect-sign-in-methods/#break-glass-cli).
 
 ## How do I disable a compromised user?
 
 1. Open **Settings > Organization > Teams and access > Users** (`/settings/access/users`).
 2. Find the user and use the **Delete user** action. Deleting removes their access everywhere at once: sessions, access tokens, connected AI tools, roles and teams. API applications they created keep working and now belong to you, so replace the secret of any application whose key they may still know.
 
-If you only want to lock them out temporarily without losing their team memberships, remove them from every team they belong to (**Settings > Organization > Teams and access > Teams**). They keep the row but lose all access.
+If you want to keep the account and only take its access away for a while, do all of this. Roles, teams and running sessions give access independently of each other, so note the roles and teams first if you want to restore them later:
+
+1. In the list of users, click **Edit roles** in the person's row, clear every role and save.
+2. Open every team they belong to (**Settings > Organization > Teams and access > Teams**). Click **Remove manager** if they manage it, then **Remove**.
+3. Back in the list of users, open the row's menu, choose **View sessions** and click **Sign out everywhere**. This also disconnects their connected apps.
+
+They can still sign in, and their API tokens stay valid, but neither can do more than a signed-in person without roles and teams. If they sign in through a directory that assigns roles, block them there too: the next sign-in gives them those roles again. To end the sign-in and the tokens as well, delete the user.
 
 Either way, rotate `BETTER_AUTH_SECRET` if you suspect their session cookie was lifted - rotating the secret invalidates every cookie in flight, not just theirs.
 
