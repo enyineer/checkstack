@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { CHECKSTACK_API_VERSION, readLenient, readLenientArray } from "@checkstack/gitops-common";
+import {
+  CHECKSTACK_API_VERSION,
+  readLenient,
+  readLenientArray,
+  entityRefTo,
+} from "@checkstack/gitops-common";
 import { type EntityKindExtensionDefinition, type GitOpsKindExtensionPoint, type ReconcileContext } from "@checkstack/gitops-backend-api";
 import { ImpactTypeSchema} from "@checkstack/dependency-common";
 import type { DependencyService } from "./services/dependency-service";
@@ -29,12 +34,9 @@ interface DependencyGitOpsKindsDeps {
 // `targetRef` references another System by name; `kind` is constrained to the
 // literal "System" so the relationship is self-documenting.
 
-const systemRefSchema = z
-  .object({
-    kind: z.literal("System").describe("Always System."),
-    name: z.string().min(1).describe("metadata.name of the upstream System."),
-  })
-  .describe("Reference to the upstream System this system depends on.");
+const systemRefSchema = entityRefTo({ kind: "System" }).describe(
+  "Reference to the upstream System this system depends on.",
+);
 
 const dependencyEntrySchema = z.object({
   targetRef: systemRefSchema,
@@ -122,6 +124,7 @@ export function buildSystemDependenciesExtension(
       }> = [];
       for (const entry of desired) {
         const targetSystemId = await context.resolveEntityRef({
+          apiVersion: entry.targetRef.apiVersion,
           kind: entry.targetRef.kind,
           entityName: entry.targetRef.name,
         });

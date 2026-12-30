@@ -17,20 +17,22 @@ export const sloKindDocs: KindDocs = {
       title: "Availability SLO with maintenance exclusion and burn-rate thresholds",
       description:
         "A 99.9 percent, 30-day SLO for the payments API that ignores planned maintenance windows and downtime caused by listed upstream systems.",
-      yaml: `apiVersion: checkstack.io/v1
+      yaml: `apiVersion: checkstack.dev/v1
 kind: SLO
 metadata:
   name: payments-availability
   title: Payments availability
 spec:
   systemRef:
+    apiVersion: checkstack.dev/v1
     kind: System
     name: payments-api
   target: 99.9
   windowDays: 30
   dependencyExclusion: strict
   excludedDependencyRefs:
-    - kind: System
+    - apiVersion: checkstack.dev/v1
+      kind: System
       name: third-party-payments
   excludeMaintenanceWindows: true
   burnRateThresholds:
@@ -42,15 +44,17 @@ spec:
     {
       title: "SLO for one health check",
       description: "Measures only the HTTP check, not the whole system.",
-      yaml: `apiVersion: checkstack.io/v1
+      yaml: `apiVersion: checkstack.dev/v1
 kind: SLO
 metadata:
   name: payments-http-availability
 spec:
   systemRef:
+    apiVersion: checkstack.dev/v1
     kind: System
     name: payments-api
   healthcheckRef:
+    apiVersion: checkstack.dev/v1
     kind: Healthcheck
     name: payments-http
   target: 99.5
@@ -58,12 +62,13 @@ spec:
 `,
     },
   ],
-  minimalExample: `apiVersion: checkstack.io/v1
+  minimalExample: `apiVersion: checkstack.dev/v1
 kind: SLO
 metadata:
   name: payments-availability
 spec:
   systemRef:
+    apiVersion: checkstack.dev/v1
     kind: System
     name: payments-api
   target: 99.9

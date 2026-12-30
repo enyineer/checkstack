@@ -1,7 +1,9 @@
 import {
   GITOPS_SCHEMA_BASE_PATH,
   GITOPS_SCHEMA_INDEX_PATH,
+  CHECKSTACK_NAMESPACE,
   gitopsKindSchemaPath,
+  namespaceOf,
   type KindDescription,
 } from "@checkstack/gitops-common";
 import { resolveOptionalText } from "@checkstack/common";
@@ -28,7 +30,8 @@ function json({ body, status = 200 }: { body: unknown; status?: number }): Respo
  *
  * - `/api/gitops/v1/schemas/index.json`: every published schema.
  * - `/api/gitops/v1/schemas/checkstack.json`: a document of ANY kind.
- * - `/api/gitops/v1/schemas/<Kind>.json`: one kind.
+ * - `/api/gitops/v1/schemas/<Kind>.json`: one of Checkstack's kinds.
+ * - `/api/gitops/v1/schemas/<namespace>/<Kind>.json`: a kind of another namespace.
  *
  * The schemas describe the product (kinds, fields, extension namespaces), not
  * an installation's data, so the route needs no sign-in: the YAML language
@@ -59,7 +62,9 @@ export function createSchemasHandler({
       index === -1
         ? ""
         : pathname.slice(index + GITOPS_SCHEMA_BASE_PATH.length).replace(/^\//, "");
-    const file = decodeURIComponent(rest);
+    // `<Kind>.json` or `<namespace>/<Kind>.json`.
+    const segments = rest.split("/").map((part) => decodeURIComponent(part));
+    const file = segments.join("/");
 
     const kinds = kindRegistry.getKinds();
 
@@ -78,7 +83,7 @@ export function createSchemasHandler({
                 kind: definition.kind,
                 apiVersion: definition.apiVersion,
                 title: resolveOptionalText(definition.docs?.summary) ?? definition.kind,
-                path: gitopsKindSchemaPath({ kind: definition.kind }),
+                path: gitopsKindSchemaPath(definition),
               })),
           ],
         },
@@ -90,16 +95,27 @@ export function createSchemasHandler({
         body: buildAnyKindSchema({
           kinds,
           // Relative to the fetched URL, so any host or proxy prefix works.
-          schemaUrlOf: ({ kind }) => `${encodeURIComponent(kind)}.json`,
+          schemaUrlOf: (kind) =>
+            gitopsKindSchemaPath(kind).slice(GITOPS_SCHEMA_BASE_PATH.length + 1),
         }),
       });
     }
 
-    const kindName = file.endsWith(".json") ? file.slice(0, -".json".length) : "";
-    if (kindName !== "") {
-      const described: KindDescription | undefined = kindRegistry.describeKind({
-        kind: kindName,
-      });
+    const name = segments.at(-1) ?? "";
+    const kindName = name.endsWith(".json") ? name.slice(0, -".json".length) : "";
+    const namespace = segments.length === 2 ? segments[0] : CHECKSTACK_NAMESPACE;
+    if (kindName !== "" && segments.length <= 2) {
+      const definition = kinds.find(
+        (candidate) =>
+          candidate.kind === kindName &&
+          namespaceOf(candidate.apiVersion) === namespace,
+      );
+      const described: KindDescription | undefined =
+        definition &&
+        kindRegistry.describeKind({
+          kind: kindName,
+          apiVersion: definition.apiVersion,
+        });
       if (described) return json({ body: described.documentSchema });
     }
     return json({

@@ -22,7 +22,7 @@ Plugins can also **extend** existing kinds by adding namespaced spec fields (e.g
 ┌─────────────────────────────────────────────────────────────┐
 │                     YAML Descriptor                         │
 │                                                             │
-│  apiVersion: checkstack.io/v1                               │
+│  apiVersion: checkstack.dev/v1                              │
 │  kind: System                                               │
 │  metadata:                                                  │
 │    name: payment-api                                        │
@@ -30,6 +30,7 @@ Plugins can also **extend** existing kinds by adding namespaced spec fields (e.g
 │    fields: { tier: "1" }                                    │
 │    healthchecks:              ← extension namespace         │
 │      - ref:                                                 │
+│          apiVersion: checkstack.dev/v1                      │
 │          kind: Healthcheck                                  │
 │          name: payment-db-check                             │
 └────────────────────────┬────────────────────────────────────┘
@@ -48,7 +49,7 @@ Plugins can also **extend** existing kinds by adding namespaced spec fields (e.g
 All YAML descriptors follow the Kubernetes-inspired envelope format:
 
 ```yaml
-apiVersion: checkstack.io/v1    # Required. The only value.
+apiVersion: checkstack.dev/v1          # Required. Namespace and version.
 kind: System                           # Required. The entity kind name.
 metadata:                              # Required. Common fields.
   name: my-system                      # Required. URL-safe identifier (lowercase, hyphens).
@@ -157,15 +158,17 @@ Everything a contributing plugin imports lives in `@checkstack/gitops-backend-ap
 
 ## Who owns a kind name
 
-Kind names (`System`) and extension namespaces (`healthchecks`) are the vocabulary authors write in their git repositories, so they are NOT plugin-qualified: renaming them would rewrite users' manifests. Ownership is attributed instead. Every kind and extension records the plugin that registered it (shown on the GitOps file reference page), a second registration of the same `apiVersion` and `kind` (or the same extension namespace on one kind) throws at boot naming both plugins, and an extension namespace that equals a field of the base kind's own `spec` throws too (it would silently replace that field).
+A kind belongs to a **namespace**, the part of its `apiVersion` before the `/`. Its identity, and the identity of every object of it, is namespace plus kind name (plus `metadata.name`); the version is not part of it. `namespaceOf`, `entityKeyOf` and `qualifiedKindName` from `@checkstack/gitops-common` are the only places that take an `apiVersion` apart, so use them instead of comparing kind names.
 
-### Reserved first-party namespace
+Every kind and extension records the plugin that registered it (shown on the GitOps file reference page), a second registration of the same `apiVersion` and `kind` (or the same extension namespace on one kind) throws at boot naming both plugins, and an extension namespace that equals a field of the base kind's own `spec` throws too (it would silently replace that field).
 
-The names above are shared, so first-party names are reserved. The host decides who is first-party from the package it loaded (`PluginMetadata.firstParty`: `true` for a `@checkstack/*` package, `false` for any other; a plugin cannot set it itself). A third-party plugin:
+### Third-party namespaces
 
-- cannot register a kind with the same name as a first-party kind, nor one that only reads like it (`SYSTEM`, `S-ystem`): the registration throws at boot with a message naming the first-party kind and its plugin;
-- may extend any kind (first-party or its own), but only under its own namespace: the plugin id or the plugin id plus a hyphenated suffix (`acme-pagerduty`, `acme-pagerduty-routing`). A namespace that reads like a first-party namespace, or equals a field of the kind's own `spec`, throws;
-- loses a name a first-party plugin claims later (load order is arbitrary, so a first-party release that adds `Dashboard` wins over a third-party `Dashboard`); the host logs a warning naming both plugins.
+The host decides who is first-party from the package it loaded (`PluginMetadata.firstParty`: `true` for a `@checkstack/*` package, `false` for any other; a plugin cannot set it itself). A third-party plugin:
+
+- cannot register a kind in `checkstack.dev`, its former domain or a subdomain of either (in any letter case). Use a domain of your own, for example `apiVersion: "acme.com/v1"`. In your namespace any kind name is free, `System` included;
+- may extend any kind (first-party or its own), but only under its own extension namespace: the plugin id or the plugin id plus a hyphenated suffix (`acme-pagerduty`, `acme-pagerduty-routing`). A name that reads like a first-party one, or equals a field of the kind's own `spec`, throws;
+- loses an extension name a first-party plugin claims later (load order is arbitrary); the host logs a warning naming both plugins.
 
 ```ts
 // A third-party plugin extends the first-party System kind under its own namespace.
@@ -239,7 +242,7 @@ updateSystem: proc({
 
 | Property | Type | Description |
 |----------|------|-------------|
-| `apiVersion` | `string` | API version (e.g., `"checkstack.io/v1"`) |
+| `apiVersion` | `string` | API version (e.g., `"checkstack.dev/v1"`) |
 | `kind` | `string` | Unique kind name (e.g., `"System"`, `"Healthcheck"`) |
 | `label` | `Text` | Name people read for the kind. Required |
 | `description`, `icon` | `Text`, `PluginIcon` | Optional sentence (default `docs.summary`) and icon for the GitOps file reference |
@@ -293,7 +296,7 @@ kinds.registerKindExtension({
 
   specSchema: z.array(
     z.object({
-      ref: entityRefTo("Healthcheck"),                  // { kind: "Healthcheck", name }
+      ref: entityRefTo({ kind: "Healthcheck" }),        // { apiVersion, kind: "Healthcheck", name }
       degradedThreshold: z.number().int().min(1).optional(),
       unhealthyThreshold: z.number().int().min(1).optional(),
     }),
@@ -304,6 +307,7 @@ kinds.registerKindExtension({
     // `extensionSpec` is spec.healthchecks PARSED with specSchema (defaults applied).
     for (const entry of extensionSpec ?? []) {
       const configId = await context.resolveEntityRef({
+        apiVersion: entry.ref.apiVersion,
         kind: entry.ref.kind,
         entityName: entry.ref.name,
       });
@@ -339,28 +343,30 @@ Use Kubernetes-style structured references to create dependencies between entiti
 
 ```yaml
 # A System that references a Healthcheck
-apiVersion: checkstack.io/v1
+apiVersion: checkstack.dev/v1
 kind: System
 metadata:
   name: payment-api
 spec:
   healthchecks:
     - ref:
+        apiVersion: checkstack.dev/v1
         kind: Healthcheck        # The kind of the referenced entity
         name: payment-db-check   # The metadata.name of the referenced entity
 ```
 
-Validate a reference whose target kind is fixed with `entityRefTo(kind)` from `@checkstack/gitops-common`. Its `kind` is a literal, so a manifest that points a System field at a Healthcheck is a schema error instead of storing a health check id as a system id:
+Validate a reference whose target kind is fixed with `entityRefTo({ apiVersion?, kind })` from `@checkstack/gitops-common` (`apiVersion` defaults to Checkstack's). Its `apiVersion` and `kind` are required literals, so a manifest that points a System field at a Healthcheck is a schema error instead of storing a health check id as a system id:
 
 ```typescript
 import { entityRefTo } from "@checkstack/gitops-common";
 
 const mySchema = z.object({
-  ref: entityRefTo("Healthcheck"), // { kind: "Healthcheck", name: string }
+  // { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: string }
+  ref: entityRefTo({ kind: "Healthcheck" }),
 });
 ```
 
-`toGitOpsSpec` uses it for every mapped reference field. `entityRefSchema` (any kind) remains for code that reads references generically.
+`toGitOpsSpec` uses it for every mapped reference field. `entityRefSchema` (any kind) remains for code that reads references generically. A kind only ever sees the current form: the [deprecated spelling](/checkstack/user-guide/concepts/gitops/#deprecated-spelling) is read into it before your schema runs.
 
 ### Apply order
 
@@ -491,6 +497,8 @@ interface ReconcileContext {
    * Used by extensions to look up cross-kind references.
    */
   resolveEntityRef: (params: {
+    /** The reference's apiVersion: it names the namespace of the kind. */
+    apiVersion: string;
     kind: string;
     entityName: string;
   }) => Promise<string | undefined>;
@@ -542,8 +550,8 @@ export const widgetDocs: KindDocsInput = {
   summary: "A widget: one sentence on what the kind represents.",
   description: "What it is and how it relates to other kinds (markdown).",
   whenToUse: "When to declare one, and when not to.",
-  examples: [{ title: "Full example", yaml: "apiVersion: checkstack.io/v1\nkind: Widget\n..." }],
-  minimalExample: "apiVersion: checkstack.io/v1\nkind: Widget\n...",
+  examples: [{ title: "Full example", yaml: "apiVersion: checkstack.dev/v1\nkind: Widget\n..." }],
+  minimalExample: "apiVersion: checkstack.dev/v1\nkind: Widget\n...",
   references: [{ field: "spec.ownerRef", kind: "Owner", description: "Resolved by name." }],
   dependsOn: ["Owner"],
   secrets: "How secrets are referenced, if the kind takes any.",
@@ -635,7 +643,7 @@ it("creates the widget and returns its id", async () => {
   const kind = widgetKind({ widgets: { create: async () => ({ id: "widget-1" }) } });
   const result = await kind.reconcile({
     entity: {
-      apiVersion: "checkstack.io/v1",
+      apiVersion: "checkstack.dev/v1",
       kind: "Widget",
       metadata: { name: "my-widget" },
       spec,

@@ -56,7 +56,7 @@ const specSchema = {
   },
 } as const;
 
-const yaml = `apiVersion: checkstack.io/v1
+const yaml = `apiVersion: checkstack.dev/v1
 kind: Healthcheck
 metadata:
   name: payments-http
@@ -67,7 +67,7 @@ spec:
 `;
 
 const kind = {
-  apiVersion: "checkstack.io/v1",
+  apiVersion: "checkstack.dev/v1",
   kind: "Healthcheck",
   plugin: { id: "healthcheck", title: "Health checks" },
   documented: true,
@@ -97,7 +97,7 @@ const kind = {
     type: "object",
     required: ["apiVersion", "kind", "metadata", "spec"],
     properties: {
-      apiVersion: { const: "checkstack.io/v1" },
+      apiVersion: { const: "checkstack.dev/v1" },
       kind: { const: "Healthcheck" },
       metadata: {
         type: "object",
@@ -172,12 +172,12 @@ const invalid: ManifestValidationResult = {
     {
       index: 0,
       line: 1,
-      apiVersion: "checkstack.io/v1",
+      apiVersion: "checkstack.dev/v1",
       kind: "SLO",
       name: "payments",
       valid: false,
       action: "none",
-      references: [{ path: "spec.systemRef", kind: "System", name: "payments-api", resolution: "missing" }],
+      references: [{ path: "spec.systemRef", apiVersion: "checkstack.dev/v1", kind: "System", name: "payments-api", resolution: "missing" }],
       secrets: [{ name: "TOKEN", exists: false }],
       issues: [
         {
@@ -210,7 +210,7 @@ const valid: ManifestValidationResult = {
     {
       index: 0,
       line: 1,
-      apiVersion: "checkstack.io/v1",
+      apiVersion: "checkstack.dev/v1",
       kind: "System",
       name: "payments-api",
       valid: true,
@@ -221,7 +221,7 @@ const valid: ManifestValidationResult = {
     },
   ],
   issues: [],
-  applyOrder: [{ kind: "System", name: "payments-api" }],
+  applyOrder: [{ apiVersion: "checkstack.dev/v1", kind: "System", name: "payments-api" }],
   summary: { documents: 1, create: 1, update: 0, unchanged: 0, invalid: 0, warnings: 0 },
 };
 

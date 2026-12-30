@@ -2,10 +2,10 @@ export { pluginMetadata } from "./plugin-metadata";
 export {
   entityEnvelopeSchema,
   entityMetadataSchema,
-  CHECKSTACK_API_VERSION,
-  normalizeApiVersion,
   type EntityEnvelope,
 } from "./entity-envelope";
+export * from "./namespace";
+export * from "./deprecated-spelling";
 export {
   entityRefSchema,
   entityRefTo,

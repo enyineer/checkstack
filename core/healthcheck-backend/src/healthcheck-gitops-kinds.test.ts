@@ -1042,8 +1042,8 @@ describe("Healthcheck GitOps Kind: System Extension", () => {
         spec: {},
       },
       extensionSpec: [
-        { ref: { kind: "Healthcheck", name: "db-check" }, degradedThreshold: 3, unhealthyThreshold: 5 },
-        { ref: { kind: "Healthcheck", name: "api-check" } },
+        { ref: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "db-check" }, degradedThreshold: 3, unhealthyThreshold: 5 },
+        { ref: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "api-check" } },
       ],
       entityId: "sys-123",
       context: contextWithRefs,
@@ -1107,7 +1107,7 @@ describe("Healthcheck GitOps Kind: System Extension", () => {
         metadata: { name: "my-system" },
         spec: {},
       },
-      extensionSpec: [{ ref: { kind: "Healthcheck", name: "keep-check" } }],
+      extensionSpec: [{ ref: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "keep-check" } }],
       entityId: "sys-123",
       context: contextWithRefs,
     });
@@ -1136,7 +1136,7 @@ describe("Healthcheck GitOps Kind: System Extension", () => {
           metadata: { name: "my-system" },
           spec: {},
         },
-        extensionSpec: [{ ref: { kind: "Healthcheck", name: "nonexistent-check" } }],
+        extensionSpec: [{ ref: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "nonexistent-check" } }],
         entityId: "sys-123",
         context: contextEmpty,
       }),
@@ -1161,7 +1161,7 @@ describe("Healthcheck GitOps Kind: System Extension", () => {
       },
       extensionSpec: [
         {
-          ref: { kind: "Healthcheck", name: "db-check" },
+          ref: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "db-check" },
           // Operator sets the one surviving policy field; everything else
           // should default in via the schema parse. Flapping thresholds are
           // no longer part of the policy — they live on the trigger config.
@@ -1196,7 +1196,7 @@ describe("Healthcheck GitOps Kind: System Extension", () => {
         metadata: { name: "payment-service" },
         spec: {},
       },
-      extensionSpec: [{ ref: { kind: "Healthcheck", name: "db-check" } }],
+      extensionSpec: [{ ref: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "db-check" } }],
       entityId: "sys-123",
       context: contextWithRefs,
     });
@@ -1229,7 +1229,7 @@ describe("Healthcheck GitOps Kind: System Extension", () => {
         context: { ...mockContext, resolveEntityRef: async () => "hc-config-1" },
       });
 
-    await sync([{ ref: { kind: "Healthcheck", name: "db-check" } }]);
+    await sync([{ ref: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "db-check" } }]);
     await sync(undefined);
     expect(mockService.associations).toHaveLength(1);
 
@@ -1349,7 +1349,7 @@ describe("Healthcheck GitOps: Secret template resolution", () => {
 // ─── Tests: check-level assignment defaults ────────────────────────────────
 
 describe("GitOps: check-level assignment defaults", () => {
-  const ref = { kind: "Healthcheck" as const, name: "db-check" };
+  const ref = { apiVersion: "checkstack.dev/v1", kind: "Healthcheck" as const, name: "db-check" };
 
   it("an omitted setting follows the check's defaults", () => {
     expect(gitOpsInheritedFields({ entry: { ref }, previouslyInherited: undefined })).toEqual([

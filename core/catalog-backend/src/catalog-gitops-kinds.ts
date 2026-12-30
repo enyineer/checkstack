@@ -20,10 +20,10 @@ const FIELDS_DESCRIPTION =
 
 const entityRefsSchema = (target: string) =>
   z
-    .array(entityRefTo(target))
+    .array(entityRefTo({ kind: target }))
     .optional()
     .describe(
-      `References to ${target} objects, each as { kind: ${target}, name: <metadata.name> }.`,
+      `References to ${target} objects, each as { apiVersion: ${CHECKSTACK_API_VERSION}, kind: ${target}, name: <metadata.name> }.`,
     );
 
 type StaticKind<TSpec> = Pick<
@@ -69,14 +69,14 @@ const systemDocs: KindDocs = {
       title: "System in a group and two environments",
       description:
         "A system with custom fields, a group and two environments. The group and environments are separate documents so the whole example syncs on its own.",
-      yaml: `apiVersion: checkstack.io/v1
+      yaml: `apiVersion: checkstack.dev/v1
 kind: Group
 metadata:
   name: payments
   title: Payments
 spec: {}
 ---
-apiVersion: checkstack.io/v1
+apiVersion: checkstack.dev/v1
 kind: Environment
 metadata:
   name: production
@@ -85,7 +85,7 @@ spec:
   fields:
     baseUrl: https://payments.example.com
 ---
-apiVersion: checkstack.io/v1
+apiVersion: checkstack.dev/v1
 kind: Environment
 metadata:
   name: staging
@@ -94,7 +94,7 @@ spec:
   fields:
     baseUrl: https://payments.staging.example.com
 ---
-apiVersion: checkstack.io/v1
+apiVersion: checkstack.dev/v1
 kind: System
 metadata:
   name: payments-api
@@ -105,17 +105,20 @@ spec:
     tier: "1"
     owner: payments-team
   groups:
-    - kind: Group
+    - apiVersion: checkstack.dev/v1
+      kind: Group
       name: payments
   environments:
-    - kind: Environment
+    - apiVersion: checkstack.dev/v1
+      kind: Environment
       name: production
-    - kind: Environment
+    - apiVersion: checkstack.dev/v1
+      kind: Environment
       name: staging
 `,
     },
   ],
-  minimalExample: `apiVersion: checkstack.io/v1
+  minimalExample: `apiVersion: checkstack.dev/v1
 kind: System
 metadata:
   name: payments-api
@@ -126,13 +129,13 @@ spec: {}
       field: "spec.groups[]",
       kind: "Group",
       description:
-        "Each entry is a { kind: Group, name } reference to a Group manifest.",
+        "Each entry is a { apiVersion: checkstack.dev/v1, kind: Group, name } reference to a Group manifest.",
     },
     {
       field: "spec.environments[]",
       kind: "Environment",
       description:
-        "Each entry is a { kind: Environment, name } reference to an Environment manifest.",
+        "Each entry is a { apiVersion: checkstack.dev/v1, kind: Environment, name } reference to an Environment manifest.",
     },
   ],
   dependsOn: ["Group", "Environment"],
@@ -165,13 +168,14 @@ const groupsExtensionDocs: KindExtensionDocs = {
   summary: "Put the system into one or more groups.",
   description:
     "Each entry references a `Group` manifest. On apply the system is added to every listed group and removed from groups that are not listed (the list is the desired set, so `groups: []` removes every membership). Leave the section out to keep the memberships as they are.",
-  example: `apiVersion: checkstack.io/v1
+  example: `apiVersion: checkstack.dev/v1
 kind: System
 metadata:
   name: payments-api
 spec:
   groups:
-    - kind: Group
+    - apiVersion: checkstack.dev/v1
+      kind: Group
       name: payments
 `,
   references: [
@@ -187,15 +191,17 @@ const environmentsExtensionDocs: KindExtensionDocs = {
   summary: "Attach the system to one or more environments.",
   description:
     "Each entry references an `Environment` manifest. On apply the system is attached to every listed environment and detached from the ones not listed (the list is the desired set, so `environments: []` detaches all). Leave the section out to keep the memberships as they are. A health check assigned to the system runs once per environment.",
-  example: `apiVersion: checkstack.io/v1
+  example: `apiVersion: checkstack.dev/v1
 kind: System
 metadata:
   name: payments-api
 spec:
   environments:
-    - kind: Environment
+    - apiVersion: checkstack.dev/v1
+      kind: Environment
       name: production
-    - kind: Environment
+    - apiVersion: checkstack.dev/v1
+      kind: Environment
       name: staging
 `,
   references: [
@@ -252,7 +258,7 @@ export const groupKindStatic: StaticKind<z.infer<typeof groupSpecSchema>> = {
     examples: [
       {
         title: "Group",
-        yaml: `apiVersion: checkstack.io/v1
+        yaml: `apiVersion: checkstack.dev/v1
 kind: Group
 metadata:
   name: payments
@@ -261,7 +267,7 @@ spec: {}
 `,
       },
     ],
-    minimalExample: `apiVersion: checkstack.io/v1
+    minimalExample: `apiVersion: checkstack.dev/v1
 kind: Group
 metadata:
   name: payments
@@ -312,7 +318,7 @@ export const environmentKindStatic: StaticKind<
     examples: [
       {
         title: "Production environment",
-        yaml: `apiVersion: checkstack.io/v1
+        yaml: `apiVersion: checkstack.dev/v1
 kind: Environment
 metadata:
   name: production
@@ -326,7 +332,7 @@ spec:
 `,
       },
     ],
-    minimalExample: `apiVersion: checkstack.io/v1
+    minimalExample: `apiVersion: checkstack.dev/v1
 kind: Environment
 metadata:
   name: production

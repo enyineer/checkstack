@@ -13,13 +13,16 @@ const make = ({
   plugin,
   summary,
   namespaces = [],
+  apiVersion = "checkstack.dev/v1",
 }: {
+  apiVersion?: string;
   kind: string;
   plugin?: string;
   summary?: string;
   namespaces?: string[];
 }) =>
   ({
+    apiVersion,
     kind,
     plugin: plugin ? { id: plugin.toLowerCase(), title: plugin } : undefined,
     docs: summary ? { summary } : undefined,
@@ -66,5 +69,24 @@ describe("helpers", () => {
   it("builds a file name", () => {
     expect(exampleFileName({ kind: "SLO" })).toBe("slo.yaml");
     expect(exampleFileName({ kind: "HealthCheck" })).toBe("health-check.yaml");
+  });
+});
+
+describe("kinds of another namespace", () => {
+  const both = [make({ kind: "System" }), make({ kind: "System", apiVersion: "acme.com/v1" })];
+
+  it("keeps our URL and names the namespace of the other", () => {
+    for (const query of ["kind=System", "kind=System&namespace=acme.com"]) {
+      const selection = parseSelection({ search: new URLSearchParams(query), kinds: both });
+      expect(selectionToSearch({ selection })).toBe(query);
+    }
+    expect(
+      parseSelection({ search: new URLSearchParams("kind=System&namespace=other.com"), kinds: both }).view,
+    ).toBe("overview");
+  });
+
+  it("is found by the name on the screen, namespace included", () => {
+    expect(kindMatches({ kind: both[1]!, query: "system (acme.com)" })).toBe(true);
+    expect(kindMatches({ kind: both[0]!, query: "acme" })).toBe(false);
   });
 });

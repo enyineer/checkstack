@@ -62,6 +62,7 @@ function clients(
         events: [
           {
             id: "ev-1",
+            namespace: "checkstack.dev",
             kind: "System",
             entityId: "sys-1",
             entityName: "checkout",

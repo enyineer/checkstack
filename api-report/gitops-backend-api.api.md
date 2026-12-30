@@ -97,7 +97,7 @@ interface KindSpecIssue { path?: string; message: string; fix?: string; }
 
 ### ReconcileContext
 ```ts
-interface ReconcileContext { logger: Logger; resolveEntityRef: (params: { kind: string; entityName: string; }) => Promise<string | undefined>; resolveSecretsBySchema: <T>(params: { value: T; schema: z.ZodTypeAny; }) => Promise<{ resolved: T; warnings: string[]; }>; addWarning?: (message: string) => void; }
+interface ReconcileContext { logger: Logger; resolveEntityRef: (params: { apiVersion: string; kind: string; entityName: string; }) => Promise<string | undefined>; resolveSecretsBySchema: <T>(params: { value: T; schema: z.ZodTypeAny; }) => Promise<{ resolved: T; warnings: string[]; }>; addWarning?: (message: string) => void; }
 ```
 
 ### Scraper
@@ -132,7 +132,7 @@ const entityKindExtensionPoint: ExtensionPoint<GitOpsKindExtensionPoint>
 
 ### gitopsHooks
 ```ts
-const gitopsHooks: { readonly syncEventRecorded: Hook<{ kind: string; entityId: string; }>; readonly providerSyncCompleted: Hook<{ providerId: string; }>; }
+const gitopsHooks: { readonly syncEventRecorded: Hook<{ kind: string; entityId: string; namespace?: string | undefined; }>; readonly providerSyncCompleted: Hook<{ providerId: string; }>; }
 ```
 
 ### gitopsProviderTypeExtensionPoint

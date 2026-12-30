@@ -7,6 +7,7 @@ type Db = SafeDatabase<typeof schema>;
 type ProvenanceRow = typeof schema.provenance.$inferSelect;
 
 interface DetachedKey {
+  namespace: string;
   kind: string;
   entityName: string;
   /**
@@ -16,8 +17,9 @@ interface DetachedKey {
   repository: string;
 }
 
-const whereKey = ({ kind, entityName, repository }: DetachedKey) =>
+const whereKey = ({ namespace, kind, entityName, repository }: DetachedKey) =>
   and(
+    eq(schema.detachedObjects.namespace, namespace),
     eq(schema.detachedObjects.kind, kind),
     eq(schema.detachedObjects.entityName, entityName),
     eq(schema.detachedObjects.repository, repository),
@@ -34,32 +36,39 @@ export async function detachObjects({
   db: Pick<Db, "insert">;
   rows: readonly ProvenanceRow[];
 }): Promise<void> {
-  for (const { kind, entityName, repository, entityId } of rows) {
+  for (const row of rows) {
+    const { namespace, kind, entityName, repository, entityId, deprecatedSpellingAllowed } = row;
     if (!hasObjectId(entityId)) continue;
     await db
       .insert(schema.detachedObjects)
-      .values({ kind, entityName, repository, entityId })
+      .values({ namespace, kind, entityName, repository, entityId, deprecatedSpellingAllowed })
       .onConflictDoUpdate({
         target: [
+          schema.detachedObjects.namespace,
           schema.detachedObjects.kind,
           schema.detachedObjects.entityName,
           schema.detachedObjects.repository,
         ],
-        set: { entityId, detachedAt: new Date() },
+        set: { entityId, deprecatedSpellingAllowed, detachedAt: new Date() },
       });
   }
 }
 
-/** The id of the object this repository created under the name before, if any. */
+/** The object this repository created under the name before, if any. */
 export async function findDetachedObject({
   db,
   ...key
-}: DetachedKey & { db: Db }): Promise<string | undefined> {
+}: DetachedKey & { db: Db }): Promise<
+  { entityId: string; deprecatedSpellingAllowed: boolean } | undefined
+> {
   const rows = await db
-    .select({ entityId: schema.detachedObjects.entityId })
+    .select({
+      entityId: schema.detachedObjects.entityId,
+      deprecatedSpellingAllowed: schema.detachedObjects.deprecatedSpellingAllowed,
+    })
     .from(schema.detachedObjects)
     .where(whereKey(key));
-  return rows[0]?.entityId;
+  return rows[0];
 }
 
 /** The name is tracked again: forget the detached object. */

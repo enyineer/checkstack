@@ -1,5 +1,9 @@
 import { parse } from "yaml";
-import type { KindDocs } from "@checkstack/gitops-common";
+import {
+  apiVersionPatternOf,
+  namespaceOf,
+  type KindDocs,
+} from "@checkstack/gitops-common";
 
 /** A JSON Schema object. */
 type JsonSchema = Record<string, unknown>;
@@ -114,39 +118,46 @@ export function buildDocumentSchema({
 
 /**
  * JSON Schema that accepts a document of ANY registered kind: each document
- * is checked against the schema of the kind it names. One modeline then
- * covers a multi-document file that mixes kinds.
+ * is checked against the schema of the kind its `apiVersion` and `kind` name.
+ * One modeline then covers a multi-document file that mixes kinds.
  */
 export function buildAnyKindSchema({
   kinds,
   schemaUrlOf,
 }: {
-  kinds: Array<{ kind: string }>;
-  schemaUrlOf: (params: { kind: string }) => string;
+  kinds: Array<{ apiVersion: string; kind: string }>;
+  schemaUrlOf: (params: { apiVersion: string; kind: string }) => string;
 }): JsonSchema {
   const sorted = kinds.toSorted((a, b) => a.kind.localeCompare(b.kind));
   return {
     $schema: JSON_SCHEMA_DIALECT,
     title: "Checkstack manifest",
     description:
-      "A Checkstack GitOps manifest document of any registered kind. The kind field decides which fields it has.",
+      "A Checkstack GitOps manifest document of any registered kind. The apiVersion and kind fields decide which fields it has.",
     type: "object",
     required: ["apiVersion", "kind", "metadata"],
     properties: {
       apiVersion: { type: "string", description: "Versioned API identifier." },
       kind: {
-        enum: sorted.map((k) => k.kind),
+        enum: [...new Set(sorted.map((k) => k.kind))],
         description: "What the manifest describes, for example a System.",
       },
     },
-    allOf: sorted.map((k) => ({
-      if: {
-        properties: { kind: { const: k.kind } },
-        required: ["kind"],
-      },
-      // JSON Schema `if`/`then`, not a promise.
-      // eslint-disable-next-line unicorn/no-thenable
-      then: { $ref: schemaUrlOf({ kind: k.kind }) },
-    })),
+    allOf: sorted.map((k) => {
+      return {
+        if: {
+          properties: {
+            apiVersion: {
+              pattern: apiVersionPatternOf(namespaceOf(k.apiVersion)),
+            },
+            kind: { const: k.kind },
+          },
+          required: ["apiVersion", "kind"],
+        },
+        // JSON Schema `if`/`then`, not a promise.
+        // eslint-disable-next-line unicorn/no-thenable
+        then: { $ref: schemaUrlOf(k) },
+      };
+    }),
   };
 }

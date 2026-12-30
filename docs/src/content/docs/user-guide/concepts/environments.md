@@ -49,7 +49,7 @@ Each row on the **Systems > Environments** page carries an **owned by \<team\>**
 With GitOps, declare an environment with the `Environment` kind and attach systems with the `System.environments` extension:
 
 ```yaml
-apiVersion: checkstack.io/v1
+apiVersion: checkstack.dev/v1
 kind: Environment
 metadata:
   name: production
@@ -61,12 +61,12 @@ spec:
     region: eu-west-1
     tier: "1"
 ---
-apiVersion: checkstack.io/v1
+apiVersion: checkstack.dev/v1
 kind: System
 metadata: { name: payment-api }
 spec:
   environments:
-    - { kind: Environment, name: production }
+    - { apiVersion: checkstack.dev/v1, kind: Environment, name: production }
 ```
 
 See the [GitOps kinds reference](/checkstack/user-guide/reference/gitops-kinds/) for the full `Environment` kind and `System.environments` extension.

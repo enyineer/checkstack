@@ -158,7 +158,8 @@ describe("SLO editor page", () => {
   it("shows an SLO from a Git repository without a way to change it", async () => {
     const provenance: Provenance = {
       id: "prov-1",
-      apiVersion: "checkstack.io/v1",
+      apiVersion: "checkstack.dev/v1",
+      namespace: "checkstack.dev",
       kind: "SLO",
       entityName: "checkout",
       entityId: SLO_ID,

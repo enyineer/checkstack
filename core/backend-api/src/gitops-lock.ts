@@ -8,7 +8,12 @@ import type { GitOpsLockDeclaration } from "@checkstack/common";
  */
 export interface GitOpsLockService {
   /** Whether the object has GitOps provenance (so manual edits are refused). */
-  isLocked(params: { kind: string; entityId: string }): Promise<boolean>;
+  isLocked(params: {
+    /** Namespace of the kind; Checkstack's own when left out. */
+    namespace?: string;
+    kind: string;
+    entityId: string;
+  }): Promise<boolean>;
 }
 
 function readPath({ source, path }: { source: unknown; path: string }): unknown {
@@ -31,10 +36,14 @@ export function lockedObjectOf({
 }: {
   gitops: GitOpsLockDeclaration;
   input: unknown;
-}): { kind: string; entityId: string } | undefined {
+}): { namespace?: string; kind: string; entityId: string } | undefined {
   const value = readPath({ source: input, path: gitops.idParam });
   if (typeof value !== "string" || value === "") return undefined;
-  return { kind: gitops.kind, entityId: value };
+  return {
+    ...(gitops.namespace === undefined ? {} : { namespace: gitops.namespace }),
+    kind: gitops.kind,
+    entityId: value,
+  };
 }
 
 /**

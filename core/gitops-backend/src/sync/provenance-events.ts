@@ -12,6 +12,7 @@ type Db = SafeDatabase<typeof schema>;
 
 /** What a sync-history listener learns: which entity got a new event. */
 export interface SyncEventAnnouncement {
+  namespace: string;
   kind: string;
   entityId: string;
 }
@@ -30,6 +31,7 @@ export function bindSyncEventListener(listener: SyncEventListener | undefined) {
 /** The fields of one sync-history event to append. */
 export interface NewProvenanceEvent {
   provenanceId: string | null;
+  namespace: string;
   kind: string;
   entityId: string;
   entityName: string;
@@ -66,6 +68,7 @@ export async function appendProvenanceEvent({
     .from(schema.provenanceEvents)
     .where(
       and(
+        eq(schema.provenanceEvents.namespace, event.namespace),
         eq(schema.provenanceEvents.kind, event.kind),
         eq(schema.provenanceEvents.entityId, event.entityId),
       ),
@@ -76,13 +79,18 @@ export async function appendProvenanceEvent({
     .delete(schema.provenanceEvents)
     .where(
       and(
+        eq(schema.provenanceEvents.namespace, event.namespace),
         eq(schema.provenanceEvents.kind, event.kind),
         eq(schema.provenanceEvents.entityId, event.entityId),
         notInArray(schema.provenanceEvents.id, keep),
       ),
     );
   try {
-    syncEventListener?.({ kind: event.kind, entityId: event.entityId });
+    syncEventListener?.({
+      namespace: event.namespace,
+      kind: event.kind,
+      entityId: event.entityId,
+    });
   } catch {
     // Announcing is informational; it must never fail the sync.
   }
@@ -91,18 +99,21 @@ export async function appendProvenanceEvent({
 /** Sync history of entities of one kind, newest first. */
 export async function listProvenanceEvents({
   db,
+  namespace,
   kind,
   entityIds,
   limit,
   before,
 }: {
   db: Db;
+  namespace: string;
   kind: string;
   entityIds: string[];
   limit: number;
   before?: Date;
 }): Promise<ProvenanceEvent[]> {
   const filters = [
+    eq(schema.provenanceEvents.namespace, namespace),
     eq(schema.provenanceEvents.kind, kind),
     inArray(schema.provenanceEvents.entityId, entityIds),
   ];
@@ -122,6 +133,7 @@ export function toProvenanceEvent(
 ): ProvenanceEvent {
   return {
     id: row.id,
+    namespace: row.namespace,
     kind: row.kind,
     entityId: row.entityId,
     entityName: row.entityName,

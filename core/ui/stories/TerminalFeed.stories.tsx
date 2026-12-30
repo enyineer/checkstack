@@ -14,7 +14,7 @@ const entries: TerminalEntry[] = [
   {
     id: "1",
     timestamp: new Date(),
-    content: "Probe started for api.checkstack.io",
+    content: "Probe started for api.example.com",
     tone: "info",
   },
   {

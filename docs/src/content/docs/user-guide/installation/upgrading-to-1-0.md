@@ -14,7 +14,7 @@ services:
 
 You can come from any 0.x version or release candidate. Several new instances may start at once, and a start that is interrupted continues where it stopped. Take a database backup first, as for every upgrade (see [Upgrading](/checkstack/user-guide/installation/upgrading/)).
 
-What you built around Checkstack keeps working too: bookmarks and links in old messages redirect, scripts and API keys written for 0.x get the answers they expect, satellites on the old version keep reporting, log and metric shippers keep their addresses and tokens, and manifests in your Git repositories keep syncing as they are.
+What you built around Checkstack keeps working too: bookmarks and links in old messages redirect, scripts and API keys written for 0.x get the answers they expect, satellites on the old version keep reporting, log and metric shippers keep their addresses and tokens, and manifests in your Git repositories keep syncing as they are (see [GitOps files](#gitops-files)).
 
 > [!NOTE]
 > GitOps can now read from more than GitHub and GitLab. Add a provider of a new type, such as Backstage, only after the last 0.x instance has stopped: a 0.x instance does not know the new type.
@@ -54,6 +54,20 @@ Checkstack is unavailable until the first new replica is ready. With `strategy.t
 - **You follow things instead of subscribing to groups.** Everybody follows what they were subscribed to. Anomaly alerts reach people whose role includes "View anomalies".
 - **The AI analysis step of an automation needs the permission to use the assistant.** Service accounts of automations that already have such a step are given a role called "AI steps in automations" during the upgrade, so they keep running. Give the permission yourself to accounts you use for this step from now on.
 - **New health check rules are stricter about missing fields.** The rules you already have keep giving the same result until you change what they compare. See [Health checks](/checkstack/user-guide/concepts/health-checks/).
+
+## GitOps files
+
+GitOps files now write `apiVersion: checkstack.dev/v1`, and every reference names the `apiVersion` of its target:
+
+```yaml partial
+spec:
+  systemRef:
+    apiVersion: checkstack.dev/v1
+    kind: System
+    name: payments-api
+```
+
+Files that you synced before the upgrade keep working without a change. Each object whose file is written the old way shows a warning on its sync status, under **Settings > Organization > GitOps**, that names the place and what to write. A new object must use the current form, or it fails with the same list. See [Deprecated spelling](/checkstack/user-guide/concepts/gitops/#deprecated-spelling).
 
 ## Bugs of earlier versions that 1.0 fixes
 

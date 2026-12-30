@@ -1,3 +1,7 @@
+import {
+  CHECKSTACK_API_VERSION,
+  DEPRECATED_CHECKSTACK_API_VERSIONS,
+} from "../core/gitops-common/src/namespace";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -46,15 +50,15 @@ const MIGRATED_PRODUCES: Readonly<
 
 /**
  * Registered kind `apiVersion`s that a coordinated change moved forward. The
- * GitOps manifest apiVersion became `checkstack.io/v1` (was
- * `checkstack.io/v1alpha1`, now accepted forever as an alias), and stored
- * provenance rows are rewritten to the current version on their next sync
- * (`upsertProvenance`). The snapshot keeps the original spelling; this maps it
+ * GitOps manifest apiVersion became `checkstack.dev/v1`. The former spellings
+ * are deprecated aliases, and a gitops-backend migration rewrites stored
+ * provenance rows. The snapshot keeps the original spelling; this maps it
  * forward, exactly like {@link MIGRATED_PRODUCES}.
  */
-const MIGRATED_GITOPS_API_VERSIONS: Readonly<Record<string, string>> = {
-  "checkstack.io/v1alpha1": "checkstack.io/v1",
-};
+const MIGRATED_GITOPS_API_VERSIONS: Readonly<Record<string, string>> =
+  Object.fromEntries(
+    DEPRECATED_CHECKSTACK_API_VERSIONS.map((old) => [old, CHECKSTACK_API_VERSION]),
+  );
 
 /** Rewrite a `pluginId:apiVersion:kind` snapshot id through the migration map. */
 function migrateGitopsKindId(id: string): string {

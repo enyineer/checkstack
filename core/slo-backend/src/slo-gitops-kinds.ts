@@ -133,7 +133,11 @@ export function buildSloKind(
       const value = await sloSpec.toFormValue({
         spec: entity.spec,
         resolveRef: (ref) =>
-          context.resolveEntityRef({ kind: ref.kind, entityName: ref.name }),
+          context.resolveEntityRef({
+            apiVersion: ref.apiVersion,
+            kind: ref.kind,
+            entityName: ref.name,
+          }),
       });
       const excludedDependencyIds = value.excludedDependencyIds ?? [];
 

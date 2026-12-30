@@ -27,6 +27,10 @@ export const kindReferenceSchema = z.object({
     .string()
     .min(1)
     .describe("Path of the field in the manifest, for example spec.systemRef."),
+  apiVersion: z
+    .string()
+    .optional()
+    .describe("apiVersion of that kind; Checkstack's own when left out."),
   kind: z
     .string()
     .min(1)

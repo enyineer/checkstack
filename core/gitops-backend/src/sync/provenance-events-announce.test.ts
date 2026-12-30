@@ -23,6 +23,7 @@ function fakeDb(): SafeDatabase<typeof schema> {
 
 const event: NewProvenanceEvent = {
   provenanceId: "p1",
+  namespace: "checkstack.dev",
   kind: "System",
   entityId: "sys-1",
   entityName: "api",
@@ -42,7 +43,9 @@ describe("appendProvenanceEvent announcements", () => {
     const seen: unknown[] = [];
     bindSyncEventListener((announced) => seen.push(announced));
     await appendProvenanceEvent({ db: fakeDb(), event });
-    expect(seen).toEqual([{ kind: "System", entityId: "sys-1" }]);
+    expect(seen).toEqual([
+      { namespace: "checkstack.dev", kind: "System", entityId: "sys-1" },
+    ]);
   });
 
   it("works without a listener", async () => {

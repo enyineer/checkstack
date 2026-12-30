@@ -3,8 +3,15 @@ import { hasObjectId } from "../sync/provenance-event.logic";
 import { extractErrorMessage, toJsonSchema } from "@checkstack/common";
 import { collectSecretNames } from "@checkstack/secrets-common";
 import {
+  allowsDeprecatedSpelling,
+  CHECKSTACK_API_VERSION,
+  entityKeyOf,
   extractEntityRefsWithPaths,
+  namespaceOf,
   normalizeApiVersion,
+  qualifiedKindName,
+  upgradeDeprecatedSpelling,
+  type DeprecatedSpelling,
   type EntityEnvelope,
   type ManifestAction,
   type ManifestDocumentResult,
@@ -23,6 +30,7 @@ import { describeIssue, fixForIssue, formatIssuePath } from "./zod-issues";
 
 /** The slice of a provenance row the validator needs. */
 export interface ProvenanceFact {
+  namespace: string;
   kind: string;
   /** Platform id of the managed object (`pending-...` until the first sync succeeds). */
   entityId: string;
@@ -32,15 +40,33 @@ export interface ProvenanceFact {
   providerId: string;
   repository: string;
   filePath: string;
+  deprecatedSpellingAllowed: boolean;
+}
+
+/** An object GitOps stopped tracking, as far as the validator needs it. */
+export interface DetachedFact {
+  namespace: string;
+  kind: string;
+  entityName: string;
+  deprecatedSpellingAllowed: boolean;
+}
+
+/** One object a manifest declares or references. */
+export interface IdentityKey {
+  namespace: string;
+  kind: string;
+  name: string;
 }
 
 export interface ValidateManifestParams {
   content: string;
   kindRegistry: InternalEntityKindRegistry;
-  /** Provenance rows for the given `kind::name` keys (read-only). */
+  /** Provenance rows of the given objects (read-only). */
   lookupProvenance: (params: {
-    keys: Array<{ kind: string; name: string }>;
+    keys: IdentityKey[];
   }) => Promise<ProvenanceFact[]>;
+  /** Detached objects of the given identities (read-only). */
+  lookupDetached: (params: { keys: IdentityKey[] }) => Promise<DetachedFact[]>;
   /** Whether a secret with this name exists (never returns the value). */
   secretExists: (params: { name: string }) => Promise<boolean>;
 }
@@ -49,13 +75,19 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-const key = ({ kind, name }: { kind: string; name: string }) => `${kind}::${name}`;
+const identityOf = (entity: EntityEnvelope): IdentityKey => ({
+  namespace: namespaceOf(entity.apiVersion),
+  kind: entity.kind,
+  name: entity.metadata.name,
+});
 
 /** A document that parsed and passed the envelope check, before spec checks. */
 interface Candidate {
   result: ManifestDocumentResult;
   entity: EntityEnvelope;
   contentHash: string;
+  /** Places written the old way. */
+  deprecations: DeprecatedSpelling[];
   lineOfPath: (path: ReadonlyArray<string | number>) => number | undefined;
   /** The spec passed the schema, so the kind's semantic checks can run. */
   specValid: boolean;
@@ -104,7 +136,8 @@ function lineFor({
 export async function validateManifest(
   params: ValidateManifestParams,
 ): Promise<ManifestValidationResult> {
-  const { content, kindRegistry, lookupProvenance, secretExists } = params;
+  const { content, kindRegistry, lookupProvenance, lookupDetached, secretExists } =
+    params;
   const globalIssues: ManifestIssue[] = [];
   const documents: ManifestDocumentResult[] = [];
   const candidates: Candidate[] = [];
@@ -118,7 +151,14 @@ export async function validateManifest(
 
   const registeredKinds = kindRegistry
     .getKinds()
-    .map((definition) => definition.kind);
+    .map((definition) =>
+      qualifiedKindName({
+        namespace: namespaceOf(definition.apiVersion),
+        kind: definition.kind,
+      }),
+    );
+  const isCheckstackKind = (kind: string) =>
+    kindRegistry.getKind({ apiVersion: CHECKSTACK_API_VERSION, kind }) !== undefined;
   const seen = new Map<string, number>();
 
   for (const doc of parsed.documents) {
@@ -200,12 +240,18 @@ export async function validateManifest(
       continue;
     }
 
-    const entity = doc.envelope.entity;
-    result.apiVersion = normalizeApiVersion(entity.apiVersion);
+    // The old spelling is read first, so every check below (and the kinds') sees
+    // the current form. Whether it is accepted is decided with the provenance.
+    const { entity, deprecations } = upgradeDeprecatedSpelling({
+      entity: doc.envelope.entity,
+      isCheckstackKind,
+    });
+    result.apiVersion = entity.apiVersion;
     result.kind = entity.kind;
     result.name = entity.metadata.name;
 
-    const documentKey = key({ kind: entity.kind, name: entity.metadata.name });
+    const kindName = qualifiedKindName(identityOf(entity));
+    const documentKey = entityKeyOf(identityOf(entity));
     const firstSeenAt = seen.get(documentKey);
     if (firstSeenAt === undefined) {
       seen.set(documentKey, doc.documentIndex);
@@ -214,7 +260,7 @@ export async function validateManifest(
         issue({
           code: "duplicate-document",
           path: "metadata.name",
-          message: `${entity.kind} "${entity.metadata.name}" is already defined by document ${firstSeenAt + 1} of this text.`,
+          message: `${kindName} "${entity.metadata.name}" is already defined by document ${firstSeenAt + 1} of this text.`,
           fix: "Give each object of a kind its own metadata.name, or delete the duplicate.",
           line: lineFor({
             lineOfPath: doc.lineOfPath,
@@ -230,9 +276,16 @@ export async function validateManifest(
       kind: entity.kind,
     });
     if (!kindDefinition) {
-      const otherVersion = kindRegistry
+      // The same kind name in the same namespace, in another version. Without
+      // one, a same-named kind elsewhere is the likely intent.
+      const sameName = kindRegistry
         .getKinds()
-        .find((definition) => definition.kind === entity.kind);
+        .filter((definition) => definition.kind === entity.kind);
+      const otherVersion =
+        sameName.find(
+          (definition) =>
+            namespaceOf(definition.apiVersion) === namespaceOf(entity.apiVersion),
+        ) ?? sameName[0];
       if (otherVersion) {
         result.issues.push(
           issue({
@@ -252,7 +305,7 @@ export async function validateManifest(
           issue({
             code: "unknown-kind",
             path: "kind",
-            message: `Unknown kind "${entity.kind}".`,
+            message: `Unknown kind "${kindName}".`,
             fix:
               (suggestion ? `Did you mean ${suggestion}? ` : "") +
               `Registered kinds: ${registeredKinds.toSorted().join(", ")}.`,
@@ -353,6 +406,7 @@ export async function validateManifest(
       result,
       entity,
       contentHash: doc.contentHash,
+      deprecations,
       lineOfPath: doc.lineOfPath,
       specValid: specResult.success,
     });
@@ -360,32 +414,78 @@ export async function validateManifest(
 
   // ─── Cross-document checks ───────────────────────────────────────────────
 
+  const refIdentity = (ref: {
+    apiVersion: string;
+    kind: string;
+    name: string;
+  }): IdentityKey => ({
+    namespace: namespaceOf(ref.apiVersion),
+    kind: ref.kind,
+    name: ref.name,
+  });
+
   const inManifest = new Set(
-    candidates.map((c) => key({ kind: c.entity.kind, name: c.entity.metadata.name })),
+    candidates.map((c) => entityKeyOf(identityOf(c.entity))),
   );
-  const wanted = new Map<string, { kind: string; name: string }>();
+  const wanted = new Map<string, IdentityKey>();
   for (const candidate of candidates) {
-    wanted.set(
-      key({ kind: candidate.entity.kind, name: candidate.entity.metadata.name }),
-      { kind: candidate.entity.kind, name: candidate.entity.metadata.name },
-    );
-    for (const ref of candidate.result.references) {
-      wanted.set(key(ref), { kind: ref.kind, name: ref.name });
+    for (const identity of [
+      identityOf(candidate.entity),
+      ...candidate.result.references.map((ref) => refIdentity(ref)),
+    ]) {
+      wanted.set(entityKeyOf(identity), identity);
     }
   }
-  const facts = await lookupProvenance({ keys: [...wanted.values()] });
+  const keys = [...wanted.values()];
+  const facts = await lookupProvenance({ keys });
   const factByKey = new Map<string, ProvenanceFact>();
-  for (const fact of facts) {
-    const factKey = key({ kind: fact.kind, name: fact.entityName });
-    // The reconciler reads the first row; keep the same one.
+  // The row that tracks an object stands for it; a conflict or failed-create
+  // row only when there is no other.
+  for (const fact of facts.toSorted(
+    (a, b) => Number(hasObjectId(b.entityId)) - Number(hasObjectId(a.entityId)),
+  )) {
+    const factKey = entityKeyOf({ ...fact, name: fact.entityName });
     if (!factByKey.has(factKey)) factByKey.set(factKey, fact);
+  }
+  const detachedByKey = new Map<string, DetachedFact>();
+  for (const fact of await lookupDetached({ keys })) {
+    const factKey = entityKeyOf({ ...fact, name: fact.entityName });
+    if (!detachedByKey.get(factKey)?.deprecatedSpellingAllowed) {
+      detachedByKey.set(factKey, fact);
+    }
   }
 
   for (const candidate of candidates) {
-    const { result, entity, contentHash, lineOfPath } = candidate;
-    const existing = factByKey.get(
-      key({ kind: entity.kind, name: entity.metadata.name }),
-    );
+    const { result, entity, contentHash, lineOfPath, deprecations } = candidate;
+    const identityKey = entityKeyOf(identityOf(entity));
+    const existing = factByKey.get(identityKey);
+
+    // The same rule a sync applies to the old spelling.
+    const allowed = allowsDeprecatedSpelling({
+      row: existing && {
+        deprecatedSpellingAllowed: existing.deprecatedSpellingAllowed,
+        tracksObject: hasObjectId(existing.entityId),
+      },
+      detached: detachedByKey.get(identityKey),
+    });
+    for (const { path, fix } of deprecations) {
+      result.issues.push(
+        issue({
+          severity: allowed ? "warning" : "error",
+          code: "deprecated-spelling",
+          path,
+          message: allowed
+            ? "Deprecated spelling. It still works here because this object existed before the upgrade."
+            : "Deprecated spelling, which is not accepted for new files.",
+          fix: `${fix.charAt(0).toUpperCase()}${fix.slice(1)}.`,
+          line: lineFor({
+            lineOfPath,
+            path: segmentsOfPath(path),
+            fallback: result.line,
+          }),
+        }),
+      );
+    }
 
     // Semantic checks the kind declares (strategy exists, config valid, ...):
     // only meaningful on a schema-valid spec, and the very same ones a sync runs.
@@ -436,7 +536,8 @@ export async function validateManifest(
     }
 
     for (const ref of result.references) {
-      const refKey = key(ref);
+      const refKey = entityKeyOf(refIdentity(ref));
+      const refName = qualifiedKindName(refIdentity(ref));
       const synced = factByKey.get(refKey)?.status === "synced";
       if (inManifest.has(refKey)) ref.resolution = "manifest";
       else if (synced) ref.resolution = "synced";
@@ -446,8 +547,8 @@ export async function validateManifest(
           issue({
             code: "reference-unresolved",
             path: ref.path,
-            message: `${ref.kind} "${ref.name}" is neither defined in this text nor synced from a repository yet.`,
-            fix: `Add a ${ref.kind} named "${ref.name}" to this or another synced file, or correct the reference. A sync retries until it exists.`,
+            message: `${refName} "${ref.name}" is neither defined in this text nor synced from a repository yet.`,
+            fix: `Add a ${refName} named "${ref.name}" to this or another synced file, or correct the reference. A sync retries until it exists.`,
             line: lineFor({
               lineOfPath,
               path: segmentsOfPath(ref.path),
@@ -463,7 +564,7 @@ export async function validateManifest(
 
   // ─── Apply order ─────────────────────────────────────────────────────────
 
-  let applyOrder: Array<{ kind: string; name: string }> = [];
+  let applyOrder: ManifestValidationResult["applyOrder"] = [];
   const validEntities: CollectedEntity[] = candidates
     .filter((c) => c.result.valid)
     .map((c) => ({
@@ -473,7 +574,11 @@ export async function validateManifest(
     }));
   try {
     applyOrder = sortEntitiesByDependency({ entities: validEntities }).map(
-      ({ entity }) => ({ kind: entity.kind, name: entity.metadata.name }),
+      ({ entity }) => ({
+        apiVersion: entity.apiVersion,
+        kind: entity.kind,
+        name: entity.metadata.name,
+      }),
     );
   } catch (error) {
     globalIssues.push(

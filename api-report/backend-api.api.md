@@ -212,7 +212,7 @@ interface FetchedTarball { tarball: Uint8Array; packageJson: InstallPackageMetad
 
 ### GitOpsLockService
 ```ts
-interface GitOpsLockService { isLocked(params: { kind: string; entityId: string; }): Promise<boolean>; }
+interface GitOpsLockService { isLocked(params: { namespace?: string; kind: string; entityId: string; }): Promise<boolean>; }
 ```
 
 ### GuardedFetchError

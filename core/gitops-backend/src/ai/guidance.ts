@@ -26,13 +26,17 @@ export const WRITING_GITOPS_FILES_INSTRUCTION =
   "you have not validated. " +
   "Rules that apply to every kind: each document needs apiVersion, kind, " +
   "metadata.name and spec (spec: {} when a kind has no fields); write " +
-  "apiVersion: checkstack.io/v1 (the current version; checkstack.io/v1alpha1 " +
-  "is accepted as an alias, but do not write it in new files); several " +
+  "apiVersion: checkstack.dev/v1 for Checkstack's kinds (the part before the " +
+  "/ is the namespace of the kind; a plugin's kind uses its own, as " +
+  "{{tool:gitops.listKinds}} shows it). Any other spelling of " +
+  "Checkstack's domain is deprecated and rejected for a new object. Several " +
   "documents go in one file separated by a line with only ---. " +
   "metadata.name (lowercase letters, digits, hyphens, at most 63) together " +
-  "with kind is the identity of an object and must be unique; renaming it " +
-  "creates a new object and orphans the old one. Reference another object " +
-  "with { kind, name } using its metadata.name, never a database id; the " +
+  "with the namespace and kind is the identity of an object and must be " +
+  "unique; renaming it creates a new object and orphans the old one. " +
+  "Reference another object with { apiVersion, kind, name }: apiVersion is " +
+  "the target's (checkstack.dev/v1 for Checkstack's kinds) and is always " +
+  "required, name is its metadata.name, never a database id; the " +
   "target may live in another file, and a sync applies dependencies first. " +
   "Never write a credential into a file: reference a secret with " +
   "${{ secrets.NAME }} in a field the schema marks as secret, and only in " +
@@ -44,7 +48,9 @@ export const WRITING_GITOPS_FILES_INSTRUCTION =
   "metadata.name instead of metadata.title. To make editors validate the " +
   "file as you type, add the modeline from the registry's Editor support " +
   "section: # yaml-language-server: $schema=<instance>/api/gitops/v1/schemas/<Kind>.json " +
-  "(checkstack.json accepts any kind).";
+  "(<namespace>/<Kind>.json for a plugin's kind; checkstack.json accepts " +
+  "any kind). A deprecated-spelling warning from the validator on an object " +
+  "that already exists is fixed by writing the current form.";
 
 /** The tools whose availability makes the GitOps authoring playbook relevant. */
 export const WRITING_GITOPS_FILES_TOOLS = [

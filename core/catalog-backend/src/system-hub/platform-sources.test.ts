@@ -25,6 +25,7 @@ describe("gitopsEventTitle", () => {
   test("does not leak the host of an imported entity", () => {
     const title = gitopsEventTitle({
       id: "1",
+      namespace: "checkstack.dev",
       kind: "System",
       entityId: "s",
       entityName: "ledger-service",
@@ -45,6 +46,7 @@ describe("gitopsEventTitle", () => {
     for (const outcome of ["created", "updated", "deleted", "failed"] as const) {
       const title = gitopsEventTitle({
         id: "1",
+        namespace: "checkstack.dev",
         kind: "System",
         entityId: "s",
         entityName: "ledger-service",

@@ -1,3 +1,4 @@
+import { DEPRECATED_CHECKSTACK_API_VERSIONS } from "@checkstack/gitops-common";
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
 import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
@@ -9,6 +10,8 @@ import {
 } from "./kind-registry";
 import type { ReconcileContext } from "@checkstack/gitops-backend-api";
 import { CHECKSTACK_API_VERSION } from "@checkstack/gitops-common";
+
+const ALIAS = DEPRECATED_CHECKSTACK_API_VERSIONS[1]!;
 
 describe("EntityKindRegistry", () => {
   it("registers a kind and retrieves it", () => {
@@ -49,16 +52,16 @@ describe("EntityKindRegistry", () => {
     // The same registry entry, extensions and merged schema answer to either
     // spelling, so a sync treats the two manifests identically.
     expect(
-      registry.getKind({ apiVersion: "checkstack.io/v1alpha1", kind: "System" }),
+      registry.getKind({ apiVersion: ALIAS, kind: "System" }),
     ).toBe(registry.getKind({ apiVersion: CHECKSTACK_API_VERSION, kind: "System" }));
     expect(
       registry.getExtensions({
-        apiVersion: "checkstack.io/v1alpha1",
+        apiVersion: ALIAS,
         kind: "System",
       }),
     ).toEqual(registry.getExtensions({ apiVersion: CHECKSTACK_API_VERSION, kind: "System" }));
     expect(
-      registry.describeKind({ kind: "System", apiVersion: "checkstack.io/v1alpha1" }),
+      registry.describeKind({ kind: "System", apiVersion: ALIAS }),
     ).toEqual(
       registry.describeKind({ kind: "System", apiVersion: CHECKSTACK_API_VERSION }),
     );
@@ -761,29 +764,36 @@ describe("EntityKindRegistry reserved first-party namespace", () => {
     return registry;
   }
 
-  it("rejects a third-party plugin registering a first-party kind, with a clear error", () => {
-    const registry = setup();
-    expect(() =>
-      registry.register({ ...systemKind, kind: "System", label: "System", }, thirdParty("acme")),
-    ).toThrow(/third-party plugin and cannot register a kind named like the first-party kind "System"/);
+  it("rejects a third-party kind in Checkstack's namespaces, whatever the case", () => {
+    for (const namespace of [
+      "checkstack.dev",
+      "checkstack.io",
+      "Checkstack.DEV",
+      "plugins.checkstack.dev",
+    ]) {
+      const registry = setup();
+      expect(() =>
+        registry.register(
+          { ...systemKind, apiVersion: `${namespace}/v1`, kind: "Widget" },
+          thirdParty("acme"),
+        ),
+      ).toThrow(/reserved for Checkstack[\s\S]*domain of your own/);
+    }
   });
 
-  it("rejects a name that impersonates a first-party kind (case and separators)", () => {
+  it("lets a third-party plugin use any kind name in its own namespace", () => {
     const registry = setup();
-    expect(() =>
-      registry.register({ ...systemKind, kind: "S-ystem", label: "S-ystem", }, thirdParty("acme")),
-    ).toThrow(/first-party kind "System"/);
-    expect(() =>
-      registry.register({ ...systemKind, kind: "SYSTEM", label: "SYSTEM", }, thirdParty("acme")),
-    ).toThrow(/reserved/);
-  });
-
-  it("lets a third-party plugin register a kind that does not look like a first-party one", () => {
-    const registry = setup();
-    registry.register({ ...systemKind, kind: "Widget", label: "Widget", }, thirdParty("acme"));
-    expect(
-      registry.getKind({ apiVersion: CHECKSTACK_API_VERSION, kind: "Widget" }),
-    ).toBeDefined();
+    for (const kind of ["System", "SYSTEM", "Widget"]) {
+      registry.register(
+        { ...systemKind, apiVersion: "acme.com/v1", kind },
+        thirdParty("acme"),
+      );
+    }
+    expect(registry.getKinds()).toHaveLength(4);
+    expect(registry.describeKind({ kind: "System" })?.apiVersion).toBe(CHECKSTACK_API_VERSION);
+    const theirs = registry.describeKind({ kind: "System", apiVersion: "acme.com/v1" });
+    expect(theirs?.apiVersion).toBe("acme.com/v1");
+    expect(theirs?.schemaPath).toBe("/api/gitops/v1/schemas/acme.com/System.json");
   });
 
   it("lets a third-party plugin extend a first-party kind under its own namespace", () => {
@@ -867,16 +877,6 @@ describe("EntityKindRegistry reserved first-party namespace", () => {
         thirdParty("acme"),
       ),
     ).toThrow(/already a field of the kind's own spec/);
-  });
-
-  it("a first-party plugin that loads later takes its name back from a third-party plugin", () => {
-    const registry = createEntityKindRegistry();
-    registry.register({ ...systemKind, kind: "Dashboard", label: "Dashboard", }, thirdParty("acme"));
-    registry.register({ ...systemKind, kind: "Dashboard", label: "Dashboard", }, firstParty("dashboards"));
-    expect(registry.displacedRegistrations()).toEqual([
-      { what: "kind", name: "Dashboard", pluginId: "acme", displacedBy: "dashboards" },
-    ]);
-    expect(registry.getKinds()).toHaveLength(1);
   });
 
   it("applies the rules only when the host marked the plugin third-party", () => {

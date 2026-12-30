@@ -13,7 +13,8 @@ type Story = StoryObj;
 
 const provenance: Provenance = {
   id: "p1",
-  apiVersion: "checkstack.io/v1",
+  apiVersion: "checkstack.dev/v1",
+  namespace: "checkstack.dev",
   kind: "System",
   entityName: "payments-api",
   entityId: "s1",

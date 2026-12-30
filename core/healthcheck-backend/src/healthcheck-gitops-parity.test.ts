@@ -537,7 +537,7 @@ describe("GitOps <-> router parity (config-mutations.ts)", () => {
     const gitops = createWorld(setup);
     await gitops.systemExtension.reconcile({
       entity: systemEntity,
-      extensionSpec: [{ ref: { kind: "Healthcheck", name: "check-1" } }],
+      extensionSpec: [{ ref: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "check-1" } }],
       entityId: SYS_1,
       context: gitops.reconcileContext,
     });
@@ -580,7 +580,7 @@ describe("GitOps <-> router parity (config-mutations.ts)", () => {
     const gitops = createWorld(setup);
     await gitops.systemExtension.reconcile({
       entity: systemEntity,
-      extensionSpec: [{ ref: { kind: "Healthcheck", name: "check-2" } }],
+      extensionSpec: [{ ref: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "check-2" } }],
       entityId: SYS_1,
       context: gitops.reconcileContext,
     });
@@ -599,7 +599,7 @@ describe("GitOps <-> router parity (config-mutations.ts)", () => {
     });
     await gitops.systemExtension.reconcile({
       entity: systemEntity,
-      extensionSpec: [{ ref: { kind: "Healthcheck", name: "check-1" } }],
+      extensionSpec: [{ ref: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "check-1" } }],
       entityId: SYS_1,
       context: gitops.reconcileContext,
     });

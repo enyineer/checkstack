@@ -125,7 +125,7 @@ describe("buildSystemAnomalyExtension", () => {
   it("accepts a sensitivity level and reads older YAML's multiplier as its level", () => {
     const parsed = extension.specSchema.parse([
       {
-        healthcheckRef: { kind: "Healthcheck", name: "hc" },
+        healthcheckRef: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "hc" },
         fieldOverrides: { latencyMs: { sensitivity: 3 }, cpu: { sensitivity: "high" } },
       },
     ]);
@@ -135,7 +135,7 @@ describe("buildSystemAnomalyExtension", () => {
     });
     expect(
       extension.specSchema.safeParse([
-        { healthcheckRef: { kind: "Healthcheck", name: "hc" }, fieldOverrides: { cpu: { sensitivity: "loud" } } },
+        { healthcheckRef: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "hc" }, fieldOverrides: { cpu: { sensitivity: "loud" } } },
       ]).success,
     ).toBe(false);
   });
@@ -150,14 +150,14 @@ describe("buildSystemAnomalyExtension", () => {
       entity: {} as never,
       extensionSpec: [
         {
-          healthcheckRef: { kind: "Healthcheck", name: "hc-cpu" },
+          healthcheckRef: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "hc-cpu" },
           enabled: false,
           fieldOverrides: {
             "cpu.usage": { sensitivity: "very-high" },
           },
         },
         {
-          healthcheckRef: { kind: "Healthcheck", name: "hc-mem" },
+          healthcheckRef: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "hc-mem" },
           baselineWindow: "30d",
         },
       ],
@@ -191,7 +191,7 @@ describe("buildSystemAnomalyExtension", () => {
         entity: {} as never,
         extensionSpec: [
           {
-            healthcheckRef: { kind: "Healthcheck", name: "missing" },
+            healthcheckRef: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "missing" },
             enabled: false,
           },
         ],
@@ -217,7 +217,7 @@ describe("buildSystemAnomalyExtension", () => {
       return stored.updateAnomalyAssignmentConfig.mock.calls as unknown[];
     };
     expect(
-      await sync([{ healthcheckRef: { kind: "Healthcheck", name: "hc-cpu" }, enabled: false }]),
+      await sync([{ healthcheckRef: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "hc-cpu" }, enabled: false }]),
     ).toEqual([
       ["sys-1", "cfg-cpu", { enabled: false }],
       ["sys-1", "cfg-old", {}],

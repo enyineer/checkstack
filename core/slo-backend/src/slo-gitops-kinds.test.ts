@@ -101,7 +101,7 @@ describe("buildSloKind", () => {
   it("creates an objective when no existing entity id is supplied", async () => {
     const result = await kind.reconcile({
       entity: mkEntity("payments-availability", {
-        systemRef: { kind: "System", name: "payments-api" },
+        systemRef: { apiVersion: "checkstack.dev/v1", kind: "System", name: "payments-api" },
         target: 99.9,
         windowDays: 30,
       }),
@@ -135,8 +135,8 @@ describe("buildSloKind", () => {
   it("resolves an optional healthcheck ref into healthCheckConfigurationId", async () => {
     await kind.reconcile({
       entity: mkEntity("payments-http-availability", {
-        systemRef: { kind: "System", name: "payments-api" },
-        healthcheckRef: { kind: "Healthcheck", name: "payments-http" },
+        systemRef: { apiVersion: "checkstack.dev/v1", kind: "System", name: "payments-api" },
+        healthcheckRef: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "payments-http" },
         target: 99.95,
         windowDays: 7,
       }),
@@ -162,8 +162,8 @@ describe("buildSloKind", () => {
     await expect(
       kind.reconcile({
         entity: mkEntity("wrong-check", {
-          systemRef: { kind: "System", name: "payments-api" },
-          healthcheckRef: { kind: "Healthcheck", name: "other-http" },
+          systemRef: { apiVersion: "checkstack.dev/v1", kind: "System", name: "payments-api" },
+          healthcheckRef: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "other-http" },
           target: 99.9,
           windowDays: 30,
         }),
@@ -178,13 +178,13 @@ describe("buildSloKind", () => {
   it("resolves excluded dependency refs to system ids", async () => {
     await kind.reconcile({
       entity: mkEntity("core", {
-        systemRef: { kind: "System", name: "core" },
+        systemRef: { apiVersion: "checkstack.dev/v1", kind: "System", name: "core" },
         target: 99.9,
         windowDays: 30,
         dependencyExclusion: "self-only",
         excludedDependencyRefs: [
-          { kind: "System", name: "third-party-payments" },
-          { kind: "System", name: "third-party-email" },
+          { apiVersion: "checkstack.dev/v1", kind: "System", name: "third-party-payments" },
+          { apiVersion: "checkstack.dev/v1", kind: "System", name: "third-party-email" },
         ],
       }),
       context: buildContext({
@@ -209,7 +209,7 @@ describe("buildSloKind", () => {
   it("updates an existing objective when existingEntityId is supplied", async () => {
     await kind.reconcile({
       entity: mkEntity("payments", {
-        systemRef: { kind: "System", name: "payments-api" },
+        systemRef: { apiVersion: "checkstack.dev/v1", kind: "System", name: "payments-api" },
         target: 99.95,
         windowDays: 30,
       }),
@@ -235,7 +235,7 @@ describe("buildSloKind", () => {
     await expect(
       kind.reconcile({
         entity: mkEntity("payments", {
-          systemRef: { kind: "System", name: "other-api" },
+          systemRef: { apiVersion: "checkstack.dev/v1", kind: "System", name: "other-api" },
           target: 99.9,
           windowDays: 30,
         }),
@@ -253,8 +253,8 @@ describe("buildSloKind", () => {
     await expect(
       kind.reconcile({
         entity: mkEntity("payments", {
-          systemRef: { kind: "System", name: "payments-api" },
-          healthcheckRef: { kind: "Healthcheck", name: "db" },
+          systemRef: { apiVersion: "checkstack.dev/v1", kind: "System", name: "payments-api" },
+          healthcheckRef: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "db" },
           target: 99.9,
           windowDays: 30,
         }),
@@ -271,8 +271,8 @@ describe("buildSloKind", () => {
     const reconcile = (refs: Record<string, string> = { "payments-api": "sys-1", http: "hc-1" }) =>
       kind.reconcile({
         entity: mkEntity("payments", {
-          systemRef: { kind: "System", name: "payments-api" },
-          healthcheckRef: { kind: "Healthcheck", name: "http" },
+          systemRef: { apiVersion: "checkstack.dev/v1", kind: "System", name: "payments-api" },
+          healthcheckRef: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "http" },
           target: 99.9,
           windowDays: 30,
         }),
@@ -316,7 +316,7 @@ describe("buildSloKind", () => {
   it("treats pending-* entityIds as fresh creates", async () => {
     await kind.reconcile({
       entity: mkEntity("payments", {
-        systemRef: { kind: "System", name: "payments-api" },
+        systemRef: { apiVersion: "checkstack.dev/v1", kind: "System", name: "payments-api" },
         target: 99.9,
         windowDays: 30,
       }),
@@ -334,7 +334,7 @@ describe("buildSloKind", () => {
     await expect(
       kind.reconcile({
         entity: mkEntity("broken", {
-          systemRef: { kind: "System", name: "nope" },
+          systemRef: { apiVersion: "checkstack.dev/v1", kind: "System", name: "nope" },
           target: 99.9,
           windowDays: 30,
         }),
@@ -347,7 +347,7 @@ describe("buildSloKind", () => {
     stub.updateObjective.mockImplementationOnce(async () => undefined as never);
     const result = await kind.reconcile({
       entity: mkEntity("payments", {
-        systemRef: { kind: "System", name: "payments-api" },
+        systemRef: { apiVersion: "checkstack.dev/v1", kind: "System", name: "payments-api" },
         target: 99.9,
         windowDays: 30,
       }),
@@ -393,7 +393,7 @@ describe("SLO spec is derived from the editor form", () => {
   });
 
   it("uses the form's bounds (a form change reaches GitOps)", () => {
-    const base = { systemRef: { kind: "System", name: "api" }, windowDays: 30 };
+    const base = { systemRef: { apiVersion: "checkstack.dev/v1", kind: "System", name: "api" }, windowDays: 30 };
     expect(sloSpec.specSchema.safeParse({ ...base, target: 101 }).success).toBe(false);
     expect(sloSpec.specSchema.safeParse({ ...base, target: 99.9, windowDays: 4000 }).success).toBe(false);
     expect(
@@ -404,12 +404,12 @@ describe("SLO spec is derived from the editor form", () => {
   it("still accepts the pre-derivation spec shape", () => {
     expect(
       sloSpec.specSchema.safeParse({
-        systemRef: { kind: "System", name: "api" },
-        healthcheckRef: { kind: "Healthcheck", name: "api-http" },
+        systemRef: { apiVersion: "checkstack.dev/v1", kind: "System", name: "api" },
+        healthcheckRef: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "api-http" },
         target: 99.9,
         windowDays: 30,
         dependencyExclusion: "self-only",
-        excludedDependencyRefs: [{ kind: "System", name: "db" }],
+        excludedDependencyRefs: [{ apiVersion: "checkstack.dev/v1", kind: "System", name: "db" }],
         excludeMaintenanceWindows: true,
         burnRateThresholds: { warningPercent: 60 },
       }).success,

@@ -31,6 +31,7 @@ const collect = ({
       unread: [],
     },
     loadProvenance: async () => provenance,
+    isCheckstackKind: () => true,
   });
 
 describe("collectDocuments with large files", () => {
@@ -62,7 +63,9 @@ describe("collectDocuments with large files", () => {
     const now = new Date();
     const row: Provenance[number] = {
       id: "row",
-      apiVersion: "checkstack.io/v1alpha1",
+      apiVersion: "checkstack.dev/v1",
+      namespace: "checkstack.dev",
+      deprecatedSpellingAllowed: true,
       kind: "System",
       entityName: "a",
       entityTitle: null,

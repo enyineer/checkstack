@@ -58,7 +58,7 @@ The assistant uses the same model: it puts shared settings in
 settings follow the defaults.
 
 ```yaml
-apiVersion: checkstack.io/v1
+apiVersion: checkstack.dev/v1
 kind: Healthcheck
 metadata:
   name: payments-http

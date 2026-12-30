@@ -51,7 +51,8 @@ const newEntityPlugin = createFrontendPlugin({
 
 const synced: Provenance = {
   id: "prov-1",
-  apiVersion: "checkstack.io/v1",
+  apiVersion: "checkstack.dev/v1",
+  namespace: "checkstack.dev",
   kind: "System",
   entityName: "payments",
   entityId: "sys-1",

@@ -50,7 +50,8 @@ const systems = defineResource({
 
 const doc = (name: string, spec = "{}") =>
   `apiVersion: ${CHECKSTACK_API_VERSION}\nkind: System\nmetadata:\n  name: ${name}\nspec: ${spec}\n`;
-const dependingOn = (name: string) => `{ dependsOn: { kind: System, name: ${name} } }`;
+const dependingOn = (name: string) =>
+  `{ dependsOn: { apiVersion: ${CHECKSTACK_API_VERSION}, kind: System, name: ${name} } }`;
 
 const file = (path: string, content: string): DiscoveredFile => {
   const [repository, filePath] = path.split(":");
@@ -77,7 +78,11 @@ function buildWorld() {
     reconcile: async ({ entity, existingEntityId, context }) => {
       const ref = entity.spec.dependsOn;
       const dependsOn = ref
-        ? await context.resolveEntityRef({ kind: ref.kind, entityName: ref.name })
+        ? await context.resolveEntityRef({
+            apiVersion: ref.apiVersion,
+            kind: ref.kind,
+            entityName: ref.name,
+          })
         : undefined;
       const id =
         existingEntityId && objects.has(existingEntityId)

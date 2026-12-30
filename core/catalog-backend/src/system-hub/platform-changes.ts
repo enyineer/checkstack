@@ -1,3 +1,4 @@
+import { CHECKSTACK_NAMESPACE } from "@checkstack/gitops-common";
 import { automationHooks } from "@checkstack/automation-backend-api";
 import { gitopsHooks } from "@checkstack/gitops-backend-api";
 import { statusPageHooks } from "@checkstack/status-page-backend-api";
@@ -54,7 +55,10 @@ export function createPlatformChangeContributors(): RegisteredSystemHubContribut
             hook: gitopsHooks.syncEventRecorded,
             // Only the System kind has a hub; other kinds change nothing here.
             systemIds: (payload) =>
-              payload.kind === GITOPS_SYSTEM_KIND ? [payload.entityId] : [],
+              payload.kind === GITOPS_SYSTEM_KIND &&
+              (payload.namespace ?? CHECKSTACK_NAMESPACE) === CHECKSTACK_NAMESPACE
+                ? [payload.entityId]
+                : [],
           }),
         ],
       },

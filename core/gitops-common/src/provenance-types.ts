@@ -9,6 +9,10 @@ export const deletionPolicySchema = z.enum(DELETION_POLICIES);
 export const provenanceSchema = z.object({
   id: z.string().max(255).describe("Provenance entry id."),
   apiVersion: z.string().max(100).describe("API version of the manifest."),
+  namespace: z
+    .string()
+    .max(255)
+    .describe("Namespace of the kind, checkstack.dev for Checkstack's own."),
   kind: z.string().max(100).describe("Entity kind, for example System."),
   entityName: z.string().max(255).describe("Name of the entity in the manifest."),
   entityTitle: z
@@ -58,6 +62,7 @@ export type ProvenanceEventOutcome = z.infer<typeof provenanceEventOutcomeSchema
  */
 export const provenanceEventSchema = z.object({
   id: z.string(),
+  namespace: z.string(),
   kind: z.string(),
   entityId: z.string(),
   entityName: z.string(),

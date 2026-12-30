@@ -1,7 +1,10 @@
 ---
-"@checkstack/gitops-common": minor
-"@checkstack/gitops-backend": minor
+"@checkstack/gitops-common": major
+"@checkstack/gitops-backend-api": major
+"@checkstack/gitops-backend": major
 "@checkstack/gitops-frontend": minor
+"@checkstack/common": minor
+"@checkstack/backend-api": minor
 "@checkstack/catalog-backend": minor
 "@checkstack/automation-backend": minor
 "@checkstack/healthcheck-backend": minor
@@ -9,8 +12,18 @@
 "@checkstack/satellite-backend": minor
 "@checkstack/dependency-backend": minor
 "@checkstack/anomaly-backend": minor
+"@checkstack/backstage-backend": patch
 ---
 
-The current GitOps manifest `apiVersion` is now `checkstack.io/v1`. Kinds are stable from 1.0, so the envelope no longer advertises an alpha version: kind examples, generated JSON Schemas, the AI writing-files guidance, the Validate YAML panel, `gitops.validateManifest` output and stored provenance all use `checkstack.io/v1`.
+GitOps manifests now use `apiVersion: checkstack.dev/v1`, and the part before the `/` is the **namespace** of a kind. Objects are identified by namespace, kind and `metadata.name`, so a plugin's kind can reuse a name such as `System` without colliding with Checkstack's. Every reference names the `apiVersion` of its target.
 
-`checkstack.io/v1alpha1` stays accepted forever as an alias of `checkstack.io/v1`: a repository that still writes it keeps syncing unchanged, with no warning. The kind registry normalizes the alias on every lookup, so one registered kind answers to both spellings. Stored provenance rows are rewritten to the current version on their next sync, and the persisted kind id snapshot migrates the old spelling forward.
+The former spelling (`checkstack.io/v1`, `checkstack.io/v1alpha1`, or a reference without `apiVersion`) is deprecated. Objects that are already synced keep syncing without a change and show a warning that names each place and what to write. New objects written that way are rejected by the sync, **Validate YAML**, `gitops.validateManifest` and the AI tools. An object that has synced in the current form is held to it.
+
+Existing data is migrated automatically. A kind outside Checkstack's namespace shows its namespace in the UI and has its JSON Schema at `/api/gitops/v1/schemas/<namespace>/<Kind>.json`.
+
+BREAKING CHANGES:
+- A reference is `{ apiVersion, kind, name }`; `entityRefSchema` and `extractEntityRefs` require `apiVersion`.
+- `entityRefTo(kind)` is now `entityRefTo({ apiVersion?, kind })`.
+- `ReconcileContext.resolveEntityRef` requires `apiVersion`; pass the reference's own.
+- `CHECKSTACK_API_VERSION` is `checkstack.dev/v1`.
+- A third-party plugin cannot register a kind in `checkstack.dev`, `checkstack.io` or a subdomain of them. Use a domain of your own. Its kind names no longer have to differ from Checkstack's.

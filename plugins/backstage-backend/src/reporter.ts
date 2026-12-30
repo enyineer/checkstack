@@ -1,3 +1,4 @@
+import { CHECKSTACK_NAMESPACE } from "@checkstack/gitops-common";
 import { extractErrorMessage } from "@checkstack/common";
 import type { BackstageCatalogReport } from "./import-provider";
 import { canonicalEntityRef } from "./service";
@@ -136,6 +137,7 @@ export const PROVENANCE_PAGE_SIZE = 100;
 
 /** One provenance row, as `gitops.listProvenance` returns it. */
 export interface ProvenanceRow {
+  namespace: string;
   kind: string;
   status: string;
   filePath: string;
@@ -174,7 +176,13 @@ export async function readImportedLinksFromProvenance({
       offset,
     });
     for (const item of page.items) {
-      if (item.kind !== "System" || item.status === "error") continue;
+      if (
+        item.namespace !== CHECKSTACK_NAMESPACE ||
+        item.kind !== "System" ||
+        item.status === "error"
+      ) {
+        continue;
+      }
       links.push({
         entityRef: item.filePath,
         systemId: item.entityId,

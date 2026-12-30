@@ -3,6 +3,7 @@ import { z } from "zod";
 import { defineForm, field, type ResourceType } from "@checkstack/common";
 import { toGitOpsSpec } from "./form-spec";
 
+const V = "checkstack.dev/v1";
 const systemType = "catalog.system" as ResourceType;
 
 const form = defineForm(
@@ -32,20 +33,20 @@ describe("toGitOpsSpec", () => {
       ["fields", "mode", "peerRefs", "systemRef", "target"].toSorted(),
     );
     expect(
-      spec.specSchema.safeParse({ systemRef: { kind: "System", name: "api" }, target: 99 }).success,
+      spec.specSchema.safeParse({ systemRef: { apiVersion: V, kind: "System", name: "api" }, target: 99 }).success,
     ).toBe(true);
     // A raw id is not a reference.
     expect(spec.specSchema.safeParse({ systemRef: "uuid", target: 99 }).success).toBe(false);
   });
 
   it("keeps the form's bounds for plain fields", () => {
-    const result = spec.specSchema.safeParse({ systemRef: { kind: "System", name: "a" }, target: 120 });
+    const result = spec.specSchema.safeParse({ systemRef: { apiVersion: V, kind: "System", name: "a" }, target: 120 });
     expect(result.success).toBe(false);
     expect(result.error?.issues[0]?.path).toEqual(["target"]);
   });
 
   it("turns form defaults into optional spec fields (read as authored)", () => {
-    const parsed = spec.specSchema.parse({ systemRef: { kind: "System", name: "a" }, target: 50 });
+    const parsed = spec.specSchema.parse({ systemRef: { apiVersion: V, kind: "System", name: "a" }, target: 50 });
     expect(parsed.mode).toBeUndefined();
     expect(parsed.peerRefs).toBeUndefined();
   });
@@ -81,8 +82,8 @@ describe("toGitOpsSpec", () => {
     const ids: Record<string, string> = { api: "id-api", db: "id-db" };
     const value = await spec.toFormValue({
       spec: {
-        systemRef: { kind: "System", name: "api" },
-        peerRefs: [{ kind: "System", name: "db" }],
+        systemRef: { apiVersion: V, kind: "System", name: "api" },
+        peerRefs: [{ apiVersion: V, kind: "System", name: "db" }],
         target: 99.9,
         fields: { tier: "1" },
       },
@@ -94,14 +95,14 @@ describe("toGitOpsSpec", () => {
 
   it("rejects a reference to another kind (the ref kind is enforced)", async () => {
     const single = spec.specSchema.safeParse({
-      systemRef: { kind: "Healthcheck", name: "api" },
+      systemRef: { apiVersion: V, kind: "Healthcheck", name: "api" },
       target: 99,
     });
     expect(single.success).toBe(false);
     expect(single.error?.issues[0]?.path).toEqual(["systemRef", "kind"]);
     const list = spec.specSchema.safeParse({
-      systemRef: { kind: "System", name: "api" },
-      peerRefs: [{ kind: "Group", name: "x" }],
+      systemRef: { apiVersion: V, kind: "System", name: "api" },
+      peerRefs: [{ apiVersion: V, kind: "Group", name: "x" }],
       target: 99,
     });
     expect(list.success).toBe(false);
@@ -109,7 +110,7 @@ describe("toGitOpsSpec", () => {
     let resolved = false;
     await expect(
       spec.toFormValue({
-        spec: { systemRef: { kind: "Healthcheck", name: "api" }, target: 1 },
+        spec: { systemRef: { apiVersion: V, kind: "Healthcheck", name: "api" }, target: 1 },
         resolveRef: async () => {
           resolved = true;
           return "some-id";
@@ -122,7 +123,7 @@ describe("toGitOpsSpec", () => {
   it("names an unresolvable reference", async () => {
     await expect(
       spec.toFormValue({
-        spec: { systemRef: { kind: "System", name: "ghost" }, target: 1 },
+        spec: { systemRef: { apiVersion: V, kind: "System", name: "ghost" }, target: 1 },
         resolveRef: async () => undefined,
       }),
     ).rejects.toThrow(/Cannot resolve system ref "ghost" \(kind: System\)/);
@@ -130,7 +131,7 @@ describe("toGitOpsSpec", () => {
 
   it("types the spec from the form", () => {
     type Spec = z.input<typeof spec.specSchema>;
-    expectTypeOf<Spec["systemRef"]>().toEqualTypeOf<{ kind: string; name: string }>();
+    expectTypeOf<Spec["systemRef"]>().toEqualTypeOf<{ apiVersion: string; kind: string; name: string }>();
     expectTypeOf<Spec["target"]>().toEqualTypeOf<number>();
     // @ts-expect-error - the form's id key is not part of the spec
     expectTypeOf<Spec["systemId"]>().toBeNever();

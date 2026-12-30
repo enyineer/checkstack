@@ -21,7 +21,7 @@ export const automationKindDocs: KindDocs = {
       title: "Log and notify when an incident is created",
       description:
         "A grouped automation that only runs during working hours, with a trigger, a condition and a log action.",
-      yaml: `apiVersion: checkstack.io/v1
+      yaml: `apiVersion: checkstack.dev/v1
 kind: Automation
 metadata:
   name: incident-log
@@ -50,7 +50,7 @@ spec:
 `,
     },
   ],
-  minimalExample: `apiVersion: checkstack.io/v1
+  minimalExample: `apiVersion: checkstack.dev/v1
 kind: Automation
 metadata:
   name: incident-log

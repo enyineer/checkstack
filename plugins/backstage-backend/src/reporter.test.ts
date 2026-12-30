@@ -133,7 +133,7 @@ describe("reportAllProviderLinks", () => {
  * above the cap fails the test.
  */
 describe("readImportedLinksFromProvenance", () => {
-  function fakeProvenance(rows: Array<{ kind: string; status: string; filePath: string; entityId: string; sourceUrl: string | null }>) {
+  function fakeProvenance(rows: Array<{ namespace: string; kind: string; status: string; filePath: string; entityId: string; sourceUrl: string | null }>) {
     const calls: Array<{ limit: number; offset: number }> = [];
     return {
       calls,
@@ -151,6 +151,7 @@ describe("readImportedLinksFromProvenance", () => {
 
   it("pages with the contract's maximum and never exceeds it", async () => {
     const rows = Array.from({ length: 150 }, (_unused, index) => ({
+      namespace: "checkstack.dev",
       kind: "System",
       status: "synced",
       filePath: `component:default/svc-${index}`,
@@ -173,9 +174,9 @@ describe("readImportedLinksFromProvenance", () => {
 
   it("skips non-System rows and errored rows", async () => {
     const fake = fakeProvenance([
-      { kind: "System", status: "synced", filePath: "component:default/a", entityId: "sys-a", sourceUrl: null },
-      { kind: "HealthCheck", status: "synced", filePath: "component:default/b", entityId: "hc-b", sourceUrl: null },
-      { kind: "System", status: "error", filePath: "component:default/c", entityId: "sys-c", sourceUrl: null },
+      { namespace: "checkstack.dev", kind: "System", status: "synced", filePath: "component:default/a", entityId: "sys-a", sourceUrl: null },
+      { namespace: "checkstack.dev", kind: "HealthCheck", status: "synced", filePath: "component:default/b", entityId: "hc-b", sourceUrl: null },
+      { namespace: "checkstack.dev", kind: "System", status: "error", filePath: "component:default/c", entityId: "sys-c", sourceUrl: null },
     ]);
     const links = await readImportedLinksFromProvenance({
       providerId: "prov-1",

@@ -27,7 +27,7 @@ const DensityDemoSurfaces = () => (
         99.98%
       </p>
     </div>
-    {["api.checkstack.io", "db-primary", "edge-eu-west"].map((name) => (
+    {["api.example.com", "db-primary", "edge-eu-west"].map((name) => (
       <div
         key={name}
         className="flex items-center rounded-md border bg-surface px-[var(--d-pad)]"

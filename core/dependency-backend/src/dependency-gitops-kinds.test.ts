@@ -173,12 +173,12 @@ describe("buildSystemDependenciesExtension", () => {
       entityId: "sys-payments",
       extensionSpec: [
         {
-          targetRef: { kind: "System", name: "db" },
+          targetRef: { apiVersion: "checkstack.dev/v1", kind: "System", name: "db" },
           impactType: "critical",
           transitive: false,
         },
         {
-          targetRef: { kind: "System", name: "cache" },
+          targetRef: { apiVersion: "checkstack.dev/v1", kind: "System", name: "cache" },
           impactType: "degraded",
           transitive: true,
           label: "fast path",
@@ -220,7 +220,7 @@ describe("buildSystemDependenciesExtension", () => {
       entityId: "sys-payments",
       extensionSpec: [
         {
-          targetRef: { kind: "System", name: "db" },
+          targetRef: { apiVersion: "checkstack.dev/v1", kind: "System", name: "db" },
           impactType: "degraded",
           transitive: false,
         },
@@ -250,7 +250,7 @@ describe("buildSystemDependenciesExtension", () => {
       entityId: "sys-payments",
       extensionSpec: [
         {
-          targetRef: { kind: "System", name: "db" },
+          targetRef: { apiVersion: "checkstack.dev/v1", kind: "System", name: "db" },
           impactType: "critical",
           transitive: true,
           label: "primary",
@@ -285,7 +285,7 @@ describe("buildSystemDependenciesExtension", () => {
       entityId: "sys-payments",
       extensionSpec: [
         {
-          targetRef: { kind: "System", name: "db" },
+          targetRef: { apiVersion: "checkstack.dev/v1", kind: "System", name: "db" },
           impactType: "critical",
           transitive: false,
         },
@@ -325,7 +325,7 @@ describe("buildSystemDependenciesExtension", () => {
         entityId: "sys-payments",
         extensionSpec: [
           {
-            targetRef: { kind: "System", name: "self" },
+            targetRef: { apiVersion: "checkstack.dev/v1", kind: "System", name: "self" },
             impactType: "degraded",
             transitive: false,
           },
@@ -347,7 +347,7 @@ describe("buildSystemDependenciesExtension", () => {
         entityId: "sys-payments",
         extensionSpec: [
           {
-            targetRef: { kind: "System", name: "missing" },
+            targetRef: { apiVersion: "checkstack.dev/v1", kind: "System", name: "missing" },
             impactType: "degraded",
             transitive: false,
           },

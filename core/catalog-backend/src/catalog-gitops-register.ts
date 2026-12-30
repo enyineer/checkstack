@@ -109,6 +109,7 @@ export function registerCatalogGitOpsKinds({
 
       for (const entry of extensionSpec) {
         const groupId = await context.resolveEntityRef({
+          apiVersion: entry.apiVersion,
           kind: entry.kind,
           entityName: entry.name,
         });
@@ -231,6 +232,7 @@ export function registerCatalogGitOpsKinds({
       const environmentIds: string[] = [];
       for (const entry of extensionSpec) {
         const environmentId = await context.resolveEntityRef({
+          apiVersion: entry.apiVersion,
           kind: entry.kind,
           entityName: entry.name,
         });

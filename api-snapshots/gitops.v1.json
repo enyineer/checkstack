@@ -232,6 +232,9 @@
                 "items": {
                   "additionalProperties": false,
                   "properties": {
+                    "apiVersion": {
+                      "type": "string"
+                    },
                     "description": {
                       "type": "string"
                     },
@@ -326,6 +329,9 @@
                       "items": {
                         "additionalProperties": false,
                         "properties": {
+                          "apiVersion": {
+                            "type": "string"
+                          },
                           "description": {
                             "type": "string"
                           },
@@ -548,6 +554,10 @@
     "getKindVariant": {
       "input": {
         "properties": {
+          "apiVersion": {
+            "maxLength": 100,
+            "type": "string"
+          },
           "fieldPath": {
             "maxLength": 200,
             "minLength": 1,
@@ -642,6 +652,11 @@
             "maxLength": 100,
             "minLength": 1,
             "type": "string"
+          },
+          "namespace": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
           }
         },
         "required": [
@@ -696,6 +711,10 @@
                 "type": "string"
               },
               "lastSyncedAt": {},
+              "namespace": {
+                "maxLength": 255,
+                "type": "string"
+              },
               "providerId": {
                 "maxLength": 255,
                 "type": "string"
@@ -728,6 +747,7 @@
             "required": [
               "id",
               "apiVersion",
+              "namespace",
               "kind",
               "entityName",
               "entityId",
@@ -904,6 +924,9 @@
                   "items": {
                     "additionalProperties": false,
                     "properties": {
+                      "apiVersion": {
+                        "type": "string"
+                      },
                       "description": {
                         "type": "string"
                       },
@@ -998,6 +1021,9 @@
                         "items": {
                           "additionalProperties": false,
                           "properties": {
+                            "apiVersion": {
+                              "type": "string"
+                            },
                             "description": {
                               "type": "string"
                             },
@@ -1232,6 +1258,11 @@
             "minimum": 1,
             "type": "integer"
           },
+          "namespace": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
           "offset": {
             "maximum": 9007199254740991,
             "minimum": 0,
@@ -1302,6 +1333,10 @@
                   "type": "string"
                 },
                 "lastSyncedAt": {},
+                "namespace": {
+                  "maxLength": 255,
+                  "type": "string"
+                },
                 "providerId": {
                   "maxLength": 255,
                   "type": "string"
@@ -1334,6 +1369,7 @@
               "required": [
                 "id",
                 "apiVersion",
+                "namespace",
                 "kind",
                 "entityName",
                 "entityId",
@@ -1400,6 +1436,11 @@
             "maximum": 100,
             "minimum": 1,
             "type": "integer"
+          },
+          "namespace": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
           }
         },
         "required": [
@@ -1441,6 +1482,9 @@
                 "kind": {
                   "type": "string"
                 },
+                "namespace": {
+                  "type": "string"
+                },
                 "outcome": {
                   "enum": [
                     "created",
@@ -1465,6 +1509,7 @@
               },
               "required": [
                 "id",
+                "namespace",
                 "kind",
                 "entityId",
                 "entityName",
@@ -1696,6 +1741,11 @@
             "maxLength": 100,
             "minLength": 1,
             "type": "string"
+          },
+          "namespace": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
           }
         },
         "type": "object"
@@ -1749,6 +1799,10 @@
                   "type": "string"
                 },
                 "lastSyncedAt": {},
+                "namespace": {
+                  "maxLength": 255,
+                  "type": "string"
+                },
                 "providerId": {
                   "maxLength": 255,
                   "type": "string"
@@ -1781,6 +1835,7 @@
               "required": [
                 "id",
                 "apiVersion",
+                "namespace",
                 "kind",
                 "entityName",
                 "entityId",
@@ -1978,6 +2033,9 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "apiVersion": {
+                  "type": "string"
+                },
                 "kind": {
                   "type": "string"
                 },
@@ -1986,6 +2044,7 @@
                 }
               },
               "required": [
+                "apiVersion",
                 "kind",
                 "name"
               ],
@@ -2088,6 +2147,9 @@
                   "items": {
                     "additionalProperties": false,
                     "properties": {
+                      "apiVersion": {
+                        "type": "string"
+                      },
                       "kind": {
                         "type": "string"
                       },
@@ -2108,6 +2170,7 @@
                     },
                     "required": [
                       "path",
+                      "apiVersion",
                       "kind",
                       "name",
                       "resolution"

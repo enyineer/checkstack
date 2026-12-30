@@ -61,6 +61,7 @@ export const manifestDocumentResultSchema = z.object({
   references: z.array(
     z.object({
       path: z.string(),
+      apiVersion: z.string().describe("apiVersion of the referenced kind."),
       kind: z.string(),
       name: z.string(),
       resolution: manifestReferenceResolutionSchema.describe(
@@ -85,7 +86,7 @@ export const manifestValidationResultSchema = z.object({
     .array(manifestIssueSchema)
     .describe("Problems that concern the whole text, for example an apply-order cycle."),
   applyOrder: z
-    .array(z.object({ kind: z.string(), name: z.string() }))
+    .array(z.object({ apiVersion: z.string(), kind: z.string(), name: z.string() }))
     .describe("The order a sync applies the valid documents in (dependencies first)."),
   summary: z.object({
     documents: z.number().int(),

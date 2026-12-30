@@ -64,7 +64,7 @@ export async function ensureDialogData({ client, databaseUrl }: { client: Checks
       const [provider] = await rows(`select id, target from plugin_gitops.providers where type = 'gitops-github.github'`);
       if (!system || !provider) return;
       await pool.query(
-        `insert into plugin_gitops.provenance (id, api_version, kind, entity_name, entity_title, entity_id, provider_id, repository, file_path, last_sync_hash, status, last_synced_at) values ($1,'checkstack.io/v1alpha1','System','bulk-service-01','Bulk service 01',$2,$3,$4,'systems/bulk-service-01.yaml',$5,'orphaned',now() - interval '2 days')`,
+        `insert into plugin_gitops.provenance (id, api_version, namespace, kind, entity_name, entity_title, entity_id, provider_id, repository, file_path, last_sync_hash, status, last_synced_at) values ($1,'checkstack.dev/v1','checkstack.dev','System','bulk-service-01','Bulk service 01',$2,$3,$4,'systems/bulk-service-01.yaml',$5,'orphaned',now() - interval '2 days')`,
         [crypto.randomUUID(), system.id, provider.id, provider.target, createHash("sha256").update("qa").digest("hex")],
       );
     });

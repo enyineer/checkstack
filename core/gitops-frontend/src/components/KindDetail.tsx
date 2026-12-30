@@ -22,6 +22,10 @@ import {
   gitopsSchemaModeline,
   type KindDescription,
   type KindVariant,
+  CHECKSTACK_API_VERSION,
+  namespaceOf,
+  parseQualifiedKindName,
+  qualifiedKindName,
 } from "@checkstack/gitops-common";
 import { kindLabel } from "./gitopsDisplay.logic";
 import { YamlBlock } from "./YamlBlock";
@@ -49,6 +53,14 @@ function Section({ title, children }: { title: string; children: React.ReactNode
     </section>
   );
 }
+
+const referenceKindId = ({
+  apiVersion = CHECKSTACK_API_VERSION,
+  kind,
+}: {
+  apiVersion?: string;
+  kind: string;
+}): string => qualifiedKindName({ namespace: namespaceOf(apiVersion), kind });
 
 function About({
   kind,
@@ -90,8 +102,11 @@ function About({
             {docs.references?.map((reference) => (
               <li key={reference.field}>
                 <code className="font-mono text-xs">{reference.field}</code> refers to{" "}
-                <Link to={hrefForKind(reference.kind)} className={linkClass}>
-                  {kindLabel({ kind: reference.kind })}
+                <Link to={hrefForKind(referenceKindId(reference))} className={linkClass}>
+                  {kindLabel({
+                    kind: reference.kind,
+                    namespace: namespaceOf(reference.apiVersion ?? CHECKSTACK_API_VERSION),
+                  })}
                 </Link>
                 . <span className="text-muted-foreground">{reference.description}</span>
               </li>
@@ -107,7 +122,7 @@ function About({
               <span key={name}>
                 {index > 0 && ", "}
                 <Link to={hrefForKind(name)} className={linkClass}>
-                  {kindLabel({ kind: name })}
+                  {kindLabel(parseQualifiedKindName(name))}
                 </Link>
               </span>
             ))}
@@ -309,7 +324,11 @@ function Variants({ kind }: { kind: KindDescription }) {
 
 function EditorSetup({ kind }: { kind: KindDescription }) {
   const origin = globalThis.location === undefined ? "" : globalThis.location.origin;
-  const modeline = gitopsSchemaModeline({ origin, kind: kind.kind });
+  const modeline = gitopsSchemaModeline({
+    origin,
+    kind: kind.kind,
+    apiVersion: kind.apiVersion,
+  });
   return (
     <div className="space-y-4">
       <MarkdownBlock>
@@ -343,7 +362,9 @@ export function KindDetail({ kind, tab, onTabChange, hrefForKind }: KindDetailPr
     <div className="space-y-4">
       <header className="space-y-1">
         <div className="flex flex-wrap items-center gap-2">
-          <Subheading>{kindLabel({ kind: kind.kind })}</Subheading>
+          <Subheading>
+            {kindLabel({ kind: kind.kind, namespace: namespaceOf(kind.apiVersion) })}
+          </Subheading>
           <Badge variant="secondary" className="font-mono text-xs">
             kind: {kind.kind}
           </Badge>

@@ -7,7 +7,12 @@
 
 ### CHECKSTACK_API_VERSION
 ```ts
-const CHECKSTACK_API_VERSION: "checkstack.io/v1"
+const CHECKSTACK_API_VERSION: "checkstack.dev/v1"
+```
+
+### CHECKSTACK_NAMESPACE
+```ts
+const CHECKSTACK_NAMESPACE: "checkstack.dev"
 ```
 
 ### DEFAULT_APPLY_DOCS
@@ -18,6 +23,21 @@ const DEFAULT_APPLY_DOCS: Required<{ create?: string | undefined; update?: strin
 ### DELETION_POLICIES
 ```ts
 const DELETION_POLICIES: readonly ["orphan", "auto"]
+```
+
+### DEPRECATED_CHECKSTACK_API_VERSIONS
+```ts
+const DEPRECATED_CHECKSTACK_API_VERSIONS: readonly string[]
+```
+
+### DEPRECATION_WARNING_PREFIX
+```ts
+const DEPRECATION_WARNING_PREFIX: "Deprecated spelling, "
+```
+
+### DeprecatedSpelling
+```ts
+interface DeprecatedSpelling { path: string; fix: string; }
 ```
 
 ### EntityEnvelope
@@ -62,7 +82,7 @@ const GIT_MANAGED_REASON: "Managed in Git. Change it in the repository."
 
 ### GitOpsApi
 ```ts
-const GitOpsApi: ClientDefinition<{ getProvenance: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ kind: z.ZodString; entityName: z.ZodOptional<z.ZodString>; entityId: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodNullable<z.ZodObject<{ id: z.ZodString; apiVersion: z.ZodString; kind: z.ZodString; entityName: z.ZodString; entityTitle: z.ZodOptional<z.ZodNullable<z.ZodString>>; entityId: ...[len=17042 sha1=8c32f27d8060]
+const GitOpsApi: ClientDefinition<{ getProvenance: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ kind: z.ZodString; namespace: z.ZodOptional<z.ZodString>; entityName: z.ZodOptional<z.ZodString>; entityId: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodNullable<z.ZodObject<{ id: z.ZodString; apiVersion: z.ZodString; namespace: z.ZodString; kind: z.ZodString; entityName: z.ZodString; en ...[len=17544 sha1=37058a8f8fe1]
 ```
 
 ### GitOpsFormValue
@@ -82,7 +102,7 @@ interface GitOpsSpec<S extends z.ZodRawShape, R, N, O extends keyof S, V, KD ext
 
 ### GitOpsSpecField
 ```ts
-interface GitOpsSpecField { formKey: string; specKey: string; ref?: { kind: string; label: string; multiple: boolean; }; }
+interface GitOpsSpecField { formKey: string; specKey: string; ref?: { apiVersion: string; kind: string; label: string; multiple: boolean; }; }
 ```
 
 ### GitOpsSpecShape
@@ -195,6 +215,16 @@ type ProviderTypeInfo = z.infer<typeof providerTypeInfoSchema>;
 type StoredProviderConfig = z.infer<typeof storedProviderConfigSchema>;
 ```
 
+### allowsDeprecatedSpelling
+```ts
+function allowsDeprecatedSpelling({ row, detached, }: { row: { deprecatedSpellingAllowed: boolean; tracksObject: boolean; } | undefined; detached: { deprecatedSpellingAllowed: boolean; } | undefined; }): boolean
+```
+
+### apiVersionPatternOf
+```ts
+function apiVersionPatternOf(namespace: string): string
+```
+
 ### createGitopsProviderSubject
 ```ts
 const createGitopsProviderSubject: (props: { id: string; name: string; url?: string; status?: NotificationSubject["status"]; }) => NotificationSubject
@@ -210,6 +240,11 @@ const deletionPolicySchema: z.ZodEnum<{ auto: "auto"; orphan: "orphan"; }>
 const entityEnvelopeSchema: z.ZodObject<{ apiVersion: z.ZodString; kind: z.ZodString; metadata: z.ZodObject<{ name: z.ZodString; title: z.ZodOptional<z.ZodString>; description: z.ZodOptional<z.ZodString>; labels: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; annotations: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; tags: z.ZodOptional<z.ZodArray<z.ZodString>>; }, z.core.$strip>; spec: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; }, z.core.$strip>
 ```
 
+### entityKeyOf
+```ts
+function entityKeyOf({ namespace, kind, name, }: { namespace: string; kind: string; name: string; }): string
+```
+
 ### entityMetadataSchema
 ```ts
 const entityMetadataSchema: z.ZodObject<{ name: z.ZodString; title: z.ZodOptional<z.ZodString>; description: z.ZodOptional<z.ZodString>; labels: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; annotations: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; tags: z.ZodOptional<z.ZodArray<z.ZodString>>; }, z.core.$strip>
@@ -217,12 +252,12 @@ const entityMetadataSchema: z.ZodObject<{ name: z.ZodString; title: z.ZodOptiona
 
 ### entityRefSchema
 ```ts
-const entityRefSchema: z.ZodObject<{ kind: z.ZodString; name: z.ZodString; }, z.core.$strip>
+const entityRefSchema: z.ZodObject<{ apiVersion: z.ZodString; kind: z.ZodString; name: z.ZodString; }, z.core.$strip>
 ```
 
 ### entityRefTo
 ```ts
-function entityRefTo<K extends string>(kind: K): z.ZodObject<{ kind: z.ZodLiteral<K>; name: z.ZodString; }, z.core.$strip>
+function entityRefTo<K extends string>(target: { apiVersion?: string; kind: K; }): z.ZodObject<{ apiVersion: z.ZodLiteral<string>; kind: z.ZodLiteral<K>; name: z.ZodString; }, z.core.$strip>
 ```
 
 ### extractEntityRefs
@@ -233,6 +268,11 @@ function extractEntityRefs(value: unknown): EntityRef[]
 ### extractEntityRefsWithPaths
 ```ts
 function extractEntityRefsWithPaths({ value, basePath, }: { value: unknown; basePath: string; }): LocatedEntityRef[]
+```
+
+### formatDeprecationWarning
+```ts
+const formatDeprecationWarning: ({ path, fix }: DeprecatedSpelling) => string
 ```
 
 ### gitProviderConfigForm
@@ -252,7 +292,7 @@ const gitopsCapabilities: Record<"view" | "manage" | "sync" | "viewProvenance", 
 
 ### gitopsContract
 ```ts
-const gitopsContract: { getProvenance: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ kind: z.ZodString; entityName: z.ZodOptional<z.ZodString>; entityId: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodNullable<z.ZodObject<{ id: z.ZodString; apiVersion: z.ZodString; kind: z.ZodString; entityName: z.ZodString; entityTitle: z.ZodOptional<z.ZodNullable<z.ZodString>>; entityId: z.ZodString ...[len=17029 sha1=88c7e49eea7d]
+const gitopsContract: { getProvenance: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ kind: z.ZodString; namespace: z.ZodOptional<z.ZodString>; entityName: z.ZodOptional<z.ZodString>; entityId: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodNullable<z.ZodObject<{ id: z.ZodString; apiVersion: z.ZodString; namespace: z.ZodString; kind: z.ZodString; entityName: z.ZodString; entityTitle: z ...[len=17531 sha1=452641bf1fa2]
 ```
 
 ### gitopsKindRegistrySection
@@ -262,7 +302,7 @@ const gitopsKindRegistrySection: { readonly pageId: "developer"; readonly plugin
 
 ### gitopsKindSchemaPath
 ```ts
-function gitopsKindSchemaPath({ kind }: { kind: string; }): string
+function gitopsKindSchemaPath({ kind, apiVersion, }: { kind: string; apiVersion?: string; }): string
 ```
 
 ### gitopsLegacyRedirects
@@ -297,7 +337,7 @@ const gitopsRoutes: PluginRoutes<{ home: RouteDefinition<never>; } & { section: 
 
 ### gitopsSchemaModeline
 ```ts
-function gitopsSchemaModeline({ origin, kind, }: { origin: string; kind: string | undefined; }): string
+function gitopsSchemaModeline({ origin, kind, apiVersion, }: { origin: string; kind: string | undefined; apiVersion?: string; }): string
 ```
 
 ### gitopsSettingsPage
@@ -320,6 +360,21 @@ const gitopsSyncHealthAlertType: AlertType<NotificationTarget<GitopsProviderFoll
 const gitopsTourContribution: TourContribution
 ```
 
+### isDeprecatedApiVersion
+```ts
+function isDeprecatedApiVersion(apiVersion: string): boolean
+```
+
+### isDeprecationWarning
+```ts
+const isDeprecationWarning: (warning: string) => boolean
+```
+
+### isReservedNamespace
+```ts
+function isReservedNamespace(namespace: string): boolean
+```
+
 ### kindApplyDocsSchema
 ```ts
 const kindApplyDocsSchema: z.ZodObject<{ create: z.ZodOptional<z.ZodString>; update: z.ZodOptional<z.ZodString>; delete: z.ZodOptional<z.ZodString>; }, z.core.$strip>
@@ -332,12 +387,12 @@ const kindDeprecationSchema: z.ZodObject<{ since: z.ZodString; use: z.ZodOptiona
 
 ### kindDescriptionSchema
 ```ts
-const kindDescriptionSchema: z.ZodObject<{ apiVersion: z.ZodString; kind: z.ZodString; label: z.ZodOptional<z.ZodString>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; plugin: z.ZodOptional<z.ZodObject<{ id: z.ZodString; title: z.ZodString; }, z.core.$strip>>; documented: z.ZodBoolean; docs: z.ZodOptional<z.ZodObject<{ summary: z.ZodString; des ...[len=2560 sha1=e550ad94b8e4]
+const kindDescriptionSchema: z.ZodObject<{ apiVersion: z.ZodString; kind: z.ZodString; label: z.ZodOptional<z.ZodString>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; plugin: z.ZodOptional<z.ZodObject<{ id: z.ZodString; title: z.ZodString; }, z.core.$strip>>; documented: z.ZodBoolean; docs: z.ZodOptional<z.ZodObject<{ summary: z.ZodString; des ...[len=2640 sha1=b89e5117d857]
 ```
 
 ### kindDocsSchema
 ```ts
-const kindDocsSchema: z.ZodObject<{ summary: z.ZodString; description: z.ZodString; whenToUse: z.ZodOptional<z.ZodString>; examples: z.ZodArray<z.ZodObject<{ title: z.ZodString; description: z.ZodOptional<z.ZodString>; yaml: z.ZodString; }, z.core.$strip>>; minimalExample: z.ZodString; references: z.ZodOptional<z.ZodArray<z.ZodObject<{ field: z.ZodString; kind: z.ZodString; description: z.ZodString; }, z.core.$strip>>>; dependsOn: z.ZodOptional<z.ZodArray<z.ZodString>>; secrets: z.ZodOptional<z.ZodString>; onApply: z.ZodOptional<z.ZodObject<{ create: z.ZodOptional<z.ZodString>; update: z.ZodOptional<z.ZodString>; delete: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; notes: z.ZodOptional<z.ZodArray<z.ZodString>>; deprecated: z.ZodOptional<z.ZodObject<{ since: z.ZodString; use: z.ZodOptional<z.ZodString>; message: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>
+const kindDocsSchema: z.ZodObject<{ summary: z.ZodString; description: z.ZodString; whenToUse: z.ZodOptional<z.ZodString>; examples: z.ZodArray<z.ZodObject<{ title: z.ZodString; description: z.ZodOptional<z.ZodString>; yaml: z.ZodString; }, z.core.$strip>>; minimalExample: z.ZodString; references: z.ZodOptional<z.ZodArray<z.ZodObject<{ field: z.ZodString; apiVersion: z.ZodOptional<z.ZodString>; kind: z.ZodString; description: z.ZodString; }, z.core.$strip>>>; dependsOn: z.ZodOptional<z.ZodArray<z.ZodString>>; secrets: z.ZodOptional<z.ZodString>; onApply: z.ZodOptional<z.ZodObject<{ create: z.ZodOptional<z.ZodString>; update: z.ZodOptional<z.ZodString>; delete: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; notes: z.ZodOptional<z.ZodArray<z.ZodString>>; deprecated: z.ZodOptional<z.ZodObject<{ since: z.ZodString; use: z.ZodOptional<z.ZodString>; message: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### kindExampleSchema
@@ -347,7 +402,7 @@ const kindExampleSchema: z.ZodObject<{ title: z.ZodString; description: z.ZodOpt
 
 ### kindExtensionDocsSchema
 ```ts
-const kindExtensionDocsSchema: z.ZodObject<{ summary: z.ZodString; description: z.ZodString; example: z.ZodString; references: z.ZodOptional<z.ZodArray<z.ZodObject<{ field: z.ZodString; kind: z.ZodString; description: z.ZodString; }, z.core.$strip>>>; notes: z.ZodOptional<z.ZodArray<z.ZodString>>; deprecated: z.ZodOptional<z.ZodObject<{ since: z.ZodString; use: z.ZodOptional<z.ZodString>; message: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>
+const kindExtensionDocsSchema: z.ZodObject<{ summary: z.ZodString; description: z.ZodString; example: z.ZodString; references: z.ZodOptional<z.ZodArray<z.ZodObject<{ field: z.ZodString; apiVersion: z.ZodOptional<z.ZodString>; kind: z.ZodString; description: z.ZodString; }, z.core.$strip>>>; notes: z.ZodOptional<z.ZodArray<z.ZodString>>; deprecated: z.ZodOptional<z.ZodObject<{ since: z.ZodString; use: z.ZodOptional<z.ZodString>; message: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### kindPluginSchema
@@ -357,7 +412,7 @@ const kindPluginSchema: z.ZodObject<{ id: z.ZodString; title: z.ZodString; }, z.
 
 ### kindReferenceSchema
 ```ts
-const kindReferenceSchema: z.ZodObject<{ field: z.ZodString; kind: z.ZodString; description: z.ZodString; }, z.core.$strip>
+const kindReferenceSchema: z.ZodObject<{ field: z.ZodString; apiVersion: z.ZodOptional<z.ZodString>; kind: z.ZodString; description: z.ZodString; }, z.core.$strip>
 ```
 
 ### kindVariantSchema
@@ -372,7 +427,7 @@ const manifestActionSchema: z.ZodEnum<{ create: "create"; none: "none"; update: 
 
 ### manifestDocumentResultSchema
 ```ts
-const manifestDocumentResultSchema: z.ZodObject<{ index: z.ZodNumber; line: z.ZodNumber; apiVersion: z.ZodOptional<z.ZodString>; kind: z.ZodOptional<z.ZodString>; name: z.ZodOptional<z.ZodString>; valid: z.ZodBoolean; action: z.ZodEnum<{ create: "create"; none: "none"; update: "update"; unchanged: "unchanged"; }>; owner: z.ZodOptional<z.ZodObject<{ providerId: z.ZodString; repository: z.ZodString; filePath: z.ZodString; }, z.core.$strip>>; references: z.ZodArray<z.ZodObject<{ path: z.ZodString; kind: z.ZodString; name: z.ZodString; resolution: z.ZodEnum<{ missing: "missing"; synced: "synced"; manifest: "manifest"; }>; }, z.core.$strip>>; secrets: z.ZodArray<z.ZodObject<{ name: z.ZodString; exists: z.ZodBoolean; }, z.core.$strip>>; issues: z.ZodArray<z.ZodObject<{ severity: z.ZodEnum<{ error: "error"; warning: "warning"; }>; code: z.ZodString; path: z.ZodString; message: z.ZodString; fix: z.ZodOptional<z.ZodString>; line: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>>; }, z.core.$strip>
+const manifestDocumentResultSchema: z.ZodObject<{ index: z.ZodNumber; line: z.ZodNumber; apiVersion: z.ZodOptional<z.ZodString>; kind: z.ZodOptional<z.ZodString>; name: z.ZodOptional<z.ZodString>; valid: z.ZodBoolean; action: z.ZodEnum<{ create: "create"; none: "none"; update: "update"; unchanged: "unchanged"; }>; owner: z.ZodOptional<z.ZodObject<{ providerId: z.ZodString; repository: z.ZodString; filePath: z.ZodString; }, z.core.$strip>>; references: z.ZodArray<z.ZodObject<{ path: z.ZodString; apiVersion: z.ZodString; kind: z.ZodString; name: z.ZodString; resolution: z.ZodEnum<{ missing: "missing"; synced: "synced"; manifest: "manifest"; }>; }, z.core.$strip>>; secrets: z.ZodArray<z.ZodObject<{ name: z.ZodString; exists: z.ZodBoolean; }, z.core.$strip>>; issues: z.ZodArray<z.ZodObject<{ severity: z.ZodEnum<{ error: "error"; warning: "warning"; }>; code: z.ZodString; path: z.ZodString; message: z.ZodString; fix: z.ZodOptional<z.ZodString>; line: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### manifestIssueSchema
@@ -387,7 +442,12 @@ const manifestReferenceResolutionSchema: z.ZodEnum<{ missing: "missing"; synced:
 
 ### manifestValidationResultSchema
 ```ts
-const manifestValidationResultSchema: z.ZodObject<{ valid: z.ZodBoolean; documents: z.ZodArray<z.ZodObject<{ index: z.ZodNumber; line: z.ZodNumber; apiVersion: z.ZodOptional<z.ZodString>; kind: z.ZodOptional<z.ZodString>; name: z.ZodOptional<z.ZodString>; valid: z.ZodBoolean; action: z.ZodEnum<{ create: "create"; none: "none"; update: "update"; unchanged: "unchanged"; }>; owner: z.ZodOptional<z.Zo ...[len=1593 sha1=9e204cdb64d4]
+const manifestValidationResultSchema: z.ZodObject<{ valid: z.ZodBoolean; documents: z.ZodArray<z.ZodObject<{ index: z.ZodNumber; line: z.ZodNumber; apiVersion: z.ZodOptional<z.ZodString>; kind: z.ZodOptional<z.ZodString>; name: z.ZodOptional<z.ZodString>; valid: z.ZodBoolean; action: z.ZodEnum<{ create: "create"; none: "none"; update: "update"; unchanged: "unchanged"; }>; owner: z.ZodOptional<z.Zo ...[len=1643 sha1=1e1457b378ae]
+```
+
+### namespaceOf
+```ts
+function namespaceOf(apiVersion: string): string
 ```
 
 ### normalizeApiVersion
@@ -398,6 +458,11 @@ function normalizeApiVersion(apiVersion: string): string
 ### parseProviderConfig
 ```ts
 function parseProviderConfig({ form, config, secretFields, }: { form: FormDefinition; config: Record<string, unknown>; secretFields?: readonly string[]; }): ProviderConfigParse
+```
+
+### parseQualifiedKindName
+```ts
+function parseQualifiedKindName(qualified: string): { namespace: string; kind: string; }
 ```
 
 ### pluginMetadata
@@ -422,12 +487,12 @@ const provenanceEventOutcomeSchema: z.ZodEnum<{ failed: "failed"; deleted: "dele
 
 ### provenanceEventSchema
 ```ts
-const provenanceEventSchema: z.ZodObject<{ id: z.ZodString; kind: z.ZodString; entityId: z.ZodString; entityName: z.ZodString; providerId: z.ZodString; repository: z.ZodString; filePath: z.ZodString; at: z.ZodDate; hash: z.ZodString; previousHash: z.ZodNullable<z.ZodString>; outcome: z.ZodEnum<{ failed: "failed"; deleted: "deleted"; updated: "updated"; created: "created"; }>; errorMessage: z.ZodNullable<z.ZodString>; }, z.core.$strip>
+const provenanceEventSchema: z.ZodObject<{ id: z.ZodString; namespace: z.ZodString; kind: z.ZodString; entityId: z.ZodString; entityName: z.ZodString; providerId: z.ZodString; repository: z.ZodString; filePath: z.ZodString; at: z.ZodDate; hash: z.ZodString; previousHash: z.ZodNullable<z.ZodString>; outcome: z.ZodEnum<{ failed: "failed"; deleted: "deleted"; updated: "updated"; created: "created"; }>; errorMessage: z.ZodNullable<z.ZodString>; }, z.core.$strip>
 ```
 
 ### provenanceSchema
 ```ts
-const provenanceSchema: z.ZodObject<{ id: z.ZodString; apiVersion: z.ZodString; kind: z.ZodString; entityName: z.ZodString; entityTitle: z.ZodOptional<z.ZodNullable<z.ZodString>>; entityId: z.ZodString; providerId: z.ZodString; repository: z.ZodString; filePath: z.ZodString; sourceUrl: z.ZodNullable<z.ZodString>; lastSyncHash: z.ZodString; status: z.ZodEnum<{ error: "error"; synced: "synced"; orphaned: "orphaned"; }>; errorMessage: z.ZodNullable<z.ZodString>; warnings: z.ZodArray<z.ZodString>; lastSyncedAt: z.ZodDate; createdAt: z.ZodDate; }, z.core.$strip>
+const provenanceSchema: z.ZodObject<{ id: z.ZodString; apiVersion: z.ZodString; namespace: z.ZodString; kind: z.ZodString; entityName: z.ZodString; entityTitle: z.ZodOptional<z.ZodNullable<z.ZodString>>; entityId: z.ZodString; providerId: z.ZodString; repository: z.ZodString; filePath: z.ZodString; sourceUrl: z.ZodNullable<z.ZodString>; lastSyncHash: z.ZodString; status: z.ZodEnum<{ error: "error"; synced: "synced"; orphaned: "orphaned"; }>; errorMessage: z.ZodNullable<z.ZodString>; warnings: z.ZodArray<z.ZodString>; lastSyncedAt: z.ZodDate; createdAt: z.ZodDate; }, z.core.$strip>
 ```
 
 ### provenanceStatusSchema
@@ -448,6 +513,11 @@ function providerDisplayName({ config, target, }: { config?: Record<string, unkn
 ### providerTypeInfoSchema
 ```ts
 const providerTypeInfoSchema: z.ZodObject<{ id: z.ZodString; label: z.ZodString; description: z.ZodOptional<z.ZodString>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; configSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; }, z.core.$strip>
+```
+
+### qualifiedKindName
+```ts
+function qualifiedKindName({ namespace, kind, }: { namespace: string; kind: string; }): string
 ```
 
 ### readLenient
@@ -473,5 +543,10 @@ const storedProviderConfigSchema: z.ZodObject<{ target: z.ZodString; pathPattern
 ### toGitOpsSpec
 ```ts
 function toGitOpsSpec<S extends z.ZodRawShape, const R extends RefMap<S> = Record<never, never>, const N extends RenameMap<S> = Record<never, never>, const O extends keyof S = never, const V extends OverrideMap<S> = Record<never, never>, const KD extends boolean = false>({ form, refs, rename, omit, override, describe, keepDefaults, }: { form: FormDefinition<z.ZodObject<S>> | z.ZodObject<S>; refs?: R; rename?: N; omit?: readonly O[]; override?: V; describe?: Partial<Record<string, string>>; keepDefaults?: KD; }): GitOpsSpec<S, R, N, O, V, KD>
+```
+
+### upgradeDeprecatedSpelling
+```ts
+function upgradeDeprecatedSpelling({ entity, isCheckstackKind, }: { entity: EntityEnvelope; isCheckstackKind: (kind: string) => boolean; }): { entity: EntityEnvelope; deprecations: DeprecatedSpelling[]; }
 ```
 

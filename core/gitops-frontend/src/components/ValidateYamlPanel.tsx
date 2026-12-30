@@ -1,3 +1,4 @@
+import { namespaceOf, qualifiedKindName } from "@checkstack/gitops-common";
 import { useState } from "react";
 import { AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
 import {
@@ -20,6 +21,12 @@ const ACTION_LABEL: Record<string, string> = {
   unchanged: "Unchanged",
   none: "Not applied",
 };
+
+/** A kind outside Checkstack's namespace names it (`acme.com/System`). */
+const kindName = ({ apiVersion, kind }: { apiVersion?: string; kind?: string }) =>
+  apiVersion === undefined
+    ? kind
+    : qualifiedKindName({ namespace: namespaceOf(apiVersion), kind: kind ?? "" });
 
 function IssueRow({ issue }: { issue: ManifestIssue }) {
   const Icon = issue.severity === "error" ? XCircle : AlertTriangle;
@@ -97,7 +104,7 @@ export function ValidationResultView({ result }: ValidationResultViewProps) {
             )}
             <span className="text-sm font-medium text-foreground">
               Document {document.index + 1}
-              {document.kind ? `: ${document.kind}` : ""}
+              {document.kind ? `: ${kindName(document)}` : ""}
               {document.name ? ` "${document.name}"` : ""}
             </span>
             <Badge variant="secondary" className="text-xs">
@@ -121,7 +128,7 @@ export function ValidationResultView({ result }: ValidationResultViewProps) {
             <ul className="mt-2 space-y-0.5 text-xs text-muted-foreground">
               {document.references.map((reference) => (
                 <li key={`${reference.path}-${reference.kind}-${reference.name}`}>
-                  <code className="font-mono">{reference.path}</code> refers to {reference.kind} "{reference.name}":{" "}
+                  <code className="font-mono">{reference.path}</code> refers to {kindName(reference)} "{reference.name}":{" "}
                   {reference.resolution === "manifest"
                     ? "defined in this text"
                     : reference.resolution === "synced"
@@ -148,8 +155,8 @@ export function ValidationResultView({ result }: ValidationResultViewProps) {
           <Subheading headingLevel={4} className="mb-1">Apply order</Subheading>
           <ol className="list-decimal space-y-0.5 pl-5 text-muted-foreground">
             {result.applyOrder.map((entry) => (
-              <li key={`${entry.kind}/${entry.name}`}>
-                {entry.kind} <code className="font-mono">{entry.name}</code>
+              <li key={`${kindName(entry)}/${entry.name}`}>
+                {kindName(entry)} <code className="font-mono">{entry.name}</code>
               </li>
             ))}
           </ol>
@@ -192,7 +199,7 @@ export function ValidateYamlPanel({
         spellCheck={false}
         aria-label="Manifest YAML"
         className="font-mono text-sm"
-        placeholder={"apiVersion: checkstack.io/v1\nkind: System\nmetadata:\n  name: my-system\nspec: {}"}
+        placeholder={"apiVersion: checkstack.dev/v1\nkind: System\nmetadata:\n  name: my-system\nspec: {}"}
       />
       <Button
         onClick={() => onValidate({ content })}

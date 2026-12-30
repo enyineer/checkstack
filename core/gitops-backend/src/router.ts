@@ -7,7 +7,14 @@ import {
   notFound,
   withScopedTransaction,
 } from "@checkstack/backend-api";
-import { gitopsContract, parseProviderConfig } from "@checkstack/gitops-common";
+import {
+  CHECKSTACK_NAMESPACE,
+  entityKeyOf,
+  gitopsContract,
+  namespaceOf,
+  parseProviderConfig,
+  qualifiedKindName,
+} from "@checkstack/gitops-common";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import type { QueueManager } from "@checkstack/queue-api";
 import type { SecretResolverService } from "@checkstack/secrets-backend";
@@ -77,11 +84,20 @@ export const createGitOpsRouter = ({
 }: GitOpsRouterDeps) => {
   // ─── Provenance ──────────────────────────────────────────────────────
 
-  /** Each registered kind's read rule (registration is complete by now). */
+  /**
+   * Each registered kind's read rule (registration is complete by now), keyed
+   * by namespace and kind: another namespace's `System` never gets ours.
+   */
   const readRules = (): Map<string, AccessRule> => {
     const rules = new Map<string, AccessRule>();
     for (const definition of kindRegistry.getKinds()) {
-      if (definition.readAccess) rules.set(definition.kind, definition.readAccess);
+      if (definition.readAccess) {
+        const name = qualifiedKindName({
+          namespace: namespaceOf(definition.apiVersion),
+          kind: definition.kind,
+        });
+        rules.set(name, definition.readAccess);
+      }
     }
     return rules;
   };
@@ -137,12 +153,16 @@ export const createGitOpsRouter = ({
   };
 
   const getProvenance = os.getProvenance.handler(async ({ input, context }) => {
+    const namespace = input.namespace ?? CHECKSTACK_NAMESPACE;
     const visibility = await resolveProvenanceVisibility({
       context,
       readRules: readRules(),
-      kinds: [input.kind],
+      kinds: [qualifiedKindName({ namespace, kind: input.kind })],
     });
-    const conditions = [eq(schema.provenance.kind, input.kind)];
+    const conditions = [
+      eq(schema.provenance.namespace, namespace),
+      eq(schema.provenance.kind, input.kind),
+    ];
 
     if (input.entityName) {
       conditions.push(eq(schema.provenance.entityName, input.entityName));
@@ -174,16 +194,21 @@ export const createGitOpsRouter = ({
 
   const listProvenance = os.listProvenance.handler(async ({ input, context }) => {
     const { limit, offset, status, providerId, kind } = input;
+    // A kind name alone means Checkstack's kind.
+    const namespace = input.namespace ?? (kind ? CHECKSTACK_NAMESPACE : undefined);
     const visibility = await resolveProvenanceVisibility({
       context,
       readRules: readRules(),
-      ...(kind ? { kinds: [kind] } : {}),
+      ...(kind && namespace
+        ? { kinds: [qualifiedKindName({ namespace, kind })] }
+        : {}),
     });
     const conditions = [
       provenanceVisibilitySql({ visibility }),
       status ? eq(schema.provenance.status, status) : undefined,
       providerId ? eq(schema.provenance.providerId, providerId) : undefined,
       kind ? eq(schema.provenance.kind, kind) : undefined,
+      namespace ? eq(schema.provenance.namespace, namespace) : undefined,
     ].filter((c): c is NonNullable<typeof c> => c !== undefined);
     const where = conditions.length > 0 ? and(...conditions) : undefined;
 
@@ -209,10 +234,14 @@ export const createGitOpsRouter = ({
 
   const listSyncedProvenance = os.listSyncedProvenance.handler(
     async ({ input, context }) => {
+      const { kind } = input;
+      const namespace = input.namespace ?? (kind ? CHECKSTACK_NAMESPACE : undefined);
       const visibility = await resolveProvenanceVisibility({
         context,
         readRules: readRules(),
-        ...(input.kind ? { kinds: [input.kind] } : {}),
+        ...(kind && namespace
+          ? { kinds: [qualifiedKindName({ namespace, kind })] }
+          : {}),
       });
       const visible = provenanceVisibilitySql({ visibility });
       // Every row that names an object, whatever its last sync did: the object
@@ -222,7 +251,8 @@ export const createGitOpsRouter = ({
         notLike(schema.provenance.entityId, `${CLAIM_ENTITY_ID_PREFIX}%`),
       ];
       if (visible) conditions.push(visible);
-      if (input.kind) conditions.push(eq(schema.provenance.kind, input.kind));
+      if (kind) conditions.push(eq(schema.provenance.kind, kind));
+      if (namespace) conditions.push(eq(schema.provenance.namespace, namespace));
       const rawRows = await db
         .select()
         .from(schema.provenance)
@@ -483,7 +513,7 @@ export const createGitOpsRouter = ({
       // Without its plugin the object cannot be deleted: keep the record.
       if (!kindDef && hasObjectId(prov.entityId)) {
         throw new ORPCError("CONFLICT", {
-          message: missingKindMessage({ kind: prov.kind }),
+          message: missingKindMessage({ kind: qualifiedKindName(prov) }),
         });
       }
 
@@ -527,13 +557,15 @@ export const createGitOpsRouter = ({
 
   const listProvenanceEventsHandler = os.listProvenanceEvents.handler(
     async ({ input, context }) => {
+      const namespace = input.namespace ?? CHECKSTACK_NAMESPACE;
       const visibility = await resolveProvenanceVisibility({
         context,
         readRules: readRules(),
-        kinds: [input.kind],
+        kinds: [qualifiedKindName({ namespace, kind: input.kind })],
       });
       const entityIds = filterVisibleEntityIds({
         visibility,
+        namespace,
         kind: input.kind,
         entityIds: input.entityIds,
       });
@@ -541,6 +573,7 @@ export const createGitOpsRouter = ({
       return {
         events: await listProvenanceEvents({
           db,
+          namespace,
           kind: input.kind,
           entityIds,
           limit: input.limit,
@@ -610,7 +643,12 @@ export const createGitOpsRouter = ({
     if (!described) {
       const known = kindRegistry
         .getKinds()
-        .map((definition) => definition.kind)
+        .map((definition) =>
+          qualifiedKindName({
+            namespace: namespaceOf(definition.apiVersion),
+            kind: definition.kind,
+          }),
+        )
         .toSorted();
       throw notFound({
         what: "Kind",
@@ -621,7 +659,10 @@ export const createGitOpsRouter = ({
   });
 
   const getKindVariant = os.getKindVariant.handler(async ({ input }) => {
-    const described = kindRegistry.describeKind({ kind: input.kind });
+    const described = kindRegistry.describeKind({
+      kind: input.kind,
+      apiVersion: input.apiVersion,
+    });
     const variant = described?.specSchemaDocumentation.find(
       (candidate) =>
         candidate.fieldPath === input.fieldPath &&
@@ -650,25 +691,33 @@ export const createGitOpsRouter = ({
         lookupProvenance: async ({ keys }) => {
           if (keys.length === 0) return [];
           const names = [...new Set(keys.map((k) => k.name))];
-          const wanted = new Set(keys.map((k) => `${k.kind}::${k.name}`));
+          const wanted = new Set(keys.map((k) => entityKeyOf(k)));
           const rows = await db
             .select()
             .from(schema.provenance)
             .where(inArray(schema.provenance.entityName, names));
+          return (
+            rows
+              .filter((row) =>
+                wanted.has(entityKeyOf({ ...row, name: row.entityName })),
+              )
+              // Never reveal provenance of an object the caller cannot read.
+              .filter((row) => isProvenanceRowVisible({ visibility, row }))
+          );
+        },
+        lookupDetached: async ({ keys }) => {
+          if (keys.length === 0) return [];
+          const names = [...new Set(keys.map((k) => k.name))];
+          const wanted = new Set(keys.map((k) => entityKeyOf(k)));
+          const rows = await db
+            .select()
+            .from(schema.detachedObjects)
+            .where(inArray(schema.detachedObjects.entityName, names));
           return rows
-            .filter((row) => wanted.has(`${row.kind}::${row.entityName}`))
-            // Never reveal provenance of an object the caller cannot read.
-            .filter((row) => isProvenanceRowVisible({ visibility, row }))
-            .map((row) => ({
-              kind: row.kind,
-              entityId: row.entityId,
-              entityName: row.entityName,
-              status: row.status,
-              lastSyncHash: row.lastSyncHash,
-              providerId: row.providerId,
-              repository: row.repository,
-              filePath: row.filePath,
-            }));
+            .filter((row) =>
+              wanted.has(entityKeyOf({ ...row, name: row.entityName })),
+            )
+            .filter((row) => isProvenanceRowVisible({ visibility, row }));
         },
         secretExists: async ({ name }) => {
           const cached = secretCache.get(name);

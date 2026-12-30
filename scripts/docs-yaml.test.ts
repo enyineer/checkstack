@@ -129,6 +129,7 @@ async function manifestProblems(content: string): Promise<string[]> {
     content,
     kindRegistry,
     lookupProvenance: async () => [],
+    lookupDetached: async () => [],
     secretExists: async () => true,
   });
   return [...result.issues, ...result.documents.flatMap((document) => document.issues)]

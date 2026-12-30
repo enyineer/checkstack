@@ -21,7 +21,7 @@ You can mix GitOps-managed and UI-managed resources in the same instance. Anythi
 Every YAML descriptor uses a Kubernetes-style envelope:
 
 ```yaml
-apiVersion: checkstack.io/v1
+apiVersion: checkstack.dev/v1
 kind: System
 metadata:
   name: payment-api           # url-safe id, lowercase + hyphens
@@ -38,7 +38,48 @@ spec:                         # the fields of the kind; {} when you set none
 
 You write one descriptor per resource. They can live in one big file, in per-resource files, in per-team subdirectories, whatever shape your repo prefers. The reconciler walks every YAML file it finds.
 
-The current `apiVersion` is `checkstack.io/v1`. A manifest that still says `checkstack.io/v1alpha1` keeps syncing unchanged: that spelling is accepted forever as an alias of `checkstack.io/v1`, so an existing repository needs no change.
+### Namespaces and identity
+
+The part of `apiVersion` before the `/` is the **namespace** of a kind: `checkstack.dev` for the kinds that come with Checkstack, a domain of its own for the kinds of a third-party plugin. An object is identified by namespace, `kind` and `metadata.name`. The version after the `/` is not part of it. So a plugin's `acme.com/v1` kind `System` named `shop` and your `checkstack.dev/v1` System `shop` are two objects, each with its own sync state and history.
+
+The same applies to [references](#references-to-other-files): a reference always names the `apiVersion` of its target.
+
+### Deprecated spelling
+
+Before 1.0, Checkstack's `apiVersion` was `checkstack.io/v1` (or `checkstack.io/v1alpha1`), and a reference had no `apiVersion`. That spelling is deprecated.
+
+```yaml partial
+# Deprecated
+apiVersion: checkstack.io/v1alpha1
+kind: SLO
+metadata:
+  name: payments-availability
+spec:
+  systemRef:
+    kind: System
+    name: payments-api
+  target: 99.9
+  windowDays: 30
+```
+
+```yaml
+# Current
+apiVersion: checkstack.dev/v1
+kind: SLO
+metadata:
+  name: payments-availability
+spec:
+  systemRef:
+    apiVersion: checkstack.dev/v1
+    kind: System
+    name: payments-api
+  target: 99.9
+  windowDays: 30
+```
+
+- **Files you already sync keep working.** The object is applied as before and carries a warning on its sync status that names each place and what to write instead. You do not need to change anything to upgrade.
+- **New objects must use the current form.** A sync, **Validate YAML** and the AI tools reject a new object written the old way, and list every place at once.
+- **Moving a file is permanent.** After an object has synced in the current form, the old spelling is rejected for it too. The object stays as it was; fix the file to continue.
 
 ## Which kinds are supported
 
@@ -150,11 +191,12 @@ Use Kubernetes-style structured references to link descriptors together:
 spec:
   healthchecks:
     - ref:
+        apiVersion: checkstack.dev/v1
         kind: Healthcheck
         name: payment-db-check
 ```
 
-A reference must name the kind the field expects: a health check reference where a system is expected is rejected when the file is validated.
+A reference names the `apiVersion`, the `kind` and the `metadata.name` of its target, for Checkstack's kinds too. It must name the kind the field expects: a health check reference where a system is expected is rejected when the file is validated.
 
 The reconciler builds a dependency graph from these refs and visits descriptors in topological order, so by the time `payment-api` is reconciled, `payment-db-check` already exists.
 

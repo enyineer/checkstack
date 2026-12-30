@@ -253,7 +253,7 @@ type HealthcheckSpec = z.input<typeof healthcheckSpecSchema>;
 const systemHealthcheckExtensionSchema = z
   .array(
     z.object({
-      ref: entityRefTo("Healthcheck").describe(
+      ref: entityRefTo({ kind: "Healthcheck" }).describe(
         "The Healthcheck to assign: { kind: Healthcheck, name: <metadata.name> }.",
       ),
       degradedThreshold: z
@@ -665,6 +665,7 @@ export function buildSystemHealthcheckExtension(
 
       for (const entry of extensionSpec) {
         const configId = await context.resolveEntityRef({
+          apiVersion: entry.ref.apiVersion,
           kind: entry.ref.kind,
           entityName: entry.ref.name,
         });
