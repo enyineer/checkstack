@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { createGuardedFetch } from "@checkstack/backend-api";
 import path from "node:path";
 
 import type {
@@ -38,7 +39,20 @@ export type ContainerFetch = (
   init: ContainerFetchInit,
 ) => Promise<Response>;
 
-const defaultFetch: ContainerFetch = (url, init) => fetch(url, init);
+/** The guarded fetch only logs at debug; a check has no log sink for that. */
+const silentLogger = {
+  debug: () => {},
+  info: () => {},
+  warn: () => {},
+  error: () => {},
+};
+
+// http(s) endpoints go through the egress guard (no cloud-metadata or
+// link-local address, checked on every redirect hop). A unix socket is local.
+const guardedFetch = createGuardedFetch({ logger: silentLogger });
+
+export const defaultContainerFetch: ContainerFetch = (url, init) =>
+  init.unix === undefined ? guardedFetch(url, init) : fetch(url, init);
 
 /**
  * Resolve an operator-supplied endpoint into a base URL + optional unix socket
@@ -287,7 +301,7 @@ export function createRuntimeApi({
   endpoint,
   container,
   timeoutMs,
-  fetchImpl = defaultFetch,
+  fetchImpl = defaultContainerFetch,
   socketAllowlist = readContainerSocketAllowlist(),
   maxResponseBytes = CONTAINER_MAX_RESPONSE_BYTES,
   signal,

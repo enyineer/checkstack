@@ -1,3 +1,4 @@
+import { tlsServerName, withGuardedAddress } from "@checkstack/net-probe-utils";
 import { z } from "zod";
 import { guardClient } from "./driver-guard";
 import { Client, type ClientConfig } from "pg";
@@ -261,10 +262,14 @@ export interface DbClient {
   }>;
 }
 
-// Default client using pg
-const defaultDbClient: DbClient = {
-  async connect(config) {
-    const client = new Client(config);
+/**
+ * Connect to the checked address of the configured host, keeping the name for
+ * TLS verification. A path is a unix socket and is passed on as it is.
+ */
+async function connectPinned(config: ClientConfig): Promise<Client> {
+  const host = config.host ?? "localhost";
+  const open = async (target: ClientConfig) => {
+    const client = new Client(target);
     guardClient({ client });
     try {
       await client.connect();
@@ -273,6 +278,26 @@ const defaultDbClient: DbClient = {
       client.end().catch(() => {});
       throw error;
     }
+    return client;
+  };
+  if (host.startsWith("/")) return open(config);
+  return withGuardedAddress({
+    host,
+    attempt: ({ ip }) => {
+      const servername = tlsServerName(host);
+      const ssl =
+        typeof config.ssl === "object" && servername !== undefined
+          ? { ...config.ssl, servername }
+          : config.ssl;
+      return open({ ...config, host: ip, ssl });
+    },
+  });
+}
+
+// Default client using pg
+const defaultDbClient: DbClient = {
+  async connect(config) {
+    const client = await connectPinned(config);
     return {
       async query(sql: string): Promise<DbQueryResult> {
         const result = await client.query(sql);

@@ -1,3 +1,5 @@
+import { isIPv6 } from "node:net";
+import { resolveAndValidateAddresses } from "@checkstack/backend-api";
 import snmp, { type V3User, type Varbind } from "net-snmp";
 import "./ber-guard";
 import type { RawSnmpVarbind } from "./snmp-varbind";
@@ -29,7 +31,9 @@ export interface RawSnmpVarbindWithOid extends RawSnmpVarbind {
 const GET_CHUNK_SIZE = 10;
 
 /** Builds an {@link SnmpSession} from validated strategy config (injectable for tests). */
-export type SnmpSessionFactory = (config: SnmpConfig) => SnmpSession;
+export type SnmpSessionFactory = (
+  config: SnmpConfig,
+) => SnmpSession | Promise<SnmpSession>;
 
 /**
  * The subset of a `net-snmp` `Session` this plugin consumes: a callback-style
@@ -114,6 +118,7 @@ export const defaultRawSnmpSessionFactory: RawSnmpSessionFactory = (config) => {
     timeout: config.timeout,
     retries: 0,
     version: toSnmpVersion(config.version),
+    transport: isIPv6(config.host) ? "udp6" : "udp4",
   } as const;
 
   return config.version === "3"
@@ -233,5 +238,10 @@ export function createSnmpSession({
  * Default factory: builds a real, error-contained `net-snmp` session from
  * validated strategy config.
  */
-export const defaultSnmpSessionFactory: SnmpSessionFactory = (config) =>
-  createSnmpSession({ config });
+export const defaultSnmpSessionFactory: SnmpSessionFactory = async (config) => {
+  // Resolved and checked once; the datagrams go to that address. IPv4 first,
+  // as a UDP send reports no unreachable address to move on from.
+  const { addresses } = await resolveAndValidateAddresses({ host: config.host });
+  const chosen = addresses.find((a) => a.family === 4) ?? addresses[0];
+  return createSnmpSession({ config: { ...config, host: chosen.address } });
+};

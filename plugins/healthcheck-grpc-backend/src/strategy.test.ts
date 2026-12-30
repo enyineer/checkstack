@@ -1,3 +1,4 @@
+import { formatGrpcAddress, grpcChannelTarget } from "./strategy";
 import { setOutboundTrustProvider } from "@checkstack/backend-api/host";
 import { afterEach, describe, expect, it, mock } from "bun:test";
 import tls from "node:tls";
@@ -349,5 +350,33 @@ describe("GrpcHealthCheckStrategy", () => {
       expect(aggregated.servingCount.count).toBe(0);
       expect(aggregated.successRate.rate).toBe(0);
     });
+  });
+});
+
+describe("gRPC channel target", () => {
+  it("brackets an IPv6 address so the port stays the port", () => {
+    expect(formatGrpcAddress({ host: "2001:db8::1", port: 50_051 })).toBe(
+      "[2001:db8::1]:50051",
+    );
+    expect(formatGrpcAddress({ host: "[2001:db8::1]", port: 443 })).toBe(
+      "[2001:db8::1]:443",
+    );
+    expect(formatGrpcAddress({ host: "grpc.internal", port: 443 })).toBe(
+      "grpc.internal:443",
+    );
+  });
+
+  it("dials the checked address under the configured name", () => {
+    const channel = grpcChannelTarget({
+      host: "grpc.internal",
+      port: 443,
+      ip: "10.0.0.7",
+      useTls: true,
+    });
+    expect(channel.address).toBe("10.0.0.7:443");
+    expect(channel.options["grpc.default_authority"]).toBe("grpc.internal:443");
+    expect(channel.options["grpc.ssl_target_name_override"]).toBe(
+      "grpc.internal",
+    );
   });
 });

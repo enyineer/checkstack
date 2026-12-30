@@ -1,8 +1,11 @@
+import { tlsServerName, withGuardedAddress } from "@checkstack/net-probe-utils";
 import { z } from "zod";
+import { isIPv6 } from "node:net";
 import * as grpc from "@grpc/grpc-js";
 import {
   MAX_HOSTNAME_CHARS,
   MAX_IDENTIFIER_CHARS,
+  resolveEgressProxy,
   resolveOutboundCaIf,
   withTrustCheckstackCertificates,
 } from "@checkstack/backend-api";
@@ -225,17 +228,74 @@ export function buildGrpcCredentials({
     : grpc.credentials.createSsl(Buffer.from(ca.join("\n")));
 }
 
+/** `host:port`, with an IPv6 address in brackets (grpc needs them). */
+export function formatGrpcAddress({
+  host,
+  port,
+}: {
+  host: string;
+  port: number;
+}): string {
+  const bare = host.replaceAll(/^\[|\]$/g, "");
+  return isIPv6(bare) ? `[${bare}]:${port}` : `${bare}:${port}`;
+}
+
+interface GrpcChannelTarget {
+  address: string;
+  options: grpc.ChannelOptions;
+}
+
+/**
+ * Where the channel connects: the checked address `ip`, with the configured
+ * name as `:authority` and as the TLS server name. Behind an egress proxy the
+ * proxy resolves the name, so it is passed on unchanged.
+ */
+export function grpcChannelTarget({
+  host,
+  port,
+  ip,
+  useTls,
+}: {
+  host: string;
+  port: number;
+  ip: string;
+  useTls: boolean;
+}): GrpcChannelTarget {
+  const authority = formatGrpcAddress({ host, port });
+  const { proxy } = resolveEgressProxy({
+    url: new URL(`https://${authority}`),
+    proxyUrl: undefined,
+    noProxy: undefined,
+  });
+  if (proxy !== undefined) return { address: authority, options: {} };
+  const name = tlsServerName(host);
+  return {
+    address: formatGrpcAddress({ host: ip, port }),
+    options: {
+      "grpc.enable_http_proxy": 0,
+      "grpc.default_authority": authority,
+      ...(useTls && name !== undefined
+        ? { "grpc.ssl_target_name_override": name }
+        : {}),
+    },
+  };
+}
+
 // Default client using @grpc/grpc-js
-const defaultGrpcClient: GrpcHealthClient = {
+export const defaultGrpcClient: GrpcHealthClient = {
   check(options) {
-    return new Promise((resolve, reject) => {
-      const address = `${options.host}:${options.port}`;
+    const dial = (channel: GrpcChannelTarget) =>
+      new Promise<{ status: GrpcHealthStatusType }>((resolve, reject) => {
       const credentials = buildGrpcCredentials({
         useTls: options.useTls,
         ca: options.ca,
       });
 
-      const client = new grpc.Client(address, credentials);
+      const client = new grpc.Client(
+        channel.address,
+        credentials,
+        channel.options,
+      );
 
       // Use the standard gRPC Health Checking Protocol
       const healthCheckPath = "/grpc.health.v1.Health/Check";
@@ -296,6 +356,16 @@ const defaultGrpcClient: GrpcHealthClient = {
           });
         },
       );
+      });
+    // Resolved and checked once; the channel dials that address.
+    return withGuardedAddress({
+      host: options.host,
+      attempt: ({ ip }) => dial(grpcChannelTarget({ ...options, ip })),
+      // grpc reports an unreachable address as UNAVAILABLE, not a socket code.
+      isUnreachable: (error) =>
+        error instanceof Error &&
+        "code" in error &&
+        error.code === grpc.status.UNAVAILABLE,
     });
   },
 };

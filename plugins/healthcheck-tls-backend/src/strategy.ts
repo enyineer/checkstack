@@ -1,3 +1,4 @@
+import { tlsServerName, withGuardedAddress } from "@checkstack/net-probe-utils";
 import { z } from "zod";
 import type { TlsChainEntry } from "@checkstack/healthcheck-common";
 import { isIP } from "node:net";
@@ -297,6 +298,25 @@ export interface TlsClient {
   }): Promise<TimedTlsConnection>;
 }
 
+/**
+ * The socket dials an address, so the name to verify is stated: the SNI name,
+ * else the configured host.
+ */
+function tlsIdentityOptions({
+  host,
+  servername,
+}: {
+  host: string;
+  servername?: string;
+}): Pick<tls.ConnectionOptions, "servername" | "checkServerIdentity"> {
+  const name = servername ?? tlsServerName(host);
+  if (name !== undefined) return { servername: name };
+  return {
+    checkServerIdentity: (_dialed, certificate) =>
+      tls.checkServerIdentity(host, certificate),
+  };
+}
+
 // Default client using Node.js tls module.
 //
 // Deliberately NO "Trust Checkstack's certificates" option here: this check's
@@ -306,14 +326,15 @@ export interface TlsClient {
 // ALLOWED list in scripts/outbound-tls-trust-guard.test.ts.
 const defaultTlsClient: TlsClient = {
   connect(options): Promise<TimedTlsConnection> {
-    return new Promise((resolve, reject) => {
+    const dial = (ip: string) =>
+      new Promise<TimedTlsConnection>((resolve, reject) => {
       const start = performance.now();
       let tcpConnectedAt: number | undefined;
       const socket = tls.connect(
         {
-          host: options.host,
+          host: ip,
           port: options.port,
-          ...(options.servername === undefined ? {} : { servername: options.servername }),
+          ...tlsIdentityOptions(options),
           rejectUnauthorized: options.rejectUnauthorized,
           timeout: options.timeout,
         },
@@ -353,6 +374,11 @@ const defaultTlsClient: TlsClient = {
         socket.destroy();
         reject(new Error("Connection timeout"));
       });
+    });
+    // Resolved and checked once; the socket dials that address.
+    return withGuardedAddress({
+      host: options.host,
+      attempt: ({ ip }) => dial(ip),
     });
   },
 };

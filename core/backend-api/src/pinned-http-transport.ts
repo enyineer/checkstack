@@ -28,6 +28,14 @@ import zlib from "node:zlib";
 import { Transform, type Readable } from "node:stream";
 import { findBlockingCidr, SsrfBlockedError } from "./ssrf-guard";
 
+/** The TLS settings a pinned request takes (the ones `fetch`'s `tls` names). */
+export interface PinnedTlsOptions {
+  ca?: string | string[];
+  cert?: string;
+  key?: string;
+  rejectUnauthorized?: boolean;
+}
+
 /** One validated address the connection may use. */
 export interface PinnedAddress {
   address: string;
@@ -311,14 +319,14 @@ export async function pinnedHttpRequest({
   init,
   addresses,
   denyCidrs,
-  ca,
+  tls,
 }: {
   url: string;
   init: RequestInit;
   addresses: readonly PinnedAddress[];
   denyCidrs: readonly string[];
-  /** Trusted CAs (default roots plus extras) for an https request. */
-  ca?: readonly string[];
+  /** TLS settings of an https request: trusted CAs, client certificate. */
+  tls?: PinnedTlsOptions;
 }): Promise<Response> {
   const parsed = new URL(url);
   const isHttps = parsed.protocol === "https:";
@@ -366,7 +374,7 @@ export async function pinnedHttpRequest({
     // A fresh connection per request: a pooled keep-alive socket could have
     // been opened by another guard instance with a looser denylist.
     agent: false,
-    ...(isHttps && ca !== undefined ? { ca: [...ca] } : {}),
+    ...(isHttps ? tls : {}),
   };
 
   return new Promise<Response>((resolve, reject) => {

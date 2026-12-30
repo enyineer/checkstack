@@ -73,7 +73,7 @@ class FakeSsh2Client extends EventEmitter {
 }
 
 const baseConfig = {
-  host: "h",
+  host: "127.0.0.1",
   port: 22,
   username: "u",
   readyTimeout: 1000,
@@ -127,12 +127,24 @@ describe("createSsh2Client host key verification", () => {
   });
 });
 
+describe("createSsh2Client egress", () => {
+  it("dials the checked address and refuses a link-local one", async () => {
+    const { fake, client } = setup();
+    await expect(
+      client.connect({ ...baseConfig, host: "169.254.169.254" }),
+    ).rejects.toThrow(/denied egress range/);
+    expect(fake.connectOptions).toBeUndefined();
+  });
+});
+
 describe("createSsh2Client abort", () => {
   it("destroys the client and rejects when the signal aborts mid-handshake", async () => {
     const { fake, client } = setup();
     fake.hang = true;
     const controller = new AbortController();
     const pending = client.connect({ ...baseConfig, signal: controller.signal });
+    // The address is resolved first; abort once the client is connecting.
+    await Bun.sleep(1);
     controller.abort();
     await expect(pending).rejects.toThrow(/aborted/);
     expect(fake.destroyed).toBe(1);

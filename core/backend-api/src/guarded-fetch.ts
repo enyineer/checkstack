@@ -41,9 +41,31 @@ import {
   resolveAndValidateAddresses,
   DEFAULT_EGRESS_DENY_CIDRS,
 } from "./ssrf-guard";
-import { pinnedHttpRequest, type PinnedAddress } from "./pinned-http-transport";
+import {
+  pinnedHttpRequest,
+  type PinnedAddress,
+  type PinnedTlsOptions,
+} from "./pinned-http-transport";
+import { z } from "zod";
 import { proxyEnvAppliesTo, type ProxyEnv } from "./egress-proxy-env";
 import { resolveOutboundCa } from "./outbound-tls-trust";
+
+const tlsInitSchema = z.object({
+  tls: z
+    .object({
+      ca: z.union([z.string(), z.array(z.string())]).optional(),
+      cert: z.string().optional(),
+      key: z.string().optional(),
+      rejectUnauthorized: z.boolean().optional(),
+    })
+    .optional(),
+});
+
+/** The `tls` settings of a request init (Bun's `fetch` extension), if any. */
+function tlsOfInit(init: RequestInit): PinnedTlsOptions | undefined {
+  const parsed = tlsInitSchema.safeParse(init);
+  return parsed.success ? parsed.data.tls : undefined;
+}
 
 /** Schemes a guarded fetch may request. */
 const ALLOWED_SCHEMES = new Set(["http:", "https:"]);
@@ -128,8 +150,16 @@ export function createGuardedFetch({
     }
     // The platform's extra trusted certificates (Settings > Outbound network),
     // resolved per request so a change applies on every pod without a restart.
-    const ca =
-      parsed.protocol === "https:" ? await resolveOutboundCa() : undefined;
+    // A CA the caller states itself takes precedence.
+    const callerTls = tlsOfInit(init);
+    const platformCa =
+      parsed.protocol === "https:" && callerTls?.ca === undefined
+        ? await resolveOutboundCa()
+        : undefined;
+    const tls: PinnedTlsOptions | undefined =
+      platformCa === undefined
+        ? callerTls
+        : { ...callerTls, ca: [...platformCa] };
     if (
       proxyEnvAppliesTo({
         url: parsed,
@@ -139,7 +169,7 @@ export function createGuardedFetch({
       return fetch(url, {
         ...init,
         redirect: "manual",
-        ...(ca === undefined ? {} : ({ tls: { ca } } as object)),
+        ...(tls === undefined ? {} : ({ tls } as object)),
       });
     }
     return pinnedHttpRequest({
@@ -147,7 +177,7 @@ export function createGuardedFetch({
       init,
       addresses,
       denyCidrs,
-      ...(ca === undefined ? {} : { ca }),
+      ...(tls === undefined ? {} : { tls }),
     });
   };
 

@@ -3,6 +3,7 @@ import {
   MAX_URL_CHARS,
   MAX_IDENTIFIER_CHARS,
   MAX_CREDENTIAL_CHARS,
+  createGuardedFetch,
 } from "@checkstack/backend-api";
 import {
   HealthCheckStrategyBase,
@@ -154,6 +155,14 @@ type JenkinsAggregatedResult = InferAggregatedResult<
   typeof jenkinsAggregatedFields
 >;
 
+/** The guarded fetch only logs at debug; a check has no log sink for that. */
+const silentLogger = {
+  debug: () => {},
+  info: () => {},
+  warn: () => {},
+  error: () => {},
+};
+
 // ============================================================================
 // STRATEGY
 // ============================================================================
@@ -181,6 +190,16 @@ export class JenkinsHealthCheckStrategy extends HealthCheckStrategyBase<
       collectors: [{ collectorId: "healthcheck-jenkins.server-info" }],
     },
   ];
+
+  private readonly fetchImpl: typeof fetch;
+
+  constructor({
+    // Refuses cloud-metadata and link-local addresses, on every redirect hop.
+    fetchImpl = createGuardedFetch({ logger: silentLogger }),
+  }: { fetchImpl?: typeof fetch } = {}) {
+    super();
+    this.fetchImpl = fetchImpl;
+  }
 
   config: Versioned<JenkinsConfig> = new Versioned({
     version: 1,
@@ -222,12 +241,13 @@ export class JenkinsHealthCheckStrategy extends HealthCheckStrategyBase<
       `${validatedConfig.username}:${validatedConfig.apiToken}`,
     ).toString("base64")}`;
 
-    // Jenkins uses a plain fetch per request, so we can only observe the coarse
+    // Jenkins uses one fetch per request, so we can only observe the coarse
     // request round-trip. Map that to processingMs and do not attempt to split
     // out DNS/connect/TLS phases, which fetch does not expose here
     // (last-request-wins).
     const timings: TransportTimings = {};
 
+    const fetchImpl = this.fetchImpl;
     const client: JenkinsTransportClient = {
       async exec(request: JenkinsRequest): Promise<JenkinsResponse> {
         // Build URL with query params
@@ -252,7 +272,7 @@ export class JenkinsHealthCheckStrategy extends HealthCheckStrategyBase<
         };
 
         try {
-          const response = await fetch(url, {
+          const response = await fetchImpl(url, {
             method: "GET",
             headers: {
               Authorization: authHeader,

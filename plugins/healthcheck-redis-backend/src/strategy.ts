@@ -1,3 +1,4 @@
+import { tlsServerName, withGuardedAddress } from "@checkstack/net-probe-utils";
 import { z } from "zod";
 import Redis from "ioredis";
 import {
@@ -225,23 +226,49 @@ export interface RedisClient {
 export function buildRedisTlsOptions({
   tls,
   ca,
+  host,
 }: {
   tls: boolean;
   ca?: string[] | undefined;
-}): { ca?: string[] } | undefined {
+  /** The configured name: what the certificate is verified against. */
+  host?: string;
+}): { ca?: string[]; servername?: string } | undefined {
   if (!tls) return undefined;
-  return ca === undefined ? {} : { ca };
+  const servername = host === undefined ? undefined : tlsServerName(host);
+  return {
+    ...(ca === undefined ? {} : { ca }),
+    ...(servername === undefined ? {} : { servername }),
+  };
 }
 
 // Default client using ioredis
 const defaultRedisClient: RedisClient = {
-  async connect(config) {
-    const redis = new Redis({
+  connect(config) {
+    return withGuardedAddress({
       host: config.host,
+      attempt: ({ ip }) => connectRedis({ config, ip }),
+    });
+  },
+};
+
+/** One connection to the already checked address `ip`. */
+async function connectRedis({
+  config,
+  ip,
+}: {
+  config: Parameters<RedisClient["connect"]>[0];
+  ip: string;
+}): Promise<RedisConnection> {
+    const redis = new Redis({
+      host: ip,
       port: config.port,
       password: config.password,
       db: config.db,
-      tls: buildRedisTlsOptions({ tls: config.tls, ca: config.ca }),
+      tls: buildRedisTlsOptions({
+        tls: config.tls,
+        ca: config.ca,
+        host: config.host,
+      }),
       connectTimeout: config.connectTimeout,
       // Covers what connectTimeout does not: a server that accepts the
       // connection and then never answers.
@@ -278,8 +305,7 @@ const defaultRedisClient: RedisClient = {
       quit: () => redis.quit(),
       disconnect: () => redis.disconnect(),
     };
-  },
-};
+}
 
 // ============================================================================
 // STRATEGY

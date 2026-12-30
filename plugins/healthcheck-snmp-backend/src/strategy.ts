@@ -125,7 +125,7 @@ export class SnmpHealthCheckStrategy extends HealthCheckStrategyBase<
       );
     }
 
-    const session = this.sessionFactory({
+    const session = await this.sessionFactory({
       ...validatedConfig,
       host: host.data,
     });

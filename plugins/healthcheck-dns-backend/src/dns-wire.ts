@@ -1,3 +1,5 @@
+import { SsrfBlockedError } from "@checkstack/backend-api";
+import { resolveGuardedTarget } from "@checkstack/net-probe-utils";
 import { randomInt } from "node:crypto";
 import * as dgram from "node:dgram";
 import { lookup } from "node:dns/promises";
@@ -198,17 +200,26 @@ export async function resolveServer({
   timeoutMs: number;
   lookupHost?: LookupHost;
 }): Promise<DnsServerAddress> {
-  if (net.isIP(server.host) !== 0) return server;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const { address } = await Promise.race([
-      lookupHost(server.host),
+    // Looked up once, checked against the egress denylist and then used as is.
+    const { ip } = await Promise.race([
+      resolveGuardedTarget({
+        host: server.host,
+        policy: {
+          lookupFn: async (host) => {
+            const { address } = await lookupHost(host);
+            return [{ address, family: net.isIP(address) }];
+          },
+        },
+      }),
       new Promise<never>((_, reject) => {
         timer = setTimeout(() => reject(new Error("the lookup timed out")), timeoutMs);
       }),
     ]);
-    return { host: address, port: server.port };
+    return { host: ip, port: server.port };
   } catch (error) {
+    if (error instanceof SsrfBlockedError) throw error;
     // A new error on purpose: the lookup's own code (`ENOTFOUND`) would read as
     // "the checked name has no records".
     throw new Error(
