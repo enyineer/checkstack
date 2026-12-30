@@ -63,6 +63,12 @@ export function ttsCacheKey({
   return `tts:${hash}`;
 }
 
+/** What stored audio is keyed by: the engine and the settings it sounds by. */
+const soundOf = async (engine: TtsEngine) =>
+  engine.soundVersion
+    ? `${engine.id}@${await engine.soundVersion()}`
+    : engine.id;
+
 /** The text of a prompt that a call fills in later (`{{variable}}`): not known when a flow is saved. */
 const hasPlaceholder = ({ text }: { text: string }) => text.includes("{{");
 
@@ -224,12 +230,6 @@ export function createTtsService({
   }
 
   const inflight = new Map<string, Promise<TtsResult>>();
-
-  /** What stored audio is keyed by: the engine and the settings it sounds by. */
-  const soundOf = async (engine: TtsEngine) =>
-    engine.soundVersion
-      ? `${engine.id}@${await engine.soundVersion()}`
-      : engine.id;
 
   /** One chunk of a chunked engine: the shared clip, else synthesized (once per pod at a time) and stored. */
   async function chunkAudio({

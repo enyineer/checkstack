@@ -135,8 +135,12 @@ test("an unreachable phone provider is a problem until a working one is saved", 
     input: { providerId: "voice-sip.sip" },
   });
 
+  const broken = async () => {
+    const state = await health();
+    return state.broken;
+  };
   await expect
-    .poll(async () => (await health()).broken?.problemId, {
+    .poll(() => broken().then((state) => state?.problemId), {
       timeout: 90_000,
       intervals: [2000],
     })
@@ -161,7 +165,7 @@ test("an unreachable phone provider is a problem until a working one is saved", 
   trunk = await startTrunk();
   await save({ host: "127.0.0.1", port: trunk.port });
   await expect
-    .poll(async () => (await health()).broken, {
+    .poll(broken, {
       timeout: 60_000,
       intervals: [1000],
     })
