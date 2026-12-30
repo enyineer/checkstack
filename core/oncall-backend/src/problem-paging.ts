@@ -46,6 +46,7 @@ export async function onProblemOpened({
   | "skipped-no-system"
   | "skipped-silenced"
   | "skipped-unattached"
+  | "skipped-over"
 > {
   if (!problem || problem.muted) return "skipped-silenced";
   const { id: problemId, systemId } = problem;
@@ -63,6 +64,9 @@ export async function onProblemOpened({
     case "opened":
     case "existing": {
       return "paged";
+    }
+    case "closed": {
+      return "skipped-over";
     }
     case "unknown": {
       throw new Error(`Who is on call could not be determined: ${result.reason}`);

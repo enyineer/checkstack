@@ -7,6 +7,7 @@ import {
   readScopeOf,
   readScopeSql,
   resolveCallerReadScope,
+  type AuthUser,
   type ContractRouter,
 } from "@checkstack/backend-api";
 import {
@@ -46,6 +47,7 @@ import {
   serviceSecretDenial,
   usableServiceSecrets,
 } from "./service-secret-access";
+import { checkPageLinks, type PageLinkReader } from "./page-links";
 import type { PageStore } from "./page-store";
 import type { PageViews } from "./page-views";
 import type { PagingService } from "./paging-service";
@@ -174,6 +176,7 @@ export function createOncallRouter({
   usersWithOperate,
   usersWithTeamOperate,
   usersWithoutAlertChannel,
+  pageLinkReader,
 }: {
   service: OncallService;
   resolver: OnCallResolver;
@@ -182,6 +185,10 @@ export function createOncallRouter({
   paging: PagingService;
   pageStore: PageStore;
   pageViews: PageViews;
+  /** Reads problems and incidents as the caller of this request. */
+  pageLinkReader: (args: {
+    context: { user?: AuthUser; requestHeaders?: Headers };
+  }) => PageLinkReader;
   /** Which systems a non-global caller may read (team grants). */
   systemAccess: SystemAccessResolver;
   teamAccess: TeamAccessReader;
@@ -1021,6 +1028,15 @@ export function createOncallRouter({
 
     pageSystem: os.pageSystem.handler(async ({ input, context }) => {
       const user = context.user;
+      // Access was checked on the system only: what the page links to is read
+      // as the caller and must belong to that system.
+      const links = await checkPageLinks({
+        systemId: input.systemId,
+        problemId: input.problemId,
+        incidentId: input.incidentId,
+        reader: pageLinkReader({ context }),
+      });
+      if (!links.allowed) throw badRequest(links.reason);
       const result = await paging.openPage({
         systemId: input.systemId,
         problemId: input.problemId ?? null,
@@ -1043,6 +1059,11 @@ export function createOncallRouter({
         }
         case "no-policy": {
           throw badRequest("This system has no escalation policy.");
+        }
+        case "closed": {
+          throw badRequest(
+            "This problem is already resolved. Send the alert without it.",
+          );
         }
         case "existing": {
           return { pageId: result.pageId, created: false };

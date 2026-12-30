@@ -286,3 +286,30 @@ describe("matching pages with problems", () => {
     }
   });
 });
+
+describe("a problem that resolved before the page could open", () => {
+  test("is skipped, not retried", async () => {
+    expect(
+      await onProblemOpened({
+        problem: {
+          id: "p1",
+          systemId: "sys",
+          title: "Down",
+          severity: "critical",
+          muted: false,
+          episode: 1,
+          noticedAt: new Date(),
+          lastBadAt: new Date(),
+          recovering: false,
+        },
+        paging: { openPage: async () => ({ kind: "closed" }) },
+        resolveOnCall: async () => {
+          throw new Error("not asked");
+        },
+        setResponder: async () => {
+          throw new Error("not asked");
+        },
+      }),
+    ).toBe("skipped-over");
+  });
+});

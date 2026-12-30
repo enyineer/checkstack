@@ -3,6 +3,8 @@ import { runUpgradeStep, OUTWARD_STALE_AFTER_SECONDS,
   createBackendPlugin,
   coreServices,
   containsPattern,
+  createUserScopedRpcClient,
+  forwardableAuthHeadersFrom,
   type SafeDatabase,
   namesToResources,
 } from "@checkstack/backend-api";
@@ -19,7 +21,7 @@ import {
   ProblemsApi,
   problemHooks,
 } from "@checkstack/problems-common";
-import { incidentHooks } from "@checkstack/incident-common";
+import { IncidentApi, incidentHooks } from "@checkstack/incident-common";
 import { triageHooks } from "@checkstack/triage-common";
 import { voiceHooks } from "@checkstack/voice-backend-api";
 import { emitAttachmentsChanged, emitUserRemoved } from "./lifecycle";
@@ -368,11 +370,16 @@ export default createBackendPlugin({
             const { notified } = await notification.notifyUsers(args);
             return notified;
           },
-          problemIsOpen: async ({ problemId }) => {
+          problemIsOpen: async ({ problemId, episode }) => {
             const active = await problems.listActiveProblems({
               problemIds: [problemId],
             });
-            return active.length > 0;
+            return active.some(
+              (problem) =>
+                episode === null ||
+                episode === undefined ||
+                problem.episode <= episode,
+            );
           },
           setResponder: async ({ problemId, userId, onlyIfUnset }) => {
             await problems.setProblemResponder({
@@ -590,6 +597,26 @@ export default createBackendPlugin({
             pageStore,
             pageViews,
             systemAccess: createSystemAccessResolver(rpcClient),
+            pageLinkReader: ({ context }) => {
+              // A service holds every rule; anyone else is re-entered as
+              // themselves, so each object's own read gate decides.
+              const client =
+                context.user?.type === "service"
+                  ? rpcClient
+                  : createUserScopedRpcClient({
+                      internalUrl:
+                        process.env.INTERNAL_URL || "http://localhost:3000",
+                      forwardHeaders: forwardableAuthHeadersFrom(
+                        context.requestHeaders,
+                      ),
+                    });
+              return {
+                getProblem: ({ id }) =>
+                  client.forPlugin(ProblemsApi).getProblem({ id }),
+                getIncident: ({ id }) =>
+                  client.forPlugin(IncidentApi).getIncident({ id }),
+              };
+            },
             secretNames: () =>
               rpcClient.forPlugin(SecretsApi).listSecretNames(),
             usersWithoutAlertChannel,
