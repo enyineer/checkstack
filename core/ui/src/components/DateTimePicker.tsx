@@ -19,6 +19,7 @@ import {
   timeZoneLabel,
   zonedParts,
 } from "../formatting/time-zone";
+import { formatDate, formatDateTime } from "../formatting/date";
 import { useTimeZonePreference } from "../hooks/useTimeZonePreference";
 
 const DATE_FIELD_PLACEHOLDER: Record<DateField, string> = { day: "DD", month: "MM", year: "YYYY" };
@@ -28,7 +29,9 @@ export interface DateTimePickerProps {
   /** `null` while no complete, valid date is entered. */
   value: Date | null;
   onValueChange: (date: Date | null) => void;
+  /** Earlier days are disabled in the calendar; a typed earlier time is flagged. */
   minDate?: Date;
+  /** Later days are disabled in the calendar; a typed later time is flagged. */
   maxDate?: Date;
   /** Disable all interactions */
   disabled?: boolean;
@@ -64,6 +67,15 @@ const getDaysInMonth = (month: number, year: number): number =>
 
 const EMPTY_FIELDS: FieldState = { day: "", month: "", year: "", hour: "", minute: "" };
 
+/** A shorter year is still being typed; it never becomes a date. */
+const FIRST_FULL_YEAR = 1000;
+
+/** The instant compared at the precision the fields have. */
+const comparable = ({ date, dateOnly }: { date: Date; dateOnly: boolean }): number =>
+  dateOnly
+    ? new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
+    : Math.floor(date.getTime() / 60_000);
+
 /** What the fields show for an instant in a zone. */
 function fieldsOf({ value, zone }: { value: Date; zone: string | undefined }): FieldState {
   const parts = zonedParts({ t: value.getTime(), zone });
@@ -91,9 +103,11 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
   className,
 }) => {
   const isValidDate = value instanceof Date && !Number.isNaN(value.getTime());
+  const valueTime = isValidDate ? value.getTime() : null;
 
-  // Track if the change came from internal editing
-  const isInternalChange = React.useRef(false);
+  // The value the fields stand for: the last one emitted or taken over. A value
+  // that differs from it came from outside.
+  const syncedTime = React.useRef(valueTime);
 
   const preference = useTimeZonePreference();
   const zone = dateOnly ? undefined : resolveIntlZone({ preference });
@@ -119,16 +133,33 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
       : ""
     : fields.hour;
 
-  // Sync state when value prop changes from outside (not from internal editing)
+  /** Show the value as it is now, blank when there is none. */
+  const takeOverValue = () => {
+    syncedTime.current = valueTime;
+    setHourDraft(null);
+    setFields(
+      valueTime === null
+        ? EMPTY_FIELDS
+        : fieldsOf({ value: new Date(valueTime), zone }),
+    );
+  };
+
   const shownZone = React.useRef(zone);
   useEffect(() => {
-    const sameZone = shownZone.current === zone;
+    const zoneChanged = shownZone.current !== zone;
     shownZone.current = zone;
-    const wasInternal = isInternalChange.current;
-    isInternalChange.current = false;
-    if (wasInternal && sameZone) return;
-    if (isValidDate) setFields(fieldsOf({ value, zone }));
-  }, [value, isValidDate, zone]);
+    if (valueTime === syncedTime.current && !(zoneChanged && valueTime !== null)) {
+      return;
+    }
+    takeOverValue();
+  }, [valueTime, zone]);
+
+  // A parent that rejects a value keeps its old one, so the prop never changes.
+  // Once focus leaves the picker, show what the parent actually holds.
+  const [focusLeft, setFocusLeft] = useState(0);
+  useEffect(() => {
+    if (focusLeft > 0 && valueTime !== syncedTime.current) takeOverValue();
+  }, [focusLeft]);
 
   // Build date from fields or return null if any field is invalid
   const buildDate = useCallback((f: FieldState): Date | null => {
@@ -154,7 +185,7 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
       day > 31 ||
       month < 1 ||
       month > 12 ||
-      year < 1 ||
+      year < FIRST_FULL_YEAR ||
       hour < 0 ||
       hour > 23 ||
       minute < 0 ||
@@ -169,6 +200,13 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
     return new Date(instantOfZonedParts({ parts: { year, month, day, hour, minute }, zone }));
   }, [dateOnly, zone]);
 
+  const applyFields = (next: FieldState) => {
+    const date = buildDate(next);
+    syncedTime.current = date?.getTime() ?? null;
+    setFields(next);
+    onValueChange(date);
+  };
+
   const handleFieldChange = (field: keyof FieldState, inputValue: string) => {
     const filtered = filterNumeric(inputValue);
     let stored = filtered;
@@ -177,10 +215,7 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
       const converted = from12HourInput({ text: filtered, period });
       stored = converted === undefined ? "" : padZero(converted);
     }
-    const newFields = { ...fields, [field]: stored };
-    setFields(newFields);
-    isInternalChange.current = true;
-    onValueChange(buildDate(newFields));
+    applyFields({ ...fields, [field]: stored });
   };
 
   // Validate and clamp value on blur
@@ -214,14 +249,11 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
           if (!Number.isNaN(day) && !Number.isNaN(year)) {
             const maxDay = getDaysInMonth(clamped, year);
             if (day > maxDay) {
-              const newFields = {
+              applyFields({
                 ...fields,
                 month: padZero(clamped),
                 day: padZero(maxDay),
-              };
-              setFields(newFields);
-              isInternalChange.current = true;
-              onValueChange(buildDate(newFields));
+              });
               return;
             }
           }
@@ -229,23 +261,17 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
         break;
       }
       case "year": {
-        clamped = Math.max(value, 1);
-        formatted = String(clamped);
+        // An incomplete year stays as typed, and is flagged.
+        if (value < FIRST_FULL_YEAR) return;
+        formatted = String(value);
         // Also re-clamp day if year changes (for leap year Feb 29 -> 28)
         {
           const day = Number.parseInt(fields.day, 10);
           const month = Number.parseInt(fields.month, 10);
           if (!Number.isNaN(day) && !Number.isNaN(month)) {
-            const maxDay = getDaysInMonth(month, clamped);
+            const maxDay = getDaysInMonth(month, value);
             if (day > maxDay) {
-              const newFields = {
-                ...fields,
-                year: String(clamped),
-                day: padZero(maxDay),
-              };
-              setFields(newFields);
-              isInternalChange.current = true;
-              onValueChange(buildDate(newFields));
+              applyFields({ ...fields, year: formatted, day: padZero(maxDay) });
               return;
             }
           }
@@ -268,23 +294,18 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
     }
 
     if (fields[field] !== formatted) {
-      const newFields = { ...fields, [field]: formatted };
-      setFields(newFields);
-      isInternalChange.current = true;
-      onValueChange(buildDate(newFields));
+      applyFields({ ...fields, [field]: formatted });
     }
   };
 
   const handleCalendarSelect = (date: Date | undefined) => {
     if (date) {
-      const newFields = {
+      applyFields({
         ...fields,
         day: padZero(date.getDate()),
         month: padZero(date.getMonth() + 1),
         year: String(date.getFullYear()),
-      };
-      setFields(newFields);
-      onValueChange(buildDate(newFields));
+      });
       setCalendarOpen(false);
     }
   };
@@ -294,7 +315,12 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
     const day = Number.parseInt(fields.day, 10);
     const month = Number.parseInt(fields.month, 10);
     const year = Number.parseInt(fields.year, 10);
-    if (Number.isNaN(day) || Number.isNaN(month) || Number.isNaN(year)) {
+    if (
+      Number.isNaN(day) ||
+      Number.isNaN(month) ||
+      Number.isNaN(year) ||
+      year < FIRST_FULL_YEAR
+    ) {
       return undefined;
     }
     return new Date(year, month - 1, day);
@@ -307,10 +333,40 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
     return new Date(parts.year, parts.month - 1, parts.day);
   };
 
+  const firstDay = calendarDay(minDate);
+  const lastDay = calendarDay(maxDate);
+
+  const [yearFocused, setYearFocused] = useState(false);
+  const limitText = (limit: Date) =>
+    dateOnly ? formatDate(limit) : formatDateTime(limit);
+  let problem: string | undefined;
+  if (!yearFocused && fields.year !== "" && Number(fields.year) < FIRST_FULL_YEAR) {
+    problem = "Enter the year with four digits.";
+  } else if (
+    isValidDate &&
+    minDate &&
+    comparable({ date: value, dateOnly }) < comparable({ date: minDate, dateOnly })
+  ) {
+    problem = `Choose ${limitText(minDate)} or later.`;
+  } else if (
+    isValidDate &&
+    maxDate &&
+    comparable({ date: value, dateOnly }) > comparable({ date: maxDate, dateOnly })
+  ) {
+    problem = `Choose ${limitText(maxDate)} or earlier.`;
+  }
+
   return (
-    <div className={`flex items-center ${className ?? ""}`}>
+    <div
+      className={cn("flex flex-col items-start gap-1", className)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) {
+          setFocusLeft((count) => count + 1);
+        }
+      }}
+    >
       {/* Combined date and time container */}
-      <div className={`flex ${controlHeight} [@media(pointer:coarse)]:h-auto [@media(pointer:coarse)]:flex-wrap max-[360px]:h-auto max-[360px]:flex-wrap items-center overflow-hidden rounded border border-input bg-card focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background`}>
+      <div className={`flex ${controlHeight} [@media(pointer:coarse)]:h-auto [@media(pointer:coarse)]:flex-wrap max-[360px]:h-auto max-[360px]:flex-wrap items-center overflow-hidden rounded border border-input bg-card focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background${problem ? " border-destructive" : ""}`}>
         {/* Date section with calendar popup */}
         <Popover.Root open={calendarOpen} onOpenChange={setCalendarOpen}>
           <Popover.Trigger asChild>
@@ -335,7 +391,12 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
                   inputMode="numeric"
                   value={fields[field]}
                   onChange={(e) => handleFieldChange(field, e.target.value)}
-                  onBlur={() => handleFieldBlur(field)}
+                  onFocus={field === "year" ? () => setYearFocused(true) : undefined}
+                  onBlur={() => {
+                    if (field === "year") setYearFocused(false);
+                    handleFieldBlur(field);
+                  }}
+                  aria-invalid={problem ? true : undefined}
                   placeholder={DATE_FIELD_PLACEHOLDER[field]}
                   aria-label={DATE_FIELD_LABEL[field]}
                   className={cn(
@@ -361,8 +422,12 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
                 selected={getSelectedDate()}
                 onSelect={handleCalendarSelect}
                 today={calendarDay(new Date())}
-                fromDate={calendarDay(minDate)}
-                toDate={calendarDay(maxDate)}
+                disabled={[
+                  ...(firstDay ? [{ before: firstDay }] : []),
+                  ...(lastDay ? [{ after: lastDay }] : []),
+                ]}
+                startMonth={firstDay}
+                endMonth={lastDay}
                 labels={{
                   // The number as it is shown ("23"), so voice control finds the day.
                   labelDayButton: (day, { selected, today }) =>
@@ -431,10 +496,7 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
               onClick={() => {
                 if (clockFace === undefined) return;
                 const flipped = (hour24 + 12) % 24;
-                const newFields = { ...fields, hour: padZero(flipped) };
-                setFields(newFields);
-                isInternalChange.current = true;
-                onValueChange(buildDate(newFields));
+                applyFields({ ...fields, hour: padZero(flipped) });
               }}
               className={cn(
                 "ml-1 rounded px-1 text-xs font-medium text-muted-foreground hover:bg-hover disabled:opacity-50",
@@ -454,6 +516,11 @@ export const DateTimePicker: React.FC<DateTimePickerProps> = ({
         </div>
         )}
       </div>
+      {problem && (
+        <p role="alert" className="text-xs text-destructive">
+          {problem}
+        </p>
+      )}
     </div>
   );
 };
