@@ -47,6 +47,21 @@ describe.skipIf(!isIntegrationEnabled())("run ownership", () => {
   };
   const checkpoint = { scopeSnapshot: { step: 1 }, iterationScopes: { "0/repeat/1": { i: 1 } } };
 
+  it("does not see a new run as stalled when the database is west of UTC", async () => {
+    const west = testDb.openPool({ max: 1 });
+    await west.pool.query(`SET TIME ZONE 'America/New_York'`);
+    const runId = await createRunStore(west.db).createRun({
+      automationId: "a",
+      triggerId: "t",
+      triggerEventId: "e",
+      triggerPayload: {},
+      contextKey: null,
+      initialState: { scopeSnapshot: {}, owner: "first" },
+    });
+    const stalled = await createRunStateStore(west.db).findStalledRunIds(ago(60_000));
+    expect(stalled).not.toContain(runId);
+  });
+
   it("keeps a run with its execution while that is alive", async () => {
     const { runId, states } = await start();
     const claim = { runId, status: "running", staleBefore: ago(60_000) } as const;

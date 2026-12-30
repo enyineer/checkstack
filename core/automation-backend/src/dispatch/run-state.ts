@@ -176,6 +176,10 @@ export function createRunStore(
             runId: inserted.id,
             scopeSnapshot: initialState.scopeSnapshot,
             owner: initialState.owner,
+            // The instance's clock, as every later heartbeat: the column has
+            // no zone, so a database default would follow the session's.
+            lastHeartbeatAt: new Date(),
+            updatedAt: new Date(),
           });
         }
         return inserted;
