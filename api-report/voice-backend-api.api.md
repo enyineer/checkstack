@@ -60,6 +60,11 @@ type CallConversationRespondArgs = CallConversationContext & { transcript: strin
 interface CallResponder { respond(args: { stepId: string; transcript: string; }): Promise<SpeechReply | undefined>; }
 ```
 
+### CallSpeech
+```ts
+interface CallSpeech extends TtsSynthesizer { prepared(args?: { maxMs?: number; }): Promise<boolean>; }
+```
+
 ### DEFAULT_AUDIO_FORMAT
 ```ts
 const DEFAULT_AUDIO_FORMAT: AudioFormat
@@ -173,6 +178,11 @@ interface NodeConfigProblem { path: ReadonlyArray<PropertyKey>; message: string;
 ### OPENING_GRACE_MS
 ```ts
 const OPENING_GRACE_MS: 300
+```
+
+### PREPARE_BEFORE_DIAL_MS
+```ts
+const PREPARE_BEFORE_DIAL_MS: 15000
 ```
 
 ### ParsedNodeConfig
@@ -422,7 +432,7 @@ function compileCallFlow({ flow, locale, variables, nodes, onInvalid, }: { flow:
 
 ### createCallSpeech
 ```ts
-function createCallSpeech({ tts, flow, nodes, locale, signal, graceMs, queue, rewrites, log, }: { tts: TtsSynthesizer; flow: CompiledCallFlow; nodes: FlowNodeRegistry; locale: string; signal?: AbortSignal; graceMs?: number; queue?: PreparationQueue; rewrites?: ReadonlyMap<string, Promise<string>>; log?: (message: string) => void; }): TtsSynthesizer
+function createCallSpeech({ tts, flow, nodes, locale, signal, graceMs, queue, rewrites, log, }: { tts: TtsSynthesizer; flow: CompiledCallFlow; nodes: FlowNodeRegistry; locale: string; signal?: AbortSignal; graceMs?: number; queue?: PreparationQueue; rewrites?: ReadonlyMap<string, Promise<string>>; log?: (message: string) => void; }): CallSpeech
 ```
 
 ### createPreparationQueue

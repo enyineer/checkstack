@@ -254,10 +254,10 @@ For a provider with `usesPlatformSpeech`, the platform passes a synthesizer of t
 const tts = createCallSpeech({ tts: platformTts, flow, nodes, locale, signal, rewrites });
 ```
 
-- It starts producing everything said up to the first question as soon as the call is created, without delaying the dial.
-- Once a question is produced, it prepares what can follow each answer while the question plays. A pod produces one such sentence at a time.
+- It starts producing everything the flow can say as soon as it is created: first what is said up to the first question, then what can follow each answer. A pod prepares one sentence at a time.
+- `await tts.prepared()` resolves with `true` once all of it is there, or with `false` after 15 seconds (`PREPARE_BEFORE_DIAL_MS`). The platform waits for it before it calls `placeCall`, so your provider does not have to.
+- Fixed chunks come from the stored clips: they are produced once and reused by every call until the text, the voice or a pronunciation changes.
 - A sentence a caller hears or waits for has priority. It starts at once, and nothing is prepared on the pod while it is produced. A preparation already running pauses before its next chunk. The first words of a new call go before other waiting preparations.
-- With a voice slower than the question is long, a quick key press can therefore be followed by a short wait for the confirmation.
 - When the first sentence is not ready 300 ms after it is asked for, `synthesizeStream` first yields a fixed line (English and German, prerendered), or a short tone.
 - `rewrites` replaces a fallback text with the assistant's text once that is written.
 - Aborting `signal` stops further production.
@@ -326,7 +326,7 @@ export interface CallConversationContext {
 
 **Which AI connection.** The voice setting `assistant-settings` (Settings > Voice calls > Assistant; RPCs `getAssistantSettings`, `setAssistantSettings`, rule `voice.provider.manage`) holds the id of the connection calls use. Nothing is ever picked implicitly: with none chosen, or a chosen one that was deleted, the assistant is off and calls speak their fixed texts. The id travels with every `compose` and `respond` call, and the platform reads it again when a spoken answer arrives, so a change applies to calls in progress.
 
-**Composing.** When a call is placed from the queue, the platform asks `compose` for every assistant-written `say` node at once, each within its node's budget (`budgetSeconds`, default 4 seconds). For a provider with `usesPlatformSpeech` this runs while the phone rings and does not delay the dial (unless another step speaks the same words as a fallback); for other providers it finishes before the provider is called. A node that fails, times out or comes back empty is left out and the interpreter speaks its fallback. The text is sanitized again by the platform (`sanitizeComposedText`: markup, links and control characters out, cut to `maxWords`). The builder's preview uses the same path through the RPC `previewAssistantText`, held to the node's own budget, and reports whether the fallback would be spoken. It is a read that spends AI tokens per call, so it is declared `operationType: "mutation"` (never cached, refetched or retried like a query).
+**Composing.** When a call is placed from the queue, the platform asks `compose` for every assistant-written `say` node at once, each within its node's budget (`budgetSeconds`, default 4 seconds). For a provider with `usesPlatformSpeech` the call's other speech is prepared meanwhile; the phone is dialed once the texts are written and spoken, or 15 seconds after they are written. For other providers it finishes before the provider is called. A node that fails, times out or comes back empty is left out and the interpreter speaks its fallback. The text is sanitized again by the platform (`sanitizeComposedText`: markup, links and control characters out, cut to `maxWords`). The builder's preview uses the same path through the RPC `previewAssistantText`, held to the node's own budget, and reports whether the fallback would be spoken. It is a read that spends AI tokens per call, so it is declared `operationType: "mutation"` (never cached, refetched or retried like a query).
 
 **Responding.** In an assistant-mode `listen` node the provider records, transcribes, and calls `understandSpeech({ step, text, confidence, responder })`. The cheap phrase matcher runs first; only when it finds nothing, and only in `assistant` mode, the platform's `createCallResponder` asks the engine, under hard limits:
 

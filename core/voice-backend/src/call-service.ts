@@ -136,6 +136,8 @@ export interface CallServiceDeps {
   providers: ProviderRegistry;
   providerConfig: ProviderConfigService;
   tts: TtsSynthesizer;
+  /** Longest a call waits for its speech before it is dialed; default `PREPARE_BEFORE_DIAL_MS`. */
+  prepareBeforeDialMs?: number;
   /** Speech to text for providers that record the caller's answer themselves. */
   stt: SpeechTranscriber;
   directAcknowledge: () => DirectAcknowledgeService | undefined;
@@ -604,7 +606,8 @@ export function createCallService(deps: CallServiceDeps) {
           await storeComposed({ callId, composed: texts });
           return texts;
         });
-        // Where Checkstack speaks, the assistant writes while the phone rings.
+        // Where Checkstack speaks, the voice prepares what is already known
+        // while the assistant still writes.
         const rewrites = platformSpeech
           ? composeRewrites({ flow: claimed.compiledFlow, composed: written })
           : undefined;
@@ -612,6 +615,29 @@ export function createCallService(deps: CallServiceDeps) {
           flow: claimed.compiledFlow,
           composed: rewrites ? {} : await written,
         });
+        const speech = platformSpeech
+          ? createCallSpeech({
+              tts: deps.tts,
+              flow,
+              nodes: deps.flowNodes,
+              locale: claimed.locale,
+              signal: over.signal,
+              rewrites,
+              log: (message) => logger.debug(`[voice] ${message}`),
+            })
+          : undefined;
+        // Dial once the speech is there, so the person who answers hears it at once.
+        if (speech) {
+          // The assistant has its own time budget; the voice's limit starts after it.
+          await written.catch(() => {});
+          if (!(await speech.prepared({ maxMs: deps.prepareBeforeDialMs })))
+            logger.warn(
+              `[voice] The speech of call ${callId} is not ready yet; calling anyway.`,
+            );
+          // Settled while its speech was prepared (taken over, given up): do not ring.
+          const current = await getRecord({ callId });
+          if (!current || isTerminalStatus({ status: current.status })) return;
+        }
         await provider.placeCall({
           config,
           request: {
@@ -622,18 +648,7 @@ export function createCallService(deps: CallServiceDeps) {
             variables: claimed.variables,
           },
           onEvent: (event) => handleEvent({ event }),
-          // Where Checkstack speaks, the opening is produced while it rings.
-          tts: platformSpeech
-            ? createCallSpeech({
-                tts: deps.tts,
-                flow,
-                nodes: deps.flowNodes,
-                locale: claimed.locale,
-                signal: over.signal,
-                rewrites,
-                log: (message) => logger.debug(`[voice] ${message}`),
-              })
-            : deps.tts,
+          tts: speech ?? deps.tts,
           stt: deps.stt,
           assistant: createCallResponder({
             engine: deps.conversationEngine,

@@ -43,7 +43,11 @@ Use **Test** on the provider to check the setup: with no phone number it sends a
 
 ## What the callee hears
 
-Checkstack starts producing the first sentences while the phone rings, so a voice that needs a few seconds is usually ready when the call is answered. When it is not, the callee first hears a short fixed line ("This is Checkstack with an alert."), then the alert. The confirmation after a key press is prepared while the question plays.
+Checkstack prepares everything a call can say and dials once it is ready, so the person who answers hears the alert at once. Fixed sentences are stored and prepared only once, until you change their text, the voice or a pronunciation. Only the part about the alert, such as its title, is prepared for each call, which takes a few seconds with a slow voice.
+
+Texts the assistant writes are also finished before the call. Only its answers to what the person says are created during the call.
+
+An alert never waits long for its voice: after 15 seconds Checkstack calls anyway. If the first sentence is still not ready when the call is answered, the callee first hears a short fixed line ("This is Checkstack with an alert."), then the alert.
 
 ## How Checkstack finds the server
 
