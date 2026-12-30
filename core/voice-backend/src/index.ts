@@ -7,7 +7,8 @@ import {
   type DirectAcknowledgeService,
 } from "@checkstack/notification-backend-api";
 import { hostServices } from "@checkstack/backend-api/host";
-import { emitResourceLifecycle,
+import {
+  emitResourceLifecycle,
   runUpgradeStep,
   createBackendPlugin,
   coreServices,
@@ -116,7 +117,7 @@ import { createProviderMonitor } from "./provider-monitor";
 import { buildPhoneProviderDispatch } from "./problems";
 import { createPhoneProviderNotificationAccessResolver } from "./notification-access";
 import { createProviderRegistry } from "./provider-registry";
-import { callsWithoutJob } from "./call-queue";
+import { callsWithoutJob, wasAnswered } from "./call-queue";
 import { createCallReporter } from "./call-report";
 import { createVoiceRouter } from "./router";
 import {
@@ -383,7 +384,9 @@ export default createBackendPlugin({
       kind: phoneProviderProblem,
       notify: async (context) => {
         if (!problemNotifications) {
-          throw new Error("Notification client not ready yet; the outbox retries");
+          throw new Error(
+            "Notification client not ready yet; the outbox retries",
+          );
         }
         await problemNotifications.notifyFollowers(
           buildPhoneProviderDispatch({ context }),
@@ -626,7 +629,9 @@ export default createBackendPlugin({
         });
         env
           .getExtensionPoint(connectionUsageExtensionPoint)
-          .register(createVoiceConnectionUsage({ settings: assistantSettings }));
+          .register(
+            createVoiceConnectionUsage({ settings: assistantSettings }),
+          );
 
         const placeCall = env.registerWorker({
           ...placeCallWorker,
@@ -741,7 +746,9 @@ export default createBackendPlugin({
             await placeCall.enqueue({
               data: { callId },
               jobId,
-              ...(delaySeconds === undefined ? {} : { startDelay: delaySeconds }),
+              ...(delaySeconds === undefined
+                ? {}
+                : { startDelay: delaySeconds }),
             });
           },
           onFinished: async ({ call, detail, willRetry, notNeeded, tx }) => {
@@ -755,6 +762,7 @@ export default createBackendPlugin({
                 status: notNeeded ? CALL_NOT_NEEDED : call.status,
                 detail,
                 willRetry,
+                answered: wasAnswered({ call }),
               },
               tx,
             });

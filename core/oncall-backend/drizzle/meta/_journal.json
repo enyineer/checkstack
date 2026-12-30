@@ -57,6 +57,13 @@
       "when": 1798569205640,
       "tag": "0007_good_phantom_reporter",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798651894838,
+      "tag": "0008_sudden_jazinda",
+      "breakpoints": true
     }
   ]
 }

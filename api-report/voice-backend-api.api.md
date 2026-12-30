@@ -385,6 +385,11 @@ interface TtsSynthesizer { synthesize(args: SynthesizeArgs): Promise<TtsResult>;
 interface TtsVoice { id: string; label: Text; locales?: readonly string[]; }
 ```
 
+### VOICE_STRATEGY_QUALIFIED_ID
+```ts
+const VOICE_STRATEGY_QUALIFIED_ID: "voice.voice"
+```
+
 ### VoiceProvider
 ```ts
 interface VoiceProvider<TConfig = unknown> extends RegistryDefinition<TConfig, VoiceProviderCapabilities> { placeCall(args: PlaceCallArgs<TConfig>): Promise<void>; testConnection?(args: { config: TConfig; to: string; }): Promise<PhoneConnectionTestOutcome>; }
@@ -567,7 +572,7 @@ function validateFlowGraph({ graph, nodes, }: { graph: FlowGraph; nodes: FlowNod
 
 ### voiceHooks
 ```ts
-const voiceHooks: { readonly callFinished: Hook<{ callId: string; notificationId: string | null; providerId: string; outcome: string | null; status: "failed" | (string & {}) | "queued" | "completed" | "placing" | "ringing" | "answered" | "no_answer" | "busy"; detail?: string | undefined; willRetry?: boolean | undefined; }>; readonly speechLibraryChanged: Hook<{ originPodId: string; }>; }
+const voiceHooks: { readonly callFinished: Hook<{ callId: string; notificationId: string | null; providerId: string; outcome: string | null; status: "failed" | (string & {}) | "queued" | "completed" | "placing" | "ringing" | "answered" | "no_answer" | "busy"; detail?: string | undefined; willRetry?: boolean | undefined; answered?: boolean | undefined; }>; readonly speechLibraryChanged: Hook<{ originPodId: string; }>; }
 ```
 
 ### voiceProviderExtensionPoint

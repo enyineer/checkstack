@@ -408,6 +408,7 @@ export class FakePageStore {
         channel: e.channel ?? null,
         detail: e.detail ?? null,
         notificationId: e.notificationId ?? null,
+        delivery: null,
       });
     }
   }
@@ -431,8 +432,7 @@ export class FakePageStore {
     onWritten,
   }: Parameters<PageStore["recordCallEvent"]>[0]): Promise<boolean> {
     const duplicate = this.events.some(
-      (e) =>
-        e.notificationId === event.notificationId && e.type === event.type,
+      (e) => e.notificationId === event.notificationId && e.type === event.type,
     );
     if (duplicate) return false;
     await this.change({
@@ -442,6 +442,62 @@ export class FakePageStore {
       onWritten,
     });
     return true;
+  }
+
+  async recordDelivery({
+    pageId,
+    level,
+    cycle,
+    userId,
+    reached,
+    awaiting,
+  }: {
+    pageId: string;
+    level: number;
+    cycle: number;
+    userId: string;
+    reached: boolean;
+    awaiting: string[];
+  }) {
+    for (const event of this.notifiedAt({ pageId, level, cycle })) {
+      if (event.userId !== userId) continue;
+      if (event.delivery?.awaiting) continue;
+      event.delivery = { ...event.delivery, reached, awaiting };
+    }
+  }
+
+  async recordCallFailure({ notificationId }: { notificationId: string }) {
+    for (const event of this.events) {
+      if (event.type !== "notified") continue;
+      if (event.notificationId !== notificationId) continue;
+      event.delivery = { ...event.delivery, callFailed: true };
+    }
+  }
+
+  async deliveriesAt(position: {
+    pageId: string;
+    level: number;
+    cycle: number;
+  }) {
+    return this.notifiedAt(position).map((event) => event.delivery);
+  }
+
+  private notifiedAt({
+    pageId,
+    level,
+    cycle,
+  }: {
+    pageId: string;
+    level: number;
+    cycle: number;
+  }) {
+    return this.events.filter(
+      (event) =>
+        event.type === "notified" &&
+        event.pageId === pageId &&
+        event.level === level &&
+        event.cycle === cycle,
+    );
   }
 
   async claimEarlyEscalation({

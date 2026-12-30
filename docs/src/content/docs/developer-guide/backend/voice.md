@@ -265,6 +265,10 @@ await onEvent({
 - `callee`: about the person called (busy, declined, invalid or unreachable number). It never opens a problem, and it shows that the provider works.
 - `unknown`: a refusal that may be about one destination (SIP 403, a geo restriction). The problem opens only after 2 different destinations or 3 different alerts fail this way without a call that worked in between.
 
+The `stage` also decides redials: after `setup` or `sign-in` the number is not dialed again for that alert, after `reach` it is dialed once more, and every other failure keeps the usual three attempts. A check that was only ignored (a SIP trunk that neither registers nor answers OPTIONS) is `unknown`, so it opens nothing on its own.
+
+The `voice.call.finished` hook carries `answered`, so a consumer can tell a call that dropped from one that reached nobody.
+
 `message` is one plain sentence without secrets. It is shown on the alert's timeline and on the problem page.
 
 `checked` says how far the check got. A passed check closes the problem only when it got at least as far as the failure: a check that only saw the server answer does not close a rejected sign-in.

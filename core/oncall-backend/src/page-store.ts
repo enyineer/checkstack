@@ -56,7 +56,6 @@ export interface NewPageEvent {
   at?: Date;
 }
 
-
 /** Runs in the transaction of a page change: what it writes commits with the change or not at all. */
 export type PageWriteHook = (args: {
   tx: OncallTransaction;
@@ -136,6 +135,8 @@ function pagesInView({
   return and(statusFilter, systemFilter, isNull(schema.pages.systemDeletedAt));
 }
 
+const mergeDelivery = ({ patch }: { patch: schema.NotifiedDelivery }) =>
+  sql`COALESCE(${schema.pageEvents.delivery}, '{}'::jsonb) || ${JSON.stringify(patch)}::jsonb`;
 export class PageStore {
   constructor(private readonly db: Db) {}
 
@@ -566,7 +567,9 @@ export class PageStore {
             handoffAttempts: 0,
             updatedAt: at,
           })
-          .where(and(eq(schema.pages.id, id), inArray(schema.pages.status, from)))
+          .where(
+            and(eq(schema.pages.id, id), inArray(schema.pages.status, from)),
+          )
           .returning();
         return row;
       },
@@ -598,7 +601,9 @@ export class PageStore {
         handoffDueAt: leaseUntil,
         handoffAttempts: sql`${schema.pages.handoffAttempts} + 1`,
       })
-      .where(and(eq(schema.pages.id, id), lte(schema.pages.handoffDueAt, dueBy)))
+      .where(
+        and(eq(schema.pages.id, id), lte(schema.pages.handoffDueAt, dueBy)),
+      )
       .returning();
     return row;
   }
@@ -724,8 +729,7 @@ export class PageStore {
   }: {
     notificationId: string;
   }): Promise<
-    | { pageId: string; level: number; cycle: number; userId: string }
-    | undefined
+    { pageId: string; level: number; cycle: number; userId: string } | undefined
   > {
     const [row] = await this.db
       .select()
@@ -777,6 +781,81 @@ export class PageStore {
       },
     });
     return recorded !== undefined;
+  }
+
+  /**
+   * Keep how reaching a notified person went. The first answer of the sender
+   * stays: a send repeated later no longer knows what is still on its way.
+   */
+  async recordDelivery({
+    pageId,
+    level,
+    cycle,
+    userId,
+    reached,
+    awaiting,
+  }: {
+    pageId: string;
+    level: number;
+    cycle: number;
+    userId: string;
+    reached: boolean;
+    awaiting: string[];
+  }): Promise<void> {
+    await this.db
+      .update(schema.pageEvents)
+      .set({ delivery: mergeDelivery({ patch: { reached, awaiting } }) })
+      .where(
+        and(
+          eq(schema.pageEvents.pageId, pageId),
+          eq(schema.pageEvents.type, "notified"),
+          eq(schema.pageEvents.level, level),
+          eq(schema.pageEvents.cycle, cycle),
+          eq(schema.pageEvents.userId, userId),
+          sql`NOT COALESCE(${schema.pageEvents.delivery} ? 'awaiting', false)`,
+        ),
+      );
+  }
+
+  /** The phone call of a notification failed for good. */
+  async recordCallFailure({
+    notificationId,
+  }: {
+    notificationId: string;
+  }): Promise<void> {
+    await this.db
+      .update(schema.pageEvents)
+      .set({ delivery: mergeDelivery({ patch: { callFailed: true } }) })
+      .where(
+        and(
+          eq(schema.pageEvents.notificationId, notificationId),
+          eq(schema.pageEvents.type, "notified"),
+        ),
+      );
+  }
+
+  /** What is known about reaching each person notified at a position. */
+  async deliveriesAt({
+    pageId,
+    level,
+    cycle,
+  }: {
+    pageId: string;
+    level: number;
+    cycle: number;
+  }): Promise<Array<schema.NotifiedDelivery | null>> {
+    const rows = await this.db
+      .select({ delivery: schema.pageEvents.delivery })
+      .from(schema.pageEvents)
+      .where(
+        and(
+          eq(schema.pageEvents.pageId, pageId),
+          eq(schema.pageEvents.type, "notified"),
+          eq(schema.pageEvents.level, level),
+          eq(schema.pageEvents.cycle, cycle),
+        ),
+      );
+    return rows.map((row) => row.delivery);
   }
 
   /**

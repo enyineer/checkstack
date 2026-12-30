@@ -287,6 +287,20 @@ export const pages = pgTable(
 );
 
 /** The timeline of a page: notified, delivered, escalated, acknowledged, ... */
+/**
+ * Written by two sides that do not wait for each other, so each merges its own
+ * keys: the sender (`reached`, `awaiting`) and a failed phone call
+ * (`callFailed`).
+ */
+export interface NotifiedDelivery {
+  /** A channel outside the app surely delivered. */
+  reached?: boolean;
+  /** Channels whose outcome was not known when they took the message. */
+  awaiting?: string[];
+  /** The phone call failed for good, and nobody heard it. */
+  callFailed?: boolean;
+}
+
 export const pageEvents = pgTable(
   "page_events",
   {
@@ -307,6 +321,8 @@ export const pageEvents = pgTable(
      * `call_ended`) that a phone call of that notification reported.
      */
     notificationId: text("notification_id"),
+    /** On `notified` only: what is known about reaching this person. */
+    delivery: jsonb("delivery").$type<NotifiedDelivery>(),
   },
   (t) => ({
     pageIdx: index("page_events_page_idx").on(t.pageId, t.at),

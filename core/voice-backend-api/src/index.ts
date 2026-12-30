@@ -601,6 +601,9 @@ export const KNOWN_CALL_OUTCOMES = [
  */
 export const CALL_NOT_NEEDED = "not_needed";
 
+/** The phone notification channel: it reports how a call went after the send. */
+export const VOICE_STRATEGY_QUALIFIED_ID = "voice.voice";
+
 /**
  * Hooks other plugins can subscribe to. Declared here so a subscriber depends
  * on this contract package, never on `@checkstack/voice-backend`.
@@ -630,6 +633,8 @@ export const voiceHooks = {
       detail: zod.string().optional(),
       /** The number is called again; that call reports with a call id of its own. */
       willRetry: zod.boolean().optional(),
+      /** The person picked up, however the call ended afterwards. */
+      answered: zod.boolean().optional(),
     }),
   }),
   /**

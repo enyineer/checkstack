@@ -40,6 +40,8 @@ import type {
   PageStore,
   PageWriteHook,
 } from "./page-store";
+import type { NotifiedDelivery } from "./schema";
+import { VOICE_STRATEGY_QUALIFIED_ID } from "@checkstack/voice-backend-api";
 import type { HandoffTarget } from "./schema";
 import type { OncallTransaction } from "./service";
 import type { SyncEventPayload, SyncEventType } from "./paging-sync-store";
@@ -181,6 +183,34 @@ export function pageNotificationId({
   ].join("-");
 }
 
+/**
+ * Whether it is certain that nobody of a step was or will be told: everybody's
+ * channels failed, and at least one phone call failed for good after the
+ * sending. A step whose channels all failed while sending keeps the short wait
+ * of {@link followsEarly}.
+ */
+export function everybodyUnreachable({
+  deliveries,
+}: {
+  deliveries: ReadonlyArray<NotifiedDelivery | null>;
+}): boolean {
+  return (
+    deliveries.length > 0 &&
+    deliveries.every(
+      (delivery) =>
+        delivery?.awaiting !== undefined &&
+        delivery.reached === false &&
+        delivery.awaiting.every(
+          (id) => id === VOICE_STRATEGY_QUALIFIED_ID && delivery.callFailed,
+        ),
+    ) &&
+    deliveries.some((delivery) => delivery?.callFailed)
+  );
+}
+
+export const STARTED_EARLY_NOTE =
+  "Nobody could be reached, so the next step started early";
+
 /** One time a problem started. */
 export interface ProblemOccurrence {
   /** Counts the times it started. */
@@ -278,18 +308,15 @@ export interface PagingDeps {
    * starts the delivery once the transaction is committed.
    */
   sync?: {
-    record(args: SyncRecord & { pageId: string; tx: OncallTransaction }): Promise<
-      () => Promise<void>
-    >;
+    record(
+      args: SyncRecord & { pageId: string; tx: OncallTransaction },
+    ): Promise<() => Promise<void>>;
   };
   /**
    * Whether the person may respond to on-call alerts of the system (the operate
    * rule, or the Responder role of a team on it). Throws when it cannot be told.
    */
-  mayOperatePages(args: {
-    userId: string;
-    systemId: string;
-  }): Promise<boolean>;
+  mayOperatePages(args: { userId: string; systemId: string }): Promise<boolean>;
   /** Announce it in the transaction: a failure rolls the change back. */
   emit<T>(hook: Hook<T>, payload: T, tx: OncallTransaction): Promise<void>;
   schedule: {
@@ -341,17 +368,15 @@ export interface FinishedCall {
   status?: string;
   /** Why nobody was reached, in a sentence. */
   detail?: string;
+  /** The person picked up, however the call ended. */
+  answered?: boolean;
   /** The person is called again: only the last call is recorded. */
   willRetry?: boolean;
   at?: Date;
 }
 
 export type CallFinishedResult =
-  | "ignored"
-  | "recorded"
-  | "stale"
-  | "escalated"
-  | "expired";
+  "ignored" | "recorded" | "stale" | "escalated" | "expired";
 
 export type PageAnswer = "done" | "already" | "closed" | "not-found";
 
@@ -629,6 +654,7 @@ export class PagingService {
     // Alerted already: the step came twice, or failed after it moved the page.
     if (isAt({ page, position: { level, cycle } })) {
       await this.queueTimeout({ page });
+      await this.startNextStepIfUnreachable({ pageId, level, cycle });
       return "sent";
     }
     const resolved = await this.deps.resolveOnCall({
@@ -667,6 +693,12 @@ export class PagingService {
     });
     if (!entered) return "noop";
     await this.queueTimeout({ page: entered });
+    // A call may have failed while others were still being reached.
+    await this.startNextStepIfUnreachable({
+      pageId,
+      level: entered.currentLevel,
+      cycle: entered.cycle,
+    });
     return "sent";
   }
 
@@ -786,19 +818,34 @@ export class PagingService {
         ...entry.deliveries
           // Accepted, but nobody knows yet whether it arrives.
           .filter((delivery) => !(delivery.success && delivery.pending))
-          .map(
-            (delivery): NewPageEvent => ({
-              type: delivery.success ? "delivered" : "delivery_failed",
-              ...target,
-              userId: entry.userId,
-              channel: delivery.strategyLabel,
-              detail: delivery.success
-                ? null
-                : (delivery.error ?? "Delivery failed"),
-            }),
-          ),
+          .map((delivery): NewPageEvent => ({
+            type: delivery.success ? "delivered" : "delivery_failed",
+            ...target,
+            userId: entry.userId,
+            channel: delivery.strategyLabel,
+            detail: delivery.success
+              ? null
+              : (delivery.error ?? "Delivery failed"),
+          })),
       ]),
     });
+    for (const { userId, deliveries } of notified) {
+      if (deliveries.length === 0) continue;
+      const outside = deliveries.filter(
+        (delivery) => delivery.strategyQualifiedId !== IN_APP_DELIVERY_ID,
+      );
+      await store.recordDelivery({
+        pageId: page.id,
+        ...target,
+        userId,
+        reached: outside.some(
+          (delivery) => delivery.success && !delivery.pending,
+        ),
+        awaiting: outside
+          .filter((delivery) => delivery.pending)
+          .map((delivery) => delivery.strategyQualifiedId),
+      });
+    }
     const hurry = followsEarly({ plan, chain, notified });
     const timeoutMinutes = hurry
       ? UNREACHED_TIMEOUT_MINUTES
@@ -1484,6 +1531,15 @@ export class PagingService {
                 type: "delivery_failed",
                 detail: call.detail ?? "Nobody was reached",
               }));
+    if (call.status === "failed" && !call.answered) {
+      await store.recordCallFailure({ notificationId: call.notificationId });
+      const moved = await this.startNextStepIfUnreachable({
+        pageId: page.id,
+        level: reached.level,
+        cycle: reached.cycle,
+      });
+      if (moved) return "escalated";
+    }
     if (
       page.status !== "open" ||
       (call.outcome !== "decline" && call.outcome !== "escalate")
@@ -1519,7 +1575,10 @@ export class PagingService {
     // Others at this level are still being reached: the page is not there yet.
     // The caller tries again.
     if (
-      isBefore({ a: { level: page.currentLevel, cycle: page.cycle }, b: reached }) ||
+      isBefore({
+        a: { level: page.currentLevel, cycle: page.cycle },
+        b: reached,
+      }) ||
       page.nextEscalationAt === null
     ) {
       throw new StepStillSendingError();
@@ -1552,6 +1611,60 @@ export class PagingService {
   // ===========================================================================
   // Internals
   // ===========================================================================
+
+  /**
+   * Do not wait out a step of which nobody can be reached. Only to a later step
+   * of the same pass: the last step keeps its time, and passes are not used up
+   * during an outage. Claimed like any early move, so it happens once.
+   */
+  private async startNextStepIfUnreachable({
+    pageId,
+    level,
+    cycle,
+  }: {
+    pageId: string;
+    level: number;
+    cycle: number;
+  }): Promise<boolean> {
+    const { store } = this.deps;
+    const page = await store.getPage({ id: pageId });
+    if (page?.status !== "open" || !isAt({ page, position: { level, cycle } }))
+      return false;
+    const deliveries = await store.deliveriesAt({ pageId, level, cycle });
+    if (!everybodyUnreachable({ deliveries })) return false;
+    const { chain } = await this.deps.resolveOnCall({
+      systemId: page.systemId,
+      at: this.now(),
+    });
+    const next = planFrom({ chain, from: { level: level + 1, cycle } });
+    if (next.kind !== "notify" || next.cycle !== cycle) return false;
+    const claimed = await store.claimEarlyEscalation({
+      id: pageId,
+      level,
+      cycle,
+      now: this.now(),
+    });
+    if (!claimed) return false;
+    await store.addEvents({
+      pageId,
+      events: [
+        {
+          type: "note",
+          level,
+          cycle,
+          detail: STARTED_EARLY_NOTE,
+          at: this.now(),
+        },
+      ],
+    });
+    const moved = await this.moveOn({
+      page: claimed,
+      level,
+      cycle,
+      reason: "timeout",
+    });
+    return moved === "escalated";
+  }
 
   /**
    * What leaves the engine with a change of a page: stored in the transaction of
@@ -1909,10 +2022,7 @@ export class PagingService {
   }
 
   /** A side effect that must never fail the page itself. */
-  private async safely(
-    what: string,
-    run: () => Promise<void>,
-  ): Promise<void> {
+  private async safely(what: string, run: () => Promise<void>): Promise<void> {
     try {
       await run();
     } catch (error) {

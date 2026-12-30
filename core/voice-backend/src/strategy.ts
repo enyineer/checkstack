@@ -22,11 +22,12 @@ import {
   normalizeAddress,
 } from "./call-variables";
 import type { CallService } from "./call-service";
+import { VOICE_STRATEGY_QUALIFIED_ID } from "@checkstack/voice-backend-api";
+export { VOICE_STRATEGY_QUALIFIED_ID } from "@checkstack/voice-backend-api";
 import { createHash } from "node:crypto";
 
-/** The strategy id; qualified with the plugin id it is `voice.voice`. */
+/** The strategy id; qualified with the plugin id it is {@link VOICE_STRATEGY_QUALIFIED_ID}. */
 export const VOICE_STRATEGY_ID = "voice";
-export const VOICE_STRATEGY_QUALIFIED_ID = `voice.${VOICE_STRATEGY_ID}`;
 
 const strategyConfigSchema = defineForm(
   z.object({

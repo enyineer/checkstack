@@ -1,5 +1,7 @@
 import { notificationAcknowledgeActionExtensionPoint } from "@checkstack/notification-backend-api";
-import { runUpgradeStep, OUTWARD_STALE_AFTER_SECONDS,
+import {
+  runUpgradeStep,
+  OUTWARD_STALE_AFTER_SECONDS,
   createBackendPlugin,
   coreServices,
   containsPattern,
@@ -519,8 +521,7 @@ export default createBackendPlugin({
             const { opened, resolved } = await matchPagesWithProblems({
               store: pageStore,
               paging,
-              listActiveProblems: (input) =>
-                problems.listActiveProblems(input),
+              listActiveProblems: (input) => problems.listActiveProblems(input),
               pageSize: ACTIVE_PROBLEMS_PAGE,
               systemsWithPolicy: (args) => resolver.systemsWithPolicy(args),
               openFor: openForProblem,
@@ -576,11 +577,10 @@ export default createBackendPlugin({
           userIds: string[];
         }) => {
           const found = await Promise.all(
-            chunked({ items: userIds, size: ACCESS_CHECK_BATCH }).map(
-              (batch) =>
-                rpcClient
-                  .forPlugin(NotificationApi)
-                  .listUsersWithoutAlertChannel({ userIds: batch }),
+            chunked({ items: userIds, size: ACCESS_CHECK_BATCH }).map((batch) =>
+              rpcClient
+                .forPlugin(NotificationApi)
+                .listUsersWithoutAlertChannel({ userIds: batch }),
             ),
           );
           return found.flatMap((batch) => batch.userIds);
@@ -812,7 +812,11 @@ export default createBackendPlugin({
             });
             await pageStore.forgetUser({ userId });
             await mappings.removeUser({ userId });
-            await tellManagers({ result: removed, removed: "person", removedId: userId });
+            await tellManagers({
+              result: removed,
+              removed: "person",
+              removedId: userId,
+            });
             logger.debug(`Removed on-call entries of deleted user ${userId}`);
           },
         });
@@ -967,7 +971,12 @@ export default createBackendPlugin({
               source,
             });
           },
-          options: { mode: "work-queue", workerGroup: "oncall-triage-ack", maxRetries: LISTENER_RETRIES, staleAfterSeconds: "never" },
+          options: {
+            mode: "work-queue",
+            workerGroup: "oncall-triage-ack",
+            maxRetries: LISTENER_RETRIES,
+            staleAfterSeconds: "never",
+          },
         });
 
         // A phone call of a page notification ended: record on the page whether it
@@ -982,13 +991,26 @@ export default createBackendPlugin({
             status,
             detail,
             willRetry,
+            answered,
           }) => {
             if (!notificationId) return;
             await paging.handleCallFinished({
-              call: { notificationId, outcome, status, detail, willRetry },
+              call: {
+                notificationId,
+                outcome,
+                status,
+                detail,
+                willRetry,
+                answered,
+              },
             });
           },
-          options: { mode: "work-queue", workerGroup: "oncall-call-finished", maxRetries: CALL_ANSWER_RETRIES, staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS },
+          options: {
+            mode: "work-queue",
+            workerGroup: "oncall-call-finished",
+            maxRetries: CALL_ANSWER_RETRIES,
+            staleAfterSeconds: OUTWARD_STALE_AFTER_SECONDS,
+          },
         });
 
         // Schedules and policies the first migration created from "on call"
@@ -998,12 +1020,12 @@ export default createBackendPlugin({
           logger,
           run: () =>
             backfillMigratedOwners({
-          service,
-          directory,
-          auth,
-          logger,
-          scheduleType: scheduleResource.type,
-          policyType: policyResource.type,
+              service,
+              directory,
+              auth,
+              logger,
+              scheduleType: scheduleResource.type,
+              policyType: policyResource.type,
             }),
         });
 
@@ -1042,7 +1064,11 @@ export default createBackendPlugin({
           listener: async ({ teamId }) => {
             await removeTeam({ teamId });
           },
-          options: { mode: "work-queue", workerGroup: "oncall-team-cleanup", staleAfterSeconds: "never" },
+          options: {
+            mode: "work-queue",
+            workerGroup: "oncall-team-cleanup",
+            staleAfterSeconds: "never",
+          },
         });
       },
     });

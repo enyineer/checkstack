@@ -97,6 +97,7 @@ An **on-call alert** goes to the people on call and must be acknowledged. It is 
 - It carries an **Acknowledge** button (Slack, Discord, Telegram) and, in a phone call, a key press.
 - It **escalates**: when nobody acknowledges within the time of the step, the next step of the policy is alerted. After the last step the policy starts again as many times as it says. Then the alert ends as **Nobody answered**, and the team that owns the system is told.
 - It **does not wait for people who were not told**: when no channel outside Checkstack reached anybody of a step, the next step follows after at most 2 minutes, and the timeline says so. The last step of the policy keeps its time. When a channel failed (rather than nobody having one), a repeat of the whole policy also keeps its time, so an outage of the channel does not use up the repeats.
+- A **phone call that fails** can end the wait at once: when every channel of everybody at a step has failed and at least one of the failures is a phone call, the next step starts right away and the timeline says **Nobody could be reached, so the next step started early**. A call that rang unanswered, found the line busy or was picked up does not count, and neither does a channel that is still sending. The last step and the repeats of the policy keep their time.
 - It can **escalate early from a phone call**. A call flow can offer an Escalate key: pressing it alerts the next step at once, and **Decline** only records that you declined. See [What the outcome cards do](/checkstack/user-guide/concepts/call-flows/#what-the-outcome-cards-do).
 
 ### When an on-call alert opens
@@ -124,7 +125,9 @@ Being alerted is enough to acknowledge **that alert**: the Acknowledge button, t
 
 Checkstack checks the active phone provider every five minutes without calling anybody, and also learns from every call. While the provider cannot place calls, the [problem](/checkstack/user-guide/reference/problem-kinds/) **Phone calls are not working** is open and administrators of the phone provider are told on their other channels, never by phone. The provider settings show the reason and a **Test** button.
 
-An alert call that fails is recorded on the alert's timeline with the reason. The other channels of the same person deliver as usual, and escalation follows the step's timer: a phone call counts as pending until it ends, so a failed call does not bring the next step forward. A person who can only be reached by phone is therefore not replaced early.
+An alert call that fails is recorded on the alert's timeline with the reason. The other channels of the same person deliver as usual. A busy line or a refused call is dialed again, up to three times. When the provider rejects the sign-in or is set up wrong, the number is not dialed again, so one alert never causes repeated wrong sign-ins; when the provider cannot be reached, there is one redial. When a call has failed for good and nobody at the step can be reached on any channel, the next step starts early.
+
+Many providers ignore the check that does not call anybody. If yours neither signs in nor answers it, the settings say **The provider didn't answer the check. Place a test call to be sure.** The check alone does not open the problem then; a failed call does.
 
 ### The timeline
 

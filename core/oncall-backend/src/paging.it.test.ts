@@ -20,6 +20,7 @@ import {
 } from "bun:test";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { VOICE_STRATEGY_QUALIFIED_ID } from "@checkstack/voice-backend-api";
 import { Queue, Worker } from "bullmq";
 import {
   isIntegrationEnabled,
@@ -28,7 +29,11 @@ import {
 } from "@checkstack/test-utils-backend";
 import { pageStepJobId } from "./jobs";
 import { PageStore } from "./page-store";
-import { PagingService, type PagingDeps } from "./paging-service";
+import {
+  PagingService,
+  STARTED_EARLY_NOTE,
+  type PagingDeps,
+} from "./paging-service";
 import * as schema from "./schema";
 
 const migrationsFolder = resolve(
@@ -86,7 +91,11 @@ describe.skipIf(!isIntegrationEnabled())(
         },
       ],
       repeatCount: 0,
+      /** Whether people can only be reached by a phone call that is ringing. */
+      phoneOnly: false,
     };
+    /** A second engine over the same database, as another pod has. */
+    let otherPod: PagingService;
 
     beforeAll(async () => {
       testDb = await withTestDb({ schema, migrationsFolder });
@@ -122,6 +131,16 @@ describe.skipIf(!isIntegrationEnabled())(
                 strategyLabel: "In app",
                 success: true,
               },
+              ...(state.phoneOnly
+                ? [
+                    {
+                      strategyQualifiedId: VOICE_STRATEGY_QUALIFIED_ID,
+                      strategyLabel: "Phone call",
+                      success: true,
+                      pending: true,
+                    },
+                  ]
+                : []),
             ],
           }));
         },
@@ -151,6 +170,10 @@ describe.skipIf(!isIntegrationEnabled())(
         logger: { warn: () => {}, debug: () => {} },
       };
       service = new PagingService(deps);
+      otherPod = new PagingService({
+        ...deps,
+        store: new PageStore(testDb.db),
+      });
       worker = new Worker(
         queueName,
         async (job) => {
@@ -186,6 +209,7 @@ describe.skipIf(!isIntegrationEnabled())(
         { timeoutMinutes: NEVER, userIds: ["bob"], callFlowId: null },
       ];
       state.repeatCount = 0;
+      state.phoneOnly = false;
       await testDb.pool.query(
         `TRUNCATE pages, page_events, schedule_on_call_state CASCADE`,
       );
@@ -370,9 +394,7 @@ describe.skipIf(!isIntegrationEnabled())(
     });
 
     const insert = async (
-      extra: Partial<
-        Parameters<PageStore["openPage"]>[0]["page"]
-      > = {},
+      extra: Partial<Parameters<PageStore["openPage"]>[0]["page"]> = {},
       change: Omit<Parameters<PageStore["openPage"]>[0], "page"> = {},
     ) =>
       store.openPage({
@@ -408,7 +430,9 @@ describe.skipIf(!isIntegrationEnabled())(
         insert({ problemEpisode: 2 }),
       ]);
       expect(second.filter((r) => r.created)).toHaveLength(1);
-      expect(await store.pagesOfProblems({ problemIds: ["p"] })).toHaveLength(2);
+      expect(await store.pagesOfProblems({ problemIds: ["p"] })).toHaveLength(
+        2,
+      );
       expect(await store.activeProblemPages()).toHaveLength(1);
     });
 
@@ -416,7 +440,9 @@ describe.skipIf(!isIntegrationEnabled())(
       const broken = async () => {
         throw new Error("no outbox");
       };
-      await expect(insert({}, { onWritten: broken })).rejects.toThrow("no outbox");
+      await expect(insert({}, { onWritten: broken })).rejects.toThrow(
+        "no outbox",
+      );
       expect(await store.pagesOfProblems({ problemIds: ["p"] })).toEqual([]);
       const { page } = await insert();
       await expect(
@@ -447,7 +473,8 @@ describe.skipIf(!isIntegrationEnabled())(
 
     it("one worker at a time raises or closes the alert in the other tool", async () => {
       const now = new Date();
-      const later = (seconds: number) => new Date(now.getTime() + seconds * 1000);
+      const later = (seconds: number) =>
+        new Date(now.getTime() + seconds * 1000);
       const { page } = await insert({ handoffDueAt: now });
       const { id } = page;
       const claims = await Promise.all(
@@ -473,7 +500,9 @@ describe.skipIf(!isIntegrationEnabled())(
         handoffAttempts: 0,
         handoffTarget: { providerId: "x.y" },
       });
-      expect(await store.dueHandoffs({ before: later(5), limit: 5 })).toHaveLength(1);
+      expect(
+        await store.dueHandoffs({ before: later(5), limit: 5 }),
+      ).toHaveLength(1);
 
       const leaseUntil = later(200);
       await store.claimHandoff({ id, dueBy: later(6), leaseUntil });
@@ -482,13 +511,19 @@ describe.skipIf(!isIntegrationEnabled())(
         await store.finishHandoff({ id, leaseUntil: later(1), closedAt: now }),
       ).toBeUndefined();
       // The pages of a deleted system stay until the other tool knows it.
-      expect(await store.hideForDeletedSystem({ systemId: "s", at: now })).toHaveLength(1);
+      expect(
+        await store.hideForDeletedSystem({ systemId: "s", at: now }),
+      ).toHaveLength(1);
       expect(await store.listPages({ filter: "all", limit: 5 })).toEqual([]);
-      expect(await store.purgeDeletedSystems({ giveUpBefore: later(-60) })).toBe(0);
+      expect(
+        await store.purgeDeletedSystems({ giveUpBefore: later(-60) }),
+      ).toBe(0);
       expect(
         await store.finishHandoff({ id, leaseUntil, closedAt: now }),
       ).toMatchObject({ handoffDueAt: null, externalClosedAt: now });
-      expect(await store.purgeDeletedSystems({ giveUpBefore: later(-60) })).toBe(1);
+      expect(
+        await store.purgeDeletedSystems({ giveUpBefore: later(-60) }),
+      ).toBe(1);
       expect(await store.getPage({ id })).toBeUndefined();
     });
 
@@ -641,8 +676,48 @@ describe.skipIf(!isIntegrationEnabled())(
         currentLevel: 1,
       });
       const after = await store.listEvents({ pageId: result.pageId });
-      expect(after.filter((e) => e.type === "escalate_requested")).toHaveLength(2);
+      expect(after.filter((e) => e.type === "escalate_requested")).toHaveLength(
+        2,
+      );
       expect(after.filter((e) => e.type === "escalated")).toHaveLength(1);
+    });
+
+    it("two pods hearing the last failed calls start the next step once", async () => {
+      state.phoneOnly = true;
+      state.levels = [
+        { timeoutMinutes: NEVER, userIds: ["alice", "dave"], callFlowId: null },
+        { timeoutMinutes: NEVER, userIds: ["bob"], callFlowId: null },
+      ];
+      const result = await open();
+      if (result.kind !== "opened") throw new Error("expected opened");
+      const events = await store.listEvents({ pageId: result.pageId });
+      const failed = (pod: PagingService, userId: string) =>
+        pod.handleCallFinished({
+          call: {
+            notificationId: events.find(
+              (e) => e.type === "notified" && e.userId === userId,
+            )!.notificationId!,
+            outcome: null,
+            status: "failed",
+          },
+        });
+
+      await Promise.all([
+        failed(service, "alice"),
+        failed(otherPod, "dave"),
+        failed(otherPod, "alice"),
+        failed(service, "dave"),
+      ]);
+
+      expect(sent.map((x) => x.userIds)).toEqual([["alice", "dave"], ["bob"]]);
+      const after = await store.listEvents({ pageId: result.pageId });
+      expect(after.filter((e) => e.detail === STARTED_EARLY_NOTE)).toHaveLength(
+        1,
+      );
+      expect(after.filter((e) => e.type === "escalated")).toHaveLength(1);
+      expect(await store.getPage({ id: result.pageId })).toMatchObject({
+        currentLevel: 1,
+      });
     });
 
     it("claimEarlyEscalation is won once and not on a position the page left", async () => {
@@ -656,13 +731,33 @@ describe.skipIf(!isIntegrationEnabled())(
       const now = new Date();
       const behind = new Date(now.getTime() - 5000);
       const claims = await Promise.all([
-        store.claimEarlyEscalation({ id: result.pageId, level: 0, cycle: 0, now }),
-        store.claimEarlyEscalation({ id: result.pageId, level: 0, cycle: 0, now: behind }),
-        store.claimEarlyEscalation({ id: result.pageId, level: 1, cycle: 0, now }),
+        store.claimEarlyEscalation({
+          id: result.pageId,
+          level: 0,
+          cycle: 0,
+          now,
+        }),
+        store.claimEarlyEscalation({
+          id: result.pageId,
+          level: 0,
+          cycle: 0,
+          now: behind,
+        }),
+        store.claimEarlyEscalation({
+          id: result.pageId,
+          level: 1,
+          cycle: 0,
+          now,
+        }),
       ]);
       expect(claims.filter(Boolean)).toHaveLength(1);
       expect(
-        await store.claimEarlyEscalation({ id: result.pageId, level: 0, cycle: 0, now: behind }),
+        await store.claimEarlyEscalation({
+          id: result.pageId,
+          level: 0,
+          cycle: 0,
+          now: behind,
+        }),
       ).toBeUndefined();
     });
   },
