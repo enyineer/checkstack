@@ -161,12 +161,10 @@ test.describe("integrations & connections", () => {
     const { application } = await call<{ application: { id: string } }>("auth/createApplication", {
       name: `Room bot ${NS}`,
     });
-    // It may only run what it holds the permission for.
+    // An automation is only saved with steps its service account may run.
     const role = await call("auth/createCustomRole", {
-      name: `Room bot ${NS}`,
+      name: `Room poster ${NS}`,
       basePreset: "none",
-      addedCapabilities: ["incident.respond"],
-      removedCapabilities: [],
       extraRules: ["integration-webex.post_message.manage"],
     });
     await call("auth/updateApplication", { id: application.id, roles: [role.id] });

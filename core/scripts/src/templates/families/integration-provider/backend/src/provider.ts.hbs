@@ -19,6 +19,7 @@ import type { ConnectionOption, GetConnectionOptionsParams, IntegrationProvider 
  */
 export const {{localNameCamel}}ConnectionSchema = defineForm(
   z.object({
+    // A destination: when it changes, the saved token has to be entered again.
     baseUrl: field.ui(configString({ "x-destination": true }).url().max(MAX_URL_CHARS), {
       label: "Base URL",
       description: "Where the service's API lives",

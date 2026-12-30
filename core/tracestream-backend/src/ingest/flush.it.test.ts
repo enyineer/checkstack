@@ -38,8 +38,7 @@ async function waitFor(
 
 const MIGRATIONS = path.join(import.meta.dir, "..", "..", "drizzle");
 
-const TRACE_ID = "5b8aa5a2d2c872e8321cf37308d69df2";
-
+/** The streams the tests send to: a flush writes nothing for one that is gone. */
 const STREAM_IDS = [
   "flush-stream",
   "atomic-stream",
@@ -52,6 +51,8 @@ const STREAM_IDS = [
   "cap-late-failures",
   "cap-buckets",
 ];
+
+const TRACE_ID = "5b8aa5a2d2c872e8321cf37308d69df2";
 
 function span(over: Partial<NormalizedSpan> & { spanId: string }): NormalizedSpan {
   const startTs = over.startTs ?? new Date();
@@ -73,9 +74,12 @@ describe.skipIf(!isIntegrationEnabled())("tracestream ingest flush (integration)
   beforeAll(async () => {
     test = await withTestDb({ schema, migrationsFolder: MIGRATIONS });
     storage = createStorage({ db: test.db });
-    // A flush stores nothing for a stream that does not exist.
     await test.db.insert(schema.traceStreams).values(
-      STREAM_IDS.map((id) => ({ id, name: id, config: DEFAULT_TRACE_STREAM_CONFIG })),
+      STREAM_IDS.map((id) => ({
+        id,
+        name: id,
+        config: DEFAULT_TRACE_STREAM_CONFIG,
+      })),
     );
   });
   afterAll(async () => {

@@ -59,6 +59,8 @@ The `id` is local; the registry namespaces it to `{pluginId}.{id}` (the provider
 
 Use zod with the config helpers from `@checkstack/backend-api`. Declare every credential with `secret()`. Give it an `id` when the field may be renamed later: the stored value is keyed by the id, which defaults to the field path. A secret must sit at a fixed field of an object, not inside an array or record, or registration fails. The value is stored through the secrets service and never returned by the read procedures.
 
+Mark every address the credentials are sent to with `"x-destination": true`. When it changes, the saved credentials have to be entered again, so they never follow a changed address.
+
 ```ts
 // src/provider.ts
 import { z } from "zod";
@@ -121,6 +123,8 @@ export const myServiceProvider: IntegrationProvider<MyServiceConnectionConfig> =
   },
 };
 ```
+
+`boundedFetch` is `fetch` with a limit on the size of the answer, so a service that misbehaves cannot fill the memory of the server.
 
 Export ONE provider object and reuse it everywhere: connection reads pass this same object (see [Reading a connection from an action](#reading-a-connection-from-an-action)).
 

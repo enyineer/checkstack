@@ -18,7 +18,7 @@ describe("collectAnonymousUsableRuleIds", () => {
       { getIncidents: proc("public", [incidentRead]) },
       { listSystems: proc("public", [catalogRead]) },
     ];
-    expect(collectAnonymousUsableRuleIds(contracts).sort()).toEqual([
+    expect(collectAnonymousUsableRuleIds({ contracts, registeredRules: [] }).sort()).toEqual([
       "catalog.system.read",
       "incident.incident.read",
     ]);
@@ -31,7 +31,7 @@ describe("collectAnonymousUsableRuleIds", () => {
         deleteIncident: proc("user", [incidentManage]),
       },
     ];
-    expect(collectAnonymousUsableRuleIds(contracts)).toEqual([]);
+    expect(collectAnonymousUsableRuleIds({ contracts, registeredRules: [] })).toEqual([]);
   });
 
   test("a rule on BOTH a public and an authenticated procedure is usable", () => {
@@ -42,18 +42,8 @@ describe("collectAnonymousUsableRuleIds", () => {
       },
     ];
     // read is usable (public); manage is not (only authenticated).
-    expect(collectAnonymousUsableRuleIds(contracts)).toEqual([
+    expect(collectAnonymousUsableRuleIds({ contracts, registeredRules: [] })).toEqual([
       "incident.incident.read",
-    ]);
-  });
-
-  test("includes a public rule that only a handler checks", () => {
-    const registered = [
-      { id: "dashboards.published.read", isPublic: true },
-      { id: "dashboards.home.manage" },
-    ];
-    expect(collectAnonymousUsableRuleIds([{ get: proc("public", []) }], registered)).toEqual([
-      "dashboards.published.read",
     ]);
   });
 
@@ -64,6 +54,19 @@ describe("collectAnonymousUsableRuleIds", () => {
       // 'usable via grant' - they would never be consulted.
       { ping: proc("anonymous", [incidentRead]) },
     ];
-    expect(collectAnonymousUsableRuleIds(contracts)).toEqual([]);
+    expect(collectAnonymousUsableRuleIds({ contracts, registeredRules: [] })).toEqual([]);
+  });
+
+  test("includes a registered isPublic rule that only a handler checks", () => {
+    const registeredRules = [
+      { id: "dashboards.published.read", isPublic: true },
+      { id: "dashboards.dashboard.read" },
+    ];
+    expect(
+      collectAnonymousUsableRuleIds({
+        contracts: [{ getPublished: proc("public", []) }],
+        registeredRules,
+      }),
+    ).toEqual(["dashboards.published.read"]);
   });
 });

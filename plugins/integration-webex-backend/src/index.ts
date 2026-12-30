@@ -1,3 +1,4 @@
+import { flattenAccessRules } from "@checkstack/common";
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import { integrationProviderExtensionPoint } from "@checkstack/integration-backend-api";
 import { automationActionExtensionPoint, automationArtifactTypeExtensionPoint } from "@checkstack/automation-backend-api";
@@ -5,15 +6,17 @@ import { pluginMetadata } from "./plugin-metadata";
 import { webexProvider } from "./provider";
 import {
   createWebexActions,
-  webexMessageArtifactType,
   webexAccess,
-} from "./automations";
+  webexMessageArtifactType } from "./automations";
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    // No procedure uses it: a service account needs it to post from an automation.
-    env.registerAccessRules([webexAccess.postMessage]);
+    // A runAs service account must hold this rule to post Webex messages. No
+    // procedure uses it, so it is registered here: a role can only grant a
+    // permission that is.
+    env.registerAccessRules(flattenAccessRules(webexAccess));
+
     env.registerInit({
       deps: {
         logger: coreServices.logger,

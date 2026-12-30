@@ -26,6 +26,7 @@ export const STRATEGY_ID = qualifyId({
 // what is still missing.
 export const {{localNameCamel}}ConfigSchema = defineForm(
   z.object({
+    // A destination: when it changes, the saved secrets have to be entered again.
     discoveryUrl: field.ui(configString({ "x-destination": true }).url().max(MAX_URL_CHARS).optional(), {
       label: "Discovery URL",
       description: "The provider's OpenID Connect discovery document",
