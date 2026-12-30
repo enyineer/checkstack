@@ -2203,8 +2203,9 @@ async function resumeParallel(
 /**
  * Aggregate the per-branch outcome map into a single step outcome.
  * Any still-suspended branch means the parallel itself stays
- * suspended; any failure (without `continue_on_error`) fails it; else
- * it completes.
+ * suspended; any failure (without `continue_on_error`) fails it; a branch
+ * that stopped the run (a `stop`, or a `condition` that did not hold) stops
+ * it here, after the other branches came to their end; else it completes.
  */
 async function finalizeParallel(
   action: ParallelInput,
@@ -2235,6 +2236,12 @@ async function finalizeParallel(
 
   await ctx.deps.runStore.updateStep(stepId, { status: "success" });
   await checkpoint(ctx, path);
+  const stopped = action.parallel
+    .map((_, i) => branchOutcomes[String(i)])
+    .find((o) => o?.status === "stopped");
+  if (stopped) {
+    return { kind: "stopped", reason: stopped.reason ?? "", error: false };
+  }
   return { kind: "ok" };
 }
 
@@ -2625,6 +2632,11 @@ async function executeConditionGuard(
     errorMessage: CONDITION_GATE_MESSAGE,
     resultPayload: { [CONDITION_READ_KEY]: trace.record },
   });
+  // `continue_on_error` turns the guard into a note: the run goes on.
+  if (action.continue_on_error) {
+    await checkpoint(ctx, path);
+    return { kind: "ok" };
+  }
   return { kind: "stopped", reason: CONDITION_GATE_MESSAGE, error: false };
 }
 

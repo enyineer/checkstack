@@ -154,6 +154,8 @@ actions:
 
 Fans out actions concurrently and waits for all of them. Each branch is itself an action - wrap multi-step branches in a `sequence`.
 
+A `stop`, or a `condition` that does not hold, ends the branch it is in at once. The other branches still come to their end, waits included, and then the run stops: nothing after the `parallel` runs. To guard one branch without ending the run, use `choose`.
+
 ```yaml
 actions:
   - parallel:

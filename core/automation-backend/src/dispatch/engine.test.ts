@@ -345,6 +345,69 @@ describe("dispatch engine — parallel primitive", () => {
     expect(result.status).toBe("success");
     expect(rec.calls.map((c) => c.value).toSorted()).toEqual(["a", "b", "c"]);
   });
+
+  it.each([
+    ["a stop", { stop: { reason: "done here", error: false } }],
+    ["a condition that does not hold", { condition: "false" }],
+  ])("%s in a branch ends the run after the parallel", async (_, ender) => {
+    const actionsReg = createActionRegistry();
+    const rec = makeRecordingAction();
+    actionsReg.register(rec.definition, testPlugin);
+    const { deps, runs } = makeDispatchDeps({ actions: actionsReg });
+
+    const result = await dispatchTrigger(deps, {
+      automation: automation([
+        {
+          parallel: [
+            { sequence: [ender, { action: "test.record", config: { value: "behind" } }] },
+            { action: "test.record", config: { value: "sibling" } },
+          ],
+        },
+        { action: "test.record", config: { value: "after" } },
+      ]),
+      triggerId: "test_event",
+      triggerEventId: "test.event",
+      payload: {},
+      contextKey: null,
+    });
+    expect(result.status).toBe("success");
+    expect(rec.calls.map((c) => c.value)).toEqual(["sibling"]);
+    expect(runs.steps.find((s) => s.actionKind === "parallel")?.status).toBe("success");
+  });
+
+  it("a stop in a branch that waited ends the run when the branch resumes", async () => {
+    const actionsReg = createActionRegistry();
+    const rec = makeRecordingAction();
+    actionsReg.register(rec.definition, testPlugin);
+    const { deps, runs } = makeDispatchDeps({ actions: actionsReg });
+    const running = automation([
+      {
+        parallel: [
+          { sequence: [{ delay: { seconds: 5 } }, { stop: { reason: "late stop", error: false } }] },
+          { action: "test.record", config: { value: "sibling" } },
+        ],
+      },
+      { action: "test.record", config: { value: "after" } },
+    ]);
+
+    const first = await dispatchTrigger(deps, {
+      automation: running,
+      triggerId: "test_event",
+      triggerEventId: "test.event",
+      payload: {},
+      contextKey: null,
+    });
+    expect(first.status).toBe("waiting");
+    const [lock] = await deps.runStore.findWaitLocksByRun(first.runId);
+    const resumed = await resumeRun(deps, {
+      runId: first.runId,
+      automation: running,
+      waitedAtPath: lock!.actionPath,
+      waitLockId: lock!.id,
+    });
+    expect(resumed.status).toBe("success");
+    expect(rec.calls.map((c) => c.value)).toEqual(["sibling"]);
+  });
 });
 
 // ─── delay (queue-backed) ────────────────────────────────────────────────
@@ -576,6 +639,26 @@ describe("dispatch engine — condition guard primitive", () => {
     });
     expect(result.status).toBe("success"); // halt without error_flag
     expect(rec.calls).toHaveLength(0);
+  });
+
+  it("goes on past a falsy condition with continue_on_error", async () => {
+    const actionsReg = createActionRegistry();
+    const rec = makeRecordingAction();
+    actionsReg.register(rec.definition, testPlugin);
+    const { deps } = makeDispatchDeps({ actions: actionsReg });
+
+    const result = await dispatchTrigger(deps, {
+      automation: automation([
+        { condition: "false", continue_on_error: true },
+        { action: "test.record", config: { value: "after" } },
+      ]),
+      triggerId: "test_event",
+      triggerEventId: "test.event",
+      payload: {},
+      contextKey: null,
+    });
+    expect(result.status).toBe("success");
+    expect(rec.calls.map((c) => c.value)).toEqual(["after"]);
   });
 
   it("records what a failing guard read, with the evaluation time", async () => {
