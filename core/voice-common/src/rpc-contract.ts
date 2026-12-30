@@ -105,7 +105,7 @@ export const voiceContract = {
       label: "Create call flow",
       effect: "mutate",
       description:
-        "Create a call flow as a graph: nodes with English texts, and edges that connect each node output (a key, no-answer, done) to the next node. Each node has a `type` from {{tool:voice.listFlowNodeTypes}} plus that type's own fields (see its configSchema). The flow is validated first (unknown or invalid nodes, unconnected outputs, unreachable nodes and loops without a retry limit are rejected).",
+        "Create a call flow as a graph: nodes with texts in the flow's `language` (en or de, default en), and edges that connect each node output (a key, no-answer, done) to the next node. Each node has a `type` from {{tool:voice.listFlowNodeTypes}} plus that type's own fields (see its configSchema). The flow is validated first (unknown or invalid nodes, unconnected outputs, unreachable nodes and loops without a retry limit are rejected).",
     },
   })
     .input(CreateCallFlowInputSchema)
@@ -124,7 +124,7 @@ export const voiceContract = {
       label: "Update call flow",
       effect: "mutate",
       description:
-        "Rename a call flow, replace its graph or make it the default of its scope. Find the id with {{tool:voice.listCallFlows}}.",
+        "Rename a call flow, replace its graph, change its language (with every text in the new one) or make it the default of its scope. Find the id with {{tool:voice.listCallFlows}}.",
     },
   })
     .input(UpdateCallFlowInputSchema)

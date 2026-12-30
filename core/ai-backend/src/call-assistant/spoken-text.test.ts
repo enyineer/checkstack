@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { composeSystemPrompt, respondSystemPrompt } from "./call-assistant";
 import { parseDecision, toSpokenText } from "./spoken-text";
 
 describe("toSpokenText", () => {
@@ -58,5 +59,30 @@ describe("parseDecision", () => {
     expect(parseDecision({ text: "ACTION" })).toEqual({ kind: "none" });
     expect(parseDecision({ text: "ACTION ack now" })).toEqual({ kind: "none" });
     expect(parseDecision({ text: "" })).toEqual({ kind: "none" });
+  });
+});
+
+describe("toSpokenText in German", () => {
+  it("reads symbols in the language of the call", () => {
+    expect(
+      toSpokenText({ text: "CPU 90% & Disk", maxWords: 20, locale: "de" }),
+    ).toBe("CPU 90 Prozent und Disk");
+  });
+});
+
+describe("the call assistant's prompts", () => {
+  it("tell the model the language of the call, politely in German", () => {
+    for (const system of [
+      composeSystemPrompt({ instruction: "x", maxWords: 10, locale: "de" }),
+      respondSystemPrompt({
+        allowedActions: ["acknowledge"],
+        maxWords: 10,
+        locale: "de",
+        prompt: "?",
+      }),
+    ]) {
+      expect(system).toContain('address the person with "Sie"');
+      expect(system).not.toContain("spoken English");
+    }
   });
 });

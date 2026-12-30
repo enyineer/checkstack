@@ -18,21 +18,28 @@ const ISO_TIMESTAMP =
 export function toSpokenText({
   text,
   maxWords,
+  locale = "en",
 }: {
   text: string;
   maxWords: number;
+  /** The language of the call: symbols are read in it. */
+  locale?: string;
 }): string {
   // A credential-shaped string is replaced by the redaction marker; a spoken
   // text containing it is not worth speaking at all.
   if (scrubContent({ text }).text === REDACTED) return "";
+  const words =
+    locale.split("-")[0] === "de"
+      ? { percent: " Prozent", and: " und " }
+      : { percent: " percent", and: " and " };
   const cleaned = text
     .replaceAll(/```[\s\S]*?```/g, " ")
     .replaceAll(/https?:\/\/\S+/gi, " ")
     .replaceAll(ISO_TIMESTAMP, " ")
     .replaceAll(UUID, " ")
     .replaceAll(LONG_TOKEN, " ")
-    .replaceAll(/ ?%/g, " percent")
-    .replaceAll("&", " and ")
+    .replaceAll(/ ?%/g, words.percent)
+    .replaceAll("&", words.and)
     .replaceAll(/[`*_#>~|\\[\]{}<>^=+]/g, " ")
     // eslint-disable-next-line no-control-regex
     .replaceAll(/[\u0000-\u001F\u007F]/g, " ")
@@ -40,8 +47,8 @@ export function toSpokenText({
     .replaceAll(/ ([.,!?;:])/g, "$1")
     .trim();
   if (cleaned === "") return "";
-  const words = cleaned.split(" ");
-  return words.length > maxWords ? words.slice(0, maxWords).join(" ") : cleaned;
+  const said = cleaned.split(" ");
+  return said.length > maxWords ? said.slice(0, maxWords).join(" ") : cleaned;
 }
 
 /** The decision a `respond` model turn can end with. */
