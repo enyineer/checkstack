@@ -69,6 +69,7 @@
       "ClickableCard": "const",
       "ClickableCardProps": "interface",
       "ClockPreference": "type",
+      "CloseOnNavigateProps": "interface",
       "CodeBlock": "function",
       "CodeBlockProps": "interface",
       "CodeEditor": "const",

@@ -335,6 +335,11 @@ interface ClickableCardProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 
 type ClockPreference = "12h" | "24h";
 ```
 
+### CloseOnNavigateProps
+```ts
+interface CloseOnNavigateProps { closeOnNavigate?: boolean; }
+```
+
 ### CodeBlock
 ```ts
 function CodeBlock({ code, ariaLabel, maxHeight, wrap, copyNoun, onCopied, className, }: CodeBlockProps): React.ReactElement
