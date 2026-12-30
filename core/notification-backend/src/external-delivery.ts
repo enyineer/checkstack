@@ -414,6 +414,13 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
     const deliverTo = async (strategy: RegisteredNotificationStrategy): Promise<void> => {
       const prepared = preparedConfigs.get(strategy.qualifiedId);
       if (!prepared || skip?.has(strategy.qualifiedId)) return;
+      if (
+        notification.alertType !== undefined &&
+        strategy.acceptsAlertType?.({ alertType: notification.alertType }) ===
+          false
+      ) {
+        return;
+      }
       const { strategyConfig, layoutConfig } = prepared;
 
       const pref = await strategyService.getUserPreference(

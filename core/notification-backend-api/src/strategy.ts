@@ -740,6 +740,14 @@ export interface NotificationStrategyBase<
   ): Promise<NotificationDeliveryResult>;
 
   /**
+   * Return false for an alert type this channel must never carry: nothing is
+   * sent, held for a digest or recorded for it, and the person's other channels
+   * deliver as usual. The phone channel declines "phone calls are not working"
+   * this way. Absent: every notification is accepted.
+   */
+  acceptsAlertType?(args: { alertType: string }): boolean;
+
+  /**
    * Deliver several held notifications as ONE native digest message (a Discord
    * embed list, Slack blocks, a Telegram list, an email section, a Teams card).
    * Declare `capabilities.digest`. Without it the platform folds the items into

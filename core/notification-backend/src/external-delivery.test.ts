@@ -230,6 +230,79 @@ async function sendOne({
   });
 }
 
+describe("a channel that declines an alert type", () => {
+  it("is never asked to carry it, while other alerts still use it", async () => {
+    const sent: string[] = [];
+    const attempts: unknown[] = [];
+    const strategies = ["voice.phone", "mail.email"].map((qualifiedId) => ({
+      qualifiedId,
+      label: qualifiedId,
+      contactResolution: { type: "auth-email" },
+      ...(qualifiedId === "voice.phone"
+        ? {
+            acceptsAlertType: ({ alertType }: { alertType: string }) =>
+              alertType !== "voice.provider-down",
+          }
+        : {}),
+      send: async () => {
+        sent.push(qualifiedId);
+        return { ok: true };
+      },
+    }));
+    const unused = {} as never;
+    const delivery = createExternalDelivery({
+      database: {
+        insert: () => ({ values: async (row: unknown) => void attempts.push(row) }),
+      } as never,
+      logger,
+      strategyRegistry: {
+        getStrategies: () => strategies,
+        getStrategy: () => undefined,
+      } as unknown as NotificationStrategyRegistry,
+      strategyService: {
+        getUserPreference: async () => undefined,
+      } as unknown as StrategyService,
+      rpcApi: stubRpcClient({
+        forPlugin: () => ({
+          getUserById: async () => ({ id: "u1", email: "u1@example.com", name: "u1" }),
+        }),
+      }),
+      schedule: unused,
+      digests: unused,
+      threads: unused,
+      interactions: unused,
+      acknowledgeActions: unused,
+      getDispatchHookSink: () => undefined,
+      getBaseUrl: () => undefined,
+    });
+    const send = (alertType: string) =>
+      delivery.sendToUserChannels({
+        userId: "u1",
+        notificationId: "n1",
+        notification: { title: "t", importance: "critical", alertType },
+        preparedConfigs: new Map(
+          strategies.map((s) => [s.qualifiedId, { strategyConfig: {}, layoutConfig: {} }]),
+        ),
+        qualifiedAction: undefined,
+        qualifiedSubjects: undefined,
+        fanOut: {
+          schedules: new Map(),
+          roots: new Map(),
+          ackHandles: new Map(),
+          identityContacts: new Map(),
+        },
+      });
+
+    await send("voice.provider-down");
+    expect(sent).toEqual(["mail.email"]);
+    expect(JSON.stringify(attempts)).not.toContain("voice.phone");
+
+    sent.length = 0;
+    await send("healthcheck.failing");
+    expect(sent.toSorted()).toEqual(["mail.email", "voice.phone"]);
+  });
+});
+
 describe("channels side by side", () => {
   /** Two channels whose preference read and send the test controls. */
   function twoChannels({
