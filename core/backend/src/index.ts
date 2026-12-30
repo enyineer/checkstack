@@ -71,6 +71,7 @@ import { createPublicPathRegistry } from "./public-host/public-path-registry";
 import { createHostRoutingMiddleware } from "./public-host/middleware";
 import { createCorsOriginResolver } from "./public-host/cors";
 import { injectBootstrap } from "./bootstrap-html";
+import { createSecurityHeadersMiddleware } from "./security-headers";
 import { plugins } from "./schema";
 import { eq, and, inArray } from "drizzle-orm";
 import { frontendSignalForHook } from "./services/frontend-lifecycle-signals";
@@ -370,6 +371,18 @@ app.use("*", async (c, next) => {
     rootLogger.debug(line);
   }
 });
+
+// SECURITY: headers for everything outside the API (the API loop below sets its
+// own). A custom-domain public host serves only the public surface, which
+// customers may embed, so it may be framed.
+app.use(
+  "*",
+  createSecurityHeadersMiddleware({
+    isFrameable: async (c) =>
+      publicPathRegistry.isFrameable(c.req.path) ||
+      Boolean(await matchPublicHost(c)),
+  }),
+);
 
 // =============================================================================
 // PUBLIC CUSTOM-DOMAIN HOST ROUTING

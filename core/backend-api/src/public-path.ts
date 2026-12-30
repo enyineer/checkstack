@@ -20,6 +20,12 @@ export interface PublicPathExtensionPoint {
    * prefix or starts with `${prefix}/` is treated as public.
    */
   register(def: { pathPrefix: string }): void;
+  /**
+   * Let other sites show the pages under this prefix in a frame. Every other
+   * page refuses framing. Only for a surface made to be embedded or left on a
+   * screen, where a click can change nothing.
+   */
+  allowFraming(def: { pathPrefix: string }): void;
 }
 
 /**
@@ -30,7 +36,10 @@ export const publicPathExtensionPoint =
   createExtensionPoint<PublicPathExtensionPoint>({
     plugin: corePlugin,
     id: "publicPath",
-    contributions: { register: { ids: "given", idAt: "pathPrefix" } },
+    contributions: {
+      register: { ids: "given", idAt: "pathPrefix" },
+      allowFraming: { ids: "given", idAt: "pathPrefix" },
+    },
     description: "Declare a same-origin path prefix whose pages are public and render through the lean public bundle.",
     since: "1.0.0",
   });

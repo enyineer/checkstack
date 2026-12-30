@@ -26,6 +26,8 @@ Every link follows the same rules, whatever it shows. A link refreshes about eve
 > [!WARNING]
 > Anyone who has the link sees the wall. Treat it like a password: do not post it in public channels, and revoke it if it leaks.
 
+A signage tool or an intranet page can show a wall link in a frame. The settings pages and the rest of the app cannot be framed by another site.
+
 ## What a dashboard wall shows
 
 The wall opens in kiosk mode: dark, no sidebar or top bar, a clock and a "last updated" line. It draws the dashboard's layout and every panel's data as it was when the page last refreshed.

@@ -311,6 +311,10 @@ export default createBackendPlugin({
           .register(
             { pathPrefix: `/${pluginMetadata.pluginId}/view` },
           );
+        // Public status pages may be embedded in another site.
+        env
+          .getExtensionPoint(publicPathExtensionPoint)
+          .allowFraming({ pathPrefix: `/${pluginMetadata.pluginId}/view` });
 
         // Let the Teams admin resolve `statuspage.page` grants by name + search,
         // and expose the page -> system links for team access inheritance.
