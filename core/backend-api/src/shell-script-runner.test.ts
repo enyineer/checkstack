@@ -1,5 +1,8 @@
 import { sandboxPolicySchema, type SandboxPolicyInput } from "@checkstack/common";
 import { afterEach, describe, expect, it } from "bun:test";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { defaultShellScriptRunner } from "./shell-script-runner";
 import {
   registerSandboxPolicyProvider,
@@ -257,6 +260,25 @@ describe("defaultShellScriptRunner — sandbox default profile", () => {
     expect(result.stdout).toBe("");
     expect(result.stderr).toContain("sandbox unavailable");
     expect(result.error).toContain("sandbox unavailable");
+  });
+
+  it("a refused run leaves no scratch dir behind", async () => {
+    if (process.getuid?.() === 0 && process.platform === "linux") return;
+    withPolicy({ onUnavailable: "fail", filesystem: { mode: "scratch-only" } });
+    const root = await mkdtemp(path.join(tmpdir(), "refused-run-"));
+    const before = process.env.TMPDIR;
+    process.env.TMPDIR = root;
+    try {
+      const result = await defaultShellScriptRunner.run({
+        script: "true",
+        timeoutMs: 5000,
+      });
+      if (result.exitCode === -1) expect(await readdir(root)).toEqual([]);
+    } finally {
+      if (before === undefined) delete process.env.TMPDIR;
+      else process.env.TMPDIR = before;
+      await rm(root, { recursive: true, force: true });
+    }
   });
 
   it("scratch dir is writable by the run's effective identity (ownership)", async () => {
