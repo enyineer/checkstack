@@ -119,11 +119,13 @@ function languageSupport({
   speech: VoiceRouterDeps["speech"];
 }): Promise<VoiceStatus["languages"]> {
   return Promise.all(
-    FLOW_LANGUAGES.map(async (language) => ({
-      language,
-      voice: await tts.speaks({ locale: language }),
-      recognition: (await speech.status({ locale: language })).available,
-    })),
+    FLOW_LANGUAGES.map(async (language) => {
+      const [voice, recognition] = await Promise.all([
+        tts.speaks({ locale: language }),
+        speech.status({ locale: language }),
+      ]);
+      return { language, voice, recognition: recognition.available };
+    }),
   );
 }
 

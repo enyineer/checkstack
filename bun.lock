@@ -4489,7 +4489,6 @@
       "name": "@checkstack/voice-backend",
       "version": "0.0.1",
       "dependencies": {
-        "@checkstack/ai-backend-api": "workspace:*",
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/cache-utils": "workspace:*",

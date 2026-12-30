@@ -478,6 +478,8 @@ function isUnused({
     : field === "instruction" || field === "fallback";
 }
 
+const isFilledList = (list: unknown) => Array.isArray(list) && list.length > 0;
+
 /**
  * Every text a flow speaks exists in the flow's language, so a call never
  * mixes two languages. A text that is missing in every language is reported
@@ -505,7 +507,10 @@ function languageIssues({
     for (const { field, label } of node.info?.textFields ?? []) {
       const texts = node.raw[field];
       if (!isRecord(texts) || isUnused({ node, field })) continue;
-      if (Object.values(texts).some(hasText) && !hasText(texts[language]))
+      if (
+        Object.values(texts).some((text) => hasText(text)) &&
+        !hasText(texts[language])
+      )
         report({ node, what: `the ${label}` });
     }
     const intents = node.raw.intents;
@@ -513,8 +518,10 @@ function languageIssues({
     for (const intent of intents) {
       if (!isRecord(intent) || !isRecord(intent.phrases)) continue;
       const lists = Object.values(intent.phrases);
-      const filled = (list: unknown) => Array.isArray(list) && list.length > 0;
-      if (lists.some(filled) && !filled(intent.phrases[language]))
+      if (
+        lists.some((list) => isFilledList(list)) &&
+        !isFilledList(intent.phrases[language])
+      )
         report({
           node,
           what: `what the person can say for "${String(intent.label)}"`,

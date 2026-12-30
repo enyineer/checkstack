@@ -61,6 +61,9 @@ const MAX_AUDIO_SECONDS = 45;
 const LOCALE_PATTERN = /^[a-z]{2,3}(-[a-z0-9]{2,8})?$/;
 const MAX_PROMPT_CHARS = 200;
 
+const languageOf = ({ locale }: { locale: string }) =>
+  locale.toLowerCase().split("-")[0]!;
+
 /** A 16 kHz mono 16-bit WAV file of 8 kHz telephony PCM. */
 export function wavForWhisper({ pcm8k }: { pcm8k: Uint8Array }): Uint8Array {
   const upsampled = resamplePcm16({
@@ -229,8 +232,6 @@ export function createWhisperEngine({
         false,
     };
   };
-  const languageOf = ({ locale }: { locale: string }) =>
-    locale.toLowerCase().split("-")[0]!;
   return {
     // The name has a dot, so it is written with the plugin id.
     id: qualifyId({ pluginId: pluginMetadata.pluginId, localId: "whisper.cpp" }),

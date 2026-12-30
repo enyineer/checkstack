@@ -132,8 +132,6 @@ import { buildNavigationGuidance } from "../core/navigation-backend/src/ai/guida
 import { pluginMetadata as authMetadata } from "../core/auth-common/src/plugin-metadata.ts";
 import { pluginMetadata as apiDocsMetadata } from "../core/api-docs-common/src/plugin-metadata.ts";
 import { buildApiDocsGuidance } from "../core/api-docs-backend/src/guidance.ts";
-import { pluginMetadata as voiceMetadata } from "../core/voice-common/src/plugin-metadata.ts";
-import { buildCallFlowGuidance } from "../core/voice-backend/src/ai-guidance.ts";
 import { pluginMetadata as tipsMetadata } from "../core/tips-common/src/plugin-metadata.ts";
 import { buildTourGuidance } from "../core/tips-backend/src/ai/guidance.ts";
 import { buildAuthGuidance } from "../core/auth-backend/src/ai/guidance.ts";
@@ -227,7 +225,6 @@ const HAND_AUTHORED_SOURCES = new Set([
   "tracestream-backend",
   "embed-backend",
   "backstage-backend",
-  "voice-backend",
 ]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -414,7 +411,6 @@ function registerHandAuthored({
     [buildAnomalyGuidance(), anomalyMetadata],
     [buildGitopsGuidance(), gitopsMetadata],
     [buildApiDocsGuidance(), apiDocsMetadata],
-    [buildCallFlowGuidance(), voiceMetadata],
     [buildTourGuidance(), tipsMetadata],
     [buildStatusPageGuidance(), statusPageMetadata],
     [buildEmbedGuidance(), embedMetadata],

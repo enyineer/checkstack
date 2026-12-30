@@ -5,9 +5,6 @@
   ],
   "references": [
     {
-      "path": "../ai-backend-api"
-    },
-    {
       "path": "../auth-common"
     },
     {

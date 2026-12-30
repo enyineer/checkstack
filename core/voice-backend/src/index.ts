@@ -130,8 +130,6 @@ import { createVoiceStrategy } from "./strategy";
 import { sweepStuckCalls, sweepStuckCallsJob } from "./sweep";
 import { pruneCallRecords, pruneCallRecordsJob } from "./retention";
 import { createSpeechService } from "./speech-service";
-import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend-api";
-import { buildCallFlowGuidance } from "./ai-guidance";
 import { createTtsService } from "./tts-service";
 
 /** The name calls say for `{{instance.name}}`. */
@@ -430,9 +428,6 @@ export default createBackendPlugin({
         secrets,
         auth: coreAuth,
       }) => {
-        const guidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
-        for (const section of buildCallFlowGuidance()) guidance.register(section);
-
         directAcknowledge = acknowledgeService;
         providerProblems.registerOn({
           extensionPoint: env.getExtensionPoint(problemKindExtensionPoint),
