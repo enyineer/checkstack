@@ -1,9 +1,11 @@
 /**
- * Pure helpers for surfacing a channel test-notification outcome. Kept out of
+ * Pure helpers of the channel card: the outcome of a test notification and the
+ * form after a save. Kept out of
  * the component so the fallback logic (a failing test must always yield a
  * copyable message, even when the backend omits `error`) is unit-testable.
  */
 import { extractErrorMessage } from "@checkstack/common";
+import { listSecretFieldKeys, type JsonSchema } from "@checkstack/ui";
 
 /** Result contract returned by the `sendTestNotification` procedure. */
 export interface ChannelTestResult {
@@ -31,4 +33,24 @@ export function deriveTestErrorMessage(result: ChannelTestResult): string | null
  */
 export function deriveTestRejectionMessage(error: unknown): string {
   return extractErrorMessage(error, "Could not send the test notification.");
+}
+
+/**
+ * The form after a save: the secrets that were just stored leave it (a typed
+ * value and the request to remove one alike). A secret changed again while the
+ * save was running stays, because it is not stored yet.
+ */
+export function withoutSavedSecrets({
+  schema,
+  saved,
+  current,
+}: {
+  schema: JsonSchema;
+  saved: Record<string, unknown>;
+  current: Record<string, unknown>;
+}): Record<string, unknown> {
+  const secretKeys = new Set(listSecretFieldKeys(schema));
+  return Object.fromEntries(
+    Object.entries(current).filter(([key, value]) => !secretKeys.has(key) || value !== saved[key]),
+  );
 }

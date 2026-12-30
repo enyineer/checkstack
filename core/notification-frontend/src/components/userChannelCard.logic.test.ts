@@ -1,7 +1,9 @@
 import { describe, expect, it } from "bun:test";
+import { SECRET_CLEAR_SENTINEL } from "@checkstack/common";
 import {
   deriveTestErrorMessage,
   deriveTestRejectionMessage,
+  withoutSavedSecrets,
 } from "./userChannelCard.logic";
 
 describe("deriveTestErrorMessage", () => {
@@ -54,5 +56,30 @@ describe("deriveTestRejectionMessage", () => {
     expect(deriveTestRejectionMessage({ weird: true })).toBe(
       "Could not send the test notification.",
     );
+  });
+});
+
+describe("withoutSavedSecrets", () => {
+  const schema = {
+    properties: {
+      url: { type: "string", "x-secret": true },
+      signingSecret: { type: "string", "x-secret": true },
+      name: { type: "string" },
+    },
+  };
+
+  it("drops a saved secret and a saved removal, and keeps the other settings", () => {
+    const saved = { url: "https://a.example", signingSecret: SECRET_CLEAR_SENTINEL, name: "ops" };
+    expect(withoutSavedSecrets({ schema, saved, current: saved })).toEqual({ name: "ops" });
+  });
+
+  it("keeps a secret that changed after the save started", () => {
+    expect(
+      withoutSavedSecrets({
+        schema,
+        saved: { url: "https://a.example" },
+        current: { url: "https://b.example", name: "ops" },
+      }),
+    ).toEqual({ url: "https://b.example", name: "ops" });
   });
 });

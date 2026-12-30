@@ -28,6 +28,7 @@ import { simpleTestEnvelope, type PluginIcon } from "@checkstack/common";
 import {
   deriveTestErrorMessage,
   deriveTestRejectionMessage,
+  withoutSavedSecrets,
 } from "./userChannelCard.logic";
 import { ChannelIdentityPanel } from "./ChannelIdentityPanel";
 
@@ -150,7 +151,18 @@ export function UserChannelCard({
     sortedEntries({ value: userConfig }) !==
     sortedEntries({ value: channel.userConfig ?? {} });
   const handleSaveConfig = async () => {
-    await onSaveConfig(channel.strategyId, userConfig);
+    const saved = userConfig;
+    try {
+      await onSaveConfig(channel.strategyId, saved);
+    } catch {
+      // The page's mutation reports the failure; what was typed stays.
+      return;
+    }
+    // The server never returns a secret, so a typed one would stay in the form
+    // and read as an unsaved change.
+    setUserConfig((current) =>
+      withoutSavedSecrets({ schema: channel.userConfigSchema ?? {}, saved, current }),
+    );
   };
 
   const handleTest = async () => {
