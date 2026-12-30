@@ -18,7 +18,6 @@ import {
   healthResultSchema, tlsCertificateChainViewer } from "@checkstack/healthcheck-common";
 import {
   tlsTransportPlugin,
-  type TlsCertificateInfo,
   type TlsTransportClient,
 } from "./transport-client";
 
@@ -208,7 +207,7 @@ export const certificateResultContract = defineCollectorResult({
       symptom: "has an invalid certificate",
       kind: "boolean",
       description:
-        "Trusted by the system's root certificates, issued for this host name, and within its validity dates.",
+        "Not past its end date. Trust and the host name are separate fields.",
     },
     trusted: { label: "Trusted", symptom: "has an untrusted certificate", kind: "boolean" },
     selfSigned: { label: "Self-signed", symptom: "has a self-signed certificate", kind: "boolean" },
@@ -237,22 +236,6 @@ export function parseTlsProtocolVersion({
   const match = /^TLSv(\d)(?:\.(\d))?$/.exec(protocol);
   if (!match) return undefined;
   return Number(`${match[1]}.${match[2] ?? "0"}`);
-}
-
-/** Trusted, for this host, and between its two dates. */
-function isCertificateValid({
-  certificate,
-  now,
-}: {
-  certificate: TlsCertificateInfo;
-  now: number;
-}): boolean {
-  return (
-    certificate.isValid &&
-    certificate.hostnameMatch !== false &&
-    Date.parse(certificate.validFrom) <= now &&
-    now <= Date.parse(certificate.validTo)
-  );
 }
 
 /**
@@ -312,7 +295,9 @@ export class CertificateCollector implements CollectorStrategy<
         validFrom: response.validFrom ?? "",
         validTo: response.validTo ?? "",
         daysRemaining: response.daysRemaining ?? 0,
-        valid: isCertificateValid({ certificate: response, now: Date.now() }),
+        // Not past its end date: the day count is floored, so 0 is the last
+        // day. Trust and the host name are fields of their own.
+        valid: (response.daysRemaining ?? 0) >= 0,
         trusted: response.isValid,
         selfSigned: response.isSelfSigned,
         ...(response.protocol

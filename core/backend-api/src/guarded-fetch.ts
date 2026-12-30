@@ -41,6 +41,7 @@ import { isBrandedInstance } from "@checkstack/common";
 import {
   resolveAndValidateAddresses,
   DEFAULT_EGRESS_DENY_CIDRS,
+  SsrfBlockedError,
 } from "./ssrf-guard";
 import {
   pinnedHttpRequest,
@@ -106,6 +107,7 @@ export function createGuardedFetch({
   logger,
   denyCidrs = DEFAULT_EGRESS_DENY_CIDRS,
   lookupFn,
+  skipDenied = false,
   maxRedirects = 5,
   maxResponseBytes = DEFAULT_MAX_RESPONSE_BYTES,
   fetchImpl,
@@ -114,6 +116,8 @@ export function createGuardedFetch({
   logger: Logger;
   denyCidrs?: readonly string[];
   lookupFn?: GuardedLookupFn;
+  /** See `resolveAndValidateAddresses`. */
+  skipDenied?: boolean;
   /**
    * Maximum redirects to follow, re-validating each hop. `0` means "do not
    * follow" - the first 3xx response is returned as-is.
@@ -211,12 +215,26 @@ export function createGuardedFetch({
         ({ addresses } = await resolveAndValidateAddresses({
           host: parsed.hostname,
           denyCidrs,
+          skipDenied,
           ...(lookupFn === undefined ? {} : { lookupFn }),
         }));
       } catch (error) {
-        throw new GuardedFetchError(
-          `refusing to fetch ${parsed.hostname}: ${String(error)}`,
-        );
+        // Behind an egress proxy the proxy resolves the name, which may be one
+        // this host cannot look up. A denied address is still refused.
+        const leftToProxy =
+          skipDenied &&
+          !(error instanceof SsrfBlockedError) &&
+          fetchImpl === undefined &&
+          proxyEnvAppliesTo({
+            url: parsed,
+            ...(proxyEnv === undefined ? {} : { env: proxyEnv }),
+          });
+        if (!leftToProxy) {
+          throw new GuardedFetchError(
+            `refusing to fetch ${parsed.hostname}: ${String(error)}`,
+          );
+        }
+        addresses = [];
       }
 
       const response = await issueHop({

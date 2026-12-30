@@ -163,10 +163,19 @@ For most checks you only ever see strategies. Collectors come into play when a s
 
 ### Addresses a check cannot reach
 
-Every check that connects over the network refuses the cloud-metadata and link-local ranges (`169.254.0.0/16`, `fe80::/10` and `fc00::/7`), on the core and on a satellite. This covers HTTP, TCP, TLS, gRPC, SSH, Redis, MySQL, PostgreSQL, SNMP, RCON, DNS name servers, Jenkins, Kubernetes, container runtimes over `http(s)`, and the mail, directory, messaging and WebSocket checks. Each resolves the host once, refuses it if any of its addresses is in a blocked range, and connects to the checked address, while TLS still verifies the configured name. Private IPv4 (RFC1918) and loopback addresses stay allowed, and unix sockets are not affected.
+Every check that connects over the network refuses the cloud-metadata and link-local addresses, on the core and on a satellite. Which ranges it refuses depends on the check:
+
+| Checks | Refused |
+| --- | --- |
+| TCP, TLS, gRPC, SSH, Redis, MySQL, PostgreSQL, SNMP, DNS name servers, Jenkins, container runtimes over `http(s)` | `169.254.0.0/16`, `fe80::/10`, and the IPv6 metadata addresses `fd00:ec2::254` and `fd20:ce::254` |
+| HTTP, Kubernetes, RCON, and the mail, directory, messaging and WebSocket checks | `169.254.0.0/16`, `fe80::/10` and all of `fc00::/7` |
+
+The first group leaves out a refused address when a name has others. The second group refuses the whole name. Both connect to the checked address, while TLS still verifies the configured name. Private IPv4 (RFC1918) and loopback addresses stay allowed, and unix sockets are not affected.
+
+A DNS name server on port 53 is not restricted, so a node-local DNS cache or a cloud resolver such as `169.254.169.253` works.
 
 > [!IMPORTANT]
-> A check that points at a link-local or IPv6 unique-local address fails with a "Refusing to connect" error. This includes a DNS check that uses a resolver such as `169.254.169.253` or a node-local DNS cache.
+> A check whose target is only a link-local address fails with a "Refusing to connect" error. A check cannot be told apart from a read of the cloud metadata service there.
 
 For the HTTP check in particular:
 

@@ -1,4 +1,7 @@
-import { SsrfBlockedError } from "@checkstack/backend-api";
+import {
+  LINK_LOCAL_AND_METADATA_CIDRS,
+  SsrfBlockedError,
+} from "@checkstack/backend-api";
 import { resolveGuardedTarget } from "@checkstack/net-probe-utils";
 import { randomInt } from "node:crypto";
 import * as dgram from "node:dgram";
@@ -207,6 +210,9 @@ export async function resolveServer({
       resolveGuardedTarget({
         host: server.host,
         policy: {
+          // Port 53 only speaks DNS, so it can read nothing from a metadata
+          // service, and local resolvers live on link-local addresses.
+          denyCidrs: server.port === 53 ? [] : LINK_LOCAL_AND_METADATA_CIDRS,
           lookupFn: async (host) => {
             const { address } = await lookupHost(host);
             return [{ address, family: net.isIP(address) }];

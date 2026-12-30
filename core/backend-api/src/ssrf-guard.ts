@@ -40,6 +40,19 @@ import { ALWAYS_BLOCKED_CIDRS } from "./script-sandbox/network";
  */
 export const DEFAULT_EGRESS_DENY_CIDRS: readonly string[] = ALWAYS_BLOCKED_CIDRS;
 
+/**
+ * Link-local and cloud metadata addresses only. For checks that monitor private
+ * networks: IPv6 unique-local addresses are private hosts, like RFC1918, so
+ * only the metadata addresses among them are refused.
+ */
+export const LINK_LOCAL_AND_METADATA_CIDRS: readonly string[] = [
+  "169.254.0.0/16",
+  "fe80::/10",
+  // AWS and GCP instance metadata over IPv6.
+  "fd00:ec2::254/128",
+  "fd20:ce::254/128",
+];
+
 const SSRF_BLOCKED_ERROR_BRAND = Symbol.for("checkstack.backend-api.SsrfBlockedError");
 
 /** Error thrown when a target resolves to a denied egress destination. */
@@ -340,10 +353,16 @@ export async function resolveAndValidateAddresses({
   host,
   denyCidrs = DEFAULT_EGRESS_DENY_CIDRS,
   lookupFn = systemLookup,
+  skipDenied = false,
 }: {
   host: string;
   denyCidrs?: readonly string[];
   lookupFn?: LookupFn;
+  /**
+   * Leave denied addresses of a name out instead of refusing the name, when it
+   * has others. Only for a caller that connects to the returned addresses.
+   */
+  skipDenied?: boolean;
 }): Promise<ResolvedAddresses> {
   // Strip IPv6 brackets if the URL carried them (`[::1]`).
   const bareHost = host.startsWith("[") && host.endsWith("]")
@@ -368,20 +387,26 @@ export async function resolveAndValidateAddresses({
   }
 
   // Reject if ANY resolved address is denied (rebind/confusion guard).
+  const allowed: typeof records = [];
+  let denied: SsrfBlockedError | undefined;
   for (const record of records) {
     const blocking = findBlockingCidr({ ip: record.address, denyCidrs });
-    if (blocking !== null) {
-      throw new SsrfBlockedError({
-        host,
-        blockedIp: record.address,
-        cidr: blocking,
-      });
+    if (blocking === null) {
+      allowed.push(record);
+      continue;
     }
+    denied = new SsrfBlockedError({
+      host,
+      blockedIp: record.address,
+      cidr: blocking,
+    });
+    if (!skipDenied) throw denied;
   }
+  if (denied && allowed.length === 0) throw denied;
 
   return {
     host,
-    addresses: records.map((record) => ({
+    addresses: allowed.map((record) => ({
       address: record.address,
       family: isIP(record.address) === 4 ? 4 : 6,
     })),

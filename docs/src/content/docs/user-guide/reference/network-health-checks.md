@@ -74,7 +74,7 @@ Besides validity and days until expiry, the certificate item now exposes:
 | `trusted` | Whether the system's root certificates trust the certificate. |
 | `selfSigned` | Whether the certificate is signed by itself. |
 
-`valid` is true only when the certificate is trusted, covers the server name and is within its validity dates. A new certificate item requires it. To watch a server with a self-signed or privately issued certificate, turn **Reject untrusted certificates** off, remove the `valid` rule and keep a rule on `daysRemaining`.
+`valid` means the certificate is not past its end date. It says nothing about trust or the server name: when **Reject untrusted certificates** is off, add a rule on `trusted` or `hostnameMatch` to watch those. With it on, an untrusted certificate already fails the handshake.
 
 A minimum TLS version is one rule: `protocolVersion` greater than or equal to `1.2`. The check connects the way your clients do and reports what the server chose; a server that negotiates TLS 1.0 completes the probe and fails the rule.
 

@@ -86,6 +86,14 @@ const mailboxResultSchema = healthResultSchema({
     "x-chart-priority": 11,
     "x-anomaly-enabled": false,
   }).optional(),
+  searchRefused: healthResultBoolean({
+    "x-chart-type": "boolean",
+    "x-chart-label": "Search refused",
+    "x-chart-true-label": "refused",
+    "x-chart-false-label": "answered",
+    "x-chart-priority": 14,
+    "x-anomaly-enabled": false,
+  }).optional(),
   matchingCount: healthResultNumber({
     "x-chart-type": "line",
     "x-chart-label": "Matching messages",
@@ -146,6 +154,7 @@ export const mailboxResultContract = defineCollectorResult({
     mailboxExists: { label: "Mailbox exists", symptom: "has no such mailbox", kind: "boolean" },
     messages: { label: "Messages", symptom: "has an unexpected number of messages", kind: "number" },
     unseen: { label: "Unread messages", symptom: "has an unexpected number of unread messages", kind: "number" },
+    searchRefused: { label: "Search refused", symptom: "refused to search the mailbox", kind: "boolean" },
     matchingCount: { label: "Matching messages", symptom: "has an unexpected number of matching messages", kind: "number" },
     newestMatchAgeSeconds: { label: "Newest match age", symptom: "has no recent matching message", kind: "duration", unit: "s" },
     responseTimeMs: { label: "Read time", symptom: "took too long to read the mailbox", kind: "duration", unit: "ms" },
@@ -225,6 +234,7 @@ export class MailboxCollector implements CollectorStrategy<
           mailboxExists: mailbox.mailboxExists,
           ...(mailbox.messages === undefined ? {} : { messages: mailbox.messages }),
           ...(mailbox.unseen === undefined ? {} : { unseen: mailbox.unseen }),
+          ...(mailbox.searchRefused ? { searchRefused: true } : {}),
           ...(mailbox.matchingCount === undefined ? {} : { matchingCount: mailbox.matchingCount }),
           ...(mailbox.newestMatchAgeSeconds === undefined
             ? {}

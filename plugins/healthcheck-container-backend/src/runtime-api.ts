@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { createBoundedFetch, createGuardedFetch } from "@checkstack/backend-api";
+import {
+  createBoundedFetch,
+  createGuardedFetch,
+  LINK_LOCAL_AND_METADATA_CIDRS,
+} from "@checkstack/backend-api";
 import path from "node:path";
 
 import type {
@@ -50,7 +54,13 @@ const silentLogger = {
 // http(s) endpoints go through the egress guard (no cloud-metadata or
 // link-local address, checked on every redirect hop). A unix socket is local.
 // Both limit the size of an answer.
-const guardedFetch = createGuardedFetch({ logger: silentLogger });
+const guardedFetch = createGuardedFetch({
+      logger: silentLogger,
+      denyCidrs: LINK_LOCAL_AND_METADATA_CIDRS,
+      skipDenied: true,
+      // As many as the native client follows.
+      maxRedirects: 20,
+    });
 const socketFetch = createBoundedFetch();
 
 export const defaultContainerFetch: ContainerFetch = (url, init) =>

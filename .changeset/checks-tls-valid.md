@@ -2,6 +2,4 @@
 "@checkstack/healthcheck-tls-backend": patch
 ---
 
-The TLS certificate item now reports `valid` only for a certificate that is trusted, issued for the checked host name and within its validity dates. New results `trusted` and `selfSigned` can be used in rules.
-
-Checks of hosts with a self-signed, privately issued or wrong-name certificate (with "Reject untrusted certificates" off) turn unhealthy after the upgrade, because the default rule requires `valid`. Remove that rule, or replace it with one on `daysRemaining`, to keep them healthy.
+The TLS certificate item has two new results, `trusted` and `selfSigned`, so a rule can require a trusted certificate when "Reject untrusted certificates" is off. `valid` now stays true through the certificate's last day instead of turning false up to 24 hours early. Existing checks keep their results otherwise.

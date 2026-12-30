@@ -1,5 +1,8 @@
 import { isIPv6 } from "node:net";
-import { resolveAndValidateAddresses } from "@checkstack/backend-api";
+import {
+  LINK_LOCAL_AND_METADATA_CIDRS,
+  resolveAndValidateAddresses,
+} from "@checkstack/backend-api";
 import snmp, { type V3User, type Varbind } from "net-snmp";
 import "./ber-guard";
 import { SnmpType, type RawSnmpVarbind } from "./snmp-varbind";
@@ -265,7 +268,11 @@ export function createSnmpSession({
 export const defaultSnmpSessionFactory: SnmpSessionFactory = async (config) => {
   // Resolved and checked once; the datagrams go to that address. IPv4 first,
   // as a UDP send reports no unreachable address to move on from.
-  const { addresses } = await resolveAndValidateAddresses({ host: config.host });
+  const { addresses } = await resolveAndValidateAddresses({
+    host: config.host,
+    denyCidrs: LINK_LOCAL_AND_METADATA_CIDRS,
+    skipDenied: true,
+  });
   const chosen = addresses.find((a) => a.family === 4) ?? addresses[0];
   return createSnmpSession({ config: { ...config, host: chosen.address } });
 };

@@ -3,6 +3,7 @@ import net, { isIP, type Socket } from "node:net";
 import tls, { type TLSSocket } from "node:tls";
 import {
   DEFAULT_EGRESS_DENY_CIDRS,
+  LINK_LOCAL_AND_METADATA_CIDRS,
   resolveAndValidateAddresses,
   resolveAndValidateHost,
 } from "@checkstack/backend-api";
@@ -11,6 +12,8 @@ type LookupFn = Parameters<typeof resolveAndValidateHost>[0]["lookupFn"];
 
 /** Egress policy every guarded connect applies. */
 export interface EgressPolicy {
+  /** Replaces the denied ranges; a host with any denied address is refused. */
+  denyCidrs?: readonly string[];
   /** Extra CIDRs to deny on top of the platform defaults (cloud metadata, link-local). */
   extraDenyCidrs?: readonly string[];
   /** DNS resolver override (tests). */
@@ -52,7 +55,10 @@ export async function resolveGuardedTarget({
   const started = performance.now();
   const target = await resolveAndValidateHost({
     host,
-    denyCidrs: [...DEFAULT_EGRESS_DENY_CIDRS, ...(policy.extraDenyCidrs ?? [])],
+    denyCidrs: [
+      ...(policy.denyCidrs ?? DEFAULT_EGRESS_DENY_CIDRS),
+      ...(policy.extraDenyCidrs ?? []),
+    ],
     ...(policy.lookupFn ? { lookupFn: policy.lookupFn } : {}),
   });
   return {
@@ -87,8 +93,9 @@ function isNextAddressError(error: unknown): boolean {
 
 /**
  * The connect step of every driver that takes a host name: resolve `host` once,
- * refuse it when any address is in the egress denylist, and hand `attempt` the
- * checked addresses, in resolver order, until one accepts the connection.
+ * leave out link-local and cloud metadata addresses (refuse a host that has no
+ * other), and hand `attempt` the checked addresses, IPv4 first, until one
+ * accepts the connection.
  *
  * The driver must connect to `ip` and keep the original name for TLS server
  * name verification ({@link tlsServerName}).
@@ -107,11 +114,20 @@ export async function withGuardedAddress<T>({
 }): Promise<T> {
   const { addresses } = await resolveAndValidateAddresses({
     host,
-    denyCidrs: [...DEFAULT_EGRESS_DENY_CIDRS, ...(policy.extraDenyCidrs ?? [])],
+    denyCidrs: [
+      ...(policy.denyCidrs ?? LINK_LOCAL_AND_METADATA_CIDRS),
+      ...(policy.extraDenyCidrs ?? []),
+    ],
+    skipDenied: policy.denyCidrs === undefined,
     ...(policy.lookupFn ? { lookupFn: policy.lookupFn } : {}),
   });
   let failure: unknown;
-  for (const { address, family } of addresses) {
+  // IPv4 first: a driver given one address cannot race past a silent IPv6 one.
+  const ordered =
+    policy.denyCidrs === undefined
+      ? addresses.toSorted((a, b) => a.family - b.family)
+      : addresses;
+  for (const { address, family } of ordered) {
     try {
       return await attempt({ ip: address, family });
     } catch (error) {
@@ -178,7 +194,7 @@ export async function connectGuardedTcp({
   const resolveStarted = performance.now();
   return withGuardedAddress({
     host,
-    policy,
+    policy: { denyCidrs: DEFAULT_EGRESS_DENY_CIDRS, ...policy },
     attempt: async ({ ip, family }) => {
       const dnsMs = Math.max(0, Math.round(performance.now() - resolveStarted));
       const started = performance.now();

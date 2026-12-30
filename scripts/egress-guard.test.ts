@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { z } from "zod";
+import { withGuardedAddress } from "../core/net-probe-utils/src/guarded-socket";
 import { TcpHealthCheckStrategy } from "../plugins/healthcheck-tcp-backend/src/strategy";
 import { SshHealthCheckStrategy } from "../plugins/healthcheck-ssh-backend/src/strategy";
 import { RedisHealthCheckStrategy } from "../plugins/healthcheck-redis-backend/src/strategy";
@@ -46,7 +47,7 @@ describe("check transports refuse cloud-metadata and link-local targets", () => 
     ["SNMP", () => connect({ strategy: new SnmpHealthCheckStrategy(), config: { ...base } })],
     ["gRPC", () => defaultGrpcClient.check({ host: "fe80::1", port: 50_051, service: "", useTls: false, timeout: 1000 })],
     ["container runtime", () => createRuntimeApi({ endpoint: `http://${BLOCKED}`, container: "c", timeoutMs: 1000 }).ping()],
-    ["DNS name server", () => resolveServer({ server: { host: BLOCKED, port: 53 }, timeoutMs: 1000 })],
+    ["DNS over another port", () => resolveServer({ server: { host: BLOCKED, port: 80 }, timeoutMs: 1000 })],
   ];
 
   test.each(cases)("%s", async (_name, run) => {
@@ -122,6 +123,37 @@ describe("check plugins open connections through the egress guard", () => {
       return !GUARD.test(code(CHECKED_BY[file] ?? file));
     });
     expect(unguarded).toEqual([]);
+  });
+});
+
+describe("private and local addresses stay reachable", () => {
+  test("a name server on a link-local address answers on port 53", async () => {
+    await expect(
+      resolveServer({ server: { host: "169.254.20.10", port: 53 }, timeoutMs: 1000 }),
+    ).resolves.toEqual({ host: "169.254.20.10", port: 53 });
+  });
+
+  const lookupOf = (addresses: string[]) => async () =>
+    addresses.map((address) => ({ address, family: address.includes(":") ? 6 : 4 }));
+  const dialed = async (addresses: string[]) => {
+    let ip: string | undefined;
+    await withGuardedAddress({
+      host: "host.local",
+      policy: { lookupFn: lookupOf(addresses) },
+      attempt: async (address) => {
+        ip = address.ip;
+      },
+    });
+    return ip;
+  };
+
+  test("an IPv6 unique-local host is a private host", async () => {
+    expect(await dialed(["fd12:3456::7"])).toBe("fd12:3456::7");
+  });
+
+  test("a name with a link-local address too is reached on its other one", async () => {
+    expect(await dialed(["fe80::1", "192.168.1.5"])).toBe("192.168.1.5");
+    await expect(dialed(["fe80::1", "fd00:ec2::254"])).rejects.toThrow(REFUSED);
   });
 });
 

@@ -1,3 +1,8 @@
+import {
+  LINK_LOCAL_AND_METADATA_CIDRS,
+  resolveAndValidateAddresses,
+  SsrfBlockedError,
+} from "@checkstack/backend-api";
 import { tlsServerName, withGuardedAddress } from "@checkstack/net-probe-utils";
 import { z } from "zod";
 import { isIPv6 } from "node:net";
@@ -240,6 +245,33 @@ export function formatGrpcAddress({
   return isIPv6(bare) ? `[${bare}]:${port}` : `${bare}:${port}`;
 }
 
+/** Does an egress proxy of the process stand between us and `authority`? */
+function isProxied({ authority }: { authority: string }): boolean {
+  const { proxy } = resolveEgressProxy({
+    url: new URL(`https://${authority}`),
+    proxyUrl: undefined,
+    noProxy: undefined,
+  });
+  return proxy !== undefined;
+}
+
+/**
+ * Behind a proxy the channel dials the name and the proxy resolves it. The
+ * guard still refuses what resolves here to a denied address; a name this host
+ * cannot look up is the proxy's to resolve.
+ */
+async function checkProxiedHost(host: string): Promise<void> {
+  try {
+    await resolveAndValidateAddresses({
+      host,
+      denyCidrs: LINK_LOCAL_AND_METADATA_CIDRS,
+      skipDenied: true,
+    });
+  } catch (error) {
+    if (error instanceof SsrfBlockedError) throw error;
+  }
+}
+
 interface GrpcChannelTarget {
   address: string;
   options: grpc.ChannelOptions;
@@ -262,12 +294,7 @@ export function grpcChannelTarget({
   useTls: boolean;
 }): GrpcChannelTarget {
   const authority = formatGrpcAddress({ host, port });
-  const { proxy } = resolveEgressProxy({
-    url: new URL(`https://${authority}`),
-    proxyUrl: undefined,
-    noProxy: undefined,
-  });
-  if (proxy !== undefined) return { address: authority, options: {} };
+  if (isProxied({ authority })) return { address: authority, options: {} };
   const name = tlsServerName(host);
   return {
     address: formatGrpcAddress({ host: ip, port }),
@@ -357,6 +384,10 @@ export const defaultGrpcClient: GrpcHealthClient = {
         },
       );
       });
+    if (isProxied({ authority: formatGrpcAddress(options) })) {
+      const channel = grpcChannelTarget({ ...options, ip: options.host });
+      return checkProxiedHost(options.host).then(() => dial(channel));
+    }
     // Resolved and checked once; the channel dials that address.
     return withGuardedAddress({
       host: options.host,

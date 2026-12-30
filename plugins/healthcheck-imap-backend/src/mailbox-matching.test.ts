@@ -148,10 +148,10 @@ describe("an age limit on a server behind UTC", () => {
 });
 
 describe("a search the server refuses", () => {
-  it("fails the run instead of counting no matches", async () => {
+  it("leaves the count unknown and keeps the rest of the mailbox", async () => {
     const { port } = await startServer({ messages: [], refuseSearch: true });
-    await expect(
-      readMailbox({ port, config: { subject: "order" } }),
-    ).rejects.toThrow("refused to search");
+    const result = await readMailbox({ port, config: { subject: "order" } });
+    expect(result).toMatchObject({ mailboxExists: true, searchRefused: true });
+    expect(result.matchingCount).toBeUndefined();
   });
 });

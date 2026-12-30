@@ -66,34 +66,28 @@ describe("CertificateCollector", () => {
     });
 
     it.each([
-      ["expired", { validTo: "2020-01-01T00:00:00Z" }],
-      ["not valid yet", { validFrom: "2998-01-01T00:00:00Z" }],
-      ["not trusted", { isValid: false }],
-      ["issued for another host", { hostnameMatch: false }],
-    ])("is invalid when the certificate is %s", async (_name, facts) => {
+      ["on its last day", { daysRemaining: 0 }, true],
+      ["expired", { daysRemaining: -1 }, false],
+      // Trust is its own field, so a rule on `valid` keeps its result.
+      ["not trusted", { daysRemaining: 90, isValid: false }, true],
+      ["for another host", { daysRemaining: 90, hostnameMatch: false }, true],
+    ])("judges `valid` of a certificate %s by its end date", async (_name, facts, valid) => {
       const { result } = await new CertificateCollector().execute({
         config: {},
-        client: createMockClient({ daysRemaining: 90, ...facts }),
+        client: createMockClient(facts),
         pluginId: "test",
       });
-      expect(result.valid).toBe(false);
-      // The day count stays what it is.
-      expect(result.daysRemaining).toBe(90);
+      expect(result.valid).toBe(valid);
     });
 
-    it("stays valid on the last day, and reports trust and self-signing", async () => {
+    it("reports trust and self-signing", async () => {
       const { result } = await new CertificateCollector().execute({
         config: {},
-        client: createMockClient({ daysRemaining: 0 }),
+        client: createMockClient({ isValid: false, isSelfSigned: true }),
         pluginId: "test",
       });
-      expect(result).toMatchObject({
-        valid: true,
-        trusted: true,
-        selfSigned: false,
-      });
+      expect(result).toMatchObject({ trusted: false, selfSigned: true });
     });
-
   });
 
   describe("mergeResult", () => {

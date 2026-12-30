@@ -19,4 +19,4 @@ Every network check now refuses cloud-metadata and link-local addresses and conn
 
 A gRPC check with an IPv6 address now connects to the configured port.
 
-A check that targets `169.254.0.0/16`, `fe80::/10` or `fc00::/7` (or a name with any address in these ranges) now fails. This includes IPv6 unique-local hosts and DNS resolvers on link-local addresses. Private IPv4 and loopback addresses work as before.
+A check whose target is only a link-local or cloud-metadata address now fails. IPv6 unique-local hosts and private IPv4 work as before, and so does a DNS name server on port 53 at a link-local address.

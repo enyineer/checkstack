@@ -3,6 +3,7 @@ import {
   MAX_URL_CHARS,
   MAX_IDENTIFIER_CHARS,
   MAX_CREDENTIAL_CHARS,
+  LINK_LOCAL_AND_METADATA_CIDRS,
   createGuardedFetch,
 } from "@checkstack/backend-api";
 import {
@@ -195,7 +196,13 @@ export class JenkinsHealthCheckStrategy extends HealthCheckStrategyBase<
 
   constructor({
     // Refuses cloud-metadata and link-local addresses, on every redirect hop.
-    fetchImpl = createGuardedFetch({ logger: silentLogger }),
+    fetchImpl = createGuardedFetch({
+      logger: silentLogger,
+      denyCidrs: LINK_LOCAL_AND_METADATA_CIDRS,
+      skipDenied: true,
+      // As many as the native client follows.
+      maxRedirects: 20,
+    }),
   }: { fetchImpl?: typeof fetch } = {}) {
     super();
     this.fetchImpl = fetchImpl;

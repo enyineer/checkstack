@@ -255,7 +255,7 @@ describe("collectors against the fake API server", () => {
     expect(outcome.result.lastSuccessAgeSeconds).toBeLessThanOrEqual(1810);
   });
 
-  it("cronjob: reads the job list to its end, or says it cannot", async () => {
+  it("cronjob: reads the job list to its end, and says when it stopped", async () => {
     const path = "/apis/batch/v1/namespaces/big/jobs";
     routes.set("/apis/batch/v1/namespaces/big/cronjobs/backup", { body: cronJob({}) });
     routes.set(path, {
@@ -277,12 +277,15 @@ describe("collectors against the fake API server", () => {
     expect(whole.error).toBeUndefined();
     expect(whole.result.lastJobName).toBe("backup-2");
 
-    // A list that never ends is not judged from a part of it.
+    expect(whole.result.truncated).toBe(false);
+
+    // A list that never ends is cut, and the result says so.
     routes.set(`${path}?continue=page2`, {
       body: { metadata: { continue: "page2" }, items: [] },
     });
     const endless = await execute();
-    expect(endless.error).toContain("too many");
+    expect(endless.error).toBeUndefined();
+    expect(endless.result.truncated).toBe(true);
   });
 
   it("cronjob: never succeeded leaves the age absent; a missing cronjob is found=false", async () => {

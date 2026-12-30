@@ -37,12 +37,13 @@ describe("withGuardedAddress", () => {
       policy: { lookupFn: lookupOf(["::1", "127.0.0.1"]).lookupFn },
       attempt: async (address) => {
         tried.push(address.ip);
-        if (address.family === 6) throw refused();
+        if (address.family === 4) throw refused();
         return address.ip;
       },
     });
-    expect(ip).toBe("127.0.0.1");
-    expect(tried).toEqual(["::1", "127.0.0.1"]);
+    expect(ip).toBe("::1");
+    // IPv4 first, whatever order the resolver gave.
+    expect(tried).toEqual(["127.0.0.1", "::1"]);
   });
 
   test("does not try another address after an answer of the server", async () => {
@@ -60,12 +61,25 @@ describe("withGuardedAddress", () => {
     expect(tried).toEqual(["10.0.0.5"]);
   });
 
-  test("refuses a name with any blocked address without connecting", async () => {
+  test("never connects to a metadata address of a name that has others", async () => {
+    const tried: string[] = [];
+    await withGuardedAddress({
+      host: "rebind.example",
+      policy: { lookupFn: lookupOf(["169.254.169.254", "10.0.0.5"]).lookupFn },
+      attempt: async ({ ip }) => tried.push(ip),
+    });
+    expect(tried).toEqual(["10.0.0.5"]);
+  });
+
+  test("refuses a name with any blocked address when the ranges are given", async () => {
     let attempts = 0;
     await expect(
       withGuardedAddress({
         host: "rebind.example",
-        policy: { lookupFn: lookupOf(["10.0.0.5", "169.254.169.254"]).lookupFn },
+        policy: {
+          denyCidrs: ["169.254.0.0/16"],
+          lookupFn: lookupOf(["10.0.0.5", "169.254.169.254"]).lookupFn,
+        },
         attempt: async () => ++attempts,
       }),
     ).rejects.toThrow(/denied egress range/);
