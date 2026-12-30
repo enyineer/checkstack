@@ -541,7 +541,7 @@ export function createMetricFlusher({
     void signalService
       .broadcast({
         signal: METRICSTREAM_ACTIVITY,
-        payload: { streamId, datapointsDelta },
+        payload: { streamId },
       })
       .catch((error: unknown) =>
         logger.warn(

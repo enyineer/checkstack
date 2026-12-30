@@ -11,8 +11,6 @@ export const SCRIPT_PACKAGES_AUDIT_COMPLETED_SIGNAL = createSignal({
   plugin: pluginMetadata,
   id: "script_packages_audit_completed",
   scope: "plugin",
-  payloadSchema: z.object({
-    lockfileHash: z.string().nullable(),
-    total: z.number().int().nonnegative(),
-  }),
+  // Says only that an audit finished: every signed-in browser receives it.
+  payloadSchema: z.object({}),
 });

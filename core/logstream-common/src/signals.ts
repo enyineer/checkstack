@@ -1,7 +1,6 @@
 import { createSignal } from "@checkstack/signal-common";
 import { z } from "zod";
 import { pluginMetadata } from "./plugin-metadata";
-import { ImportantEventTypeSchema } from "./schemas";
 
 /**
  * Broadcast (debounced, >=2s per stream) when a stream flush commits new lines.
@@ -14,10 +13,6 @@ export const LOGSTREAM_ACTIVITY = createSignal({
   id: "activity",
   payloadSchema: z.object({
     streamId: z.string(),
-    /** Approximate lines committed since the last broadcast (per pod). */
-    linesDelta: z.number(),
-    /** Worst severity band seen in this flush window. */
-    worstBand: z.string(),
   }),
   // Scope invalidation to the ingesting stream: a viewer on stream A's detail
   // page must not refetch when stream B ingests. The list page opts its
@@ -35,7 +30,6 @@ export const LOGSTREAM_IMPORTANT_EVENT = createSignal({
   id: "important_event",
   payloadSchema: z.object({
     streamId: z.string(),
-    type: ImportantEventTypeSchema,
     patternId: z.string().optional(),
   }),
   // Same per-stream scoping as LOGSTREAM_ACTIVITY.

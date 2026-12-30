@@ -312,7 +312,6 @@ export async function evaluateDrift({
             payload: {
               systemId,
               anomalyId: existing.id,
-              fieldPath,
             },
           });
         }

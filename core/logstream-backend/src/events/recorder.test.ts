@@ -63,7 +63,6 @@ describe("createImportantEventRecorder", () => {
     expect(broadcasts).toHaveLength(1);
     expect(broadcasts[0].payload).toEqual({
       streamId: "s1",
-      type: "spike",
       patternId: "p1",
     });
   });

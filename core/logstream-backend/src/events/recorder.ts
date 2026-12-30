@@ -73,7 +73,6 @@ export function createImportantEventRecorder({
           signal: LOGSTREAM_IMPORTANT_EVENT,
           payload: {
             streamId: input.streamId,
-            type: input.type,
             patternId: input.patternId,
           },
         });

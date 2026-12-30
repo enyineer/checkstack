@@ -94,8 +94,8 @@ export default createBackendPlugin({
             return stats.pending;
           },
           getThresholds: () => settings.get(queueLagThresholds),
-          broadcast: (payload) =>
-            signalService.broadcast({ signal: QUEUE_LAG_CHANGED, payload }),
+          broadcast: () =>
+            signalService.broadcast({ signal: QUEUE_LAG_CHANGED, payload: {} }),
         });
         env.registerJob({
           ...queueLagCheckJob,

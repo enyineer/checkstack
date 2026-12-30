@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { createSignal } from "@checkstack/signal-common";
-import { LagSeveritySchema } from "./schemas";
 import { pluginMetadata } from "./plugin-metadata";
 
 /**
@@ -11,8 +10,6 @@ export const QUEUE_LAG_CHANGED = createSignal({
   plugin: pluginMetadata,
   id: "lag.changed",
   scope: "plugin",
-  payloadSchema: z.object({
-    pending: z.number(),
-    severity: LagSeveritySchema,
-  }),
+  // Says only that the lag changed: every signed-in browser receives it.
+  payloadSchema: z.object({}),
 });

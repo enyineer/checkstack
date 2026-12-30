@@ -1,7 +1,6 @@
 import { createSignal } from "@checkstack/signal-common";
 import { z } from "zod";
 import { pluginMetadata } from "./plugin-metadata";
-import { ImportantEventTypeSchema } from "./schemas";
 
 /**
  * Broadcast (debounced, >=2s per stream) when a stream flush commits new
@@ -17,8 +16,6 @@ export const METRICSTREAM_ACTIVITY = createSignal({
   id: "activity",
   payloadSchema: z.object({
     streamId: z.string(),
-    /** Approximate datapoints committed since the last broadcast (per pod). */
-    datapointsDelta: z.number(),
   }),
   scope: { resourceKey: (payload) => payload.streamId },
 });
@@ -33,7 +30,6 @@ export const METRICSTREAM_IMPORTANT_EVENT = createSignal({
   id: "important_event",
   payloadSchema: z.object({
     streamId: z.string(),
-    type: ImportantEventTypeSchema,
   }),
   // Same per-stream scoping as METRICSTREAM_ACTIVITY.
   scope: { resourceKey: (payload) => payload.streamId },

@@ -502,7 +502,7 @@ export function createIngestPipeline({
     void signalService
       .broadcast({
         signal: TRACESTREAM_ACTIVITY,
-        payload: { streamId, spansDelta },
+        payload: { streamId },
       })
       .catch((error: unknown) =>
         logger.warn(

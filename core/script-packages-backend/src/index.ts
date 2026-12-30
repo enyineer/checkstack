@@ -277,10 +277,10 @@ export default createBackendPlugin({
           },
           reportFindings: (input) =>
             reportVulnerabilityProblems({ handle: vulnerabilityProblems, ...input }),
-          emitCompleted: async ({ lockfileHash, total }) => {
+          emitCompleted: async () => {
             await signalService.broadcast({
               signal: SCRIPT_PACKAGES_AUDIT_COMPLETED_SIGNAL,
-              payload: { lockfileHash, total },
+              payload: {},
             });
           },
           logger,
