@@ -3,11 +3,13 @@ import { afterEach, describe, expect, it } from "bun:test";
 import {
   compileCallFlow,
   createCallSpeech,
+  createPreparationQueue,
   noCallResponder,
   noSpeechTranscriber,
   type TtsSynthesizer,
   wholeSynthesizer,
 } from "@checkstack/voice-backend-api";
+import { assertSpeaksAfterPickup } from "@checkstack/voice-backend-api/testing";
 import { createBuiltInFlowNodeTypeRegistry } from "@checkstack/voice-backend/flow-nodes";
 import { createSipVoiceProvider } from "./provider";
 import { EndpointPool } from "./sip/endpoint-pool";
@@ -115,6 +117,7 @@ async function measure({
     flow,
     nodes,
     locale: "en",
+    queue: createPreparationQueue({ limit: 1 }),
   });
   const placing = createSipVoiceProvider({
     pool: new EndpointPool({ t1Ms: 40, t2Ms: 160 }),
@@ -183,6 +186,58 @@ describe("silence on a SIP call with a slow voice", () => {
     console.info("rang 0.1 s, synthesis 5 s (ms)", times);
     expect(times.dialMs).toBeLessThan(500);
     expect(times.silenceMs).toBeLessThan(1000);
-    expect(times.confirmationMs).toBeLessThan(600);
+    // No bound on the confirmation: its synthesis only starts when the
+    // question is done, so as not to slow the question down.
+  }, 30_000);
+});
+
+describe("the voice provider test kit", () => {
+  it("hears the SIP provider within a second of pickup", async () => {
+    let answered = () => {};
+    let sound = () => {};
+    const active: FakeTrunk = await startFakeTrunk({
+      onRequest: ({ request, reply }) => {
+        if (request.method !== "INVITE") return reply({ status: 200 });
+        answered();
+        reply({
+          status: 200,
+          headers: [
+            { name: "contact", value: "<sip:trunk@127.0.0.1>" },
+            { name: "content-type", value: "application/sdp" },
+          ],
+          body: answerSdp({ rtpPort: active.rtpPort }),
+        });
+      },
+    });
+    trunk = active;
+    await assertSpeaksAfterPickup({
+      call: async ({ request, tts, flowNodes, pickedUp, heard }) => {
+        answered = pickedUp;
+        sound = () => {
+          if (
+            active.rtp.some((packet) =>
+              packet.payload.some((byte) => byte !== 0xff),
+            )
+          )
+            heard();
+        };
+        const watch = setInterval(() => sound(), 10);
+        try {
+          await createSipVoiceProvider({
+            pool: new EndpointPool({ t1Ms: 40, t2Ms: 160 }),
+          }).placeCall({
+            config: testConfig({ port: active.sipPort }),
+            request,
+            onEvent: async () => {},
+            tts,
+            stt: noSpeechTranscriber,
+            assistant: noCallResponder,
+            flowNodes,
+          });
+        } finally {
+          clearInterval(watch);
+        }
+      },
+    });
   }, 30_000);
 });

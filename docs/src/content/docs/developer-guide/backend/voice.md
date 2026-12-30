@@ -255,12 +255,32 @@ const tts = createCallSpeech({ tts: platformTts, flow, nodes, locale, signal, re
 ```
 
 - It starts producing everything said up to the first question as soon as the call is created, without delaying the dial.
-- While a question plays, it prepares what can follow each answer. A pod produces at most two such sentences at once.
+- Once a question is produced, it prepares what can follow each answer while the question plays. A pod produces one such sentence at a time.
+- A sentence a caller hears or waits for has priority. It starts at once, and nothing is prepared on the pod while it is produced. A preparation already running pauses before its next chunk. The first words of a new call go before other waiting preparations.
+- With a voice slower than the question is long, a quick key press can therefore be followed by a short wait for the confirmation.
 - When the first sentence is not ready 300 ms after it is asked for, `synthesizeStream` first yields a fixed line (English and German, prerendered), or a short tone.
 - `rewrites` replaces a fallback text with the assistant's text once that is written.
 - Aborting `signal` stops further production.
 
 A provider only has to call `synthesizeStream` for what it speaks and to play the pieces as they arrive.
+
+### Test that your provider does not start with silence
+
+`@checkstack/voice-backend-api/testing` exports `assertSpeaksAfterPickup`. It hands your provider the synthesizer of a call over a slow voice and fails when the callee hears nothing for more than one second after answering. You supply the phone side, for example a fake trunk:
+
+```ts
+import { assertSpeaksAfterPickup } from "@checkstack/voice-backend-api/testing";
+
+await assertSpeaksAfterPickup({
+  call: async ({ request, tts, flowNodes, pickedUp, heard }) => {
+    // Call pickedUp() when your fake answers and heard() at the first audio
+    // that is not silence, then end the call.
+    await provider.placeCall({ config, request, tts, flowNodes, onEvent, stt, assistant });
+  },
+});
+```
+
+Every provider in this repository with `usesPlatformSpeech` must run it (`scripts/voice-provider-silence.test.ts`).
 
 ## Speech to text
 

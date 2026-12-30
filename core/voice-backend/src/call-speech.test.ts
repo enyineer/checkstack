@@ -9,6 +9,7 @@ import {
   type TtsResult,
   type TtsSynthesizer,
 } from "@checkstack/voice-backend-api";
+import { assertSpeaksAfterPickup } from "@checkstack/voice-backend-api/testing";
 
 const nodes = createBuiltInFlowNodeTypeRegistry();
 const OPENING = openingText({ locale: "en" })!;
@@ -317,5 +318,39 @@ describe("createPreparationQueue", () => {
     }
     await Bun.sleep(100);
     expect({ most, done }).toEqual({ most: 2, done: 5 });
+  });
+});
+
+describe("assertSpeaksAfterPickup", () => {
+  it("passes a provider that plays the speech as it streams", async () => {
+    const { silenceMs } = await assertSpeaksAfterPickup({
+      call: async ({ tts, pickedUp, heard }) => {
+        pickedUp();
+        for await (const piece of tts.synthesizeStream({
+          text: "Alert: the database is down.",
+          locale: "en",
+        })) {
+          if (piece.audio.length > 0) heard();
+          break;
+        }
+      },
+    });
+    expect(silenceMs).toBeLessThan(1000);
+  });
+
+  it("fails a provider that waits for a whole sentence after pickup", async () => {
+    await expect(
+      assertSpeaksAfterPickup({
+        synthesisMs: 1200,
+        call: async ({ tts, pickedUp, heard }) => {
+          pickedUp();
+          await tts.synthesize({
+            text: "Alert: the database is down.",
+            locale: "en",
+          });
+          heard();
+        },
+      }),
+    ).rejects.toThrow("heard nothing");
   });
 });
