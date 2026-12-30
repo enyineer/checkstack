@@ -167,8 +167,8 @@ function emitToolCalled({
   status: "proposed" | "applied" | "failed";
 }): void {
   if (!eventBus) return;
-  // Best-effort, fire-and-forget: an audit/notification failure must never
-  // block or fail the tool call itself.
+  // Fire-and-forget: a delivery failure must never block or fail the tool call
+  // itself. The hook is `bestEffort`, so the bus logs the failure.
   void eventBus.emit({
     hook: aiHooks.toolCalled,
     payload: {

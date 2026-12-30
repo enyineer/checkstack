@@ -42,5 +42,7 @@ export const aiHooks = {
     version: 1,
     description: "An AI tool was called.",
     payload: AiToolCalledPayloadSchema,
+    // The audit log records the call itself, and nobody awaits the emit.
+    bestEffort: true,
   }),
 };

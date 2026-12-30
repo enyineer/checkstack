@@ -178,7 +178,7 @@ The automation trigger column names the trigger (qualified `<pluginId>.<id>`) th
 
 | Hook id | Owner package | Version | Delivery | Payload fields | Automation trigger | Fires when |
 |---|---|---|---|---|---|---|
-| `ai.tool.called` | `@checkstack/ai-backend-api` | 1 | durable | `principalKind`, `principalId`, `transport`, `toolName`, `effect`, `status` | none | An AI tool was called. Legacy id: `ai.toolCalled`. |
+| `ai.tool.called` | `@checkstack/ai-backend-api` | 1 | best-effort | `principalKind`, `principalId`, `transport`, `toolName`, `effect`, `status` | none | An AI tool was called. Legacy id: `ai.toolCalled`. |
 | `anomaly.anomaly.cleared` | `@checkstack/anomaly-common` | 1 | durable (outbox) | `anomalyId`, `systemId`, `environmentId`, `configurationId`, `signal`, `kind`, `startedAt`, `confirmedAt`, `occurredAt` | `anomaly.cleared` | A confirmed anomaly ended (the signal recovered or it was removed). |
 | `anomaly.anomaly.detected` | `@checkstack/anomaly-common` | 1 | durable (outbox) | `anomalyId`, `systemId`, `environmentId`, `configurationId`, `signal`, `kind`, `startedAt`, `confirmedAt`, `occurredAt` | `anomaly.detected` | An anomaly was confirmed on a system's health-check signal. |
 | `auth.personal-access-token.changed` | `@checkstack/auth-common` | 1 | durable | `action`, `tokenId`, `userId`, `name`, `prefix`, `expiresAt` | none | A personal access token changed. |
