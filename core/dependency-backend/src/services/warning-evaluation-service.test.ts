@@ -49,7 +49,6 @@ function evalA(dep: Dependency, statusB: SystemStatus) {
       ["A", { systemId: "A", systemName: "A", status: "operational" }],
       ["B", statusB],
     ]),
-    visited: new Set(),
   });
 }
 
@@ -211,5 +210,71 @@ describe("multiple cells (worst-wins, per-cell severity)", () => {
       }),
     );
     expect(w?.derivedState).toBe("down");
+  });
+});
+
+describe("transitive evaluation of a layered graph", () => {
+  it("evaluates each system once, however many paths lead to it", () => {
+    // 12 layers of 4 systems, each depending on all of the next layer: 4^11
+    // paths from a system of the first layer to one of the last.
+    const layer = (depth: number) =>
+      Array.from({ length: 4 }, (_, index) => `s${depth}-${index}`);
+    const depths = Array.from({ length: 12 }, (_, depth) => depth);
+    const edges = depths.slice(0, -1).flatMap((depth) =>
+      layer(depth).flatMap((source) =>
+        layer(depth + 1).map((target) =>
+          edge({
+            id: `${source}>${target}`,
+            sourceSystemId: source,
+            targetSystemId: target,
+            transitive: true,
+          }),
+        ),
+      ),
+    );
+    let reads = 0;
+    class CountingStatuses extends Map<string, SystemStatus> {
+      override get(key: string) {
+        reads++;
+        return super.get(key);
+      }
+    }
+    const statuses = new CountingStatuses(
+      depths.flatMap(layer).map((id) => [
+        id,
+        {
+          systemId: id,
+          systemName: id,
+          status: id.startsWith("s11-") ? "down" : "operational",
+        } satisfies SystemStatus,
+      ]),
+    );
+
+    const warnings = service.evaluateWarnings({
+      systemIds: layer(0),
+      allDependencies: edges,
+      systemStatuses: statuses,
+    });
+
+    expect([...warnings.values()].map((warning) => warning.derivedState)).toEqual(
+      ["down", "down", "down", "down"],
+    );
+    expect(reads).toBe(edges.length);
+  });
+
+  it("ends on a stored cycle", () => {
+    const warnings = service.evaluateWarnings({
+      systemIds: ["a", "b"],
+      allDependencies: [
+        edge({ sourceSystemId: "a", targetSystemId: "b", transitive: true }),
+        edge({ sourceSystemId: "b", targetSystemId: "a", transitive: true }),
+      ],
+      systemStatuses: new Map([
+        ["a", { systemId: "a", systemName: "a", status: "down" as const }],
+        ["b", { systemId: "b", systemName: "b", status: "operational" as const }],
+      ]),
+    });
+    expect(warnings.get("a")?.derivedState).toBe("down");
+    expect(warnings.get("b")?.derivedState).toBe("down");
   });
 });

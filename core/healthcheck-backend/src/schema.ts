@@ -446,6 +446,11 @@ export const healthCheckAggregates = pgTable(
     unhealthyCount: integer("unhealthy_count").notNull(),
     /** Sum of all latencies in this bucket (for accurate averaging when combining) */
     latencySumMs: integer("latency_sum_ms"),
+    /**
+     * Runs that recorded a latency, the divisor of the average. null = not
+     * recorded (see `latencySampleCount`).
+     */
+    latencyCount: integer("latency_count"),
     avgLatencyMs: integer("avg_latency_ms"),
     minLatencyMs: integer("min_latency_ms"),
     maxLatencyMs: integer("max_latency_ms"),

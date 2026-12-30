@@ -85,6 +85,7 @@ function makeDeps(args: {
     engine: SloEngine;
     logger: Logger;
     emitHook: EmitHookFn;
+    resolveSystemNames: () => Promise<Map<string, string>>;
   };
   emitted: DigestPayload[];
 } {
@@ -105,7 +106,10 @@ function makeDeps(args: {
       args.statusFor(o.id),
   } as unknown as SloEngine;
 
-  return { deps: { service, engine, logger: noopLogger, emitHook }, emitted };
+  const resolveSystemNames = async () =>
+    new Map(["a", "b", "c", "d"].map((id) => [`sys-${id}`, `Name ${id}`]));
+
+  return { deps: { service, engine, logger: noopLogger, emitHook, resolveSystemNames }, emitted };
 }
 
 describe("runWeeklyDigest", () => {
@@ -190,9 +194,9 @@ describe("runWeeklyDigest", () => {
     await runWeeklyDigest(deps);
 
     const top = emitted[0].topPerformers;
-    expect(top.map((t) => t.systemName)).toEqual(["sys-b", "sys-c", "sys-a"]);
+    expect(top.map((t) => t.systemName)).toEqual(["Name b", "Name c", "Name a"]);
     // streak days are joined in from getAllStreaks (0 when no streak row).
-    expect(top[0]).toEqual({ systemId: "sys-b", objectiveId: "b", systemName: "sys-b", availability: 99.99, streakDays: 12 });
+    expect(top[0]).toEqual({ systemId: "sys-b", objectiveId: "b", systemName: "Name b", availability: 99.99, streakDays: 12 });
     expect(top[2].streakDays).toBe(0);
   });
 
@@ -217,11 +221,11 @@ describe("runWeeklyDigest", () => {
     await runWeeklyDigest(deps);
 
     const worst = emitted[0].worstPerformers;
-    expect(worst.map((w) => w.systemName)).toEqual(["sys-d", "sys-b", "sys-c"]);
+    expect(worst.map((w) => w.systemName)).toEqual(["Name d", "Name b", "Name c"]);
     expect(worst[0]).toEqual({
       systemId: "sys-d",
       objectiveId: "d",
-      systemName: "sys-d",
+      systemName: "Name d",
       availability: 95,
       budgetRemainingPercent: 0,
     });

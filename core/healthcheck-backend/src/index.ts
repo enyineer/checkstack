@@ -406,6 +406,7 @@ export default createBackendPlugin({
               })
               .from(schema.healthCheckConfigurations)
               .where(ilike(schema.healthCheckConfigurations.name, containsPattern(query)))
+              .orderBy(schema.healthCheckConfigurations.name, schema.healthCheckConfigurations.id)
               .limit(limit);
             return { items: rows };
           },

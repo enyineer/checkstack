@@ -1,4 +1,4 @@
-import { eq, or, and, inArray } from "drizzle-orm";
+import { eq, or, and, inArray, sql } from "drizzle-orm";
 import type { SafeDatabase, ScopedQueryRunner } from "@checkstack/backend-api";
 import { withScopedTransaction } from "@checkstack/backend-api";
 import * as schema from "../schema";
@@ -196,6 +196,12 @@ export class DependencyService {
     const created = await withScopedTransaction({
       db: this.db,
       run: async (tx) => {
+        // One writer of the graph at a time, on every pod, until the commit:
+        // two edges that are fine alone can form a cycle together.
+        await tx.execute(
+          sql`SELECT pg_advisory_xact_lock(hashtext('dependency'), hashtext('graph'))`,
+        );
+
         // Check for duplicate edge
         const [existing] = await tx
           .select()

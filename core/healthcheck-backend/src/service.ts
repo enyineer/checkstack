@@ -98,9 +98,11 @@ import {
   isNull,
   isNotNull,
   inArray,
+  asc,
   max,
   count,
   countDistinct,
+  lt,
   sql,
   type SQL,
 } from "drizzle-orm";
@@ -129,12 +131,14 @@ import {
   aggregateCollectorData,
   extractLatencies,
   foldRunAssertionStats,
-  mergeTieredBuckets,
+  selectTieredData,
+  latencySampleCount,
   reaggregateBuckets,
   countStatuses,
   calculateLatencyStats,
   type NormalizedBucket,
 } from "./aggregation-utils";
+import { getHourBucketStart } from "./realtime-aggregation";
 import { ASSERTIONS_AGG_KEY } from "@checkstack/healthcheck-common";
 import {
   extractConfigurationSecrets,
@@ -377,6 +381,12 @@ const runsOnSatellite = (satelliteId: string) =>
     eq(healthCheckConfigurations.paused, false),
     sql`${systemHealthChecks.satelliteIds} @> ${JSON.stringify([satelliteId])}::jsonb`,
   );
+
+/** A total order for paging run history: the id breaks ties of the timestamp. */
+function runHistoryOrder({ sortOrder }: { sortOrder: "asc" | "desc" }) {
+  const direction = sortOrder === "desc" ? desc : asc;
+  return [direction(healthCheckRuns.timestamp), direction(healthCheckRuns.id)];
+}
 
 export class HealthCheckService {
   constructor(
@@ -2852,11 +2862,10 @@ export class HealthCheckService {
       // @ts-expect-error drizzle-orm type mismatch
       query = query.where(whereClause);
     }
-    const orderColumn =
-      sortOrder === "desc"
-        ? desc(healthCheckRuns.timestamp)
-        : healthCheckRuns.timestamp;
-    const runs = await query.orderBy(orderColumn).limit(limit).offset(offset);
+    const runs = await query
+      .orderBy(...runHistoryOrder({ sortOrder }))
+      .limit(limit)
+      .offset(offset);
 
     // Return without result field for public access (latencyMs is public data)
     return {
@@ -3080,11 +3089,10 @@ export class HealthCheckService {
       // @ts-expect-error drizzle-orm type mismatch
       query = query.where(whereClause);
     }
-    const orderColumn =
-      sortOrder === "desc"
-        ? desc(healthCheckRuns.timestamp)
-        : healthCheckRuns.timestamp;
-    const runs = await query.orderBy(orderColumn).limit(limit).offset(offset);
+    const runs = await query
+      .orderBy(...runHistoryOrder({ sortOrder }))
+      .limit(limit)
+      .offset(offset);
 
     // Return with full result data for manage access
     return {
@@ -3208,7 +3216,8 @@ export class HealthCheckService {
       eq(healthCheckRuns.systemId, systemId),
       eq(healthCheckRuns.configurationId, configurationId),
       gte(healthCheckRuns.timestamp, startDate),
-      lte(healthCheckRuns.timestamp, endDate),
+      // To the end of the last hour, to tell whether it is stored completely.
+      lt(healthCheckRuns.timestamp, new Date(getHourBucketStart(endDate).getTime() + 3_600_000)),
       ...(sourceFilter === "local"
         ? [isNull(healthCheckRuns.sourceId)]
         : sourceFilter
@@ -3247,32 +3256,35 @@ export class HealthCheckService {
       ...(envAggCondition ? [envAggCondition] : []),
     ];
 
-    // Query all three tiers in parallel
-    const [rawRuns, hourlyAggregates, dailyAggregates] = await Promise.all([
-      // Raw runs
-      this.db
-        .select()
-        .from(healthCheckRuns)
-        .where(and(...rawConditions))
-        .orderBy(healthCheckRuns.timestamp),
-      // Hourly aggregates
+    // Summaries first: a run is written together with its summary, so the raw
+    // runs read afterwards are never fewer than the summaries count.
+    const [hourlyAggregates, dailyAggregates] = await Promise.all([
       this.db
         .select()
         .from(healthCheckAggregates)
         .where(and(...hourlyConditions))
         .orderBy(healthCheckAggregates.bucketStart),
-      // Daily aggregates
       this.db
         .select()
         .from(healthCheckAggregates)
         .where(and(...dailyConditions))
         .orderBy(healthCheckAggregates.bucketStart),
     ]);
+    const rawRuns = await this.db
+      .select()
+      .from(healthCheckRuns)
+      .where(and(...rawConditions))
+      .orderBy(healthCheckRuns.timestamp);
+
+    const selected = selectTieredData({
+      rawRuns,
+      aggregates: [...hourlyAggregates, ...dailyAggregates],
+    });
 
     // Normalize raw runs to buckets using target interval for proper aggregation
     // This ensures aggregatedResult is computed per target bucket, not per sub-bucket
     const rawBuckets = this.normalizeRawRunsToBuckets({
-      runs: rawRuns,
+      runs: selected.rawRuns.filter((run) => run.timestamp <= endDate),
       bucketIntervalMs: bucketIntervalMs,
       rangeStart: startDate,
       strategy,
@@ -3282,42 +3294,26 @@ export class HealthCheckService {
     const HOURLY_MS = 60 * 60 * 1000;
     const DAILY_MS = 24 * 60 * 60 * 1000;
 
-    const hourlyBuckets: NormalizedBucket[] = hourlyAggregates.map((agg) => ({
+    const summaryBuckets: NormalizedBucket[] = selected.aggregates.map((agg) => ({
       bucketStart: agg.bucketStart,
-      bucketEndMs: agg.bucketStart.getTime() + HOURLY_MS,
+      bucketEndMs:
+        agg.bucketStart.getTime() + (agg.bucketSize === "daily" ? DAILY_MS : HOURLY_MS),
       runCount: agg.runCount,
       healthyCount: agg.healthyCount,
       degradedCount: agg.degradedCount,
       unhealthyCount: agg.unhealthyCount,
       latencySumMs: agg.latencySumMs ?? undefined,
+      latencyCount: latencySampleCount(agg),
       minLatencyMs: agg.minLatencyMs ?? undefined,
       maxLatencyMs: agg.maxLatencyMs ?? undefined,
       p95LatencyMs: agg.p95LatencyMs ?? undefined,
       aggregatedResult: agg.aggregatedResult ?? undefined,
-      sourceTier: "hourly" as const,
+      sourceTier: agg.bucketSize,
     }));
 
-    const dailyBuckets: NormalizedBucket[] = dailyAggregates.map((agg) => ({
-      bucketStart: agg.bucketStart,
-      bucketEndMs: agg.bucketStart.getTime() + DAILY_MS,
-      runCount: agg.runCount,
-      healthyCount: agg.healthyCount,
-      degradedCount: agg.degradedCount,
-      unhealthyCount: agg.unhealthyCount,
-      latencySumMs: agg.latencySumMs ?? undefined,
-      minLatencyMs: agg.minLatencyMs ?? undefined,
-      maxLatencyMs: agg.maxLatencyMs ?? undefined,
-      p95LatencyMs: agg.p95LatencyMs ?? undefined,
-      aggregatedResult: agg.aggregatedResult ?? undefined,
-      sourceTier: "daily" as const,
-    }));
-
-    // Merge all tiers with priority (raw > hourly > daily)
-    const mergedBuckets = mergeTieredBuckets({
-      rawBuckets,
-      hourlyBuckets,
-      dailyBuckets,
-    });
+    const mergedBuckets = [...summaryBuckets, ...rawBuckets].toSorted(
+      (a, b) => a.bucketStart.getTime() - b.bucketStart.getTime(),
+    );
 
     // Re-aggregate to target bucket interval with automatic strategy and collector merging
     const targetBuckets = config
@@ -3337,8 +3333,8 @@ export class HealthCheckService {
       const successRate =
         bucket.runCount > 0 ? bucket.healthyCount / bucket.runCount : 0;
       const avgLatencyMs =
-        bucket.latencySumMs !== undefined && bucket.runCount > 0
-          ? Math.round(bucket.latencySumMs / bucket.runCount)
+        bucket.latencySumMs !== undefined && bucket.latencyCount > 0
+          ? Math.round(bucket.latencySumMs / bucket.latencyCount)
           : undefined;
 
       const baseBucket = {
@@ -3478,6 +3474,7 @@ export class HealthCheckService {
         degradedCount,
         unhealthyCount,
         latencySumMs: latencyStats.latencySumMs,
+        latencyCount: latencies.length,
         minLatencyMs: latencyStats.minLatencyMs,
         maxLatencyMs: latencyStats.maxLatencyMs,
         p95LatencyMs: latencyStats.p95LatencyMs,

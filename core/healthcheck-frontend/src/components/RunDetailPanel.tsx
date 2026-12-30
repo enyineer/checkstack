@@ -94,20 +94,38 @@ function useRunEnvelope({
  * nested sheet alike.
  */
 export const RunDetailPanel: React.FC<RunDetailPanelProps> = ({
+  compareEnabled,
+  onCompareEnabledChange,
+  ...props
+}) => {
+  const [localCompare, setLocalCompare] = useState(true);
+  // Keyed: nothing of one run (a "Run again" result, one still in flight)
+  // shows under another.
+  return (
+    <RunDetail
+      key={props.runId}
+      {...props}
+      compareEnabled={compareEnabled ?? localCompare}
+      onCompareEnabledChange={onCompareEnabledChange ?? setLocalCompare}
+    />
+  );
+};
+
+const RunDetail: React.FC<
+  RunDetailPanelProps &
+    Required<Pick<RunDetailPanelProps, "compareEnabled" | "onCompareEnabledChange">>
+> = ({
   runId,
   strategyId,
   onDismiss,
   prevNext,
   compareRunId,
   loadedRuns,
-  compareEnabled: compareEnabledProp,
-  onCompareEnabledChange,
+  compareEnabled,
+  onCompareEnabledChange: setCompareEnabled,
 }) => {
   const formatters = useDateFormatters();
   const healthCheckClient = usePluginClient(HealthCheckApi);
-  const [localCompare, setLocalCompare] = useState(true);
-  const compareEnabled = compareEnabledProp ?? localCompare;
-  const setCompareEnabled = onCompareEnabledChange ?? setLocalCompare;
   const [rerun, setRerun] = useState<ResultEnvelope>();
 
   // Authorization happens server-side against the run's own

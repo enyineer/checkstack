@@ -419,6 +419,82 @@ export async function evaluateAndNotifyDownstream({
   }
 }
 
+const DERIVED_STATE_RANK: Record<DerivedState, number> = {
+  info: 0,
+  degraded: 1,
+  down: 2,
+};
+
+/**
+ * After the edges changed: take back stored impact that no edge and no health
+ * carries anymore, so the next time it happens it is announced again. It only
+ * ever lowers a stored state (a worse one is found and announced by the next
+ * upstream change), and tells nobody: somebody edited the graph.
+ */
+export async function reconcileDerivedStates({
+  db,
+  advisoryLock,
+  dependencyService,
+  warningService,
+  fetchSystemStatuses,
+  signalService,
+}: {
+  db: Db;
+  advisoryLock: ImpactLock;
+  dependencyService: Pick<DependencyService, "getAllDependencies">;
+  warningService: WarningEvaluationService;
+  fetchSystemStatuses: (
+    systemIds: string[],
+  ) => Promise<Map<string, SystemStatus>>;
+  signalService: Pick<SignalService, "broadcast">;
+}): Promise<void> {
+  const changedIds = await advisoryLock.withXactLock({
+    key: IMPACT_EVALUATION_LOCK,
+    fn: async (): Promise<string[]> => {
+      const rows = await db.select().from(dependencyDerivedStates);
+      if (rows.length === 0) return [];
+      const systemIds = rows.map((row) => row.systemId);
+      const allDeps = await dependencyService.getAllDependencies();
+      const statuses = await fetchSystemStatuses([
+        ...new Set([
+          ...systemIds,
+          ...findUpstreamSystemIds({ systemIds, dependencies: allDeps }),
+        ]),
+      ]);
+      const warnings = warningService.evaluateWarnings({
+        systemIds,
+        allDependencies: allDeps,
+        systemStatuses: statuses,
+      });
+
+      const lowered = rows.flatMap((row) => {
+        const state = warnings.get(row.systemId)?.derivedState;
+        const stored = DerivedStateSchema.parse(row.derivedState);
+        return !state || DERIVED_STATE_RANK[state] < DERIVED_STATE_RANK[stored]
+          ? [{ systemId: row.systemId, state }]
+          : [];
+      });
+      for (const { systemId, state } of lowered) {
+        const where = eq(dependencyDerivedStates.systemId, systemId);
+        await (state
+          ? db
+              .update(dependencyDerivedStates)
+              .set({ derivedState: state, updatedAt: new Date() })
+              .where(where)
+          : db.delete(dependencyDerivedStates).where(where));
+      }
+      return lowered.map((change) => change.systemId);
+    },
+  });
+
+  if (changedIds.length > 0) {
+    await signalService.broadcast({
+      signal: DEPENDENCY_WARNINGS_CHANGED,
+      payload: { affectedSystemIds: changedIds },
+    });
+  }
+}
+
 const systemUrl = (systemId: string): string =>
   resolveRoute(catalogRoutes.routes.systemDetail, { systemId });
 

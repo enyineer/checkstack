@@ -565,8 +565,8 @@ export const CreateAndAssignHealthCheckSchema = z.object({
    * distinct.
    */
   environmentIds: z.array(ResourceIdSchema).max(200).nullable().optional(),
-  /** Whether to also run this check locally on the core instance (default: true). */
-  includeLocal: z.boolean().default(true),
+  /** Whether to also run this check locally on the core instance. Omitted = as the check's default says. */
+  includeLocal: z.boolean().optional(),
   /** Per-association notification policy. Defaults applied when omitted. */
   notificationPolicy: NotificationPolicySchema.optional(),
   /**

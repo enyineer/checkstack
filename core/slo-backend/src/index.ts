@@ -24,10 +24,7 @@ import {
 import {
   createBackendPlugin,
   coreServices,
-  containsPattern,
-  namesToResources,
 } from "@checkstack/backend-api";
-import { inArray, ilike } from "drizzle-orm";
 import {
   automationTemplateExtensionPoint,
   automationOutcomeExtensionPoint,
@@ -86,6 +83,7 @@ import {
   weeklyDigestJob,
 } from "./jobs";
 import { runWeeklyDigest } from "./weekly-digest";
+import { createSloResourceResolver } from "./resource-resolver";
 import { registerSloOutcomes } from "./automation-outcomes";
 import { AuthApi } from "@checkstack/auth-common";
 import type { InferClient } from "@checkstack/common";
@@ -373,34 +371,23 @@ export default createBackendPlugin({
         registerSloEmbedWidgets(env.getExtensionPoint(widgetExtensionPoint));
 
         // Resolve/search SLO objectives by name for the Teams admin UI (team
-        // grants are stored as opaque slo.slo:<objectiveId> rows). The
-        // objectives table has no human label column, so the owning system id
-        // is used as the display name.
+        // grants are stored as opaque slo.slo:<objectiveId> rows).
+        const checkNamesOf = checkNamesFromHealthCheckApi({
+          healthCheckClient: rpcClient.forPlugin(HealthCheckApi),
+          cache,
+          logger,
+        });
         sloRegistration.provide({
-          resolver: {
-          resolve: async ({ ids }) => {
-            if (ids.length === 0) return namesToResources({ names: new Map() });
-            const rows = await typedDb
-              .select({
-                id: schema.sloObjectives.id,
-                name: schema.sloObjectives.systemId,
-              })
-              .from(schema.sloObjectives)
-              .where(inArray(schema.sloObjectives.id, ids));
-            return namesToResources({ names: new Map(rows.map((r) => [r.id, r.name])) });
-          },
-          search: async ({ query, limit }) => {
-            const rows = await typedDb
-              .select({
-                id: schema.sloObjectives.id,
-                name: schema.sloObjectives.systemId,
-              })
-              .from(schema.sloObjectives)
-              .where(ilike(schema.sloObjectives.systemId, containsPattern(query)))
-              .limit(limit);
-            return { items: rows };
-          },
-          },
+          resolver: createSloResourceResolver({
+            listObjectives: () => service.listObjectives(),
+            listSystems: () => rpcClient.forPlugin(CatalogApi).listSystems(),
+            getCheckName: async ({ objective }) => {
+              const checkId = objective.healthCheckConfigurationId;
+              if (!checkId) return null;
+              const names = await checkNamesOf({ systemId: objective.systemId });
+              return names[checkId] ?? null;
+            },
+          }),
         });
 
         // Contribute breaching/degraded/at-risk SLOs to triage. Triage gates
@@ -796,13 +783,11 @@ export default createBackendPlugin({
               engine,
               logger: jobLogger,
               emitHook,
-              deliver: (digest) =>
-                deliverSloDigest({
-                  digest,
-                  notificationClient,
-                  resolveSystemNames: (systemIds) =>
-                    resolveDigestSystemNames({ systemIds, catalogClient }),
-                }),
+              resolveSystemNames: async () => {
+                const { systems } = await catalogClient.listSystems();
+                return new Map(systems.map((system) => [system.id, system.name]));
+              },
+              deliver: (digest) => deliverSloDigest({ digest, notificationClient }),
             });
           },
         });
@@ -814,21 +799,3 @@ export default createBackendPlugin({
 });
 
 // Re-export hooks for other plugins to use
-
-/** Display names of the systems a digest names; unknown ids are left out. */
-async function resolveDigestSystemNames({
-  systemIds,
-  catalogClient,
-}: {
-  systemIds: string[];
-  catalogClient: Pick<InferClient<typeof CatalogApi>, "getSystem">;
-}): Promise<Map<string, string>> {
-  const names = new Map<string, string>();
-  await Promise.all(
-    systemIds.map(async (systemId) => {
-      const system = await catalogClient.getSystem({ systemId }).catch(() => null);
-      if (system?.name) names.set(systemId, system.name);
-    }),
-  );
-  return names;
-}

@@ -22,6 +22,8 @@ export async function runWeeklyDigest(deps: {
   logger: Logger;
   emitHook: EmitHookFn;
   deliver?: (digest: WeeklyDigestPayload) => Promise<void>;
+  /** The display name of every catalog system, by id. */
+  resolveSystemNames: () => Promise<ReadonlyMap<string, string>>;
 }) {
   const { service, engine, logger, emitHook, deliver } = deps;
 
@@ -60,6 +62,9 @@ export async function runWeeklyDigest(deps: {
     streaks.map((s) => [s.objectiveId, s.currentStreak]),
   );
 
+  const systemNames = await deps.resolveSystemNames();
+  const systemName = (systemId: string) => systemNames.get(systemId) ?? "Unknown system";
+
   // Top 3 performers (highest availability)
   const topPerformers = statuses
     .filter((s) => s.status.currentAvailability !== null)
@@ -72,7 +77,7 @@ export async function runWeeklyDigest(deps: {
     .map((s) => ({
       systemId: s.status.systemId,
       objectiveId: s.objective.id,
-      systemName: s.status.systemId,
+      systemName: systemName(s.status.systemId),
       availability: s.status.currentAvailability ?? 0,
       streakDays: streakMap.get(s.objective.id) ?? 0,
     }));
@@ -88,7 +93,7 @@ export async function runWeeklyDigest(deps: {
     .map((s) => ({
       systemId: s.status.systemId,
       objectiveId: s.objective.id,
-      systemName: s.status.systemId,
+      systemName: systemName(s.status.systemId),
       availability: s.status.currentAvailability ?? 0,
       budgetRemainingPercent: s.status.errorBudgetRemainingPercent,
     }));

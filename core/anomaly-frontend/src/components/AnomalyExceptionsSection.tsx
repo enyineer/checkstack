@@ -24,6 +24,7 @@ import { withTemplateDefaults } from "./fieldOverrideRow.logic";
 import {
   anomalyExceptionsPartId,
   exceptionsFormValues,
+  exceptionsToStore,
   loadedExceptionSettings,
   saveAnomalySettingsPart,
 } from "./anomalyEditorPart.logic";
@@ -114,7 +115,7 @@ export function AnomalyExceptionsSection({
           await updateMutation.mutateAsync({
             systemId,
             configurationId: savedId,
-            config,
+            config: exceptionsToStore({ values: config, template: loaded?.template }),
           });
           editor.markSaved();
         },
@@ -144,7 +145,7 @@ export function AnomalyExceptionsSection({
       <SectionHeader
         className="mb-0"
         title="Anomaly exceptions"
-        description="Override the check's anomaly defaults for this system only."
+        description="Override the check's anomaly defaults for this system only. A value equal to the check's default follows the check."
       />
       {failedQuery?.state === "error" ? (
         <QueryErrorState

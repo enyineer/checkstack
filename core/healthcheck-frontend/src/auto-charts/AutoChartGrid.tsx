@@ -79,6 +79,7 @@ export function AutoChartGrid({ context }: AutoChartGridProps) {
       anomalyClient.getAnomalyBaselines.useGatedQuery({
         systemId: context.systemId,
         configurationId: context.configurationId,
+        environmentId: context.environmentId,
       }),
     ) ?? EMPTY_BASELINES;
   // The configuration's CURRENT assertions seed the assertion tiles so a

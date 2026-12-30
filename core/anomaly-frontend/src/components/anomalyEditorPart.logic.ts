@@ -56,6 +56,28 @@ export function exceptionsFormValues({
   };
 }
 
+/**
+ * What a save stores for the system: only the values that differ from what the
+ * check gives it. Everything else stays unset and keeps following the check, so
+ * changing one exception never pins the others.
+ */
+export function exceptionsToStore({
+  values,
+  template,
+}: {
+  values: PartialAnomalySettings;
+  template: AnomalySettings | null | undefined;
+}): PartialAnomalySettings {
+  const inherited = exceptionsFormValues({ assignment: undefined, template });
+  const { enabled, baselineWindow, notify, fieldOverrides } = values;
+  return {
+    ...(enabled === inherited.enabled ? {} : { enabled }),
+    ...(baselineWindow === inherited.baselineWindow ? {} : { baselineWindow }),
+    ...(notify === inherited.notify ? {} : { notify }),
+    ...(Object.keys(fieldOverrides ?? {}).length > 0 ? { fieldOverrides } : {}),
+  };
+}
+
 /** Editor part id of the check-level "Anomaly defaults" section. */
 export const ANOMALY_DEFAULTS_PART_ID = "anomaly.defaults";
 

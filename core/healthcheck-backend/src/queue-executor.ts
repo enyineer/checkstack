@@ -155,7 +155,7 @@ export async function fetchRecentRunsForSlice(props: {
         isNull(healthCheckRuns.sourceId),
       ),
     )
-    .orderBy(desc(healthCheckRuns.timestamp))
+    .orderBy(desc(healthCheckRuns.timestamp), desc(healthCheckRuns.id))
     .limit(limit);
   return rows.map((r) => ({
     environmentId: r.environmentId,

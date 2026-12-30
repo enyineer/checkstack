@@ -5,7 +5,8 @@ import {
   countStatuses,
   extractLatencies,
   foldRunAssertionStats,
-  mergeTieredBuckets,
+  selectTieredData,
+  latencySampleCount,
   combineBuckets,
   reaggregateBuckets,
   mergeAggregatedBucketResults,
@@ -59,6 +60,7 @@ function createBucket(params: {
     degradedCount: params.degradedCount ?? 1,
     unhealthyCount: params.unhealthyCount ?? 1,
     latencySumMs: params.latencySumMs ?? 1000,
+    latencyCount: params.runCount ?? 1,
     minLatencyMs: params.minLatencyMs ?? 50,
     maxLatencyMs: params.maxLatencyMs ?? 200,
     p95LatencyMs: params.p95LatencyMs ?? 180,
@@ -236,204 +238,76 @@ describe("aggregation-utils", () => {
 
   // ===== Cross-Tier Aggregation Tests =====
 
-  describe("mergeTieredBuckets", () => {
-    const MINUTE = 60 * 1000;
-    const HOUR = 60 * MINUTE;
-    const DAY = 24 * HOUR;
+  describe("selectTieredData", () => {
+    const HOUR = 60 * 60 * 1000;
+    const series = { environmentId: null, sourceId: null };
+    const run = (ms: number) => ({ ...series, timestamp: new Date(ms) });
+    const hour = (ms: number, runCount: number) => ({
+      ...series,
+      bucketStart: new Date(ms),
+      bucketSize: "hourly" as const,
+      runCount,
+    });
+    const day = (ms: number, runCount: number) => ({
+      ...hour(ms, runCount),
+      bucketSize: "daily" as const,
+    });
+    const counted = (selected: {
+      rawRuns: unknown[];
+      aggregates: { runCount: number }[];
+    }) =>
+      selected.rawRuns.length +
+      selected.aggregates.reduce((sum, row) => sum + row.runCount, 0);
 
-    it("returns empty array when all inputs are empty", () => {
-      const result = mergeTieredBuckets({
-        rawBuckets: [],
-        hourlyBuckets: [],
-        dailyBuckets: [],
+    it("reads an hour from raw runs while all of them are stored", () => {
+      const selected = selectTieredData({
+        rawRuns: [run(1), run(2)],
+        aggregates: [hour(0, 2)],
       });
-      expect(result).toEqual([]);
+      expect(selected.rawRuns).toHaveLength(2);
+      expect(selected.aggregates).toEqual([]);
     });
 
-    it("returns raw buckets when only raw data exists", () => {
-      const rawBuckets = [
-        createBucket({ startMs: 0, durationMs: MINUTE, sourceTier: "raw" }),
-        createBucket({
-          startMs: MINUTE,
-          durationMs: MINUTE,
-          sourceTier: "raw",
-        }),
-      ];
-
-      const result = mergeTieredBuckets({
-        rawBuckets,
-        hourlyBuckets: [],
-        dailyBuckets: [],
+    it("reads a partly deleted hour from its summary only", () => {
+      const selected = selectTieredData({
+        rawRuns: [run(HOUR - 1), run(HOUR + 1)],
+        aggregates: [hour(0, 5), hour(HOUR, 1)],
       });
-
-      expect(result).toHaveLength(2);
-      expect(result[0].sourceTier).toBe("raw");
-      expect(result[1].sourceTier).toBe("raw");
+      expect(selected.aggregates).toEqual([hour(0, 5)]);
+      expect(selected.rawRuns).toEqual([run(HOUR + 1)]);
+      expect(counted(selected)).toBe(6);
     });
 
-    it("prefers raw over hourly for overlapping periods", () => {
-      // Raw data from 0-2 minutes
-      const rawBuckets = [
-        createBucket({ startMs: 0, durationMs: MINUTE, sourceTier: "raw" }),
-        createBucket({
-          startMs: MINUTE,
-          durationMs: MINUTE,
-          sourceTier: "raw",
-        }),
-      ];
-
-      // Hourly bucket covering 0-1 hour (overlaps with raw)
-      const hourlyBuckets = [
-        createBucket({ startMs: 0, durationMs: HOUR, sourceTier: "hourly" }),
-      ];
-
-      const result = mergeTieredBuckets({
-        rawBuckets,
-        hourlyBuckets,
-        dailyBuckets: [],
+    it("counts a day once, also with late hours next to it", () => {
+      const selected = selectTieredData({
+        rawRuns: [run(5 * HOUR)],
+        aggregates: [day(0, 10), hour(5 * HOUR, 1)],
       });
-
-      // Should have raw buckets, hourly is skipped due to overlap
-      expect(result).toHaveLength(2);
-      expect(result.every((b) => b.sourceTier === "raw")).toBe(true);
+      expect(selected.rawRuns).toEqual([]);
+      expect(counted(selected)).toBe(11);
     });
 
-    it("uses hourly when no raw data exists for a period", () => {
-      // Raw data from 0-2 minutes
-      const rawBuckets = [
-        createBucket({ startMs: 0, durationMs: MINUTE, sourceTier: "raw" }),
-      ];
-
-      // Hourly bucket for hour 2 (no overlap)
-      const hourlyBuckets = [
-        createBucket({
-          startMs: 2 * HOUR,
-          durationMs: HOUR,
-          sourceTier: "hourly",
-        }),
-      ];
-
-      const result = mergeTieredBuckets({
-        rawBuckets,
-        hourlyBuckets,
-        dailyBuckets: [],
+    it("keeps the series of different environments and sources apart", () => {
+      const prod = { ...hour(0, 3), environmentId: "prod" };
+      const selected = selectTieredData({
+        rawRuns: [run(1)],
+        aggregates: [prod],
       });
-
-      expect(result).toHaveLength(2);
-      expect(result[0].sourceTier).toBe("raw");
-      expect(result[1].sourceTier).toBe("hourly");
+      expect(selected.aggregates).toEqual([prod]);
+      expect(selected.rawRuns).toHaveLength(1);
     });
 
-    it("uses daily when no raw or hourly data exists", () => {
-      const dailyBuckets = [
-        createBucket({ startMs: 0, durationMs: DAY, sourceTier: "daily" }),
-        createBucket({ startMs: DAY, durationMs: DAY, sourceTier: "daily" }),
-      ];
-
-      const result = mergeTieredBuckets({
-        rawBuckets: [],
-        hourlyBuckets: [],
-        dailyBuckets,
-      });
-
-      expect(result).toHaveLength(2);
-      expect(result.every((b) => b.sourceTier === "daily")).toBe(true);
+    it("keeps raw runs that no summary covers", () => {
+      const selected = selectTieredData({ rawRuns: [run(1)], aggregates: [] });
+      expect(selected.rawRuns).toHaveLength(1);
     });
+  });
 
-    it("handles mixed tiers for different time periods", () => {
-      // Day 1: only daily data
-      // Day 2, hour 1: hourly data
-      // Day 2, hour 2: raw data
-      const dailyBuckets = [
-        createBucket({ startMs: 0, durationMs: DAY, sourceTier: "daily" }),
-      ];
-
-      const hourlyBuckets = [
-        createBucket({
-          startMs: DAY,
-          durationMs: HOUR,
-          sourceTier: "hourly",
-        }),
-      ];
-
-      const rawBuckets = [
-        createBucket({
-          startMs: DAY + 2 * HOUR,
-          durationMs: MINUTE,
-          sourceTier: "raw",
-        }),
-      ];
-
-      const result = mergeTieredBuckets({
-        rawBuckets,
-        hourlyBuckets,
-        dailyBuckets,
-      });
-
-      expect(result).toHaveLength(3);
-      expect(result[0].sourceTier).toBe("daily");
-      expect(result[1].sourceTier).toBe("hourly");
-      expect(result[2].sourceTier).toBe("raw");
-    });
-
-    it("raw buckets take precedence even when hourly starts earlier (regression test)", () => {
-      /**
-       * Regression test for the "Tail-End Stale" bug:
-       * When an hourly aggregate (e.g., 21:00-22:00) exists and raw data
-       * arrives mid-hour (e.g., 21:48), the raw data should take precedence,
-       * not be blocked by the hourly aggregate.
-       *
-       * Bug scenario:
-       * - Hourly aggregate: 21:00 to 22:00
-       * - Raw buckets: 21:48 to 22:11 (fresh data)
-       * - Old buggy behavior: hourly was processed first (earlier start time),
-       *   set coveredUntil=22:00, and raw was skipped
-       * - Correct behavior: raw always takes precedence, hourly is excluded
-       */
-      const baseTime = 21 * HOUR; // 21:00
-
-      // Hourly bucket covering 21:00-22:00 (stale aggregate)
-      const hourlyBuckets = [
-        createBucket({
-          startMs: baseTime,
-          durationMs: HOUR,
-          runCount: 60, // Old stale data
-          sourceTier: "hourly",
-        }),
-      ];
-
-      // Raw buckets at 21:48 and 22:00 (fresh data that should NOT be blocked)
-      const rawBuckets = [
-        createBucket({
-          startMs: baseTime + 48 * MINUTE, // 21:48
-          durationMs: 12 * MINUTE,
-          runCount: 12, // Fresh data
-          sourceTier: "raw",
-        }),
-        createBucket({
-          startMs: baseTime + HOUR, // 22:00
-          durationMs: 11 * MINUTE,
-          runCount: 11, // Fresh data
-          sourceTier: "raw",
-        }),
-      ];
-
-      const result = mergeTieredBuckets({
-        rawBuckets,
-        hourlyBuckets,
-        dailyBuckets: [],
-      });
-
-      // CRITICAL: Both raw buckets should be included
-      expect(result).toHaveLength(2);
-      expect(result[0].sourceTier).toBe("raw");
-      expect(result[1].sourceTier).toBe("raw");
-      expect(result[0].runCount).toBe(12); // 21:48 bucket
-      expect(result[1].runCount).toBe(11); // 22:00 bucket
-
-      // Hourly bucket should be excluded because raw data covers its range
-      const hourlyInResult = result.find((b) => b.sourceTier === "hourly");
-      expect(hourlyInResult).toBeUndefined();
+  describe("latencySampleCount", () => {
+    it("divides by the runs with a latency", () => {
+      expect(latencySampleCount({ latencyCount: 30, latencySumMs: 6000, runCount: 60 })).toBe(30);
+      expect(latencySampleCount({ latencyCount: null, latencySumMs: 6000, runCount: 60 })).toBe(60);
+      expect(latencySampleCount({ latencyCount: null, latencySumMs: null, runCount: 60 })).toBe(0);
     });
   });
 

@@ -65,24 +65,12 @@ export async function runDailySnapshotJob(deps: {
         await service.publishBudgetEvaluation(budgetEvaluation);
       }
 
-      // 1. Persist daily snapshot
       const streak = await service.getStreak({
         objectiveId: objective.id,
       });
-      await service.insertDailySnapshot({
-        snapshot: {
-          objectiveId: objective.id,
-          date: today,
-          availabilityPercent: status.currentAvailability ?? 100,
-          budgetConsumedMinutes: status.errorBudgetConsumedMinutes,
-          budgetRemainingPercent: status.errorBudgetRemainingPercent,
 
-          burnRate: status.burnRate ?? null,
-          streakDays: streak?.currentStreak ?? 0,
-        },
-      });
-
-      // 2. Update streak (if currently meeting target, increment; else reset)
+      // 1. Persist the daily snapshot and 2. move the streak on (if meeting the
+      //    target, increment; else reset), once per objective and day
       //    AND surface the recomputed `slo` entity, driven through
       //    `handle.mutate` (§10.7). The REAL `slo_streaks` write runs INSIDE
       //    `apply` (the plugin's own write) so the framework snapshots `prev`
@@ -97,16 +85,28 @@ export async function runDailySnapshotJob(deps: {
             handle: getSloEntity?.(),
             objectiveId: objective.id,
             apply: async () => {
-              if (!status.isBreaching && !status.hasOpenDowntime) {
-                await service.incrementStreak({ objectiveId: objective.id });
-              } else if (status.isBreaching) {
-                const currentStreak = streak?.currentStreak ?? 0;
-                if (currentStreak > 0) {
-                  await service.resetStreak({ objectiveId: objective.id });
-                  logger.info(
-                    `SLO ${objective.id}: Streak broken at ${currentStreak} days`,
-                  );
-                }
+              let change: "increment" | "reset" | "keep" = "keep";
+              if (status.isBreaching) {
+                if ((streak?.currentStreak ?? 0) > 0) change = "reset";
+              } else if (!status.hasOpenDowntime) {
+                change = "increment";
+              }
+              const { recorded } = await service.recordDay({
+                snapshot: {
+                  objectiveId: objective.id,
+                  date: today,
+                  availabilityPercent: status.currentAvailability ?? 100,
+                  budgetConsumedMinutes: status.errorBudgetConsumedMinutes,
+                  budgetRemainingPercent: status.errorBudgetRemainingPercent,
+                  burnRate: status.burnRate ?? null,
+                  streakDays: streak?.currentStreak ?? 0,
+                },
+                streak: change,
+              });
+              if (recorded && change === "reset") {
+                logger.info(
+                  `SLO ${objective.id}: Streak broken at ${streak?.currentStreak} days`,
+                );
               }
               // Publish the budget evaluated above, then re-assemble the view
               // from the POST-write tables (database reads only) so the emitted

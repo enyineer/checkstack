@@ -4,6 +4,7 @@ import {
   ANOMALY_DEFAULTS_PART_ID,
   anomalyExceptionsPartId,
   exceptionsFormValues,
+  exceptionsToStore,
   loadedExceptionSettings,
   saveAnomalySettingsPart,
 } from "./anomalyEditorPart.logic";
@@ -131,5 +132,29 @@ describe("part ids", () => {
     expect(anomalyExceptionsPartId({ systemId: "s1" })).not.toBe(
       anomalyExceptionsPartId({ systemId: "s2" }),
     );
+  });
+});
+
+describe("exceptionsToStore", () => {
+  const check = { enabled: true, baselineWindow: "7d", notify: true, fieldOverrides: {} };
+
+  it("stores only what differs from the check", () => {
+    const seeded = exceptionsFormValues({ assignment: undefined, template: check });
+    const fieldOverrides = { latencyMs: { sensitivity: "high" as const } };
+    expect(exceptionsToStore({ values: { ...seeded, fieldOverrides }, template: check })).toEqual({
+      fieldOverrides,
+    });
+    expect(exceptionsToStore({ values: { ...seeded, notify: false }, template: check })).toEqual({
+      notify: false,
+    });
+  });
+
+  it("goes back to following the check when set to the check's value", () => {
+    expect(
+      exceptionsToStore({
+        values: exceptionsFormValues({ assignment: undefined, template: check }),
+        template: check,
+      }),
+    ).toEqual({});
   });
 });

@@ -165,6 +165,8 @@ export interface ProvidedAssignmentSettings {
   stateThresholds?: unknown;
   recoverySeconds?: unknown;
   satelliteIds?: unknown;
+  /** With `satelliteIds` one setting, the locations: naming either names it. */
+  includeLocal?: unknown;
   environmentIds?: unknown;
   notificationPolicy?: unknown;
   retentionConfig?: unknown;
@@ -177,7 +179,7 @@ export function providedFields(
   const provided = new Set<InheritableAssignmentField>();
   if (body.stateThresholds !== undefined) provided.add("thresholds");
   if (body.recoverySeconds !== undefined) provided.add("recovery");
-  if (body.satelliteIds !== undefined) provided.add("locations");
+  if (body.satelliteIds !== undefined || body.includeLocal !== undefined) provided.add("locations");
   if (body.environmentIds !== undefined) provided.add("environments");
   if (body.notificationPolicy !== undefined) provided.add("notifications");
   if (body.retentionConfig !== undefined) provided.add("retention");

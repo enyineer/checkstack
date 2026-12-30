@@ -694,7 +694,7 @@ export class SloService {
       .select()
       .from(sloDowntimeEvents)
       .where(eq(sloDowntimeEvents.objectiveId, objectiveId))
-      .orderBy(desc(sloDowntimeEvents.startTime))
+      .orderBy(desc(sloDowntimeEvents.startTime), desc(sloDowntimeEvents.id))
       .limit(limit);
     return rows.map((row) => mapDowntimeEventRow(row));
   }
@@ -703,14 +703,51 @@ export class SloService {
   // DAILY SNAPSHOTS
   // ===========================================================================
 
-  async insertDailySnapshot({
+  /**
+   * Store the snapshot of a day and move the streak on for it, both or neither,
+   * and only once per objective and day: a job run that is delivered again
+   * changes nothing.
+   */
+  async recordDay({
     snapshot,
+    streak,
   }: {
     snapshot: Omit<SloDailySnapshot, "id">;
-  }): Promise<void> {
-    await this.db.insert(sloDailySnapshots).values({
-      id: generateId(),
-      ...snapshot,
+    streak: "increment" | "reset" | "keep";
+  }): Promise<{ recorded: boolean }> {
+    return this.db.transaction(async (tx) => {
+      const inserted = await tx
+        .insert(sloDailySnapshots)
+        .values({ id: generateId(), ...snapshot })
+        .onConflictDoNothing({
+          target: [sloDailySnapshots.objectiveId, sloDailySnapshots.date],
+        })
+        .returning({ id: sloDailySnapshots.id });
+      if (inserted.length === 0) return { recorded: false };
+      const where = eq(sloStreaks.objectiveId, snapshot.objectiveId);
+      if (streak === "increment") {
+        const next = sql`${sloStreaks.currentStreak} + 1`;
+        await tx
+          .update(sloStreaks)
+          .set({
+            currentStreak: next,
+            bestStreak: sql`greatest(${next}, ${sloStreaks.bestStreak})`,
+            streakStart: sql`coalesce(${sloStreaks.streakStart}, ${new Date().toISOString()}::timestamp)`,
+            bestStreakEnd: sql`case when ${next} > ${sloStreaks.bestStreak} then null else ${sloStreaks.bestStreakEnd} end`,
+          })
+          .where(where);
+      } else if (streak === "reset") {
+        // If the running streak was the best, record when it ended.
+        await tx
+          .update(sloStreaks)
+          .set({
+            currentStreak: 0,
+            streakStart: null,
+            bestStreakEnd: sql`case when ${sloStreaks.currentStreak} >= ${sloStreaks.bestStreak} and ${sloStreaks.currentStreak} > 0 then ${new Date().toISOString()}::timestamp else ${sloStreaks.bestStreakEnd} end`,
+          })
+          .where(where);
+      }
+      return { recorded: true };
     });
   }
 
@@ -757,60 +794,6 @@ export class SloService {
     return rows.map((row) => mapStreakRow(row));
   }
 
-  async incrementStreak({
-    objectiveId,
-  }: {
-    objectiveId: string;
-  }): Promise<SloStreak> {
-    const streak = await this.getStreak({ objectiveId });
-    if (!streak) throw new Error(`Streak not found for objective ${objectiveId}`);
-
-    const newCurrent = streak.currentStreak + 1;
-    const newBest = Math.max(newCurrent, streak.bestStreak);
-    const now = new Date();
-
-    await this.db
-      .update(sloStreaks)
-      .set({
-        currentStreak: newCurrent,
-        bestStreak: newBest,
-        streakStart: streak.streakStart ?? now,
-         
-        bestStreakEnd: newCurrent > streak.bestStreak ? null : streak.bestStreakEnd,
-      })
-      .where(eq(sloStreaks.objectiveId, objectiveId));
-
-    return (await this.getStreak({ objectiveId }))!;
-  }
-
-  async resetStreak({
-    objectiveId,
-  }: {
-    objectiveId: string;
-  }): Promise<SloStreak> {
-    const streak = await this.getStreak({ objectiveId });
-    if (!streak) throw new Error(`Streak not found for objective ${objectiveId}`);
-
-    const now = new Date();
-    const updateData: Partial<typeof sloStreaks.$inferInsert> = {
-      currentStreak: 0,
-       
-      streakStart: null,
-    };
-
-    // If current streak was the best, record when it ended
-    if (streak.currentStreak >= streak.bestStreak && streak.currentStreak > 0) {
-      updateData.bestStreakEnd = now;
-    }
-
-    await this.db
-      .update(sloStreaks)
-      .set(updateData)
-      .where(eq(sloStreaks.objectiveId, objectiveId));
-
-    return (await this.getStreak({ objectiveId }))!;
-  }
-
   // ===========================================================================
   // ACHIEVEMENTS
   // ===========================================================================
@@ -835,7 +818,7 @@ export class SloService {
     const rows = await this.db
       .select()
       .from(sloAchievements)
-      .orderBy(desc(sloAchievements.unlockedAt))
+      .orderBy(desc(sloAchievements.unlockedAt), desc(sloAchievements.id))
       .limit(limit);
     return rows.map((row) => mapAchievementRow(row));
   }

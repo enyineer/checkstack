@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
+  anomalyFilterKey,
   anomalyLandingLine,
   anomaliesTabFromSearch,
   anomalyPageInput,
@@ -177,5 +178,20 @@ describe("anomalyLandingLine", () => {
   it("reports counts", () => {
     expect(anomalyLandingLine({ open: 0, checkCount: 2 }).text).toBe("No open anomalies");
     expect(anomalyLandingLine({ open: 2, checkCount: 2 }).text).toBe("2 open anomalies");
+  });
+});
+
+describe("anomalyFilterKey", () => {
+  const key = (from: string, view: "history" | "open" = "history") =>
+    anomalyFilterKey({
+      view,
+      systemId: undefined,
+      environmentId: undefined,
+      timeRange: { from, to: "now" },
+    });
+
+  it("is another list for another time range of the history only", () => {
+    expect(key("now-24h")).not.toBe(key("now-30d"));
+    expect(key("now-24h", "open")).toBe(key("now-30d", "open"));
   });
 });

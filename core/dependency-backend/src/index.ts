@@ -14,6 +14,7 @@ import {
 } from "@checkstack/triage-backend-api";
 import {
   dependencyResource,
+  dependencyResourceTypes,
   dependencyCapabilities,
   dependencyAccess,
   dependencyRoutes,
@@ -22,7 +23,7 @@ import {
   DEPENDENCY_CHANGED,
   DEPENDENCY_WARNINGS_CHANGED,
 } from "@checkstack/dependency-common";
-import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
+import { coreHooks, createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import { resolveRoute } from "@checkstack/common";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import { automationActionExtensionPoint, automationArtifactTypeExtensionPoint, automationTriggerExtensionPoint, entityExtensionPoint, type EntityHandle } from "@checkstack/automation-backend-api";
@@ -58,6 +59,7 @@ import {
 import {
   createImpactEvaluationLock,
   evaluateAndNotifyDownstream,
+  reconcileDerivedStates,
   sendImpactNotification,
 } from "./notifications";
 import { impactNotificationHook } from "./impact-notification-hook";
@@ -338,6 +340,31 @@ export default createBackendPlugin({
         });
 
         const impactLock = createImpactEvaluationLock({ advisoryLock });
+
+        // An edge added or removed (also with a deleted system) can leave
+        // stored impact behind that nothing carries anymore.
+        for (const hook of [coreHooks.resourceCreated, coreHooks.resourceDeleted]) {
+          onHook({
+            hook,
+            listener: async ({ resourceType }) => {
+              if (resourceType !== dependencyResourceTypes.dependency) return;
+              await reconcileDerivedStates({
+                db: typedDb,
+                advisoryLock: impactLock,
+                dependencyService: service,
+                warningService,
+                fetchSystemStatuses,
+                signalService,
+              });
+            },
+            options: {
+              mode: "work-queue",
+              workerGroup: `dependency-derived-states-${hook.id}`,
+              maxRetries: 8,
+              staleAfterSeconds: "never",
+            },
+          });
+        }
 
         // Once per cluster (`work-queue`): telling the dependents is a side effect.
         //
