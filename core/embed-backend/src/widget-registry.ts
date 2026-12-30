@@ -45,7 +45,7 @@ export function createWidgetRegistry({
     idOf: (widget) => widget.qualifiedId,
     // A plugin was uninstalled: its widgets are gone.
     onRemoved: (entry) => {
-      void lifecycle?.deleted({ ids: [entry.id] });
+      lifecycle?.announce({ event: "deleted", ids: [entry.id] });
     },
   });
   return {
@@ -71,7 +71,7 @@ export function createWidgetRegistry({
           ownerPluginId: plugin.pluginId,
         },
       });
-      void lifecycle?.created({ ids: [qualifiedId] });
+      lifecycle?.announce({ event: "created", ids: [qualifiedId] });
     },
     list() {
       return registry.list();
