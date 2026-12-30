@@ -38,7 +38,31 @@ You need `auth.users.manage` (part of the admin role).
 2. Click the sessions icon in the user's row.
 3. Revoke single entries, or click **Sign out everywhere** to end every browser session and connected app of that user.
 
-Signing a user out does not lock them out: they can sign in again unless you also remove their account or roles.
+Signing a user out does not lock them out: they can sign in again. To keep them out, disable the account.
+
+Connected apps you disconnect for somebody else are recorded in the identity audit log.
+
+## Revoke another user's API tokens (admins)
+
+1. On the **Users** list, open the row menu and click **View API tokens**.
+2. You see each token's name, first characters, when it was last used and when it expires. The token itself is never shown.
+3. Revoke one token, or click **Revoke all**.
+
+Only an administrator can revoke an administrator's tokens. Every revocation is recorded in the identity audit log.
+
+## Disable a user (admins)
+
+1. On the **Users** list, open the row menu and click **Disable user**.
+2. Confirm. The row is marked **Disabled**.
+
+A disabled account cannot sign in by any method. Its browser sessions end at once, and its API tokens and connected apps stop working on every replica. A directory or identity provider cannot enable it again. **Enable user** restores the API tokens and connected apps; the person signs in again.
+
+You cannot disable yourself or the last administrator, and only an administrator can disable an administrator.
+
+A disabled user is left out of user search and gets no notifications by email or chat. Disabling does not change what the user is part of:
+
+- On-call schedules still include them, so remove them there. An escalation continues past a person who is not reached.
+- Applications (API keys) they created keep working.
 
 ## Remove an OAuth client for everyone (admins)
 

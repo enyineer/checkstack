@@ -1,4 +1,5 @@
-import { and, eq, gt, lt, sql } from "drizzle-orm";
+import { prefixPattern } from "@checkstack/backend-api";
+import { and, eq, gt, like, lt, or, sql } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import * as schema from "./schema";
 import { checkRateLimit, windowStartFor } from "./rate-limit";
@@ -17,6 +18,8 @@ export const LOGIN_THROTTLE_MAX_FAILURES = 30;
 export const LOGIN_THROTTLE_WINDOW_SECONDS = 15 * 60;
 
 const KEY_PREFIX = "login-throttle:";
+/** Every kind of counter kept in the table. */
+const COUNTER_PREFIXES = [KEY_PREFIX, "dcr:"];
 
 /** Keep counter rows for at least a day after their window started. */
 export const LOGIN_THROTTLE_ROW_TTL_MS = 24 * 60 * 60 * 1000;
@@ -165,7 +168,16 @@ export async function pruneExpiredRateLimitRows({
   );
   const deleted = await db
     .delete(schema.aiRateLimit)
-    .where(lt(schema.aiRateLimit.windowStart, cutoff))
+    .where(
+      and(
+        or(
+          ...COUNTER_PREFIXES.map((prefix) =>
+            like(schema.aiRateLimit.key, prefixPattern(prefix)),
+          ),
+        ),
+        lt(schema.aiRateLimit.windowStart, cutoff),
+      ),
+    )
     .returning({ key: schema.aiRateLimit.key });
   return { deletedCount: deleted.length };
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import { aggregateApplicationUsage } from "./application-usage";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
+import { aggregateApplicationUsage, createApplicationUsageRegistry } from "./application-usage";
 
 const access = {
   pluginMetadata: { pluginId: "automation" },
@@ -36,5 +37,17 @@ describe("aggregateApplicationUsage", () => {
       hiddenCount: 1,
       complete: false,
     });
+  });
+});
+
+describe("the application usage registry", () => {
+  it("forgets the sources of an uninstalled plugin", () => {
+    const registry = createApplicationUsageRegistry();
+    registry.register({
+      owner: { pluginId: "gone" },
+      contributor: { id: "gone", label: "Gone", access, listUses: async () => [] },
+    });
+    unregisterAllRegistriesByOwner({ pluginId: "gone" });
+    expect(registry.list()).toEqual([]);
   });
 });

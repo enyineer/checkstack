@@ -71,7 +71,7 @@ import {
  * which only `setCreateGrant` changes.
  */
 const ConcreteObjectIdSchema = ResourceIdSchema.refine((id) => id !== "*", {
-  message: "Name one resource. Use setCreateGrant for the right to create.",
+  message: "\"*\" is not allowed here. Use setCreateGrant for the right to create.",
 });
 
 /** What runs as an application: asked before it is deleted. */

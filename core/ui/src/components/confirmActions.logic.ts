@@ -58,6 +58,8 @@ export const CONFIRM_ACTIONS = {
   replace: plainVerb({ verb: "Replace", running: "Replacing", tone: "danger" }),
   /** The link to another service ends. */
   disconnect: plainVerb({ verb: "Disconnect", running: "Disconnecting", tone: "danger" }),
+  /** The account stops working until somebody enables it again. */
+  disable: plainVerb({ verb: "Disable", running: "Disabling", tone: "danger" }),
   uninstall: plainVerb({ verb: "Uninstall", running: "Uninstalling", tone: "danger" }),
   /** Unused files are deleted. */
   cleanUp: plainVerb({ verb: "Clean up", running: "Cleaning up", tone: "danger" }),

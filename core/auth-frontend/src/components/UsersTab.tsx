@@ -1,6 +1,7 @@
 import { CHANGES_SAVED, countLabel, doneText } from "@checkstack/common";
 import React, { useState } from "react";
 import {
+  Badge,
   DataTable,
   type ListColumns,
   Button,
@@ -9,7 +10,10 @@ import {
   useToast,
 } from "@checkstack/ui";
 import {
+  Ban,
   BadgeCheck,
+  CircleCheck,
+  KeyRound,
   MonitorSmartphone,
   Plus,
   ShieldCheck,
@@ -25,6 +29,7 @@ import { verifiableUserIds } from "./sign-in-methods.logic";
 import type { AuthUser, AuthStrategy } from "../api";
 import { CreateUserDialog } from "./CreateUserDialog";
 import { UserSessionsDialog } from "./sessions/UserSessionsDialog";
+import { UserTokensDialog } from "./api-tokens/UserTokensDialog";
 import { RolesCell } from "./RolesCell";
 import { UserAccessSheet } from "./access/UserAccessSheet";
 import {
@@ -60,6 +65,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
 
   const confirm = useConfirm();
   const [sessionsUser, setSessionsUser] = useState<UserRow>();
+  const [tokensUser, setTokensUser] = useState<UserRow>();
   const [accessUser, setAccessUser] = useState<UserRow>();
   const [createUserDialogOpen, setCreateUserDialogOpen] = useState(false);
 
@@ -70,6 +76,14 @@ export const UsersTab: React.FC<UsersTabProps> = ({
   // Mutations
   const deleteUserMutation = authClient.deleteUser.useGatedMutation({
     toast: { ok: doneText({ thing: "User", done: "deleted" }), fail: "Could not delete the user" },
+  });
+
+  const setDisabledMutation = authClient.setUserDisabled.useGatedMutation({
+    toast: {
+      ok: ({ disabled }) =>
+        doneText({ thing: "User", done: disabled ? "disabled" : "enabled" }),
+      fail: "Could not change the account",
+    },
   });
 
   const updateRolesMutation = authClient.updateUserRoles.useGatedMutation({
@@ -127,6 +141,17 @@ export const UsersTab: React.FC<UsersTabProps> = ({
     if (confirmed) deleteUserMutation.mutate({ id });
   };
 
+  const handleDisableUser = async (user: UserRow) => {
+    const confirmed = await confirm.confirmAction({
+      action: "disable",
+      type: "user",
+      name: user.name || user.email,
+      effect:
+        "They are signed out at once and cannot sign in. Their API tokens and connected apps stop working until you enable them again.",
+    });
+    if (confirmed) setDisabledMutation.mutate({ userId: user.id, disabled: true });
+  };
+
   const handleCreateUser = async (data: {
     name: string;
     email: string;
@@ -172,6 +197,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
       description: (user) => (
         <span className="flex flex-wrap items-center gap-x-2">
           {user.email}
+          {user.disabled && <Badge variant="secondary">Disabled</Badge>}
           <EmailVerifiedPill
             emailVerified={user.emailVerified ?? false}
             emailIsPlaceholder={isPlaceholderEmail({ email: user.email })}
@@ -230,6 +256,27 @@ export const UsersTab: React.FC<UsersTabProps> = ({
                 icon: MonitorSmartphone,
                 onClick: () => setSessionsUser(user),
               },
+              {
+                label: "View API tokens",
+                icon: KeyRound,
+                onClick: () => setTokensUser(user),
+              },
+            ]
+          : []),
+        ...(setDisabledMutation.allowed && user.id !== currentUserId
+          ? [
+              user.disabled
+                ? {
+                    label: "Enable user",
+                    icon: CircleCheck,
+                    onClick: () =>
+                      setDisabledMutation.mutate({ userId: user.id, disabled: false }),
+                  }
+                : {
+                    label: "Disable user",
+                    icon: Ban,
+                    onClick: () => void handleDisableUser(user),
+                  },
             ]
           : []),
         ...(canManageUsers && user.id !== currentUserId
@@ -289,6 +336,8 @@ export const UsersTab: React.FC<UsersTabProps> = ({
         canReadTeams={canReadTeams}
         onClose={() => setAccessUser(undefined)}
       />
+
+      <UserTokensDialog user={tokensUser} onClose={() => setTokensUser(undefined)} />
 
       <UserSessionsDialog
         user={sessionsUser}
