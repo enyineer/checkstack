@@ -646,7 +646,7 @@ describe("dial: digest authentication", () => {
     });
     expect(wrong.kind).toBe("failed");
     expect((wrong as { detail: string }).detail).toContain(
-      "Authentication rejected",
+      "rejected the sign-in (401 Unauthorized). Check the username and password",
     );
     const missing = await dial({
       config: testConfig({ port: active.sipPort }),
@@ -655,7 +655,7 @@ describe("dial: digest authentication", () => {
     });
     expect(missing.kind).toBe("failed");
     expect((missing as { detail: string }).detail).toContain(
-      "no username/password",
+      "no username and password are set",
     );
   });
 });
@@ -822,7 +822,7 @@ describe("dial: unsuccessful outcomes", () => {
     });
     expect(result).toEqual({
       kind: "failed",
-      detail: "No response from the SIP trunk (timeout)",
+      detail: `The provider at 127.0.0.1 did not answer (tried 127.0.0.1:${active.sipPort}). Check the provider address, port and connection type, and that your firewall lets SIP traffic through.`,
     });
   });
 
@@ -956,8 +956,8 @@ describe("trunk registration", () => {
       pool: newPool(),
     });
     expect(result.kind).toBe("failed");
-    expect((result as { detail: string }).detail).toContain(
-      "registration failed",
+    expect((result as { detail: string }).detail).toBe(
+      "The provider rejected the sign-in (403 Forbidden). Check the username and password.",
     );
   });
 });

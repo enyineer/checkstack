@@ -28,6 +28,8 @@ import {
   type EndpointLease,
   type EndpointPool,
 } from "./sip/endpoint-pool";
+import { connectTrunk, type Attempt } from "./sip/failover";
+import { cleanPhoneNumber } from "./phone-number";
 
 export type CallEndReason =
   "remote_hangup" | "local_hangup" | "max_duration" | "transport_closed";
@@ -389,23 +391,44 @@ export class ActiveSipCall {
   }
 }
 
-/** Place a call. Never throws for network problems; they become `failed`. */
-export async function dial({
-  config,
-  to,
-  pool = defaultEndpointPool,
-  logger,
-  onRinging,
-  signal,
-}: DialArgs): Promise<DialResult> {
+/**
+ * Place a call. Never throws for network problems; they become `failed`. The
+ * addresses of the provider are tried until one answers (see `failover.ts`);
+ * once one has answered anything, the call is not placed anywhere else.
+ */
+export async function dial(args: DialArgs): Promise<DialResult> {
+  const { config, pool = defaultEndpointPool, signal } = args;
   if (signal?.aborted)
     return { kind: "failed", detail: "Call canceled before dialing" };
-  let lease: EndpointLease;
   try {
-    lease = await pool.acquire({ config });
+    const result = await connectTrunk<DialResult>({
+      config,
+      pool,
+      signal,
+      attempt: ({ lease, limitMs }) => dialOn({ ...args, lease, limitMs }),
+    });
+    return result.ok
+      ? result.value
+      : { kind: "failed", detail: result.message };
   } catch (error) {
     return { kind: "failed", detail: extractErrorMessage(error) };
   }
+}
+
+/** One call attempt over one address of the provider. Owns the lease. */
+async function dialOn({
+  config,
+  to,
+  logger,
+  onRinging,
+  signal,
+  lease,
+  limitMs,
+}: DialArgs & {
+  lease: EndpointLease;
+  limitMs: number;
+}): Promise<Attempt<DialResult>> {
+  const settled = (value: DialResult) => ({ silent: false, value });
 
   let rtp: RtpSession;
   try {
@@ -416,7 +439,7 @@ export async function dial({
     });
   } catch (error) {
     await lease.release();
-    return { kind: "failed", detail: extractErrorMessage(error) };
+    return settled({ kind: "failed", detail: extractErrorMessage(error) });
   }
 
   const codecs =
@@ -435,7 +458,7 @@ export async function dial({
   const call = new SipCall({
     endpoint: lease.endpoint,
     targetUri: buildTargetUri({ to, config }),
-    fromUser: config.fromNumber,
+    fromUser: cleanPhoneNumber({ number: config.fromNumber }),
     fromDisplayName: config.fromDisplayName,
     fromDomain: config.domain ?? config.host,
     credentials:
@@ -444,6 +467,7 @@ export async function dial({
         : undefined,
     sdpOffer,
     ringTimeoutMs: config.ringTimeoutSeconds * 1000,
+    responseTimeoutMs: limitMs,
     callbacks: {
       onRinging: () => onRinging?.(),
       onEarlyMedia: ({ sdp }) => {
@@ -470,10 +494,22 @@ export async function dial({
   signal?.addEventListener("abort", onAbort, { once: true });
   const outcome = await call.invite();
   signal?.removeEventListener("abort", onAbort);
+  if (outcome.kind === "failed" && outcome.unanswered && !signal?.aborted) {
+    rtp.close();
+    lease.markSilent();
+    // Hold the socket a while, so a late answer can still be canceled. A fixed
+    // local port is needed by the next attempt, so it is given back at once.
+    if (config.localSipPort === 0) {
+      setTimeout(() => void lease.release(), 64 * lease.endpoint.t1Ms).unref();
+    } else {
+      await lease.release();
+    }
+    return { silent: true, value: { kind: "failed", detail: outcome.detail } };
+  }
   if (outcome.kind !== "answered") {
     rtp.close();
     await lease.release();
-    return { kind: outcome.kind, detail: outcome.detail };
+    return settled({ kind: outcome.kind, detail: outcome.detail });
   }
 
   const answer = parseAudioSdp({ sdp: outcome.answerSdp });
@@ -482,13 +518,13 @@ export async function dial({
     await call.hangup();
     rtp.close();
     await lease.release();
-    return {
+    return settled({
       kind: "failed",
       detail:
         answer === undefined
           ? "The trunk answered without a usable audio stream"
           : "The trunk answered without PCMU/PCMA audio (only G.711 is supported)",
-    };
+    });
   }
   rtp.configure({
     remote:
@@ -514,5 +550,5 @@ export async function dial({
   });
   holder.active = active;
   for (const digit of pendingDigits) active.pushDigit({ digit });
-  return { kind: "answered", call: active };
+  return settled({ kind: "answered", call: active });
 }

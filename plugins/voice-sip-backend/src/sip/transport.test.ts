@@ -28,7 +28,8 @@ describe("SIP over TCP", () => {
     const last = Promise.withResolvers<void>();
     transport = await openTransport({
       kind: "tcp",
-      host: "127.0.0.1",
+      address: "127.0.0.1",
+      family: 4,
       port: address.port,
       onMessage: ({ message }) => {
         if (message.kind !== "response") return;

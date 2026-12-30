@@ -32,7 +32,9 @@ import {
 import { runFlow, ttsToPcm } from "./flow-runner";
 import { dial, type DialLogger, type DialResult } from "./outbound-call";
 import { defaultEndpointPool, type EndpointPool } from "./sip/endpoint-pool";
-import { probeOptions } from "./sip/options";
+import { probeOptions, type OptionsProbe } from "./sip/options";
+import { connectTrunk } from "./sip/failover";
+import { cleanPhoneNumber } from "./phone-number";
 import { tonePcm } from "./rtp/tone";
 
 export interface SipProviderOptions {
@@ -266,37 +268,45 @@ async function testTrunk({
   const { config } = resolved;
 
   if (to.trim() === "") {
-    let lease;
-    try {
-      lease = await pool.acquire({ config });
-    } catch (error) {
-      return { ok: false, message: extractErrorMessage(error) };
-    }
-    try {
-      const probe = await probeOptions({
-        endpoint: lease.endpoint,
-        domain: config.domain ?? config.host,
-        user: config.fromNumber,
-      });
-      return probe.reachable
-        ? {
-            ok: true,
-            message: `The trunk answered OPTIONS with ${probe.status} ${probe.reason} (${describeConfig({ config })})`,
-          }
-        : {
-            ok: false,
-            message: `The trunk did not answer OPTIONS: ${probe.detail}`,
+    const connected = await connectTrunk<{
+      probe: OptionsProbe;
+      server: string;
+    }>({
+      config,
+      pool,
+      attempt: async ({ lease, limitMs }) => {
+        try {
+          const probe = await probeOptions({
+            endpoint: lease.endpoint,
+            domain: config.domain ?? config.host,
+            user: cleanPhoneNumber({ number: config.fromNumber }),
+            timeoutMs: limitMs,
+          });
+          if (!probe.reachable) lease.markSilent();
+          return {
+            silent: !probe.reachable,
+            value: { probe, server: lease.endpoint.remoteAddress },
           };
-    } finally {
-      await lease.release();
-    }
+        } finally {
+          await lease.release();
+        }
+      },
+    });
+    if (!connected.ok) return { ok: false, message: connected.message };
+    const { probe, server } = connected.value;
+    return probe.reachable
+      ? {
+          ok: true,
+          message: `The trunk answered OPTIONS with ${probe.status} ${probe.reason} from ${server} (${describeConfig({ config })})`,
+        }
+      : { ok: false, message: probe.detail };
   }
 
   const result = await dial({ config, to, pool, logger });
   if (result.kind !== "answered") {
     return {
       ok: false,
-      message: `Test call to ${to} did not connect: ${result.kind} (${result.detail})`,
+      message: `Test call to ${to} did not connect (${result.kind}). ${result.detail}`,
     };
   }
   const { call } = result;
