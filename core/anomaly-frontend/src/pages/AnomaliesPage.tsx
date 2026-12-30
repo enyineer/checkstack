@@ -175,6 +175,7 @@ const AnomaliesPageContent: React.FC = () => {
           systemId={systemId}
           environmentId={scope.environmentId}
           range={scope.resolved}
+          timeRange={scope.timeRange}
           counts={counts}
           systemNames={systemNames}
           checkNames={checkNames}

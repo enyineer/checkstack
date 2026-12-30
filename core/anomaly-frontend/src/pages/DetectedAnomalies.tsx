@@ -1,3 +1,4 @@
+import type { TimeRange } from "@checkstack/common";
 import React, { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
@@ -18,6 +19,7 @@ import {
 import { AnomalyTable } from "../components/AnomalyTable";
 import {
   DETECTED_VIEWS,
+  anomalyFilterKey,
   anomalyPageInput,
   detectedView,
   emptyDescription,
@@ -31,6 +33,7 @@ interface DetectedAnomaliesProps {
   systemId: string | undefined;
   environmentId: string | undefined;
   range: { start: Date; end: Date };
+  timeRange: TimeRange;
   counts: AnomalyCounts | undefined;
   systemNames: ReadonlyMap<string, string>;
   checkNames: ReadonlyMap<string, string>;
@@ -47,6 +50,7 @@ export const DetectedAnomalies: React.FC<DetectedAnomaliesProps> = ({
   systemId,
   environmentId,
   range,
+  timeRange,
   counts,
   systemNames,
   checkNames,
@@ -57,7 +61,7 @@ export const DetectedAnomalies: React.FC<DetectedAnomaliesProps> = ({
   const [cursors, setCursors] = useState<string[]>([]);
   const cursor = cursors.at(-1);
   // A filter change starts again from the first page.
-  const filterKey = `${view}|${systemId ?? ""}|${environmentId ?? ""}`;
+  const filterKey = anomalyFilterKey({ view, systemId, environmentId, timeRange });
   const [lastFilterKey, setLastFilterKey] = useState(filterKey);
   if (lastFilterKey !== filterKey) {
     setLastFilterKey(filterKey);

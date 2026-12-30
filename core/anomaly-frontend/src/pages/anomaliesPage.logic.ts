@@ -1,3 +1,4 @@
+import type { TimeRange } from "@checkstack/common";
 import type {
   AnomalyCounts,
   AnomalyDto,
@@ -82,6 +83,25 @@ export const ANOMALY_PAGE_SIZE = 50;
  * time range: an open anomaly that started last week is still open work and
  * must not vanish because the top bar shows the last hour.
  */
+/**
+ * What makes a list another list: paging starts again when it changes. The
+ * time range counts by its expressions, not the instants they resolve to.
+ */
+export function anomalyFilterKey({
+  view,
+  systemId,
+  environmentId,
+  timeRange,
+}: {
+  view: DetectedView;
+  systemId: string | undefined;
+  environmentId: string | undefined;
+  timeRange: TimeRange;
+}): string {
+  const range = view === "history" ? `${timeRange.from}/${timeRange.to}` : "";
+  return [view, systemId ?? "", environmentId ?? "", range].join("|");
+}
+
 export function anomalyPageInput({
   view,
   systemId,
