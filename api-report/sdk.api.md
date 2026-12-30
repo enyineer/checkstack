@@ -217,7 +217,7 @@ const StorageApi: ClientDefinition<{ getOverview: ContractProcedureBuilderWithOu
 
 ### TelemetryApi
 ```ts
-const TelemetryApi: ClientDefinition<{ listSourceTypes: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ signal: z.ZodOptional<z.ZodEnum<{ logs: "logs"; metrics: "metrics"; traces: "traces"; }>>; }, z.core.$strip>>, z.ZodObject<{ sourceTypes: z.ZodArray<z.ZodObject<{ id: z.ZodString; ownerPluginId: z.ZodString; displayName: z.ZodString; description: z.ZodString; icon: z.ZodOptio ...[len=11233 sha1=190b8ada1197]
+const TelemetryApi: ClientDefinition<{ listSourceTypes: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ signal: z.ZodOptional<z.ZodEnum<{ logs: "logs"; metrics: "metrics"; traces: "traces"; }>>; }, z.core.$strip>>, z.ZodObject<{ sourceTypes: z.ZodArray<z.ZodObject<{ id: z.ZodString; ownerPluginId: z.ZodString; displayName: z.ZodString; description: z.ZodString; icon: z.ZodOptio ...[len=11219 sha1=cc8856837a91]
 ```
 
 ### ThemeApi

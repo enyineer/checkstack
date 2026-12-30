@@ -218,7 +218,7 @@ export function createPreparationQueue({ limit }: { limit: number }) {
     }
   };
   return {
-    add(job: () => Promise<void>, { first = false }: { first?: boolean } = {}) {
+    add({ job, first = false }: { job: () => Promise<void>; first?: boolean }) {
       (first ? firsts : others).push(job);
       pump();
     },
@@ -334,7 +334,8 @@ export function createCallSpeech({
       // A text still being written must not hold a place in the queue.
       void Promise.resolve(rewrites?.get(text)).then(() =>
         // The first words of a call go before anything else that is waiting.
-        queue.add(() => wanted.produce(), {
+        queue.add({
+          job: () => wanted.produce(),
           first: isOpening && index === 0,
         }),
       );

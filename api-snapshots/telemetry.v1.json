@@ -457,9 +457,6 @@
             "type": "string"
           }
         },
-        "required": [
-          "signal"
-        ],
         "type": "object"
       },
       "operationType": "query",

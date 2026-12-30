@@ -3337,7 +3337,7 @@ export interface CheckstackClient {
      */
     getSource: InferClient<typeof TelemetryApi>["getSource"];
     /**
-     * List the streams a source can be bound to for one signal (logs, metrics or traces), as id and name.
+     * List the streams a source can be bound to for one signal (logs, metrics or traces), or for all of them without a signal, as id and name.
      */
     listBindableStreams: InferClient<typeof TelemetryApi>["listBindableStreams"];
     /**

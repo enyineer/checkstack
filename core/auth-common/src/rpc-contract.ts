@@ -1391,7 +1391,7 @@ export const authContract = {
             .max(500)
             .optional()
             .describe("Maximum requests to return (default 200)."),
-          ids: z.array(z.string()).max(500).optional().describe("Only these requests."),
+          ids: z.array(ResourceIdSchema).max(500).optional().describe("Only these requests."),
         })
         .optional(),
     )

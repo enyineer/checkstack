@@ -121,7 +121,6 @@
     },
     "./testing": {
       "PickupCall": "interface",
-      "SILENCE_BUDGET_MS": "const",
       "assertSpeaksAfterPickup": "function"
     }
   },

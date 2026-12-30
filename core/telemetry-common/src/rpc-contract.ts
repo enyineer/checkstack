@@ -76,7 +76,7 @@ export const telemetryContract = {
       label: "Create source",
       effect: "mutate",
       names: {
-        "bindings.streamId": { resourceFrom: "signal", types: { logs: "logstream.stream", metrics: "metricstream.stream", traces: "tracestream.stream" } },
+        "bindings.streamId": { noun: "stream", read: { procedure: "listBindableStreams", items: "streams" } },
         satelliteId: { noun: "satellite", read: { procedure: "getSatellite", plugin: "satellite", args: { id: "$id" } } },
       },
       description:
@@ -106,7 +106,7 @@ export const telemetryContract = {
       label: "Update source",
       effect: "mutate",
       names: {
-        "body.bindings.streamId": { resourceFrom: "signal", types: { logs: "logstream.stream", metrics: "metricstream.stream", traces: "tracestream.stream" } },
+        "body.bindings.streamId": { noun: "stream", read: { procedure: "listBindableStreams", items: "streams" } },
         "body.satelliteId": { noun: "satellite", read: { procedure: "getSatellite", plugin: "satellite", args: { id: "$id" } } },
       },
       description:
@@ -200,13 +200,13 @@ export const telemetryContract = {
       label: "List bindable streams",
       effect: "read",
       description:
-        "List the streams a source can be bound to for one signal (logs, metrics or traces), as id and name. Use the ids as bindings in {{tool:telemetry.createSource}}.",
+        "List the streams a source can be bound to for one signal (logs, metrics or traces), or for all of them without a signal, as id and name. Use the ids as bindings in {{tool:telemetry.createSource}}.",
     },
     userType: "authenticated",
     access: [telemetryAccess.manage],
     instanceAccess: { by: "type" },
   })
-    .input(z.object({ signal: TelemetrySignalSchema }))
+    .input(z.object({ signal: TelemetrySignalSchema.optional().describe("Leave out for the streams of every signal.") }).optional())
     .output(z.object({ streams: z.array(BindableStreamSchema) })),
 
   // ==========================================================================

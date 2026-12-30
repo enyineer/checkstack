@@ -427,7 +427,7 @@ function createCallSpeech({ tts, flow, nodes, locale, signal, graceMs, queue, re
 
 ### createPreparationQueue
 ```ts
-function createPreparationQueue({ limit }: { limit: number; }): { add(job: () => Promise<void>, { first }?: { first?: boolean; }): void; hold(): () => void; isHeld: () => boolean; whenFree: () => Promise<void>; }
+function createPreparationQueue({ limit }: { limit: number; }): { add({ job, first }: { job: () => Promise<void>; first?: boolean; }): void; hold(): () => void; isHeld: () => boolean; whenFree: () => Promise<void>; }
 ```
 
 ### currentSpeechPlatform
@@ -585,11 +585,6 @@ function wholeSynthesizer({ synthesize, }: { synthesize: TtsSynthesizer["synthes
 ### PickupCall
 ```ts
 interface PickupCall extends Pick<PlaceCallArgs, "request" | "tts" | "flowNodes"> { pickedUp: () => void; heard: () => void; }
-```
-
-### SILENCE_BUDGET_MS
-```ts
-const SILENCE_BUDGET_MS: 1000
 ```
 
 ### assertSpeaksAfterPickup

@@ -1,18 +1,24 @@
 /**
  * Test kit for voice providers on which Checkstack speaks
  * (`capabilities.usesPlatformSpeech`): a callee must hear something within
- * {@link SILENCE_BUDGET_MS} of answering, also when the voice needs seconds
+ * one second of answering, also when the voice needs seconds
  * for a sentence. A provider that only starts to synthesize after pickup and
  * waits for a whole sentence fails it.
  *
  * Your test supplies the phone side (a fake trunk or a fake media endpoint):
  *
  * ```ts
+ * import { assertSpeaksAfterPickup } from "@checkstack/voice-backend-api/testing";
+ * import type { PlaceCallArgs, VoiceProvider } from "@checkstack/voice-backend-api";
+ *
+ * declare const provider: VoiceProvider;
+ * declare const listening: Pick<PlaceCallArgs, "stt" | "assistant">;
+ *
  * await assertSpeaksAfterPickup({
- *   call: async ({ request, tts, flowNodes, pickedUp, heard }) => {
- *     // Answer the call on your fake and call pickedUp(); call heard() at the
- *     // first audio that is not silence; then hang up.
- *     await provider.placeCall({ request, tts, flowNodes, ... });
+ *   // Answer the call on your fake and call pickedUp(); call heard() at the
+ *   // first audio that is not silence; then hang up.
+ *   call: async ({ pickedUp, heard, ...args }) => {
+ *     await provider.placeCall({ ...args, ...listening, config: {}, onEvent: async () => {} });
  *   },
  * });
  * ```
@@ -35,7 +41,7 @@ import type {
 } from "./index";
 
 /** Longest a callee may hear nothing after answering. */
-export const SILENCE_BUDGET_MS = 1000;
+const SILENCE_BUDGET_MS = 1000;
 
 const NODE_TYPE = "testkit.say";
 
@@ -114,7 +120,7 @@ export interface PickupCall extends Pick<
 /**
  * Place one call with a voice that needs `synthesisMs` for a sentence, handed
  * to the provider the way the platform does it, and measure the silence after
- * pickup. Throws when it is longer than {@link SILENCE_BUDGET_MS}.
+ * pickup. Throws when it is longer than one second.
  */
 export async function assertSpeaksAfterPickup({
   call,

@@ -309,11 +309,13 @@ describe("createPreparationQueue", () => {
     let most = 0;
     let done = 0;
     for (let index = 0; index < 5; index++) {
-      queue.add(async () => {
-        most = Math.max(most, ++running);
-        await Bun.sleep(10);
-        running--;
-        done++;
+      queue.add({
+        job: async () => {
+          most = Math.max(most, ++running);
+          await Bun.sleep(10);
+          running--;
+          done++;
+        },
       });
     }
     await Bun.sleep(100);

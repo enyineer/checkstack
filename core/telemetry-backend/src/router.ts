@@ -65,7 +65,7 @@ export function createTelemetryRouter({
 
     listBindableStreams: os.listBindableStreams.handler(
       async ({ input, context }) =>
-        service.listBindableStreams({ signal: input.signal, user: context.user }),
+        service.listBindableStreams({ signal: input?.signal, user: context.user }),
     ),
 
     rotateWebhookSecret: os.rotateWebhookSecret.handler(async ({ input }) =>
