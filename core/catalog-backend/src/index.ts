@@ -553,9 +553,11 @@ export default createBackendPlugin({
         // (system -> group) to notification-backend in one shot. The parent
         // edges are what let a follow on a group cover its systems.
         await bootstrapNotificationTargets({
-          systems: await typedDb.select().from(schema.systems),
-          groups: await typedDb.select().from(schema.groups),
-          memberships: await typedDb.select().from(schema.systemsGroups),
+          read: async () => ({
+            systems: await typedDb.select().from(schema.systems),
+            groups: await typedDb.select().from(schema.groups),
+            memberships: await typedDb.select().from(schema.systemsGroups),
+          }),
           notificationClient,
           logger,
         });

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "bun:test";
-import { BULK_ID_LIMIT, chunk, runBulkAction } from "./chunk";
+import { chunk, runBulkAction } from "./chunk";
+
+/** The most ids one bulk procedure call accepts. */
+const BULK_ID_LIMIT = 200;
 
 const ids = Array.from({ length: 350 }, (_, index) => `id-${index}`);
 const done = async (batch: string[]) => {

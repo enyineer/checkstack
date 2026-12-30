@@ -414,7 +414,7 @@ async function reconcileEntity(params: {
     existing &&
     existing.status === "synced" &&
     existing.lastSyncHash === contentHash &&
-    (existing.appliedSections ?? []).join() === appliedSections.join() &&
+    (existing.appliedSections ?? []).join(",") === appliedSections.join(",") &&
     (await references.areCurrent({
       stored: existing.resolvedRefs,
       spec: entity.spec,

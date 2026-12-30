@@ -238,15 +238,11 @@ const MaintenancesPageContent: React.FC = () => {
   const bulkDeleteMutation =
     maintenanceClient.bulkDeleteMaintenances.useMutation({
       toast: { fail: "Could not delete the maintenances" },
-      onSuccess: () => {
-      },
     });
 
   const bulkCompleteMutation =
     maintenanceClient.bulkCloseMaintenances.useMutation({
       toast: { fail: "Could not complete the maintenances" },
-      onSuccess: () => {
-      },
     });
 
   const handleDelete = async (id: string) => {

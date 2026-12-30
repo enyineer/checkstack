@@ -71,7 +71,9 @@ function buildRouter({
     if (id === "m-throw") throw new Error("db exploded");
     return PRESENT.has(id);
   });
-  const closeMaintenance = mock(async (id: string) => {
+  const closeMaintenance = mock(async (id: string): Promise<
+    { maintenance: FakeMaintenance; outcome: "closed" | "cancelled" } | undefined
+  > => {
     if (id === "m-throw") throw new Error("db exploded");
     return PRESENT.has(id)
       ? {

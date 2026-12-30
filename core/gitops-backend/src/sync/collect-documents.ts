@@ -249,7 +249,7 @@ export function describeSyncProblems({
   }
   if (failed.length > 0) {
     parts.push(
-      `${countLabel({ count: failed.length, singular: "object" })} could not be synced. ${listIssues(failed)}.`,
+      `${countLabel({ count: failed.length, singular: "entry", plural: "entries" })} could not be synced. ${listIssues(failed)}.`,
     );
   }
   return parts.length === 0 ? undefined : parts.join(" ");

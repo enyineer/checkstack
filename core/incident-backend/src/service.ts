@@ -1057,7 +1057,7 @@ export class IncidentService {
           eq(incidentUpdates.incidentId, input.incidentId),
         ),
       );
-    if (!existing) return undefined;
+    if (!existing) return;
 
     // Only fields that actually differ count as a change; the edit form always
     // re-sends message/status/visibility, so a bare save must not manufacture a

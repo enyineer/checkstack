@@ -14,7 +14,7 @@ export function chunk<T>({
 }
 
 /** The most ids one bulk procedure call accepts. */
-export const BULK_ID_LIMIT = 200;
+const BULK_ID_LIMIT = 200;
 
 /**
  * Run a bulk action over any number of ids, `BULK_ID_LIMIT` per call, and merge
@@ -26,7 +26,7 @@ export async function runBulkAction<TResult>({
   run,
 }: {
   ids: readonly string[];
-  run: (batch: string[]) => Promise<{ results: TResult[] }>;
+  run: (batch: string[]) => Promise<{ results: readonly TResult[] }>;
 }): Promise<{ results: Array<TResult | { id: string; status: "error" }> }> {
   const results: Array<TResult | { id: string; status: "error" }> = [];
   for (const [index, batch] of chunk({
@@ -34,7 +34,8 @@ export async function runBulkAction<TResult>({
     size: BULK_ID_LIMIT,
   }).entries()) {
     try {
-      results.push(...(await run(batch)).results);
+      const answer = await run(batch);
+      results.push(...answer.results);
     } catch (error) {
       if (index === 0) throw error;
       results.push(...batch.map((id) => ({ id, status: "error" as const })));

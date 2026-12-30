@@ -9,9 +9,11 @@ const run = async ({ failTarget }: { failTarget?: string } = {}) => {
   const parents: string[] = [];
   const warnings: string[] = [];
   await bootstrapNotificationTargets({
-    systems: named("s", 2500),
-    groups: named("g", 2),
-    memberships: [{ systemId: "s0", groupId: "g0" }],
+    read: async () => ({
+      systems: named("s", 2500),
+      groups: named("g", 2),
+      memberships: [{ systemId: "s0", groupId: "g0" }],
+    }),
     notificationClient: {
       registerNotificationTarget: async () => ({ success: true }),
       upsertNotificationResources: async ({ targetTypeId, resources }) => {

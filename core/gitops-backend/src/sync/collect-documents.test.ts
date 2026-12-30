@@ -73,6 +73,7 @@ describe("collectDocuments with large files", () => {
       lastSyncHash: "hash",
       secretRefs: [],
       resolvedRefs: null,
+      appliedSections: null,
       status: "synced",
       errorMessage: null,
       warnings: [],
