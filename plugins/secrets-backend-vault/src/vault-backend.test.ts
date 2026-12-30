@@ -301,6 +301,18 @@ describe("VaultBackend config (form, configure, load, testDraft)", () => {
   });
 });
 
+describe("Vault credential length", () => {
+  it("stores every credential the form accepts", () => {
+    const credential = "a".repeat(20_000);
+    expect(
+      vaultConfigForm.schema.shape.credential.safeParse(credential).success,
+    ).toBe(true);
+    expect(
+      storedVaultConfigSchema.shape.credential.safeParse(credential).success,
+    ).toBe(true);
+  });
+});
+
 describe("vaultConfigForm", () => {
   it("labels every field, hides the role for token auth and keeps the credential secret", () => {
     const json = vaultConfigForm.toJsonSchema() as {
