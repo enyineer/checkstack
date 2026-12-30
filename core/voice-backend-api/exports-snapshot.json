@@ -38,7 +38,6 @@
       "MAX_PARALLEL_PREPARATIONS": "const",
       "NodeConfigProblem": "interface",
       "OPENING_GRACE_MS": "const",
-      "PREPARE_BEFORE_DIAL_MS": "const",
       "ParsedNodeConfig": "type",
       "Pcm16": "interface",
       "PlaceCallArgs": "interface",

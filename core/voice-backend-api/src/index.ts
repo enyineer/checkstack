@@ -43,7 +43,6 @@ export {
   OPENING_GRACE_MS,
   openingText,
   openingTexts,
-  PREPARE_BEFORE_DIAL_MS,
   type CallSpeech,
   type PreparationQueue,
 } from "./call-speech";

@@ -255,7 +255,7 @@ const tts = createCallSpeech({ tts: platformTts, flow, nodes, locale, signal, re
 ```
 
 - It starts producing everything the flow can say as soon as it is created: first what is said up to the first question, then what can follow each answer. A pod prepares one sentence at a time.
-- `await tts.prepared()` resolves with `true` once all of it is there, or with `false` after 15 seconds (`PREPARE_BEFORE_DIAL_MS`). The platform waits for it before it calls `placeCall`, so your provider does not have to.
+- `await tts.prepared()` resolves with `true` once all of it is there, or with `false` after 15 seconds. The platform waits for it before it calls `placeCall`, so your provider does not have to.
 - Fixed chunks come from the stored clips: they are produced once and reused by every call until the text, the voice or a pronunciation changes.
 - A sentence a caller hears or waits for has priority. It starts at once, and nothing is prepared on the pod while it is produced. A preparation already running pauses before its next chunk. The first words of a new call go before other waiting preparations.
 - When the first sentence is not ready 300 ms after it is asked for, `synthesizeStream` first yields a fixed line (English and German, prerendered), or a short tone.

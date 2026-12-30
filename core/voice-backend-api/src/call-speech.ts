@@ -38,7 +38,7 @@ export const MAX_PARALLEL_PREPARATIONS = 1;
 export const OPENING_GRACE_MS = 300;
 
 /** Longest a call waits for its speech before it is dialed anyway. */
-export const PREPARE_BEFORE_DIAL_MS = 15_000;
+const PREPARE_BEFORE_DIAL_MS = 15_000;
 
 /** The fixed line heard while the first sentence is still being produced. */
 const OPENINGS: Record<string, string> = {

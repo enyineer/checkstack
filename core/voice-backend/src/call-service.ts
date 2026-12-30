@@ -136,7 +136,7 @@ export interface CallServiceDeps {
   providers: ProviderRegistry;
   providerConfig: ProviderConfigService;
   tts: TtsSynthesizer;
-  /** Longest a call waits for its speech before it is dialed; default `PREPARE_BEFORE_DIAL_MS`. */
+  /** Longest a call waits for its speech before it is dialed; 15 seconds by default. */
   prepareBeforeDialMs?: number;
   /** Speech to text for providers that record the caller's answer themselves. */
   stt: SpeechTranscriber;

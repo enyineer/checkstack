@@ -180,11 +180,6 @@ interface NodeConfigProblem { path: ReadonlyArray<PropertyKey>; message: string;
 const OPENING_GRACE_MS: 300
 ```
 
-### PREPARE_BEFORE_DIAL_MS
-```ts
-const PREPARE_BEFORE_DIAL_MS: 15000
-```
-
 ### ParsedNodeConfig
 ```ts
 type ParsedNodeConfig = { ok: true; config: unknown; } | { ok: false; problems: NodeConfigProblem[]; };
