@@ -251,7 +251,8 @@ export class CpuCollector implements CollectorStrategy<
       return undefined;
     }
     const idle = (parts[3] ?? 0) + (parts[4] ?? 0); // idle + iowait
-    const total = parts.reduce((a, b) => a + b, 0);
+    // guest and guest_nice are already counted in user and nice.
+    const total = parts.slice(0, 8).reduce((a, b) => a + b, 0);
     return { idle, total };
   }
 
@@ -278,10 +279,15 @@ export class CpuCollector implements CollectorStrategy<
   } {
     // Format: 0.00 0.01 0.05 1/234 5678
     const parts = output.trim().split(/\s+/);
+    // A load of 0.00 is a measurement; only a missing number is none.
+    const load = (text: string | undefined) => {
+      const value = Number.parseFloat(text ?? "");
+      return Number.isNaN(value) ? undefined : value;
+    };
     return {
-      load1m: Number.parseFloat(parts[0]) || undefined,
-      load5m: Number.parseFloat(parts[1]) || undefined,
-      load15m: Number.parseFloat(parts[2]) || undefined,
+      load1m: load(parts[0]),
+      load5m: load(parts[1]),
+      load15m: load(parts[2]),
     };
   }
 

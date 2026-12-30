@@ -290,6 +290,7 @@ export class LdapHealthCheckStrategy extends HealthCheckStrategyBase<
         rejectUnauthorized: config.verifyCertificate,
         ca,
         timeoutMs: config.timeout,
+        signal,
       },
     });
     const onAbort = () => {

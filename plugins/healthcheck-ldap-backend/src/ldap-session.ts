@@ -21,6 +21,8 @@ export interface LdapConnectOptions {
   rejectUnauthorized: boolean;
   ca: string[] | undefined;
   timeoutMs: number;
+  /** Aborted when the run is given up. */
+  signal?: AbortSignal;
 }
 
 export interface LdapSession {
@@ -39,6 +41,50 @@ function text(item: unknown): string {
   return Buffer.isBuffer(item) ? item.toString("base64") : String(item);
 }
 
+/**
+ * `work`, unless it takes longer than `timeoutMs` or the run is aborted.
+ * ldapts puts no limit on the TLS handshake that follows StartTLS.
+ */
+function withDeadline<T>({
+  work,
+  timeoutMs,
+  signal,
+  what,
+}: {
+  work: () => Promise<T>;
+  timeoutMs: number;
+  signal: AbortSignal | undefined;
+  what: string;
+}): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const done = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+    };
+    const giveUp = (reason: string) => {
+      done();
+      reject(new Error(`${what} ${reason}`));
+    };
+    const onAbort = () => giveUp("was aborted");
+    const timer = setTimeout(
+      () => giveUp(`timed out after ${timeoutMs} ms`),
+      timeoutMs,
+    );
+    if (signal?.aborted) return onAbort();
+    signal?.addEventListener("abort", onAbort, { once: true });
+    work().then(
+      (value) => {
+        done();
+        resolve(value);
+      },
+      (error: unknown) => {
+        done();
+        reject(error);
+      },
+    );
+  });
+}
+
 /** Open, optionally secure and bind. Only transport problems throw. */
 export async function openLdapSession({
   options,
@@ -46,6 +92,7 @@ export async function openLdapSession({
   options: LdapConnectOptions;
 }): Promise<LdapSession> {
   const tlsSockets: TLSSocket[] = [];
+  const sockets: net.Socket[] = [];
   const sni = net.isIP(options.host) === 0 ? options.host : undefined;
   const trust = {
     rejectUnauthorized: options.rejectUnauthorized,
@@ -57,8 +104,11 @@ export async function openLdapSession({
     timeout: options.timeoutMs,
     connectTimeout: options.timeoutMs,
     // Every connection goes to the address the egress guard validated.
-    createConnection: ((port: number) =>
-      net.connect({ host: options.ip, port })) as unknown as typeof net.connect,
+    createConnection: ((port: number) => {
+      const socket = net.connect({ host: options.ip, port });
+      sockets.push(socket);
+      return socket;
+    }) as unknown as typeof net.connect,
     createSecureConnection: ((...args: unknown[]) => {
       const first = args[0];
       const upgrade = typeof first === "object" && first !== null;
@@ -88,7 +138,12 @@ export async function openLdapSession({
   try {
     if (options.security === "starttls") {
       try {
-        await client.startTLS({});
+        await withDeadline({
+          work: () => client.startTLS({}),
+          timeoutMs: options.timeoutMs,
+          signal: options.signal,
+          what: "StartTLS",
+        });
         outcome.secure = true;
       } catch (error) {
         if (!(error instanceof ResultCodeError)) throw error;
@@ -136,7 +191,9 @@ export async function openLdapSession({
       outcome.bindMs = ms({ since: started });
     }
   } catch (error) {
-    await client.unbind().catch(() => {});
+    // Unbind cannot close a connection that is stuck in a TLS handshake.
+    void client.unbind().catch(() => {});
+    for (const socket of [...tlsSockets, ...sockets]) socket.destroy();
     throw error;
   }
 
