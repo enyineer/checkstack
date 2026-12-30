@@ -552,6 +552,8 @@ export type LogPattern = z.infer<typeof LogPatternSchema>;
 export const ListPatternsSchema = z.object({
   streamId: LogStreamIdSchema,
   limit: z.number().int().min(1).max(500).default(100),
+  /** Only these patterns (to look known ids up). */
+  ids: z.array(LogPatternIdSchema).max(500).optional(),
   /** Include hidden patterns (the Patterns tab's management view). */
   includeHidden: z.boolean().default(false),
   /** Restrict to patterns whose derived band is one of these (omitted = all). */

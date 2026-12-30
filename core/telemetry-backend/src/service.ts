@@ -47,6 +47,7 @@ import {
   type PushInfo,
   type SourceBinding,
   type SourceTypeDescriptor,
+  TELEMETRY_SIGNALS,
   type TelemetrySignal,
   type TelemetrySource,
   type TestSourceConfigResult,
@@ -139,13 +140,14 @@ export interface TelemetryService extends TelemetrySourceLifecycle {
     scope?: ReadScope;
   }): Promise<{ sources: TelemetrySource[] }>;
   /**
-   * List the streams the caller may BIND for a signal (binding editor picker).
+   * List the streams the caller may BIND for a signal, or for every signal
+   * when none is given (binding editor picker, names on confirm cards).
    * Delegates to the signal's sink, which filters by its own access rules;
    * yields an empty list when no sink is registered or the sink has not adopted
    * the optional lister yet.
    */
   listBindableStreams(input: {
-    signal: TelemetrySignal;
+    signal?: TelemetrySignal;
     user: AuthUser | undefined;
   }): Promise<{ streams: BindableStream[] }>;
   rotateWebhookSecret(input: { id: string }): Promise<WebhookInfo>;
@@ -1014,7 +1016,12 @@ export function createTelemetryService({
     },
 
     async listBindableStreams({ signal, user }) {
-      return resolveBindableStreams({ sinkRegistry, signal, user, logger });
+      const lists = await Promise.all(
+        (signal ? [signal] : TELEMETRY_SIGNALS).map((of) =>
+          resolveBindableStreams({ sinkRegistry, signal: of, user, logger }),
+        ),
+      );
+      return { streams: lists.flatMap(({ streams }) => streams) };
     },
 
     async rotateWebhookSecret({ id }) {

@@ -277,9 +277,9 @@ describe("sip VoiceProvider", () => {
     });
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({ type: "failed" });
-    expect((events[0] as { failure: { message: string } }).failure.message).toContain(
-      "Invalid SIP configuration",
-    );
+    expect(
+      (events[0] as { failure: { message: string } }).failure.message,
+    ).toContain("Invalid SIP configuration");
   });
 
   it("ignores a duplicate placeCall for a callId already running on this pod", async () => {
@@ -395,8 +395,67 @@ describe("sip VoiceProvider", () => {
         config: testConfig({ port: silent.sipPort }),
         to: "",
       });
-      expect(result.ok).toBe(false);
-      expect(result.message).toContain("did not answer OPTIONS");
+      // Many trunks ignore OPTIONS: not a finding against the provider.
+      expect(result).toMatchObject({
+        ok: false,
+        message:
+          "The provider didn't answer the check. Place a test call to be sure.",
+        failure: { cause: "unknown" },
+      });
+    }, 15_000);
+
+    it("counts a registration as proof, also when OPTIONS is ignored", async () => {
+      const registrar = await trunk(({ request: req, reply }) => {
+        if (req.method === "REGISTER") reply({ status: 200 });
+      });
+      const pool = new EndpointPool({ t1Ms: 20, t2Ms: 40 });
+      const result = await createSipVoiceProvider({ pool }).testConnection!({
+        config: testConfig({
+          port: registrar.sipPort,
+          overrides: {
+            register: true,
+            username: "checkstack",
+            password: "secret",
+          },
+        }),
+        to: "",
+      });
+      expect(result).toMatchObject({ ok: true, checked: "sign-in" });
+    }, 15_000);
+
+    it("blames the provider when its name or connection fails", async () => {
+      const pool = new EndpointPool({
+        t1Ms: 20,
+        t2Ms: 40,
+        dns: {
+          resolveSrv: async () => [],
+          lookup: async () => [],
+        },
+      });
+      const unknownName = await createSipVoiceProvider({ pool })
+        .testConnection!({
+        config: testConfig({ port: 5060, overrides: { host: "sip.invalid" } }),
+        to: "",
+      });
+      expect(unknownName).toMatchObject({
+        ok: false,
+        failure: { cause: "provider", stage: "reach" },
+      });
+
+      const stopped = await trunk(() => {});
+      const port = stopped.sipPort;
+      await stopped.stop();
+      trunks.splice(trunks.indexOf(stopped), 1);
+      const refused = await createSipVoiceProvider({
+        pool: new EndpointPool({ t1Ms: 20, t2Ms: 40 }),
+      }).testConnection!({
+        config: testConfig({ port, overrides: { transport: "tcp" } }),
+        to: "",
+      });
+      expect(refused).toMatchObject({
+        ok: false,
+        failure: { cause: "provider", stage: "reach" },
+      });
     }, 15_000);
 
     it("places a short test call that plays a chime, or speaks when a synthesizer is given", async () => {

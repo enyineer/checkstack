@@ -7,6 +7,13 @@ import { extractErrorMessage } from "@checkstack/common";
  * All state lives in this object for the lifetime of one call on one pod; the
  * result is reported through `InviteOutcome` and the callbacks.
  */
+import type { CallFailure } from "@checkstack/voice-common";
+import {
+  inviteStatusFailure,
+  reachFailure,
+  signInFailure,
+  unexplained,
+} from "../failure";
 import {
   buildAuthorization,
   selectChallenge,
@@ -35,7 +42,15 @@ export type InviteOutcome =
   | { kind: "answered"; answerSdp: string; answerContentType?: string }
   | { kind: "busy"; detail: string }
   | { kind: "no_answer"; detail: string }
-  | { kind: "failed"; detail: string };
+  | {
+      kind: "failed";
+      detail: string;
+      failure: CallFailure;
+      /** Nothing at all was heard from this address. */
+      unanswered?: boolean;
+      /** 503 with no provisional response but 100: another address may be tried. */
+      unavailable?: boolean;
+    };
 
 /** Map a final non-2xx INVITE status to the CallEvent vocabulary. */
 export function mapFailureStatus({
@@ -46,10 +61,21 @@ export function mapFailureStatus({
   reason: string;
 }): Exclude<InviteOutcome, { kind: "answered" }> {
   const detail = `${status} ${reason}`.trim();
+  if (status === 401 || status === 403 || status === 407) {
+    return {
+      kind: "failed",
+      detail: `The provider refused the call (${detail}). Check the username, password and caller number.`,
+      failure: inviteStatusFailure({ status, reason }),
+    };
+  }
   if (status === 486 || status === 600) return { kind: "busy", detail };
   // 408 request timeout / 480 temporarily unavailable: nobody picked up.
   if (status === 408 || status === 480) return { kind: "no_answer", detail };
-  return { kind: "failed", detail };
+  return {
+    kind: "failed",
+    detail,
+    failure: inviteStatusFailure({ status, reason }),
+  };
 }
 
 export interface SipCallCallbacks {
@@ -74,6 +100,8 @@ export interface SipCallOptions {
   credentials?: DigestCredentials;
   sdpOffer: string;
   ringTimeoutMs: number;
+  /** How long to wait for the first answer of any kind (default 64 x T1). */
+  responseTimeoutMs?: number;
   callbacks: SipCallCallbacks;
 }
 
@@ -100,6 +128,12 @@ export class SipCall {
   private state:
     "idle" | "calling" | "proceeding" | "confirmed" | "terminated" = "idle";
   private gotProvisional = false;
+  /** Any response ever received for this call. */
+  private heard = false;
+  /** A provisional response beyond 100: the call may be ringing somewhere. */
+  private progressed = false;
+  /** Given up unanswered: a late answer is canceled or hung up. */
+  private abandoned = false;
   private ringingReported = false;
   private cancelRequested: "no_answer" | "aborted" | undefined;
   private cancelSent = false;
@@ -237,18 +271,20 @@ export class SipCall {
     this.clearInviteTimers();
     // Timer B: give up if the trunk never answers at all.
     this.inviteDeadline = setTimeout(
-      () =>
-        this.finish({
-          kind: "failed",
-          detail: "No response from the SIP trunk (timeout)",
-        }),
-      64 * endpoint.t1Ms,
+      () => this.giveUpUnanswered(),
+      this.heard
+        ? 64 * endpoint.t1Ms
+        : (this.options.responseTimeoutMs ?? 64 * endpoint.t1Ms),
     );
     const attempt = (interval: number) => {
       endpoint.send({ message: request }).catch((error: unknown) =>
         this.finish({
           kind: "failed",
-          detail: `Cannot send INVITE: ${extractErrorMessage(error)}`,
+          detail: `Cannot send the call to the provider: ${extractErrorMessage(error)}`,
+          failure: reachFailure(
+            `Cannot send the call to the provider: ${extractErrorMessage(error)}`,
+          ),
+          unanswered: !this.heard,
         }),
       );
       if (endpoint.isReliable) return;
@@ -269,7 +305,37 @@ export class SipCall {
     this.inviteDeadline = undefined;
   }
 
+  private giveUpUnanswered(): void {
+    this.finish({
+      kind: "failed",
+      detail: "The provider did not answer the call",
+      failure: reachFailure("The provider did not answer the call"),
+      unanswered: !this.heard,
+    });
+  }
+
+  /** A response from a server we already gave up on: end that call there. */
+  private handleLateResponse({ response }: { response: SipResponse }): void {
+    if (response.status < 200) {
+      this.gotProvisional = true;
+      this.sendCancel();
+      return;
+    }
+    if (response.status >= 300) {
+      this.sendNonTwoHundredAck({ response });
+      return;
+    }
+    if (this.state === "confirmed") return;
+    this.acceptDialog({ response });
+    void this.sendBye();
+  }
+
   private handleInviteResponse({ response }: { response: SipResponse }): void {
+    this.heard = true;
+    if (this.abandoned) {
+      this.handleLateResponse({ response });
+      return;
+    }
     if (this.settled && this.state !== "confirmed") return;
     if (response.status < 200) {
       this.handleProvisional({ response });
@@ -293,12 +359,22 @@ export class SipCall {
               kind: "no_answer",
               detail: "No answer within the ring timeout (CANCEL sent)",
             }
-          : { kind: "failed", detail: "Call canceled" },
+          : {
+              kind: "failed",
+              detail: "Call canceled",
+              failure: unexplained("Call canceled"),
+            },
       );
       return;
     }
+    const outcome = mapFailureStatus({
+      status: response.status,
+      reason: response.reason,
+    });
     this.finish(
-      mapFailureStatus({ status: response.status, reason: response.reason }),
+      outcome.kind === "failed" && response.status === 503 && !this.progressed
+        ? { ...outcome, unavailable: true }
+        : outcome,
     );
   }
 
@@ -311,6 +387,7 @@ export class SipCall {
     // From here the trunk is alive; the ring timer governs how long we wait.
     if (this.inviteDeadline !== undefined) clearTimeout(this.inviteDeadline);
     this.inviteDeadline = undefined;
+    if (response.status > 100) this.progressed = true;
     if (response.status > 100 && this.cancelRequested === undefined) {
       this.captureRemoteTag({ response });
       if (
@@ -343,32 +420,25 @@ export class SipCall {
       }),
     });
     if (this.options.credentials === undefined) {
-      this.finish({
-        kind: "failed",
-        detail: `The trunk requires authentication (${response.status}) but no username/password is configured`,
-      });
+      const detail = `The provider asks for a sign-in (${response.status} ${response.reason}), but no username and password are set. Enter them under Account.`;
+      this.finish({ kind: "failed", detail, failure: signInFailure(detail) });
       return;
     }
     if (challenge === undefined) {
-      this.finish({
-        kind: "failed",
-        detail: `Unsupported authentication challenge (${response.status}); need Digest MD5 or SHA-256`,
-      });
+      const detail = `Unsupported authentication challenge (${response.status}); need Digest MD5 or SHA-256`;
+      this.finish({ kind: "failed", detail, failure: signInFailure(detail) });
       return;
     }
     // A second challenge is only legitimate when the nonce went stale.
     if (this.authRetries >= 1 && !challenge.stale) {
-      this.finish({
-        kind: "failed",
-        detail: `Authentication rejected by the trunk (${response.status}); check username and password`,
-      });
+      const detail = `The provider rejected the sign-in (${response.status} ${response.reason}). Check the username and password.`;
+      this.finish({ kind: "failed", detail, failure: signInFailure(detail) });
       return;
     }
     if (this.authRetries >= 3) {
-      this.finish({
-        kind: "failed",
-        detail: "Authentication failed after repeated challenges",
-      });
+      const detail =
+        "The provider keeps asking for a new sign-in. Check the username and password.";
+      this.finish({ kind: "failed", detail, failure: signInFailure(detail) });
       return;
     }
     this.authRetries++;
@@ -393,6 +463,33 @@ export class SipCall {
     this.clearInviteTimers();
     if (this.ringTimer !== undefined) clearTimeout(this.ringTimer);
     this.ringTimer = undefined;
+    this.acceptDialog({ response });
+
+    if (this.cancelRequested !== undefined) {
+      // The call connected just as we gave up: hang it up cleanly.
+      const reason = this.cancelRequested;
+      void this.sendBye().finally(() =>
+        this.finish(
+          reason === "no_answer"
+            ? { kind: "no_answer", detail: "No answer within the ring timeout" }
+            : {
+                kind: "failed",
+                detail: "Call canceled",
+                failure: unexplained("Call canceled"),
+              },
+        ),
+      );
+      return;
+    }
+    this.finish({
+      kind: "answered",
+      answerSdp: response.body,
+      answerContentType: getHeader({ message: response, name: "content-type" }),
+    });
+  }
+
+  /** The dialog a 2xx establishes; ACKs it. */
+  private acceptDialog({ response }: { response: SipResponse }): void {
     this.captureRemoteTag({ response });
     const contact = getHeader({ message: response, name: "contact" });
     this.remoteTarget =
@@ -405,28 +502,15 @@ export class SipCall {
     }).toReversed();
     this.state = "confirmed";
     this.sendAckForTwoHundred();
-
-    if (this.cancelRequested !== undefined) {
-      // The call connected just as we gave up: hang it up cleanly.
-      const reason = this.cancelRequested;
-      void this.sendBye().finally(() =>
-        this.finish(
-          reason === "no_answer"
-            ? { kind: "no_answer", detail: "No answer within the ring timeout" }
-            : { kind: "failed", detail: "Call canceled" },
-        ),
-      );
-      return;
-    }
-    this.finish({
-      kind: "answered",
-      answerSdp: response.body,
-      answerContentType: getHeader({ message: response, name: "content-type" }),
-    });
   }
 
   private cancel({ reason }: { reason: "no_answer" | "aborted" }): void {
     if (this.settled || this.cancelRequested !== undefined) return;
+    // The ring time ran out without a sign of life: that is not "no answer".
+    if (reason === "no_answer" && !this.heard) {
+      this.giveUpUnanswered();
+      return;
+    }
     this.cancelRequested = reason;
     // RFC 3261 9.1: CANCEL only after a provisional response.
     if (this.gotProvisional) this.sendCancel();
@@ -436,7 +520,11 @@ export class SipCall {
         this.finish(
           reason === "no_answer"
             ? { kind: "no_answer", detail: "No answer within the ring timeout" }
-            : { kind: "failed", detail: "Call canceled" },
+            : {
+                kind: "failed",
+                detail: "Call canceled",
+                failure: unexplained("Call canceled"),
+              },
         ),
       Math.min(10 * this.options.endpoint.t1Ms, 5000),
     );
@@ -732,7 +820,10 @@ export class SipCall {
     if (this.cancelGuard !== undefined) clearTimeout(this.cancelGuard);
     this.ringTimer = undefined;
     this.cancelGuard = undefined;
-    if (outcome.kind !== "answered") this.terminate();
+    // Without any answer the server may still be there, only slow: keep
+    // listening, so that a late answer does not leave a call ringing.
+    if (!this.heard) this.abandoned = true;
+    else if (outcome.kind !== "answered") this.terminate();
     this.settle?.(outcome);
   }
 

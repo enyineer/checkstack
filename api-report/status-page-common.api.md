@@ -312,7 +312,7 @@ type StatusPage = z.infer<typeof StatusPageSchema>;
 
 ### StatusPageApi
 ```ts
-const StatusPageApi: ClientDefinition<{ readonly listStatusPages: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ pages: z.ZodArray<z.ZodObject<{ id: z.ZodString; slug: z.ZodString; title: z.ZodString; visibility: z.ZodEnum<{ public: "public"; authenticated: "authenticated"; }>; published: z.ZodBoolean; publishedAt: z.ZodNullable<z.ZodString>; c ...[len=24395 sha1=845127f92297]
+const StatusPageApi: ClientDefinition<{ readonly listStatusPages: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ pages: z.ZodArray<z.ZodObject<{ id: z.ZodString; slug: z.ZodString; title: z.ZodString; visibility: z.ZodEnum<{ public: "public"; authenticated: "authenticated"; }>; published: z.ZodBoolean; publishedAt: z.ZodNullable<z.ZodString>; c ...[len=24735 sha1=59938258407b]
 ```
 
 ### StatusPageBlock
@@ -787,7 +787,7 @@ const statusPageCapabilities: Record<"view" | "manage" | "viewPublished" | "publ
 
 ### statusPageContract
 ```ts
-const statusPageContract: { readonly listStatusPages: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ pages: z.ZodArray<z.ZodObject<{ id: z.ZodString; slug: z.ZodString; title: z.ZodString; visibility: z.ZodEnum<{ public: "public"; authenticated: "authenticated"; }>; published: z.ZodBoolean; publishedAt: z.ZodNullable<z.ZodString>; customDomain: ...[len=24382 sha1=e6710c4c0a5d]
+const statusPageContract: { readonly listStatusPages: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ pages: z.ZodArray<z.ZodObject<{ id: z.ZodString; slug: z.ZodString; title: z.ZodString; visibility: z.ZodEnum<{ public: "public"; authenticated: "authenticated"; }>; published: z.ZodBoolean; publishedAt: z.ZodNullable<z.ZodString>; customDomain: ...[len=24722 sha1=66a48adfd2d6]
 ```
 
 ### statusPageParentResource

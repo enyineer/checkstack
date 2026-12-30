@@ -169,6 +169,9 @@ export const statusPageContract = {
     ai: {
       label: "Publish status page",
       effect: "mutate",
+      names: {
+        id: { resource: "statuspage.page", noun: "status page" },
+      },
       description:
         "Publish a status page by snapshotting its draft layout as the live layout, making it visible to its audience. Requires read access to every resource the page widgets bind. Find the id with {{tool:statuspage.listStatusPages}}.",
     },
@@ -258,6 +261,9 @@ export const statusPageContract = {
     ai: {
       label: "Set custom domain",
       effect: "mutate",
+      names: {
+        id: { resource: "statuspage.page", noun: "status page" },
+      },
       description:
         "Set or replace a status page's custom domain. This generates a DNS TXT verification token (returned on the page) and the domain does not route until {{tool:statuspage.verifyCustomDomain}} succeeds.",
     },
@@ -292,6 +298,9 @@ export const statusPageContract = {
     ai: {
       label: "Verify custom domain",
       effect: "mutate",
+      names: {
+        id: { resource: "statuspage.page", noun: "status page" },
+      },
       description:
         "Check the DNS TXT record for a status page's custom domain and mark the domain verified when it matches, which starts routing it. Safe to repeat while DNS propagates.",
     },
@@ -319,6 +328,9 @@ export const statusPageContract = {
     ai: {
       label: "Remove custom domain",
       effect: "destructive",
+      names: {
+        id: { resource: "statuspage.page", noun: "status page" },
+      },
       description:
         "Remove a status page's custom domain; it stops routing immediately. Find the page id with {{tool:statuspage.listStatusPages}}.",
     },
@@ -582,6 +594,9 @@ export const statusPageContract = {
     ai: {
       label: "Delete status page subscriber",
       effect: "destructive",
+      names: {
+        id: { noun: "subscriber", read: { procedure: "listStatusPageSubscribers", args: { statusPageId: "statusPageId" }, items: "subscribers", label: "{current.email}" } },
+      },
       description:
         "Remove an email subscriber from a status page so they stop receiving updates. Find the subscriber id with {{tool:statuspage.listStatusPageSubscribers}}.",
     },

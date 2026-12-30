@@ -99,6 +99,12 @@ export interface RunFlowArgs {
   log?: (message: string) => void;
 }
 
+/** Long enough for the audio path to open after pickup, short enough not to be heard. */
+export const ANSWER_PAUSE_MS = 200;
+
+/** The audio of a sentence, piece by piece as it is produced. */
+type Speech = AsyncIterable<Uint8Array>;
+
 /** Ends the flow: the callee's answer is not known to the platform. */
 class AnswerNotStored extends Error {}
 
@@ -112,17 +118,11 @@ export async function runFlow({
   onSpeech,
   speech,
   signal,
-  answerPauseMs = 400,
+  answerPauseMs = ANSWER_PAUSE_MS,
   log,
 }: RunFlowArgs): Promise<FlowRunResult> {
-  const speak = async ({
-    text,
-  }: {
-    text: string;
-  }): Promise<Uint8Array | undefined> => {
-    if (text.trim() === "") return undefined;
-    return ttsToPcm({ result: await tts.synthesize({ text, locale }) });
-  };
+  const speak = ({ text }: { text: string }): Speech | undefined =>
+    text.trim() === "" ? undefined : pcmPieces({ tts, text, locale });
 
   let state = initialInterpreterState();
   let event: InterpreterEvent | undefined = { type: "start" };
@@ -147,7 +147,6 @@ export async function runFlow({
           call,
           flow,
           locale,
-          tts,
           speak,
           onInput,
           onSpeech,
@@ -157,8 +156,10 @@ export async function runFlow({
       } catch (error) {
         if (!(error instanceof AnswerNotStored)) throw error;
         // Confirming it would tell the callee the alert is taken care of.
-        const pcm = await speak({ text: ANSWER_NOT_RECORDED_TEXT });
-        if (pcm && !call.hasEnded) await call.say({ pcm });
+        await sayAll({
+          call,
+          speech: speak({ text: ANSWER_NOT_RECORDED_TEXT }),
+        });
         return { state, stoppedBy: "answer_not_stored" };
       }
       if (next !== undefined) event = next;
@@ -176,12 +177,40 @@ export async function runFlow({
   };
 }
 
+async function* pcmPieces({
+  tts,
+  text,
+  locale,
+}: {
+  tts: TtsSynthesizer;
+  text: string;
+  locale: string;
+}): Speech {
+  for await (const piece of tts.synthesizeStream({ text, locale })) {
+    yield ttsToPcm({ result: piece });
+  }
+}
+
+/** Play a sentence that is not interrupted by keys. */
+async function sayAll({
+  call,
+  speech,
+}: {
+  call: FlowCall;
+  speech: Speech | undefined;
+}): Promise<void> {
+  if (speech === undefined) return;
+  for await (const pcm of speech) {
+    if (call.hasEnded) break;
+    await call.say({ pcm });
+  }
+}
+
 async function perform({
   command,
   call,
   flow,
   locale,
-  tts,
   speak,
   onInput,
   onSpeech,
@@ -192,8 +221,7 @@ async function perform({
   call: FlowCall;
   flow: CompiledCallFlow;
   locale: string;
-  tts: TtsSynthesizer;
-  speak: (args: { text: string }) => Promise<Uint8Array | undefined>;
+  speak: (args: { text: string }) => Speech | undefined;
   onInput: RunFlowArgs["onInput"];
   onSpeech: RunFlowArgs["onSpeech"];
   speech: RunFlowArgs["speech"];
@@ -202,14 +230,7 @@ async function perform({
   switch (command.type) {
     case "say": {
       // Piece by piece: the first words play while the rest is still being synthesized.
-      if (command.text.trim() === "") return undefined;
-      for await (const piece of tts.synthesizeStream({
-        text: command.text,
-        locale,
-      })) {
-        if (call.hasEnded) break;
-        await call.say({ pcm: ttsToPcm({ result: piece }) });
-      }
+      await sayAll({ call, speech: speak({ text: command.text }) });
       return undefined;
     }
     case "pause": {
@@ -258,10 +279,10 @@ async function collectKey({
 }: {
   command: Extract<CallCommand, { type: "gather" | "listen" }>;
   call: FlowCall;
-  speak: (args: { text: string }) => Promise<Uint8Array | undefined>;
+  speak: (args: { text: string }) => Speech | undefined;
   onInput: RunFlowArgs["onInput"];
 }): Promise<InterpreterEvent | undefined> {
-  const promptPcm = await speak({ text: command.prompt });
+  const promptPcm = speak({ text: command.prompt });
   const gathered = await call.gather({
     promptPcm,
     timeoutMs: command.timeoutSeconds * 1000,
@@ -300,12 +321,12 @@ async function listenForSpeech({
   call: FlowCall;
   flow: CompiledCallFlow;
   locale: string;
-  speak: (args: { text: string }) => Promise<Uint8Array | undefined>;
+  speak: (args: { text: string }) => Speech | undefined;
   onInput: RunFlowArgs["onInput"];
   onSpeech: NonNullable<RunFlowArgs["onSpeech"]>;
   speech: NonNullable<RunFlowArgs["speech"]>;
 }): Promise<InterpreterEvent | undefined> {
-  const promptPcm = await speak({ text: command.prompt });
+  const promptPcm = speak({ text: command.prompt });
   const heard = await call.listen({
     promptPcm,
     timeoutMs: command.timeoutSeconds * 1000,

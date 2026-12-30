@@ -1092,7 +1092,7 @@ interface VariantLanguages { id: string; label: string; languages: SpeechLanguag
 
 ### VoiceApi
 ```ts
-const VoiceApi: ClientDefinition<{ getCallRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, z.core.$ZodTypeInternals<SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.Zo ...[len=32335 sha1=72a062aaaa4f]
+const VoiceApi: ClientDefinition<{ getCallRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, z.core.$ZodTypeInternals<SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.Zo ...[len=32639 sha1=d8391a8ddb1a]
 ```
 
 ### VoiceContract
@@ -1427,7 +1427,7 @@ const voiceCapabilities: Record<"view" | "manage" | "provider" | "testCall", Cap
 
 ### voiceContract
 ```ts
-const voiceContract: { getCallRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, z.core.$ZodTypeInternals<SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, ...[len=32322 sha1=4d6f7858a74b]
+const voiceContract: { getCallRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, z.core.$ZodTypeInternals<SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, ...[len=32626 sha1=efb2f808b4da]
 ```
 
 ### voiceProviderManageRule
@@ -1442,11 +1442,11 @@ const voiceResourceTypes: { callFlow: ResourceType; }
 
 ### voiceRoutes
 ```ts
-const voiceRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "voice"; readonly group: "organization"; readonly label: "Voice calls"; readonly description: "What phone calls say, what each key press does, and the provider that places them."; readonly icon: "PhoneCall"; readonly routes: { readonly page: "home"; }; readonly keywords: readonly ["call", "phone", "sip", "tw ...[len=12690 sha1=6f12337a6cd8]
+const voiceRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "voice"; readonly group: "organization"; readonly label: "Voice calls"; readonly description: "What phone calls say, what each key press does, and the provider that places them."; readonly icon: "PhoneCall"; readonly routes: { readonly page: "home"; }; readonly keywords: readonly ["call", "phone", "sip", "tw ...[len=12804 sha1=0315bdb5c9ab]
 ```
 
 ### voiceSettingsPage
 ```ts
-const voiceSettingsPage: { readonly pluginId: string; readonly id: "voice"; readonly group: "organization"; readonly label: "Voice calls"; readonly description: "What phone calls say, what each key press does, and the provider that places them."; readonly icon: "PhoneCall"; readonly routes: { readonly page: "home"; }; readonly keywords: readonly ["call", "phone", "sip", "twilio", "dtmf", "press 1" ...[len=12664 sha1=12468f85a4b1]
+const voiceSettingsPage: { readonly pluginId: string; readonly id: "voice"; readonly group: "organization"; readonly label: "Voice calls"; readonly description: "What phone calls say, what each key press does, and the provider that places them."; readonly icon: "PhoneCall"; readonly routes: { readonly page: "home"; }; readonly keywords: readonly ["call", "phone", "sip", "twilio", "dtmf", "press 1" ...[len=12778 sha1=83fcbbea5804]
 ```
 

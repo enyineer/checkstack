@@ -10,6 +10,7 @@ import {
   type SpeechTranscriber,
   type TtsSynthesizer,
   type VoiceProvider,
+  createCallSpeech,
 } from "@checkstack/voice-backend-api";
 import {
   defaultCallFlowGraph,
@@ -36,7 +37,7 @@ import {
 import { applyCallEvent, eventDetail, isTerminalStatus } from "./call-state";
 import type { ProviderMonitor } from "./provider-monitor";
 import { isDialable, normalizeAddress } from "./call-variables";
-import { composeAssistantTexts } from "./compose";
+import { composeAssistantTexts, composeRewrites } from "./compose";
 import { compileForCall } from "./compile-for-call";
 import { assertValidGraph, type FlowService } from "./flow-service";
 import type { ProviderConfigService } from "./provider-config";
@@ -221,6 +222,33 @@ export function createCallService(deps: CallServiceDeps) {
    * REJECTS, so the provider never says it was acknowledged, and reporting the
    * event again tries again.
    */
+  /**
+   * Keep the assistant's texts on the call record, where webhook providers read
+   * them. Merged into the stored state, which events of the call also write.
+   * Best effort: without it a pod speaks the fallback text.
+   */
+  async function storeComposed({
+    callId,
+    composed,
+  }: {
+    callId: string;
+    composed: Record<string, string>;
+  }): Promise<void> {
+    if (Object.keys(composed).length === 0) return;
+    try {
+      await db
+        .update(callRecords)
+        .set({
+          interpreterState: sql`${callRecords.interpreterState} || ${JSON.stringify({ composed })}::jsonb`,
+        })
+        .where(eq(callRecords.callId, callId));
+    } catch (error) {
+      logger.warn(
+        `[voice] Could not store the assistant's texts of call ${callId}: ${extractErrorMessage(error)}`,
+      );
+    }
+  }
+
   async function handleEvent({
     event,
     fromProvider = false,
@@ -674,29 +702,32 @@ export function createCallService(deps: CallServiceDeps) {
         return;
       }
       let placing = false;
+      // Ends the speech still being produced for the call once it is over.
+      const over = new AbortController();
       try {
         const config = await deps.providerConfig.resolve({
           providerId: provider.id,
         });
-        const composed = await composeAssistantTexts({
+        const platformSpeech =
+          provider.capabilities?.usesPlatformSpeech === true;
+        const written = composeAssistantTexts({
           flow: claimed.compiledFlow,
           engine: deps.conversationEngine(),
           connectionId: await deps.assistantConnectionId(),
           variables: claimed.variables,
           locale: claimed.locale,
           calleeUserId: claimed.userId,
+        }).then(async (texts) => {
+          await storeComposed({ callId, composed: texts });
+          return texts;
         });
-        if (Object.keys(composed).length > 0) {
-          await db
-            .update(callRecords)
-            .set({
-              interpreterState: { ...claimed.interpreterState, composed },
-            })
-            .where(eq(callRecords.callId, callId));
-        }
+        // Where Checkstack speaks, the assistant writes while the phone rings.
+        const rewrites = platformSpeech
+          ? composeRewrites({ flow: claimed.compiledFlow, composed: written })
+          : undefined;
         const flow: CompiledCallFlow = withComposed({
           flow: claimed.compiledFlow,
-          composed,
+          composed: rewrites ? {} : await written,
         });
         placing = true;
         await provider.placeCall({
@@ -709,7 +740,18 @@ export function createCallService(deps: CallServiceDeps) {
             variables: claimed.variables,
           },
           onEvent: (event) => handleEvent({ event, fromProvider: true }),
-          tts: deps.tts,
+          // Where Checkstack speaks, the opening is produced while it rings.
+          tts: platformSpeech
+            ? createCallSpeech({
+                tts: deps.tts,
+                flow,
+                nodes: deps.flowNodes,
+                locale: claimed.locale,
+                signal: over.signal,
+                rewrites,
+                log: (message) => logger.debug(`[voice] ${message}`),
+              })
+            : deps.tts,
           stt: deps.stt,
           assistant: createCallResponder({
             engine: deps.conversationEngine,
@@ -730,6 +772,8 @@ export function createCallService(deps: CallServiceDeps) {
           callId,
           detail: extractErrorMessage(error),
         });
+      } finally {
+        over.abort();
       }
     },
 

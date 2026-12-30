@@ -2126,6 +2126,15 @@
             "maxItems": 6,
             "type": "array"
           },
+          "ids": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
           "includeHidden": {
             "type": "boolean"
           },

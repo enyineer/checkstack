@@ -538,6 +538,9 @@ export const automationContract = {
     ai: {
       label: "Cancel automation run",
       effect: "destructive",
+      names: {
+        id: { noun: "run", read: { procedure: "getRun", args: { id: "id", automationId: "automationId" }, items: "run", label: "run started {current.startedAt}" } },
+      },
       description:
         "Cancel an in-flight automation run. The run stops and its remaining steps do not execute; this cannot be resumed. Run ids come from {{tool:automation.listRuns}}.",
     },
@@ -704,6 +707,9 @@ export const automationContract = {
     ai: {
       label: "Acknowledge automation migration failure",
       effect: "mutate",
+      names: {
+        id: { noun: "migration failure", read: { procedure: "listMigrationFailures", items: "items", label: "{current.subscriptionName}" } },
+      },
       description:
         "Mark a migration failure as handled so it no longer appears in {{tool:automation.listMigrationFailures}}. Use it after recreating the legacy subscription as an automation.",
     },

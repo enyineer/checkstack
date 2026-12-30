@@ -559,6 +559,9 @@ export const voiceContract = {
     ai: {
       label: "Update pronunciation",
       effect: "mutate",
+      names: {
+        id: { noun: "pronunciation", read: { procedure: "listPronunciations", items: "custom", label: "\"{current.word}\"" } },
+      },
       description: "Change a pronunciation of a word voice calls say.",
     },
   })
@@ -573,6 +576,9 @@ export const voiceContract = {
     ai: {
       label: "Delete pronunciation",
       effect: "destructive",
+      names: {
+        id: { noun: "pronunciation", read: { procedure: "listPronunciations", items: "custom", label: "\"{current.word}\"" } },
+      },
       description: "Remove a pronunciation of a word voice calls say.",
     },
   })
@@ -610,6 +616,9 @@ export const voiceContract = {
     ai: {
       label: "Set assistant settings",
       effect: "mutate",
+      names: {
+        connectionId: { noun: "AI connection", read: { procedure: "getConnection", plugin: "integration", args: { id: "$id" } } },
+      },
       description:
         "Choose which AI connection phone calls use for assistant-written speech and spoken answers (or none). The connection's spend cap applies to calls.",
     },

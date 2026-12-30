@@ -230,7 +230,7 @@ describeItService("asterisk", "SIP provider against Asterisk", () => {
     });
     expect(none.kind).toBe("failed");
     expect((none as { detail: string }).detail).toContain(
-      "no username/password",
+      "no username and password",
     );
   }, 40_000);
 
@@ -331,7 +331,7 @@ describeItService("asterisk", "SIP provider against Asterisk", () => {
       });
       expect(result.kind).toBe("failed");
       expect((result as { detail: string }).detail).toContain(
-        "registration failed",
+        "rejected the sign-in",
       );
     }, 30_000);
   });

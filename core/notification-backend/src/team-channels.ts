@@ -640,6 +640,15 @@ export function createTeamChannelService({
     }
   };
 
+  /** One channel, or `null` when it is missing or the caller may not see it. */
+  const getVisible = async ({ user, id }: { user: ContextUser; id: string }) => {
+    const row = await loadChannel(id);
+    if (!row) return null;
+    const { canView } = await accessOf({ user, teamId: row.teamId });
+     
+    return canView ? { id: row.id, teamId: row.teamId, name: row.name } : null;
+  };
+
   const list = async ({
     teamId,
     includeAddress = true,
@@ -1838,6 +1847,7 @@ export function createTeamChannelService({
     authorize,
     authorizeView,
     accessOf,
+    getVisible,
     authorizeChannel,
     canManage,
     deliverDigest,

@@ -15,6 +15,7 @@ import {
   Versioned,
 } from "@checkstack/common";
 import { z } from "zod";
+import { cleanPhoneNumber } from "./phone-number";
 
 /**
  * The longest a call may be set to last. The platform ends every call after 15
@@ -309,7 +310,7 @@ export function buildTargetUri({
 }): string {
   const trimmed = to.trim();
   if (/^sips?:/i.test(trimmed)) return trimmed;
-  let number = trimmed.replaceAll(/[\s()-]/g, "");
+  let number = cleanPhoneNumber({ number: trimmed });
   if (config.stripPlus) number = number.replace(/^\+/, "");
   const domain = config.domain ?? config.host;
   const host =

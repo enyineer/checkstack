@@ -445,6 +445,9 @@ export const maintenanceContract = {
     ai: {
       label: "Edit maintenance update",
       effect: "mutate",
+      names: {
+        id: { read: { procedure: "getMaintenance", args: { id: "maintenanceId" }, items: "updates", label: "{current.message}" } },
+      },
       description:
         "Edit the message or visibility of an existing maintenance update in place. Find the maintenance id with {{tool:maintenance.list}} and the update id with {{tool:maintenance.get}}.",
     },
@@ -483,6 +486,9 @@ export const maintenanceContract = {
     ai: {
       label: "Delete maintenance update",
       effect: "destructive",
+      names: {
+        id: { read: { procedure: "getMaintenance", args: { id: "maintenanceId" }, items: "updates", label: "{current.message}" } },
+      },
       description: "Delete a published status update from a maintenance window by update id and its owning maintenanceId. Destructive and cannot be undone. Find the update id and maintenanceId with the maintenance read tools first.",
       preview: {
         summary: "Delete update \"{input.id}\" from maintenance {input.maintenanceId}. This is permanent.",
@@ -576,6 +582,9 @@ export const maintenanceContract = {
     ai: {
       label: "Update maintenance link",
       effect: "mutate",
+      names: {
+        id: { read: { procedure: "getMaintenance", args: { id: "maintenanceId" }, items: "links", label: "[{current.label} ]{current.url}" } },
+      },
       description:
         "Change the label or URL of a link on a maintenance. Find the maintenance id with {{tool:maintenance.list}} and the link id with {{tool:maintenance.get}}.",
     },
@@ -602,6 +611,9 @@ export const maintenanceContract = {
     ai: {
       label: "Remove maintenance link",
       effect: "destructive",
+      names: {
+        id: { read: { procedure: "getMaintenance", args: { id: "maintenanceId" }, items: "links", label: "[{current.label} ]{current.url}" } },
+      },
       description: "Remove a link from a maintenance window by link id and its owning maintenanceId. Destructive and cannot be undone. Find the link id and maintenanceId with the maintenance read tools first.",
       preview: {
         summary: "Remove link \"{input.id}\" from maintenance {input.maintenanceId}. This is permanent.",

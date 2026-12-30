@@ -160,9 +160,19 @@ type KnownAudioFormat = (typeof KNOWN_AUDIO_FORMATS)[number];
 interface ListenStepView { id: string; mode?: string; speech: Parameters<typeof matchSpeech>[0]["rules"]; }
 ```
 
+### MAX_PARALLEL_PREPARATIONS
+```ts
+const MAX_PARALLEL_PREPARATIONS: 1
+```
+
 ### NodeConfigProblem
 ```ts
 interface NodeConfigProblem { path: ReadonlyArray<PropertyKey>; message: string; }
+```
+
+### OPENING_GRACE_MS
+```ts
+const OPENING_GRACE_MS: 300
 ```
 
 ### ParsedNodeConfig
@@ -183,6 +193,11 @@ type PhoneConnectionTestOutcome = ConnectionTestOutcome & ({ ok: true; checked: 
 ### PlaceCallArgs
 ```ts
 interface PlaceCallArgs<TConfig = unknown> { config: TConfig; request: PlaceCallRequest; onEvent: (event: CallEvent) => Promise<void>; tts: TtsSynthesizer; stt: SpeechTranscriber; assistant: CallResponder; flowNodes: FlowNodeRegistry; signal?: AbortSignal; }
+```
+
+### PreparationQueue
+```ts
+type PreparationQueue = ReturnType<typeof createPreparationQueue>;
 ```
 
 ### PronunciationOverride
@@ -410,6 +425,16 @@ const callConversationEngineExtensionPoint: ExtensionPoint<CallConversationEngin
 function compileCallFlow({ flow, locale, variables, nodes, onInvalid, }: { flow: Pick<CallFlow, "id" | "graph">; locale: string; variables: Record<string, string>; nodes: FlowNodeRegistry; onInvalid?: "throw" | "placeholder"; }): Promise<CompiledCallFlow>
 ```
 
+### createCallSpeech
+```ts
+function createCallSpeech({ tts, flow, nodes, locale, signal, graceMs, queue, rewrites, log, }: { tts: TtsSynthesizer; flow: CompiledCallFlow; nodes: FlowNodeRegistry; locale: string; signal?: AbortSignal; graceMs?: number; queue?: PreparationQueue; rewrites?: ReadonlyMap<string, Promise<string>>; log?: (message: string) => void; }): TtsSynthesizer
+```
+
+### createPreparationQueue
+```ts
+function createPreparationQueue({ limit }: { limit: number; }): { add({ job, first }: { job: () => Promise<void>; first?: boolean; }): void; hold(): () => void; isHeld: () => boolean; whenFree: () => Promise<void>; }
+```
+
 ### currentSpeechPlatform
 ```ts
 function currentSpeechPlatform({ platform, arch, }?: { platform?: string; arch?: string; }): SpeechPlatform
@@ -463,6 +488,16 @@ const noSpeechTranscriber: SpeechTranscriber
 ### normalizeFlowGraph
 ```ts
 function normalizeFlowGraph({ graph, nodes, }: { graph: FlowGraph; nodes: FlowNodeRegistry; }): Promise<FlowGraph>
+```
+
+### openingText
+```ts
+function openingText({ locale }: { locale: string; }): string | undefined
+```
+
+### openingTexts
+```ts
+function openingTexts(): Array<{ text: string; locale: string; }>
 ```
 
 ### parseNodeConfig
@@ -548,5 +583,17 @@ const voiceProviderHostRef: ServiceRef<VoiceProviderHost>
 ### wholeSynthesizer
 ```ts
 function wholeSynthesizer({ synthesize, }: { synthesize: TtsSynthesizer["synthesize"]; }): TtsSynthesizer
+```
+
+## entry ./testing
+
+### PickupCall
+```ts
+interface PickupCall extends Pick<PlaceCallArgs, "request" | "tts" | "flowNodes"> { pickedUp: () => void; heard: () => void; }
+```
+
+### assertSpeaksAfterPickup
+```ts
+function assertSpeaksAfterPickup({ call, synthesisMs, }: { call: (args: PickupCall) => Promise<void>; synthesisMs?: number; }): Promise<{ silenceMs: number; }>
 ```
 

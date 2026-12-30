@@ -6,6 +6,7 @@ export {
 export * from "./shared-state";
 export {
   type AiExposedTool,
+  type AiNameSpec,
   type AiNotATool,
   type AiPreviewSpec,
   type AiProcedureExposure,

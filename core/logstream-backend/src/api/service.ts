@@ -849,8 +849,9 @@ export function createLogstreamService({
       return { grain, points };
     },
 
-    async listPatterns({ streamId, limit, includeHidden, bands, orderBy }) {
+    async listPatterns({ streamId, ids, limit, includeHidden, bands, orderBy }) {
       const conditions = [eq(logPatterns.streamId, streamId)];
+      if (ids) conditions.push(inArray(logPatterns.id, ids));
       // Hidden patterns leave every default listing (pickers, top patterns);
       // only the Patterns tab's management view opts back in to unhide them.
       if (!includeHidden) conditions.push(eq(logPatterns.hidden, false));

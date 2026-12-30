@@ -4,11 +4,17 @@
  */
 import { randomBytes } from "node:crypto";
 import { extractErrorMessage } from "@checkstack/common";
-import { newBranch, newTag, type SipEndpoint } from "./endpoint";
+import {
+  newBranch,
+  newTag,
+  SipTimeoutError,
+  type SipEndpoint,
+} from "./endpoint";
 
 export type OptionsProbe =
   | { reachable: true; status: number; reason: string }
-  | { reachable: false; detail: string };
+  /** `timedOut`: sent, but never answered (many trunks ignore OPTIONS). */
+  | { reachable: false; timedOut: boolean; detail: string };
 
 export async function probeOptions({
   endpoint,
@@ -54,6 +60,7 @@ export async function probeOptions({
   } catch (error) {
     return {
       reachable: false,
+      timedOut: error instanceof SipTimeoutError,
       detail: extractErrorMessage(error, "OPTIONS failed"),
     };
   }

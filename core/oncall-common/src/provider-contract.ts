@@ -128,6 +128,9 @@ export const oncallProviderProcedures = {
     ai: {
       label: "Test schedule provider",
       effect: "mutate",
+      names: {
+        connectionId: { noun: "connection", read: { procedure: "listProviderConnections", args: { providerId: "providerId" } } },
+      },
       description:
         "Test the connection of an external schedule provider (for example GoAlert) and report why it fails. Find connections with {{tool:oncall.listProviderConnections}}.",
     },
@@ -200,6 +203,9 @@ export const oncallProviderProcedures = {
     ai: {
       label: "Set external user mapping",
       effect: "mutate",
+      names: {
+        externalId: { readable: true },
+      },
       description:
         "Map an external on-call person (by their provider id) to a Checkstack user, or pass userId null to clear it. Find people with {{tool:oncall.listExternalPeople}} and users with {{tool:auth.searchUsers}}.",
     },

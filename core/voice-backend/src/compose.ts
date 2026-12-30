@@ -98,6 +98,45 @@ export async function composeAssistantTexts({
   return Object.fromEntries(entries.filter((entry) => entry !== undefined));
 }
 
+/** How often a text is spoken by the steps of a flow. */
+function timesSpoken({ value, text }: { value: unknown; text: string }): number {
+  if (value === text) return 1;
+  if (typeof value !== "object" || value === null) return 0;
+  let times = 0;
+  for (const [key, child] of Object.entries(value)) {
+    // What the assistant is told is never spoken.
+    if (key !== "compose") times += timesSpoken({ value: child, text });
+  }
+  return times;
+}
+
+/**
+ * For writing the assistant's texts WHILE the phone rings: the flow keeps its
+ * fallback texts, and each is replaced when it is about to be spoken. Returns
+ * undefined when a fallback text is also spoken by another step, which makes
+ * replacing by text ambiguous: then the texts are written before dialing.
+ */
+export function composeRewrites({
+  flow,
+  composed,
+}: {
+  flow: CompiledCallFlow;
+  composed: Promise<Record<string, string>>;
+}): ReadonlyMap<string, Promise<string>> | undefined {
+  const rewrites = new Map<string, Promise<string>>();
+  for (const node of flow.nodes) {
+    if (!node.compose || !("text" in node) || typeof node.text !== "string")
+      continue;
+    const fallback = node.text;
+    if (timesSpoken({ value: flow.nodes, text: fallback }) > 1) return;
+    rewrites.set(
+      fallback,
+      composed.then((texts) => texts[node.id] ?? fallback),
+    );
+  }
+  return rewrites;
+}
+
 /** Time the builder's preview gives the assistant when the step sets no budget: longer than a live call's. */
 export const PREVIEW_BUDGET_MS = 20_000;
 

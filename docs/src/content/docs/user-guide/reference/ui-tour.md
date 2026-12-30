@@ -9,13 +9,14 @@ The exact pages you see depend on which plugins are installed and on your permis
 
 ## Sidebar layout
 
-The sidebar has six areas and **Settings** at the bottom. The area you are in expands to list its pages:
+The sidebar has seven areas and **Settings** at the bottom. The area you are in expands to list its pages:
 
 | Area | Pages | URLs |
 |---------|-------|------|
 | **Home** | What needs attention, then your pinned dashboards | `/` |
 | **Systems** | Systems, Dependency map, Groups, Environments | `/systems`, `/systems/map`, `/systems/groups`, `/systems/environments` |
 | **Monitors** | Health checks, SLOs, Anomalies | `/health-checks`, `/slos`, `/anomalies` |
+| **Problems** | Problems | `/problems` |
 | **Incidents** | Incidents, Maintenance, Status pages | `/incidents`, `/maintenance`, `/status-pages` |
 | **Explore** | Dashboards; Logs, metrics and traces | `/dashboards`, `/signals` |
 | **Automations** | Automations (tabs: Automations, Runs, Templates, Playground), Assistant memory, Assistant skills | `/automations`, `/automations/runs`, `/automations/templates`, `/automations/playground`, `/automations/assistant/memory`, `/automations/assistant/skills` |

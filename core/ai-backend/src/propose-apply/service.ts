@@ -5,7 +5,7 @@ import type {
   AiPreviewDetail,
   AiToolEffect,
 } from "@checkstack/ai-common";
-import { changeRowsFor, previewDetailsFor } from "./preview-details";
+import { changeRowsFor, namedProposal, previewDetailsFor } from "./preview-details";
 import type { AiToolResolver } from "../resolver";
 import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import type { AiToolRegistry } from "../tool-registry";
@@ -105,6 +105,8 @@ interface ProposeApplyDeps {
   eventBus?: EventBus;
   /** Finds the secrets in a call's arguments. Default: by schema and field name only. */
   redactInput?: ToolInputRedactor;
+  /** The resource types a card can name by field name (from all contracts). */
+  getResourceTypes?: () => ReadonlySet<string>;
 }
 
 function auditPrincipalOf(principal: AuthUser): AuditPrincipal {
@@ -199,6 +201,7 @@ export function createProposeApplyService({
   store,
   eventBus,
   redactInput = createToolInputRedactor(),
+  getResourceTypes = () => new Set<string>(),
 }: ProposeApplyDeps) {
   return {
     async propose({
@@ -251,11 +254,17 @@ export function createProposeApplyService({
       assertNoMaskedValues({ tool, input: parsed.data });
 
       const argsHash = hashToolArgs(parsed.data);
-      const preview = await tool.dryRun({
-        input: parsed.data,
-        principal,
+      const preview = await namedProposal({
+        preview: await tool.dryRun({
+          input: parsed.data,
+          principal,
+          rpcClient,
+          transport,
+        }),
+        tool,
+        toolName,
+        resourceTypes: getResourceTypes(),
         rpcClient,
-        transport,
       });
 
       const effect =
@@ -299,16 +308,15 @@ export function createProposeApplyService({
         effect,
         payload: maskSecretValues({ value: shownPayload.value, secrets }),
         changes: maskSecretValues({
-          value: await changeRowsFor({ preview, input: tool.input, rpcClient }),
+          value: changeRowsFor({ preview, input: tool.input }),
           secrets,
         }),
         details: maskSecretValues({
-          value: await previewDetailsFor({
+          value: previewDetailsFor({
             // From the masked payload, which knows the secrets of plugin configs
             // the tool's own schema does not describe.
             preview: { ...preview, payload: shownPayload.value },
             input: tool.input,
-            rpcClient,
           }),
           secrets,
         }),

@@ -12,7 +12,7 @@ type AddMaintenanceLinkInput = z.infer<typeof AddMaintenanceLinkInputSchema>;
 
 ### AddMaintenanceLinkInputSchema
 ```ts
-const AddMaintenanceLinkInputSchema: z.ZodObject<{ maintenanceId: z.ZodString; label: z.ZodOptional<z.ZodString>; url: z.ZodString; visibility: z.ZodOptional<z.ZodEnum<{ public: "public"; logged_in: "logged_in"; internal: "internal"; }>>; }, z.core.$strip>
+const AddMaintenanceLinkInputSchema: z.ZodObject<{ maintenanceId: z.ZodString; label: z.ZodOptional<z.ZodString>; url: z.ZodString; visibility: z.ZodOptional<z.ZodEnum<{ public: "public"; internal: "internal"; logged_in: "logged_in"; }>>; }, z.core.$strip>
 ```
 
 ### AddMaintenanceUpdateInput
@@ -22,7 +22,7 @@ type AddMaintenanceUpdateInput = z.infer<typeof AddMaintenanceUpdateInputSchema>
 
 ### AddMaintenanceUpdateInputSchema
 ```ts
-const AddMaintenanceUpdateInputSchema: z.ZodObject<{ maintenanceId: z.ZodString; message: z.ZodString; statusChange: z.ZodOptional<z.ZodEnum<{ cancelled: "cancelled"; completed: "completed"; scheduled: "scheduled"; in_progress: "in_progress"; }>>; visibility: z.ZodOptional<z.ZodEnum<{ public: "public"; logged_in: "logged_in"; internal: "internal"; }>>; occurredAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; }, z.core.$strip>
+const AddMaintenanceUpdateInputSchema: z.ZodObject<{ maintenanceId: z.ZodString; message: z.ZodString; statusChange: z.ZodOptional<z.ZodEnum<{ cancelled: "cancelled"; completed: "completed"; scheduled: "scheduled"; in_progress: "in_progress"; }>>; visibility: z.ZodOptional<z.ZodEnum<{ public: "public"; internal: "internal"; logged_in: "logged_in"; }>>; occurredAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; }, z.core.$strip>
 ```
 
 ### BulkCloseMaintenancesInputSchema
@@ -72,7 +72,7 @@ type EditMaintenanceUpdateInput = z.infer<typeof EditMaintenanceUpdateInputSchem
 
 ### EditMaintenanceUpdateInputSchema
 ```ts
-const EditMaintenanceUpdateInputSchema: z.ZodObject<{ id: z.ZodString; maintenanceId: z.ZodString; message: z.ZodOptional<z.ZodString>; statusChange: z.ZodOptional<z.ZodNullable<z.ZodEnum<{ cancelled: "cancelled"; completed: "completed"; scheduled: "scheduled"; in_progress: "in_progress"; }>>>; visibility: z.ZodOptional<z.ZodEnum<{ public: "public"; logged_in: "logged_in"; internal: "internal"; }>>; createdAt: z.ZodOptional<z.ZodDate>; }, z.core.$strip>
+const EditMaintenanceUpdateInputSchema: z.ZodObject<{ id: z.ZodString; maintenanceId: z.ZodString; message: z.ZodOptional<z.ZodString>; statusChange: z.ZodOptional<z.ZodNullable<z.ZodEnum<{ cancelled: "cancelled"; completed: "completed"; scheduled: "scheduled"; in_progress: "in_progress"; }>>>; visibility: z.ZodOptional<z.ZodEnum<{ public: "public"; internal: "internal"; logged_in: "logged_in"; }>>; createdAt: z.ZodOptional<z.ZodDate>; }, z.core.$strip>
 ```
 
 ### ListMaintenancesFilters
@@ -107,7 +107,7 @@ type Maintenance = z.infer<typeof MaintenanceSchema>;
 
 ### MaintenanceApi
 ```ts
-const MaintenanceApi: ClientDefinition<{ listMaintenances: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ limit: z.ZodDefault<z.ZodNumber>; offset: z.ZodDefault<z.ZodNumber>; ids: z.ZodOptional<z.ZodArray<z.ZodString>>; status: z.ZodOptional<z.ZodEnum<{ cancelled: "cancelled"; completed: "completed"; scheduled: "scheduled"; in_progress: "in_progress"; }>>; systemId: z.ZodOptio ...[len=20067 sha1=6782bf6cbd0e]
+const MaintenanceApi: ClientDefinition<{ listMaintenances: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ limit: z.ZodDefault<z.ZodNumber>; offset: z.ZodDefault<z.ZodNumber>; ids: z.ZodOptional<z.ZodArray<z.ZodString>>; status: z.ZodOptional<z.ZodEnum<{ cancelled: "cancelled"; completed: "completed"; scheduled: "scheduled"; in_progress: "in_progress"; }>>; systemId: z.ZodOptio ...[len=20483 sha1=57df534f9d85]
 ```
 
 ### MaintenanceConfigSchema
@@ -122,7 +122,7 @@ type MaintenanceDetail = z.infer<typeof MaintenanceDetailSchema>;
 
 ### MaintenanceDetailSchema
 ```ts
-const MaintenanceDetailSchema: z.ZodObject<{ id: z.ZodString; title: z.ZodString; description: z.ZodOptional<z.ZodString>; suppressNotifications: z.ZodBoolean; status: z.ZodEnum<{ cancelled: "cancelled"; completed: "completed"; scheduled: "scheduled"; in_progress: "in_progress"; }>; startAt: z.ZodDate; endAt: z.ZodDate; createdAt: z.ZodDate; updatedAt: z.ZodDate; systemIds: z.ZodArray<z.ZodString> ...[len=1575 sha1=726cb5dc6990]
+const MaintenanceDetailSchema: z.ZodObject<{ id: z.ZodString; title: z.ZodString; description: z.ZodOptional<z.ZodString>; suppressNotifications: z.ZodBoolean; status: z.ZodEnum<{ cancelled: "cancelled"; completed: "completed"; scheduled: "scheduled"; in_progress: "in_progress"; }>; startAt: z.ZodDate; endAt: z.ZodDate; createdAt: z.ZodDate; updatedAt: z.ZodDate; systemIds: z.ZodArray<z.ZodString> ...[len=1575 sha1=91d68271d071]
 ```
 
 ### MaintenanceDetailsSlot
@@ -137,7 +137,7 @@ type MaintenanceLink = z.infer<typeof MaintenanceLinkSchema>;
 
 ### MaintenanceLinkSchema
 ```ts
-const MaintenanceLinkSchema: z.ZodObject<{ id: z.ZodString; maintenanceId: z.ZodString; label: z.ZodNullable<z.ZodString>; url: z.ZodString; visibility: z.ZodEnum<{ public: "public"; logged_in: "logged_in"; internal: "internal"; }>; createdAt: z.ZodDate; }, z.core.$strip>
+const MaintenanceLinkSchema: z.ZodObject<{ id: z.ZodString; maintenanceId: z.ZodString; label: z.ZodNullable<z.ZodString>; url: z.ZodString; visibility: z.ZodEnum<{ public: "public"; internal: "internal"; logged_in: "logged_in"; }>; createdAt: z.ZodDate; }, z.core.$strip>
 ```
 
 ### MaintenanceSchema
@@ -167,12 +167,12 @@ type MaintenanceUpdateEditSnapshot = z.infer<typeof MaintenanceUpdateEditSnapsho
 
 ### MaintenanceUpdateEditSnapshotSchema
 ```ts
-const MaintenanceUpdateEditSnapshotSchema: z.ZodObject<{ message: z.ZodString; statusChange: z.ZodOptional<z.ZodEnum<{ cancelled: "cancelled"; completed: "completed"; scheduled: "scheduled"; in_progress: "in_progress"; }>>; visibility: z.ZodEnum<{ public: "public"; logged_in: "logged_in"; internal: "internal"; }>; createdAt: z.ZodString; editedAt: z.ZodString; }, z.core.$strip>
+const MaintenanceUpdateEditSnapshotSchema: z.ZodObject<{ message: z.ZodString; statusChange: z.ZodOptional<z.ZodEnum<{ cancelled: "cancelled"; completed: "completed"; scheduled: "scheduled"; in_progress: "in_progress"; }>>; visibility: z.ZodEnum<{ public: "public"; internal: "internal"; logged_in: "logged_in"; }>; createdAt: z.ZodString; editedAt: z.ZodString; }, z.core.$strip>
 ```
 
 ### MaintenanceUpdateSchema
 ```ts
-const MaintenanceUpdateSchema: z.ZodObject<{ id: z.ZodString; maintenanceId: z.ZodString; message: z.ZodString; statusChange: z.ZodOptional<z.ZodEnum<{ cancelled: "cancelled"; completed: "completed"; scheduled: "scheduled"; in_progress: "in_progress"; }>>; visibility: z.ZodEnum<{ public: "public"; logged_in: "logged_in"; internal: "internal"; }>; createdAt: z.ZodDate; editedAt: z.ZodOptional<z.ZodNullable<z.ZodDate>>; editHistory: z.ZodOptional<z.ZodArray<z.ZodObject<{ message: z.ZodString; statusChange: z.ZodOptional<z.ZodEnum<{ cancelled: "cancelled"; completed: "completed"; scheduled: "scheduled"; in_progress: "in_progress"; }>>; visibility: z.ZodEnum<{ public: "public"; logged_in: "logged_in"; internal: "internal"; }>; createdAt: z.ZodString; editedAt: z.ZodString; }, z.core.$strip>>>; createdBy: z.ZodOptional<z.ZodString>; createdByName: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+const MaintenanceUpdateSchema: z.ZodObject<{ id: z.ZodString; maintenanceId: z.ZodString; message: z.ZodString; statusChange: z.ZodOptional<z.ZodEnum<{ cancelled: "cancelled"; completed: "completed"; scheduled: "scheduled"; in_progress: "in_progress"; }>>; visibility: z.ZodEnum<{ public: "public"; internal: "internal"; logged_in: "logged_in"; }>; createdAt: z.ZodDate; editedAt: z.ZodOptional<z.ZodNullable<z.ZodDate>>; editHistory: z.ZodOptional<z.ZodArray<z.ZodObject<{ message: z.ZodString; statusChange: z.ZodOptional<z.ZodEnum<{ cancelled: "cancelled"; completed: "completed"; scheduled: "scheduled"; in_progress: "in_progress"; }>>; visibility: z.ZodEnum<{ public: "public"; internal: "internal"; logged_in: "logged_in"; }>; createdAt: z.ZodString; editedAt: z.ZodString; }, z.core.$strip>>>; createdBy: z.ZodOptional<z.ZodString>; createdByName: z.ZodOptional<z.ZodString>; }, z.core.$strip>
 ```
 
 ### MaintenanceVisibility
@@ -182,7 +182,7 @@ type MaintenanceVisibility = z.infer<typeof MaintenanceVisibilityEnum>;
 
 ### MaintenanceVisibilityEnum
 ```ts
-const MaintenanceVisibilityEnum: z.ZodEnum<{ public: "public"; logged_in: "logged_in"; internal: "internal"; }>
+const MaintenanceVisibilityEnum: z.ZodEnum<{ public: "public"; internal: "internal"; logged_in: "logged_in"; }>
 ```
 
 ### MaintenanceWindowEndedPayload
@@ -232,7 +232,7 @@ type UpdateMaintenanceLinkInput = z.infer<typeof UpdateMaintenanceLinkInputSchem
 
 ### UpdateMaintenanceLinkInputSchema
 ```ts
-const UpdateMaintenanceLinkInputSchema: z.ZodObject<{ id: z.ZodString; maintenanceId: z.ZodString; label: z.ZodOptional<z.ZodNullable<z.ZodString>>; url: z.ZodOptional<z.ZodString>; visibility: z.ZodOptional<z.ZodEnum<{ public: "public"; logged_in: "logged_in"; internal: "internal"; }>>; }, z.core.$strip>
+const UpdateMaintenanceLinkInputSchema: z.ZodObject<{ id: z.ZodString; maintenanceId: z.ZodString; label: z.ZodOptional<z.ZodNullable<z.ZodString>>; url: z.ZodOptional<z.ZodString>; visibility: z.ZodOptional<z.ZodEnum<{ public: "public"; internal: "internal"; logged_in: "logged_in"; }>>; }, z.core.$strip>
 ```
 
 ### WINDOW_ORDER_MESSAGE
@@ -272,7 +272,7 @@ const maintenanceCollapseKey: (entityIds_0: string, ...entityIds: string[]) => s
 
 ### maintenanceContract
 ```ts
-const maintenanceContract: { listMaintenances: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ limit: z.ZodDefault<z.ZodNumber>; offset: z.ZodDefault<z.ZodNumber>; ids: z.ZodOptional<z.ZodArray<z.ZodString>>; status: z.ZodOptional<z.ZodEnum<{ cancelled: "cancelled"; completed: "completed"; scheduled: "scheduled"; in_progress: "in_progress"; }>>; systemId: z.ZodOptional<z.ZodStr ...[len=20054 sha1=f848039fdaa2]
+const maintenanceContract: { listMaintenances: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ limit: z.ZodDefault<z.ZodNumber>; offset: z.ZodDefault<z.ZodNumber>; ids: z.ZodOptional<z.ZodArray<z.ZodString>>; status: z.ZodOptional<z.ZodEnum<{ cancelled: "cancelled"; completed: "completed"; scheduled: "scheduled"; in_progress: "in_progress"; }>>; systemId: z.ZodOptional<z.ZodStr ...[len=20470 sha1=b1cad31ba3b5]
 ```
 
 ### maintenanceFollowSubject

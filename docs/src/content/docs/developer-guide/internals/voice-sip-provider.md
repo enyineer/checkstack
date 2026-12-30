@@ -19,6 +19,9 @@ The maintained JavaScript SIP libraries (SIP.js, JsSIP) speak SIP over WebSocket
 | `src/sip/digest.ts` | Digest authentication, MD5 and SHA-256, `qop=auth`. |
 | `src/sip/sdp.ts` | Offer builder and answer parser (PCMU, PCMA, `telephone-event/8000`). |
 | `src/sip/transport.ts`, `endpoint.ts` | UDP and TCP transports, dispatch, non-INVITE transactions with T1/T2 retransmission. |
+| `src/sip/resolve.ts` | Candidate addresses of a provider: SRV (RFC 3263 and RFC 2782), else A/AAAA. |
+| `src/sip/failover.ts` | Tries the candidates in order within the time budget. |
+| `src/phone-number.ts` | Removes formatting from phone numbers put on the wire. |
 | `src/sip/call.ts` | The outbound dialog: ring, 2xx and ACK, auth retry, CANCEL, BYE both ways, re-INVITE, OPTIONS and INFO. |
 | `src/sip/register.ts`, `endpoint-pool.ts` | Optional REGISTER and the per-trunk shared endpoint. |
 | `src/rtp/` | G.711 codecs, RTP packets, RFC 4733 decoder, the paced sender and symmetric-RTP receiver. |
@@ -65,6 +68,18 @@ A `listen` node prompts, then records the caller. Keys always win: a digit durin
 - nobody speaking within the node's wait ends it as a `timeout`.
 
 Received RTP is decoded from G.711 to 16-bit PCM at 8 kHz (a short run of lost packets is bridged with silence) and handed to the platform's speech to text through `placeCall`'s `stt`, with the node's phrases as hints. `understandSpeech` (phrase matcher first, the assistant only in assistant mode) decides the `reply`. When speech recognition is not ready (`stt.available()` is false), the node is answered by key press like a keypress node and nothing is recorded.
+
+## Server selection and failover
+
+`resolveSipCandidates` returns at most four `{ address, family, port }` entries. An IP literal is used as is, and a port other than 5060 disables SRV. A single SRV target of `.` means the service is not offered. Typed and resolved addresses in the link-local or cloud metadata ranges are refused. Private addresses are allowed.
+
+`connectTrunk` runs one attempt per candidate. With T1 = 500 ms, a candidate that has others behind it gets 8 x T1 (4 s) to connect and send a first answer; the last one gets what is left of 32 x T1 (16 s), at least 4 s and at most 10 s. The next candidate is tried when nothing at all was heard (a DNS or connect failure, or no response to the first REGISTER, INVITE or OPTIONS), and after `503 Service Unavailable` to a REGISTER, or to an INVITE with no provisional response other than `100`. Any other response ends the search, and a call that rang is never placed again. A late response to an abandoned INVITE is answered with `CANCEL`, or with `ACK` and `BYE`. Signaling, the local address, RTP and the registration all use the same candidate, while SIP URIs keep the configured domain.
+
+For a `423 Interval Too Brief`, `register.ts` repeats the `REGISTER` once with the `Min-Expires` value (at most 24 hours) and refreshes by the lifetime the registrar grants.
+
+## Speech on a call
+
+The platform passes `placeCall` a synthesizer made by `createCallSpeech`, so the opening is produced while the phone rings. See [Text to speech](/checkstack/developer-guide/backend/voice/#text-to-speech). The provider waits 200 ms after the answer for the audio path to open, and `runFlow` plays every sentence piece by piece.
 
 ## Media
 

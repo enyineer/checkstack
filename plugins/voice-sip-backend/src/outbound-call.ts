@@ -11,12 +11,7 @@ import { extractErrorMessage } from "@checkstack/common";
  * the dialog and the timers die with the call.
  */
 import { buildTargetUri, type SipConfig } from "./config";
-import {
-  connectFailure,
-  inviteFailure,
-  mediaFailure,
-  unexplained,
-} from "./failure";
+import { mediaFailure, unexplained } from "./failure";
 import type { CallFailure } from "@checkstack/voice-common";
 import {
   type PlaybackResult,
@@ -35,6 +30,8 @@ import {
   type EndpointLease,
   type EndpointPool,
 } from "./sip/endpoint-pool";
+import { connectTrunk, type Attempt } from "./sip/failover";
+import { cleanPhoneNumber } from "./phone-number";
 
 export type CallEndReason =
   "remote_hangup" | "local_hangup" | "max_duration" | "transport_closed";
@@ -62,20 +59,26 @@ export type DialResult =
 
 const failedDial = ({
   detail,
-  classify,
+  failure,
 }: {
   detail: string;
-  classify: (detail: string) => CallFailure;
-}): DialResult => ({ kind: "failed", detail, failure: classify(detail) });
+  failure: CallFailure;
+}): DialResult => ({ kind: "failed", detail, failure });
 
 export type GatherResult =
   | { reason: "digits"; digits: string }
   | { reason: "timeout"; digits: string }
   | { reason: "hangup"; digits: string };
 
+/** 8 kHz 16-bit mono PCM: whole, or piece by piece as it is produced. */
+export type PromptAudio = Uint8Array | AsyncIterable<Uint8Array>;
+
+const isSilent = (audio: PromptAudio | undefined) =>
+  audio === undefined || (audio instanceof Uint8Array && audio.length === 0);
+
 export interface GatherArgs {
-  /** Prompt to play first (8 kHz 16-bit mono PCM); a digit interrupts it. */
-  promptPcm?: Uint8Array;
+  /** Prompt to play first; a digit interrupts it. */
+  promptPcm?: PromptAudio;
   /** How long to wait for a digit after the prompt finished. */
   timeoutMs: number;
   maxDigits: number;
@@ -89,8 +92,8 @@ export type ListenResult =
   | { reason: "hangup" };
 
 export interface ListenArgs {
-  /** Prompt to play first (8 kHz 16-bit mono PCM); a digit interrupts it. */
-  promptPcm?: Uint8Array;
+  /** Prompt to play first; a digit interrupts it. */
+  promptPcm?: PromptAudio;
   /** How long to wait for the caller to start speaking (or press a key) after the prompt. */
   timeoutMs: number;
   /** Longest answer recorded. */
@@ -201,6 +204,23 @@ export class ActiveSipCall {
     });
   }
 
+  /** Play a prompt until it ends or `isOver` says a key or the hangup ended it. */
+  private async playPrompt({
+    prompt,
+    isOver,
+  }: {
+    prompt: PromptAudio;
+    isOver: () => boolean;
+  }): Promise<PlaybackResult> {
+    for await (const pcm of prompt instanceof Uint8Array ? [prompt] : prompt) {
+      if (isOver()) return "interrupted";
+      if (pcm.length === 0) continue;
+      if ((await this.parts.rtp.play({ pcm })) === "interrupted")
+        return "interrupted";
+    }
+    return isOver() ? "interrupted" : "completed";
+  }
+
   /**
    * Play an optional prompt (barge-in: the first digit cuts it) and collect
    * digits. Digits pressed before the gather starts are discarded.
@@ -213,7 +233,7 @@ export class ActiveSipCall {
     if (this.hasEnded) return { reason: "hangup", digits: "" };
     this.queue.length = 0;
     const collected: string[] = [];
-    return new Promise<GatherResult>((resolve) => {
+    return new Promise<GatherResult>((resolve, reject) => {
       let timer: ReturnType<typeof setTimeout> | undefined;
       let settled = false;
       const finish = (result: GatherResult) => {
@@ -241,14 +261,17 @@ export class ActiveSipCall {
           finish({ reason: "digits", digits: collected.join("") });
         else armTimeout();
       };
-      if (promptPcm !== undefined && promptPcm.length > 0) {
-        void this.parts.rtp.play({ pcm: promptPcm }).then((result) => {
+      if (promptPcm === undefined || isSilent(promptPcm)) {
+        armTimeout();
+      } else {
+        this.playPrompt({
+          prompt: promptPcm,
+          isOver: () => settled || collected.length > 0,
+        }).then((result) => {
           if (!settled && result === "completed" && collected.length === 0)
             armTimeout();
           // interrupted by a digit: the digit handler already armed the timer
-        });
-      } else {
-        armTimeout();
+        }, reject);
       }
     });
   }
@@ -270,7 +293,7 @@ export class ActiveSipCall {
   }: ListenArgs): Promise<ListenResult> {
     if (this.hasEnded) return { reason: "hangup" };
     this.queue.length = 0;
-    return new Promise<ListenResult>((resolve) => {
+    return new Promise<ListenResult>((resolve, reject) => {
       let settled = false;
       let listening = false;
       let detector: SpeechEndpointDetector | undefined;
@@ -359,13 +382,16 @@ export class ActiveSipCall {
         }, LISTEN_TICK_MS);
       };
 
-      if (promptPcm !== undefined && promptPcm.length > 0) {
-        void this.parts.rtp.play({ pcm: promptPcm }).then((result) => {
-          // Interrupted by a key: the digit listener already finished the listen.
-          if (result === "completed") startListening();
-        });
-      } else {
+      if (promptPcm === undefined || isSilent(promptPcm)) {
         startListening();
+      } else {
+        this.playPrompt({ prompt: promptPcm, isOver: () => settled }).then(
+          (result) => {
+            // Interrupted by a key: the digit listener already finished the listen.
+            if (result === "completed") startListening();
+          },
+          reject,
+        );
       }
     });
   }
@@ -405,29 +431,48 @@ export class ActiveSipCall {
   }
 }
 
-/** Place a call. Never throws for network problems; they become `failed`. */
-export async function dial({
-  config,
-  to,
-  pool = defaultEndpointPool,
-  logger,
-  onRinging,
-  signal,
-}: DialArgs): Promise<DialResult> {
+/**
+ * Place a call. Never throws for network problems; they become `failed`. The
+ * addresses of the provider are tried until one answers (see `failover.ts`);
+ * once one has answered anything, the call is not placed anywhere else.
+ */
+export async function dial(args: DialArgs): Promise<DialResult> {
+  const { config, pool = defaultEndpointPool, signal } = args;
   if (signal?.aborted)
     return failedDial({
       detail: "Call canceled before dialing",
-      classify: unexplained,
+      failure: unexplained("Call canceled before dialing"),
     });
-  let lease: EndpointLease;
   try {
-    lease = await pool.acquire({ config });
-  } catch (error) {
-    return failedDial({
-      detail: extractErrorMessage(error),
-      classify: connectFailure,
+    const result = await connectTrunk<DialResult>({
+      config,
+      pool,
+      signal,
+      attempt: ({ lease, limitMs }) => dialOn({ ...args, lease, limitMs }),
     });
+    return result.ok
+      ? result.value
+      : failedDial({ detail: result.message, failure: result.failure });
+  } catch (error) {
+    const detail = extractErrorMessage(error);
+    return failedDial({ detail, failure: unexplained(detail) });
   }
+}
+
+/** One call attempt over one address of the provider. Owns the lease. */
+async function dialOn({
+  config,
+  to,
+  logger,
+  onRinging,
+  signal,
+  lease,
+  limitMs,
+}: DialArgs & {
+  lease: EndpointLease;
+  limitMs: number;
+}): Promise<Attempt<DialResult>> {
+  const settled = (value: DialResult) => ({ silent: false, value }) as const;
 
   let rtp: RtpSession;
   try {
@@ -438,10 +483,8 @@ export async function dial({
     });
   } catch (error) {
     await lease.release();
-    return failedDial({
-      detail: extractErrorMessage(error),
-      classify: mediaFailure,
-    });
+    const detail = extractErrorMessage(error);
+    return settled(failedDial({ detail, failure: mediaFailure(detail) }));
   }
 
   const codecs =
@@ -460,7 +503,7 @@ export async function dial({
   const call = new SipCall({
     endpoint: lease.endpoint,
     targetUri: buildTargetUri({ to, config }),
-    fromUser: config.fromNumber,
+    fromUser: cleanPhoneNumber({ number: config.fromNumber }),
     fromDisplayName: config.fromDisplayName,
     fromDomain: config.domain ?? config.host,
     credentials:
@@ -469,6 +512,7 @@ export async function dial({
         : undefined,
     sdpOffer,
     ringTimeoutMs: config.ringTimeoutSeconds * 1000,
+    responseTimeoutMs: limitMs,
     callbacks: {
       onRinging: () => onRinging?.(),
       onEarlyMedia: ({ sdp }) => {
@@ -495,12 +539,36 @@ export async function dial({
   signal?.addEventListener("abort", onAbort, { once: true });
   const outcome = await call.invite();
   signal?.removeEventListener("abort", onAbort);
+  if (outcome.kind === "failed" && outcome.unanswered && !signal?.aborted) {
+    rtp.close();
+    lease.markSilent();
+    // Hold the socket a while, so a late answer can still be canceled. A fixed
+    // local port is needed by the next attempt, so it is given back at once.
+    if (config.localSipPort === 0) {
+      setTimeout(() => void lease.release(), 64 * lease.endpoint.t1Ms).unref();
+    } else {
+      await lease.release();
+    }
+    const { detail, failure } = outcome;
+    return { silent: true, failure, value: failedDial({ detail, failure }) };
+  }
+  if (outcome.kind === "failed" && outcome.unavailable && !signal?.aborted) {
+    rtp.close();
+    await lease.release();
+    return {
+      silent: false,
+      unavailable: true,
+      value: failedDial({ detail: outcome.detail, failure: outcome.failure }),
+    };
+  }
   if (outcome.kind !== "answered") {
     rtp.close();
     await lease.release();
-    return outcome.kind === "failed"
-      ? failedDial({ detail: outcome.detail, classify: inviteFailure })
-      : { kind: outcome.kind, detail: outcome.detail };
+    return settled(
+      outcome.kind === "failed"
+        ? failedDial({ detail: outcome.detail, failure: outcome.failure })
+        : { kind: outcome.kind, detail: outcome.detail },
+    );
   }
 
   const answer = parseAudioSdp({ sdp: outcome.answerSdp });
@@ -509,13 +577,11 @@ export async function dial({
     await call.hangup();
     rtp.close();
     await lease.release();
-    return failedDial({
-      detail:
-        answer === undefined
-          ? "The trunk answered without a usable audio stream"
-          : "The trunk answered without PCMU/PCMA audio (only G.711 is supported)",
-      classify: unexplained,
-    });
+    const detail =
+      answer === undefined
+        ? "The trunk answered without a usable audio stream"
+        : "The trunk answered without PCMU/PCMA audio (only G.711 is supported)";
+    return settled(failedDial({ detail, failure: unexplained(detail) }));
   }
   rtp.configure({
     remote:
@@ -541,5 +607,5 @@ export async function dial({
   });
   holder.active = active;
   for (const digit of pendingDigits) active.pushDigit({ digit });
-  return { kind: "answered", call: active };
+  return settled({ kind: "answered", call: active });
 }

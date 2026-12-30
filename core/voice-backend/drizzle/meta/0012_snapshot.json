@@ -1,5 +1,5 @@
 {
-  "id": "15dab318-a3dd-4847-8727-cc72367025f4",
+  "id": "8292d7ec-396b-4395-a0c4-2438c1892020",
   "prevId": "939af65f-239c-4831-93e0-4ee9d28ca3da",
   "version": "7",
   "dialect": "postgresql",
@@ -66,25 +66,25 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "call_flows_default_per_scope_idx": {
           "name": "call_flows_default_per_scope_idx",
           "columns": [
             {
               "expression": "coalesce(\"team_id\", '')",
-              "asc": true,
               "isExpression": true,
+              "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "where": "\"call_flows\".\"is_default\"",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"call_flows\".\"is_default\"",
+          "concurrently": false
         }
       },
       "foreignKeys": {},
@@ -251,9 +251,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "call_records_notification_idx": {
           "name": "call_records_notification_idx",
@@ -266,9 +266,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "call_records_open_idx": {
           "name": "call_records_open_idx",
@@ -281,10 +281,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"call_records\".\"status\" in ('queued', 'placing', 'ringing', 'answered')",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"call_records\".\"status\" in ('queued', 'placing', 'ringing', 'answered')",
+          "concurrently": false
         },
         "call_records_open_updated_idx": {
           "name": "call_records_open_updated_idx",
@@ -297,10 +297,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"call_records\".\"status\" in ('queued', 'placing', 'ringing', 'answered')",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"call_records\".\"status\" in ('queued', 'placing', 'ringing', 'answered')",
+          "concurrently": false
         },
         "call_records_finished_updated_idx": {
           "name": "call_records_finished_updated_idx",
@@ -313,10 +313,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"call_records\".\"status\" in ('completed', 'no_answer', 'busy', 'failed')",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"call_records\".\"status\" in ('completed', 'no_answer', 'busy', 'failed')",
+          "concurrently": false
         },
         "call_records_covered_by_idx": {
           "name": "call_records_covered_by_idx",
@@ -329,102 +329,12 @@
             }
           ],
           "isUnique": false,
-          "where": "\"call_records\".\"covered_by\" is not null",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"call_records\".\"covered_by\" is not null",
+          "concurrently": false
         }
       },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.provider_health": {
-      "name": "provider_health",
-      "schema": "",
-      "columns": {
-        "provider_id": {
-          "name": "provider_id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "stage": {
-          "name": "stage",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "message": {
-          "name": "message",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "failing_since": {
-          "name": "failing_since",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "unknown_destinations": {
-          "name": "unknown_destinations",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "unknown_alerts": {
-          "name": "unknown_alerts",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "failed_alerts": {
-          "name": "failed_alerts",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "sign_in_failures": {
-          "name": "sign_in_failures",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "next_probe_at": {
-          "name": "next_probe_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_success_at": {
-          "name": "last_success_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reset_at": {
-          "name": "reset_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
@@ -626,9 +536,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {},
@@ -713,9 +623,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "tts_clips_used_idx": {
           "name": "tts_clips_used_idx",
@@ -728,9 +638,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {},
@@ -789,15 +699,15 @@
           "columns": [
             {
               "expression": "lower(\"word\")",
-              "asc": true,
               "isExpression": true,
+              "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {},
@@ -810,10 +720,10 @@
   },
   "enums": {},
   "schemas": {},
+  "views": {},
   "sequences": {},
   "roles": {},
   "policies": {},
-  "views": {},
   "_meta": {
     "columns": {},
     "schemas": {},

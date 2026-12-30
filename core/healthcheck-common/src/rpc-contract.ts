@@ -370,6 +370,12 @@ export const healthCheckContract = {
     ai: {
       label: "Run a health check now",
       effect: "mutate",
+      names: {
+        existingConfigurationId: { resource: "healthcheck.healthcheck", noun: "health check" },
+        satelliteId: { noun: "satellite", read: { procedure: "getSatellite", plugin: "satellite", args: { id: "$id" } } },
+        "upToStep.collectorEntryId": { readable: true },
+        "upToStep.stepId": { readable: true },
+      },
       destructiveWhen: testNowNeedsConfirmation,
       description:
         "Test a drafted health check now: run it once against its target and return the verdict, which rules passed or failed and the raw response. Nothing is saved. Use it to check a draft from {{tool:healthcheck.propose}} before proposing, or to debug a failing check.",
@@ -953,6 +959,10 @@ export const healthCheckContract = {
     ai: {
       label: "Assign health check to system",
       effect: "mutate",
+      names: {
+        "body.configurationId": { resource: "healthcheck.healthcheck", noun: "health check" },
+        "body.satelliteIds": { noun: "satellite", read: { procedure: "getSatellite", plugin: "satellite", args: { id: "$id" } } },
+      },
       description:
         "Assign an existing health check to a system, or update an existing assignment's settings, and schedule it. Find the check id with {{tool:healthcheck.status}} and the system id with {{tool:catalog.listSystems}}. To create and assign a new check in one step use {{tool:healthcheck.propose}}.",
     },
@@ -1051,6 +1061,9 @@ export const healthCheckContract = {
     ai: {
       label: "Unassign health check from system",
       effect: "destructive",
+      names: {
+        configurationId: { resource: "healthcheck.healthcheck", noun: "health check" },
+      },
       description:
         "Remove a health check's assignment from a system so the check no longer runs there. The check itself is kept. Succeeds even when no such assignment exists, so read {{tool:healthcheck.getSystemAssociations}} first if you need to know. Find ids with {{tool:healthcheck.getSystemAssociations}}.",
     },
@@ -1112,6 +1125,9 @@ export const healthCheckContract = {
     ai: {
       label: "Update health check retention",
       effect: "destructive",
+      names: {
+        configurationId: { resource: "healthcheck.healthcheck", noun: "health check" },
+      },
       description:
         "Set or clear the run-data retention settings for one check on one system. Shorter retention lets older run data be pruned; pass null to return to the defaults.",
     },

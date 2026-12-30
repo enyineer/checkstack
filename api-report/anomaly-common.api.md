@@ -67,7 +67,7 @@ const ANOMALY_TREND_DETECTED: Signal<{ systemId: string; anomalyId: string; }>
 
 ### AnomalyApi
 ```ts
-const AnomalyApi: ClientDefinition<{ getAnomalies: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodOptional<z.ZodString>; configurationId: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; state: z.ZodOptional<z.ZodEnum<{ anomaly: "anomaly"; suspicious: "suspicious"; recovered: "recovered"; }>>; kind: z.ZodOptional<z.ZodEnum<{ spike: "spike" ...[len=17527 sha1=dcd3dd8bcfc5]
+const AnomalyApi: ClientDefinition<{ getAnomalies: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodOptional<z.ZodString>; configurationId: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; state: z.ZodOptional<z.ZodEnum<{ anomaly: "anomaly"; suspicious: "suspicious"; recovered: "recovered"; }>>; kind: z.ZodOptional<z.ZodEnum<{ spike: "spike" ...[len=17929 sha1=190211c26816]
 ```
 
 ### AnomalyBaselineDto
@@ -297,7 +297,7 @@ const anomalyCollapseKey: (entityIds_0: string, ...entityIds: string[]) => strin
 
 ### anomalyContract
 ```ts
-const anomalyContract: { getAnomalies: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodOptional<z.ZodString>; configurationId: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; state: z.ZodOptional<z.ZodEnum<{ anomaly: "anomaly"; suspicious: "suspicious"; recovered: "recovered"; }>>; kind: z.ZodOptional<z.ZodEnum<{ spike: "spike"; drift: "dr ...[len=17514 sha1=f0a76c43edeb]
+const anomalyContract: { getAnomalies: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodOptional<z.ZodString>; configurationId: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; state: z.ZodOptional<z.ZodEnum<{ anomaly: "anomaly"; suspicious: "suspicious"; recovered: "recovered"; }>>; kind: z.ZodOptional<z.ZodEnum<{ spike: "spike"; drift: "dr ...[len=17916 sha1=8b4a52ec8f57]
 ```
 
 ### anomalyDirectionWord

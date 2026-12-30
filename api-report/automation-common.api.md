@@ -112,7 +112,7 @@ type Automation = z.infer<typeof AutomationSchema>;
 
 ### AutomationApi
 ```ts
-const AutomationApi: ClientDefinition<{ getRunRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, z.core.$ ...[len=58143 sha1=e235b4872e07]
+const AutomationApi: ClientDefinition<{ getRunRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, z.core.$ ...[len=58378 sha1=bfa9ae70cf5d]
 ```
 
 ### AutomationArtifact
@@ -1252,7 +1252,7 @@ const automationCapabilities: Record<"view" | "edit" | "manageSettings" | "run",
 
 ### automationContract
 ```ts
-const automationContract: { getRunRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, z.core.$ZodTypeInter ...[len=58130 sha1=01449f61a8ee]
+const automationContract: { getRunRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, z.core.$ZodTypeInter ...[len=58365 sha1=fdb02174ac1f]
 ```
 
 ### automationDefinitionBrokenProblem

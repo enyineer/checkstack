@@ -573,11 +573,14 @@ describe.skipIf(!isIntegrationEnabled())(
     const script: Array<"busy" | "failed" | "answered"> = [];
     const placed: Array<{ callId: string; said: string }> = [];
     let duringCall: (() => Promise<void>) | undefined;
+    /** Set to press 1 on an answered call; runs while the call is still up. */
+    let afterKey: (() => Promise<void>) | undefined;
 
     async function useScriptedProvider(...outcomes: typeof script) {
       script.splice(0, script.length, ...outcomes);
       placed.length = 0;
       duringCall = undefined;
+      afterKey = undefined;
       const providerId = "test-plugin.scripted";
       if (!scriptedRegistered) {
         scriptedRegistered = true;
@@ -604,6 +607,13 @@ describe.skipIf(!isIntegrationEnabled())(
               const outcome = script.shift() ?? "answered";
               if (outcome === "answered")
                 await onEvent({ ...event, type: "answered" });
+              if (outcome === "answered" && afterKey) {
+                const stepId = request.flow.nodes.find(
+                  (node) => node.type === "voice.keypress",
+                )!.id;
+                await onEvent({ ...event, type: "digits", stepId, digits: "1" });
+                await afterKey();
+              }
               await onEvent(
                 outcome === "answered"
                   ? { ...event, type: "completed" }
@@ -1082,6 +1092,28 @@ describe.skipIf(!isIntegrationEnabled())(
         expect(plugin.emittedHooks.at(-1)).toMatchObject({
           hook: "voice.call.finished",
         });
+      });
+
+      it("has the key press and the acknowledgement stored while the call is still up", async () => {
+        await useScriptedProvider("answered");
+        const during: unknown[] = [];
+        afterKey = async () => {
+          const { rows } = await testDb.pool.query(
+            "SELECT status, outcome, digits, ack_resolved_at IS NOT NULL AS resolved FROM call_records",
+          );
+          during.push(...rows);
+        };
+        await notify("n-9");
+        await placeQueuedCalls();
+        expect(during).toEqual([
+          {
+            status: "answered",
+            outcome: "acknowledge",
+            digits: ["1"],
+            resolved: true,
+          },
+        ]);
+        expect(acknowledged).toHaveLength(1);
       });
 
       it("keeps an acknowledgement open until it was stored, and tries again", async () => {

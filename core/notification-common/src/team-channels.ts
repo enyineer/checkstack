@@ -242,6 +242,24 @@ export const teamChannelProcedures = {
     .input(z.object({ teamId: TeamIdSchema }))
     .output(z.array(TeamChannelSchema)),
 
+  getTeamChannel: proc({
+    docs: {
+      summary: "Get the name of one team channel",
+      description:
+        "Returns the id, team and name of a channel the caller may see, otherwise null. Used to name a channel on the assistant's confirm cards.",
+    },
+    ai: { exclude: "Names one channel by id for confirm cards; listTeamChannels reads channels." },
+    operationType: "query",
+    userType: "user",
+    access: [],
+    accessNote: {
+      summary:
+        "handler-enforced: answers only for a channel of a team the caller may see (member or notification admin), otherwise null.",
+    },
+  })
+    .input(z.object({ id: z.string().min(1).max(100) }))
+    .output(z.object({ id: z.string(), teamId: z.string(), name: z.string() }).nullable()),
+
   createTeamChannel: proc({
     docs: {
       summary: "Add a channel to a team and send it a verification code",
@@ -280,6 +298,9 @@ export const teamChannelProcedures = {
     ai: {
       label: "Update team channel",
       effect: "mutate",
+      names: {
+        id: { noun: "team channel", read: { procedure: "getTeamChannel", args: { id: "$id" } } },
+      },
       description:
         "Rename a team channel, turn it on or off, set its schedule (instant, hourly or daily digest, quiet hours), or change its address (a code is sent there; ask the user to read it back for {{tool:notification.confirmTeamChannel}}). Find channel ids with {{tool:notification.listTeamChannels}}.",
     },
@@ -314,6 +335,9 @@ export const teamChannelProcedures = {
     ai: {
       label: "Delete team channel",
       effect: "destructive",
+      names: {
+        id: { noun: "team channel", read: { procedure: "getTeamChannel", args: { id: "$id" } } },
+      },
       description:
         "Remove a channel from a team; its alerts stop going there. Find channel ids with {{tool:notification.listTeamChannels}}.",
     },
@@ -334,6 +358,9 @@ export const teamChannelProcedures = {
     ai: {
       label: "Send team channel code",
       effect: "mutate",
+      names: {
+        id: { noun: "team channel", read: { procedure: "getTeamChannel", args: { id: "$id" } } },
+      },
       description:
         "Send a fresh 6-digit verification code to a team channel (for example after it expired). Limited to 5 sends per team per minute.",
     },
@@ -353,6 +380,10 @@ export const teamChannelProcedures = {
     ai: {
       label: "Confirm team channel",
       effect: "mutate",
+      names: {
+        id: { noun: "team channel", read: { procedure: "getTeamChannel", args: { id: "$id" } } },
+        challengeId: { internal: true },
+      },
       description:
         "Confirm a team channel with the 6-digit code that arrived there. Only the person who sent the code can confirm it, so ask the user to read the code from the channel.",
     },

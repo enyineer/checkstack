@@ -92,7 +92,7 @@ interface AiToolExtensionPoint { register<TInput, TOutput>(tool: AiToolContribut
 
 ### RegisteredAiTool
 ```ts
-type RegisteredAiTool<TInput = unknown, TOutput = unknown> = AiTool<TInput, TOutput, AuthUser, RpcClient>;
+type RegisteredAiTool<TInput = unknown, TOutput = unknown> = AiTool<TInput, TOutput, AuthUser, RpcClient> & { names?: Record<string, AiNameSpec>; };
 ```
 
 ### ResolvedScriptContext

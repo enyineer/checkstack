@@ -4,8 +4,8 @@ import { extractErrorMessage } from "@checkstack/common";
  * (Content-Length framed stream). Both deliver parsed messages to a callback.
  */
 import { createSocket } from "node:dgram";
-import { lookup } from "node:dns/promises";
 import { connect, type Socket as TcpSocket } from "node:net";
+import { SipUnreachableError } from "./errors";
 import {
   extractStreamMessages,
   parseSipMessage,
@@ -27,7 +27,9 @@ export interface SipTransport {
 
 export interface OpenTransportArgs {
   kind: SipTransportKind;
-  host: string;
+  /** IP address of the server (see `resolve.ts`). */
+  address: string;
+  family: 4 | 6;
   port: number;
   /** Local UDP port to bind; 0 picks an ephemeral port. */
   localPort?: number;
@@ -41,14 +43,7 @@ export interface OpenTransportArgs {
 export async function openTransport(
   args: OpenTransportArgs,
 ): Promise<SipTransport> {
-  const resolved = await lookup(args.host).catch((error: unknown) => {
-    throw new Error(
-      `Cannot resolve SIP trunk host "${args.host}": ${extractErrorMessage(error)}`,
-    );
-  });
-  return args.kind === "udp"
-    ? openUdp({ ...args, address: resolved.address, family: resolved.family })
-    : openTcp({ ...args, address: resolved.address });
+  return args.kind === "udp" ? openUdp(args) : openTcp(args);
 }
 
 async function openUdp({
@@ -58,10 +53,7 @@ async function openUdp({
   localPort = 0,
   bindAddress,
   onMessage,
-}: OpenTransportArgs & {
-  address: string;
-  family: number;
-}): Promise<SipTransport> {
+}: OpenTransportArgs): Promise<SipTransport> {
   const socket = createSocket(family === 6 ? "udp6" : "udp4");
   socket.on("message", (data) => {
     const text = data.toString("utf8");
@@ -88,7 +80,8 @@ async function openUdp({
   }).catch((error: unknown) => {
     socket.close();
     throw new Error(
-      `Cannot bind SIP UDP port ${localPort}: ${extractErrorMessage(error)}`,
+      `Cannot use the local SIP port ${localPort}: ${extractErrorMessage(error)}`,
+      { cause: error },
     );
   });
   return {
@@ -117,12 +110,16 @@ async function openTcp({
   connectTimeoutMs = 5000,
   onMessage,
   onClose,
-}: OpenTransportArgs & { address: string }): Promise<SipTransport> {
+}: OpenTransportArgs): Promise<SipTransport> {
   const socket: TcpSocket = await new Promise<TcpSocket>((resolve, reject) => {
     const candidate = connect({ host: address, port });
     const timer = setTimeout(() => {
       candidate.destroy();
-      reject(new Error(`SIP TCP connect to ${address}:${port} timed out`));
+      reject(
+        new SipUnreachableError(
+          `SIP TCP connect to ${address}:${port} timed out`,
+        ),
+      );
     }, connectTimeoutMs);
     candidate.once("connect", () => {
       clearTimeout(timer);
@@ -131,7 +128,7 @@ async function openTcp({
     candidate.once("error", (error) => {
       clearTimeout(timer);
       reject(
-        new Error(
+        new SipUnreachableError(
           `SIP TCP connect to ${address}:${port} failed: ${error.message}`,
         ),
       );

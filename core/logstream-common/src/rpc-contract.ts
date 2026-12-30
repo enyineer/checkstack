@@ -105,6 +105,9 @@ export const logstreamContract = {
     ai: {
       label: "Create log stream",
       effect: "mutate",
+      names: {
+        "config.severityRules.patternOverrides.patternId": { internal: true },
+      },
       description:
         "Create a log stream (a named container that log lines are ingested into). Give it a name and optional description, retention settings and an environmentId (the id of an environment that exists in the catalog, found with {{tool:catalog.listEnvironments}}; omit it to show the stream in all environments). Add an ingestion source for it with {{tool:telemetry.createSource}}.",
     },
@@ -119,6 +122,9 @@ export const logstreamContract = {
     ai: {
       label: "Update log stream",
       effect: "mutate",
+      names: {
+        "body.config.severityRules.patternOverrides.patternId": { noun: "log pattern", read: { procedure: "listPatterns", input: { limit: 500, includeHidden: true }, args: { streamId: "id", ids: "$ids" }, label: "\"{current.template}\"" } },
+      },
       // Shorter retention deletes stored data at the next cleanup.
       destructiveWhen: changesRetention,
       description:
@@ -556,6 +562,9 @@ export const logstreamContract = {
     ai: {
       label: "Delete log pattern",
       effect: "destructive",
+      names: {
+        patternId: { noun: "log pattern", read: { procedure: "listPatterns", input: { limit: 500, includeHidden: true }, args: { streamId: "streamId", ids: "$ids" }, label: "\"{current.template}\"" } },
+      },
       description:
         "Delete a user-authored log pattern from a stream. Mined patterns cannot be deleted; hide them with {{tool:logstream.setPatternHidden}} instead. Find pattern ids with {{tool:logstream.listPatterns}}.",
     },
@@ -577,6 +586,9 @@ export const logstreamContract = {
     ai: {
       label: "Hide or show log pattern",
       effect: "mutate",
+      names: {
+        patternId: { noun: "log pattern", read: { procedure: "listPatterns", input: { limit: 500, includeHidden: true }, args: { streamId: "streamId", ids: "$ids" }, label: "\"{current.template}\"" } },
+      },
       description:
         "Hide or unhide a log pattern. A hidden pattern still counts in aggregates but its raw lines are no longer stored and it leaves the default listings. Find pattern ids with {{tool:logstream.listPatterns}}.",
     },

@@ -175,6 +175,9 @@ export const notificationContract = {
     ai: {
       label: "Mark notification as read",
       effect: "mutate",
+      names: {
+        id: { noun: "notification", read: { procedure: "getNotifications", paging: "offset", input: { limit: 100 }, items: "items", label: "{current.title}" } },
+      },
       description:
         "Mark one notification as read, or all of the current user's notifications when no id is given. Find ids with {{tool:notification.getNotifications}}.",
     },
@@ -215,6 +218,9 @@ export const notificationContract = {
     ai: {
       label: "Delete notification",
       effect: "destructive",
+      names: {
+        id: { noun: "notification", read: { procedure: "getNotifications", paging: "offset", input: { limit: 100 }, items: "items", label: "{current.title}" } },
+      },
       description:
         "Delete one of the current user's notifications. Find the id with {{tool:notification.getNotifications}}.",
     },
@@ -637,6 +643,11 @@ export const notificationContract = {
     ai: {
       label: "Notify followers",
       effect: "mutate",
+      names: {
+        "subjects.id": { resourceFrom: "kind" },
+        "about.resourceId": { resourceFrom: "targetTypeId" },
+        "about.parents.resourceId": { resourceFrom: "targetTypeId" },
+      },
       description:
         "Send a notification of an alert type about one or more resources to everyone who follows them. This notifies real people through their enabled channels. Find alert types with {{tool:notification.listAlertTypes}}.",
     },

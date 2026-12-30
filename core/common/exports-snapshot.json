@@ -16,6 +16,7 @@
       "ActualType": "type",
       "AiCallEffect": "type",
       "AiExposedTool": "type",
+      "AiNameSpec": "type",
       "AiNotATool": "type",
       "AiPreviewSpec": "interface",
       "AiProcedureExposure": "type",

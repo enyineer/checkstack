@@ -464,6 +464,9 @@ export const aiContract = {
     ai: {
       label: "Pin memory to every chat",
       effect: "mutate",
+      names: {
+        id: { noun: "memory", read: { procedure: "listMemories", items: "memories", label: "\"{current.content}\"" } },
+      },
       description:
         "Change whether a saved memory is always injected into the system prompt (an always-apply preference such as tone or formatting) or only recalled on demand. Find the memory id with {{tool:ai.listMemories}} or {{tool:ai.searchMemory}}. Needs the same permission as deleting the memory.",
     },
@@ -519,6 +522,9 @@ export const aiContract = {
     ai: {
       label: "Update skill",
       effect: "mutate",
+      names: {
+        id: { noun: "skill", read: { procedure: "listSkills", items: "skills" } },
+      },
       description:
         "Edit a skill you authored, by id. Built-in skills cannot be changed. Find the id with {{tool:ai.listSkills}}.",
     },
@@ -533,6 +539,9 @@ export const aiContract = {
     ai: {
       label: "Delete skill",
       effect: "destructive",
+      names: {
+        id: { noun: "skill", read: { procedure: "listSkills", items: "skills" } },
+      },
       description:
         "Delete a skill you authored, by id. This cannot be undone and built-in skills cannot be deleted. Find the id with {{tool:ai.listSkills}}.",
     },

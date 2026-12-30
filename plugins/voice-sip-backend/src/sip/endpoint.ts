@@ -31,8 +31,12 @@ import {
 
 export interface SipEndpointOptions {
   transport: SipTransportKind;
-  host: string;
+  /** IP address of the server (see `resolve.ts`). */
+  address: string;
+  family: 4 | 6;
   port: number;
+  /** Longest a TCP connect may take. */
+  connectTimeoutMs?: number;
   localPort?: number;
   bindAddress?: string;
   /** Host advertised in Via and Contact (public address for NAT). */
@@ -78,8 +82,10 @@ export class SipEndpoint {
     const endpoint = new SipEndpoint(options);
     endpoint.transport = await openTransport({
       kind: options.transport,
-      host: options.host,
+      address: options.address,
+      family: options.family,
       port: options.port,
+      connectTimeoutMs: options.connectTimeoutMs,
       localPort: options.localPort,
       bindAddress: options.bindAddress,
       onMessage: ({ message }) => endpoint.dispatch({ message }),
@@ -111,10 +117,6 @@ export class SipEndpoint {
   /** The resolved address of the trunk. */
   get remoteAddress(): string {
     return this.transport.remoteAddress;
-  }
-
-  get remoteHost(): string {
-    return this.options.host;
   }
 
   /** `host:port` for Via sent-by and Contact, with IPv6 bracketed. */

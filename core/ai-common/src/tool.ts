@@ -72,6 +72,12 @@ export interface AiProposalPreview<TPayload = unknown> {
    * derives them from the payload and the input schema (`buildPreviewDetails`).
    */
   details?: AiPreviewDetail[];
+  /**
+   * Display name by record id, for every id the card would otherwise print
+   * (in the summary, the rows and the changes). An id of a record that is
+   * missing or not readable by the caller maps to "Unknown <thing>".
+   */
+  names?: Record<string, string>;
 }
 
 /**

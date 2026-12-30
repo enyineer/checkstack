@@ -2229,7 +2229,7 @@ export interface CheckstackClient {
      */
     unstar: InferClient<typeof NavigationApi>["unstar"];
   };
-  notification: Omit<InferClient<typeof NotificationApi>, "claimChatLink" | "confirmChannelIdentityCode" | "confirmChatLink" | "confirmTeamChannel" | "createTeamChannel" | "deleteNotification" | "deleteNotificationThread" | "deleteTeamChannel" | "disconnectChannelIdentity" | "getChannelIdentityAdmin" | "getChatLinkRequest" | "getDeliveryAttempts" | "getDeliveryOAuthUrl" | "getDeliveryStrategies" | "getFollowStates" | "getMyChannelIdentities" | "getMyDeliverySchedule" | "getNotificationThreads" | "getNotifications" | "getRetentionSettings" | "getTeamChannelAccess" | "getTeamFollowStates" | "getUnreadCount" | "getUserDeliveryChannels" | "inviteToChannel" | "listAlertTypes" | "listChannelIdentities" | "listMyChatAccounts" | "listMyFollows" | "listNotificationResources" | "listNotificationTargets" | "listTeamChannelStrategies" | "listTeamChannels" | "listTeamFollows" | "listUsersWithoutAlertChannel" | "markAsRead" | "notifyFollowers" | "notifyUsers" | "registerAlertType" | "registerNotificationTarget" | "removeNotificationResource" | "respondToChannelIdentitySuggestion" | "searchTeamDestinations" | "sendRawEmail" | "sendTeamChannelCode" | "sendTestNotification" | "sendTransactional" | "setFollow" | "setMyDeliverySchedule" | "setNotificationResourceParents" | "setRetentionSettings" | "setTeamFollow" | "setUserDeliveryPreference" | "startChannelIdentityCode" | "startChannelIdentitySignIn" | "startChannelIdentitySignInTest" | "syncChannelDirectory" | "testDeliveryStrategy" | "unfollow" | "unfollowTeam" | "unlinkDeliveryChannel" | "unlinkMyChatAccount" | "updateChannelIdentitySettings" | "updateDeliveryStrategy" | "updateTeamChannel" | "upsertNotificationResource" | "upsertNotificationResources" | "vouchChannelIdentity"> & {
+  notification: Omit<InferClient<typeof NotificationApi>, "claimChatLink" | "confirmChannelIdentityCode" | "confirmChatLink" | "confirmTeamChannel" | "createTeamChannel" | "deleteNotification" | "deleteNotificationThread" | "deleteTeamChannel" | "disconnectChannelIdentity" | "getChannelIdentityAdmin" | "getChatLinkRequest" | "getDeliveryAttempts" | "getDeliveryOAuthUrl" | "getDeliveryStrategies" | "getFollowStates" | "getMyChannelIdentities" | "getMyDeliverySchedule" | "getNotificationThreads" | "getNotifications" | "getRetentionSettings" | "getTeamChannel" | "getTeamChannelAccess" | "getTeamFollowStates" | "getUnreadCount" | "getUserDeliveryChannels" | "inviteToChannel" | "listAlertTypes" | "listChannelIdentities" | "listMyChatAccounts" | "listMyFollows" | "listNotificationResources" | "listNotificationTargets" | "listTeamChannelStrategies" | "listTeamChannels" | "listTeamFollows" | "listUsersWithoutAlertChannel" | "markAsRead" | "notifyFollowers" | "notifyUsers" | "registerAlertType" | "registerNotificationTarget" | "removeNotificationResource" | "respondToChannelIdentitySuggestion" | "searchTeamDestinations" | "sendRawEmail" | "sendTeamChannelCode" | "sendTestNotification" | "sendTransactional" | "setFollow" | "setMyDeliverySchedule" | "setNotificationResourceParents" | "setRetentionSettings" | "setTeamFollow" | "setUserDeliveryPreference" | "startChannelIdentityCode" | "startChannelIdentitySignIn" | "startChannelIdentitySignInTest" | "syncChannelDirectory" | "testDeliveryStrategy" | "unfollow" | "unfollowTeam" | "unlinkDeliveryChannel" | "unlinkMyChatAccount" | "updateChannelIdentitySettings" | "updateDeliveryStrategy" | "updateTeamChannel" | "upsertNotificationResource" | "upsertNotificationResources" | "vouchChannelIdentity"> & {
     /**
      * Claim the chat account of a team channel click for the signed-in user.
      * Side effects: Records the claim for 15 minutes; a later claim on the same chat account replaces it.
@@ -2320,6 +2320,10 @@ export interface CheckstackClient {
      * Get how long notifications are retained before cleanup.
      */
     getRetentionSettings: InferClient<typeof NotificationApi>["getRetentionSettings"];
+    /**
+     * Get the name of one team channel.
+     */
+    getTeamChannel: InferClient<typeof NotificationApi>["getTeamChannel"];
     /**
      * Check whether the current user may see (every team member) or manage (team managers and notification admins) a team's notification channels and follows.
      */
@@ -3333,7 +3337,7 @@ export interface CheckstackClient {
      */
     getSource: InferClient<typeof TelemetryApi>["getSource"];
     /**
-     * List the streams a source can be bound to for one signal (logs, metrics or traces), as id and name.
+     * List the streams a source can be bound to for one signal (logs, metrics or traces), or for all of them without a signal, as id and name.
      */
     listBindableStreams: InferClient<typeof TelemetryApi>["listBindableStreams"];
     /**

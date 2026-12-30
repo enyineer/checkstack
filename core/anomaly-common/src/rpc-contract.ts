@@ -378,6 +378,9 @@ export const anomalyContract = {
     ai: {
       label: "Update anomaly assignment config",
       effect: "mutate",
+      names: {
+        configurationId: { resource: "healthcheck.healthcheck", noun: "health check" },
+      },
       description:
         "Set the per-system anomaly settings override for one health check on one system. Only the fields you send are overridden; read the current override with {{tool:anomaly.getAnomalyAssignmentConfig}} first.",
     },
@@ -457,6 +460,9 @@ export const anomalyContract = {
     ai: {
       label: "Ignore anomaly",
       effect: "mutate",
+      names: {
+        anomalyId: { noun: "anomaly", read: { procedure: "listAnomaliesPage", paging: "cursor", input: { suppression: "all", limit: 200 }, items: "items", label: "of {current.fieldPath}" } },
+      },
       description:
         "Suppress an anomaly for everyone so it leaves the active feed until the metric changes again. Get the anomaly id and its system id from {{tool:anomaly.list}}.",
     },
@@ -486,6 +492,9 @@ export const anomalyContract = {
     ai: {
       label: "Unsuppress anomaly",
       effect: "mutate",
+      names: {
+        anomalyId: { noun: "anomaly", read: { procedure: "listAnomaliesPage", paging: "cursor", input: { suppression: "all", limit: 200 }, items: "items", label: "of {current.fieldPath}" } },
+      },
       description:
         "Return a suppressed anomaly to the active feed. Get the anomaly id and its system id from {{tool:anomaly.list}} with suppression set to suppressed.",
     },

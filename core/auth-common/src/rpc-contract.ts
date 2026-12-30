@@ -590,6 +590,9 @@ export const authContract = {
     ai: {
       label: "Revoke API token",
       effect: "destructive",
+      names: {
+        id: { noun: "access token", read: { procedure: "listPersonalAccessTokens", items: "tokens" } },
+      },
       description:
         "Revoke one of the signed-in user's own personal access tokens (API tokens) by id from {{tool:auth.listPersonalAccessTokens}}. Anything using the token stops working immediately. Cannot be undone.",
     },
@@ -915,6 +918,9 @@ export const authContract = {
     ai: {
       label: "Revoke a user's API tokens",
       effect: "destructive",
+      names: {
+        tokenId: { noun: "access token", read: { procedure: "listUserAccessTokens", args: { userId: "userId" }, items: "tokens" } },
+      },
       description:
         "Revoke one personal access token (API token) of a user, or all of them when no token id is given. Token ids come from {{tool:auth.listUserAccessTokens}}. Cannot be undone.",
     },
@@ -947,6 +953,9 @@ export const authContract = {
     ai: {
       label: "Delete user",
       effect: "destructive",
+      names: {
+        id: { resource: "auth.users", noun: "user" },
+      },
       description:
         "Permanently delete a user account and its memberships. Find the user id with {{tool:auth.getUsers}}.",
     },
@@ -1213,6 +1222,9 @@ export const authContract = {
     ai: {
       label: "Update custom role",
       effect: "destructive",
+      names: {
+        id: { resource: "auth.roles", noun: "role" },
+      },
       description:
         "Change a custom role (or the Anonymous role): name, description, base preset, added and removed capabilities, extra rules. Fields you leave out keep their value; lists you send replace the current list. Presets (Viewer, Responder, Editor, Admin) are read-only. Read the role with {{tool:auth.getRoles}} and check the change with {{tool:auth.previewRoleChange}} first. Callers can only grant capabilities they hold themselves.",
     },
@@ -1251,6 +1263,9 @@ export const authContract = {
     ai: {
       label: "Delete role",
       effect: "destructive",
+      names: {
+        id: { resource: "auth.roles", noun: "role" },
+      },
       description:
         "Permanently delete a role. Users holding it lose the access it granted. Find the role id with {{tool:auth.getRoles}}.",
     },
@@ -1376,6 +1391,7 @@ export const authContract = {
             .max(500)
             .optional()
             .describe("Maximum requests to return (default 200)."),
+          ids: z.array(ResourceIdSchema).max(500).optional().describe("Only these requests."),
         })
         .optional(),
     )
@@ -1401,6 +1417,9 @@ export const authContract = {
     ai: {
       label: "Decide account link requests",
       effect: "destructive",
+      names: {
+        ids: { noun: "link request", read: { procedure: "listAccountLinkRequests", args: { ids: "$ids" }, input: { limit: 500 }, items: "requests", label: "{current.assertedEmail}" } },
+      },
       description:
         "Approve or deny pending account link requests from {{tool:auth.listAccountLinkRequests}}. Approve only when the operator confirms the external account belongs to the target user; a matching email is not proof. Returns a result per request.",
     },
@@ -1654,6 +1673,9 @@ export const authContract = {
     ai: {
       label: "Update sign-in method",
       effect: "destructive",
+      names: {
+        id: { readable: true },
+      },
       description:
         "Enable or disable an authentication strategy and optionally replace its configuration. Read the current state and schema with {{tool:auth.getStrategies}} first. Disabling is refused when no administrator would still have a connected, enabled sign-in method afterwards.",
     },
@@ -1698,6 +1720,9 @@ export const authContract = {
     ai: {
       label: "Test sign-in method",
       effect: "mutate",
+      names: {
+        id: { readable: true },
+      },
       description:
         "Check a draft configuration of a sign-in strategy (LDAP bind and user search, SAML metadata, GitHub credential format) without saving anything. Read the schema with {{tool:auth.getStrategies}} first; strategies with testable true can be tested. Pass no config to test the stored one.",
     },
@@ -2192,6 +2217,9 @@ export const authContract = {
     ai: {
       label: "Update application",
       effect: "mutate",
+      names: {
+        id: { resource: "auth.applications", noun: "application" },
+      },
       // The list replaces the current roles, so it can take access away.
       destructiveWhen: whenInput({
         schema: z.object({ roles: z.unknown().optional() }),
@@ -2264,6 +2292,9 @@ export const authContract = {
     ai: {
       label: "Delete application",
       effect: "destructive",
+      names: {
+        id: { resource: "auth.applications", noun: "application" },
+      },
       description:
         "Permanently delete an application; automations and clients using its secret stop working. Find the id with {{tool:auth.getApplications}}.",
     },
@@ -2519,6 +2550,9 @@ export const authContract = {
     ai: {
       label: "Update team",
       effect: "mutate",
+      names: {
+        id: { resource: "auth.teams", noun: "team" },
+      },
       description:
         "Change a team's name or description. Find the team id with {{tool:auth.getTeams}}.",
     },
@@ -2556,6 +2590,9 @@ export const authContract = {
     ai: {
       label: "Delete team",
       effect: "destructive",
+      names: {
+        id: { resource: "auth.teams", noun: "team" },
+      },
       description:
         "Permanently delete a team, including its members, managers and resource grants. Find the team id with {{tool:auth.getTeams}}.",
     },
@@ -2886,6 +2923,9 @@ export const authContract = {
     ai: {
       label: "Grant a relation",
       effect: "mutate",
+      names: {
+        objectId: { resourceFrom: "objectType" },
+      },
       // One team owns a resource, so a new owner takes that away from another.
       destructiveWhen: whenInput({
         schema: z.object({ relation: TeamRoleSchema }),
@@ -2934,6 +2974,9 @@ export const authContract = {
     ai: {
       label: "Remove a relation",
       effect: "destructive",
+      names: {
+        objectId: { resourceFrom: "objectType" },
+      },
       description:
         "Remove all of a team's access relations on a resource, revoking the team's access to it. Inspect current grants with {{tool:auth.listObjectRelations}}; requires manage rights on the resource.",
     },
@@ -2976,6 +3019,9 @@ export const authContract = {
     ai: {
       label: "Change who can see something",
       effect: "mutate",
+      names: {
+        objectId: { resourceFrom: "objectType" },
+      },
       // Private closes it to everyone outside the teams with access.
       destructiveWhen: whenInput({
         schema: z.object({ isPublic: z.boolean() }),

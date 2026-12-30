@@ -216,6 +216,9 @@ export const oncallContract = {
     ai: {
       label: "Remove override",
       effect: "destructive",
+      names: {
+        overrideId: { noun: "override", read: { procedure: "getSchedule", partial: true, args: { id: "scheduleId" }, items: "overrides", label: "from {current.start} to {current.end}" } },
+      },
       description:
         "Remove an override from a schedule. The rotation applies again for that period. Get the override id from {{tool:oncall.getSchedule}}.",
     },
@@ -607,6 +610,9 @@ export const oncallContract = {
     ai: {
       label: "Create policy",
       effect: "mutate",
+      names: {
+        "levels.targets.id": { resourceFrom: "kind", types: { user: "auth.users", team: "auth.teams", schedule: "oncall.schedule" } },
+      },
       description:
         "Create an escalation policy: ordered levels, each with targets (a schedule, a user or a team) and a timeout in minutes, plus how often the chain repeats.",
     },
@@ -624,6 +630,9 @@ export const oncallContract = {
     ai: {
       label: "Update policy",
       effect: "mutate",
+      names: {
+        "levels.targets.id": { resourceFrom: "kind", types: { user: "auth.users", team: "auth.teams", schedule: "oncall.schedule" } },
+      },
       description:
         "Rename an escalation policy, change its repeat count or replace its levels. Find the id with {{tool:oncall.listPolicies}}.",
     },
@@ -762,6 +771,9 @@ export const oncallContract = {
     ai: {
       label: "Alert the people on call for a system",
       effect: "mutate",
+      names: {
+        problemId: { noun: "problem", read: { procedure: "getProblem", plugin: "problems", args: { id: "$id" }, label: "{current.title}" } },
+      },
       description:
         "Alert the people on call for a system: they are notified immediately with a critical alert that bypasses quiet hours and digests, and it escalates to the next level when nobody acknowledges. Only when the operator asks. Needs an on-call attachment for the system; pass problemId to link the alert to a problem. Find the system with {{tool:catalog.listSystems}}.",
     },
@@ -787,6 +799,9 @@ export const oncallContract = {
     ai: {
       label: "Acknowledge on-call alert",
       effect: "mutate",
+      names: {
+        pageId: { noun: "alert", read: { procedure: "getPage", args: { pageId: "$id" }, items: "page", label: "{current.title}" } },
+      },
       description:
         "Acknowledge an on-call alert so it stops escalating; the caller becomes the responder. Find it with {{tool:oncall.listPages}}.",
     },
@@ -817,6 +832,9 @@ export const oncallContract = {
     ai: {
       label: "Acknowledge an on-call alert sent to me",
       effect: "mutate",
+      names: {
+        pageId: { noun: "alert", read: { procedure: "getPage", args: { pageId: "$id" }, items: "page", label: "{current.title}" } },
+      },
       description:
         "Acknowledge an on-call alert that was sent to the signed-in user, so it stops escalating. Works without the operate permission, for that alert only.",
     },
@@ -843,6 +861,9 @@ export const oncallContract = {
     ai: {
       label: "Resolve on-call alert",
       effect: "mutate",
+      names: {
+        pageId: { noun: "alert", read: { procedure: "getPage", args: { pageId: "$id" }, items: "page", label: "{current.title}" } },
+      },
       description:
         "Resolve an on-call alert (no further escalation). Alerts of a problem resolve by themselves when it closes. Find it with {{tool:oncall.listPages}}.",
     },

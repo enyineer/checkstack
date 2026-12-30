@@ -154,6 +154,9 @@ export const oncallPagingSyncProcedures = {
     ai: {
       label: "Test connection to a synced tool",
       effect: "mutate",
+      names: {
+        connectionId: { noun: "connection", read: { procedure: "listPagingSyncConnections", args: { providerId: "providerId" } } },
+      },
       description:
         "Test the connection to a tool on-call alerts sync with and report why it fails. Find connections with {{tool:oncall.listPagingSyncConnections}}.",
     },
@@ -194,6 +197,10 @@ export const oncallPagingSyncProcedures = {
     ai: {
       label: "Sync on-call alerts with a tool",
       effect: "mutate",
+      names: {
+        connectionId: { noun: "connection", read: { procedure: "listPagingSyncConnections", args: { providerId: "providerId" } } },
+        externalServiceId: { noun: "service", read: { procedure: "listPagingSyncServices", partial: true, args: { providerId: "providerId", connectionId: "connectionId" } } },
+      },
       description:
         "Create a sync target: pick a provider ({{tool:oncall.listPagingSyncProviders}}), one of its connections ({{tool:oncall.listPagingSyncConnections}}) and optionally a service ({{tool:oncall.listPagingSyncServices}}). Every on-call alert is then sent there.",
     },
@@ -211,6 +218,11 @@ export const oncallPagingSyncProcedures = {
     ai: {
       label: "Change a synced tool",
       effect: "mutate",
+      names: {
+        id: { noun: "paging sync target", read: { procedure: "listPagingSyncTargets" } },
+        connectionId: { noun: "connection", read: { procedure: "listPagingSyncConnections", args: { providerId: "providerId" } } },
+        externalServiceId: { noun: "service", read: { procedure: "listPagingSyncServices", partial: true, args: { providerId: "providerId", connectionId: "connectionId" } } },
+      },
       description:
         "Change a sync target's name, connection, service or enabled flag. Find the id with {{tool:oncall.listPagingSyncTargets}}.",
     },
@@ -230,6 +242,9 @@ export const oncallPagingSyncProcedures = {
     ai: {
       label: "Stop syncing with a tool",
       effect: "destructive",
+      names: {
+        id: { noun: "paging sync target", read: { procedure: "listPagingSyncTargets" } },
+      },
       description:
         "Delete a sync target and its waiting deliveries. Incidents already created in the external system stay there. Find the id with {{tool:oncall.listPagingSyncTargets}}.",
     },

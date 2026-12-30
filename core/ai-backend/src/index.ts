@@ -41,6 +41,7 @@ import {
 } from "./registry-wiring";
 import { createGuidanceRegistry } from "./guidance";
 import { createContractToolSync } from "./contract-tools";
+import { collectNamedResourceTypes } from "./projection";
 import type { ContractToolSync } from "./contract-tools";
 import {
   createBearerToolExecutor,
@@ -299,6 +300,8 @@ export default createBackendPlugin({
           store,
           eventBus,
           redactInput,
+          getResourceTypes: () =>
+            collectNamedResourceTypes({ contracts: contractRegistry.getContracts() }),
         });
 
         // Phase 4: durable conversation + message persistence (shared Postgres,

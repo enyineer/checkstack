@@ -110,6 +110,9 @@ export function createAutomationUpdateTool(): RegisteredAiTool<
     description:
       "Update an existing automation by id with a partial body (name, description, group, status, or a new definition). When a definition is provided it is validated like create. Find the id with the automation read tools first.",
     effect: "mutate",
+    names: {
+      id: { noun: "automation", read: { procedure: "getAutomation", args: { id: "$id" } } },
+    },
     input: UpdateAutomationInputSchema,
     requiredAccessRules: [
       automationAccess.manage.qualifiedId,

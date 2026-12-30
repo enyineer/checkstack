@@ -1,13 +1,15 @@
-import { describe, expect, it, mock } from "bun:test";
+import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { field, foreignResourceType } from "@checkstack/common";
+import { field, foreignResourceType, type AiNameSpec } from "@checkstack/common";
+import type { AiProposalPreview } from "@checkstack/ai-common";
+import type { RpcClient } from "@checkstack/backend-api";
 import { stubRpcClient } from "@checkstack/test-utils-backend";
-import { previewDetailsFor } from "./preview-details";
+import { namedProposal, previewDetailsFor } from "./preview-details";
 
 /**
  * Every mutate confirm card gets readable rows: a tool's own `details` win,
- * any other tool's rows are derived from its payload and input schema with
- * resource ids resolved to names AS THE CALLER.
+ * any other tool's rows are derived from its payload and input schema. Ids are
+ * named AS THE CALLER in both, and never shown.
  */
 const input = z.object({
   title: z.string().meta({ title: "Title" }),
@@ -20,56 +22,74 @@ const input = z.object({
   ),
 });
 
-function client(resolve: ReturnType<typeof mock>) {
-  return stubRpcClient({ forPlugin: () => ({ resolveResourceNames: resolve }) });
+/** `pickResources` as auth serves it: a name only for what the caller may read. */
+function client(names: Record<string, string>) {
+  return stubRpcClient({
+    forPlugin: () => ({
+      pickResources: ({ selectedIds }: { selectedIds: string[] }) =>
+        Promise.resolve({
+          items: [],
+          hasMore: false,
+          selected: selectedIds.map((id) => ({ id, name: names[id] ?? null, accessible: id in names })),
+        }),
+    }),
+  });
 }
 
-describe("previewDetailsFor", () => {
-  it("keeps a tool's own details", async () => {
-    const resolve = mock(() => Promise.resolve({ names: {} }));
-    const rows = await previewDetailsFor({
+async function rowsFor({
+  preview,
+  rpcClient,
+  names,
+}: {
+  preview: AiProposalPreview;
+  rpcClient: RpcClient;
+  names?: Record<string, AiNameSpec>;
+}) {
+  const named = await namedProposal({
+    preview,
+    tool: { input, names },
+    toolName: "demo.proposeThing",
+    resourceTypes: new Set(["catalog.system"]),
+    rpcClient,
+  });
+  return { summary: named.summary, rows: previewDetailsFor({ preview: named, input }) };
+}
+
+describe("a hand-authored tool's card", () => {
+  it("keeps a tool's own details, with names for the ids in them", async () => {
+    const { summary, rows } = await rowsFor({
       preview: {
-        summary: "x",
-        payload: { title: "a" },
-        details: [{ label: "Target", value: "https://x.test" }],
+        summary: "Assign to 0b1c",
+        payload: { title: "a", systemIds: ["0b1c"] },
+        details: [{ label: "Target", value: "0b1c" }],
       },
-      input,
-      rpcClient: client(resolve),
+      rpcClient: client({ "0b1c": "Checkout API" }),
     });
-    expect(rows).toEqual([{ label: "Target", value: "https://x.test" }]);
-    expect(resolve).not.toHaveBeenCalled();
+    expect(summary).toBe("Assign to Checkout API");
+    expect(rows).toEqual([{ label: "Target", value: "Checkout API" }]);
   });
 
-  it("derives rows with system names instead of ids", async () => {
-    const resolve = mock(() =>
-      Promise.resolve({ names: { "0b1c": "Checkout API" } }),
-    );
-    const rows = await previewDetailsFor({
+  it("derives rows with system names, never an id", async () => {
+    const { rows } = await rowsFor({
       preview: { summary: "x", payload: { title: "Checkout errors", systemIds: ["0b1c", "9z"] } },
-      input,
-      rpcClient: client(resolve),
-    });
-    expect(resolve).toHaveBeenCalledWith({
-      resourceType: "catalog.system",
-      resourceIds: ["0b1c", "9z"],
+      rpcClient: client({ "0b1c": "Checkout API" }),
     });
     expect(rows).toEqual([
       { label: "Title", value: "Checkout errors" },
-      // An id the caller cannot resolve stays an id (no name leak).
-      { label: "Systems", value: "Checkout API, 9z" },
+      { label: "Systems", value: "Checkout API, Unknown system" },
     ]);
   });
 
-  it("never fails the proposal when name resolution fails", async () => {
-    const resolve = mock(() => Promise.reject(new Error("forbidden")));
-    const rows = await previewDetailsFor({
+  it("says a name could not be loaded when the lookup fails", async () => {
+    const { rows } = await rowsFor({
       preview: { summary: "x", payload: { title: "t", systemIds: ["0b1c"] } },
-      input,
-      rpcClient: client(resolve),
+      rpcClient: stubRpcClient({
+        forPlugin: () => ({ pickResources: () => Promise.reject(new Error("timeout")) }),
+      }),
     });
     expect(rows).toEqual([
       { label: "Title", value: "t" },
-      { label: "Systems", value: "0b1c" },
+      { label: "Systems", value: "a system (name could not be loaded)" },
     ]);
   });
 });

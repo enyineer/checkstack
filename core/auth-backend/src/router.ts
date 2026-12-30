@@ -2358,6 +2358,7 @@ export const createAuthRouter = (
         db: internalDb,
         status: input?.status,
         limit: input?.limit ?? 200,
+        ids: input?.ids,
       }),
     }),
   );

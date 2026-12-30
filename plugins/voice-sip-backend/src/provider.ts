@@ -34,11 +34,18 @@ import {
   sipVersionedConfig,
   type SipConfig,
 } from "./config";
-import { connectFailure, setupFailure, unexplained } from "./failure";
-import { runFlow, ttsToPcm } from "./flow-runner";
+import {
+  reachFailure,
+  setupFailure,
+  UNANSWERED_CHECK_MESSAGE,
+  unexplained,
+} from "./failure";
+import { ANSWER_PAUSE_MS, runFlow, ttsToPcm } from "./flow-runner";
 import { dial, type DialLogger, type DialResult } from "./outbound-call";
 import { defaultEndpointPool, type EndpointPool } from "./sip/endpoint-pool";
-import { probeOptions } from "./sip/options";
+import { probeOptions, type OptionsProbe } from "./sip/options";
+import { connectTrunk } from "./sip/failover";
+import { cleanPhoneNumber } from "./phone-number";
 import { tonePcm } from "./rtp/tone";
 
 export interface SipProviderOptions {
@@ -235,12 +242,12 @@ async function runCall({
       run.stoppedBy === "answer_not_stored"
         ? "The answer could not be recorded"
         : run.stoppedBy === "callee_hung_up" || reason === "remote_hangup"
-        ? "The callee hung up"
-        : run.stoppedBy === "aborted"
-          ? "Call aborted by the platform"
-          : reason === "max_duration"
-            ? "Maximum call duration reached"
-            : "Call flow finished";
+          ? "The callee hung up"
+          : run.stoppedBy === "aborted"
+            ? "Call aborted by the platform"
+            : reason === "max_duration"
+              ? "Maximum call duration reached"
+              : "Call flow finished";
     await lifecycle("completed", detail);
   } catch (error) {
     logger.warn(
@@ -283,57 +290,80 @@ async function testTrunk({
   const { config } = resolved;
 
   if (to.trim() === "") {
-    let lease;
-    try {
-      lease = await pool.acquire({ config });
-    } catch (error) {
-      const message = extractErrorMessage(error);
-      return { ok: false, message, failure: connectFailure(message) };
-    }
-    try {
-      const probe = await probeOptions({
-        endpoint: lease.endpoint,
-        domain: config.domain ?? config.host,
-        user: config.fromNumber,
-      });
-      // A registration that succeeded proves the sign-in, also for a trunk
-      // that ignores OPTIONS.
-      const registered = config.register && config.username !== undefined;
-      const checked = registered ? "sign-in" : "reach";
-      if (probe.reachable) {
-        return {
-          ok: true,
-          checked,
-          message: `The trunk answered OPTIONS with ${probe.status} ${probe.reason} (${describeConfig({ config })})`,
-        };
-      }
-      if (registered) {
-        return {
-          ok: true,
-          checked,
-          message: `The trunk accepted the registration but did not answer OPTIONS (${describeConfig({ config })})`,
-        };
-      }
-      const message = `The trunk did not answer OPTIONS: ${probe.detail}`;
+    // A registration that succeeded proves the address and the sign-in, also
+    // for a trunk that ignores OPTIONS.
+    const registered = config.register && config.username !== undefined;
+    const connected = await connectTrunk<{
+      probe: OptionsProbe;
+      server: string;
+    }>({
+      config,
+      pool,
+      attempt: async ({ lease, limitMs }) => {
+        try {
+          const probe = await probeOptions({
+            endpoint: lease.endpoint,
+            domain: config.domain ?? config.host,
+            user: cleanPhoneNumber({ number: config.fromNumber }),
+            timeoutMs: limitMs,
+          });
+          const value = { probe, server: lease.endpoint.remoteAddress };
+          if (probe.reachable || registered) return { silent: false, value };
+          lease.markSilent();
+          // Many trunks ignore OPTIONS, so silence alone proves nothing.
+          return {
+            silent: true,
+            failure: probe.timedOut
+              ? unexplained(UNANSWERED_CHECK_MESSAGE)
+              : reachFailure(probe.detail),
+            value,
+          };
+        } finally {
+          await lease.release();
+        }
+      },
+    });
+    if (!connected.ok) {
+      const { failure } = connected;
       return {
         ok: false,
-        message,
-        failure: {
-          cause: "provider",
-          stage: "reach",
-          message: `The phone provider does not answer: ${probe.detail}`.slice(0, 500),
-        },
+        message:
+          failure.message === UNANSWERED_CHECK_MESSAGE
+            ? UNANSWERED_CHECK_MESSAGE
+            : connected.message,
+        failure,
       };
-    } finally {
-      await lease.release();
     }
+    const { probe, server } = connected.value;
+    return {
+      ok: true,
+      checked: registered ? "sign-in" : "reach",
+      message: probe.reachable
+        ? `The trunk answered OPTIONS with ${probe.status} ${probe.reason} from ${server} (${describeConfig({ config })})`
+        : `The trunk accepted the registration but did not answer OPTIONS (${describeConfig({ config })})`,
+    };
   }
+
+  // Synthesized while the phone rings, so it is heard as soon as it is answered.
+  const speaking = tts
+    ? tts
+        .synthesize({
+          text: "This is a test call from Checkstack.",
+          locale: "en",
+        })
+        .catch((error: unknown) => {
+          logger.warn(
+            `Test call: speech synthesis failed, playing a chime instead: ${extractErrorMessage(error)}`,
+          );
+          return;
+        })
+    : undefined;
 
   const result = await dial({ config, to, pool, logger });
   if (result.kind !== "answered") {
     return {
       ok: false,
-      message: `Test call to ${to} did not connect: ${result.kind} (${result.detail})`,
+      message: `Test call to ${to} did not connect (${result.kind}). ${result.detail}`,
       failure:
         result.kind === "failed"
           ? result.failure
@@ -342,22 +372,10 @@ async function testTrunk({
   }
   const { call } = result;
   try {
-    await call.pause({ ms: 400 });
-    let spoke = false;
-    if (tts !== undefined) {
-      try {
-        const spoken = await tts.synthesize({
-          text: "This is a test call from Checkstack.",
-          locale: "en",
-        });
-        await call.say({ pcm: ttsToPcm({ result: spoken }) });
-        spoke = true;
-      } catch (error) {
-        logger.warn(
-          `Test call: speech synthesis failed, playing a chime instead: ${extractErrorMessage(error)}`,
-        );
-      }
-    }
+    await call.pause({ ms: ANSWER_PAUSE_MS });
+    const spoken = await speaking;
+    if (spoken) await call.say({ pcm: ttsToPcm({ result: spoken }) });
+    const spoke = spoken !== undefined;
     if (!spoke) {
       await call.say({ pcm: tonePcm({ ms: 350, hz: 880 }) });
       await call.say({ pcm: tonePcm({ ms: 350, hz: 660 }) });

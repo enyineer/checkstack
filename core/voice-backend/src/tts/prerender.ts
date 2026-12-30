@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import {
   builtInMessages,
+  openingTexts,
   parseNodeConfig,
   type FlowNodeRegistry,
 } from "@checkstack/voice-backend-api";
@@ -57,10 +58,14 @@ export async function fixedTextsOf({
 /** The texts the interpreter itself speaks. */
 export function builtInTexts(): FixedText[] {
   const messages = builtInMessages({ locale: FALLBACK_LOCALE });
-  return Object.values(messages).map((text) => ({
-    text,
-    locale: FALLBACK_LOCALE,
-  }));
+  return [
+    ...Object.values(messages).map((text) => ({
+      text,
+      locale: FALLBACK_LOCALE,
+    })),
+    // Heard while a call's first sentence is still being produced.
+    ...openingTexts(),
+  ];
 }
 
 export interface Prerenderer {

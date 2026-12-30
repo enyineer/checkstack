@@ -12,7 +12,7 @@ type AddIncidentLinkInput = z.infer<typeof AddIncidentLinkInputSchema>;
 
 ### AddIncidentLinkInputSchema
 ```ts
-const AddIncidentLinkInputSchema: z.ZodObject<{ incidentId: z.ZodString; label: z.ZodOptional<z.ZodString>; url: z.ZodString; visibility: z.ZodOptional<z.ZodEnum<{ public: "public"; logged_in: "logged_in"; internal: "internal"; }>>; }, z.core.$strip>
+const AddIncidentLinkInputSchema: z.ZodObject<{ incidentId: z.ZodString; label: z.ZodOptional<z.ZodString>; url: z.ZodString; visibility: z.ZodOptional<z.ZodEnum<{ public: "public"; internal: "internal"; logged_in: "logged_in"; }>>; }, z.core.$strip>
 ```
 
 ### AddIncidentUpdateInput
@@ -22,7 +22,7 @@ type AddIncidentUpdateInput = z.infer<typeof AddIncidentUpdateInputSchema>;
 
 ### AddIncidentUpdateInputSchema
 ```ts
-const AddIncidentUpdateInputSchema: z.ZodObject<{ incidentId: z.ZodString; message: z.ZodString; statusChange: z.ZodOptional<z.ZodEnum<{ resolved: "resolved"; monitoring: "monitoring"; investigating: "investigating"; identified: "identified"; fixing: "fixing"; }>>; visibility: z.ZodOptional<z.ZodEnum<{ public: "public"; logged_in: "logged_in"; internal: "internal"; }>>; }, z.core.$strip>
+const AddIncidentUpdateInputSchema: z.ZodObject<{ incidentId: z.ZodString; message: z.ZodString; statusChange: z.ZodOptional<z.ZodEnum<{ resolved: "resolved"; monitoring: "monitoring"; investigating: "investigating"; identified: "identified"; fixing: "fixing"; }>>; visibility: z.ZodOptional<z.ZodEnum<{ public: "public"; internal: "internal"; logged_in: "logged_in"; }>>; }, z.core.$strip>
 ```
 
 ### BulkIncidentActionResult
@@ -72,7 +72,7 @@ type EditIncidentUpdateInput = z.infer<typeof EditIncidentUpdateInputSchema>;
 
 ### EditIncidentUpdateInputSchema
 ```ts
-const EditIncidentUpdateInputSchema: z.ZodObject<{ id: z.ZodString; incidentId: z.ZodString; message: z.ZodOptional<z.ZodString>; statusChange: z.ZodOptional<z.ZodNullable<z.ZodEnum<{ resolved: "resolved"; monitoring: "monitoring"; investigating: "investigating"; identified: "identified"; fixing: "fixing"; }>>>; visibility: z.ZodOptional<z.ZodEnum<{ public: "public"; logged_in: "logged_in"; internal: "internal"; }>>; createdAt: z.ZodOptional<z.ZodDate>; }, z.core.$strip>
+const EditIncidentUpdateInputSchema: z.ZodObject<{ id: z.ZodString; incidentId: z.ZodString; message: z.ZodOptional<z.ZodString>; statusChange: z.ZodOptional<z.ZodNullable<z.ZodEnum<{ resolved: "resolved"; monitoring: "monitoring"; investigating: "investigating"; identified: "identified"; fixing: "fixing"; }>>>; visibility: z.ZodOptional<z.ZodEnum<{ public: "public"; internal: "internal"; logged_in: "logged_in"; }>>; createdAt: z.ZodOptional<z.ZodDate>; }, z.core.$strip>
 ```
 
 ### INCIDENT_MENTION_TYPE
@@ -117,7 +117,7 @@ const IncidentActionsSlot: SlotDefinition<{ incident: IncidentWithSystems; }, Sl
 
 ### IncidentApi
 ```ts
-const IncidentApi: ClientDefinition<{ listIncidents: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ limit: z.ZodDefault<z.ZodNumber>; offset: z.ZodDefault<z.ZodNumber>; ids: z.ZodOptional<z.ZodArray<z.ZodString>>; status: z.ZodOptional<z.ZodEnum<{ resolved: "resolved"; monitoring: "monitoring"; investigating: "investigating"; identified: "identified"; fixing: "fixing"; }>>; sy ...[len=22848 sha1=f77e69183e41]
+const IncidentApi: ClientDefinition<{ listIncidents: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ limit: z.ZodDefault<z.ZodNumber>; offset: z.ZodDefault<z.ZodNumber>; ids: z.ZodOptional<z.ZodArray<z.ZodString>>; status: z.ZodOptional<z.ZodEnum<{ resolved: "resolved"; monitoring: "monitoring"; investigating: "investigating"; identified: "identified"; fixing: "fixing"; }>>; sy ...[len=23648 sha1=f37072487286]
 ```
 
 ### IncidentCreatedPayload
@@ -137,7 +137,7 @@ type IncidentDetail = z.infer<typeof IncidentDetailSchema>;
 
 ### IncidentDetailSchema
 ```ts
-const IncidentDetailSchema: z.ZodObject<{ id: z.ZodString; number: z.ZodNumber; reference: z.ZodString; title: z.ZodString; description: z.ZodOptional<z.ZodString>; status: z.ZodEnum<{ resolved: "resolved"; monitoring: "monitoring"; investigating: "investigating"; identified: "identified"; fixing: "fixing"; }>; severity: z.ZodEnum<{ critical: "critical"; major: "major"; minor: "minor"; }>; suppres ...[len=1871 sha1=579617fdbb6b]
+const IncidentDetailSchema: z.ZodObject<{ id: z.ZodString; number: z.ZodNumber; reference: z.ZodString; title: z.ZodString; description: z.ZodOptional<z.ZodString>; status: z.ZodEnum<{ resolved: "resolved"; monitoring: "monitoring"; investigating: "investigating"; identified: "identified"; fixing: "fixing"; }>; severity: z.ZodEnum<{ critical: "critical"; major: "major"; minor: "minor"; }>; suppres ...[len=1871 sha1=ae787a51cba6]
 ```
 
 ### IncidentDetailsSlot
@@ -162,7 +162,7 @@ type IncidentLink = z.infer<typeof IncidentLinkSchema>;
 
 ### IncidentLinkSchema
 ```ts
-const IncidentLinkSchema: z.ZodObject<{ id: z.ZodString; incidentId: z.ZodString; label: z.ZodNullable<z.ZodString>; url: z.ZodString; visibility: z.ZodEnum<{ public: "public"; logged_in: "logged_in"; internal: "internal"; }>; createdAt: z.ZodDate; }, z.core.$strip>
+const IncidentLinkSchema: z.ZodObject<{ id: z.ZodString; incidentId: z.ZodString; label: z.ZodNullable<z.ZodString>; url: z.ZodString; visibility: z.ZodEnum<{ public: "public"; internal: "internal"; logged_in: "logged_in"; }>; createdAt: z.ZodDate; }, z.core.$strip>
 ```
 
 ### IncidentResolvedPayload
@@ -207,12 +207,12 @@ type IncidentUpdateEditSnapshot = z.infer<typeof IncidentUpdateEditSnapshotSchem
 
 ### IncidentUpdateEditSnapshotSchema
 ```ts
-const IncidentUpdateEditSnapshotSchema: z.ZodObject<{ message: z.ZodString; statusChange: z.ZodOptional<z.ZodEnum<{ resolved: "resolved"; monitoring: "monitoring"; investigating: "investigating"; identified: "identified"; fixing: "fixing"; }>>; visibility: z.ZodEnum<{ public: "public"; logged_in: "logged_in"; internal: "internal"; }>; createdAt: z.ZodString; editedAt: z.ZodString; }, z.core.$strip>
+const IncidentUpdateEditSnapshotSchema: z.ZodObject<{ message: z.ZodString; statusChange: z.ZodOptional<z.ZodEnum<{ resolved: "resolved"; monitoring: "monitoring"; investigating: "investigating"; identified: "identified"; fixing: "fixing"; }>>; visibility: z.ZodEnum<{ public: "public"; internal: "internal"; logged_in: "logged_in"; }>; createdAt: z.ZodString; editedAt: z.ZodString; }, z.core.$strip>
 ```
 
 ### IncidentUpdateSchema
 ```ts
-const IncidentUpdateSchema: z.ZodObject<{ id: z.ZodString; incidentId: z.ZodString; message: z.ZodString; statusChange: z.ZodOptional<z.ZodEnum<{ resolved: "resolved"; monitoring: "monitoring"; investigating: "investigating"; identified: "identified"; fixing: "fixing"; }>>; visibility: z.ZodEnum<{ public: "public"; logged_in: "logged_in"; internal: "internal"; }>; createdAt: z.ZodDate; editedAt: z.ZodOptional<z.ZodNullable<z.ZodDate>>; editHistory: z.ZodOptional<z.ZodArray<z.ZodObject<{ message: z.ZodString; statusChange: z.ZodOptional<z.ZodEnum<{ resolved: "resolved"; monitoring: "monitoring"; investigating: "investigating"; identified: "identified"; fixing: "fixing"; }>>; visibility: z.ZodEnum<{ public: "public"; logged_in: "logged_in"; internal: "internal"; }>; createdAt: z.ZodString; editedAt: z.ZodString; }, z.core.$strip>>>; createdBy: z.ZodOptional<z.ZodString>; createdByName: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+const IncidentUpdateSchema: z.ZodObject<{ id: z.ZodString; incidentId: z.ZodString; message: z.ZodString; statusChange: z.ZodOptional<z.ZodEnum<{ resolved: "resolved"; monitoring: "monitoring"; investigating: "investigating"; identified: "identified"; fixing: "fixing"; }>>; visibility: z.ZodEnum<{ public: "public"; internal: "internal"; logged_in: "logged_in"; }>; createdAt: z.ZodDate; editedAt: z.ZodOptional<z.ZodNullable<z.ZodDate>>; editHistory: z.ZodOptional<z.ZodArray<z.ZodObject<{ message: z.ZodString; statusChange: z.ZodOptional<z.ZodEnum<{ resolved: "resolved"; monitoring: "monitoring"; investigating: "investigating"; identified: "identified"; fixing: "fixing"; }>>; visibility: z.ZodEnum<{ public: "public"; internal: "internal"; logged_in: "logged_in"; }>; createdAt: z.ZodString; editedAt: z.ZodString; }, z.core.$strip>>>; createdBy: z.ZodOptional<z.ZodString>; createdByName: z.ZodOptional<z.ZodString>; }, z.core.$strip>
 ```
 
 ### IncidentUpdatedPayload
@@ -227,7 +227,7 @@ type IncidentVisibility = z.infer<typeof IncidentVisibilityEnum>;
 
 ### IncidentVisibilityEnum
 ```ts
-const IncidentVisibilityEnum: z.ZodEnum<{ public: "public"; logged_in: "logged_in"; internal: "internal"; }>
+const IncidentVisibilityEnum: z.ZodEnum<{ public: "public"; internal: "internal"; logged_in: "logged_in"; }>
 ```
 
 ### IncidentWithSystems
@@ -292,7 +292,7 @@ type UpdateIncidentLinkInput = z.infer<typeof UpdateIncidentLinkInputSchema>;
 
 ### UpdateIncidentLinkInputSchema
 ```ts
-const UpdateIncidentLinkInputSchema: z.ZodObject<{ id: z.ZodString; incidentId: z.ZodString; label: z.ZodOptional<z.ZodNullable<z.ZodString>>; url: z.ZodOptional<z.ZodString>; visibility: z.ZodOptional<z.ZodEnum<{ public: "public"; logged_in: "logged_in"; internal: "internal"; }>>; }, z.core.$strip>
+const UpdateIncidentLinkInputSchema: z.ZodObject<{ id: z.ZodString; incidentId: z.ZodString; label: z.ZodOptional<z.ZodNullable<z.ZodString>>; url: z.ZodOptional<z.ZodString>; visibility: z.ZodOptional<z.ZodEnum<{ public: "public"; internal: "internal"; logged_in: "logged_in"; }>>; }, z.core.$strip>
 ```
 
 ### deriveIncidentSignals
@@ -327,7 +327,7 @@ const incidentCollapseKey: (entityIds_0: string, ...entityIds: string[]) => stri
 
 ### incidentContract
 ```ts
-const incidentContract: { listIncidents: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ limit: z.ZodDefault<z.ZodNumber>; offset: z.ZodDefault<z.ZodNumber>; ids: z.ZodOptional<z.ZodArray<z.ZodString>>; status: z.ZodOptional<z.ZodEnum<{ resolved: "resolved"; monitoring: "monitoring"; investigating: "investigating"; identified: "identified"; fixing: "fixing"; }>>; systemId: z.Zo ...[len=22835 sha1=88f6e8c34975]
+const incidentContract: { listIncidents: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ limit: z.ZodDefault<z.ZodNumber>; offset: z.ZodDefault<z.ZodNumber>; ids: z.ZodOptional<z.ZodArray<z.ZodString>>; status: z.ZodOptional<z.ZodEnum<{ resolved: "resolved"; monitoring: "monitoring"; investigating: "investigating"; identified: "identified"; fixing: "fixing"; }>>; systemId: z.Zo ...[len=23635 sha1=3f7adc270aa5]
 ```
 
 ### incidentCreatedPayloadSchema

@@ -75,6 +75,10 @@ export const telemetryContract = {
     ai: {
       label: "Create source",
       effect: "mutate",
+      names: {
+        "bindings.streamId": { noun: "stream", read: { procedure: "listBindableStreams", items: "streams" } },
+        satelliteId: { noun: "satellite", read: { procedure: "getSatellite", plugin: "satellite", args: { id: "$id" } } },
+      },
       description:
         "Create a telemetry source that ingests data into one or more streams. Give a sourceTypeId from {{tool:telemetry.listSourceTypes}}, its config and bindings to stream ids from {{tool:telemetry.listBindableStreams}}. Any webhook secret or push token generated is redacted from the result; the operator can replace it in the UI to see a new one.",
       projectResult: projectCreatedSourceForModel,
@@ -101,6 +105,10 @@ export const telemetryContract = {
     ai: {
       label: "Update source",
       effect: "mutate",
+      names: {
+        "body.bindings.streamId": { noun: "stream", read: { procedure: "listBindableStreams", items: "streams" } },
+        "body.satelliteId": { noun: "satellite", read: { procedure: "getSatellite", plugin: "satellite", args: { id: "$id" } } },
+      },
       description:
         "Update a telemetry source's name, config, bindings, interval or enabled flag by id. Omitted secret config keys keep their stored value. Find source ids with {{tool:telemetry.listSources}}.",
     },
@@ -192,13 +200,13 @@ export const telemetryContract = {
       label: "List bindable streams",
       effect: "read",
       description:
-        "List the streams a source can be bound to for one signal (logs, metrics or traces), as id and name. Use the ids as bindings in {{tool:telemetry.createSource}}.",
+        "List the streams a source can be bound to for one signal (logs, metrics or traces), or for all of them without a signal, as id and name. Use the ids as bindings in {{tool:telemetry.createSource}}.",
     },
     userType: "authenticated",
     access: [telemetryAccess.manage],
     instanceAccess: { by: "type" },
   })
-    .input(z.object({ signal: TelemetrySignalSchema }))
+    .input(z.object({ signal: TelemetrySignalSchema.optional().describe("Leave out for the streams of every signal.") }).optional())
     .output(z.object({ streams: z.array(BindableStreamSchema) })),
 
   // ==========================================================================

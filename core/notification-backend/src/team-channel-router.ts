@@ -100,6 +100,10 @@ export function createTeamChannelHandlers({
       return teamChannels.list({ teamId: input.teamId, includeAddress: canManage });
     }),
 
+    getTeamChannel: os.getTeamChannel.handler(async ({ input, context }) =>
+      teamChannels.getVisible({ user: context.user, id: input.id }),
+    ),
+
     createTeamChannel: os.createTeamChannel.handler(async ({ input, context }) =>
       teamChannels.create({ user: context.user, input }),
     ),

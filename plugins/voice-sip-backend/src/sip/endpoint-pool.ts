@@ -11,15 +11,27 @@ import { extractErrorMessage } from "@checkstack/common";
  * `declareNonReactiveState`; this comment is the declaration.
  */
 import { createSocket } from "node:dgram";
-import { lookup } from "node:dns/promises";
+import { z } from "zod";
 import type { SipConfig } from "../config";
-import { SipEndpoint } from "./endpoint";
-import { SipRegistration } from "./register";
+import { SipEndpoint, SipTimeoutError } from "./endpoint";
+import {
+  SipSignInRefusedError,
+  SipUnavailableError,
+  SipUnreachableError,
+} from "./errors";
+import {
+  refreshDelayMs,
+  SipRegistration,
+  type RegistrationResult,
+} from "./register";
+import { systemDns, type SipCandidate, type SipDns } from "./resolve";
 
 export interface EndpointLease {
   endpoint: SipEndpoint;
   /** Address advertised in SDP/Contact (public address or detected interface). */
   address: string;
+  /** Nothing was heard on this endpoint: do not prefer it for later calls. */
+  markSilent(): void;
   release(): Promise<void>;
 }
 
@@ -27,6 +39,8 @@ export interface PoolOptions {
   t1Ms?: number;
   t2Ms?: number;
   debug?: (message: string) => void;
+  /** DNS used to find the provider (tests). */
+  dns?: SipDns;
 }
 
 interface PoolEntry {
@@ -37,28 +51,37 @@ interface PoolEntry {
     refresh?: ReturnType<typeof setTimeout>;
   }>;
   refs: number;
+  /** The config this endpoint serves, whichever address it uses. */
+  base: string;
+  candidate: SipCandidate;
+  silent: boolean;
 }
 
-/** The local interface address the OS would use to reach `host`. */
+/** The local interface address the OS would use to reach a server. */
 export async function detectLocalAddress({
-  host,
+  address,
+  family,
   port,
-}: {
-  host: string;
-  port: number;
-}): Promise<string> {
-  const target = await lookup(host);
-  const socket = createSocket(target.family === 6 ? "udp6" : "udp4");
+}: SipCandidate): Promise<string> {
+  const socket = createSocket(family === 6 ? "udp6" : "udp4");
   try {
     return await new Promise<string>((resolve, reject) => {
-      socket.once("error", reject);
-      socket.connect(port, target.address, () =>
-        resolve(socket.address().address),
-      );
+      const fail = (error: Error) =>
+        reject(new SipUnreachableError(extractErrorMessage(error)));
+      socket.once("error", fail);
+      socket.connect(port, address, () => resolve(socket.address().address));
     });
   } finally {
     socket.close();
   }
+}
+
+const portInUseSchema = z.object({
+  cause: z.object({ code: z.literal("EADDRINUSE") }),
+});
+
+export function isPortInUse({ error }: { error: unknown }): boolean {
+  return portInUseSchema.safeParse(error).success;
 }
 
 function poolKey({ config }: { config: SipConfig }): string {
@@ -79,12 +102,65 @@ export class EndpointPool {
 
   constructor(private readonly options: PoolOptions = {}) {}
 
-  async acquire({ config }: { config: SipConfig }): Promise<EndpointLease> {
-    const key = poolKey({ config });
+  get t1Ms(): number {
+    return this.options.t1Ms ?? 500;
+  }
+
+  get dns(): SipDns {
+    return this.options.dns ?? systemDns;
+  }
+
+  debug(message: string): void {
+    this.options.debug?.(message);
+  }
+
+  /** The address an endpoint of this config already uses goes first. */
+  preferLive({
+    config,
+    candidates,
+  }: {
+    config: SipConfig;
+    candidates: SipCandidate[];
+  }): SipCandidate[] {
+    const base = poolKey({ config });
+    const live = [...this.entries.values()].filter(
+      (entry) => entry.base === base && !entry.silent,
+    );
+    const inUse = (candidate: SipCandidate) =>
+      live.some(
+        (entry) =>
+          entry.candidate.address === candidate.address &&
+          entry.candidate.port === candidate.port,
+      );
+    return candidates.toSorted((a, b) => Number(inUse(b)) - Number(inUse(a)));
+  }
+
+  /**
+   * `limitMs` bounds the TCP connect and the wait for the first answer to the
+   * sign-in. Throws `SipUnreachableError` when the address does not answer, and
+   * `SipUnavailableError` when it answers the sign-in with 503.
+   */
+  async acquire({
+    config,
+    candidate,
+    limitMs,
+  }: {
+    config: SipConfig;
+    candidate: SipCandidate;
+    limitMs: number;
+  }): Promise<EndpointLease> {
+    const base = poolKey({ config });
+    const key = `${base}|${candidate.address}|${candidate.port}`;
     await this.closing.get(key);
     let entry = this.entries.get(key);
     if (entry === undefined) {
-      entry = { ready: this.create({ config, key }), refs: 0 };
+      entry = {
+        ready: this.create({ config, candidate, limitMs, key }),
+        refs: 0,
+        base,
+        candidate,
+        silent: false,
+      };
       this.entries.set(key, entry);
     }
     entry.refs++;
@@ -95,6 +171,9 @@ export class EndpointPool {
       return {
         endpoint: resolved.endpoint,
         address: resolved.address,
+        markSilent: () => {
+          claimed.silent = true;
+        },
         release: async () => {
           if (released) return;
           released = true;
@@ -114,19 +193,59 @@ export class EndpointPool {
     return this.entries.size;
   }
 
-  private async create({ config, key }: { config: SipConfig; key: string }) {
+  private async openEndpoint({
+    config,
+    candidate,
+    limitMs,
+    advertisedAddress,
+  }: {
+    config: SipConfig;
+    candidate: SipCandidate;
+    limitMs: number;
+    advertisedAddress: string;
+  }): Promise<SipEndpoint> {
+    const giveUpAt = Date.now() + limitMs;
+    for (;;) {
+      try {
+        return await SipEndpoint.create({
+          transport: config.transport,
+          address: candidate.address,
+          family: candidate.family,
+          port: candidate.port,
+          connectTimeoutMs: limitMs,
+          localPort: config.localSipPort,
+          advertisedAddress,
+          t1Ms: this.options.t1Ms,
+          t2Ms: this.options.t2Ms,
+          debug: this.options.debug,
+        });
+      } catch (error) {
+        // A fixed local port may still be held by the endpoint another call
+        // is just giving up on for a different address.
+        if (!isPortInUse({ error }) || Date.now() >= giveUpAt) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+    }
+  }
+
+  private async create({
+    config,
+    candidate,
+    limitMs,
+    key,
+  }: {
+    config: SipConfig;
+    candidate: SipCandidate;
+    limitMs: number;
+    key: string;
+  }) {
     const address =
-      config.publicAddress ??
-      (await detectLocalAddress({ host: config.host, port: config.port }));
-    const endpoint = await SipEndpoint.create({
-      transport: config.transport,
-      host: config.host,
-      port: config.port,
-      localPort: config.localSipPort,
+      config.publicAddress ?? (await detectLocalAddress(candidate));
+    const endpoint = await this.openEndpoint({
+      config,
+      candidate,
+      limitMs,
       advertisedAddress: address,
-      t1Ms: this.options.t1Ms,
-      t2Ms: this.options.t2Ms,
-      debug: this.options.debug,
     });
     endpoint.onClose({
       listener: () => {
@@ -153,15 +272,21 @@ export class EndpointPool {
             : { username: config.username, password: config.password },
         requestedExpiresSeconds: config.registerExpiresSeconds,
       });
-      const result = await registration.register().catch((error: unknown) => ({
-        ok: false as const,
-        status: 0,
-        detail: extractErrorMessage(error),
-        expiresSeconds: 0,
-      }));
+      let result: RegistrationResult;
+      try {
+        result = await registration.register({ timeoutMs: limitMs });
+      } catch (error) {
+        endpoint.close();
+        throw new SipUnreachableError(
+          error instanceof SipTimeoutError
+            ? error.message
+            : `Cannot send the sign-in: ${extractErrorMessage(error)}`,
+        );
+      }
       if (!result.ok) {
         endpoint.close();
-        throw new Error(`SIP registration failed: ${result.detail}`);
+        if (result.status === 503) throw new SipUnavailableError(result.detail);
+        throw new SipSignInRefusedError(result.detail, result.status);
       }
       created.registration = registration;
       const scheduleRefresh = ({ seconds }: { seconds: number }) => {
@@ -176,7 +301,7 @@ export class EndpointPool {
               )
               .catch(() => scheduleRefresh({ seconds: 30 }));
           },
-          Math.max(10, seconds * 0.8) * 1000,
+          refreshDelayMs({ seconds }),
         );
         timer.unref();
         created.refresh = timer;

@@ -322,7 +322,7 @@ const ListPatternsAcrossStreamsSchema: z.ZodObject<{ streamIds: z.ZodOptional<z.
 
 ### ListPatternsSchema
 ```ts
-const ListPatternsSchema: z.ZodObject<{ streamId: z.ZodString; limit: z.ZodDefault<z.ZodNumber>; includeHidden: z.ZodDefault<z.ZodBoolean>; bands: z.ZodOptional<z.ZodArray<z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; debug: "debug"; trace: "trace"; fatal: "fatal"; }>>>; orderBy: z.ZodDefault<z.ZodEnum<{ lastSeenAt: "lastSeenAt"; totalCount: "totalCount"; }>>; }, z.core.$strip>
+const ListPatternsSchema: z.ZodObject<{ streamId: z.ZodString; limit: z.ZodDefault<z.ZodNumber>; ids: z.ZodOptional<z.ZodArray<z.ZodString>>; includeHidden: z.ZodDefault<z.ZodBoolean>; bands: z.ZodOptional<z.ZodArray<z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; debug: "debug"; trace: "trace"; fatal: "fatal"; }>>>; orderBy: z.ZodDefault<z.ZodEnum<{ lastSeenAt: "lastSeenAt"; totalCount: "totalCount"; }>>; }, z.core.$strip>
 ```
 
 ### ListServiceNamesResult
@@ -447,7 +447,7 @@ interface LogsWallSummary { frames: TimeSeriesFrame[]; summary?: string; }
 
 ### LogstreamApi
 ```ts
-const LogstreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ rawRetentionDays: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; info ...[len=35488 sha1=25e9c3a5a2ae]
+const LogstreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ rawRetentionDays: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; info ...[len=36193 sha1=e10a4efd287a]
 ```
 
 ### LogstreamSignalEventType
@@ -1062,7 +1062,7 @@ const logstreamCapabilities: Record<"view" | "operate" | "edit", CapabilityDefin
 
 ### logstreamContract
 ```ts
-const logstreamContract: { createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ rawRetentionDays: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; infoSampleRate:  ...[len=35475 sha1=a1f6fd77ebe4]
+const logstreamContract: { createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ rawRetentionDays: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; infoSampleRate:  ...[len=36180 sha1=bbc99b07b865]
 ```
 
 ### logstreamProblemCollapseKey
@@ -1087,7 +1087,7 @@ const logstreamRoutes: { pluginId: string; routes: { detail: RouteDefinition<"st
 
 ### logstreamSettingsSection
 ```ts
-const logstreamSettingsSection: { readonly pageId: "telemetry"; readonly pluginId: string; readonly section: { readonly id: "log-streams"; readonly label: "Log streams"; readonly description: "Log streams you can change, with their ingest tokens and sources."; readonly keywords: readonly ["logs", "ingest", "stream", "token"]; readonly gate: { readonly any: readonly [{ readonly procedure: ContractP ...[len=6740 sha1=d221caa83dd2]
+const logstreamSettingsSection: { readonly pageId: "telemetry"; readonly pluginId: string; readonly section: { readonly id: "log-streams"; readonly label: "Log streams"; readonly description: "Log streams you can change, with their ingest tokens and sources."; readonly keywords: readonly ["logs", "ingest", "stream", "token"]; readonly gate: { readonly any: readonly [{ readonly procedure: ContractP ...[len=7046 sha1=38fdd5152fdc]
 ```
 
 ### logstreamStreamStoryLink

@@ -46,6 +46,7 @@ import {
   NotificationApi,
 } from "@checkstack/notification-common";
 import { IncidentService } from "./service";
+import { incidentNameColumns, toIncidentResource } from "./resource-name";
 import { createIncidentAftermath } from "./aftermath";
 import { createRouter } from "./router";
 import { CatalogApi, catalogResourceTypes, catalogSystemResource } from "@checkstack/catalog-common";
@@ -215,18 +216,18 @@ export default createBackendPlugin({
             resolve: async ({ ids }) => {
               if (ids.length === 0) return new Map();
               const rows = await typedDb
-                .select({ id: schema.incidents.id, title: schema.incidents.title })
+                .select(incidentNameColumns)
                 .from(schema.incidents)
                 .where(inArray(schema.incidents.id, ids));
-              return new Map(rows.map((r) => [r.id, { id: r.id, name: r.title }]));
+              return new Map(rows.map((r) => [r.id, toIncidentResource(r)]));
             },
             search: async ({ query, limit }) => {
               const rows = await typedDb
-                .select({ id: schema.incidents.id, title: schema.incidents.title })
+                .select(incidentNameColumns)
                 .from(schema.incidents)
                 .where(ilike(schema.incidents.title, containsPattern(query)))
                 .limit(limit);
-              return { items: rows.map((r) => ({ id: r.id, name: r.title })) };
+              return { items: rows.map((r) => toIncidentResource(r)) };
             },
           },
           links: {
