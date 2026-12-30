@@ -24,20 +24,32 @@ export interface PageReads {
  *    page that did not load is a lie;
  *  - paused (explicit pause or an absolute range) -> "Paused at <time>";
  *  - socket down -> stale, with the age of the page;
+ *  - the socket is back but the page holds data from before -> still stale
+ *    until it is loaded again, because changes may have been missed;
  *  - otherwise live.
  */
 export function freshnessState({
   isConnected,
   reads,
   paused,
+  reconnectedAt,
 }: {
   isConnected: boolean;
   reads: PageReads;
   paused: { at: Date } | undefined;
+  /** When the connection last came back, if it ever dropped. */
+  reconnectedAt?: Date;
 }): FreshnessState {
   if (reads.failed) return { mode: "failed" };
   if (paused !== undefined) return { mode: "paused", pausedAt: paused.at };
-  return { mode: isConnected ? "live" : "stale", updatedAt: reads.oldestAt };
+  const missed =
+    reconnectedAt !== undefined &&
+    reads.oldestAt !== undefined &&
+    reads.oldestAt < reconnectedAt;
+  return {
+    mode: isConnected && !missed ? "live" : "stale",
+    updatedAt: reads.oldestAt,
+  };
 }
 
 /** The slice of a cached query the marker looks at. */

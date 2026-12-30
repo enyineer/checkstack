@@ -11,6 +11,18 @@ const t = (s: number) => new Date(s * 1000);
 const fresh = { oldestAt: t(6), failed: false };
 
 describe("freshnessState", () => {
+  it("stays stale after a reconnect until the page's data is loaded again", () => {
+    const state = (oldest: number) =>
+      freshnessState({
+        isConnected: true,
+        reads: { oldestAt: t(oldest), failed: false },
+        paused: undefined,
+        reconnectedAt: t(5),
+      }).mode;
+    expect(state(4)).toBe("stale");
+    expect(state(6)).toBe("live");
+  });
+
   it("is paused whenever the scope is paused", () => {
     expect(
       freshnessState({ isConnected: true, reads: fresh, paused: { at: t(3) } }),

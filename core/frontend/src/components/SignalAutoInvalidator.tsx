@@ -27,6 +27,7 @@ import {
   scopePauseStore,
   type PauseBuffer,
 } from "../shell/scope/pause-store";
+import { scopeReconnectStore } from "../shell/scope/reconnect-store";
 
 /**
  * Trailing debounce window for coalescing invalidations.
@@ -46,6 +47,12 @@ const INVALIDATION_WINDOW_MS = 300;
  * never close and an open page would keep its old state.
  */
 const INVALIDATION_MAX_WAIT_MS = 2000;
+
+/**
+ * The catch-up after a reconnect starts after a random delay up to this long: a
+ * rolling deploy reconnects every browser at once.
+ */
+const RECONNECT_SPREAD_MS = 3000;
 
 /**
  * Subscribes to every incoming signal and invalidates the matching plugin's
@@ -81,7 +88,8 @@ const INVALIDATION_MAX_WAIT_MS = 2000;
  * still runs is never canceled (see {@link invalidateTarget}).
  *
  * When the live connection comes back after an interruption, the queries of
- * every plugin are invalidated the same way.
+ * every plugin are invalidated the same way, after a random delay. Until a
+ * page's data is loaded again the freshness marker says "Stale".
  *
  * Renders nothing. Mount once near the QueryClientProvider so its useQueryClient
  * call resolves to the same client used by the rest of the app.
@@ -122,12 +130,17 @@ export function SignalAutoInvalidator(): React.ReactNode {
     });
   }
 
+  const catchUpRef = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
+
   useEffect(() => {
     const unsubscribe = scopePauseStore.subscribe((paused) => {
       if (!paused) bufferRef.current?.flush();
     });
     return () => {
       unsubscribe();
+      clearTimeout(catchUpRef.current);
       coalescerRef.current?.dispose();
       coalescerRef.current = null;
     };
@@ -155,9 +168,13 @@ export function SignalAutoInvalidator(): React.ReactNode {
   // Signals sent while the connection was down are not repeated, so every
   // plugin with data on the page may have changed.
   useSignalReconnected(() => {
-    for (const pluginId of pluginIdsInCache({ queryClient })) {
-      bufferRef.current?.submit({ pluginId });
-    }
+    scopeReconnectStore.markReconnected(new Date());
+    clearTimeout(catchUpRef.current);
+    catchUpRef.current = setTimeout(() => {
+      for (const pluginId of pluginIdsInCache({ queryClient })) {
+        bufferRef.current?.submit({ pluginId });
+      }
+    }, Math.random() * RECONNECT_SPREAD_MS);
   });
 
   return null;
