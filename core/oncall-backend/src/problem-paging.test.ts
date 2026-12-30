@@ -2,6 +2,10 @@ import { describe, expect, test } from "bun:test";
 import type { ActiveProblem } from "@checkstack/problems-common";
 import { matchPagesWithProblems, onProblemOpened } from "./problem-paging";
 import { FakePageStore } from "./page-store-fake";
+import {
+  EVERY_PROBLEM_FILTER,
+  type PolicyAlertFilter,
+} from "@checkstack/oncall-common";
 import type { ResolvedOnCall } from "./paging-service";
 
 const NOW = Date.parse("2026-03-01T10:00:00Z");
@@ -10,6 +14,7 @@ const minutesAgo = (minutes: number) => new Date(NOW - minutes * 60_000);
 const aProblem = (extra: Partial<ActiveProblem> = {}): ActiveProblem => ({
   id: "p1",
   systemId: "sys-1",
+  kindId: "healthcheck.check-failing",
   title: "Check failing",
   severity: "critical",
   muted: false,
@@ -17,6 +22,8 @@ const aProblem = (extra: Partial<ActiveProblem> = {}): ActiveProblem => ({
   noticedAt: minutesAgo(5),
   lastBadAt: minutesAgo(1),
   recovering: false,
+  escalatedAt: null,
+  takenAt: null,
   ...extra,
 });
 const resolved = (userIds: string[]): ResolvedOnCall => ({
@@ -24,6 +31,8 @@ const resolved = (userIds: string[]): ResolvedOnCall => ({
   policyId: null,
   scheduleId: "sch",
   unknownReason: null,
+  alertFilter: null,
+  scheduleUserIds: userIds,
   chain: {
     repeatCount: 0,
     levels: [{ timeoutMinutes: 15, callFlowId: null, userIds }],
@@ -153,7 +162,9 @@ describe("matching pages with problems", () => {
     problems,
     withPolicy = ["sys-1"],
     pageSize = 500,
+    filter = EVERY_PROBLEM_FILTER,
   }: {
+    filter?: PolicyAlertFilter;
     problems: ActiveProblem[];
     withPolicy?: string[];
     pageSize?: number;
@@ -207,8 +218,12 @@ describe("matching pages with problems", () => {
               .slice(0, pageSize);
           },
           pageSize,
-          systemsWithPolicy: async ({ systemIds }) =>
-            new Set(systemIds.filter((id) => withPolicy.includes(id))),
+          policyFiltersFor: async ({ systemIds }) =>
+            new Map(
+              systemIds
+                .filter((id) => withPolicy.includes(id))
+                .map((id) => [id, filter]),
+            ),
           openFor: async ({ problem }) => {
             if (state.failing.has(problem.id)) throw new Error("cannot open");
             opened.push(problem.id);
@@ -285,23 +300,54 @@ describe("matching pages with problems", () => {
       expect((await match({ problems: [problem] }).run()).opened).toBe(0);
     }
   });
+
+  const critical: PolicyAlertFilter = {
+    minSeverity: "error",
+    problemKindIds: null,
+  };
+
+  test("the reconciliation does not open what the filter holds back", async () => {
+    const m = match({
+      problems: [aProblem({ severity: "warning" })],
+      filter: critical,
+    });
+    expect((await m.run()).opened).toBe(0);
+    expect(m.opened).toEqual([]);
+  });
+
+  test("the reconciliation opens a rise whose event was lost, however old the problem", async () => {
+    const risen = aProblem({
+      noticedAt: minutesAgo(3 * 24 * 60),
+      escalatedAt: minutesAgo(5),
+    });
+    const m = match({ problems: [risen], filter: critical });
+    expect((await m.run()).opened).toBe(1);
+    // Alerting for every severity, a rise is no news.
+    expect((await match({ problems: [risen] }).run()).opened).toBe(0);
+  });
+
+  test("the reconciliation alerts for a problem a changed policy now covers, unless a person has it", async () => {
+    const warning = aProblem({ severity: "warning" });
+    expect((await match({ problems: [warning] }).run()).opened).toBe(1);
+    const taken = aProblem({ severity: "warning", takenAt: minutesAgo(2) });
+    expect((await match({ problems: [taken] }).run()).opened).toBe(0);
+    // Taken during an earlier time it started: that was another one.
+    const earlier = aProblem({ takenAt: minutesAgo(60) });
+    expect((await match({ problems: [earlier] }).run()).opened).toBe(1);
+    // It got worse after the person took it.
+    const worse = aProblem({
+      takenAt: minutesAgo(4),
+      escalatedAt: minutesAgo(3),
+    });
+    expect((await match({ problems: [worse], filter: critical }).run()).opened).toBe(1);
+  });
 });
 
 describe("a problem that resolved before the page could open", () => {
   test("is skipped, not retried", async () => {
     expect(
       await onProblemOpened({
-        problem: {
-          id: "p1",
-          systemId: "sys",
-          title: "Down",
-          severity: "critical",
-          muted: false,
-          episode: 1,
-          noticedAt: new Date(),
-          lastBadAt: new Date(),
-          recovering: false,
-        },
+        problem: aProblem(),
         paging: { openPage: async () => ({ kind: "closed" }) },
         resolveOnCall: async () => {
           throw new Error("not asked");
@@ -311,5 +357,65 @@ describe("a problem that resolved before the page could open", () => {
         },
       }),
     ).toBe("skipped-over");
+  });
+});
+
+describe("a problem and a policy's filter", () => {
+  const critical: PolicyAlertFilter = {
+    minSeverity: "error",
+    problemKindIds: null,
+  };
+
+  test("gives the policy the problem to judge, and why", async () => {
+    const t = run({ open: { kind: "opened", pageId: "pg" } });
+    await t.result;
+    expect(t.opened).toMatchObject([
+      {
+        onlyWhen: {
+          severity: "critical",
+          kindId: "healthcheck.check-failing",
+          cause: "started",
+        },
+      },
+    ]);
+  });
+
+  test("held back, it still gets the person on call as its responder", async () => {
+    const t = run({
+      open: {
+        kind: "filtered",
+        decision: "below-severity",
+        scheduleUserIds: ["carol"],
+      },
+    });
+    expect(await t.result).toBe("skipped-filtered");
+    expect(t.responders).toEqual([
+      { problemId: "p1", userId: "carol", onlyIfUnset: true },
+    ]);
+  });
+
+  test("a rise changes no responder", async () => {
+    const responders: unknown[] = [];
+    for (const kind of ["filtered", "no-policy"] as const) {
+      await onProblemOpened({
+        problem: aProblem(),
+        cause: "rose",
+        paging: {
+          openPage: async () =>
+            kind === "filtered"
+              ? {
+                  kind,
+                  decision: "nothing-to-raise",
+                  scheduleUserIds: ["carol"],
+                }
+              : { kind },
+        },
+        resolveOnCall: async () => resolved(["carol"]),
+        setResponder: async (args) => {
+          responders.push(args);
+        },
+      });
+    }
+    expect(responders).toEqual([]);
   });
 });

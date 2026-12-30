@@ -1,3 +1,4 @@
+import { EVERY_PROBLEM_FILTER } from "@checkstack/oncall-common";
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 import { Versioned } from "@checkstack/common";
@@ -82,8 +83,12 @@ function resolverFor(world: World) {
         targets.some((t) => t.kind === a.targetKind && t.id === a.targetId),
       ),
     listAllAttachments: async () => world.attachments,
-    getPolicyDefinition: async ({ id }: { id: string }) =>
-      world.policies.find((p) => p.id === id),
+    getPolicyDefinition: async ({ id }: { id: string }) => {
+      const policy = world.policies.find((p) => p.id === id);
+      return policy ? { ...EVERY_PROBLEM_FILTER, ...policy } : undefined;
+    },
+    policyAlertFilters: async ({ ids }: { ids: string[] }) =>
+      new Map(ids.map((id) => [id, EVERY_PROBLEM_FILTER])),
   } as unknown as OncallService;
   const providers = createScheduleProviderRegistry({
     connections: {
@@ -145,9 +150,11 @@ describe("OnCallResolver", () => {
     });
     const systemIds = ["sys-1", "sys-2", "sys-3"];
     const ask = async (attachments: AttachmentDefinition[]) => [
-      ...(await resolverFor({ ...base, attachments }).systemsWithPolicy({
-        systemIds,
-      })),
+      ...(
+        await resolverFor({ ...base, attachments }).policyFiltersFor({
+          systemIds,
+        })
+      ).keys(),
     ];
     expect(await ask([attach("group", "group-1", "pol")])).toEqual([
       "sys-1",
@@ -396,7 +403,11 @@ describe("OnCallResolver", () => {
         },
       ],
     }).resolveForSystem({ systemId: "sys-1", at });
-    expect(result.policy).toEqual({ id: "pol", name: "Standard" });
+    expect(result.policy).toEqual({
+      id: "pol",
+      name: "Standard",
+      ...EVERY_PROBLEM_FILTER,
+    });
     expect(result.repeatCount).toBe(1);
     expect(result.escalation.map((l) => l.users.map((u) => u.userId))).toEqual([
       ["bob"],

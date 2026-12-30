@@ -129,6 +129,7 @@ function build({
 }: { providerCanAlert?: boolean } = {}) {
   const saved: Array<{ externalServiceSecret?: string | null }> = [];
   const router = createOncallRouter({
+    installedProblemKinds: async () => [],
     pageLinkReader: () => ({}) as never,
     service: {
       listSchedulesByIds: async ({ ids }: { ids: string[] }) =>

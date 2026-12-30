@@ -645,6 +645,9 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
     expect(first).toEqual([
       {
         id: problemId ?? "",
+        kindId: fixtureHealthKind.id,
+        escalatedAt: null,
+        takenAt: null,
         systemId: "sys-1",
         title: "Down",
         severity: "error",

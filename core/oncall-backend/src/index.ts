@@ -47,6 +47,7 @@ import {
   oncallRoutes,
   oncallTourContribution,
   pluginMetadata,
+  type ProblemAlertCause,
   policyResource,
   scheduleResource,
 } from "@checkstack/oncall-common";
@@ -437,11 +438,14 @@ export default createBackendPlugin({
         /** Page for a problem as it is now (or assign the responder). */
         const openForProblem = ({
           problem,
+          cause,
         }: {
           problem: ActiveProblem | undefined;
+          cause?: ProblemAlertCause;
         }) =>
           onProblemOpened({
             problem,
+            cause,
             paging,
             resolveOnCall,
             setResponder: async ({ problemId, userId, onlyIfUnset }) => {
@@ -523,7 +527,7 @@ export default createBackendPlugin({
               paging,
               listActiveProblems: (input) => problems.listActiveProblems(input),
               pageSize: ACTIVE_PROBLEMS_PAGE,
-              systemsWithPolicy: (args) => resolver.systemsWithPolicy(args),
+              policyFiltersFor: (args) => resolver.policyFiltersFor(args),
               openFor: openForProblem,
             });
             if (opened + resolved > 0) {
@@ -619,6 +623,12 @@ export default createBackendPlugin({
             },
             secretNames: () =>
               rpcClient.forPlugin(SecretsApi).listSecretNames(),
+            installedProblemKinds: async () => {
+              const kinds = await rpcClient
+                .forPlugin(ProblemsApi)
+                .listProblemKinds();
+              return kinds.map((kind) => kind.kindId);
+            },
             usersWithoutAlertChannel,
             usersWithOperate,
             usersWithTeamOperate: async ({ userIds, systemIds }) => {
@@ -900,17 +910,20 @@ export default createBackendPlugin({
         };
         // A problem on a system with on-call started, came back after it closed,
         // or is still there when its mute ends: page (policy) or assign the
-        // responder (schedule alone). Once per cluster.
-        for (const [event, hook] of [
-          ["opened", problemHooks.opened],
-          ["returned", problemHooks.flapping],
-          ["unmuted", problemHooks.unmuted],
+        // responder (schedule alone). One that got worse pages where the policy's
+        // minimum severity held it back. Once per cluster.
+        for (const [event, hook, cause] of [
+          ["opened", problemHooks.opened, "started"],
+          ["returned", problemHooks.flapping, "started"],
+          ["unmuted", problemHooks.unmuted, "started"],
+          ["escalated", problemHooks.escalated, "rose"],
         ] as const) {
           onHook({
             hook,
             listener: async ({ problemId }) => {
               await openForProblem({
                 problem: await activeProblem({ problemId }),
+                cause,
               });
             },
             options: {

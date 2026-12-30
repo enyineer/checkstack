@@ -1,0 +1,1 @@
+ALTER TABLE "problems" ADD COLUMN "responder_picked_at" timestamp with time zone;

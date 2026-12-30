@@ -15,6 +15,7 @@
   "dependencies": {
     "@checkstack/catalog-common": "workspace:*",
     "@checkstack/common": "workspace:*",
+    "@checkstack/problems-common": "workspace:*",
     "@checkstack/tips-common": "workspace:*",
     "zod": "^4.2.1"
   },

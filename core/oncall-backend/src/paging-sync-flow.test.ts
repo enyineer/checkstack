@@ -93,6 +93,8 @@ function harness({
       policyId: "pol",
       scheduleId: "sch",
       unknownReason: null,
+      alertFilter: null,
+      scheduleUserIds: [],
       chain,
     }),
     userNames: async ({ ids }) =>

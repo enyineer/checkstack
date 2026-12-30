@@ -81,6 +81,8 @@ const threeSteps: EscalationPolicy = {
   name: "Default",
   description: null,
   repeatCount: 0,
+  minSeverity: "info" as const,
+  problemKindIds: null,
   createdAt: new Date(0),
   updatedAt: new Date(0),
   levels: [0, 1, 2].map((position) => ({

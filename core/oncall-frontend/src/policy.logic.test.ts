@@ -63,6 +63,8 @@ describe("policy drafts", () => {
       name: "Default",
       description: "d",
       repeatCount: 1,
+      minSeverity: "info" as const,
+      problemKindIds: null,
       createdAt: new Date(0),
       updatedAt: new Date(0),
       levels: [

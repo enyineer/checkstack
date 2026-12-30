@@ -29,6 +29,7 @@ const row: ProblemRow = {
   flapStartedAt: null,
   occurrence: 1,
   responderUserId: null,
+    responderPickedAt: null,
   recoveryMs: 0,
   flapLookbackMs: null,
   evidenceAtOpen: {},

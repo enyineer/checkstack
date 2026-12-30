@@ -10,7 +10,7 @@ import {
   boolean,
   bigserial,
 } from "drizzle-orm/pg-core";
-import type { Restriction } from "@checkstack/oncall-common";
+import type { AlertMinSeverity, Restriction } from "@checkstack/oncall-common";
 
 /**
  * On-call schedules. A schedule is native (`oncall.native`; its layers below are the source of
@@ -120,6 +120,10 @@ export const escalationPolicies = pgTable("escalation_policies", {
   name: text("name").notNull(),
   description: text("description"),
   repeatCount: integer("repeat_count").notNull().default(0),
+  /** Lowest problem severity that alerts by itself; "info" is every problem. */
+  minSeverity: text("min_severity").$type<AlertMinSeverity>().notNull().default("info"),
+  /** The problem kinds that alert by themselves; null is all kinds. */
+  problemKindIds: jsonb("problem_kind_ids").$type<string[]>(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

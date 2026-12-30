@@ -33,6 +33,8 @@ const existing: EscalationPolicy = {
   name: "Production incidents",
   description: null,
   repeatCount: 1,
+  minSeverity: "info" as const,
+  problemKindIds: null,
   createdAt: new Date(0),
   updatedAt: new Date(0),
   levels: [
