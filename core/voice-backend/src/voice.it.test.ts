@@ -389,6 +389,35 @@ describe.skipIf(!isIntegrationEnabled())(
         ).toMatchObject({ id: other.id, source: "requested" });
       });
 
+      it("keeps a flow's language: a German flow needs German texts, and resolves as German", async () => {
+        await expect(
+          flows.create({
+            input: { name: "Deutsch", language: "de", graph: ackFlow() },
+          }),
+        ).rejects.toThrow("in German");
+        const german = await flows.create({
+          input: {
+            name: "Deutsch",
+            language: "de",
+            graph: defaultCallFlowGraph({ language: "de" }),
+          },
+        });
+        expect(german.language).toBe("de");
+        expect(
+          await flows.resolve({ requestedFlowId: german.id }),
+        ).toMatchObject({ id: german.id, language: "de" });
+        // Changing the language needs the texts in the new one, and keeps the row.
+        await expect(
+          flows.update({ input: { id: german.id, language: "en" } }),
+        ).rejects.toThrow("in English");
+        const renamed = await flows.update({
+          input: { id: german.id, name: "Alarmanruf" },
+        });
+        expect(renamed.language).toBe("de");
+        const [summary] = await flows.list({ scope: { kind: "all", except: [] } });
+        expect(summary?.language).toBe("de");
+      });
+
       it("rejects a connection to a node that does not exist, through the API, and stores nothing", async () => {
         const router = plugin.routerAt<ReturnType<typeof createVoiceRouter>>();
         const bad: FlowGraph = {
@@ -584,7 +613,7 @@ describe.skipIf(!isIntegrationEnabled())(
           subjects: [{ kind: "catalog.system", id: "s1", name: "Checkout" }],
           interactive: { acknowledge: { actionId: ackActionId } },
         },
-        strategyConfig: { locale: "en" },
+        strategyConfig: {},
         userConfig: { phoneNumber: "+4915123456789" },
         layoutConfig: undefined,
         logger: console,
