@@ -124,3 +124,43 @@ describe("UserChannelCard secret settings", () => {
     expect(view.getByText("Unsaved changes")).toBeTruthy();
   });
 });
+
+describe("UserChannelCard switch", () => {
+  const nothing = async () => {};
+  const view = (value: UserDeliveryChannel, onToggle: () => Promise<void>) => (
+    <UserChannelCard
+      channel={value}
+      onToggle={onToggle}
+      onConnect={nothing}
+      onDisconnect={nothing}
+      onSaveConfig={nothing}
+      onTest={async () => ({ success: true })}
+    />
+  );
+  const off = channel({ enabled: false, isConfigured: true });
+
+  it("goes back to the stored value when the change fails", async () => {
+    const screen = render(
+      view(off, async () => {
+        throw new Error("offline");
+      }),
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByRole("switch"));
+    });
+    expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByText("Off")).toBeTruthy();
+  });
+
+  it("shows the new value while saving and follows the server afterwards", async () => {
+    const screen = render(view(off, nothing));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("switch"));
+    });
+    expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("true");
+    screen.rerender(view({ ...off, enabled: true }, nothing));
+    // Changed elsewhere: the card follows.
+    screen.rerender(view(off, nothing));
+    expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("false");
+  });
+});

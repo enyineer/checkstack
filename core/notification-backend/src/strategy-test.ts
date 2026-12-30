@@ -1,5 +1,6 @@
 import { type ErasedNotificationSendContext, type NotificationPayload } from "@checkstack/notification-backend-api";
 import { listConfigSecrets, mergeConfigSecrets } from "@checkstack/backend-api";
+import { assertKeptSecretsStayWithDestination } from "@checkstack/secrets-backend-api";
 import type { Logger } from "@checkstack/common";
 import {
   extractErrorMessage,
@@ -115,6 +116,15 @@ export async function testStrategyDraft({
   now?: () => number;
 }): Promise<StrategyTestResult> {
   const schema = strategy.config.schema;
+  // Testing connects with the draft, so a kept secret is checked like on save.
+  if (draftConfig) {
+    await assertKeptSecretsStayWithDestination({
+      schema,
+      stored: storedConfig,
+      incoming: draftConfig,
+      what: "channel settings",
+    });
+  }
   const candidate = draftConfig
     ? mergeConfigSecrets({ schema, incoming: draftConfig, stored: storedConfig })
     : storedConfig;

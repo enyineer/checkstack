@@ -24,3 +24,8 @@ export {
   type SettingsChange,
   type SettingsSecretVerdict,
 } from "./settings-secret-access";
+export {
+  assertKeptSecretsStayWithDestination,
+  keptSecretsAtNewDestination,
+  REENTER_SECRET_MESSAGE,
+} from "./kept-secret-destination";

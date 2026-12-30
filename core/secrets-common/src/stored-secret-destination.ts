@@ -217,6 +217,16 @@ function scanScope({
   ): void => {
     if (isSecretSchema(schema)) {
       visitSecret(incoming, stored, path);
+      // An address that is itself secret (a webhook URL): a new value redirects
+      // the OTHER stored secrets of the same config.
+      if (
+        isAddress(schema) &&
+        !isBlank(incoming) &&
+        !isSecretClearSentinel(incoming) &&
+        incoming !== stored
+      ) {
+        scan.changedDestinations.push(path);
+      }
       return;
     }
     if (isSecretEnvSchema(schema)) {

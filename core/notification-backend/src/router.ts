@@ -170,6 +170,7 @@ import {
   type UserFanOut,
 } from "./fan-out-store";
 import { usersWithoutAlertChannel } from "./alert-channels";
+import { assertKeptSecretsStayWithDestination } from "@checkstack/secrets-backend-api";
 import { createSendTransactional } from "./send-transactional";
 import { createNotifyUsers } from "./notify-users";
 import { z } from "zod";
@@ -395,6 +396,12 @@ export const createNotificationRouter = ({
       });
     }
     const stored = await strategyService.getUserPreference(userId, strategy.qualifiedId);
+    await assertKeptSecretsStayWithDestination({
+      schema: strategy.userConfig.schema,
+      stored: toConfigRecord(stored?.userConfig),
+      incoming: userConfig,
+      what: "channel settings",
+    });
     const parsed = strategy.userConfig.safeValidate(
       mergeConfigSecrets({
         schema: strategy.userConfig.schema,
@@ -412,6 +419,22 @@ export const createNotificationRouter = ({
         )
         .join("; "),
     });
+  };
+
+  /** The saved admin settings of a channel; a save replaces unreadable ones. */
+  const readableStrategyConfig = async ({
+    strategy,
+  }: {
+    strategy: RegisteredNotificationStrategy;
+  }): Promise<Record<string, unknown> | undefined> => {
+    try {
+      return toConfigRecord(await strategyService.getStrategyConfig({ strategy }));
+    } catch (error) {
+      logger.warn(
+        `[notification] Saved settings of ${strategy.qualifiedId} cannot be read: ${extractErrorMessage(error)}`,
+      );
+      return undefined;
+    }
   };
 
   const logAccessResolverError = (error: unknown) => {
@@ -1777,6 +1800,16 @@ export const createNotificationRouter = ({
         const strategy = strategyRegistry.getStrategy({ qualifiedId: strategyId });
         if (!strategy) {
           throw notFound({ what: "Strategy", id: strategyId });
+        }
+
+        // Before any write: a changed address must not keep a stored secret.
+        if (config !== undefined) {
+          await assertKeptSecretsStayWithDestination({
+            schema: strategy.config.schema,
+            stored: await readableStrategyConfig({ strategy }),
+            incoming: config,
+            what: "channel settings",
+          });
         }
 
         // Update meta-config (enabled state)
