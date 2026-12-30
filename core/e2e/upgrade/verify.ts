@@ -490,7 +490,9 @@ export async function verifyUpgraded({
     expectThat(page.blocks.length === 11, `${page.blocks.length} of 11 blocks`);
     const block = (id: string) => text(page.blocks.find((entry) => entry.id === id)?.data);
     expectThat(block("s").includes("Orders database"), `system health: ${block("s")}`);
-    expectThat(block("g").includes("Checkout API"), `group status: ${block("g")}`);
+    // Block "s" calls the system "Checkout". Since 1.0 that name counts for the whole page.
+    expectThat(block("g").includes('"label":"Checkout"'), `group status: ${block("g")}`);
+    expectThat(!text(page).includes("Checkout API"), `the internal name is public: ${text(page).slice(0, 900)}`);
     expectThat(block("i").includes("Checkout errors"), `incidents: ${block("i")}`);
     expectThat(block("m").includes("Database upgrade"), `maintenance: ${block("m")}`);
     const subscribers = text(await call("statuspage/v1/listStatusPageSubscribers", { statusPageId: ids.statusPage }));
