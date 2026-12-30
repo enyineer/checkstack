@@ -332,6 +332,18 @@ describe("element picker", () => {
     });
   });
 
+  it("stays closed when the test ends after it was closed", async () => {
+    const answer = Promise.withResolvers<ReturnType<typeof snapshotEnvelope>>();
+    mount({ initial: SAMPLE_STEPS, secretEnv: { PASSWORD: "x" }, test: { run: () => answer.promise } });
+    fireEvent.click(card("Click button 'Sign in'"));
+    fireEvent.click(within(screen.getByTestId("step-panel-click")).getByRole("button", { name: /Pick on page/ }));
+    const picker = await screen.findByTestId("snapshot-picker");
+    fireEvent.keyDown(picker, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByTestId("snapshot-picker")).toBeNull());
+    await act(async () => answer.resolve(snapshotEnvelope({ itemId: ITEM })));
+    expect(screen.queryByTestId("snapshot-picker")).toBeNull();
+  });
+
   it("is off for the first step, with the reason", () => {
     mount({ initial: SAMPLE_STEPS, secretEnv: { PASSWORD: "x" }, test: {} });
     fireEvent.click(card("Type 'monitor@example.com' into field labeled 'Email address'"));
