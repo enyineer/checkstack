@@ -72,6 +72,38 @@ describe("aggregateReports", () => {
     expect(stats.routes.map((r) => r.key)).not.toContain("rare.page");
   });
 
+  it("never publishes a rarely reported size, alone or summed", async () => {
+    const rareSizes = (count: number) =>
+      Object.fromEntries(
+        Array.from({ length: count }, (_, i) => [`catalog.rare${i}`, "1001+"]),
+      );
+    const withSizes = ({ n, sizes }: { n: number; sizes: Record<string, string> }) => {
+      const row = stored({ n });
+      const report = JSON.parse(row.payload);
+      Object.assign(report.basic.sizes, sizes);
+      return { ...row, payload: JSON.stringify(report) };
+    };
+
+    // One installation with six rare sizes must not add up to a published 6.
+    const alone = await aggregateReports({
+      rows: [
+        withSizes({ n: 1, sizes: rareSizes(6) }),
+        ...[2, 3, 4, 5].map((n) => stored({ n })),
+      ],
+      generatedAt: "x",
+    });
+    expect(alone.sizes.other).toBeUndefined();
+
+    // Enough installations: only their number, never a bucket.
+    const many = await aggregateReports({
+      rows: [1, 2, 3, 4, 5].map((n) =>
+        withSizes({ n, sizes: { [`catalog.only${n}`]: "1001+" } }),
+      ),
+      generatedAt: "x",
+    });
+    expect(many.sizes.other).toEqual([{ key: "other", installations: 5 }]);
+  });
+
   it("skips unparseable payloads and flattens to daily rows", async () => {
     const rows = [
       { installationId: "a", periodStart: "2026-12-08T00:00:00.000Z", payload: "{" },

@@ -41,7 +41,7 @@ export interface TallyEntry {
   installations: InstallationSet;
 }
 
-const newEntry = (): TallyEntry => ({
+export const newEntry = (): TallyEntry => ({
   total: 0,
   installations: new InstallationSet(),
 });

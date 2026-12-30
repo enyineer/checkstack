@@ -2,6 +2,7 @@ import { parseStoredReports, type StoredReports } from "./stored-reports";
 import {
   K_ANONYMITY_THRESHOLD,
   mergeEntry,
+  newEntry,
   OTHER_KEY,
   Tally,
   type TallyEntry,
@@ -144,38 +145,43 @@ export async function aggregateReports({
     }
   }
 
-  const sizes = new Map<string, Map<string, number>>();
+  const sizes = new Map<string, Map<string, TallyEntry>>();
   for (const [key, entry] of sizeBuckets.entries) {
     // A bucket (`11-50`) never contains the separator.
     const separator = key.indexOf(":");
     const sizeKey = key.slice(separator + 1);
-    const buckets = sizes.get(sizeKey) ?? new Map<string, number>();
-    buckets.set(key.slice(0, separator), entry.total);
+    const buckets = sizes.get(sizeKey) ?? new Map<string, TallyEntry>();
+    buckets.set(key.slice(0, separator), entry);
     sizes.set(sizeKey, buckets);
   }
 
   // A size dimension seen by fewer than the threshold installations is itself
-  // identifying (a rare key), so it folds into one "other" dimension.
+  // identifying (a rare key). Those dimensions are published as ONE number, the
+  // installations that reported any of them, with no name and no bucket: a sum
+  // over dimensions would count one installation several times and could pass
+  // the threshold alone.
   const sizeStats: Record<string, BreakdownEntry[]> = {};
-  const otherSizes = new Map<string, number>();
-  if (sizeBuckets.other) otherSizes.set(OTHER_KEY, sizeBuckets.other.total);
+  const rare = newEntry();
+  if (sizeBuckets.other) mergeEntry({ into: rare, from: sizeBuckets.other });
   for (const [sizeKey, buckets] of [...sizes.entries()].toSorted((a, b) =>
     a[0].localeCompare(b[0]),
   )) {
-    const installations = [...buckets.values()].reduce((a, b) => a + b, 0);
+    const counts = new Map(
+      [...buckets].map(([bucket, entry]) => [bucket, entry.total]),
+    );
+    const installations = [...counts.values()].reduce((a, b) => a + b, 0);
     if (installations < K_ANONYMITY_THRESHOLD) {
-      for (const [bucket, n] of buckets) {
-        otherSizes.set(bucket, (otherSizes.get(bucket) ?? 0) + n);
+      for (const entry of buckets.values()) {
+        mergeEntry({ into: rare, from: entry });
       }
       continue;
     }
-    sizeStats[sizeKey] = foldSmallBuckets({ counts: buckets });
+    sizeStats[sizeKey] = foldSmallBuckets({ counts });
   }
-  if (otherSizes.size > 0) {
-    sizeStats[OTHER_KEY] = foldSmallBuckets({
-      counts: otherSizes,
-      threshold: 0,
-    });
+  if (rare.installations.size >= K_ANONYMITY_THRESHOLD) {
+    sizeStats[OTHER_KEY] = [
+      { key: OTHER_KEY, installations: rare.installations.size },
+    ];
   }
 
   return {
