@@ -4,6 +4,7 @@ import type { ImportantEvent } from "@checkstack/tracestream-common";
 import * as schema from "../../schema";
 import { traceImportantEvents } from "../../schema";
 import type { ImportantEventStore } from "../ports";
+import { whileStreamExists } from "./ownership";
 
 type Db = SafeDatabase<typeof schema>;
 
@@ -18,14 +19,19 @@ export function createImportantEventStore({
     async insert(input, options) {
       const id = crypto.randomUUID();
       const createdAt = options?.createdAt ?? new Date();
-      await db.insert(traceImportantEvents).values({
-        id,
+      await whileStreamExists({
+        runner: db,
         streamId: input.streamId,
-        ts: input.ts,
-        type: input.type,
-        title: input.title,
-        detail: input.detail ?? null,
-        createdAt,
+        write: (tx) =>
+          tx.insert(traceImportantEvents).values({
+            id,
+            streamId: input.streamId,
+            ts: input.ts,
+            type: input.type,
+            title: input.title,
+            detail: input.detail ?? null,
+            createdAt,
+          }),
       });
       return {
         id,

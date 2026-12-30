@@ -76,6 +76,16 @@ export function createStreamStore({ runner }: { runner: Runner }): StreamStore {
       return row ? mapRow(row) : null;
     },
 
+    async lock({ id }) {
+      // A row lock is only held by a transaction: the flush runner is one.
+      const rows = await runner
+        .select({ id: traceStreams.id })
+        .from(traceStreams)
+        .where(eq(traceStreams.id, id))
+        .for("key share");
+      return rows.length > 0;
+    },
+
     async create({ name, description, environmentId, config }) {
       const id = crypto.randomUUID();
       const now = new Date();

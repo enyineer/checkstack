@@ -205,6 +205,11 @@ export interface StreamStore {
     { id: string; name: string; environmentId: string | null }[]
   >;
   get(args: { id: string }): Promise<TraceStream | null>;
+  /**
+   * Keep the stream from being deleted until the running transaction ends; false
+   * when it is gone, so a flush writes nothing for it.
+   */
+  lock(args: { id: string }): Promise<boolean>;
   create(args: {
     name: string;
     description?: string | null;
@@ -609,6 +614,7 @@ export interface SystemLinkStore {
  * port surface (no drizzle runner leaks to the caller).
  */
 export interface FlushPorts {
+  streams: Pick<StreamStore, "lock">;
   spans: Pick<SpanStore, "insertSpans" | "listStoredKeys">;
   summaries: Pick<TraceSummaryStore, "upsertFromFlush" | "storedTraces">;
   opBuckets: Pick<OpBucketStore, "foldSpans">;
@@ -640,6 +646,8 @@ export interface Storage {
   systemLinks: SystemLinkStore;
   /** Cascade every stream-scoped table's `deleteAllForStream` (data only). */
   deleteStreamData(args: { streamId: string }): Promise<void>;
+  /** Remove the rows of streams that no longer exist. */
+  deleteOrphanedStreamData(): Promise<void>;
   /**
    * Run a flush's writes in ONE transaction: `fn` receives write ports bound to
    * the transaction, so either every write commits or none do. The caller never

@@ -1,3 +1,4 @@
+import { DEFAULT_TRACE_STREAM_CONFIG } from "@checkstack/tracestream-common";
 import { describe, it, expect, beforeAll, afterAll } from "bun:test";
 import path from "node:path";
 import { eq, sql } from "drizzle-orm";
@@ -57,6 +58,19 @@ describe.skipIf(!isIntegrationEnabled())("tracestream storage (integration)", ()
   beforeAll(async () => {
     test = await withTestDb({ schema, migrationsFolder: MIGRATIONS });
     storage = createStorage({ db: test.db });
+    // Events and activity are only written for a stream that exists.
+    for (const id of [
+      "events-keyset",
+      "last-event-a",
+      "last-event-b",
+      "in-transit-a",
+      "in-transit-b",
+      "event-stream",
+    ]) {
+      await test.db
+        .insert(schema.traceStreams)
+        .values({ id, name: id, config: DEFAULT_TRACE_STREAM_CONFIG });
+    }
   });
   afterAll(async () => {
     await test.dispose();

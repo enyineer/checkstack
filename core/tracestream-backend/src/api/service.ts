@@ -251,12 +251,11 @@ export function createTracestreamService({
     },
 
     async deleteStream({ id }, { emitHook }) {
-      // Data cascade (all stream-scoped tables) then the stream ROW itself. Push
+      // The stream ROW, then the data cascade (all stream-scoped tables). Push
       // tokens are no longer tracestream-owned (they live on the telemetry
       // platform's `tracestream.push` source instances), so there is nothing to
       // evict here; the platform invalidates its own ingest-auth caches when a
       // source bound to a deleted stream is disabled/removed.
-      await storage.deleteStreamData({ streamId: id });
       // The row delete and its `deleted` event are ONE transaction; only a
       // stream that actually existed is announced.
       const deleted = await storage.withWriteTransaction(
@@ -274,6 +273,9 @@ export function createTracestreamService({
           return removed;
         },
       );
+      // The data only AFTER the row: its delete waited for flushes in flight
+      // (they lock the row), and every later write finds no stream.
+      await storage.deleteStreamData({ streamId: id });
       // The stream's links went with it: drop what the inheritance edge derived.
       await announceLinksChanged();
       await deleteStreamGrants({ rpcClient, streamId: id, logger });

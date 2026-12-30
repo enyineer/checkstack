@@ -103,6 +103,7 @@ export async function runCleanupPass({
   logger: Logger;
   now?: Date;
 }): Promise<void> {
+  await storage.deleteOrphanedStreamData();
   for (const { streamId, config } of await storage.streams.listPolicies()) {
     const cutoffs = computeRetentionCutoffs({ config, now });
     try {

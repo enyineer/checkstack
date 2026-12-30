@@ -239,6 +239,19 @@ export function createIngestPipeline({
     /** Write some of the batch in ONE transaction and report what was stored. */
     const write = (spans: PreparedSpan[]) =>
       storage.withFlushTransaction(async (ports) => {
+        // A stream deleted meanwhile (also from another pod) takes the batch
+        // with it.
+        if (!(await ports.streams.lock({ id: streamId }))) {
+          return {
+            agg: foldAggregates({ streamId, spans: [], receivedAt: flushAt }),
+            drops: {
+              droppedServices: new Set<string>(),
+              droppedOperations: new Map<string, Set<string>>(),
+            },
+            spanCapDropped: 0,
+            countedSpans: 0,
+          };
+        }
         const stored = await ports.summaries.storedTraces({
           streamId,
           traceIds: [...new Set(spans.map((span) => span.traceId))],
