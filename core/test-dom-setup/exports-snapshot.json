@@ -2,7 +2,10 @@
   "package": "@checkstack/test-dom-setup",
   "hasExportsMap": true,
   "entryPoints": {
-    ".": {}
+    ".": {},
+    "./control-rows": {
+      "misalignedControlRows": "function"
+    }
   },
   "patterns": []
 }
