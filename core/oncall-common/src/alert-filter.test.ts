@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import {
   EVERY_PROBLEM_FILTER,
+  alertFilterSentence,
   alertFilterSummary,
   alertSkipText,
   decideProblemAlert,
@@ -104,5 +105,22 @@ describe("the words for a filter", () => {
     expect(alertSkipText({ decision: "other-kind", filter: critical })).toBe(
       "On-call is not alerted: this policy does not alert for this kind of problem.",
     );
+  });
+
+  it("says on a system what a filtered policy alerts for", () => {
+    expect(alertFilterSentence({ filter: EVERY_PROBLEM_FILTER })).toBeNull();
+    expect(alertFilterSentence({ filter: critical })).toBe(
+      "This policy only alerts for critical problems.",
+    );
+    expect(
+      alertFilterSentence({
+        filter: { minSeverity: "warning", problemKindIds: ["a.b"] },
+      }),
+    ).toBe("This policy only alerts for warning and critical problems of some kinds.");
+    expect(
+      alertFilterSentence({
+        filter: { minSeverity: "info", problemKindIds: ["a.b"] },
+      }),
+    ).toBe("This policy only alerts for some kinds of problems.");
   });
 });

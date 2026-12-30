@@ -118,3 +118,21 @@ export function alertSkipText({
       : `this policy only alerts for ${SEVERITY_PHRASE[filter.minSeverity]}`;
   return `On-call is not alerted: ${reason}.`;
 }
+
+/** What a filtered policy alerts for, as a sentence; null for every problem. */
+export function alertFilterSentence({
+  filter: { minSeverity, problemKindIds },
+}: {
+  filter: PolicyAlertFilter;
+}): string | null {
+  const severity =
+    minSeverity === "info" ? null : SEVERITY_PHRASE[minSeverity];
+  if (severity === null) {
+    return problemKindIds
+      ? "This policy only alerts for some kinds of problems."
+      : null;
+  }
+  return problemKindIds
+    ? `This policy only alerts for ${severity} of some kinds.`
+    : `This policy only alerts for ${severity}.`;
+}

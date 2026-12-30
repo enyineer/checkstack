@@ -8,10 +8,14 @@ import {
   useApi,
   useBreadcrumbLabel,
   usePluginClient,
+  type GatedRead,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
 import { userFacingErrorText, resolveRoute, doneText, CHANGES_SAVED, editorTitle } from "@checkstack/common";
 import {
+  ALERT_MIN_SEVERITY_LABELS,
+  AlertMinSeveritySchema,
+  alertFilterSummary,
   oncallAccess,
   oncallRoutes,
   type EscalationPolicyDetail,
@@ -20,9 +24,11 @@ import {
 } from "@checkstack/oncall-common";
 import { AuthApi } from "@checkstack/auth-common";
 import { VoiceApi } from "@checkstack/voice-common";
+import { ProblemsApi, type ProblemKindInfo } from "@checkstack/problems-common";
 import {
   NotFound,
   Button,
+  Checkbox,
   EditorBody,
   EditorSaveBar,
   EditorSection,
@@ -40,6 +46,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Skeleton,
   Subheading,
   useDebouncedValue,
   useEditorSections,
@@ -58,6 +65,7 @@ import {
   derivePolicyErrors,
   describeChain,
   draftFromPolicy,
+  kindChoices,
   isPolicyDraftDirty,
   levelInputsFromDraft,
   newLevelDraft,
@@ -146,6 +154,8 @@ function PolicyEditorForm({
   // Names only label rows: an unreadable list falls back to the id.
   const schedules = readyData(client.listSchedules.useGatedQuery());
   const teams = readyData(authClient.getTeams.useGatedQuery());
+  const problemsClient = usePluginClient(ProblemsApi);
+  const kindsRead = problemsClient.listProblemKinds.useGatedQuery({});
   const voiceClient = usePluginClient(VoiceApi);
   const flowsRead = voiceClient.listCallFlows.useGatedQuery({});
   // People saved on the policy arrive named from the server (one lookup for
@@ -246,6 +256,7 @@ function PolicyEditorForm({
       [
         { id: "general", title: "Basics" },
         { id: "levels", title: "Steps" },
+        { id: "alerts", title: "Which problems alert" },
       ] as const satisfies ReadonlyArray<{
         id: PolicySectionId;
         title: string;
@@ -281,6 +292,8 @@ function PolicyEditorForm({
         description: draft.description.trim() || null,
         repeatCount: draft.repeatCount,
         levels,
+        minSeverity: draft.minSeverity,
+        problemKindIds: draft.problemKindIds,
       });
       return;
     }
@@ -289,6 +302,8 @@ function PolicyEditorForm({
       description: draft.description.trim() || undefined,
       repeatCount: draft.repeatCount,
       levels,
+      minSeverity: draft.minSeverity,
+      problemKindIds: draft.problemKindIds,
       teamId: draft.ownerTeamId ?? undefined,
     });
   };
@@ -436,6 +451,63 @@ function PolicyEditorForm({
           </div>
         </EditorSection>
 
+        <EditorSection
+          {...editor.sectionProps("alerts")}
+          description="A problem that does not alert stays a normal notification. One that gets worse alerts when it reaches the minimum. Alerts raised by a person or an automation always go out."
+          summary={alertFilterSummary({ filter: draft }) ?? "Every problem"}
+        >
+          <div className="grid grid-cols-1 gap-2 sm:max-w-xs">
+            <Label htmlFor="ep-min-severity">Minimum severity</Label>
+            <Select
+              value={draft.minSeverity}
+              onValueChange={(next) =>
+                update({ minSeverity: AlertMinSeveritySchema.parse(next) })
+              }
+            >
+              <SelectTrigger id="ep-min-severity">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {AlertMinSeveritySchema.options.map((severity) => (
+                  <SelectItem key={severity} value={severity}>
+                    {ALERT_MIN_SEVERITY_LABELS[severity]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div id={policyFieldAnchors.kinds} className="grid grid-cols-1 gap-2">
+            <Label>Kinds of problems</Label>
+            <SegmentedControl
+              ariaLabel="Kinds of problems"
+              size="sm"
+              value={draft.problemKindIds === null ? "all" : "some"}
+              onValueChange={(next) =>
+                update({
+                  problemKindIds:
+                    next === "all" ? null : (baseline.problemKindIds ?? []),
+                })
+              }
+              options={[
+                { value: "all", label: "All kinds" },
+                { value: "some", label: "Only some" },
+              ]}
+            />
+            {draft.problemKindIds === null ? (
+              <p className="text-sm text-muted-foreground">
+                Kinds added by plugins you install later alert too.
+              </p>
+            ) : (
+              <KindPicker
+                read={kindsRead}
+                selected={draft.problemKindIds}
+                onChange={(problemKindIds) => update({ problemKindIds })}
+              />
+            )}
+            <FormError>{show(errors.kinds)}</FormError>
+          </div>
+        </EditorSection>
+
         <FormError>{saveError}</FormError>
 
         <EditorSaveBar
@@ -459,6 +531,62 @@ function PolicyEditorForm({
     </PageLayout>
   );
 }
+
+const KindPicker: React.FC<{
+  read: GatedRead<ProblemKindInfo[]> & { refetch: () => unknown };
+  selected: string[];
+  onChange: (selected: string[]) => void;
+}> = ({ read, selected, onChange }) => {
+  if (read.state === "loading" || read.state === "idle") {
+    return <Skeleton className="h-24 w-full" />;
+  }
+  if (read.state === "denied") {
+    return (
+      <p className="text-sm text-muted-foreground">
+        You may not see the kinds of problems, so they stay as they are.
+      </p>
+    );
+  }
+  if (read.state === "error") {
+    return (
+      <QueryErrorState
+        compact
+        error={read.error}
+        resource="the kinds of problems"
+        onRetry={() => void read.refetch()}
+      />
+    );
+  }
+  return (
+    <ul className="divide-y divide-border rounded-md border border-border bg-card">
+      {kindChoices({ installed: read.data, selected }).map((kind) => (
+        <li key={kind.kindId}>
+          <label className="flex min-w-0 cursor-pointer items-center gap-2 px-3 py-2 text-sm">
+            <Checkbox
+              checked={selected.includes(kind.kindId)}
+              onCheckedChange={(checked) =>
+                onChange(
+                  checked
+                    ? [...selected, kind.kindId]
+                    : selected.filter((id) => id !== kind.kindId),
+                )
+              }
+            />
+            <span
+              className={
+                kind.installed
+                  ? "min-w-0 break-words"
+                  : "min-w-0 break-words text-muted-foreground"
+              }
+            >
+              {kind.label}
+            </span>
+          </label>
+        </li>
+      ))}
+    </ul>
+  );
+};
 
 const DEFAULT_FLOW = "default";
 

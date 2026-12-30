@@ -115,6 +115,29 @@ describe("system rail: On call", () => {
     );
   });
 
+  it("says which problems a filtered policy alerts for", async () => {
+    const view = await renderPlugin({
+      ui: <SystemOnCallRailSection system={system} situation={undefined} />,
+      as: reader(),
+      apis: [
+        mockApi(OncallApi, {
+          whoIsOnCallForSystem: async () => ({
+            ...attached,
+            policy: {
+              id: "pol",
+              name: "Standard",
+              minSeverity: "error" as const,
+              problemKindIds: null,
+            },
+          }),
+        }),
+      ],
+    });
+    expect(
+      await view.findByText("This policy only alerts for critical problems."),
+    ).toBeTruthy();
+  });
+
   it("says nothing is set up when nothing is attached", async () => {
     const view = await renderPlugin({
       ui: <SystemOnCallRailSection system={system} situation={undefined} />,
