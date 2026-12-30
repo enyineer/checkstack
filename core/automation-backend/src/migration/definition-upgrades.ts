@@ -191,7 +191,7 @@ export const triggerEventIdAliasUpgrade: DefinitionUpgrade = {
 /**
  * Trigger ids that moved to the plugin that owns their hook
  * (`automation.numeric_state` -> `healthcheck.numeric_state`). Stored rows were
- * rewritten by drizzle migration 0020; this keeps a GitOps file naming the old
+ * rewritten by drizzle migrations 0020 and 0027; this keeps a GitOps file naming the old
  * id from writing it back.
  */
 export const movedTriggerIdUpgrade: DefinitionUpgrade = {
@@ -201,7 +201,7 @@ export const movedTriggerIdUpgrade: DefinitionUpgrade = {
     return { definition: outcome.definition, changes: outcome.rewritten };
   },
   repositoryHint:
-    'The trigger "automation.numeric_state" is now "healthcheck.numeric_state": rename it in your repository file.',
+    'The trigger "automation.numeric_state" is now "healthcheck.numeric_state": rename it in your repository file. If the file refers to the trigger as "automation_numeric_state", also give the trigger that id.',
   example: {
     before: {
       name: "Slow checks",

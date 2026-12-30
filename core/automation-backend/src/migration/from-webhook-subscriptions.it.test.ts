@@ -46,17 +46,25 @@ describe.skipIf(!isIntegrationEnabled())("webhook subscription conversion", () =
   beforeEach(async () => {
     await testDb.db.delete(schema.automations);
     await testDb.db.delete(schema.automationConvertedSubscriptions);
+    await testDb.db.delete(schema.automationMigrationFailures);
   });
 
-  const convert = () =>
+  const convert = ({
+    db = testDb.db,
+    listLegacySubscriptions = async () => [subscription],
+    emitHook = async () => {},
+  }: {
+    db?: typeof testDb.db;
+    listLegacySubscriptions?: () => Promise<LegacySubscription[]>;
+    emitHook?: () => Promise<void>;
+  } = {}) =>
     runWebhookSubscriptionMigration({
-      db: testDb.db,
-      rpcClient: {
-        forPlugin: () => ({ listLegacySubscriptions: async () => [subscription] }),
-      } as never,
+      db,
+      rpcClient: { forPlugin: () => ({ listLegacySubscriptions }) } as never,
       logger: createMockLogger(),
-      emitHook: async () => {},
+      emitHook,
     });
+  const failures = () => testDb.db.select().from(schema.automationMigrationFailures);
   const count = async () => (await testDb.db.select().from(schema.automations)).length;
 
   it("converts once, and does not bring a deleted automation back", async () => {
@@ -66,6 +74,42 @@ describe.skipIf(!isIntegrationEnabled())("webhook subscription conversion", () =
     await testDb.db.delete(schema.automations);
     expect(await convert()).toMatchObject({ migrated: 0, skipped: 1 });
     expect(await count()).toBe(0);
+  });
+
+  it("converts a subscription once when instances start together", async () => {
+    const pools = Array.from({ length: 4 }, () => testDb.openPool({ max: 2 }));
+    const results = await Promise.all(pools.map(({ db }) => convert({ db })));
+    expect(results.map(({ migrated }) => migrated).toSorted()).toEqual([0, 0, 0, 1]);
+    expect(await count()).toBe(1);
+  });
+
+  it("fails when the subscriptions cannot be read, so that it is tried again", async () => {
+    const unreachable = convert({
+      listLegacySubscriptions: () => Promise.reject(new Error("connection reset")),
+    });
+    await expect(unreachable).rejects.toThrow("connection reset");
+    expect(await count()).toBe(0);
+    expect(await convert()).toMatchObject({ migrated: 1 });
+  });
+
+  it("fails when an automation could not be stored, and clears the failure once it is", async () => {
+    const failing = convert({ emitHook: () => Promise.reject(new Error("outbox is locked")) });
+    await expect(failing).rejects.toThrow("1 webhook subscription");
+    expect(await failures()).toMatchObject([
+      { subscriptionId: "sub-1", reason: "insert failed", detail: "outbox is locked" },
+    ]);
+    expect(await count()).toBe(0);
+    expect(await convert()).toMatchObject({ migrated: 1, failed: 0 });
+    expect(await failures()).toEqual([]);
+  });
+
+  it("does not fail for a subscription nobody can convert, and lists it", async () => {
+    const unknown = { ...subscription, providerId: "gone.provider" };
+    expect(await convert({ listLegacySubscriptions: async () => [unknown] })).toMatchObject({
+      migrated: 0,
+      failed: 1,
+    });
+    expect(await failures()).toMatchObject([{ reason: "unsupported provider" }]);
   });
 
   it("records an automation an older replica converted", async () => {

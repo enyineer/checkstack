@@ -282,6 +282,8 @@ describe("migrations announce the rows they write", () => {
   it("the webhook-subscription migration announces the created automations", async () => {
     const inserted: string[] = [];
     const tx = {
+      // The failure an earlier attempt may have recorded.
+      delete: () => ({ where: () => Promise.resolve() }),
       insert: () => ({
         values: () => ({
           // The record of the converted subscription.

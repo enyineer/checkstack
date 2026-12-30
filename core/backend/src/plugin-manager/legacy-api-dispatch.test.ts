@@ -25,6 +25,20 @@ async function current(request: Request): Promise<Response> {
   if (url.pathname.endsWith("/forbidden")) {
     return Response.json({ json: { code: "FORBIDDEN", status: 403, message: "no" } }, { status: 403 });
   }
+  if (url.pathname === "/rest/demo/v1/listThings") {
+    // The real endpoint turns the query strings into numbers and validates them.
+    const limit = Number(url.searchParams.get("limit") ?? 20);
+    const offset = Number(url.searchParams.get("offset") ?? 0);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+      return Response.json({ code: "BAD_REQUEST", status: 400 }, { status: 400 });
+    }
+    return Response.json({
+      items: items.slice(offset, offset + limit),
+      total: items.length,
+      limit,
+      offset,
+    });
+  }
   if (url.pathname.endsWith("/listThings")) {
     const { limit = 20, offset = 0 } = (body as { json: { limit?: number; offset?: number } }).json;
     const page = items.slice(offset, offset + limit);
@@ -110,6 +124,31 @@ describe("an unversioned call written for 0.x", () => {
     // The date type travels for the old key too.
     expect(meta).toContainEqual([1, "things", 229, "at"]);
     expect(seen).toHaveLength(3);
+  });
+
+  it("keeps the limit a REST query string asks for", async () => {
+    const list = (query: string) =>
+      call({ procedure: "things", prefix: "/rest", method: "GET", query });
+    const idsOf = (response: Awaited<ReturnType<typeof list>>) =>
+      (response?.json as { things: { id: string }[] }).things.map(({ id }) => id);
+
+    expect(idsOf(await list("?limit=10"))).toEqual(items.slice(0, 10).map(({ id }) => id));
+    expect(seen).toHaveLength(1);
+    // More than one current page, as 0.x allowed.
+    expect(idsOf(await list("?limit=150"))).toHaveLength(150);
+    expect(idsOf(await list(""))).toHaveLength(230);
+  });
+
+  it("refuses a limit that is no positive whole number, as 0.x did", async () => {
+    for (const limit of ["abc", "0", "-5", "1.5", ""]) {
+      const response = await call({
+        procedure: "things",
+        prefix: "/rest",
+        method: "GET",
+        query: `?limit=${limit}`,
+      });
+      expect({ limit, status: response?.status }).toEqual({ limit, status: 400 });
+    }
   });
 
   it("speaks REST: query parameters in, plain JSON out", async () => {

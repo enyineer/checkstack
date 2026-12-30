@@ -1,4 +1,5 @@
 import { isBrandedInstance } from "@checkstack/common";
+import { z } from "zod";
 
 /**
  * Keeping API clients written for Checkstack 0.x working.
@@ -125,6 +126,9 @@ export function withItemFields(
   return (output) => (Array.isArray(output) ? output.map((item) => add(item)) : output);
 }
 
+/** A REST query string carries the limit as text. */
+const listLimitSchema = z.coerce.number().int().positive().optional();
+
 /**
  * A list procedure that became paginated. A client that sends no `limit` still
  * gets everything, under the key 0.x used (`{ incidents: [...] }`), or as the
@@ -136,11 +140,10 @@ export function legacyWholeList({ to, key }: { to: string; key?: string }): Lega
   const MAX_ITEMS = 5000;
   return async ({ input, call }) => {
     const request = asRecord(input) ?? {};
-    if (request.offset !== undefined) return call({ procedure: to, input });
-    const wanted = Math.min(
-      typeof request.limit === "number" ? request.limit : MAX_ITEMS,
-      MAX_ITEMS,
-    );
+    const limit = listLimitSchema.safeParse(request.limit);
+    // The current procedure answers a page, and refuses a limit that is none.
+    if (request.offset !== undefined || !limit.success) return call({ procedure: to, input });
+    const wanted = Math.min(limit.data ?? MAX_ITEMS, MAX_ITEMS);
     const items: unknown[] = [];
     let first: Record<string, unknown> | undefined;
     for (let offset = 0; offset < wanted; offset += PAGE) {
