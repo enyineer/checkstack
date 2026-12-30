@@ -229,6 +229,13 @@
           "isDefault": {
             "type": "boolean"
           },
+          "language": {
+            "enum": [
+              "en",
+              "de"
+            ],
+            "type": "string"
+          },
           "name": {
             "maxLength": 120,
             "minLength": 1,
@@ -368,6 +375,13 @@
           "isDefault": {
             "type": "boolean"
           },
+          "language": {
+            "enum": [
+              "en",
+              "de"
+            ],
+            "type": "string"
+          },
           "name": {
             "maxLength": 120,
             "type": "string"
@@ -418,6 +432,7 @@
           "name",
           "scope",
           "isDefault",
+          "language",
           "graph",
           "createdAt",
           "updatedAt"
@@ -812,6 +827,13 @@
           "isDefault": {
             "type": "boolean"
           },
+          "language": {
+            "enum": [
+              "en",
+              "de"
+            ],
+            "type": "string"
+          },
           "name": {
             "maxLength": 120,
             "type": "string"
@@ -862,6 +884,7 @@
           "name",
           "scope",
           "isDefault",
+          "language",
           "graph",
           "createdAt",
           "updatedAt"
@@ -1840,6 +1863,34 @@
           "hasPhoneNumber": {
             "type": "boolean"
           },
+          "languages": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "language": {
+                  "enum": [
+                    "en",
+                    "de"
+                  ],
+                  "type": "string"
+                },
+                "recognition": {
+                  "type": "boolean"
+                },
+                "voice": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "language",
+                "voice",
+                "recognition"
+              ],
+              "type": "object"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
           "speech": {
             "additionalProperties": false,
             "properties": {
@@ -1912,7 +1963,8 @@
           "activeProviderId",
           "activeProviderUsesPlatformSpeech",
           "hasPhoneNumber",
-          "speech"
+          "speech",
+          "languages"
         ],
         "type": "object"
       }
@@ -1973,6 +2025,13 @@
                 "isDefault": {
                   "type": "boolean"
                 },
+                "language": {
+                  "enum": [
+                    "en",
+                    "de"
+                  ],
+                  "type": "string"
+                },
                 "name": {
                   "maxLength": 120,
                   "type": "string"
@@ -2028,6 +2087,7 @@
                 "name",
                 "scope",
                 "isDefault",
+                "language",
                 "nodeCount",
                 "updatedAt"
               ],
@@ -2529,6 +2589,13 @@
           "instruction": {
             "maxLength": 1000,
             "minLength": 1,
+            "type": "string"
+          },
+          "language": {
+            "enum": [
+              "en",
+              "de"
+            ],
             "type": "string"
           },
           "maxWords": {
@@ -3226,6 +3293,13 @@
             ],
             "type": "object"
           },
+          "language": {
+            "enum": [
+              "en",
+              "de"
+            ],
+            "type": "string"
+          },
           "providerId": {
             "maxLength": 64,
             "minLength": 1,
@@ -3503,6 +3577,13 @@
           "isDefault": {
             "type": "boolean"
           },
+          "language": {
+            "enum": [
+              "en",
+              "de"
+            ],
+            "type": "string"
+          },
           "name": {
             "maxLength": 120,
             "minLength": 1,
@@ -3636,6 +3717,13 @@
           "isDefault": {
             "type": "boolean"
           },
+          "language": {
+            "enum": [
+              "en",
+              "de"
+            ],
+            "type": "string"
+          },
           "name": {
             "maxLength": 120,
             "type": "string"
@@ -3686,6 +3774,7 @@
           "name",
           "scope",
           "isDefault",
+          "language",
           "graph",
           "createdAt",
           "updatedAt"
@@ -3871,6 +3960,13 @@
               "entryNodeId"
             ],
             "type": "object"
+          },
+          "language": {
+            "enum": [
+              "en",
+              "de"
+            ],
+            "type": "string"
           }
         },
         "required": [

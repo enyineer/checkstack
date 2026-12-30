@@ -7,12 +7,17 @@
       "KOKORO_ENTRY_ID": "const",
       "NEURAL_ENTRIES": "const",
       "OnnxTtsEngine": "type",
+      "PIPER_ENTRY_ID": "const",
+      "PIPER_VOICES": "const",
+      "PiperEngineOptions": "interface",
       "createOnnxTtsEngine": "function",
+      "createPiperEngine": "function",
       "default": "const",
       "kittenEntry": "const",
       "kittenSpec": "const",
       "kokoroEntry": "const",
       "kokoroSpec": "const",
+      "piperEntry": "const",
       "pluginMetadata": "const"
     }
   },

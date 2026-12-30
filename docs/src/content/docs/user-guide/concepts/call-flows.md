@@ -47,8 +47,8 @@ The delivery log of an alert shows how each call ended, with the reason when nob
 
 A flow is made of **steps** (a text to say, a question, a decision) joined by lines. Every step that can go on has named **answers** or endings: "Press 1", "No answer", "Then". You decide what happens after each one.
 
-1. Click **New call flow**. The editor opens with the default call: one question and two decisions.
-2. Give it a name. Switch on **Default flow** to use it whenever nothing more specific applies.
+1. Click **New call flow**. The editor opens with the default call: one question and two decisions. Under **Start with** you can also take the same call in German (**Alarmanruf**) or a blank flow.
+2. Give it a name and choose its **Language**. Switch on **Default flow** to use it whenever nothing more specific applies.
 3. In **Call flow**, add steps, edit them, and choose what happens after each answer.
 4. Check **Preview and test** to read the whole call as a script.
 5. Click **Create call flow**. Saving is blocked while a step has a problem.
@@ -149,7 +149,7 @@ The builder validates as you type. A problem is shown on the step, on the exact 
 - The person called must be able to acknowledge: an Acknowledge step must be reachable.
 - Every step must be of a kind that is installed.
 - The flow needs a first step; **Make this the first step** in the panel changes which one it is.
-- Texts need their English version, and an assistant-written Say step needs its instruction and its fallback text.
+- Texts and phrases need to be written in the language of the flow, and an assistant-written Say step needs its instruction and its fallback text.
 - Only the variables above are allowed.
 
 ## Test call
@@ -162,4 +162,18 @@ A team manager can create flows for their team: choose the owning team when you 
 
 ## Languages
 
-Texts are stored per language, with English as the fallback. English is the only language today; the builder already shows a language strip, so adding a language later adds content, not a new editor.
+Every call flow has one language, **English** or **German**, chosen under **Language** in the editor. English is the default, and flows you already have stay English. A call speaks and listens in the language of the flow it runs: the voice, speech recognition, the assistant, the built-in sentences and the opening line. A flow never mixes languages, so every text and every spoken phrase must be written in its language.
+
+To call people in German:
+
+1. Click **New call flow**, choose **Alarmanruf (alert call in German)** under **Start with**, give it a name and save it.
+2. Install a German voice. The editor says so when none is installed and offers **Piper (German)** there. Installing it changes nothing for English flows.
+3. If the flow has a **Listen** step, choose a speech model for many languages (see [Enable speech recognition](/checkstack/user-guide/guides/enable-speech-recognition-for-voice-calls/)). Without one, keys still work.
+4. Use the flow: make it the **Default flow**, the default of a team, or choose it in an escalation step. English and German flows can exist side by side.
+
+Changing the language of an untouched new flow swaps in the texts of that language. An edited flow keeps your texts, and the editor lists the ones to write. New steps of a German flow start with German confirmations and phrases. Variable values such as the problem title stay in the language Checkstack writes them in.
+
+A provider that speaks by itself (Twilio) needs no German voice. There is no translate button: ask your AI assistant to translate a flow, or write the texts yourself.
+
+> [!NOTE]
+> A German call can be saved and placed by an alert even when no German voice is installed. Another voice then reads the German text, which is hard to understand. The editor warns, and a test call is refused until a voice is installed.

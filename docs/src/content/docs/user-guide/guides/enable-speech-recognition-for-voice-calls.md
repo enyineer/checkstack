@@ -20,6 +20,15 @@ Until you enable it, nothing breaks: **Listen** steps in your call flows fall ba
 |---|---|---|---|
 | **Whisper base, English only** | 148 MB | 1 or 2 CPU cores | About 3 times faster, a little less accurate on unusual words. Answers in 1 to 3 seconds on 2 cores. |
 | **Whisper small, English only** | 488 MB | about 4 free CPU cores | More accurate. About 3 to 5 seconds on 4 cores, 5 to 7 seconds on 2 (measured on a fast Apple chip; a typical cloud core is slower). |
+| **Whisper base, many languages** | 148 MB | 1 or 2 CPU cores | Needed for German calls. About as fast as base English. |
+| **Whisper small, many languages** | 488 MB | about 4 free CPU cores | Needed for German calls, more accurate with names. |
+| **Whisper small, many languages, compressed** | 190 MB | about 4 free CPU cores | The same results as small in our test, with a smaller download and about 600 MB of RAM instead of 900 MB. |
+
+### German calls
+
+The English-only models cannot understand German. For a German call flow with a **Listen** step, choose a model for many languages. One such model serves your English flows too. On English it can be a little less accurate than the English-only model of the same size.
+
+In a test with seven short German sentences from two synthetic voices, small and compressed small understood every sentence except the product name "Jellyfin"; base also misheard one word. Names of products and systems are often misheard, so put the words that matter into the phrases of the spoken answers. Real phone lines and real voices will be harder than this test.
 
 The page marks the model that fits the CPU of your server with **Recommended for this server**. A caller waits for the answer to be understood, so on a small server choose the base model.
 

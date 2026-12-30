@@ -302,7 +302,7 @@ interface SpeechProgram { command: string; env: Record<string, string>; }
 
 ### SpeechToTextEngine
 ```ts
-interface SpeechToTextEngine { id: string; label: Text; description?: Text; libraryEntryId?: string; precedence?: number; locales?: readonly string[]; inputFormats?: readonly AudioFormat[]; checkAvailable(): Promise<EngineAvailability>; transcribe(args: TranscribeRequest & { signal?: AbortSignal; }): Promise<SpeechTranscript>; }
+interface SpeechToTextEngine { id: string; label: Text; description?: Text; libraryEntryId?: string; precedence?: number; locales?: readonly string[]; inputFormats?: readonly AudioFormat[]; understands?(args: { locale: string; }): Promise<boolean>; checkAvailable(): Promise<EngineAvailability>; transcribe(args: TranscribeRequest & { signal?: AbortSignal; }): Promise<SpeechTranscript>; }
 ```
 
 ### SpeechToTextEngineExtensionPoint
@@ -572,7 +572,7 @@ function understandSpeech({ step, text, confidence, responder, }: { step: Listen
 
 ### validateFlowGraph
 ```ts
-function validateFlowGraph({ graph, nodes, }: { graph: FlowGraph; nodes: FlowNodeRegistry; }): Promise<FlowValidation>
+function validateFlowGraph({ graph, nodes, language, }: { graph: FlowGraph; nodes: FlowNodeRegistry; language?: FlowLanguage; }): Promise<FlowValidation>
 ```
 
 ### voiceHooks

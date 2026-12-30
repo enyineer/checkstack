@@ -100,6 +100,8 @@ An **on-call alert** goes to the people on call and must be acknowledged. It is 
 - A **phone call that fails** can end the wait at once: when every channel of everybody at a step has failed and at least one of the failures is a phone call, the next step starts right away and the timeline says **Nobody could be reached, so the next step started early**. A call that rang unanswered, found the line busy or was picked up does not count, and neither does a channel that is still sending. The last step and the repeats of the policy keep their time.
 - It can **escalate early from a phone call**. A call flow can offer an Escalate key: pressing it alerts the next step at once, and **Decline** only records that you declined. See [What the outcome cards do](/checkstack/user-guide/concepts/call-flows/#what-the-outcome-cards-do).
 
+A phone call speaks the language of the [call flow](/checkstack/user-guide/concepts/call-flows/#languages) it runs, so a step or team can call in German by choosing a German flow.
+
 ### When an on-call alert opens
 
 - **A problem opens** on a system whose effective attachment has an escalation policy (the system's, else its group's, else its team's). A problem that is muted or silenced by maintenance alerts nobody while it is silenced; when the mute ends and the problem is still there, the alert opens then. A problem that comes back after it was over alerts again. With a schedule but no policy nobody is alerted, but the person on call becomes the problem's responder.

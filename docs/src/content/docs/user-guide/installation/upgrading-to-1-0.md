@@ -54,6 +54,7 @@ Checkstack is unavailable until the first new replica is ready. With `strategy.t
 - **You follow things instead of subscribing to groups.** Everybody follows what they were subscribed to. Anomaly alerts reach people whose role includes "View anomalies".
 - **The AI analysis step of an automation needs the permission to use the assistant.** Service accounts of automations that already have such a step are given a role called "AI steps in automations" during the upgrade, so they keep running. Give the permission yourself to accounts you use for this step from now on.
 - **New health check rules are stricter about missing fields.** The rules you already have keep giving the same result until you change what they compare. See [Health checks](/checkstack/user-guide/concepts/health-checks/).
+- **The language of phone calls belongs to the call flow.** If you tried voice calls on a release candidate: the **Language** setting of the phone channel is gone, and each call flow has its own **Language** (English or German). Your flows are English and say what they said before. See [Languages](/checkstack/user-guide/concepts/call-flows/#languages).
 
 ## GitOps files
 
