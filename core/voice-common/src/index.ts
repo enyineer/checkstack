@@ -7,6 +7,7 @@ export {
 export { voiceCapabilities } from "./capabilities";
 export { voiceRoutes } from "./routes";
 export { voiceSettingsPage } from "./settings";
+export * from "./retention-settings";
 export * from "./schemas";
 export * from "./flow-schemas";
 export * from "./call-flow";

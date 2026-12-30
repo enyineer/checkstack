@@ -228,7 +228,10 @@ export async function installDirectory({
   final: string;
 }): Promise<void> {
   await mkdir(path.dirname(final), { recursive: true });
-  const old = `${final}.old-${process.pid}-${Date.now()}`;
+  const old = path.join(
+    path.dirname(final),
+    `.old-${path.basename(final)}-${crypto.randomUUID()}`,
+  );
   const existing = await lstat(final).then(
     () => true,
     () => false,

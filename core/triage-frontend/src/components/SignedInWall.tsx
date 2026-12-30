@@ -31,6 +31,9 @@ export const SignedInWall: React.FC = () => {
       // A TV keeps polling even when nobody focuses the window.
       refetchIntervalInBackground: true,
       keepPrevious: true,
+      // A screen keeps what it showed when a refresh fails ("Paused at ...").
+      // A refused refresh (an expired session) still replaces it.
+      keepOnError: true,
     },
   );
 

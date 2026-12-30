@@ -152,6 +152,7 @@ function build({
     externalServiceSecretOfTarget: async () => null,
   };
   return createOncallRouter({
+    pageLinkReader: () => ({}) as never,
     service: service as never,
     resolver: {} as never,
     directory: {

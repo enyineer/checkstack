@@ -14,6 +14,7 @@ import { randomBytes } from "node:crypto";
 import { decodeToLinear, encodePcm16, silenceByte, type G711Law } from "./g711";
 import { buildRtpPacket, parseRtpPacket } from "./packet";
 import { DtmfDecoder } from "./telephone-event";
+import { PAYLOAD_TELEPHONE_EVENT } from "../sip/sdp";
 
 export const FRAME_MS = 20;
 export const SAMPLES_PER_FRAME = 160;
@@ -46,6 +47,11 @@ export interface OpenRtpSessionArgs {
   portRange: PortRange;
   bindAddress?: string;
   /**
+   * The address the offer advertises for media. An IPv6 address opens an IPv6
+   * socket; without one the signalling address decides.
+   */
+  mediaLocalAddress?: string;
+  /**
    * The address of the trunk. Media is taken from there and from the address the
    * SDP names, from nowhere else.
    */
@@ -61,8 +67,15 @@ interface ActivePlayback {
   resolve: (result: PlaybackResult) => void;
 }
 
+/** One spelling per IPv6 address, so two of them compare. */
+function canonicalAddress(address: string | undefined): string | undefined {
+  if (address === undefined || isIP(address) !== 6) return address;
+  return new URL(`http://[${address}]`).hostname.slice(1, -1);
+}
+
 export class RtpSession {
   private readonly socket: Socket;
+  private readonly family: 4 | 6;
   private readonly signalingAddress: string | undefined;
   /** The address the SDP named: `remote` may move to the trunk's (NAT). */
   private mediaAddress: string | undefined;
@@ -97,15 +110,18 @@ export class RtpSession {
 
   private constructor({
     socket,
+    family,
     localPort,
     signalingAddress,
   }: {
+    family: 4 | 6;
     socket: Socket;
     localPort: number;
     signalingAddress: string | undefined;
   }) {
     this.socket = socket;
-    this.signalingAddress = signalingAddress;
+    this.family = family;
+    this.signalingAddress = canonicalAddress(signalingAddress);
     this.localPort = localPort;
     socket.on("message", (data, info) => this.handleDatagram({ data, info }));
     // A late ICMP unreachable must not crash the process.
@@ -117,10 +133,17 @@ export class RtpSession {
   /** Bind a socket on the first free even port in the range. */
   static async open({
     portRange,
-    bindAddress = "0.0.0.0",
+    bindAddress,
+    mediaLocalAddress,
     signalingAddress,
     onDigit,
   }: OpenRtpSessionArgs): Promise<RtpSession> {
+    const family =
+      [mediaLocalAddress, signalingAddress]
+        .map((address) => isIP(address ?? ""))
+        .find((version) => version !== 0) === 6
+        ? 6
+        : 4;
     const slots: number[] = [];
     const first = portRange.min % 2 === 0 ? portRange.min : portRange.min + 1;
     for (let port = first; port <= portRange.max; port += 2) slots.push(port);
@@ -132,12 +155,12 @@ export class RtpSession {
     const startIndex = randomBytes(2).readUInt16BE(0) % slots.length;
     for (let attempt = 0; attempt < slots.length; attempt++) {
       const port = slots[(startIndex + attempt) % slots.length];
-      const socket = createSocket("udp4");
+      const socket = createSocket(family === 6 ? "udp6" : "udp4");
       try {
         await new Promise<void>((resolve, reject) => {
           const onError = (error: Error) => reject(error);
           socket.once("error", onError);
-          socket.bind(port, bindAddress, () => {
+          socket.bind(port, bindAddress ?? (family === 6 ? "::" : "0.0.0.0"), () => {
             socket.off("error", onError);
             resolve();
           });
@@ -148,6 +171,7 @@ export class RtpSession {
       }
       const session = new RtpSession({
         socket,
+        family,
         localPort: port,
         signalingAddress,
       });
@@ -173,7 +197,7 @@ export class RtpSession {
   }): void {
     if (remote !== undefined) {
       this.remote = remote;
-      this.mediaAddress = remote.address;
+      this.mediaAddress = canonicalAddress(remote.address);
       // A new address starts a new stream (the callee after an announcement).
       this.latchedSsrc = undefined;
       if (isIP(remote.address) === 0) void this.resolveMediaHost({ remote });
@@ -194,7 +218,9 @@ export class RtpSession {
     remote: RtpRemote;
   }): Promise<void> {
     try {
-      const { address } = await lookup(remote.address, { family: 4 });
+      const { address } = await lookup(remote.address, {
+        family: this.family,
+      });
       // The other side may have named another address in the meantime.
       if (this.mediaAddress !== remote.address) return;
       this.mediaAddress = address;
@@ -380,10 +406,12 @@ export class RtpSession {
     this.latchedSsrc = packet.ssrc;
     this.stats.packetsReceived++;
 
-    if (
-      this.dtmfPayloadType !== undefined &&
-      packet.payloadType === this.dtmfPayloadType
-    ) {
+    // Trunks send key presses with their own number or with the one offered.
+    const isDtmf =
+      packet.payloadType !== this.audioPayloadType &&
+      (packet.payloadType === this.dtmfPayloadType ||
+        packet.payloadType === PAYLOAD_TELEPHONE_EVENT);
+    if (isDtmf) {
       this.stats.dtmfPacketsReceived++;
       for (const digit of this.decoder.push({
         packet,

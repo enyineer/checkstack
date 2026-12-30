@@ -1477,3 +1477,26 @@ describe("a level that reached nobody outside the app", () => {
     ).toBe(15);
   });
 });
+
+describe("a problem that resolves while its page is on the way", () => {
+  const twoLevels = { levels: [lvl(["alice"]), lvl(["bob"])], repeatCount: 0 };
+
+  test("opens no page when it resolved while the schedule was read", async () => {
+    const h = harness({ chain: twoLevels });
+    h.state.problemOpen = false;
+    const result = await open(h, { problemId: "p1", source: "problem" });
+    expect(result).toEqual({ kind: "closed" });
+    expect(h.store.pages.size).toBe(0);
+    expect(h.notifications).toHaveLength(0);
+  });
+
+  test("ends a page instead of escalating it", async () => {
+    const h = harness({ chain: twoLevels });
+    await open(h, { problemId: "p1" });
+    // The resolve event was handled before the page existed: none ends it.
+    h.state.problemOpen = false;
+    await h.advance({ minutes: 30 });
+    expect(h.notifications.map((n) => n.userIds)).toEqual([["alice"]]);
+    expect([...h.store.pages.values()][0]!.status).toBe("resolved");
+  });
+});

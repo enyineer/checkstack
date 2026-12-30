@@ -176,7 +176,11 @@ export function previewLanguageOf({
 
 export function createVoiceRouter(
   deps: VoiceRouterDeps,
-): ContractRouter<typeof voiceContract> {
+): Omit<
+  ContractRouter<typeof voiceContract>,
+  // Implemented by `registerSettings`.
+  "getCallRetentionSettings" | "setCallRetentionSettings"
+> {
   const { flows, calls, providers, providerConfig } = deps;
   const usesPlatformSpeech = (providerId: string | undefined): boolean =>
     providerId !== undefined &&

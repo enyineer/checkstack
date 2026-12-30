@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { AuthUser } from "@checkstack/backend-api";
 import { catalogAccess } from "@checkstack/catalog-common";
 import type { SystemAccessResolver } from "@checkstack/triage-backend-api";
-import { filterReadablePages } from "./page-access";
+import { filterReadablePages, listReadablePages } from "./page-access";
 
 const pages = [
   { id: "p1", systemId: "s1" },
@@ -107,5 +107,60 @@ describe("filterReadablePages: pages are visible only for readable systems", () 
       }),
     ).toEqual([]);
     expect(called).toBe(false);
+  });
+});
+
+describe("listReadablePages: a full page of readable alerts", () => {
+  // Newest first; far more alerts of systems the team cannot read than asked for.
+  const all = [
+    ...Array.from({ length: 1000 }, (_, i) => ({
+      id: `other-${i}`,
+      systemId: "s1",
+    })),
+    { id: "mine-1", systemId: "s2" },
+    { id: "mine-2", systemId: "s2" },
+  ];
+  const store = {
+    pageSystemIds: async () => [...new Set(all.map((page) => page.systemId))],
+    listPages: async ({
+      systemIds,
+      limit,
+    }: {
+      systemIds?: string[];
+      limit: number;
+    }) =>
+      all
+        .filter((page) => !systemIds || systemIds.includes(page.systemId))
+        .slice(0, limit),
+  };
+  const idsFor = async (principal: AuthUser) =>
+    (
+      await listReadablePages({
+        principal,
+        filter: "history",
+        limit: 2,
+        store,
+        resolver,
+      })
+    ).map((page) => page.id);
+
+  test("a team-grant holder gets their older alerts", async () => {
+    expect(await idsFor(teamGrantHolder)).toEqual(["mine-1", "mine-2"]);
+  });
+  test("a global holder and a service get the newest", async () => {
+    expect(await idsFor(globalHolder)).toEqual(["other-0", "other-1"]);
+    expect(await idsFor(service)).toEqual(["other-0", "other-1"]);
+  });
+  test("a caller without any grant gets nothing", async () => {
+    const none: SystemAccessResolver = { accessibleSystemIds: async () => [] };
+    expect(
+      await listReadablePages({
+        principal: nobody,
+        filter: "all",
+        limit: 10,
+        store,
+        resolver: none,
+      }),
+    ).toEqual([]);
   });
 });

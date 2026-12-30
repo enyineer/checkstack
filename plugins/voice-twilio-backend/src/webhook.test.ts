@@ -105,7 +105,9 @@ async function setup({
   config = TEST_CONFIG as unknown,
   graph = GRAPH,
   respond,
+  assistantLimitMs,
 }: {
+  assistantLimitMs?: number;
   config?: unknown;
   graph?: FlowGraph;
   respond?: Parameters<typeof createFakeHost>[0]["respond"];
@@ -118,6 +120,7 @@ async function setup({
     host: fake.host,
     logger: { warn: (message) => warnings.push(message), debug: () => {} },
     now: () => new Date("2026-01-01T00:00:00Z"),
+    assistantLimitMs,
   });
   await store.begin({ callId: "c1" });
   fake.add({
@@ -547,6 +550,62 @@ describe("Twilio webhooks", () => {
     expect((await failing(answer())).status).toBe(500);
     expect(store.rows.get("c1")?.turn).toBe(0);
     expect((await handle(answer())).status).toBe(200);
+  });
+
+  it("never confirms an answer that could not be stored, and tries again first", async () => {
+    const { store, fake, handle } = await setup();
+    const next = nextActionOf({ twiml: await (await handle(answer())).text() });
+    let attempts = 0;
+    const failing = createWebhookHandler({
+      store,
+      host: {
+        ...fake.host,
+        reportEvent: async () => {
+          attempts++;
+          throw new Error("db down");
+        },
+      },
+      logger: { warn() {}, debug() {} },
+    });
+    const response = await failing(
+      twilioRequest({
+        path: next!.path,
+        query: next!.query,
+        params: { CallSid: "CA1", Digits: "1" },
+      }),
+    );
+    const body = await response.text();
+    expect(body).toContain("could not be recorded");
+    expect(body).toContain("<Hangup");
+    expect(attempts).toBe(3);
+    expect(store.rows.get("c1")?.turn).toBe(1);
+  });
+
+  it("answers before Twilio gives up when the assistant takes too long", async () => {
+    const graph = listenGraph({
+      prompt: "Tell me.",
+      mode: "assistant",
+      phrases: [],
+      keys: ["1"],
+    });
+    const context = await setup({
+      graph,
+      assistantLimitMs: 20,
+      respond: () => new Promise(() => {}),
+    });
+    const next = nextActionOf({
+      twiml: await (await context.handle(answer())).text(),
+    });
+    const response = await context.handle(
+      twilioRequest({
+        path: next!.path,
+        query: next!.query,
+        params: { CallSid: "CA1", SpeechResult: "maybe", Confidence: "0.9" },
+      }),
+    );
+    expect(response.status).toBe(200);
+    expect(context.fake.events.at(-1)).toMatchObject({ type: "speech" });
+    expect(context.fake.events.at(-1)).not.toHaveProperty("reply");
   });
 
   it("asks the assistant without holding the call's lock", async () => {

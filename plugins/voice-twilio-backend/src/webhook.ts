@@ -1,6 +1,8 @@
 import { extractErrorMessage } from "@checkstack/common";
 import {
+  ANSWER_NOT_RECORDED_TEXT,
   interpretCall,
+  reportAnswer,
   understandSpeech,
   type VoiceProviderHost,
 } from "@checkstack/voice-backend-api";
@@ -26,6 +28,12 @@ import { hangupTwiml, renderTwiml } from "./twiml";
 /** Twilio webhook bodies are a few hundred bytes; refuse anything near this before verifying it. */
 export const MAX_WEBHOOK_BODY_BYTES = 64 * 1024;
 
+/**
+ * Longest a webhook waits for the assistant. Twilio gives up after 15 seconds
+ * and ends the call, so a step's longer assistant time cannot apply here.
+ */
+export const ASSISTANT_LIMIT_MS = 10_000;
+
 export interface WebhookLogger {
   warn(message: string): void;
   debug(message: string): void;
@@ -39,6 +47,7 @@ export interface WebhookHandlerDeps {
   >;
   logger: WebhookLogger;
   now?: () => Date;
+  assistantLimitMs?: number;
 }
 
 const text = ({ status, body }: { status: number; body: string }) =>
@@ -221,7 +230,29 @@ export function createWebhookHandler({
   host,
   logger,
   now = () => new Date(),
+  assistantLimitMs = ASSISTANT_LIMIT_MS,
 }: WebhookHandlerDeps) {
+  /** The result of `work`, or nothing when it takes longer than the limit. */
+  async function withinLimit<T>({
+    work,
+  }: {
+    work: Promise<T>;
+  }): Promise<T | undefined> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const limit = new Promise<"late">((resolve) => {
+      timer = setTimeout(() => resolve("late"), assistantLimitMs);
+    });
+    try {
+      const first = await Promise.race([
+        work.then((value) => ({ value })),
+        limit,
+      ]);
+      return first === "late" ? undefined : first.value;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async function loadConfig(): Promise<TwilioConfig | undefined> {
     try {
       const resolved = resolveTwilioConfig({
@@ -272,11 +303,13 @@ export function createWebhookHandler({
       responder: {
         respond: async ({ stepId, transcript }) => {
           try {
-            return await host.respond({
-              providerId: TWILIO_PROVIDER_ID,
-              callId: turn.callId,
-              stepId,
-              transcript,
+            return await withinLimit({
+              work: host.respond({
+                providerId: TWILIO_PROVIDER_ID,
+                callId: turn.callId,
+                stepId,
+                transcript,
+              }),
             });
           } catch (error) {
             logger.warn(
@@ -348,10 +381,39 @@ export function createWebhookHandler({
                 }),
             })
           : hangupTwiml();
-        await host.reportEvent({
-          providerId: TWILIO_PROVIDER_ID,
-          event: events.report,
+        const stored = await reportAnswer({
+          report: () =>
+            host.reportEvent({
+              providerId: TWILIO_PROVIDER_ID,
+              event: events.report,
+            }),
+          onFailure: (error) =>
+            logger.warn(
+              `[voice-twilio] Call ${turn.callId}: reporting ${events.report.type} failed: ${extractErrorMessage(error)}`,
+            ),
         });
+        const isAnswer =
+          events.report.type === "digits" || events.report.type === "speech";
+        if (!stored) {
+          if (!isAnswer)
+            throw new Error(`Reporting ${events.report.type} failed`);
+          // Never the confirmation for an answer that was not stored. The turn
+          // stays open, so a repeated request tries again.
+          return {
+            result: {
+              kind: "twiml",
+              body: renderTwiml({
+                commands: [
+                  { type: "say", text: ANSWER_NOT_RECORDED_TEXT },
+                  { type: "hangup" },
+                ],
+                flow: view.flow,
+                voice: config.sayVoice,
+                actionUrl: () => "",
+              }),
+            },
+          };
+        }
         return {
           result: { kind: "twiml", body },
           patch: { turn: nextTurn, lastResponse: body },

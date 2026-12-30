@@ -120,7 +120,7 @@ describe("sip VoiceProvider", () => {
   it("is a well-formed provider whose config schema is the SIP schema", async () => {
     const provider = newProvider();
     expect(provider.id).toBe("sip");
-    expect(provider.config.version).toBe(1);
+    expect(provider.config.version).toBe(2);
     expect(
       provider.config.schema.safeParse({ host: "x", fromNumber: "1" }).success,
     ).toBe(true);

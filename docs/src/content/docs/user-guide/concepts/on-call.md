@@ -102,7 +102,7 @@ An **on-call alert** goes to the people on call and must be acknowledged. It is 
 ### When an on-call alert opens
 
 - **A problem opens** on a system whose effective attachment has an escalation policy (the system's, else its group's, else its team's). A problem that is muted or silenced by maintenance alerts nobody while it is silenced; when the mute ends and the problem is still there, the alert opens then. A problem that comes back after it was over alerts again. With a schedule but no policy nobody is alerted, but the person on call becomes the problem's responder.
-- **Someone presses Alert the people on call** on a system page, a problem or an incident. Checkstack asks first and names who is alerted, for which system, and who is next. This needs the **Respond to on-call alerts** capability (or the Responder role of a team on the system) and works with a schedule alone.
+- **Someone presses Alert the people on call** on a system page, a problem or an incident. Checkstack asks first and names who is alerted, for which system, and who is next. On an incident with several affected systems that have somebody on call, you choose the system. No alert is sent for a problem that has already resolved. This needs the **Respond to on-call alerts** capability (or the Responder role of a team on the system) and works with a schedule alone.
 - **An automation** runs the action *Alert the people on call for a system*.
 
 There is one open alert per system and problem: a second problem on the same system opens its own alert, the same problem never opens two at a time.

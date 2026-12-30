@@ -26,7 +26,7 @@ A call uses the first of these that exists:
 3. The default flow for everyone.
 4. The built-in default text, so a call is never left without a script.
 
-Everyone together, and each team, has exactly one default flow. The first flow you create for everyone, or for a team, becomes its default.
+Everyone together has exactly one default flow, and each team has at most one. The first flow you create for everyone, or for a team, becomes its default. You cannot delete the default for everyone. You can delete a team's default: its calls then use the default for everyone. Deleting a team deletes its call flows.
 
 The responsible team is the team that owns the system the alert is about, so an on-call alert uses that team's default flow unless the escalation step names another one.
 
@@ -37,6 +37,8 @@ A phone gets one call at a time. What happens around it:
 - **Several alerts at once.** Alerts that wait for the same person are announced in one call: it starts with "You have 3 new alerts" and then runs the call flow of the first one. A key press answers that alert only. Open Checkstack for the others.
 - **The line is busy, or the provider reports an error.** Checkstack calls again after 30 seconds and once more a minute later. A phone that nobody picks up is not called again: the escalation policy alerts the next person.
 - **Somebody already took care of the alert.** A call that is still waiting is not placed. If it was also about other alerts, Checkstack calls about those.
+- **An acknowledgement cannot be stored.** Checkstack tries again, and the call never says that the alert was acknowledged. It says that the alert is still open and ends.
+- **A speech engine fails.** Another installed voice speaks the text. A provider with a voice of its own, such as Twilio, always uses that voice.
 - **Checkstack was not running.** A call that could not start within 15 minutes is not placed anymore. Newer alerts that waited with it still get their call.
 
 The delivery log of an alert shows how each call ended, with the reason when nobody was reached.

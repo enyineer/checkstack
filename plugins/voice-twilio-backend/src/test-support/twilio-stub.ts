@@ -15,10 +15,14 @@ export interface StubRequest {
 export function startTwilioStub({
   onCall,
   failWith: initialFailure,
+  unconfirmed,
 }: {
   onCall?: (args: { form: URLSearchParams; sid: string }) => void;
   failWith?: { status: number; code: number; message: string };
+  /** Answer a create with a server error, after or without creating the call. */
+  unconfirmed?: "created" | "not-created";
 } = {}) {
+  const calls: Array<{ sid: string; date_created: string }> = [];
   const requests: StubRequest[] = [];
   let failWith = initialFailure;
   let counter = 0;
@@ -37,10 +41,18 @@ export function startTwilioStub({
       });
       if (failWith) return Response.json(failWith, { status: failWith.status });
       if (req.method === "POST" && url.pathname.endsWith("/Calls.json")) {
+        if (unconfirmed === "not-created")
+          return new Response("gateway timeout", { status: 504 });
         counter += 1;
         const sid = `CA${String(counter).padStart(32, "0")}`;
+        calls.unshift({ sid, date_created: new Date().toUTCString() });
+        if (unconfirmed === "created")
+          return new Response("gateway timeout", { status: 504 });
         onCall?.({ form, sid });
         return Response.json({ sid, status: "queued" }, { status: 201 });
+      }
+      if (req.method === "GET" && url.pathname.endsWith("/Calls.json")) {
+        return Response.json({ calls });
       }
       if (
         req.method === "GET" &&

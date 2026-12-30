@@ -10,6 +10,11 @@ const TwilioErrorSchema = z.object({
   message: z.string().optional(),
   status: z.number().optional(),
 });
+const CallListSchema = z.object({
+  calls: z.array(
+    z.object({ sid: z.string().min(1), date_created: z.string() }),
+  ),
+});
 const AccountSchema = z.object({
   friendly_name: z.string().optional(),
   status: z.string().optional(),
@@ -118,6 +123,36 @@ export function createTwilioRestClient({
       });
       if (!response.ok) throw await failure({ response });
       return CreatedCallSchema.parse(await response.json());
+    },
+
+    /** The calls Twilio has from one number to another, newest first. */
+    async listCalls({
+      config,
+      to,
+      from,
+    }: {
+      config: TwilioConfig;
+      to: string;
+      from: string;
+    }): Promise<Array<{ sid: string; createdAt: Date }>> {
+      const query = new URLSearchParams({ To: to, From: from, PageSize: "20" });
+      const response = await fetchImpl(
+        `${accountUrl({ config })}/Calls.json?${query}`,
+        {
+          method: "GET",
+          headers: {
+            authorization: basicAuth({ config }),
+            accept: "application/json",
+          },
+          signal: AbortSignal.timeout(15_000),
+          redirect: "error",
+        },
+      );
+      if (!response.ok) throw await failure({ response });
+      return CallListSchema.parse(await response.json()).calls.map((call) => ({
+        sid: call.sid,
+        createdAt: new Date(call.date_created),
+      }));
     },
 
     /** Check the credentials without placing a call. */

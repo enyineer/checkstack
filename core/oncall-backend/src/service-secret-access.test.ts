@@ -129,6 +129,7 @@ function build({
 }: { providerCanAlert?: boolean } = {}) {
   const saved: Array<{ externalServiceSecret?: string | null }> = [];
   const router = createOncallRouter({
+    pageLinkReader: () => ({}) as never,
     service: {
       listSchedulesByIds: async ({ ids }: { ids: string[] }) =>
         ids.map((id) => ({ id, providerId: "goalert" })),

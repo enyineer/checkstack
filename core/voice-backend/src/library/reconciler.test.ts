@@ -1,7 +1,17 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, stat, readdir, symlink } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  stat,
+  symlink,
+  utimes,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
@@ -9,6 +19,7 @@ import type { SpeechInstallPins } from "../schema";
 import {
   entryDirOf,
   reconcileSpeechEngines,
+  ABANDONED_MS,
   type DesiredEntry,
   type PodEntryState,
   type ReconcilerDeps,
@@ -247,7 +258,7 @@ describe("reconcileSpeechEngines", () => {
     // Every write to /dev/full fails the way a write to a full disk does.
     const downloads = path.join(p.dir, "downloads");
     await mkdir(downloads, { recursive: true });
-    await symlink("/dev/full", path.join(downloads, `${sha(MODEL)}.bin.partial`));
+    await symlink("/dev/full", path.join(downloads, `${sha(MODEL)}.bin.a.partial`));
     const [, model] = pinsFor({ model: true }).artifacts;
     await reconcileSpeechEngines({
       deps: p.deps,
@@ -259,6 +270,48 @@ describe("reconcileSpeechEngines", () => {
         /^Not enough disk space on the data volume: this needs .+ Free some space/,
       ),
     });
+  });
+
+  it("on a shared volume, leaves another pod's work alone until it is abandoned", async () => {
+    const upstream = upstreamOf(["https://up.example/engine.tar.gz", ARCHIVE]);
+    const p = await pod({ podId: "a", upstream });
+    const engines = path.join(p.dir, "engines");
+    const busy = path.join(engines, ".staging-tts-b-1");
+    const abandoned = path.join(engines, ".staging-tts-c-1");
+    const partial = path.join(p.dir, "downloads", `${sha(MODEL)}.bin.b.partial`);
+    await mkdir(busy, { recursive: true });
+    await mkdir(abandoned, { recursive: true });
+    await mkdir(path.dirname(partial), { recursive: true });
+    await writeFile(partial, "half");
+    const old = new Date(Date.now() - ABANDONED_MS - 1000);
+    await utimes(abandoned, old, old);
+    const result = await reconcileSpeechEngines({
+      deps: p.deps,
+      desired: [{ entryId: "tts", pins: pinsFor() }],
+    });
+    expect(result.ready).toEqual(["tts"]);
+    expect(result.removed).toEqual([]);
+    expect((await readdir(engines)).toSorted()).toEqual([
+      ".staging-tts-b-1",
+      "tts",
+    ]);
+    expect(await readFile(partial, "utf8")).toBe("half");
+  });
+
+  it("two pods sharing one volume both end up with the engine", async () => {
+    const upstream = upstreamOf(["https://up.example/engine.tar.gz", ARCHIVE]);
+    const a = await pod({ podId: "a", upstream });
+    const b = await pod({ podId: "b", upstream });
+    const desired = [{ entryId: "tts", pins: pinsFor() }];
+    const results = await Promise.all([
+      reconcileSpeechEngines({ deps: a.deps, desired }),
+      reconcileSpeechEngines({
+        deps: { ...b.deps, voiceDir: a.dir },
+        desired,
+      }),
+    ]);
+    expect(results.map((result) => result.failed)).toEqual([[], []]);
+    expect(await readdir(path.join(a.dir, "engines"))).toEqual(["tts"]);
   });
 
   it("an upstream outage fails with the reason and a later pass recovers", async () => {

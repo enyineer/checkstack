@@ -44,6 +44,12 @@ function memoryStore(): TriageAckStore & { acks: Map<string, StoredAck> } {
       acks.set(systemId, ack);
       return ack;
     },
+    deleteJudgedAcks: async ({ acks: judged }) => {
+      for (const { systemId, ack } of judged) {
+        const current = acks.get(systemId);
+        if (current?.fingerprint === ack.fingerprint && current.at === ack.at) acks.delete(systemId);
+      }
+    },
     deleteAcks: async ({ systemIds }) => {
       for (const id of systemIds) acks.delete(id);
     },

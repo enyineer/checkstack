@@ -12,6 +12,7 @@ import {
   notInArray,
   or,
   sql,
+  type SQL,
 } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import type {
@@ -112,6 +113,29 @@ const handoffDueWhenEnded = ({ at }: { at: Date }) =>
  * tools are written in the transaction of the transition: a page never changes
  * without them, and a failed change can simply be tried again.
  */
+/** The pages one view of the alert list shows. */
+function pagesInView({
+  filter,
+  systemIds,
+}: {
+  filter: "active" | "history" | "all";
+  systemIds: string[] | undefined;
+}): SQL | undefined {
+  const statusFilter =
+    filter === "active"
+      ? inArray(schema.pages.status, ACTIVE)
+      : filter === "history"
+        ? inArray(schema.pages.status, ["resolved", "expired"])
+        : undefined;
+  const systemFilter =
+    systemIds === undefined
+      ? undefined
+      : systemIds.length === 0
+        ? sql`false`
+        : inArray(schema.pages.systemId, systemIds);
+  return and(statusFilter, systemFilter, isNull(schema.pages.systemDeletedAt));
+}
+
 export class PageStore {
   constructor(private readonly db: Db) {}
 
@@ -241,26 +265,27 @@ export class PageStore {
     systemIds?: string[];
     limit: number;
   }): Promise<PageRow[]> {
-    const statusFilter =
-      filter === "active"
-        ? inArray(schema.pages.status, ACTIVE)
-        : filter === "history"
-          ? inArray(schema.pages.status, ["resolved", "expired"])
-          : undefined;
-    const systemFilter =
-      systemIds === undefined
-        ? undefined
-        : systemIds.length === 0
-          ? sql`false`
-          : inArray(schema.pages.systemId, systemIds);
     return this.db
       .select()
       .from(schema.pages)
-      .where(
-        and(statusFilter, systemFilter, isNull(schema.pages.systemDeletedAt)),
-      )
+      .where(pagesInView({ filter, systemIds }))
       .orderBy(desc(schema.pages.openedAt), desc(schema.pages.id))
       .limit(limit);
+  }
+
+  /** The systems that have pages in this view. */
+  async pageSystemIds({
+    filter,
+    systemIds,
+  }: {
+    filter: "active" | "history" | "all";
+    systemIds?: string[];
+  }): Promise<string[]> {
+    const rows = await this.db
+      .selectDistinct({ systemId: schema.pages.systemId })
+      .from(schema.pages)
+      .where(pagesInView({ filter, systemIds }));
+    return rows.map((row) => row.systemId);
   }
 
   /** Active pages of a problem (to resolve them when it closes). */

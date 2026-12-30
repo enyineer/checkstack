@@ -151,6 +151,8 @@ const acknowledged: Array<{
   strategyQualifiedId: string;
 }> = [];
 
+/** How many of the next acknowledgements fail to be stored. */
+let ackFailures = 0;
 /** Handles of alerts somebody acknowledged elsewhere. */
 const handled = new Set<string>();
 const reported: Array<Parameters<DeliveryReportService["report"]>[0]> = [];
@@ -188,6 +190,10 @@ describe.skipIf(!isIntegrationEnabled())(
           provideService(directAcknowledgeServiceRef, {
             acknowledge: async (args) => {
               acknowledged.push(args);
+              if (ackFailures > 0) {
+                ackFailures--;
+                return { status: "failed", message: "database is down" };
+              }
               return { status: "done", message: "Acknowledged" };
             },
             isStillNeeded: async ({ actionId }) => !handled.has(actionId),
@@ -213,6 +219,7 @@ describe.skipIf(!isIntegrationEnabled())(
     beforeEach(async () => {
       await testDb.pool.query("TRUNCATE call_flows, call_records");
       acknowledged.length = 0;
+      ackFailures = 0;
       handled.clear();
       reported.length = 0;
       for (const worker of plugin.workers) worker.enqueued.length = 0;
@@ -290,6 +297,32 @@ describe.skipIf(!isIntegrationEnabled())(
         await expect(flows.get({ id: second.id })).rejects.toMatchObject({
           code: "NOT_FOUND",
         });
+      });
+
+      it("deletes a team's default flow, and every flow of a deleted team", async () => {
+        const global = await flows.create({
+          input: { name: "Global", graph: ackFlow() },
+        });
+        const own = await flows.create({
+          input: { name: "Team", teamId: "team-1", graph: ackFlow() },
+        });
+        expect(own.isDefault).toBe(true);
+        await flows.remove({ id: own.id });
+        expect(await flows.resolve({ teamId: "team-1" })).toMatchObject({
+          id: global.id,
+        });
+
+        const again = await flows.create({
+          input: { name: "Again", teamId: "team-1", graph: ackFlow() },
+        });
+        const kept = await flows.create({
+          input: { name: "Kept", teamId: "team-2", graph: ackFlow() },
+        });
+        expect(await flows.removeOfTeams({ teamIds: ["team-1"] })).toEqual([
+          again.id,
+        ]);
+        await expect(flows.get({ id: kept.id })).resolves.toBeDefined();
+        await expect(flows.get({ id: global.id })).resolves.toBeDefined();
       });
 
       it("resolves the requested flow, then the team default, then the global default, then the built-in text", async () => {
@@ -988,6 +1021,33 @@ describe.skipIf(!isIntegrationEnabled())(
         expect(plugin.emittedHooks.at(-1)).toMatchObject({
           hook: "voice.call.finished",
         });
+      });
+
+      it("keeps an acknowledgement open until it was stored, and tries again", async () => {
+        await useFakeProvider({ script: "1" });
+        const resolvedAt = async (notificationId: string) => {
+          const { rows } = await testDb.pool.query(
+            "SELECT ack_resolved_at FROM call_records WHERE notification_id = $1",
+            [notificationId],
+          );
+          return rows[0]?.ack_resolved_at;
+        };
+
+        ackFailures = 1;
+        await strategy!.send(
+          sendContext({ notificationId: "n-2", ackActionId: "handle-2" }),
+        );
+        await placeQueuedCalls();
+        expect(acknowledged).toHaveLength(2);
+        expect(acknowledged[0]?.replayKey).not.toBe(acknowledged[1]?.replayKey);
+        expect(await resolvedAt("n-2")).not.toBeNull();
+
+        ackFailures = 99;
+        await strategy!.send(
+          sendContext({ notificationId: "n-3", ackActionId: "handle-3" }),
+        );
+        await placeQueuedCalls().catch(() => {});
+        expect(await resolvedAt("n-3")).toBeNull();
       });
 
       it("an escalate key, a decline card or an unanswered prompt acknowledges nothing", async () => {

@@ -106,6 +106,8 @@ export interface TriageService {
     principal: AuthUser;
     input: GetIssuesInput;
   }): Promise<GetIssuesOutput>;
+  /** Whether the environment is still there; true when nothing can tell. */
+  environmentExists(args: { environmentId: string }): Promise<boolean>;
   getIssueCount(args: {
     principal: AuthUser;
     scope?: TriageScope;
@@ -273,7 +275,12 @@ export function createTriageService({
    */
   const readGlobal = async ({
     systemIds,
-  }: { systemIds?: readonly string[] } = {}): Promise<{
+    fresh = false,
+  }: {
+    systemIds?: readonly string[];
+    /** Read the sources now, never from the cache. */
+    fresh?: boolean;
+  } = {}): Promise<{
     ok: Array<SourceDrafts & { source: (typeof registry.sources)[number] }>;
     failed: string[];
   }> => {
@@ -282,7 +289,9 @@ export function createTriageService({
       sources.map((source) =>
         systemIds && source.readForSystems
           ? source.readForSystems({ systemIds })
-          : cache.read({
+          : fresh
+            ? source.readAll()
+            : cache.read({
               sourceId: source.id,
               ttlMs: source.cacheTtlMs ?? SOURCE_CACHE_TTL_MS,
               load: () => source.readAll(),
@@ -385,6 +394,15 @@ export function createTriageService({
     };
   };
 
+  /** The oldest a cached source read can be. */
+  const maxSourceTtlMs = (): number =>
+    Math.max(
+      SOURCE_CACHE_TTL_MS,
+      ...registry.sources.map(
+        (source) => source.cacheTtlMs ?? SOURCE_CACHE_TTL_MS,
+      ),
+    );
+
   const globalDescriptorFor = async (systemId: string): Promise<string> => {
     // Only this system's own issues feed its descriptor, so a source that can
     // read one system does not read them all.
@@ -410,10 +428,15 @@ export function createTriageService({
       ? [...all].filter(([id]) => systemIds.includes(id))
       : [...all];
     if (candidates.length === 0) return 0;
-    const { ok, failed } = await readGlobal();
+    // Read after the acknowledgements and past the cache: data older than an
+    // acknowledgement must not judge it.
+    const { ok, failed } = await readGlobal({
+      systemIds: candidates.map(([id]) => id),
+      fresh: true,
+    });
     if (failed.length > 0) return 0;
     const issues = computeSystemIssues({ sources: ok });
-    const stale: string[] = [];
+    const stale: Array<{ systemId: string; ack: StoredAck }> = [];
     for (const [systemId, ack] of candidates) {
       const current = issues.get(systemId);
       if (
@@ -423,12 +446,12 @@ export function createTriageService({
           current: fingerprintOf({ issues: current }),
         })
       ) {
-        stale.push(systemId);
+        stale.push({ systemId, ack });
       }
     }
     if (stale.length > 0) {
-      await store.deleteAcks({ systemIds: stale });
-      emitChanged({ systemIds: stale });
+      await store.deleteJudgedAcks({ acks: stale });
+      emitChanged({ systemIds: stale.map((entry) => entry.systemId) });
     }
     return stale.length;
   };
@@ -850,17 +873,27 @@ export function createTriageService({
 
     // Housekeeping on shared state, safe on any pod: an ack whose system
     // escalated, or (when every source answered) recovered, no longer applies.
-    const staleAcks = new Set(built.escalatedAckSystemIds);
+    const staleIds = new Set(built.escalatedAckSystemIds);
     if (collected.globalComplete) {
       for (const systemId of acks.keys()) {
-        if (!globalIssues.has(systemId)) staleAcks.add(systemId);
+        if (!globalIssues.has(systemId)) staleIds.add(systemId);
       }
     }
-    if (staleAcks.size > 0) {
-      await store.deleteAcks({ systemIds: [...staleAcks] });
-      if (built.escalatedAckSystemIds.length > 0) {
-        emitChanged({ systemIds: built.escalatedAckSystemIds });
-      }
+    // The sources may be up to a cache lifetime old, so they cannot judge an
+    // acknowledgement younger than that: it may be about a newer problem.
+    const dataNotOlderThan = at.getTime() - maxSourceTtlMs();
+    const staleAcks = [...staleIds].flatMap((systemId) => {
+      const ack = acks.get(systemId);
+      return ack && Date.parse(ack.at) <= dataNotOlderThan
+        ? [{ systemId, ack }]
+        : [];
+    });
+    if (staleAcks.length > 0) {
+      await store.deleteJudgedAcks({ acks: staleAcks });
+      const escalated = staleAcks
+        .map((entry) => entry.systemId)
+        .filter((id) => built.escalatedAckSystemIds.includes(id));
+      if (escalated.length > 0) emitChanged({ systemIds: escalated });
     }
 
     // Systems whose problems sit ONLY in sources this caller cannot read (or
@@ -1343,6 +1376,14 @@ export function createTriageService({
       const snoozes = await store.deleteStaleSnoozes({ now: at });
       const acks = await clearStaleAcks({});
       return { snoozes, acks };
+    },
+
+    async environmentExists({ environmentId }) {
+      // Without a directory that knows environments nothing can be told.
+      return (
+        (await registry.directory?.environmentExists?.({ environmentId })) ??
+        true
+      );
     },
 
     async getIssueCount({ principal, scope, environmentId }) {

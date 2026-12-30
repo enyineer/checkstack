@@ -47,6 +47,13 @@ function ProviderForm({
       ok: CHANGES_SAVED,
       fail: "Could not save the provider settings",
     },
+    // The server never returns a secret, so the typed values would read as
+    // unsaved changes for good: drop them for the stored settings. Edits made
+    // while the save was running stay.
+    onSuccess: async (_, { config }) => {
+      await view.refetch();
+      setValue((current) => (current === config ? undefined : current));
+    },
   });
   const activate = client.setActiveProvider.useGatedMutation({
     toast: {

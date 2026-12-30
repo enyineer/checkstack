@@ -8,7 +8,7 @@ import {
   optional,
 } from "@checkstack/backend-api";
 import { coreServices } from "@checkstack/backend-api";
-import { and, asc, inArray, ilike, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, ilike, sql } from "drizzle-orm";
 import { aiGuidanceExtensionPoint, aiSystemScopeExtensionPoint } from "@checkstack/ai-backend-api";
 import { buildCatalogGuidance } from "./ai/guidance";
 import { widgetExtensionPoint } from "@checkstack/embed-backend-api";
@@ -370,6 +370,14 @@ export default createBackendPlugin({
                     sql`${schema.systems.id} IN (SELECT ${schema.systemsEnvironments.systemId} FROM ${schema.systemsEnvironments} WHERE ${schema.systemsEnvironments.environmentId} = ${environmentId}) OR ${schema.systems.id} NOT IN (SELECT ${schema.systemsEnvironments.systemId} FROM ${schema.systemsEnvironments})`,
                   );
                 return rows.map((r) => r.id);
+              },
+              environmentExists: async ({ environmentId }) => {
+                const rows = await typedDb
+                  .select({ id: schema.environments.id })
+                  .from(schema.environments)
+                  .where(eq(schema.environments.id, environmentId))
+                  .limit(1);
+                return rows.length > 0;
               },
               listAllSystemIds: async () => {
                 const rows = await typedDb

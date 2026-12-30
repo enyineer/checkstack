@@ -64,6 +64,14 @@ The assistant and API clients read and change the setting with `automation.getRu
 { "enabled": true, "retentionDays": 30 }
 ```
 
+## Phone call history
+
+Finished phone calls (the number, the keys pressed and the timeline) are deleted after 90 days. Change the time under **Settings > Organization > Voice calls > Call history** (7 to 3650 days), or with `voice.setCallRetentionSettings`. Calls that have not ended are never deleted, and the timeline of an on-call alert is kept separately.
+
+```ts
+await voice.setCallRetentionSettings({ retentionDays: 90 });
+```
+
 ## Script health check limits
 
 The Script plugin (shell scripts and inline TypeScript/JS run on the satellite) enforces a hardcoded execution-time ceiling per run:

@@ -110,6 +110,17 @@ export const callRecords = pgTable(
       .where(
         sql`${table.status} in ('queued', 'placing', 'ringing', 'answered')`,
       ),
+    // The stuck-call sweep and the retention job read by age.
+    index("call_records_open_updated_idx")
+      .on(table.updatedAt)
+      .where(
+        sql`${table.status} in ('queued', 'placing', 'ringing', 'answered')`,
+      ),
+    index("call_records_finished_updated_idx")
+      .on(table.updatedAt)
+      .where(
+        sql`${table.status} in ('completed', 'no_answer', 'busy', 'failed')`,
+      ),
     index("call_records_covered_by_idx")
       .on(table.coveredBy)
       .where(sql`${table.coveredBy} is not null`),

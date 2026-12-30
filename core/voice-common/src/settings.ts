@@ -45,6 +45,19 @@ export const voiceSettingsPage = defineSettingsPage({
   ],
   sections: [
     {
+      id: "retention",
+      order: 6,
+      label: "Call history",
+      description: "How long finished calls are kept.",
+      keywords: ["retention", "days", "cleanup", "delete old", "call records"],
+      gate: { procedure: voiceContract.setCallRetentionSettings },
+      fields: [{ id: "retentionDays", label: "Keep finished calls for" }],
+      aiTools: [
+        "voice.getCallRetentionSettings",
+        "voice.setCallRetentionSettings",
+      ],
+    },
+    {
       id: "flows",
       order: 2,
       label: "Call flows",

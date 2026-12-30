@@ -411,6 +411,7 @@ export async function dial({
   try {
     rtp = await RtpSession.open({
       portRange: { min: config.rtpPortMin, max: config.rtpPortMax },
+      mediaLocalAddress: lease.address,
       signalingAddress: lease.endpoint.remoteAddress,
     });
   } catch (error) {

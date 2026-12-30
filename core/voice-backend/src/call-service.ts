@@ -194,9 +194,12 @@ export function createCallService(deps: CallServiceDeps) {
 
   /**
    * Handle one event a provider reports. The call row is locked while the
-   * event is applied, so events arriving on different pods apply in turn, and
-   * the acknowledge handle is claimed in the same transaction so a duplicate
-   * key press resolves it at most once.
+   * event is applied, so events arriving on different pods apply in turn.
+   *
+   * A call that chose "acknowledge" resolves the handle after the event is
+   * stored, and is marked resolved only once that succeeded. Otherwise this
+   * REJECTS, so the provider never says it was acknowledged, and reporting the
+   * event again tries again.
    */
   async function handleEvent({ event }: { event: CallEvent }): Promise<void> {
     const now = new Date();
@@ -212,8 +215,8 @@ export function createCallService(deps: CallServiceDeps) {
         event,
         nodes: deps.flowNodes,
       });
-      const claimAck =
-        update.acknowledged &&
+      const needsAck =
+        update.outcome === "acknowledge" &&
         row.ackActionId !== null &&
         row.ackResolvedAt === null;
       await tx
@@ -224,7 +227,6 @@ export function createCallService(deps: CallServiceDeps) {
           digits: update.digits,
           timeline: update.timeline,
           interpreterState: update.interpreterState,
-          ...(claimAck ? { ackResolvedAt: now } : {}),
           updatedAt: now,
         })
         .where(eq(callRecords.callId, row.callId));
@@ -250,7 +252,7 @@ export function createCallService(deps: CallServiceDeps) {
       for (const finished of settled?.finished ?? []) {
         await deps.onFinished({ ...finished, tx });
       }
-      return { row: updated, claimAck, settled };
+      return { row: updated, needsAck, settled };
     });
     if (!result) {
       logger.warn(
@@ -258,9 +260,9 @@ export function createCallService(deps: CallServiceDeps) {
       );
       return;
     }
-    if (result.claimAck) await resolveAcknowledge({ row: result.row });
     if (result.settled)
       await afterCall({ call: result.row, settled: result.settled });
+    if (result.needsAck) await resolveAcknowledge({ row: result.row });
   }
 
   /**
@@ -384,14 +386,27 @@ export function createCallService(deps: CallServiceDeps) {
   }: {
     row: CallRecordRow;
   }): Promise<void> {
+    if (!row.ackActionId || !row.strategyQualifiedId) return;
     const service = deps.directAcknowledge();
-    if (!service || !row.ackActionId || !row.strategyQualifiedId) return;
+    if (!service) {
+      throw new Error("The acknowledgement could not be recorded");
+    }
     const outcome = await service.acknowledge({
       actionId: row.ackActionId,
       strategyQualifiedId: row.strategyQualifiedId,
       userId: row.userId,
-      replayKey: `voice:${row.callId}:acknowledge`,
+      // One per attempt: a failed attempt must not make the next one look
+      // already processed. The acknowledge action itself can run twice.
+      replayKey: `voice:${row.callId}:acknowledge:${crypto.randomUUID()}`,
     });
+    const stored =
+      outcome.status === "done" || outcome.status === "already-done";
+    if (stored) {
+      await db
+        .update(callRecords)
+        .set({ ackResolvedAt: new Date() })
+        .where(eq(callRecords.callId, row.callId));
+    }
     await appendTimeline({
       callId: row.callId,
       entry: {
@@ -400,10 +415,11 @@ export function createCallService(deps: CallServiceDeps) {
         detail: `${outcome.status}: ${outcome.message}`,
       },
     });
-    if (outcome.status !== "done" && outcome.status !== "already-done") {
+    if (!stored) {
       logger.warn(
         `[voice] Call ${row.callId}: acknowledgement ${outcome.status}: ${outcome.message}`,
       );
+      throw new Error("The acknowledgement could not be recorded");
     }
   }
 

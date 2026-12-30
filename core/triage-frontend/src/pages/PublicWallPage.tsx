@@ -63,6 +63,8 @@ const PublicWallBody: React.FC = () => {
           ? Math.max(REFRESH_MS, data.retryAfterSeconds * 1000)
           : REFRESH_MS,
       refetchIntervalInBackground: true,
+      // A screen keeps what it showed when a refresh fails ("Paused at ...").
+      keepOnError: true,
     },
   );
 
@@ -119,6 +121,14 @@ const PublicWallBody: React.FC = () => {
       <WallMessage
         title="Wall link unavailable"
         detail="This wall link does not exist, was revoked or has expired. Ask the person who shared it for a new one."
+      />
+    );
+  }
+  if (data.state === "scope_removed") {
+    return (
+      <WallMessage
+        title="Environment deleted"
+        detail="This wall link is limited to an environment that no longer exists, so it cannot show a status. Ask the person who shared it for a new link."
       />
     );
   }

@@ -310,6 +310,7 @@ export function createTriageRouter({
         store: wallLinks,
         resolveCreatorView,
         readWall: (args) => service.getTrustedWall(args),
+        environmentExists: (args) => service.environmentExists(args),
         readView: async ({ view, scope, creator, linkName, now: at }) => {
           const provider = wallViews?.(view);
           return provider?.read({

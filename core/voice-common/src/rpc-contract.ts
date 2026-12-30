@@ -25,6 +25,7 @@ import {
   ValidateFlowInputSchema,
 } from "./flow-schemas";
 import { pluginMetadata } from "./plugin-metadata";
+import { callRetentionSettings } from "./retention-settings";
 import {
   CallFlowSummarySchema,
   CallRecordSchema,
@@ -139,7 +140,7 @@ export const voiceContract = {
         FLOW_NOT_FOUND,
         {
           code: "PRECONDITION_FAILED",
-          when: "The flow is the default of its scope.",
+          when: "The flow is the default for everyone.",
         },
       ],
     },
@@ -147,7 +148,7 @@ export const voiceContract = {
       label: "Delete call flow",
       effect: "destructive",
       description:
-        "Permanently delete a call flow that is not the default. Find the id with {{tool:voice.listCallFlows}}.",
+        "Permanently delete a call flow. The default for everyone cannot be deleted; a team's default can, and its calls then use the default for everyone. Find the id with {{tool:voice.listCallFlows}}.",
     },
   })
     .input(z.object({ id: ResourceIdSchema }))
@@ -698,6 +699,9 @@ export const voiceContract = {
   })
     .input(z.object({ callId: z.string().min(1).max(64) }))
     .output(CallRecordSchema.nullable()),
+
+  // Retention get / update procedures come from `callRetentionSettings`.
+  ...callRetentionSettings.procedures,
 };
 
 export type VoiceContract = typeof voiceContract;

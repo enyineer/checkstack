@@ -240,8 +240,15 @@ export interface PagingDeps {
       deliveries: PageDelivery[];
     }>
   >;
-  /** Whether the problem is still there (it may have closed without a page noticing). */
-  problemIsOpen(args: { problemId: string }): Promise<boolean>;
+  /**
+   * Whether the problem is still there (it may have closed without a page
+   * noticing). With `episode`, a problem that closed and came back since is
+   * not: the page was for the time before.
+   */
+  problemIsOpen(args: {
+    problemId: string;
+    episode?: number | null;
+  }): Promise<boolean>;
   /** Generic responder on the problem (problems platform). */
   setResponder(args: {
     problemId: string;
@@ -316,6 +323,8 @@ export type OpenPageResult =
   | { kind: "opened"; pageId: string }
   | { kind: "existing"; pageId: string }
   | { kind: "unattached" }
+  /** The problem resolved meanwhile: nothing was opened. */
+  | { kind: "closed" }
   | { kind: "unknown"; reason: string }
   | { kind: "no-policy" };
 
@@ -459,6 +468,12 @@ export class PagingService {
       }
     }
     const systemName = await this.deps.systemName({ systemId });
+    // Asked last: looking up who is on call can take long enough for the
+    // problem to resolve. One that resolves after this is caught before the
+    // first notification (see `runNotifyStep`).
+    if (await this.isProblemOver({ problemId, episode: occurrence?.episode })) {
+      return { kind: "closed" };
+    }
     const plan = planOpen({ chain: resolved.chain });
     const now = this.now();
     const out = this.goingOut({
@@ -530,6 +545,28 @@ export class PagingService {
   }
 
   /**
+   * Whether the page's problem resolved. A problem that cannot be read counts
+   * as open: an alert is never dropped because a read failed.
+   */
+  private async isProblemOver({
+    problemId,
+    episode,
+  }: {
+    problemId: string | null;
+    episode: number | null | undefined;
+  }): Promise<boolean> {
+    if (!problemId) return false;
+    try {
+      return !(await this.deps.problemIsOpen({ problemId, episode }));
+    } catch (error) {
+      this.deps.logger.warn(
+        `Could not check whether problem ${problemId} is still open: ${String(error)}`,
+      );
+      return false;
+    }
+  }
+
+  /**
    * Opened before. When nobody was told, either the request that opened it is
    * notifying right now, or its pod died before the first step ran. Look again
    * once a live request is surely done; the step then does nothing.
@@ -598,6 +635,18 @@ export class PagingService {
       systemId: page.systemId,
       at: this.now(),
     });
+    // Checked right before anybody is alerted, the first time and on every
+    // escalation: the problem may have resolved before the page existed, so no
+    // event ends it.
+    if (
+      await this.isProblemOver({
+        problemId: page.problemId,
+        episode: page.problemEpisode,
+      })
+    ) {
+      await this.resolve({ pageId: page.id });
+      return "noop";
+    }
     const { plan, skipped } = await this.planNext({
       page,
       chain: resolved.chain,
@@ -980,7 +1029,13 @@ export class PagingService {
       return undefined;
     }
     const { problemId, currentLevel: level, cycle } = page;
-    if (problemId && (await this.deps.problemIsOpen({ problemId }))) {
+    if (
+      problemId &&
+      (await this.deps.problemIsOpen({
+        problemId,
+        episode: page.problemEpisode,
+      }))
+    ) {
       // The first people were never told: do it now.
       if (!page.nextEscalationAt) return undefined;
       const { chain } = await this.deps.resolveOnCall({

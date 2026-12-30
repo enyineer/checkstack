@@ -1,0 +1,2 @@
+CREATE INDEX "call_records_open_updated_idx" ON "call_records" USING btree ("updated_at") WHERE "call_records"."status" in ('queued', 'placing', 'ringing', 'answered');--> statement-breakpoint
+CREATE INDEX "call_records_finished_updated_idx" ON "call_records" USING btree ("updated_at") WHERE "call_records"."status" in ('completed', 'no_answer', 'busy', 'failed');

@@ -59,6 +59,7 @@ function setup({
     listAcks: async () => new Map(Object.entries(acks)),
     upsertAck: async () => { throw new Error("unused"); },
     deleteAcks: async () => {},
+    deleteJudgedAcks: async () => {},
     listSnoozes: async () => new Map(Object.entries(snoozes)),
     upsertSnooze: async () => {},
     deleteSnooze: async () => {},

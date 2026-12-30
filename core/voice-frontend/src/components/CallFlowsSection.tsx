@@ -145,7 +145,7 @@ export function CallFlowsSection(): React.ReactElement {
               {
                 kind: "delete",
                 onClick: () => void requestDelete({ flow }),
-                ...(flow.isDefault
+                ...(flow.isDefault && flow.scope.kind === "global"
                   ? { disabledReason: "Make another flow the default first." }
                   : {}),
               },

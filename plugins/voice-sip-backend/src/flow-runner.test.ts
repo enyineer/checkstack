@@ -151,6 +151,25 @@ describe("runFlow", () => {
     expect(log).toEqual(["gather:prompt:8000", "say"]);
   });
 
+  it("says the answer was not recorded instead of confirming it", async () => {
+    const { call } = fakeCall({
+      answers: [{ reason: "digits", digits: "1" }],
+    });
+    const { tts, texts } = stubTts();
+    const result = await runFlow({
+      call,
+      flow: defaultFlow,
+      nodes,
+      locale: "en",
+      tts,
+      answerPauseMs: 0,
+      onInput: async () => false,
+    });
+    expect(result.stoppedBy).toBe("answer_not_stored");
+    expect(texts.at(-1)).toContain("could not be recorded");
+    expect(texts).not.toContain("Acknowledged.");
+  });
+
   it("maps key 2 to decline", async () => {
     const { result } = await run({
       answers: [{ reason: "digits", digits: "2" }],

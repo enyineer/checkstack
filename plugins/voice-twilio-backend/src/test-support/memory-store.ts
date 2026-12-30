@@ -31,6 +31,9 @@ export function createMemoryCallStore(): TwilioCallStore & {
     async find({ callId }) {
       return rows.get(callId);
     },
+    async hasSid({ callSid }) {
+      return [...rows.values()].some((row) => row.callSid === callSid);
+    },
     async setSid({ callId, callSid }) {
       const row = rows.get(callId);
       if (row) rows.set(callId, { ...row, callSid });

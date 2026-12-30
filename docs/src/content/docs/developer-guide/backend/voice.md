@@ -46,7 +46,7 @@ Node type ids are persisted on every node, so they are qualified with the contri
 
 **Loops.** A graph may loop, but every loop must pass through a node that asks the caller (`asksCaller: true`; `voice.keypress` and `voice.listen`). Such a node declares a retry limit (`maxVisits` of its `wait` step) and the interpreter counts every entry into it (whatever edge led there): past it the call ends as a `timeout`. `loop-without-limit` rejects a cycle made only of nodes that never ask the caller, which would run forever.
 
-The AI parts of a call have time budgets a flow can set, with platform defaults (compiled into every node, so a provider never guesses): `budgetSeconds` of an assistant-written `voice.say` node (default 4, at most 15), and `transcribeSeconds` (default 10, at most 30) and `assistantSeconds` (default 6, at most 20) of a `voice.listen` node. Past a budget the fallback text is spoken, the answer counts as not heard, or the node asks again; a call never waits longer. See [Speech recognition latency](/checkstack/developer-guide/internals/speech-providers/#speech-recognition-latency).
+The AI parts of a call have time budgets a flow can set, with platform defaults (compiled into every node, so a provider never guesses): `budgetSeconds` of an assistant-written `voice.say` node (default 4, at most 15), and `transcribeSeconds` (default 10, at most 30) and `assistantSeconds` (default 6, at most 20) of a `voice.listen` node. Past a budget the fallback text is spoken, the answer counts as not heard, or the node asks again; a call never waits longer. Twilio calls have one tighter limit: the assistant gets at most 10 seconds, because Twilio ends a call whose webhook takes 15. Past it the answer is not understood. See [Speech recognition latency](/checkstack/developer-guide/internals/speech-providers/#speech-recognition-latency).
 
 `compileCallFlow({ flow, locale, variables, nodes })` (async) compiles every node with its node type: the locale is resolved (falling back to `en`), `{{variables}}` are rendered (values are sanitized for speech), each node's edges are folded into `routes` (port to node id) and the result is the `CompiledCallFlow` a provider receives (`{ flowId, locale, messages, entryNodeId, nodes }`). A compiled node is `{ id, type, routes, compose?, ...the node type's compiled fields }`. It throws a `FlowCompileError` naming the node when its type is not installed or its configuration does not parse. The stored flow lives in `call_flows.graph` (a `jsonb` column); the compiled flow of a placed call in `call_records.compiled_flow`.
 
@@ -313,6 +313,15 @@ env.getExtensionPoint(callConversationEngineExtensionPoint).register(createCallA
 ## The voice notification strategy
 
 The plugin registers a `voice` notification strategy. A user saves a phone number or SIP address as their channel config. The flow of a call is chosen in this order: the `callFlowId` the notification carries (an on-call escalation level sets it; `NotificationPayload.callFlowId` is an opaque string the strategy passes on as `requestedFlowId`), else the default flow of the responsible team (`NotificationPayload.teamId`, set by the plugin that sends the notification), else the global default, else the built-in text. An unknown or deleted `callFlowId` falls through to the defaults. The platform mints an acknowledge handle for every message to the channel; a key mapped to **acknowledge** resolves it through `directAcknowledgeServiceRef` from `@checkstack/notification-backend-api`, which runs the action as the person called, exactly like a chat button click after the chat account is linked.
+
+A provider's `onEvent` (and `voiceProviderHostRef.reportEvent`) rejects when an answer could not be stored, including when the acknowledgement it asks for failed. Report a callee's answer with `reportAnswer`, and never speak the confirmation when it returns `false`:
+
+```ts
+const stored = await reportAnswer({ report: () => onEvent(event) });
+if (!stored) await say(ANSWER_NOT_RECORDED_TEXT);
+```
+
+Finished call records are deleted after the call history retention (90 days by default) by the hourly `voice-prune-call-records` job, in batches.
 
 Placing a call is a queue job (`voice-place-call`, idempotent on the call id) so it runs on exactly one pod. Call records, the interpreter state and the acknowledge handle live in Postgres, so any pod can handle the next provider event.
 
