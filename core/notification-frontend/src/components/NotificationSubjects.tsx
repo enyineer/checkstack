@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Link } from "react-router";
 import {
   Popover,
@@ -36,7 +35,6 @@ export function NotificationSubjects({
   maxVisible = 3,
   onSubjectClick,
 }: NotificationSubjectsProps) {
-  const [overflowOpen, setOverflowOpen] = useState(false);
   const { isLowPower } = usePerformance();
 
   if (subjects.length === 0) return <></>;
@@ -55,7 +53,7 @@ export function NotificationSubjects({
         />
       ))}
       {overflow.length > 0 && (
-        <Popover open={overflowOpen} onOpenChange={setOverflowOpen}>
+        <Popover>
           <PopoverTrigger asChild>
             <Chip>{`+${overflow.length} more`}</Chip>
           </PopoverTrigger>
@@ -72,10 +70,7 @@ export function NotificationSubjects({
                   key={`${subject.kind}:${subject.id}`}
                   subject={subject}
                   isLowPower={isLowPower}
-                  onClick={() => {
-                    setOverflowOpen(false);
-                    onSubjectClick?.();
-                  }}
+                  onClick={onSubjectClick}
                   fullWidth
                 />
               ))}

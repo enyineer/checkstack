@@ -12,11 +12,7 @@ import { useBellOnlyReason } from "../../first-steps-done";
  * Mounted only inside the open menu, so its one (shared, cached) query never
  * runs per row of a list.
  */
-export function NoChannelHint({
-  onNavigate,
-}: {
-  onNavigate: () => void;
-}): React.ReactElement | null {
+export function NoChannelHint(): React.ReactElement | null {
   const reason = useBellOnlyReason();
   if (!reason) return null;
   const onCallOnly = reason === "on-call-only";
@@ -27,7 +23,6 @@ export function NoChannelHint({
       <Link
         to={resolveRoute(notificationRoutes.routes.settings)}
         className={linkClass}
-        onClick={onNavigate}
       >
         {onCallOnly ? "Change what they send" : "Connect a channel"}
       </Link>{" "}

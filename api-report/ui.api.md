@@ -335,6 +335,11 @@ interface ClickableCardProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 
 type ClockPreference = "12h" | "24h";
 ```
 
+### CloseOnNavigateProps
+```ts
+interface CloseOnNavigateProps { closeOnNavigate?: boolean; }
+```
+
 ### CodeBlock
 ```ts
 function CodeBlock({ code, ariaLabel, maxHeight, wrap, copyNoun, onCopied, className, }: CodeBlockProps): React.ReactElement
@@ -717,7 +722,7 @@ type DetailCardProps = React.HTMLAttributes<HTMLDivElement>;
 
 ### Dialog
 ```ts
-const Dialog: React.FC<DialogProps>
+const Dialog: React.FC<DialogProps & CloseOnNavigateProps>
 ```
 
 ### DialogCancel
@@ -1807,7 +1812,7 @@ interface PluginOption { id: string; label: string; description?: string; config
 
 ### Popover
 ```ts
-const Popover: React.FC<PopoverProps>
+const Popover: React.FC<PopoverProps & CloseOnNavigateProps>
 ```
 
 ### PopoverAnchor
@@ -2492,7 +2497,7 @@ interface SettingsSectionProps { id: string; title?: string; keepTitle?: boolean
 
 ### Sheet
 ```ts
-const Sheet: React.FC<DialogProps>
+const Sheet: React.FC<DialogProps & CloseOnNavigateProps>
 ```
 
 ### SheetBody

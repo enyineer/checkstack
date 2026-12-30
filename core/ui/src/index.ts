@@ -316,6 +316,7 @@ export {
   DialogTrigger,
 } from "./components/Dialog";
 export type * from "./components/primitive-props";
+export type { CloseOnNavigateProps } from "./components/closeOnNavigate";
 export { useAnyModalOpen } from "./components/scrimStack";
 export * from "./components/Badge";
 export * from "./components/Accordion";

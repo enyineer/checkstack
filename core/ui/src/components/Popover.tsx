@@ -3,6 +3,12 @@ import * as PopoverPrimitive from "@radix-ui/react-popover";
 import { cn } from "../utils";
 import { usePerformance } from "./PerformanceProvider";
 import { usePortalContainer } from "./portalContainer";
+import {
+  OverlayNavigationProvider,
+  useClosingOverlayRoot,
+  useOverlayContentNavigation,
+  type CloseOnNavigateProps,
+} from "./closeOnNavigate";
 import type {
   LayerContentProps,
   LayerPositionProps,
@@ -11,7 +17,20 @@ import type {
   PrimitiveButtonProps,
 } from "./primitive-props";
 
-const Popover: React.FC<PopoverProps> = PopoverPrimitive.Root;
+const Popover: React.FC<PopoverProps & CloseOnNavigateProps> = ({
+  open,
+  defaultOpen,
+  onOpenChange,
+  closeOnNavigate,
+  ...props
+}) => {
+  const overlay = useClosingOverlayRoot({ open, defaultOpen, onOpenChange, closeOnNavigate });
+  return (
+    <OverlayNavigationProvider value={overlay.navigation}>
+      <PopoverPrimitive.Root {...props} open={overlay.open} onOpenChange={overlay.setOpen} />
+    </OverlayNavigationProvider>
+  );
+};
 const PopoverTrigger: React.ForwardRefExoticComponent<
   PrimitiveButtonProps & React.RefAttributes<HTMLButtonElement>
 > = PopoverPrimitive.Trigger;
@@ -37,8 +56,9 @@ const COLLISION_PADDING = 12;
 const PopoverContent = React.forwardRef<
   HTMLDivElement,
   PopoverContentProps
->(({ className, align = "end", sideOffset = 8, collisionPadding = COLLISION_PADDING, flush = false, ...props }, ref) => {
+>(({ className, align = "end", sideOffset = 8, collisionPadding = COLLISION_PADDING, flush = false, onClickCapture, onCloseAutoFocus, ...props }, ref) => {
   const { isLowPower } = usePerformance();
+  const navigation = useOverlayContentNavigation({ onClickCapture, onCloseAutoFocus });
   // When inside a modal Sheet/Dialog, portal into its content so the dialog's
   // scroll-lock doesn't block this popover's internal scroll. Outside a
   // Sheet/Dialog the container is null and Radix portals to `body` as usual.
@@ -58,6 +78,7 @@ const PopoverContent = React.forwardRef<
           className,
         )}
         {...props}
+        {...navigation}
       />
     </PopoverPrimitive.Portal>
   );

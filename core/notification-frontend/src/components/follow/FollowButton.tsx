@@ -272,7 +272,7 @@ function FollowButtonInner(props: FollowButtonProps) {
       </div>
 
       {(kind === "following" || kind === "inherited") && (
-        <NoChannelHint onNavigate={() => setOpen(false)} />
+        <NoChannelHint />
       )}
 
       <ScrollHint>
@@ -366,7 +366,6 @@ function FollowButtonInner(props: FollowButtonProps) {
         <Link
           to={resolveRoute(notificationRoutes.routes.subscriptions)}
           className={cn(standaloneLinkClass, "text-xs")}
-          onClick={() => setOpen(false)}
         >
           All my notification settings
         </Link>

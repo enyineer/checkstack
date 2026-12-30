@@ -113,3 +113,37 @@ A `Sheet` puts the focus on its first field when the sheet begins with one, and 
   <PeopleList />
 </PopoverContent>
 ```
+
+## Closing when the page changes
+
+An open `Dialog`, `Sheet` or `Popover` closes itself when the app goes to another page, so a link, a `navigate()` call or the browser's Back never changes the page behind it. It closes through `onOpenChange(false)`, so a controlled overlay keeps its state right. You write no `onClick` handler for this. Everything built on these three (the account menu, row menus, the confirm dialog, the mobile drawer) does the same.
+
+| What happens while it is open | The overlay |
+| --- | --- |
+| The pathname changes | closes |
+| A link in it leads to the page already shown | closes |
+| Only the query or the hash changes (filters, tabs) | stays |
+| A modified click, `target="_blank"`, a download, an external or `#anchor` link | stays |
+| A navigation that an unsaved-changes guard holds | stays until the navigation happens |
+| It opens because of the navigation (its `open` comes from the new address) | stays |
+
+Focus does not return to the trigger when a navigation closes an overlay, so the new page is not scrolled back to it. Outside a router nothing closes.
+
+Set `closeOnNavigate={false}` only when the overlay's open state is part of the address, such as a sheet for `/runs/:runId` that stays while you move between runs. Mark a single in-overlay link that must keep it open with `data-keeps-overlay`:
+
+```tsx
+import { Sheet, SheetContent } from "@checkstack/ui";
+import { Link } from "react-router";
+
+export const RunSheet = ({ runId, onClose }: { runId?: string; onClose: () => void }) => (
+  <Sheet closeOnNavigate={false} open={!!runId} onOpenChange={(open) => !open && onClose()}>
+    <SheetContent>
+      <Link to="?view=log" data-keeps-overlay="">
+        Show the log
+      </Link>
+    </SheetContent>
+  </Sheet>
+);
+```
+
+Build every overlay from these components. `scripts/overlay-close-on-navigate.test.ts` fails on another overlay primitive and on a hand-rolled layer.

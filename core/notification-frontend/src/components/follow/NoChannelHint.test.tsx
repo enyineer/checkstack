@@ -22,7 +22,7 @@ describe("NoChannelHint (follow menu)", () => {
     // Regression (UX critic M18): Follow turned into Following with no hint
     // that nothing would be delivered outside the bell.
     const view = await renderPlugin({
-      ui: <NoChannelHint onNavigate={() => {}} />,
+      ui: <NoChannelHint />,
       apis: [mockApi(NotificationApi, { getUserDeliveryChannels: async () => [] })],
     });
     expect(await view.findByText(/only see this in the bell/)).toBeTruthy();
@@ -31,7 +31,7 @@ describe("NoChannelHint (follow menu)", () => {
 
   it("says so when every connected channel takes on-call alerts only", async () => {
     const view = await renderPlugin({
-      ui: <NoChannelHint onNavigate={() => {}} />,
+      ui: <NoChannelHint />,
       apis: [
         mockApi(NotificationApi, {
           getUserDeliveryChannels: async () => [
@@ -46,7 +46,7 @@ describe("NoChannelHint (follow menu)", () => {
 
   it("stays away once a channel is connected", async () => {
     const view = await renderPlugin({
-      ui: <NoChannelHint onNavigate={() => {}} />,
+      ui: <NoChannelHint />,
       apis: [
         mockApi(NotificationApi, {
           getUserDeliveryChannels: async () => [channel],
