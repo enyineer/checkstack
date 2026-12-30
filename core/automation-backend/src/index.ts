@@ -1334,17 +1334,34 @@ export default createBackendPlugin({
           logger,
         });
 
+        const scheduleSecretBackfill = () =>
+          scheduleActionConfigSecretBackfill({
+            db: database,
+            secrets: initResult.actionConfigSecrets,
+            advisoryLock: initResult.advisoryLock,
+            logger,
+          });
+
         // One-time migration: pull legacy `webhook_subscriptions` rows
         // via the integration-backend service RPC and translate each
-        // into an automation. Already-migrated rows (matched on
-        // `managed_by`) are skipped, so this is safe to run on every
-        // boot. Failures are recorded for admin review via the
+        // into an automation. Converted rows are recorded and skipped, so this
+        // is safe to run on every boot; the lock lets one instance do it at a
+        // time. Failures are recorded for admin review via the
         // `listMigrationFailures` RPC.
         await runUpgradeStep({
           name: "Turning webhook subscriptions into automations",
           logger,
-          run: () =>
-            runWebhookSubscriptionMigration({ db: database, rpcClient, logger, emitHook }),
+          run: async ({ isRetry }) => {
+            await initResult.advisoryLock.withXactLock({
+              key: "automation-webhook-subscription-conversion",
+              fn: () =>
+                runWebhookSubscriptionMigration({ db: database, rpcClient, logger, emitHook }),
+            });
+            if (!isRetry) return;
+            // The two steps below ran before these automations existed.
+            await runDefinitionUpgradeMigration({ db: database, logger, emitHook });
+            scheduleSecretBackfill();
+          },
         });
 
         // Definition upgrades (legacy flapping trigger -> windowed
@@ -1396,12 +1413,7 @@ export default createBackendPlugin({
         // Move inline action-config secrets written before the extraction
         // channel (and by the webhook-subscription migration above) into the
         // internal secret store. Idempotent, advisory-locked, fail-open.
-        scheduleActionConfigSecretBackfill({
-          db: database,
-          secrets: initResult.actionConfigSecrets,
-          advisoryLock: initResult.advisoryLock,
-          logger,
-        });
+        scheduleSecretBackfill();
 
         logger.debug("✅ Automation Backend afterPluginsReady complete.");
       },

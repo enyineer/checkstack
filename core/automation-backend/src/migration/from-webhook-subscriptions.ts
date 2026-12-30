@@ -8,8 +8,9 @@
  *      plugin's schema and `SafeDatabase` blocks direct queries).
  *   2. For each row, build a single-trigger / single-action automation
  *      and INSERT it with `managed_by = "migrated-subscription:<id>"`.
- *   3. Skip rows whose `managed_by` automation already exists — that
- *      makes the migration idempotent across restarts.
+ *   3. Record the row in `automation_converted_subscriptions`, in the same
+ *      transaction. A recorded row is never converted again, also when its
+ *      automation was deleted since or another instance starts together.
  *   4. Any row that doesn't translate cleanly is recorded in
  *      `automation_migration_failures` so an admin can fix it via the
  *      RPC + UI.
@@ -31,7 +32,7 @@ import {
   type AutomationDefinition,
   type ConditionInput,
 } from "@checkstack/automation-common";
-import { extractErrorMessage, type Logger } from "@checkstack/common";
+import { countLabel, extractErrorMessage, type Logger } from "@checkstack/common";
 
 import * as schema from "../schema";
 
@@ -285,7 +286,8 @@ export interface RunMigrationArgs {
 /**
  * Run the migration once. Idempotent: `automation_converted_subscriptions`
  * records what was converted, so an automation that was deleted since stays
- * deleted.
+ * deleted. Throws when the subscriptions could not be read or an automation
+ * could not be stored, so that `runUpgradeStep` tries again.
  */
 export async function runWebhookSubscriptionMigration(
   args: RunMigrationArgs,
@@ -293,15 +295,7 @@ export async function runWebhookSubscriptionMigration(
   const { db, rpcClient, logger, emitHook } = args;
   const integrationClient = rpcClient.forPlugin(IntegrationApi);
 
-  let subscriptions: LegacySubscription[];
-  try {
-    subscriptions = await integrationClient.listLegacySubscriptions();
-  } catch (error) {
-    logger.warn(
-      `migration: legacy subscription endpoint not reachable — skipping (${extractErrorMessage(error, "unknown error")})`,
-    );
-    return { total: 0, migrated: 0, skipped: 0, failed: 0 };
-  }
+  const subscriptions: LegacySubscription[] = await integrationClient.listLegacySubscriptions();
 
   if (subscriptions.length === 0) {
     logger.debug("migration: no legacy subscriptions to migrate");
@@ -310,6 +304,7 @@ export async function runWebhookSubscriptionMigration(
 
   let migrated = 0;
   let skipped = 0;
+  let notStored = 0;
   const failures: MigrationFailureRecord[] = [];
 
   for (const sub of subscriptions) {
@@ -354,6 +349,10 @@ export async function runWebhookSubscriptionMigration(
           .onConflictDoNothing()
           .returning();
         if (!record) return false;
+        // An earlier attempt may have failed.
+        await tx
+          .delete(schema.automationMigrationFailures)
+          .where(eq(schema.automationMigrationFailures.subscriptionId, sub.id));
         const [inserted] = await tx
           .insert(schema.automations)
           .values({
@@ -383,6 +382,7 @@ export async function runWebhookSubscriptionMigration(
       );
     } catch (error) {
       const detail = extractErrorMessage(error, "insert failed");
+      notStored += 1;
       failures.push({
         subscriptionId: sub.id,
         subscriptionName: sub.name,
@@ -436,5 +436,10 @@ export async function runWebhookSubscriptionMigration(
   logger.info(
     `migration: complete — total=${result.total} migrated=${result.migrated} skipped=${result.skipped} failed=${result.failed}`,
   );
+  if (notStored > 0) {
+    throw new Error(
+      `${countLabel({ count: notStored, singular: "webhook subscription" })} could not be stored as an automation`,
+    );
+  }
   return result;
 }
