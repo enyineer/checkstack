@@ -372,19 +372,21 @@ export default createBackendPlugin({
 
         // Resolve/search SLO objectives by name for the Teams admin UI (team
         // grants are stored as opaque slo.slo:<objectiveId> rows).
-        const resolverEngine = new SloEngine({ service, signalService, logger, advisoryLock });
-        resolverEngine.setCheckNamesResolver(
-          checkNamesFromHealthCheckApi({
-            healthCheckClient: rpcClient.forPlugin(HealthCheckApi),
-            cache,
-            logger,
-          }),
-        );
+        const checkNamesOf = checkNamesFromHealthCheckApi({
+          healthCheckClient: rpcClient.forPlugin(HealthCheckApi),
+          cache,
+          logger,
+        });
         sloRegistration.provide({
           resolver: createSloResourceResolver({
             listObjectives: () => service.listObjectives(),
             listSystems: () => rpcClient.forPlugin(CatalogApi).listSystems(),
-            getCheckName: (args) => resolverEngine.getCheckName(args),
+            getCheckName: async ({ objective }) => {
+              const checkId = objective.healthCheckConfigurationId;
+              if (!checkId) return null;
+              const names = await checkNamesOf({ systemId: objective.systemId });
+              return names[checkId] ?? null;
+            },
           }),
         });
 

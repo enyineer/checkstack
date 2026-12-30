@@ -264,7 +264,7 @@ export function aggregateWindowedMetrics(
     totalHealthy += b.healthyCount;
     if (b.latencySumMs != null) {
       latencySum += b.latencySumMs;
-      latencyRuns += latencySampleCount(b);
+      latencyRuns += latencySampleCount({ ...b, latencyCount: b.latencyCount });
     }
     if (b.p95LatencyMs != null) {
       maxP95 = maxP95 == null ? b.p95LatencyMs : Math.max(maxP95, b.p95LatencyMs);

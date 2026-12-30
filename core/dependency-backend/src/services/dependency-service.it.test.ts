@@ -305,6 +305,7 @@ describe.skipIf(!isIntegrationEnabled())(
                 targetSystemId,
                 impactType: "degraded",
                 transitive: false,
+                healthCheckRules: [],
               }),
           });
         const results = await Promise.allSettled([create(a, b), create(b, a)]);

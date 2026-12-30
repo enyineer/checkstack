@@ -26,8 +26,8 @@ describe("SLO resource names", () => {
 
   it("finds SLOs by the system name", async () => {
     const found = await resolver.search({ query: "paym", limit: 10 });
-    expect([...found.keys()]).toEqual(["o1", "o2"]);
-    expect([...(await resolver.search({ query: "search", limit: 10 })).values()]).toEqual([
+    expect(found.items.map((item) => item.id)).toEqual(["o1", "o2"]);
+    expect((await resolver.search({ query: "search", limit: 10 })).items).toEqual([
       { id: "o3", name: "Search: 99% over 1 day" },
     ]);
   });

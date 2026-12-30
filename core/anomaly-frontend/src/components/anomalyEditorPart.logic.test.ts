@@ -140,7 +140,7 @@ describe("exceptionsToStore", () => {
 
   it("stores only what differs from the check", () => {
     const seeded = exceptionsFormValues({ assignment: undefined, template: check });
-    const fieldOverrides = { latencyMs: { sensitivity: 3 } };
+    const fieldOverrides = { latencyMs: { sensitivity: "high" as const } };
     expect(exceptionsToStore({ values: { ...seeded, fieldOverrides }, template: check })).toEqual({
       fieldOverrides,
     });

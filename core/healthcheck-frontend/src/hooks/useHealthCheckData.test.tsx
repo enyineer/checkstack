@@ -1,6 +1,5 @@
 import "@checkstack/test-utils-frontend/setup";
 import { afterAll, afterEach, describe, expect, it, mock } from "bun:test";
-import React from "react";
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import {
   adminPersona,

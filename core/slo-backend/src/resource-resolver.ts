@@ -49,9 +49,11 @@ export function createSloResourceResolver({
       const needle = query.trim().toLowerCase();
       const matches = [...(await labels(await listObjectives()))]
         .filter(([, label]) => label.toLowerCase().includes(needle))
-        .toSorted(([idA, a], [idB, b]) => a.localeCompare(b) || idA.localeCompare(idB))
-        .slice(0, limit);
-      return namesToResources({ names: new Map(matches) });
+        .toSorted(([idA, a], [idB, b]) => a.localeCompare(b) || idA.localeCompare(idB));
+      return {
+        items: [...namesToResources({ names: new Map(matches.slice(0, limit)) }).values()],
+        total: matches.length,
+      };
     },
   };
 }
