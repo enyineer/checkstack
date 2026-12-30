@@ -242,7 +242,7 @@ describe("Environment editor page", () => {
     );
     expect(calls({ view, procedure: "updateEnvironment" })[0]?.input).toEqual({
       environmentId: "env-1",
-      data: { name: "Prod", description: "Live traffic", metadata: { region: "eu" } },
+      data: { name: "Prod", description: "Live traffic" },
     });
   });
 
@@ -302,7 +302,6 @@ describe("System settings tab (the system editor)", () => {
         data: {
           name: "Checkout API",
           description: "Takes payments",
-          metadata: { baseUrl: "https://checkout.example.com" },
         },
       }),
     );

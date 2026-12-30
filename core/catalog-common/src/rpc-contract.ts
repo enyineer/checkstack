@@ -1276,6 +1276,44 @@ export const catalogContract = {
     .output(z.object({ success: z.boolean() })),
 
   /**
+   * Attach and detach single environments, leaving the others as they are. A
+   * page that only holds a copy of a system's environments uses this, so it
+   * does not undo what somebody else changed in the meantime.
+   */
+  changeSystemEnvironments: proc({
+    gitops: { kind: "System", idParam: "systemId" },
+    docs: {
+      summary: "Add or remove single environments of a system",
+      description: "Attaches `add` and detaches `remove`; the system's other environments stay. Authorized by manage on the system, whoever owns the environments.",
+      sideEffects: [
+        "Adds and removes the named environment memberships in one transaction.",
+        "Health checks that fan out per environment pick up the new set.",
+        "Broadcasts a realtime `catalog.changed` signal.",
+      ],
+      notes: [
+        "Refused with FORBIDDEN while the entity is managed by GitOps.",
+      ],
+      idempotent: true,
+    },
+    ai: {
+      exclude:
+        "Single additions and removals for the catalog page; agents set the complete list with {{tool:catalog.setSystemEnvironments}}.",
+    },
+    operationType: "mutation",
+    userType: "authenticated",
+    access: [catalogAccess.environment.manage],
+    instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "manage", idParam: "systemId" },
+  })
+    .input(
+      z.object({
+        systemId: ResourceIdSchema.describe("Id of the system."),
+        add: z.array(ResourceIdSchema).max(500).default([]).describe("Environments to attach."),
+        remove: z.array(ResourceIdSchema).max(500).default([]).describe("Environments to detach."),
+      }),
+    )
+    .output(z.object({ success: z.boolean() })),
+
+  /**
    * Returns the environments a system currently belongs to (with custom
    * fields). Used by host plugins to render the per-system environment
    * picker. Server-side join — no client-side filtering needed.

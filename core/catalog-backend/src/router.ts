@@ -714,6 +714,16 @@ export const createCatalogRouter = ({
     },
   );
 
+  const changeSystemEnvironments = os.changeSystemEnvironments.handler(
+    async ({ input, context }) => {
+      await writes.changeSystemEnvironments({
+        ...input,
+        emitHook: context.emitHook,
+      });
+      return { success: true };
+    },
+  );
+
   const listSystemEnvironments = os.listSystemEnvironments.handler(
     async ({ input, context }) => {
       // Memberships + environment records under ONE scoped transaction.
@@ -779,6 +789,7 @@ export const createCatalogRouter = ({
     bulkDeleteEnvironments,
     setDefaultEnvironment,
     setSystemEnvironments,
+    changeSystemEnvironments,
     listSystemEnvironments,
     resolveSystemEnvironments,
     resolveEnvironments,

@@ -54,6 +54,7 @@ const CASES: LockedCase[] = [
   { procedure: "addSystemToGroup", kind: "System", entityId: "sys-1", input: { systemId: "sys-1", groupId: "grp-1" } },
   { procedure: "removeSystemFromGroup", kind: "System", entityId: "sys-1", input: { systemId: "sys-1", groupId: "grp-1" } },
   { procedure: "setSystemEnvironments", kind: "System", entityId: "sys-1", input: { systemId: "sys-1", environmentIds: [] } },
+  { procedure: "changeSystemEnvironments", kind: "System", entityId: "sys-1", input: { systemId: "sys-1", add: ["env-1"] } },
   { procedure: "updateGroup", kind: "Group", entityId: "grp-1", input: { id: "grp-1", data: { name: "G" } } },
   { procedure: "deleteGroup", kind: "Group", entityId: "grp-1", input: { id: "grp-1" } },
   { procedure: "updateEnvironment", kind: "Environment", entityId: "env-1", input: { environmentId: "env-1", data: { name: "prod" } } },

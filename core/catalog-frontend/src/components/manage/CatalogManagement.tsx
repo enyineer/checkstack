@@ -332,7 +332,7 @@ export const CatalogManagement = ({
   // Adding many at once reports once, through `addMany`.
   const addManyToGroupsMutation = catalogClient.addSystemToGroup.useMutation();
   const addManyToEnvironmentMutation =
-    catalogClient.setSystemEnvironments.useMutation();
+    catalogClient.changeSystemEnvironments.useMutation();
 
   const removeSystemFromGroupMutation =
     catalogClient.removeSystemFromGroup.useMutation({
@@ -347,10 +347,9 @@ export const CatalogManagement = ({
     toast: { fail: "Could not delete the environments" },
   });
 
-  // System<->environment membership is a full-set replace; the add/remove
-  // helpers below recompute the set from `systemEnvMap`.
-  const setSystemEnvironmentsMutation =
-    catalogClient.setSystemEnvironments.useMutation({
+  // Only what changes is sent: the sets on this page may be behind.
+  const changeSystemEnvironmentsMutation =
+    catalogClient.changeSystemEnvironments.useMutation({
       toast: { fail: "Could not update the system environments" },
     });
 
@@ -449,7 +448,8 @@ export const CatalogManagement = ({
       writes: systemIds.map((systemId) =>
         addManyToEnvironmentMutation.mutateAsync({
           systemId,
-          environmentIds: [...(systemEnvMap.get(systemId) ?? []), environmentId],
+          add: [environmentId],
+          remove: [],
         }),
       ),
       ok: `${countLabel({ count: systemIds.length, singular: "system" })} added to the environment.`,
@@ -488,29 +488,27 @@ export const CatalogManagement = ({
     });
   };
 
-  // Attach ONE system to many environments in a single desired-set write. Env
-  // membership is stored as the system's env set (setSystemEnvironments is a
-  // read-modify-write), so looping per env would race on the shared systemId and
-  // only the last add would stick; union up-front and write once instead.
+  // Attach ONE system to many environments in a single write.
   const handleAttachSystemToEnvironments = (
     systemId: string,
     environmentIds: string[],
   ) => {
-    const current = systemEnvMap.get(systemId) ?? [];
-    const next = [...new Set([...current, ...environmentIds])];
-    if (next.length === current.length) return;
-    setSystemEnvironmentsMutation.mutate({ systemId, environmentIds: next });
+    if (environmentIds.length === 0) return;
+    changeSystemEnvironmentsMutation.mutate({
+      systemId,
+      add: environmentIds,
+      remove: [],
+    });
   };
 
   const handleAddSystemEnvironment = (
     systemId: string,
     environmentId: string,
   ) => {
-    const current = systemEnvMap.get(systemId) ?? [];
-    if (current.includes(environmentId)) return;
-    setSystemEnvironmentsMutation.mutate({
+    changeSystemEnvironmentsMutation.mutate({
       systemId,
-      environmentIds: [...current, environmentId],
+      add: [environmentId],
+      remove: [],
     });
   };
 
@@ -518,10 +516,10 @@ export const CatalogManagement = ({
     systemId: string,
     environmentId: string,
   ) => {
-    const current = systemEnvMap.get(systemId) ?? [];
-    setSystemEnvironmentsMutation.mutate({
+    changeSystemEnvironmentsMutation.mutate({
       systemId,
-      environmentIds: current.filter((id) => id !== environmentId),
+      add: [],
+      remove: [environmentId],
     });
   };
 

@@ -975,4 +975,50 @@ export class EntityService {
     }
     return changed.length > 0;
   }
+
+  /**
+   * Attach and detach single environments without reading the set first, so two
+   * writers cannot undo each other. `true` when a link actually changed.
+   */
+  async changeSystemEnvironments({
+    systemId,
+    add,
+    remove,
+  }: {
+    systemId: string;
+    add: ReadonlyArray<string>;
+    remove: ReadonlyArray<string>;
+  }): Promise<boolean> {
+    const changed = await withScopedTransaction({
+      db: this.database,
+      run: async (tx) => {
+        const { systemsEnvironments: links } = schema;
+        const added =
+          add.length === 0
+            ? []
+            : await tx
+                .insert(links)
+                .values(add.map((environmentId) => ({ environmentId, systemId })))
+                .onConflictDoNothing()
+                .returning({ environmentId: links.environmentId });
+        const removed =
+          remove.length === 0
+            ? []
+            : await tx
+                .delete(links)
+                .where(
+                  and(
+                    eq(links.systemId, systemId),
+                    inArray(links.environmentId, [...remove]),
+                  ),
+                )
+                .returning({ environmentId: links.environmentId });
+        return [...added, ...removed].map(({ environmentId }) => environmentId);
+      },
+    });
+    if (changed.length > 0) {
+      await this.reportMembership({ dimension: "environments", ids: changed });
+    }
+    return changed.length > 0;
+  }
 }
