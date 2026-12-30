@@ -535,7 +535,6 @@ export function createMetricFlusher({
     s.pendingDatapointsDelta += delta;
     const nowMs = flushAt.getTime();
     if (nowMs - s.lastActivityBroadcastMs < ACTIVITY_DEBOUNCE_MS) return;
-    const datapointsDelta = s.pendingDatapointsDelta;
     s.lastActivityBroadcastMs = nowMs;
     s.pendingDatapointsDelta = 0;
     void signalService

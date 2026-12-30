@@ -78,11 +78,11 @@ const NEXT_ADDRESS_ERRORS = new Set([
 ]);
 
 function isNextAddressError(error: unknown): boolean {
-  if (!(error instanceof Error)) return false;
+  if (typeof error !== "object" || error === null) return false;
   if ("code" in error && typeof error.code === "string") {
     return NEXT_ADDRESS_ERRORS.has(error.code);
   }
-  return isNextAddressError(error.cause);
+  return "cause" in error && isNextAddressError(error.cause);
 }
 
 /**

@@ -363,7 +363,8 @@ export const defaultGrpcClient: GrpcHealthClient = {
       attempt: ({ ip }) => dial(grpcChannelTarget({ ...options, ip })),
       // grpc reports an unreachable address as UNAVAILABLE, not a socket code.
       isUnreachable: (error) =>
-        error instanceof Error &&
+        typeof error === "object" &&
+        error !== null &&
         "code" in error &&
         error.code === grpc.status.UNAVAILABLE,
     });

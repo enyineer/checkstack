@@ -155,6 +155,12 @@ export const cpuResultContract = defineCollectorResult({
   ],
 });
 
+/** A load of 0.00 is a measurement; only a missing number is none. */
+function parseLoad(text: string | undefined): number | undefined {
+  const value = Number.parseFloat(text ?? "");
+  return Number.isNaN(value) ? undefined : value;
+}
+
 export class CpuCollector implements CollectorStrategy<
   SshTransportClient,
   CpuConfig,
@@ -279,15 +285,10 @@ export class CpuCollector implements CollectorStrategy<
   } {
     // Format: 0.00 0.01 0.05 1/234 5678
     const parts = output.trim().split(/\s+/);
-    // A load of 0.00 is a measurement; only a missing number is none.
-    const load = (text: string | undefined) => {
-      const value = Number.parseFloat(text ?? "");
-      return Number.isNaN(value) ? undefined : value;
-    };
     return {
-      load1m: load(parts[0]),
-      load5m: load(parts[1]),
-      load15m: load(parts[2]),
+      load1m: parseLoad(parts[0]),
+      load5m: parseLoad(parts[1]),
+      load15m: parseLoad(parts[2]),
     };
   }
 
