@@ -8,8 +8,9 @@
  *   ordered by priority and weight (RFC 2782), each target resolved to its
  *   addresses; without SRV records, the addresses of the host itself.
  *
- * Addresses that come out of DNS are checked against the link-local and cloud
- * metadata ranges, so a DNS answer cannot point Checkstack there.
+ * Every address, typed or out of DNS, is checked against the link-local and
+ * cloud metadata ranges, so neither a setting nor a DNS answer can point
+ * Checkstack there. Private addresses (a PBX in the local network) are allowed.
  */
 import {
   findBlockingCidr,
@@ -94,6 +95,15 @@ export function orderSrv({
   return ordered;
 }
 
+const isBlocked = (address: string) =>
+  findBlockingCidr({
+    ip: address,
+    denyCidrs: LINK_LOCAL_AND_METADATA_CIDRS,
+  }) !== null;
+
+const blockedMessage = (host: string) =>
+  `${host} points to a link-local or cloud metadata address, which Checkstack does not connect to. Check the provider address.`;
+
 const isRootTarget = (name: string) => name === "" || name === ".";
 
 /** The addresses of one name, without the refused ones. */
@@ -110,13 +120,7 @@ async function addressesOf({
     promise: dns.lookup(host),
     ms: LOOKUP_TIMEOUT_MS,
   }).catch(() => []);
-  const allowed = answers.filter(
-    ({ address }) =>
-      findBlockingCidr({
-        ip: address,
-        denyCidrs: LINK_LOCAL_AND_METADATA_CIDRS,
-      }) === null,
-  );
+  const allowed = answers.filter(({ address }) => !isBlocked(address));
   return {
     refused: allowed.length < answers.length,
     candidates: allowed.map(({ address }) => ({
@@ -146,6 +150,7 @@ export async function resolveSipCandidates({
 }): Promise<SipCandidate[]> {
   const literal = isIP(host);
   if (literal !== 0) {
+    if (isBlocked(host)) throw new SipResolveError(blockedMessage(host));
     return [{ address: host, family: literal === 6 ? 6 : 4, port }];
   }
   const name = host.replace(/\.$/, "");
@@ -177,9 +182,7 @@ export async function resolveSipCandidates({
     .slice(0, MAX_CANDIDATES);
   if (candidates.length > 0) return candidates;
   if (resolved.some((entry) => entry.refused)) {
-    throw new SipResolveError(
-      `${host} points to a link-local or cloud metadata address, which Checkstack does not connect to. Check the provider address.`,
-    );
+    throw new SipResolveError(blockedMessage(host));
   }
   const named =
     usable.length > 0

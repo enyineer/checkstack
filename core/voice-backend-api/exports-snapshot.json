@@ -118,6 +118,11 @@
       "voiceProviderExtensionPoint": "const",
       "voiceProviderHostRef": "const",
       "wholeSynthesizer": "function"
+    },
+    "./testing": {
+      "PickupCall": "interface",
+      "SILENCE_BUDGET_MS": "const",
+      "assertSpeaksAfterPickup": "function"
     }
   },
   "patterns": []

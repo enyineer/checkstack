@@ -186,3 +186,22 @@ describe("resolveSipCandidates", () => {
     expect((await resolve(mixed)).map((c) => c.address)).toEqual(["10.0.0.5"]);
   });
 });
+
+describe("an address the user typed", () => {
+  const resolve = (host: string) =>
+    resolveSipCandidates({ host, port: 5060, transport: "udp" });
+
+  it.each(["169.254.169.254", "169.254.0.10", "fe80::1", "::ffff:169.254.169.254"])(
+    "refuses the link-local or metadata address %s",
+    async (host) => {
+      await expect(resolve(host)).rejects.toThrow("link-local or cloud metadata");
+    },
+  );
+
+  it.each(["192.168.1.10", "10.0.0.5", "127.0.0.1", "fd00::5"])(
+    "allows the private address %s",
+    async (host) => {
+      expect(await resolve(host)).toMatchObject([{ address: host }]);
+    },
+  );
+});

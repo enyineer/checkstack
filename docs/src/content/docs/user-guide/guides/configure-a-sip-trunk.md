@@ -53,7 +53,7 @@ Many providers publish their servers only as SRV records, and the plain address 
 2. With a provider port other than 5060, Checkstack uses the addresses of the name and that port.
 3. With port 5060, Checkstack asks for the SRV records `_sip._udp.<address>` (or `_sip._tcp.<address>` for TCP) and tries their servers by priority and weight. Without SRV records it uses the addresses of the name.
 
-When a server does not answer, Checkstack tries the next one. All servers together get about 16 seconds to send a first answer, so **Test** and a real alert do not wait for minutes. A server that answers, also with an error such as `403` or `404`, is the answer: Checkstack does not place the call a second time elsewhere.
+When a server does not answer, or answers `503 Service Unavailable` before the phone rings, Checkstack tries the next one. All servers together get about 16 seconds to send a first answer, so **Test** and a real alert do not wait for minutes. Any other answer, also an error such as `403` or `404`, is final: Checkstack does not place the call a second time elsewhere. Link-local and cloud metadata addresses are refused; a PBX with a private address in your network works.
 
 For example, with `sip.example.com` as provider address:
 

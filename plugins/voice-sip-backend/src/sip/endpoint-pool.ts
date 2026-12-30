@@ -14,7 +14,7 @@ import { createSocket } from "node:dgram";
 import { z } from "zod";
 import type { SipConfig } from "../config";
 import { SipEndpoint, SipTimeoutError } from "./endpoint";
-import { SipUnreachableError } from "./errors";
+import { SipUnavailableError, SipUnreachableError } from "./errors";
 import {
   refreshDelayMs,
   SipRegistration,
@@ -133,7 +133,8 @@ export class EndpointPool {
 
   /**
    * `limitMs` bounds the TCP connect and the wait for the first answer to the
-   * sign-in. Throws `SipUnreachableError` when the address does not answer.
+   * sign-in. Throws `SipUnreachableError` when the address does not answer, and
+   * `SipUnavailableError` when it answers the sign-in with 503.
    */
   async acquire({
     config,
@@ -280,6 +281,7 @@ export class EndpointPool {
       }
       if (!result.ok) {
         endpoint.close();
+        if (result.status === 503) throw new SipUnavailableError(result.detail);
         throw new Error(result.detail);
       }
       created.registration = registration;

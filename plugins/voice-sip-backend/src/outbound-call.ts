@@ -535,6 +535,15 @@ async function dialOn({
     }
     return { silent: true, value: { kind: "failed", detail: outcome.detail } };
   }
+  if (outcome.kind === "failed" && outcome.unavailable && !signal?.aborted) {
+    rtp.close();
+    await lease.release();
+    return {
+      silent: false,
+      unavailable: true,
+      value: { kind: "failed", detail: outcome.detail },
+    };
+  }
   if (outcome.kind !== "answered") {
     rtp.close();
     await lease.release();

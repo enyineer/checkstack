@@ -162,7 +162,7 @@ interface ListenStepView { id: string; mode?: string; speech: Parameters<typeof 
 
 ### MAX_PARALLEL_PREPARATIONS
 ```ts
-const MAX_PARALLEL_PREPARATIONS: 2
+const MAX_PARALLEL_PREPARATIONS: 1
 ```
 
 ### NodeConfigProblem
@@ -427,7 +427,7 @@ function createCallSpeech({ tts, flow, nodes, locale, signal, graceMs, queue, re
 
 ### createPreparationQueue
 ```ts
-function createPreparationQueue({ limit }: { limit: number; }): { add(job: () => Promise<void>): void; }
+function createPreparationQueue({ limit }: { limit: number; }): { add(job: () => Promise<void>, { first }?: { first?: boolean; }): void; hold(): () => void; isHeld: () => boolean; whenFree: () => Promise<void>; }
 ```
 
 ### currentSpeechPlatform
@@ -578,5 +578,22 @@ const voiceProviderHostRef: ServiceRef<VoiceProviderHost>
 ### wholeSynthesizer
 ```ts
 function wholeSynthesizer({ synthesize, }: { synthesize: TtsSynthesizer["synthesize"]; }): TtsSynthesizer
+```
+
+## entry ./testing
+
+### PickupCall
+```ts
+interface PickupCall extends Pick<PlaceCallArgs, "request" | "tts" | "flowNodes"> { pickedUp: () => void; heard: () => void; }
+```
+
+### SILENCE_BUDGET_MS
+```ts
+const SILENCE_BUDGET_MS: 1000
+```
+
+### assertSpeaksAfterPickup
+```ts
+function assertSpeaksAfterPickup({ call, synthesisMs, }: { call: (args: PickupCall) => Promise<void>; synthesisMs?: number; }): Promise<{ silenceMs: number; }>
 ```
 

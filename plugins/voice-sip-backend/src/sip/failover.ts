@@ -8,16 +8,21 @@
  *   and at most 20 x T1 (10 s).
  * With at most four addresses nobody waits longer than about 16 s, plus DNS.
  * Each address gets its own ring time once it answers.
+ *
+ * The next address is also tried after `503 Service Unavailable` (RFC 3263
+ * 4.3). Any other answer is final.
  */
 import { extractErrorMessage } from "@checkstack/common";
 import type { SipConfig } from "../config";
-import { SipUnreachableError } from "./errors";
+import { SipUnavailableError, SipUnreachableError } from "./errors";
 import type { EndpointLease, EndpointPool } from "./endpoint-pool";
 import { resolveSipCandidates, type SipCandidate } from "./resolve";
 
 export interface Attempt<T> {
   /** Nothing was heard from this address: the next one may be tried. */
   silent: boolean;
+  /** Answered 503 before any ringing: the next address may be tried. */
+  unavailable?: boolean;
   value: T;
 }
 
@@ -71,6 +76,8 @@ export async function connectTrunk<T>({
   const { t1Ms } = pool;
   const deadline = Date.now() + 32 * t1Ms;
   const tried: SipCandidate[] = [];
+  // What a 503 said: the result when no later address does better.
+  let unavailable: TrunkResult<T> | undefined;
   for (const [index, candidate] of candidates.entries()) {
     if (signal?.aborted) return { ok: false, message: "Call canceled" };
     const share = 8 * t1Ms;
@@ -82,6 +89,11 @@ export async function connectTrunk<T>({
     try {
       lease = await pool.acquire({ config, candidate, limitMs });
     } catch (error) {
+      if (error instanceof SipUnavailableError) {
+        pool.debug(`${formatAddress(candidate)} is unavailable`);
+        unavailable = { ok: false, message: error.message };
+        continue;
+      }
       if (!(error instanceof SipUnreachableError)) {
         return { ok: false, message: extractErrorMessage(error) };
       }
@@ -92,9 +104,16 @@ export async function connectTrunk<T>({
       continue;
     }
     const result = await attempt({ lease, limitMs });
+    if (result.unavailable && index < candidates.length - 1) {
+      pool.debug(`${formatAddress(candidate)} is unavailable`);
+      unavailable = { ok: true, value: result.value };
+      continue;
+    }
     if (!result.silent) return { ok: true, value: result.value };
     pool.debug(`No SIP answer from ${formatAddress(candidate)}`);
     tried.push(candidate);
   }
-  return { ok: false, message: noAnswerMessage({ config, tried }) };
+  return (
+    unavailable ?? { ok: false, message: noAnswerMessage({ config, tried }) }
+  );
 }
