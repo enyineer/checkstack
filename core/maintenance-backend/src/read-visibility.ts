@@ -53,6 +53,29 @@ export function scopeEditHistory<T extends { editHistory?: unknown }>(
 }
 
 /**
+ * Strip who wrote an update for any non-manager audience: the account ids and
+ * names of the staff are not part of what a reader is told. The caller's own
+ * updates keep their author, because a responder may edit those.
+ */
+export function scopeAuthors<T extends { createdBy?: string }>({
+  updates,
+  audience,
+  userId,
+}: {
+  updates: T[];
+  audience: ReadAudience;
+  /** The caller: a signed-in user or an application. */
+  userId: string | undefined;
+}): T[] {
+  if (audience === "manager") return updates;
+  return updates.map((u) =>
+    userId !== undefined && u.createdBy === userId
+      ? u
+      : { ...u, createdBy: undefined, createdByName: undefined },
+  );
+}
+
+/**
  * Whether the caller may MANAGE this maintenance: the global manage rule OR a
  * team grant to manage THIS maintenance. A trusted service call counts as a
  * manager. Used for "edit any update" and as one of the two ways to see

@@ -6,6 +6,7 @@ import {
 import { pluginMetadata } from "./plugin-metadata";
 import {
   authStrategyExtensionPoint,
+  isForeignSignInRequest,
   linkPendingResponse,
   redirectToAuthError,
   signInErrorMessage,
@@ -25,6 +26,7 @@ import { hashPassword } from "better-auth/crypto";
 import {
   buildLdapSearchFilter,
   extractGroups,
+  FOREIGN_SIGN_IN_MESSAGE,
   INVALID_CREDENTIALS_MESSAGE,
   ldapAccountIds,
   ldapLoginBodySchema,
@@ -900,6 +902,14 @@ export default createBackendPlugin({
         rpc.registerHttpHandler({
           handler: async (req: Request) => {
           try {
+            // Only the login page may choose who this browser is signed in as.
+            if (isForeignSignInRequest({ request: req })) {
+              logger.warn(
+                `Refused an LDAP sign-in sent by a page of another website (${req.headers.get("origin") ?? "no origin"}). If it was your own login page, check BASE_URL.`,
+              );
+              return redirectToAuthError({ message: FOREIGN_SIGN_IN_MESSAGE });
+            }
+
             const parsedBody = ldapLoginBodySchema.safeParse(
               await req.json().catch(() => ({})),
             );

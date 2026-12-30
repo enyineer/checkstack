@@ -146,8 +146,8 @@ export const maintenanceContract = {
     accessNote: {
       summary:
         "the base read is gated above; ADDITIONALLY the response is audience-" +
-        "graded in the handler: internal-audience updates and edit history are " +
-        "shown only to a caller who holds the View internal maintenance updates " +
+        "graded in the handler: internal-audience updates, edit history and " +
+        "the authors of other people's updates are shown only to a caller who holds the View internal maintenance updates " +
         "rule, can MANAGE the maintenance, or is a trusted service; everyone else sees " +
         "the public-audience subset. A maintenance attached only to systems the " +
         "caller cannot read (team-private) returns null, like an unknown id.",
@@ -240,7 +240,8 @@ export const maintenanceContract = {
     accessNote: {
       summary:
         "per-record read is gated above; ADDITIONALLY each maintenance's updates " +
-        "are audience-graded in the handler - internal-audience updates appear " +
+        "are audience-graded in the handler - internal-audience updates and " +
+        "the authors of other people's updates appear " +
         "only to a caller who holds the View internal maintenance updates rule or " +
         "can MANAGE that maintenance.",
     },

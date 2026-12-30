@@ -169,8 +169,8 @@ export const incidentContract = {
     accessNote: {
       summary:
         "the base read is gated above; ADDITIONALLY the response is audience-" +
-        "graded in the handler: internal-audience updates, links and edit history " +
-        "are shown only to a caller who holds the View internal incident updates " +
+        "graded in the handler: internal-audience updates and links, edit history " +
+        "and the authors of other people's updates are shown only to a caller who holds the View internal incident updates " +
         "rule, can MANAGE the incident (global manage or a manager of it), or is a " +
         "trusted service; everyone else sees the public-audience subset. " +
         "When `id` is an INC-<n> reference, the handler resolves it and re-checks " +
@@ -272,7 +272,8 @@ export const incidentContract = {
     accessNote: {
       summary:
         "per-record read is gated above; ADDITIONALLY each incident's updates are " +
-        "audience-graded in the handler - internal-audience updates appear only to " +
+        "audience-graded in the handler - internal-audience updates and the authors " +
+        "of other people's updates appear only to " +
         "a caller who holds the View internal incident updates rule or can MANAGE " +
         "that incident.",
     },

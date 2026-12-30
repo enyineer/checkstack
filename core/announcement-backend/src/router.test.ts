@@ -96,6 +96,27 @@ describe("Announcement Router", () => {
       expect(result.announcements[0].title).toBe("Test Announcement");
     });
 
+    it("tells only a manager who wrote an announcement", async () => {
+      const active = Object.assign(Promise.resolve([sampleAnnouncement]), {
+        orderBy: mock(() => Promise.resolve([sampleAnnouncement])),
+      });
+      mockDb.select = mock(() => ({
+        from: mock(() => ({ where: mock(() => active) })),
+      })) as never;
+      const authorFor = async (user?: typeof adminUser) => {
+        const { announcements } = await call(
+          router.getActiveAnnouncements,
+          { includeDismissed: true },
+          { context: createMockRpcContext({ user }) },
+        );
+        return announcements.map((a) => a.createdBy);
+      };
+
+      expect(await authorFor(undefined)).toEqual([""]);
+      expect(await authorFor(regularUser)).toEqual([""]);
+      expect(await authorFor(adminUser)).toEqual(["admin-user-1"]);
+    });
+
     it("filters out authenticated-only announcements for anonymous users", async () => {
       const context = createMockRpcContext({ user: undefined });
 

@@ -15,6 +15,7 @@ export {
   trustedProxyHopsFromEnv,
 } from "./client-ip";
 export * from "./auth-error-redirect";
+export * from "./sign-in-origin";
 
 export interface AuthStrategyExtensionPoint {
   register<TConfig>(strategy: AuthStrategy<TConfig>): void;

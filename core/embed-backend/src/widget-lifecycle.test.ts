@@ -115,6 +115,33 @@ describe("widget registry announces its lifecycle", () => {
     });
   });
 
+  it("logs an announcement that fails, and leaves the process running", async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (error: unknown) => unhandled.push(error);
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      const errors: string[] = [];
+      const lifecycle = createWidgetLifecycle();
+      await lifecycle.ready({
+        emitHook: (async () => {
+          throw new Error("database down");
+        }) as unknown as EmitHookFn,
+        logger: { ...createMockLogger(), error: (message: string) => errors.push(message) } as Logger,
+      });
+      const registry = createWidgetRegistry({ lifecycle });
+      registry.register({ registration: widget, plugin });
+      unregisterAllRegistriesByOwner({ pluginId: "demo" });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(unhandled).toEqual([]);
+      expect(errors).toEqual([
+        "Could not announce that embed widget demo.health was created: database down",
+        "Could not announce that embed widget demo.health was deleted: database down",
+      ]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
   it("announces nothing for a rejected duplicate registration", async () => {
     const { emitted, emitHook } = recorder();
     const lifecycle = createWidgetLifecycle();

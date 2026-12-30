@@ -2,7 +2,7 @@ import {
   emitResourceLifecycle,
   type EmitHookFn,
 } from "@checkstack/backend-api";
-import { type Logger } from "@checkstack/common";
+import { extractErrorMessage, type Logger } from "@checkstack/common";
 import {
   embedResourceTypes,
   type EmbedWidgetSurfaceSettings,
@@ -38,6 +38,11 @@ export interface WidgetLifecycle {
     changedFields: readonly string[];
   }): Promise<void>;
   deleted(args: { ids: readonly string[] }): Promise<void>;
+  /**
+   * Announce from code that cannot wait (the registry is synchronous). A
+   * failure is logged: nobody holds the promise that would carry it.
+   */
+  announce(args: { event: "created" | "deleted"; ids: readonly string[] }): void;
   /** Provide the emitter and flush what was announced before it existed. */
   ready(args: { emitHook: EmitHookFn; logger: Logger }): Promise<void>;
 }
@@ -49,6 +54,7 @@ type Announcement =
 
 export function createWidgetLifecycle(): WidgetLifecycle {
   let emitHook: EmitHookFn | undefined;
+  let logger: Logger | undefined;
   const pending: Announcement[] = [];
 
   const send = async (announcement: Announcement): Promise<void> => {
@@ -96,8 +102,16 @@ export function createWidgetLifecycle(): WidgetLifecycle {
     updated: ({ ids, changedFields }) =>
       send({ event: "updated", ids, changedFields }),
     deleted: ({ ids }) => send({ event: "deleted", ids }),
-    async ready({ emitHook: emit }) {
+    announce: ({ event, ids }) => {
+      void send({ event, ids }).catch((error: unknown) => {
+        logger?.error(
+          `Could not announce that embed widget ${ids.join(", ")} was ${event}: ${extractErrorMessage(error)}`,
+        );
+      });
+    },
+    async ready({ emitHook: emit, logger: log }) {
       emitHook = emit;
+      logger = log;
       for (const announcement of pending.splice(0)) {
         await send(announcement);
       }

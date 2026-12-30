@@ -8,6 +8,7 @@ import {
 import {
   isVisibleAtAudience,
   filterByAudience,
+  scopeAuthors,
   scopeEditHistory,
   resolveMaintenanceAudience,
   resolveMaintenanceManage,
@@ -98,6 +99,29 @@ describe("scopeEditHistory", () => {
   test("public reader gets history stripped (no prior internal leak)", () => {
     const [u] = scopeEditHistory(updates, "public");
     expect(u.editHistory).toBeUndefined();
+  });
+});
+
+describe("scopeAuthors", () => {
+  const updates = [
+    { id: "own", createdBy: "u1" },
+    { id: "other", createdBy: "u2" },
+    { id: "automatic", createdBy: undefined },
+  ];
+  const authors = (audience: ReadAudience, userId?: string) =>
+    scopeAuthors({ updates, audience, userId }).map((u) => u.createdBy);
+
+  test("manager sees who wrote each update", () => {
+    expect(authors("manager", "u3")).toEqual(["u1", "u2", undefined]);
+  });
+
+  test("a signed-in reader recognizes only their own updates", () => {
+    expect(authors("authenticated", "u1")).toEqual(["u1", undefined, undefined]);
+    expect(authors("authenticated", "u3")).toEqual([undefined, undefined, undefined]);
+  });
+
+  test("an anonymous reader sees no author", () => {
+    expect(authors("public")).toEqual([undefined, undefined, undefined]);
   });
 });
 

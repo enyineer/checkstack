@@ -12,7 +12,7 @@ A custom sign-in strategy (such as LDAP) sends every failure to one shared error
 ### Usage
 
 ```typescript
-import { redirectToAuthError } from "@checkstack/auth-backend-api";
+import { isForeignSignInRequest, redirectToAuthError } from "@checkstack/auth-backend-api";
 import { extractErrorMessage } from "@checkstack/common";
 
 // In init: served at /api/<your plugin id>/custom/login
@@ -20,6 +20,10 @@ rpc.registerHttpHandler({
   path: "/custom/login",
   handler: async (req: Request) => {
     try {
+      if (isForeignSignInRequest({ request: req })) {
+        return redirectToAuthError({ message: "Sign in on the Checkstack login page." });
+      }
+
       const { username, password } = LoginSchema.parse(await req.json());
 
       const { allowed } = await authClient.reserveLoginAttempt({ subject: username });
@@ -62,6 +66,18 @@ Return this response as it is. If you build your own response from it, copy the 
 
 > [!WARNING]
 > The cookie is readable in the browser. Never put a secret, a token, an account name or an email address in the message.
+
+## `isForeignSignInRequest({ request, baseUrl? })`
+
+```ts
+function isForeignSignInRequest(input: {
+  request: Request;
+  /** Defaults to the `BASE_URL` environment variable. */
+  baseUrl?: string;
+}): boolean;
+```
+
+It is true when a page of another website or subdomain sent the request. Check it first in every handler that signs a person in with a posted form, so only your own login page decides who a browser is signed in as. A script without browser headers passes. Do not use it on a callback that an identity provider posts to (SAML, OAuth): that request comes from another site by design.
 
 ## Best practices
 

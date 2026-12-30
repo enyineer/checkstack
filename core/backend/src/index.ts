@@ -100,7 +100,7 @@ import { DefaultPluginInstallerRegistry } from "./services/plugin-installers/ins
 import { randomUUID } from "node:crypto";
 import { PluginEventRecorder } from "./services/plugin-event-recorder";
 import { mayWriteOnRoute, privateChannelUserId } from "./utils/route-access";
-import { authenticationUnavailableResponse } from "./plugin-manager/request-authentication";
+import { admitSignalSocket } from "./signal-socket-admission";
 import { createPluginInstanceStates } from "./services/plugin-instance-states";
 import { createPluginJobs } from "./plugin-manager/plugin-jobs";
 import { verificationSweepJob } from "./services/verification";
@@ -1620,17 +1620,13 @@ const fetch = async (
 
   // Handle WebSocket upgrade for signals
   if (url.pathname === "/api/signals/ws") {
-    // Try to authenticate, but allow anonymous connections for broadcast signals
-    let userId: string | undefined;
-    try {
-      userId = await resolveSignalUserId(req);
-    } catch (error) {
-      // Refused, so the browser tries again. Connected as a guest it would
-      // miss its private signals until the next page load.
-      const response = authenticationUnavailableResponse({ error, pathname: url.pathname });
-      if (response) return response;
-      throw error;
-    }
+    const admission = await admitSignalSocket({
+      request: req,
+      resolveCorsOrigin,
+      resolveUserId: resolveSignalUserId,
+    });
+    if (!admission.admitted) return admission.response;
+    const { userId } = admission;
 
     const success = server.upgrade(req, {
       data: {

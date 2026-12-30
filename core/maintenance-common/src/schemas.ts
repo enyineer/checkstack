@@ -112,6 +112,10 @@ export const MaintenanceUpdateSchema = z.object({
    * internal content). Absent/empty means no edit history to show.
    */
   editHistory: z.array(MaintenanceUpdateEditSnapshotSchema).optional(),
+  /**
+   * Who wrote the update. Present ONLY for the manager audience and on the
+   * caller's own updates.
+   */
   createdBy: z.string().optional(),
   createdByName: z.string().optional(),
 });

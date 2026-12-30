@@ -1,11 +1,14 @@
 import {
+  announcementAccess,
   announcementContract,
   ANNOUNCEMENT_UPDATED,
   type Announcement,
 } from "@checkstack/announcement-common";
+import { isRuleGranted } from "@checkstack/common";
 import type { SignalService } from "@checkstack/signal-common";
 import {
   type RealUser,
+  type RpcContext,
   implementContract,
   notFound,
 } from "@checkstack/backend-api";
@@ -39,6 +42,16 @@ function toAnnouncement(
   };
 }
 
+/** Whether the caller is told who wrote an announcement. */
+function managesAnnouncements({ user }: { user: RpcContext["user"] }): boolean {
+  if (!user) return false;
+  if (user.type === "service") return true;
+  return isRuleGranted({
+    granted: user.accessRules ?? [],
+    rule: announcementAccess.manage.qualifiedId,
+  });
+}
+
 /**
  * Creates the announcement router using contract-based implementation.
  */
@@ -60,7 +73,7 @@ export function createAnnouncementRouter(
         const userId =
           user && "id" in user ? (user as RealUser).id : undefined;
 
-        return cache.wrapActive({ userId, includeDismissed }, async () => {
+        const active = await cache.wrapActive({ userId, includeDismissed }, async () => {
           const now = new Date();
 
           // Active announcements + (for an authenticated caller) their
@@ -127,6 +140,15 @@ export function createAnnouncementRouter(
 
           return { announcements };
         });
+
+        // After the cache, which knows the caller but not their access rules.
+        if (managesAnnouncements({ user })) return active;
+        return {
+          announcements: active.announcements.map((announcement) => ({
+            ...announcement,
+            createdBy: "",
+          })),
+        };
       },
     ),
 

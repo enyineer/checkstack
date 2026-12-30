@@ -127,6 +127,11 @@ These `AuthApi` service procedures are scoped to `auth-*` plugins:
 `maintenance`, `notification`, `oncall` and `problems`. A typical password-verifying strategy looks like this:
 
 ```ts
+// A page of another website must not choose who this browser is signed in as.
+if (isForeignSignInRequest({ request: req })) {
+  return redirectToAuthError({ message: "Sign in on the Checkstack login page." });
+}
+
 const { config, enabled } = await authClient.getOwnStrategyConfig();
 if (!enabled) return redirectToAuthError({ message: "Sign-in with Acme is turned off." });
 
@@ -174,7 +179,7 @@ for (const cookie of setCookies) headers.append("Set-Cookie", cookie);
 return Response.json({ success: true }, { headers });
 ```
 
-`linkPendingResponse` (and `redirectToAuthError`, `resolveClientIp`, `trustedProxyHopsFromEnv`) are exported by `@checkstack/auth-backend-api`. It answers
+`linkPendingResponse` (and `isForeignSignInRequest`, `redirectToAuthError`, `resolveClientIp`, `trustedProxyHopsFromEnv`) are exported by `@checkstack/auth-backend-api`. It answers
 with a 302 to `/auth/error?error=link_request_pending` and sets the
 `checkstack_link_flow` cookie (HttpOnly, `Path=/api/auth`, 30 minutes). A
 `form` flow that answers with JSON must still set that cookie on its response
