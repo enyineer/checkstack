@@ -541,8 +541,9 @@ async function executeRun({
     });
     return await finalizeRun({ deps, ctx, outcome });
   } catch (error) {
-    if (!(error instanceof RunHaltedError)) throw error;
+    // Whatever ended this execution, its secrets do not stay in memory.
     deps.secretRegistry?.drop(runId);
+    if (!(error instanceof RunHaltedError)) throw error;
     const run = await deps.runStore.loadRun(runId);
     deps.logger.debug(`Run ${runId} stopped here: it is "${run?.status}"`);
     return { runId, status: run?.status ?? "cancelled" };
@@ -682,12 +683,15 @@ export async function resumeRun(
     });
     if (!opened) return { status: "failed" };
     if (!(await deps.runStore.updateRunStatus(runId, "running"))) {
+      // Opening the run read its secrets into memory, and nothing runs here.
+      deps.secretRegistry?.drop(runId);
       return { status: "cancelled" };
     }
     // After the status: a crash in between leaves a run with a wait that is
     // marked as over, which the sweeper continues.
     if (lock) await deps.runStore.deleteWaitLock(lock.id);
   } catch (error) {
+    deps.secretRegistry?.drop(runId);
     await deps.runStateStore.release({ runId, owner });
     throw error;
   }
@@ -868,8 +872,14 @@ export async function recoverStalledRun(
   }
   const ctx = await openExecution({ deps, run, automation: args.automation, owner });
   if (!ctx) return { status: "failed" };
-  if (!(await deps.runStore.updateRunStatus(runId, "running"))) {
-    return { status: "cancelled" };
+  try {
+    if (!(await deps.runStore.updateRunStatus(runId, "running"))) {
+      deps.secretRegistry?.drop(runId);
+      return { status: "cancelled" };
+    }
+  } catch (error) {
+    deps.secretRegistry?.drop(runId);
+    throw error;
   }
   // Without a completed step, start from the top. A stall in the middle of a
   // `repeat` iteration is safe: iterations are sequential and the path tells

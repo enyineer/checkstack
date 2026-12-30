@@ -5,6 +5,7 @@ import { AutomationDefinitionSchema } from "@checkstack/automation-common";
 import { createActionRegistry } from "../action-registry";
 import { createArtifactTypeRegistry } from "../artifact-type-registry";
 import { readConditionRecord } from "./condition-reads";
+import { createRunSecretRegistry } from "./run-secret-registry";
 import { dispatchTrigger, resumeRun } from "./engine";
 import {
   makeDispatchDeps, runStateSnapshot,
@@ -1533,3 +1534,40 @@ describe("dispatch engine — health.* scope enrichment", () => {
 
 // Make use of the artifact-type registry helper to keep its import live.
 void createArtifactTypeRegistry;
+
+describe("dispatch engine — secrets of a run that does not go on", () => {
+  it.each([
+    ["was canceled meanwhile", async () => false],
+    [
+      "cannot be marked running",
+      async (): Promise<boolean> => {
+        throw new Error("database gone");
+      },
+    ],
+  ])("leaves no secret in memory when the resumed run %s", async (_, updateRunStatus) => {
+    const secretRegistry = createRunSecretRegistry();
+    const { deps } = makeDispatchDeps();
+    const withSecrets = { ...deps, secretRegistry };
+    const running = automation([{ delay: { seconds: 5 } }]);
+    const first = await dispatchTrigger(withSecrets, {
+      automation: running,
+      triggerId: "test_event",
+      triggerEventId: "test.event",
+      payload: {},
+      contextKey: null,
+    });
+    const [lock] = await deps.runStore.findWaitLocksByRun(first.runId);
+    // What opening the run reads again on this instance.
+    secretRegistry.register(first.runId, ["sk-live-9999"]);
+    deps.runStore.updateRunStatus = updateRunStatus;
+
+    await resumeRun(withSecrets, {
+      runId: first.runId,
+      automation: running,
+      waitedAtPath: lock!.actionPath,
+      waitLockId: lock!.id,
+    }).catch(() => {});
+
+    expect(secretRegistry.maskText(first.runId, "sk-live-9999")).toBe("sk-live-9999");
+  });
+});
