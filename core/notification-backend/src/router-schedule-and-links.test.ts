@@ -27,7 +27,7 @@ function build() {
       return out;
     },
     setQuietHours: async ({ userId, quiet }: { userId: string; quiet: UserSchedule["quiet"] }) => {
-      const cur = schedules.get(userId) ?? { quiet, channels: new Map() };
+      const cur = schedules.get(userId) ?? { quiet, channels: new Map(), filters: new Map() };
       schedules.set(userId, { ...cur, quiet });
     },
     setChannel: async ({
@@ -43,6 +43,8 @@ function build() {
       if (!cur) throw new Error("set quiet hours first in this test");
       cur.channels.set(strategyQualifiedId, prefs);
     },
+    setFilter: async () => {},
+    peakImportance: async () => undefined,
   };
   const digestStore = createMemoryDigestStore();
   const interactionStore = createMemoryInteractionStore();

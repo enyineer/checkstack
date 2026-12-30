@@ -370,12 +370,12 @@ describe("maintenance notification threads", () => {
 
   describe("thread events", () => {
     const cases = [
-      ["created", "start"],
-      ["updated", "update"],
-      ["started", "update"],
-      ["completed", "resolve"],
+      ["created", "start", "opened"],
+      ["updated", "update", "update"],
+      ["started", "update", "update"],
+      ["completed", "resolve", "over"],
     ] as const;
-    for (const [action, event] of cases) {
+    for (const [action, event, stage] of cases) {
       it(`${action} is thread event ${event} and has no acknowledge button`, async () => {
         await notifyAffectedSystems({
           catalogClient: mockCatalogClient as never,
@@ -390,7 +390,8 @@ describe("maintenance notification threads", () => {
         const call = (
           mockNotificationClient.notifyFollowers.mock
             .calls[0] as unknown[]
-        )[0] as { thread: { event: string }; acknowledge?: unknown };
+        )[0] as { stage: string; thread: { event: string }; acknowledge?: unknown };
+        expect(call.stage).toBe(stage);
         expect(call.thread.event).toBe(event);
         expect(call.acknowledge).toBeUndefined();
       });

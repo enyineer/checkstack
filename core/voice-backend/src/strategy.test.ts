@@ -45,6 +45,14 @@ function setup({ fail }: { fail?: string } = {}) {
 }
 
 describe("voice notification strategy", () => {
+  it("rings only for on-call alerts until its owner says otherwise", () => {
+    expect(setup().strategy.defaultFilter).toEqual({
+      send: "on-call",
+      minImportance: "info",
+      includeRecoveries: false,
+    });
+  });
+
   it("never announces broken phone calls by a phone call", () => {
     const { strategy } = setup();
     expect(

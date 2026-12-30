@@ -6,6 +6,7 @@ import {
 import { resolveRoute } from "@checkstack/common";
 import type { ProblemNotifyContext, ProblemReportInput } from "@checkstack/problems-backend-api";
 import type { ProblemEvidenceOf, ProblemKeyOf } from "@checkstack/problems-common";
+import { problemMessageStage } from "@checkstack/problems-common";
 import {
   sloBreachAlertType,
   sloBreachCollapseKey,
@@ -161,6 +162,7 @@ export function buildSloBreachProblemDispatch({
   });
   return {
     alertTypeId: sloBreachAlertType.id,
+    stage: problemMessageStage({ message }),
     about: [sloBreachAlertType.about(catalogSystemTarget, problem.key.systemId)],
     title,
     body,

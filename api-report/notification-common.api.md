@@ -60,6 +60,16 @@ const CHAT_LINK_CHANNEL_PARAM: "linkChannel"
 const CHAT_LINK_CLICKER_PARAM: "linkClicker"
 ```
 
+### ChannelFilter
+```ts
+type ChannelFilter = z.infer<typeof ChannelFilterSchema>;
+```
+
+### ChannelFilterSchema
+```ts
+const ChannelFilterSchema: z.ZodObject<{ send: z.ZodEnum<{ "on-call": "on-call"; everything: "everything"; }>; minImportance: z.ZodEnum<{ info: "info"; warning: "warning"; critical: "critical"; }>; includeRecoveries: z.ZodBoolean; }, z.core.$strip>
+```
+
 ### ChannelIdentityAdmin
 ```ts
 type ChannelIdentityAdmin = z.infer<typeof ChannelIdentityAdminSchema>;
@@ -78,6 +88,16 @@ type ChannelSchedule = z.infer<typeof ChannelScheduleSchema>;
 ### ChannelScheduleSchema
 ```ts
 const ChannelScheduleSchema: z.ZodObject<{ strategyId: z.ZodString; mode: z.ZodEnum<{ hourly: "hourly"; daily: "daily"; instant: "instant"; }>; dailyAt: z.ZodString; respectQuietHours: z.ZodBoolean; }, z.core.$strip>
+```
+
+### ChannelSendScope
+```ts
+type ChannelSendScope = z.infer<typeof ChannelSendScopeSchema>;
+```
+
+### ChannelSendScopeSchema
+```ts
+const ChannelSendScopeSchema: z.ZodEnum<{ "on-call": "on-call"; everything: "everything"; }>
 ```
 
 ### ChatLinkRequest
@@ -133,6 +153,11 @@ const ConfirmTeamChannelResultSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ ok:
 ### CreateTeamChannelInputSchema
 ```ts
 const CreateTeamChannelInputSchema: z.ZodObject<{ teamId: z.ZodString; strategyQualifiedId: z.ZodString; name: z.ZodString; address: z.ZodRecord<z.ZodString, z.ZodUnknown>; }, z.core.$strip>
+```
+
+### DEFAULT_CHANNEL_FILTER
+```ts
+const DEFAULT_CHANNEL_FILTER: { send: "on-call" | "everything"; minImportance: "info" | "warning" | "critical"; includeRecoveries: boolean; }
 ```
 
 ### DEFAULT_TEAM_CHANNEL_SCHEDULE
@@ -417,7 +442,7 @@ const NotificationActionSchema: z.ZodObject<{ label: z.ZodString; url: z.ZodStri
 
 ### NotificationApi
 ```ts
-const NotificationApi: ClientDefinition<{ getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { label: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string;  ...[len=52227 sha1=67a52b3efd4f]
+const NotificationApi: ClientDefinition<{ getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { label: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string;  ...[len=53133 sha1=df318777cb4d]
 ```
 
 ### NotificationContract
@@ -438,6 +463,16 @@ const NotificationDetailsSchema: z.ZodObject<{ times: z.ZodOptional<z.ZodArray<z
 ### NotificationSchema
 ```ts
 const NotificationSchema: z.ZodObject<{ id: z.ZodString; userId: z.ZodString; title: z.ZodString; body: z.ZodString; action: z.ZodOptional<z.ZodObject<{ label: z.ZodString; url: z.ZodString; }, z.core.$strip>>; importance: z.ZodEnum<{ info: "info"; warning: "warning"; critical: "critical"; }>; isRead: z.ZodBoolean; collapseKey: z.ZodOptional<z.ZodString>; subjects: z.ZodOptional<z.ZodArray<z.ZodObject<{ kind: z.ZodString; id: z.ZodString; name: z.ZodString; url: z.ZodOptional<z.ZodString>; status: z.ZodOptional<z.ZodEnum<{ unknown: "unknown"; degraded: "degraded"; healthy: "healthy"; unhealthy: "unhealthy"; }>>; }, z.core.$strip>>>; details: z.ZodOptional<z.ZodObject<{ times: z.ZodOptional<z.ZodArray<z.ZodObject<{ label: z.ZodString; start: z.ZodISODateTime; end: z.ZodOptional<z.ZodISODateTime>; }, z.core.$strip>>>; }, z.core.$strip>>; createdAt: z.ZodCoercedDate<unknown>; }, z.core.$strip>
+```
+
+### NotificationStage
+```ts
+type NotificationStage = z.infer<typeof NotificationStageSchema>;
+```
+
+### NotificationStageSchema
+```ts
+const NotificationStageSchema: z.ZodEnum<{ update: "update"; opened: "opened"; over: "over"; }>
 ```
 
 ### NotificationSubject
@@ -725,6 +760,11 @@ function isEverything(ref: FollowRef): boolean
 const markdownSubjectSyntax: SubjectMarkupSyntax
 ```
 
+### meetsImportance
+```ts
+function meetsImportance({ importance, minImportance, }: { importance: FollowImportance; minImportance: FollowImportance; }): boolean
+```
+
 ### notificationAccess
 ```ts
 const notificationAccess: { admin: AccessRule; send: AccessRule; }
@@ -737,7 +777,7 @@ const notificationCapabilities: Record<"manage" | "send", CapabilityDefinition>
 
 ### notificationContract
 ```ts
-const notificationContract: { getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { label: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string; }; }>>; list ...[len=52214 sha1=e47100b0161b]
+const notificationContract: { getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { label: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string; }; }>>; list ...[len=53120 sha1=dceef1bf9822]
 ```
 
 ### notificationRoutes

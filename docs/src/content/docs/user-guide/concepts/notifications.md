@@ -145,6 +145,24 @@ External delivery is per-attempt. Each `send()` call writes a row to a delivery 
 > [!TIP]
 > When a channel is briefly unavailable or asks to slow down, the message is sent again after 15 seconds, one minute and five minutes. Each try is a row in the log. A failure that another try cannot fix (a wrong token, a deleted channel) is not repeated, so check the log for channels that keep failing.
 
+## What each channel receives
+
+You choose per channel how much of it reaches you. Open **Settings > Personal > Notification settings** (`/settings/notifications`), open the channel and set **What to send here**:
+
+- **On-call alerts only**: you are reached on this channel when you are on call and nothing else.
+- **On-call alerts and everything you follow**: also the messages about what you follow. Set **Minimum importance** (**All**, **Warnings and critical**, **Critical**) and whether to **Also tell me when it is over** (a problem recovered, an incident was resolved, a maintenance finished).
+
+Every channel starts with everything, except phone calls: a phone rings for on-call alerts only until you widen it. The closed channel card says so, for example "On-call alerts only".
+
+Whatever you choose, these always arrive: on-call alerts, test messages and account messages such as a password reset. The bell shows everything.
+
+A few details:
+
+- "It is over" is judged by the importance of what ended. With **Critical**, you hear that a critical problem recovered, but not that a warning did. A flapping problem is not over.
+- A message that stands for several changes counts as over only when all of them are.
+- A message that is left out is not sent later, and is not collected into a digest. On Slack, Discord or Telegram the earlier message of the thread stays as it was.
+- This is separate from the Follow button: following decides which things you hear about, this decides which channel tells you.
+
 ## Quiet hours, digests and chat buttons
 
 You can hold notifications on your external channels during quiet hours and receive them as one digest when the window ends, or put a channel on an hourly or daily digest. Critical notifications bypass both by default. See [Set quiet hours and digests](/checkstack/user-guide/guides/quiet-hours-and-digests/).

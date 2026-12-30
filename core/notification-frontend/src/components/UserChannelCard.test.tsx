@@ -15,6 +15,7 @@ const channel = (over: Partial<UserDeliveryChannel> = {}): UserDeliveryChannel =
   enabled: true,
   isConfigured: false,
   storedUserSecretFields: [],
+  filter: { send: "everything", minImportance: "info", includeRecoveries: true },
   userConfigSchema: {
     type: "object",
     properties: {
@@ -48,6 +49,7 @@ function card({
       onConnect={nothing}
       onDisconnect={nothing}
       onSaveConfig={onSaveConfig}
+      onSaveFilter={nothing}
       onTest={async () => ({ success: true })}
     />
   );
@@ -134,6 +136,7 @@ describe("UserChannelCard switch", () => {
       onConnect={nothing}
       onDisconnect={nothing}
       onSaveConfig={nothing}
+      onSaveFilter={async () => {}}
       onTest={async () => ({ success: true })}
     />
   );

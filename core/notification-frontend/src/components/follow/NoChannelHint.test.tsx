@@ -13,6 +13,8 @@ const channel = {
   enabled: true,
   isConfigured: true,
   storedUserSecretFields: [],
+  filter: { send: "everything" as const, minImportance: "info" as const, includeRecoveries: true },
+  defaultFilter: { send: "everything" as const, minImportance: "info" as const, includeRecoveries: true },
 };
 
 describe("NoChannelHint (follow menu)", () => {
@@ -25,6 +27,21 @@ describe("NoChannelHint (follow menu)", () => {
     });
     expect(await view.findByText(/only see this in the bell/)).toBeTruthy();
     expect(view.getByRole("link", { name: "Connect a channel" })).toBeTruthy();
+  });
+
+  it("says so when every connected channel takes on-call alerts only", async () => {
+    const view = await renderPlugin({
+      ui: <NoChannelHint onNavigate={() => {}} />,
+      apis: [
+        mockApi(NotificationApi, {
+          getUserDeliveryChannels: async () => [
+            { ...channel, filter: { ...channel.filter, send: "on-call" as const } },
+          ],
+        }),
+      ],
+    });
+    expect(await view.findByText(/take on-call alerts only/)).toBeTruthy();
+    expect(view.getByRole("link", { name: "Change what they send" })).toBeTruthy();
   });
 
   it("stays away once a channel is connected", async () => {

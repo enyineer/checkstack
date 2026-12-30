@@ -61,6 +61,21 @@ export const ProblemMessageSchema = z.enum([
 ]);
 export type ProblemMessage = z.infer<typeof ProblemMessageSchema>;
 
+/**
+ * The `stage` of a problem message's notification: only `recovered` says that
+ * something is over (also when the problem was closed without recovering).
+ * `flapping` and `still-open` are news about a problem that is not over.
+ */
+export function problemMessageStage({
+  message,
+}: {
+  message: ProblemMessage;
+}): "opened" | "update" | "over" {
+  if (message === "recovered") return "over";
+  return message === "opened" ? "opened" : "update";
+}
+
+
 /** One entry of a problem's timeline. */
 export const ProblemEventTypeSchema = z.enum([
   "opened",

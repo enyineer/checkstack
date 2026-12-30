@@ -23,7 +23,7 @@ import {
   useDisclosure,
   Panel,
 } from "@checkstack/ui";
-import type { MyChannelIdentity } from "@checkstack/notification-common";
+import type { ChannelFilter, MyChannelIdentity } from "@checkstack/notification-common";
 import { simpleTestEnvelope, type PluginIcon } from "@checkstack/common";
 import {
   deriveTestErrorMessage,
@@ -31,6 +31,8 @@ import {
   withoutSavedSecrets,
 } from "./userChannelCard.logic";
 import { ChannelIdentityPanel } from "./ChannelIdentityPanel";
+import { ChannelFilterForm } from "./ChannelFilterForm";
+import { channelFilterSummary } from "./channelFilter.logic";
 
 /** The settings as one string, keys in order, so two equal settings compare equal. */
 function sortedEntries({ value }: { value: Record<string, unknown> }): string {
@@ -57,6 +59,8 @@ export interface UserDeliveryChannel {
   storedUserSecretFields: string[];
   /** Markdown instructions for users (connection guides, etc.) */
   userInstructions?: string;
+  /** What the person receives here (their choice, or the channel's default). */
+  filter: ChannelFilter;
 }
 
 export interface UserChannelCardProps {
@@ -68,6 +72,7 @@ export interface UserChannelCardProps {
     strategyId: string,
     config: Record<string, unknown>
   ) => Promise<void>;
+  onSaveFilter: (strategyId: string, filter: ChannelFilter) => Promise<void>;
   onTest: (strategyId: string) => Promise<{ success: boolean; error?: string }>;
   saving?: boolean;
   connecting?: boolean;
@@ -88,6 +93,7 @@ export function UserChannelCard({
   onConnect,
   onDisconnect,
   onSaveConfig,
+  onSaveFilter,
   onTest,
   saving,
   connecting,
@@ -190,6 +196,8 @@ export function UserChannelCard({
     }
   };
 
+  const filterSummary = channelFilterSummary({ filter: channel.filter });
+
   // Connection state is a status signal: glyph + word (Porcelain
   // StatusBadge). Needing a connection / setup step reads as degraded,
   // active as up, merely disabled as a neutral word.
@@ -233,6 +241,9 @@ export function UserChannelCard({
               <p className="text-sm text-muted-foreground mt-0.5">
                 {channel.description}
               </p>
+            )}
+            {filterSummary && (
+              <p className="text-xs text-muted-foreground mt-1">{filterSummary}</p>
             )}
             {usesAccountEmail && emailNotice && (
               <p className="text-xs text-warning mt-1">{emailNotice}</p>
@@ -323,21 +334,19 @@ export function UserChannelCard({
             </Button>
           )}
 
-          {/* Expand for user config */}
-          {hasUserConfigSchema && (
-            <Button
-              variant="ghost"
-              size="sm"
-              {...disclosure.triggerProps}
-              aria-label="Channel settings"
-            >
-              {expanded ? (
-                <ChevronUp className="h-4 w-4" />
-              ) : (
-                <ChevronDown className="h-4 w-4" />
-              )}
-            </Button>
-          )}
+          {/* Expand for the channel's settings */}
+          <Button
+            variant="ghost"
+            size="sm"
+            {...disclosure.triggerProps}
+            aria-label="Channel settings"
+          >
+            {expanded ? (
+              <ChevronUp className="h-4 w-4" />
+            ) : (
+              <ChevronDown className="h-4 w-4" />
+            )}
+          </Button>
         </div>
       </div>
 
@@ -368,10 +377,10 @@ export function UserChannelCard({
       )}
 
       {/* User config form */}
-      {expanded && hasUserConfigSchema && channel.userConfigSchema && (
+      {expanded && (
         <div id={disclosure.panelProps.id} className="border-t p-4 bg-surface-inset space-y-4">
           {/* User instructions block */}
-          {channel.userInstructions && (
+          {hasUserConfigSchema && channel.userInstructions && (
             <Panel padding="lg">
               <MarkdownBlock size="sm">
                 {channel.userInstructions}
@@ -379,23 +388,36 @@ export function UserChannelCard({
             </Panel>
           )}
 
-          <DynamicForm
-            schema={channel.userConfigSchema}
-            value={userConfig}
-            onValueChange={setUserConfig}
-            onDefaultsFilled={setUserConfig}
-            onValidChange={setConfigValid}
-            keepExistingSecretFields={channel.storedUserSecretFields}
-          />
-          <SettingsSaveBar
-            className="mt-4"
-            dirty={configDirty}
-            allowUnchanged={channel.userConfig === undefined}
-            pending={saving}
-            blockedReason={configValid ? undefined : "Fill in the required settings."}
-            onSave={() => void handleSaveConfig()}
-            onDiscard={() => setUserConfig(channel.userConfig ?? {})}
-          />
+          {hasUserConfigSchema && channel.userConfigSchema && (
+          <div className="space-y-4">
+            <DynamicForm
+              schema={channel.userConfigSchema}
+              value={userConfig}
+              onValueChange={setUserConfig}
+              onDefaultsFilled={setUserConfig}
+              onValidChange={setConfigValid}
+              keepExistingSecretFields={channel.storedUserSecretFields}
+            />
+            <SettingsSaveBar
+              className="mt-4"
+              dirty={configDirty}
+              allowUnchanged={channel.userConfig === undefined}
+              pending={saving}
+              blockedReason={configValid ? undefined : "Fill in the required settings."}
+              onSave={() => void handleSaveConfig()}
+              onDiscard={() => setUserConfig(channel.userConfig ?? {})}
+            />
+            </div>
+          )}
+
+          <div className={hasUserConfigSchema ? "border-t pt-4" : undefined}>
+            <ChannelFilterForm
+              strategyId={channel.strategyId}
+              filter={channel.filter}
+              saving={saving}
+              onSave={(filter) => onSaveFilter(channel.strategyId, filter)}
+            />
+          </div>
         </div>
       )}
 

@@ -9,7 +9,7 @@ import {
   type FollowSubject,
   type NotificationApi,
 } from "@checkstack/notification-common";
-import { severityImportance, type ProblemMessage } from "@checkstack/problems-common";
+import { severityImportance, type ProblemMessage, problemMessageStage } from "@checkstack/problems-common";
 import type { ProblemNotifyContext } from "@checkstack/problems-backend-api";
 import {
   createHealthcheckSubject,
@@ -153,6 +153,7 @@ export function buildHealthProblemNotification({
 
   return {
     alertTypeId: healthStatusAlertType.id,
+    stage: problemMessageStage({ message }),
     about: healthCheckProblemAbout({ systemId, configurationId }),
     title,
     body,

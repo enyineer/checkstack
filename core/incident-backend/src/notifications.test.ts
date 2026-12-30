@@ -606,6 +606,7 @@ describe("incident notification threads", () => {
       return (
         mockNotificationClient.notifyFollowers.mock.calls[0] as unknown[]
       )[0] as {
+        stage: string;
         thread: { event: string };
         acknowledge?: { actionId: string; params: { systemIds: string[] } };
       };
@@ -623,6 +624,15 @@ describe("incident notification threads", () => {
       const call = await send("resolved");
       expect(call.thread.event).toBe("resolve");
       expect(call.acknowledge).toBeUndefined();
+    });
+
+    it("says only the resolution is over, for channels that leave that out", async () => {
+      const stages: string[] = [];
+      for (const action of ["created", "updated", "resolved", "reopened"] as const) {
+        mockNotificationClient.notifyFollowers.mockClear();
+        stages.push((await send(action)).stage);
+      }
+      expect(stages).toEqual(["opened", "update", "over", "opened"]);
     });
 
     it("offers triage.acknowledge for the deduplicated affected systems", async () => {

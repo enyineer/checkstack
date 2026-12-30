@@ -14,6 +14,7 @@ import {
   type ProblemKeyOf,
   type ProblemStoryInput,
   STORY_LIMITS,
+  problemMessageStage,
 } from "@checkstack/problems-common";
 import {
   createPhoneProviderSubject,
@@ -202,6 +203,7 @@ export function buildPhoneProviderDispatch({
     : `${resolveStoredText(problem.story.headline)}. ${providerName}: ${reason} ${PHONE_PROBLEM_IMPACT}`;
   return {
     alertTypeId: phoneProviderAlertType.id,
+    stage: problemMessageStage({ message }),
     about: [
       phoneProviderAlertType.about(phoneProviderTarget, problem.key.providerId),
     ],

@@ -1,6 +1,11 @@
 import { and, eq, gt, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { SafeDatabase } from "@checkstack/backend-api";
+import {
+  ChannelFilterSchema,
+  type ChannelFilter,
+  type FollowImportance,
+} from "@checkstack/notification-common";
 import * as schema from "./schema";
 import {
   DEFAULT_CHANNEL_PREFS,
@@ -22,6 +27,8 @@ export interface UserSchedule {
   quiet: QuietHoursSettings;
   /** Only channels the user changed; every other channel is `instant`. */
   channels: Map<string, ChannelDeliveryPrefs>;
+  /** Only channels the user chose a filter for; the others use their default. */
+  filters: Map<string, ChannelFilter>;
 }
 
 export interface ScheduleStore {
@@ -36,6 +43,19 @@ export interface ScheduleStore {
     strategyQualifiedId: string;
     prefs: ChannelDeliveryPrefs;
   }): Promise<void>;
+  /** Store what a channel receives; `null` goes back to the channel's default. */
+  setFilter(args: {
+    userId: string;
+    strategyQualifiedId: string;
+    filter: ChannelFilter | null;
+  }): Promise<void>;
+  /**
+   * The highest importance of the person's earlier notifications about the same
+   * thing (the same collapse key) as this one; undefined when there is none.
+   */
+  peakImportance(args: {
+    notificationId: string;
+  }): Promise<FollowImportance | undefined>;
 }
 
 function toQuiet(
@@ -58,6 +78,7 @@ export function createScheduleStore({ db }: { db: Db }): ScheduleStore {
         result.set(userId, {
           quiet: DEFAULT_QUIET_HOURS,
           channels: new Map(),
+          filters: new Map(),
         });
       }
       if (userIds.length === 0) return result;
@@ -85,6 +106,11 @@ export function createScheduleStore({ db }: { db: Db }): ScheduleStore {
           dailyAt: row.dailyAt,
           respectQuietHours: row.respectQuietHours,
         });
+        // An unreadable value counts as no choice.
+        const filter = ChannelFilterSchema.safeParse(row.filter);
+        if (filter.success) {
+          result.get(row.userId)?.filters.set(row.strategyQualifiedId, filter.data);
+        }
       }
       return result;
     },
@@ -128,6 +154,39 @@ export function createScheduleStore({ db }: { db: Db }): ScheduleStore {
           set: values,
         });
     },
+
+    async setFilter({ userId, strategyQualifiedId, filter }) {
+      const table = schema.notificationChannelDeliveryPrefs;
+      // Only the filter: the delivery mode of an existing row stays.
+      await db
+        .insert(table)
+        .values({ userId, strategyQualifiedId, filter })
+        .onConflictDoUpdate({
+          target: [table.userId, table.strategyQualifiedId],
+          set: { filter, updatedAt: new Date() },
+        });
+    },
+
+    async peakImportance({ notificationId }) {
+      const table = schema.notifications;
+      const earlier = alias(table, "earlier");
+      const rows = await db
+        .selectDistinct({ importance: earlier.importance })
+        .from(table)
+        .innerJoin(
+          earlier,
+          and(
+            eq(earlier.userId, table.userId),
+            eq(earlier.collapseKey, table.collapseKey),
+            lt(earlier.createdAt, table.createdAt),
+          ),
+        )
+        .where(eq(table.id, notificationId));
+      const found = new Set(rows.map((row) => row.importance));
+      if (found.has("critical")) return "critical";
+      if (found.has("warning")) return "warning";
+      return found.has("info") ? "info" : undefined;
+    },
   };
 }
 
@@ -139,7 +198,11 @@ export function scheduleForUser({
   userId: string;
 }): UserSchedule {
   return (
-    schedules.get(userId) ?? { quiet: DEFAULT_QUIET_HOURS, channels: new Map() }
+    schedules.get(userId) ?? {
+      quiet: DEFAULT_QUIET_HOURS,
+      channels: new Map(),
+      filters: new Map(),
+    }
   );
 }
 

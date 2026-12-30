@@ -2470,7 +2470,7 @@ export interface CheckstackClient {
      */
     setTeamFollow: InferClient<typeof NotificationApi>["setTeamFollow"];
     /**
-     * Enable or disable a delivery channel for the current user and optionally set the channel's per-user settings.
+     * Enable or disable a delivery channel for the current user, optionally set the channel's per-user settings, and choose what the channel receives (on-call alerts only, or also what they follow).
      * Side effects: Writes data.
      */
     setUserDeliveryPreference: InferClient<typeof NotificationApi>["setUserDeliveryPreference"];

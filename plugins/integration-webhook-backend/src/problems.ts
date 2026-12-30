@@ -3,6 +3,7 @@ import {
   severityImportance,
   type ProblemEvidenceOf,
   type ProblemKeyOf,
+  problemMessageStage,
 } from "@checkstack/problems-common";
 import {
   createWebhookEndpointSubject,
@@ -43,6 +44,7 @@ export function buildWebhookProblemDispatch({
       : (problem.summary ?? `Webhook deliveries to **${endpoint}** keep failing.`);
   return {
     alertTypeId: webhookDeliveryAlertType.id,
+    stage: problemMessageStage({ message }),
     about: [],
     subjects: [createWebhookEndpointSubject({ id: endpoint, name: endpoint, url: problem.href })],
     title,

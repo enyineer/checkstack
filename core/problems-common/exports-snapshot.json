@@ -132,6 +132,7 @@
       "plainProblemSummary": "function",
       "pluginMetadata": "const",
       "problemHooks": "const",
+      "problemMessageStage": "function",
       "problemOpenedVerb": "function",
       "problemRetentionSettings": "const",
       "problemSeverityLabel": "function",

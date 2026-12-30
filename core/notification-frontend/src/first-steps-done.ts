@@ -18,6 +18,24 @@ export function useHasConnectedChannel(): boolean | undefined {
 }
 
 /**
+ * Why followed alerts reach only the bell: no connected channel, or every
+ * connected channel takes on-call alerts only. `undefined` while unknown or
+ * when at least one channel sends them.
+ */
+export function useBellOnlyReason(): "no-channel" | "on-call-only" | undefined {
+  const client = usePluginClient(NotificationApi);
+  const read = client.getUserDeliveryChannels.useGatedQuery(undefined, {
+    staleTime: 60_000,
+  });
+  if (read.state !== "ready") return read.state === "error" ? "no-channel" : undefined;
+  const connected = read.data.filter((channel) => channel.enabled && channel.isConfigured);
+  if (connected.length === 0) return "no-channel";
+  return connected.every((channel) => channel.filter.send === "on-call")
+    ? "on-call-only"
+    : undefined;
+}
+
+/**
  * Done detection of the admin-only "Turn on a delivery channel" First steps
  * step: at least one delivery strategy is enabled for everyone. `undefined`
  * while unknown.

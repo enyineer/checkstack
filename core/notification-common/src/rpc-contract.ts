@@ -26,6 +26,7 @@ import {
   ClaimChatLinkResultSchema,
   ConfirmChatLinkResultSchema,
 } from "./schemas";
+import { ChannelFilterSchema, NotificationStageSchema } from "./channel-filter";
 import {
   AlertTypeRecordSchema,
   AlertTypeSummarySchema,
@@ -684,6 +685,9 @@ export const notificationContract = {
           .enum(["info", "warning", "critical"])
           .optional()
           .describe("Severity of the message; defaults to 'info'."),
+        stage: NotificationStageSchema.optional().describe(
+          "opened, update or over. Set over on every message that says something ended (a recovery, a resolved incident), so channels that do not want those leave it out. Omit when the message is about neither; a resolve thread event counts as over.",
+        ),
         action: NotificationActionInput,
         collapseKey: NotificationCollapseKeyInput,
         subjects: NotificationSubjectsInput,
@@ -782,7 +786,10 @@ export const notificationContract = {
         urgency: z
           .enum(["normal", "page"])
           .default("normal")
-          .describe("`page` bypasses quiet hours, digests and critical-bypass settings and is delivered before the call returns."),
+          .describe("`page` bypasses quiet hours, digests, critical-bypass settings and channel filters and is delivered before the call returns."),
+        stage: NotificationStageSchema.optional().describe(
+          "opened, update or over, as in notifyFollowers. A page is delivered whatever it says.",
+        ),
         action: NotificationActionInput,
         subjects: NotificationSubjectsInput,
         fields: NotificationFieldsInput,
@@ -1143,6 +1150,10 @@ export const notificationContract = {
         /** The secrets of `userConfig` that hold a stored value (dotted paths). */
         storedUserSecretFields: z.array(z.string()),
         userInstructions: z.string().optional(),
+        /** What this channel receives now: the person's choice, else the channel's default. */
+        filter: ChannelFilterSchema,
+        /** What the channel receives while the person has not chosen. */
+        defaultFilter: ChannelFilterSchema,
       })
     )
   ),
@@ -1153,7 +1164,7 @@ export const notificationContract = {
       label: "Set user delivery preference",
       effect: "mutate",
       description:
-        "Enable or disable a delivery channel for the current user and optionally set the channel's per-user settings. Find strategy ids with {{tool:notification.getUserDeliveryChannels}}.",
+        "Enable or disable a delivery channel for the current user, optionally set the channel's per-user settings, and choose what the channel receives (on-call alerts only, or also what they follow). Find strategy ids and the current choice with {{tool:notification.getUserDeliveryChannels}}.",
     },
     userType: "user",
     interactiveOnly: true,
@@ -1168,6 +1179,11 @@ export const notificationContract = {
           .record(z.string(), z.unknown())
           .optional()
           .describe("Per-user channel settings. Leave out to keep them; a secret left out or blank keeps its stored value."),
+        filter: ChannelFilterSchema.nullable()
+          .optional()
+          .describe(
+            "What the channel receives. Leave out to keep the stored choice; null goes back to the channel's default. On-call alerts always come through.",
+          ),
       })
     )
     .output(z.void()),

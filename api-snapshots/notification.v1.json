@@ -2620,6 +2620,35 @@
               ],
               "type": "object"
             },
+            "defaultFilter": {
+              "additionalProperties": false,
+              "properties": {
+                "includeRecoveries": {
+                  "type": "boolean"
+                },
+                "minImportance": {
+                  "enum": [
+                    "info",
+                    "warning",
+                    "critical"
+                  ],
+                  "type": "string"
+                },
+                "send": {
+                  "enum": [
+                    "on-call",
+                    "everything"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "send",
+                "minImportance",
+                "includeRecoveries"
+              ],
+              "type": "object"
+            },
             "description": {
               "type": "string"
             },
@@ -2628,6 +2657,35 @@
             },
             "enabled": {
               "type": "boolean"
+            },
+            "filter": {
+              "additionalProperties": false,
+              "properties": {
+                "includeRecoveries": {
+                  "type": "boolean"
+                },
+                "minImportance": {
+                  "enum": [
+                    "info",
+                    "warning",
+                    "critical"
+                  ],
+                  "type": "string"
+                },
+                "send": {
+                  "enum": [
+                    "on-call",
+                    "everything"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "send",
+                "minImportance",
+                "includeRecoveries"
+              ],
+              "type": "object"
             },
             "icon": {
               "anyOf": [
@@ -2702,7 +2760,9 @@
             "contactResolution",
             "enabled",
             "isConfigured",
-            "storedUserSecretFields"
+            "storedUserSecretFields",
+            "filter",
+            "defaultFilter"
           ],
           "type": "object"
         },
@@ -3682,6 +3742,14 @@
             "minLength": 1,
             "type": "string"
           },
+          "stage": {
+            "enum": [
+              "opened",
+              "update",
+              "over"
+            ],
+            "type": "string"
+          },
           "subjects": {
             "items": {
               "properties": {
@@ -3910,6 +3978,14 @@
               "type": "string"
             },
             "type": "object"
+          },
+          "stage": {
+            "enum": [
+              "opened",
+              "update",
+              "over"
+            ],
+            "type": "string"
           },
           "subjects": {
             "items": {
@@ -5054,6 +5130,41 @@
         "properties": {
           "enabled": {
             "type": "boolean"
+          },
+          "filter": {
+            "anyOf": [
+              {
+                "properties": {
+                  "includeRecoveries": {
+                    "type": "boolean"
+                  },
+                  "minImportance": {
+                    "enum": [
+                      "info",
+                      "warning",
+                      "critical"
+                    ],
+                    "type": "string"
+                  },
+                  "send": {
+                    "enum": [
+                      "on-call",
+                      "everything"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "send",
+                  "minImportance",
+                  "includeRecoveries"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "strategyId": {
             "maxLength": 255,
