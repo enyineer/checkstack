@@ -8,6 +8,8 @@ import {
 import { createAutomationSecretReferenceContributor } from "./secret-usage-contributor";
 import { createActionConfigValidator } from "./config-registry-validator";
 import { createAutomationConnectionUsage } from "./connection-usage";
+import { createAutomationApplicationUsage } from "./application-usage";
+import { applicationUsageExtensionPoint } from "@checkstack/auth-backend-api";
 import { OUTWARD_STALE_AFTER_SECONDS, configRegistryValidatorExtensionPoint, createBackendPlugin, coreHooks, coreServices, runOnce, runUpgradeStep, type EmitHookFn, type SafeDatabase, type WorkerHandle, containsPattern, namesToResources } from "@checkstack/backend-api";
 import { createAutomationNotificationAccessResolver } from "./notification-access";
 import {
@@ -558,6 +560,10 @@ export default createBackendPlugin({
         // Say which automations use a connection before one is deleted.
         env.getExtensionPoint(connectionUsageExtensionPoint).register(
           createAutomationConnectionUsage({ db: typedDb }),
+        );
+        // And which run as an API application.
+        env.getExtensionPoint(applicationUsageExtensionPoint).register(
+          createAutomationApplicationUsage({ db: typedDb }),
         );
 
         // Resolve/search automations by name for the Teams admin UI (team

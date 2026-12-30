@@ -1037,12 +1037,10 @@ export default createBackendPlugin({
               removeTeam,
             }),
         });
-        // Deleting a team drops every grant ("objectType" absent).
         onHook({
-          hook: authGrantHooks.teamGrantsChanged,
-          listener: async (change) => {
-            if (change.objectType !== undefined) return;
-            for (const teamId of change.teamIds) await removeTeam({ teamId });
+          hook: authGrantHooks.teamDeleted,
+          listener: async ({ teamId }) => {
+            await removeTeam({ teamId });
           },
           options: { mode: "work-queue", workerGroup: "oncall-team-cleanup", staleAfterSeconds: "never" },
         });

@@ -68,6 +68,7 @@ const createMockDb = (data: MockData) => {
         },
         innerJoin: () => query,
         where: () => query,
+        limit: () => query,
         // eslint-disable-next-line unicorn/no-thenable
         then: (resolve: (rows: unknown[]) => void) => resolve(rowsFor(table)),
       };
@@ -89,13 +90,16 @@ describe("enrichUser", () => {
     createdAt: new Date(),
     updatedAt: new Date(),
   };
-  const enrich = (data: MockData) =>
-    enrichUser({
+  const enrich = async (data: MockData) => {
+    const result = await enrichUser({
       user: baseUser,
       db: createMockDb(data) as unknown as Db,
       authCache,
       getCapabilities,
     });
+    if (!result) throw new Error("expected a principal");
+    return result;
+  };
 
   it("should enrich user with admin role and wildcard access", async () => {
     const result = await enrich({

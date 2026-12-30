@@ -10,14 +10,14 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 ## Listings
 
 - [Frontend slots](/checkstack/developer-guide/reference/extension-catalog/all-slots/): 74 definitions, one line each.
-- [Backend extension points](/checkstack/developer-guide/reference/extension-catalog/all-extension-points/): 69 definitions, one line each.
+- [Backend extension points](/checkstack/developer-guide/reference/extension-catalog/all-extension-points/): 70 definitions, one line each.
 
 ## Plugins
 
 - [about](/checkstack/developer-guide/reference/extension-catalog/about/): 1 slot, 0 extension points
 - [ai-backend-api](/checkstack/developer-guide/reference/extension-catalog/ai-backend-api/): 0 slots, 5 extension points
 - [auth](/checkstack/developer-guide/reference/extension-catalog/auth/): 2 slots, 0 extension points
-- [auth-backend-api](/checkstack/developer-guide/reference/extension-catalog/auth-backend-api/): 0 slots, 2 extension points
+- [auth-backend-api](/checkstack/developer-guide/reference/extension-catalog/auth-backend-api/): 0 slots, 3 extension points
 - [automation](/checkstack/developer-guide/reference/extension-catalog/automation/): 1 slot, 0 extension points
 - [automation-backend-api](/checkstack/developer-guide/reference/extension-catalog/automation-backend-api/): 0 slots, 8 extension points
 - [backend-api](/checkstack/developer-guide/reference/extension-catalog/backend-api/): 0 slots, 6 extension points

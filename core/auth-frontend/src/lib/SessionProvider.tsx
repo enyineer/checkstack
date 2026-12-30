@@ -1,6 +1,7 @@
 import {
   backoffMs,
   createRegisteredContext,
+  getCachedRuntimeConfig,
   type AccessFailure,
 } from "@checkstack/frontend-api";
 import { useQueryClient } from "@tanstack/react-query";
@@ -8,6 +9,7 @@ import { userFacingError } from "@checkstack/common";
 import React, { useContext, useEffect, useMemo, useRef } from "react";
 import { getAuthClientLazy } from "./auth-client";
 import { readSessionAnswer } from "./session-answer.logic";
+import { takePendingAuthorization } from "./oauth-flow.logic";
 import type { AuthSession } from "../api";
 
 // =============================================================================
@@ -83,6 +85,29 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({
     const timer = setTimeout(() => void refetch(), wait);
     return () => clearTimeout(timer);
   }, [answer, refetch]);
+
+  // Another tab may sign somebody else in. Nothing that was read for the user
+  // before may stay on screen, access rules included, so every query starts
+  // over. (Not a page load: this tab's own sign-in is navigating right then.)
+  const userId =
+    answer.kind === "answered" ? (answer.session?.user.id ?? "") : undefined;
+  const previousUserId = useRef<string>(undefined);
+  useEffect(() => {
+    if (userId === undefined) return;
+    const previous = previousUserId.current;
+    previousUserId.current = userId;
+    if (previous !== undefined && previous !== userId) void queryClient.resetQueries();
+  }, [userId, queryClient]);
+
+  // An AI tool's authorization interrupted by a sign-in that left the page.
+  useEffect(() => {
+    if (!userId) return;
+    const url = takePendingAuthorization({
+      storage: globalThis.sessionStorage,
+      baseUrl: getCachedRuntimeConfig()?.baseUrl ?? "",
+    });
+    if (url) globalThis.location.href = url;
+  }, [userId]);
 
   useEffect(() => {
     let checkedAt = 0;

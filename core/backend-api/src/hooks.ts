@@ -109,6 +109,7 @@ export const coreHooks = {
     id: "user.deleted",
     legacyIds: ["auth.user.deleted"],
     version: 1,
+    outbox: true,
     description: "A user was deleted; remove data that references the user.",
     payload: z.object({ userId: z.string() }),
   }),

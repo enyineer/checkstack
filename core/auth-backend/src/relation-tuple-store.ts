@@ -174,6 +174,90 @@ export interface InheritanceSource {
 }
 
 type AuthDb = SafeDatabase<typeof schema>;
+type TupleTx = Parameters<Parameters<AuthDb["transaction"]>[0]>[0];
+
+/** A grant was written for a team that does not exist. */
+export class TeamNotFoundError extends Error {
+  constructor(readonly teamId: string) {
+    super(`Team ${teamId} does not exist`);
+    this.name = "TeamNotFoundError";
+  }
+}
+
+/** The primary key of a tuple: a conflict on it is the same grant again. */
+const tupleKey = [
+  schema.relationTuple.objectType,
+  schema.relationTuple.objectId,
+  schema.relationTuple.relation,
+  schema.relationTuple.subjectType,
+  schema.relationTuple.subjectId,
+];
+
+/**
+ * One writer at a time per object, on every pod, until the transaction ends:
+ * a role change deletes and inserts, so two at once would not see each other.
+ */
+async function lockObject({
+  tx,
+  objectType,
+  objectId,
+}: {
+  tx: TupleTx;
+  objectType: string;
+  objectId: string;
+}): Promise<void> {
+  const key = `relation-tuple:${objectType}:${objectId}`;
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
+}
+
+/** The team exists, and stays until the transaction ends. */
+async function lockTeam({ tx, teamId }: { tx: TupleTx; teamId: string }): Promise<void> {
+  const rows = await tx
+    .select({ id: schema.team.id })
+    .from(schema.team)
+    .where(eq(schema.team.id, teamId))
+    .for("share");
+  if (rows.length === 0) throw new TeamNotFoundError(teamId);
+}
+
+/** There is one owning team per object: any other owner becomes an editor. */
+async function demoteOtherOwners({
+  tx,
+  objectType,
+  objectId,
+  teamId,
+}: {
+  tx: TupleTx;
+  objectType: string;
+  objectId: string;
+  teamId: string;
+}): Promise<void> {
+  const owners = await tx
+    .delete(schema.relationTuple)
+    .where(
+      and(
+        eq(schema.relationTuple.objectType, objectType),
+        eq(schema.relationTuple.objectId, objectId),
+        eq(schema.relationTuple.relation, "owner"),
+        eq(schema.relationTuple.subjectType, "team"),
+        ne(schema.relationTuple.subjectId, teamId),
+      ),
+    )
+    .returning({ subjectId: schema.relationTuple.subjectId });
+  if (owners.length === 0) return;
+  await tx
+    .insert(schema.relationTuple)
+    .values(
+      owners.map(({ subjectId }) => ({
+        objectType,
+        objectId,
+        relation: "editor",
+        subjectType: "team",
+        subjectId,
+      })),
+    )
+    .onConflictDoNothing({ target: tupleKey });
+}
 
 export class RelationTupleStore {
   constructor(
@@ -895,13 +979,18 @@ export class RelationTupleStore {
     objectId,
     teamId,
     relation,
+    requireTeam = false,
   }: {
     objectType: string;
     objectId: string;
     teamId: string;
     relation: Relation;
+    /** Refuse (with {@link TeamNotFoundError}) a team that does not exist. */
+    requireTeam?: boolean;
   }): Promise<void> {
     await this.db.transaction(async (tx) => {
+      await lockObject({ tx, objectType, objectId });
+      if (requireTeam) await lockTeam({ tx, teamId });
       await tx
         .delete(schema.relationTuple)
         .where(
@@ -914,19 +1003,10 @@ export class RelationTupleStore {
           ),
         );
       if (relation === "owner") {
-        await tx
-          .update(schema.relationTuple)
-          .set({ relation: "editor" })
-          .where(
-            and(
-              eq(schema.relationTuple.objectType, objectType),
-              eq(schema.relationTuple.objectId, objectId),
-              eq(schema.relationTuple.relation, "owner"),
-              eq(schema.relationTuple.subjectType, "team"),
-              ne(schema.relationTuple.subjectId, teamId),
-            ),
-          );
+        await demoteOtherOwners({ tx, objectType, objectId, teamId });
       }
+      // Only the same row may already exist. A second owner is an error and
+      // must not be swallowed: the team's old role is deleted by now.
       await tx
         .insert(schema.relationTuple)
         .values({
@@ -936,7 +1016,7 @@ export class RelationTupleStore {
           subjectType: "team",
           subjectId: teamId,
         })
-        .onConflictDoNothing();
+        .onConflictDoNothing({ target: tupleKey });
     });
   }
 
@@ -950,16 +1030,21 @@ export class RelationTupleStore {
     objectId: string;
     teamId: string;
   }): Promise<void> {
-    await this.db
-      .delete(schema.relationTuple)
-      .where(
-        and(
-          eq(schema.relationTuple.objectType, objectType),
-          eq(schema.relationTuple.objectId, objectId),
-          eq(schema.relationTuple.subjectType, "team"),
-          eq(schema.relationTuple.subjectId, teamId),
-        ),
-      );
+    await this.db.transaction(async (tx) => {
+      await lockObject({ tx, objectType, objectId });
+      await tx
+        .delete(schema.relationTuple)
+        .where(
+          and(
+            eq(schema.relationTuple.objectType, objectType),
+            eq(schema.relationTuple.objectId, objectId),
+            eq(schema.relationTuple.subjectType, "team"),
+            eq(schema.relationTuple.subjectId, teamId),
+            // Roles only: the create right is changed by setCreator alone.
+            inArray(schema.relationTuple.relation, [...READ_RELATIONS]),
+          ),
+        );
+    });
   }
 
   /**
@@ -1004,22 +1089,28 @@ export class RelationTupleStore {
     objectType,
     teamId,
     allowed,
+    requireTeam = false,
   }: {
     objectType: string;
     teamId: string;
     allowed: boolean;
+    /** Refuse (with {@link TeamNotFoundError}) a team that does not exist. */
+    requireTeam?: boolean;
   }): Promise<void> {
     await (allowed
-      ? this.db
-          .insert(schema.relationTuple)
-          .values({
-            objectType,
-            objectId: TYPE_OBJECT_ID,
-            relation: "creator",
-            subjectType: "team",
-            subjectId: teamId,
-          })
-          .onConflictDoNothing()
+      ? this.db.transaction(async (tx) => {
+          if (requireTeam) await lockTeam({ tx, teamId });
+          await tx
+            .insert(schema.relationTuple)
+            .values({
+              objectType,
+              objectId: TYPE_OBJECT_ID,
+              relation: "creator",
+              subjectType: "team",
+              subjectId: teamId,
+            })
+            .onConflictDoNothing();
+        })
       : this.db
           .delete(schema.relationTuple)
           .where(
@@ -1050,6 +1141,8 @@ export class RelationTupleStore {
     isPublic: boolean;
   }): Promise<void> {
     await this.db.transaction(async (tx) => {
+      await lockObject({ tx, objectType, objectId });
+      await demoteOtherOwners({ tx, objectType, objectId, teamId });
       // Clear any lower relation this team already holds on the object so it
       // ends up with exactly one access relation (owner), mirroring
       // setTeamRelation.

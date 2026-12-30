@@ -44,6 +44,7 @@ import {
   visiblePayloadOf,
   resolveRunAsAccount,
   type RunAsAccount,
+  RUN_AS_DELETED_ERROR,
 } from "./run-as";
 import { evaluateCondition } from "./condition";
 import { renderString } from "./render";
@@ -827,6 +828,13 @@ async function maybeStartRun(rawInput: MaybeStartRunArgs): Promise<void> {
     return;
   }
 
+  // Without its account an outcome cannot be read, so the gate would only skip.
+  // The automation is broken, and its history has to say so.
+  if (runAs.state === "deleted") {
+    await recordDeletedRunAs({ input: rawInput, registered, runAs });
+    return;
+  }
+
   // After the access check: a gate that fires has claimed the period (`first` /
   // `all`). The systems it adds to the payload are readable ones.
   const gated = await applyOutcomeGate({ input: rawInput, readable });
@@ -844,6 +852,35 @@ async function maybeStartRun(rawInput: MaybeStartRunArgs): Promise<void> {
     }
     throw error;
   }
+}
+
+/** A failed run that says the service account is gone. */
+async function recordDeletedRunAs({
+  input,
+  registered,
+  runAs,
+}: {
+  input: MaybeStartRunArgs;
+  registered: RegisteredTrigger;
+  runAs: RunAsAccount;
+}): Promise<void> {
+  const triggerId = input.trigger.id ?? deriveTriggerId(input.trigger);
+  await respectConcurrencyMode({
+    deps: input.deps,
+    automation: input.automation,
+    triggerId,
+    eventId: input.eventId,
+    triggerPayload: await visiblePayloadOf({
+      trigger: registered,
+      payload: input.triggerPayload,
+      runAsAccess: undefined,
+    }),
+    actor: input.actor,
+    contextKey: input.contextKey,
+    dispatchKey: dispatchKeyOf({ deliveryId: input.deliveryId, triggerId }),
+    runAs,
+    problem: RUN_AS_DELETED_ERROR,
+  });
 }
 
 /** The rest of {@link maybeStartRun}, for an event the account may receive. */

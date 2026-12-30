@@ -688,10 +688,9 @@ export default createBackendPlugin({
         // A deleted team takes its channels and follows with it. One pod
         // claims each change (work-queue); auth stays ignorant of the listener.
         onHook({
-          hook: authGrantHooks.teamGrantsChanged,
-          listener: async (change) => {
-            if (change.objectType !== undefined) return;
-            await teamChannels.removeDeletedTeams({ teamIds: change.teamIds });
+          hook: authGrantHooks.teamDeleted,
+          listener: async ({ teamId }) => {
+            await teamChannels.removeDeletedTeams({ teamIds: [teamId] });
           },
           options: {
             mode: "work-queue",

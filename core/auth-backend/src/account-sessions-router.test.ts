@@ -132,9 +132,14 @@ describe("sessions & connected apps router", () => {
   // The caller's "current" browser session, as resolved from its cookie.
   let currentSessionId: string | undefined;
 
+  const audited: string[] = [];
+
   const build = () =>
     createAuthRouter(
-      {} as unknown as SafeDatabase<typeof schema>,
+      // The only write of these handlers' own: the audit entry.
+      {
+        insert: () => ({ values: async (row: { action: string }) => void audited.push(row.action) }),
+      } as unknown as SafeDatabase<typeof schema>,
       fixtureRegistry({ strategies: [] }),
       async () => {},
       {} as never,
@@ -296,6 +301,16 @@ describe("sessions & connected apps router", () => {
         ctx(userAdmin),
       );
       expect(store.ids()).toEqual(["bob:b-laptop", "bob:opencode"]);
+    });
+
+    it("records connected apps an administrator takes away", async () => {
+      audited.length = 0;
+      await call(
+        build().revokeAllUserSessions,
+        { userId: "alice", includeOAuthClients: true },
+        ctx(userAdmin),
+      );
+      expect(audited).toEqual(["user-access-revoked"]);
     });
 
     it("deletes an OAuth client for every user (strategies.manage)", async () => {

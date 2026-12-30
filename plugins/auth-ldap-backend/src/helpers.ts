@@ -1,3 +1,9 @@
+import {
+  ConstraintViolationError,
+  InappropriateAuthError,
+  InvalidCredentialsError,
+  UnwillingToPerformError,
+} from "ldapts";
 import { z } from "zod";
 
 /**
@@ -118,3 +124,17 @@ export const ldapLoginBodySchema = z.object({
    */
   linkIntent: z.string().min(1).max(200).optional(),
 });
+
+/**
+ * Whether the directory refused the password (or the account's state), as
+ * opposed to not answering: only that is a wrong password.
+ */
+export function isRefusedBind({ error }: { error: unknown }): boolean {
+  return (
+    error instanceof InvalidCredentialsError ||
+    // Locked, disabled or expired accounts, as some directories report them.
+    error instanceof ConstraintViolationError ||
+    error instanceof UnwillingToPerformError ||
+    error instanceof InappropriateAuthError
+  );
+}

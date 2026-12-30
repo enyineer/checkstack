@@ -24,7 +24,9 @@ function createMockDb(): SafeDatabase<typeof schema> {
     // The administrator check: a lock, then "does this user hold Admin?" (no).
     execute: async () => [],
     select: () => ({ from: () => ({ where: () => ({ limit: async () => [] }) }) }),
-    insert: () => ({ values: async () => undefined }),
+    insert: () => ({
+      values: () => Object.assign(Promise.resolve(), { onConflictDoNothing: async () => undefined }),
+    }),
     delete: () => ({ where: async () => undefined }),
     update: () => ({ set: () => ({ where: async () => undefined }) }),
     transaction: async (cb: (tx: unknown) => unknown) => cb(db),

@@ -16,7 +16,8 @@ import {
 } from "@checkstack/test-utils-backend";
 import type { Pool } from "pg";
 import * as schema from "./schema";
-import { RelationTupleStore } from "./relation-tuple-store";
+import { createOrphanSweepStore } from "./orphan-grants";
+import { TeamNotFoundError, RelationTupleStore } from "./relation-tuple-store";
 
 const migrationsFolder = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -70,6 +71,73 @@ describe.skipIf(!isIntegrationEnabled())(
       await insertTuple(["*", "creator", "team", "t1"]);
       await insertTuple(["s5", "private", "public", "*"]);
       await insertTuple(["c1", "owner", "team", "t1", "healthcheck.healthcheck"]);
+    });
+
+    const rows = async (objectId: string) =>
+      (
+        await pool.query(
+          `SELECT subject_id, relation FROM relation_tuple
+            WHERE object_type = $1 AND object_id = $2 ORDER BY 1, 2`,
+          [TYPE, objectId],
+        )
+      ).rows as Array<{ subject_id: string; relation: string }>;
+
+    it("keeps one role per team when two are set at once", async () => {
+      for (let round = 0; round < 10; round += 1) {
+        const objectId = `race-${round}`;
+        await Promise.all(
+          (["viewer", "editor", "responder", "viewer"] as const).map((relation) =>
+            store.setTeamRelation({ objectType: TYPE, objectId, teamId: "t1", relation }),
+          ),
+        );
+        expect(await rows(objectId)).toHaveLength(1);
+      }
+    });
+
+    it("keeps one owner when two teams take ownership at once", async () => {
+      for (let round = 0; round < 10; round += 1) {
+        const objectId = `owner-race-${round}`;
+        await Promise.all(
+          ["t1", "t2"].map((teamId) =>
+            store.setTeamRelation({ objectType: TYPE, objectId, teamId, relation: "owner" }),
+          ),
+        );
+        expect((await rows(objectId)).map((row) => row.relation).toSorted()).toEqual([
+          "editor",
+          "owner",
+        ]);
+      }
+    });
+
+    it("refuses a grant for a team that does not exist", async () => {
+      const grant = store.setTeamRelation({
+        objectType: TYPE,
+        objectId: "s9",
+        teamId: "gone",
+        relation: "viewer",
+        requireTeam: true,
+      });
+      await expect(grant).rejects.toBeInstanceOf(TeamNotFoundError);
+      await expect(
+        store.setCreator({ objectType: TYPE, teamId: "gone", allowed: true, requireTeam: true }),
+      ).rejects.toBeInstanceOf(TeamNotFoundError);
+      expect(await rows("s9")).toEqual([]);
+    });
+
+    it("spares grants younger than the cut-off, whatever the server's time zone", async () => {
+      const before = process.env.TZ;
+      // Far ahead of UTC: a cut-off sent as local time would be hours late.
+      process.env.TZ = "Pacific/Kiritimati";
+      try {
+        const sweep = createOrphanSweepStore({ db: testDb.db });
+        const listed = (olderThan: Date) =>
+          sweep.listObjectIds({ objectType: TYPE, limit: 100, olderThan });
+        expect(await listed(new Date(Date.now() - 3_600_000))).toEqual([]);
+        expect(await listed(new Date(Date.now() + 3_600_000))).toContain("s1");
+      } finally {
+        if (before === undefined) delete process.env.TZ;
+        else process.env.TZ = before;
+      }
     });
 
     it("lists the objects a team holds the given relations on", async () => {

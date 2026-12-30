@@ -16,6 +16,8 @@ export interface AuthUser {
   emailVerified?: boolean;
   /** Invited by an admin and not signed in yet (`auth.getUsers`). */
   invitedPending?: boolean;
+  /** An administrator disabled the account (`auth.getUsers`). */
+  disabled?: boolean;
 }
 
 export interface AuthSession {

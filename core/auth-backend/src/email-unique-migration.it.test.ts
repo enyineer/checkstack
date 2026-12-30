@@ -58,7 +58,8 @@ describe.skipIf(!isIntegrationEnabled())("email case-insensitive uniqueness migr
     const testDb = await withTestDb({ schema, migrationsFolder });
     cleanups.push(() => testDb.dispose());
     const index = await testDb.pool.query(
-      "SELECT indexdef FROM pg_indexes WHERE indexname = 'user_email_lower_uidx'",
+      "SELECT indexdef FROM pg_indexes WHERE indexname = 'user_email_lower_uidx' AND schemaname = $1",
+      [testDb.schema],
     );
     expect(index.rows).toHaveLength(1);
   });

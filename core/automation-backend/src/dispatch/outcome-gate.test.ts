@@ -296,6 +296,18 @@ describe("outcome gate and the service account", () => {
   });
 });
 
+describe("outcome trigger of a deleted service account", () => {
+  it("records a failed run that says so, instead of staying silent", async () => {
+    const h = makeOutcomeHarness();
+    h.deps.resolveRunAsAccess = async () => {};
+    const automation = outcomeAutomation({ trigger: { target: { groups: ["g_pay"] } } });
+    await transition({ h, automation, systemId: "s1", from: "healthy", to: "unhealthy" });
+    expect(runsOf(h)).toHaveLength(1);
+    expect(runsOf(h)[0]).toMatchObject({ status: "failed" });
+    expect(JSON.stringify(runsOf(h)[0])).toContain("was deleted");
+  });
+});
+
 describe("outcome gate: behavior first / all", () => {
   const seed = (h: Harness) => {
     for (const id of ["s1", "s2", "s3", "s4"]) h.setState(id, "healthy");

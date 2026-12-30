@@ -17,7 +17,7 @@ import {
 import { createSettingsService, hostServices } from "@checkstack/backend-api/host";
 import { definePluginMetadata } from "@checkstack/common";
 import { authStrategyExtensionPoint } from "@checkstack/auth-backend-api";
-import { fixturePasswordStrategy } from "./test-strategies";
+import { fixturePasswordStrategy, fixtureStrategy } from "./test-strategies";
 import type { createAuthRouter } from "./router";
 import { createAuthCache } from "./auth-cache";
 import authPlugin from "./index";
@@ -33,7 +33,15 @@ export const PASSWORD = "correct horse battery";
  */
 export async function startAuthServer({
   baseUrl = BASE,
-}: { baseUrl?: string } = {}) {
+  accessRules = [
+    { id: "demo.thing.manage", description: "Manage things" },
+    { id: "demo.thing.read", description: "See things" },
+  ],
+}: {
+  baseUrl?: string;
+  /** The rules plugins have registered; a test may add to it later. */
+  accessRules?: Array<{ id: string; description: string }>;
+} = {}) {
   const testDb: TestDb<typeof schema> = await withTestDb({
     schema,
     migrationsFolder: path.resolve(
@@ -80,7 +88,11 @@ export async function startAuthServer({
         provideService(coreServices.cacheManager, cacheManager as never),
         provideService(coreServices.logger, logger as never),
         provideService(hostServices.pluginIntrospection, {
-          getAllAccessRules: () => [{ id: "demo.thing.manage" }, { id: "demo.thing.read" }],
+          getAllAccessRules: () => accessRules,
+          // Nothing known: every resource type is accepted.
+          getResourceKinds: () => null,
+          getRenamedPlugins: () => [],
+          getAnonymousUsableAccessRuleIds: () => [],
         } as never),
         provideService(coreServices.rpc, {
           registerRouter: (args: { router: typeof router }) => {
@@ -103,6 +115,15 @@ export async function startAuthServer({
         },
       })
       .register(fixturePasswordStrategy() as never);
+    plugin
+      .extensionPointHandle({
+        ref: authStrategyExtensionPoint,
+        contributor: {
+          ...definePluginMetadata({ pluginId: "auth-ldap", title: "LDAP" }),
+          firstParty: true,
+        },
+      })
+      .register(fixtureStrategy({ id: "ldap" }) as never);
     await plugin.init();
     return { plugin, handler: handler!, router: router! };
   };
@@ -133,8 +154,42 @@ export async function startAuthServer({
       }),
     );
 
+  const principalOf = async (headers: Record<string, string>) => {
+    const service = running.plugin.providedServices.find(
+      (provided) => "authenticate" in (provided.impl as object) || "validate" in (provided.impl as object),
+    )!.impl as { authenticate?: (r: Request) => Promise<unknown>; validate?: (r: Request) => Promise<unknown> };
+    const req = new Request(`${baseUrl}/api/catalog/x`, { headers });
+    return (await (service.validate ?? service.authenticate)!(req)) as
+      | { id: string }
+      | undefined;
+  };
+
+  /** An OAuth token request, which is form encoded. */
+  const formRequest = async ({
+    path,
+    fields,
+    headers = {},
+  }: {
+    path: string;
+    fields: Record<string, string>;
+    headers?: Record<string, string>;
+  }) =>
+    running.handler(
+      new Request(`${baseUrl}/api/auth${path}`, {
+        method: "POST",
+        headers: {
+          origin: baseUrl,
+          [PEER_IP_HEADER]: "198.51.100.7",
+          "content-type": "application/x-www-form-urlencoded",
+          ...headers,
+        },
+        body: new URLSearchParams(fields).toString(),
+      }),
+    );
+
   return {
     db: testDb.db,
+    formRequest,
     settings,
     logger,
     messages,
@@ -182,15 +237,9 @@ export async function startAuthServer({
         .join("; ");
     },
     /** Who the platform thinks a browser is: the real `authenticate`. */
-    whoIs: async (cookie: string) => {
-      const service = running.plugin.providedServices.find(
-        (provided) => "authenticate" in (provided.impl as object) || "validate" in (provided.impl as object),
-      )!.impl as { authenticate?: (r: Request) => Promise<unknown>; validate?: (r: Request) => Promise<unknown> };
-      const req = new Request(`${baseUrl}/api/catalog/x`, { headers: { cookie } });
-      return (await (service.validate ?? service.authenticate)!(req)) as
-        | { id: string }
-        | undefined;
-    },
+    whoIs: (cookie: string) => principalOf({ cookie }),
+    /** The same for any credential a request can carry. */
+    principalOf,
     stop: async () => {
       await running.plugin.cleanup();
       for (const [key, value] of Object.entries(env)) {

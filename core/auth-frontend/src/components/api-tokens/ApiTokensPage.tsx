@@ -149,7 +149,7 @@ function CreateTokenDialog({
   );
 }
 
-function tokenColumns({
+export function tokenColumns({
   now,
   onRevoke,
 }: {

@@ -171,3 +171,28 @@ describe("a real answer", () => {
     await waitFor(() => expect(view.getByText("signed out")).toBeTruthy(), { timeout: 3000 });
   });
 });
+
+describe("somebody else signed in from another tab", () => {
+  it("drops everything read for the person before, access rules included", async () => {
+    network.session = async () => json(SESSION);
+    const { view, seen, queryClient } = mount();
+    await view.findByText("signed in");
+    await waitFor(() => expect(seen.at(-1)?.principal.accessRules).toEqual(["*"]));
+    queryClient.setQueryData(["private-to-ada"], "secret");
+
+    network.session = async () =>
+      json({
+        session: { ...SESSION.session, id: "s2", userId: "v" },
+        user: { id: "v", email: "v@b.c", name: "Vic" },
+      });
+    rules.answer = async () => ({ accessRules: [], isInAnyTeam: false, managesAnyTeam: false });
+    const refused = Object.assign(new Error("Unauthorized"), { status: 401 });
+    await act(async () => {
+      await queryClient
+        .fetchQuery({ queryKey: ["x"], queryFn: () => Promise.reject(refused) })
+        .catch(() => {});
+    });
+    await waitFor(() => expect(seen.at(-1)?.principal.accessRules).toEqual([]), { timeout: 3000 });
+    expect(queryClient.getQueryData(["private-to-ada"])).toBeUndefined();
+  }, 10_000);
+});

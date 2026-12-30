@@ -7,6 +7,9 @@ import {
   readClientName,
   readOAuthRequestDetails,
   resolveOAuthRedirect,
+  authorizationResumeUrl,
+  rememberAuthorization,
+  takePendingAuthorization,
 } from "./oauth-flow.logic";
 
 // What better-auth's OAuth provider appends when it redirects the browser to
@@ -127,5 +130,35 @@ describe("consentWriteLevelOptions", () => {
 describe("displayScopes", () => {
   test("hides the internal write-level markers", () => {
     expect(displayScopes(allScopes)).toEqual(["openid", "checkstack:read"]);
+  });
+});
+
+describe("resuming an authorization after another sign-in method", () => {
+  const baseUrl = "https://cs.example";
+  const search = "?client_id=c&state=s&scope=a+b&prompt=login&exp=1&ba_iat=2&sig=x";
+  const url = `${baseUrl}/api/auth/oauth2/authorize?client_id=c&state=s&scope=a+b`;
+  const memory = () => {
+    const values = new Map<string, string>();
+    return {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => void values.set(key, value),
+      removeItem: (key: string) => void values.delete(key),
+    };
+  };
+
+  test("reopens the request without the sign-in page's signature", () => {
+    expect(authorizationResumeUrl({ search, baseUrl })).toBe(url);
+    expect(authorizationResumeUrl({ search: "?returnTo=/x", baseUrl })).toBeUndefined();
+  });
+
+  test("is taken once, only while fresh and only for this server", () => {
+    const storage = memory();
+    rememberAuthorization({ url, storage, now: 0 });
+    expect(takePendingAuthorization({ storage, baseUrl, now: 1000 })).toBe(url);
+    expect(takePendingAuthorization({ storage, baseUrl, now: 1000 })).toBeUndefined();
+    rememberAuthorization({ url, storage, now: 0 });
+    expect(takePendingAuthorization({ storage, baseUrl, now: 3_600_000 })).toBeUndefined();
+    rememberAuthorization({ url: "https://evil.example/x", storage, now: 0 });
+    expect(takePendingAuthorization({ storage, baseUrl, now: 1 })).toBeUndefined();
   });
 });

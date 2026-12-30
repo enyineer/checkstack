@@ -76,7 +76,8 @@ export const AccessSettingsPage: React.FC = () => {
     active === "applications";
 
   const usersRead = authClient.getUsers.useGatedQuery(
-    {},
+    // The list is where a disabled account is enabled again.
+    { includeDisabled: true },
     { enabled: canReadUsers.allowed && needsUsers },
   );
   const rolesRead = authClient.getRoles.useGatedQuery(

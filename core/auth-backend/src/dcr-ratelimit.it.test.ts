@@ -21,6 +21,7 @@ import {
 } from "@checkstack/test-utils-backend";
 import * as schema from "./schema";
 import { checkRateLimit } from "./rate-limit";
+import { pruneExpiredRateLimitRows } from "./login-throttle";
 
 const migrationsFolder = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -107,5 +108,23 @@ describe.skipIf(!isIntegrationEnabled())("DCR rate-limit (shared Postgres)", () 
         sql`${schema.aiRateLimit.key} = ${key} AND ${schema.aiRateLimit.windowStart} = ${windowStart}`,
       );
     expect(rows[0]?.count).toBe(1);
+  });
+
+  it("prunes registration counters once their window is long over, and only then", async () => {
+    const day = 86_400_000;
+    const now = new Date("2030-01-10T00:00:00.000Z");
+    const count = (key: string, at: Date) =>
+      checkRateLimit({ db: podA.db, key, max: 5, windowSeconds: 3600, now: at });
+    await count("dcr:old", new Date(now.getTime() - 3 * day));
+    await count("dcr:recent", new Date(now.getTime() - 3_600_000));
+    const keys = async () =>
+      (await testDb.db.select().from(schema.aiRateLimit)).map((row) => row.key);
+
+    // A window longer than a day is still being counted in.
+    await pruneExpiredRateLimitRows({ db: testDb.db, longestWindowSeconds: 7 * 86_400, now: now.getTime() });
+    expect(await keys()).toContain("dcr:old");
+    await pruneExpiredRateLimitRows({ db: testDb.db, longestWindowSeconds: 3600, now: now.getTime() });
+    expect(await keys()).not.toContain("dcr:old");
+    expect(await keys()).toContain("dcr:recent");
   });
 });

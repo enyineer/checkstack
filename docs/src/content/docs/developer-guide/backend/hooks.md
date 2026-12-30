@@ -170,7 +170,7 @@ onHook({
 | `core.resource.created` | `@checkstack/backend-api` | 1 | durable (outbox) | `resourceType`, `ids` | A resource was created; ids only, re-read it through the owning plugin. |
 | `core.resource.deleted` | `@checkstack/backend-api` | 1 | durable (outbox) | `resourceType`, `ids` | A resource was deleted; remove data that references it by id. |
 | `core.resource.updated` | `@checkstack/backend-api` | 1 | durable (outbox) | `resourceType`, `ids`, `changedFields` | A resource was updated; ids (and optionally the changed field names) only. |
-| `core.user.deleted` | `@checkstack/backend-api` | 1 | durable | `userId` | A user was deleted; remove data that references the user. Legacy id: `auth.user.deleted`. |
+| `core.user.deleted` | `@checkstack/backend-api` | 1 | durable (outbox) | `userId` | A user was deleted; remove data that references the user. Legacy id: `auth.user.deleted`. |
 
 Subscribe to an instance-local hook with `options: { mode: "instance-local" }`. With any other mode the listener never runs.
 
@@ -185,6 +185,7 @@ The automation trigger column names the trigger (qualified `<pluginId>.<id>`) th
 | `anomaly.anomaly.detected` | `@checkstack/anomaly-common` | 1 | durable (outbox) | `anomalyId`, `systemId`, `environmentId`, `configurationId`, `signal`, `kind`, `startedAt`, `confirmedAt`, `occurredAt` | `anomaly.detected` | An anomaly was confirmed on a system's health-check signal. |
 | `auth.personal-access-token.changed` | `@checkstack/auth-common` | 1 | durable | `action`, `tokenId`, `userId`, `name`, `prefix`, `expiresAt` | none | A personal access token changed. |
 | `auth.team-grants.changed` | `@checkstack/auth-common` | 1 | durable | `teamIds`, `objectType`, `objectIds` | none | Team grants changed. |
+| `auth.team.deleted` | `@checkstack/auth-common` | 1 | durable (outbox) | `teamId` | none | A team was deleted. |
 | `automation.run.changed` | `@checkstack/automation-backend-api` | 1 | durable | `runId`, `contextKey` | none | An automation run with a context key was created or changed status. Legacy id: `automation.run.announced`. |
 | `dependency.impact.propagated` | `@checkstack/dependency-common` | 1 | durable | `sourceSystemId`, `affectedSystems`, `timestamp` | `dependency.impact_propagated` | An upstream system's state change moved the derived state of one or more downstream systems. Legacy id: `dependency.impact_propagated`. |
 | `gitops.sync.event-recorded` | `@checkstack/gitops-backend-api` | 1 | best-effort | `kind`, `entityId` | none | A GitOps sync event was recorded. Legacy id: `gitops.sync.eventRecorded`. |

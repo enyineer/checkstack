@@ -58,8 +58,12 @@ import {
 } from "./personal-access-tokens";
 import { hashPassword } from "better-auth/crypto";
 import * as schema from "./schema";
+import { DISABLED_ACCOUNT_MESSAGE, isUserDisabled } from "./disabled-accounts";
 import { searchPermitted } from "./search-permitted";
-import { RelationTupleStore } from "./relation-tuple-store";
+import { TeamNotFoundError, RelationTupleStore } from "./relation-tuple-store";
+import { aggregateApplicationUsage } from "./application-usage";
+import { createFilterAccessibleIds } from "@checkstack/command-backend-api";
+import type { ApplicationUsageContributor } from "@checkstack/auth-backend-api";
 import { createExplainAccess, type ProcedureResolver } from "./explain-access-handler";
 
 /** Narrow the store's string relation to the team-role union. */
@@ -75,7 +79,7 @@ function asRelation(r: string): TeamRole {
     }
   }
 }
-import { count, eq, inArray, and, or, ilike, sql } from "drizzle-orm";
+import { count, eq, inArray, and, or, ilike, isNull, sql } from "drizzle-orm";
 import type {
   SafeDatabase,
   ResourceResolver,
@@ -108,6 +112,7 @@ import {
   markEmailsVerified,
   hasAdminSetPassword,
   takeOverBootstrapAccount,
+  refreshEmailVerified,
 } from "./account-linking-store";
 import {
   BOOTSTRAP_CONNECT_REFUSED_MESSAGE,
@@ -337,6 +342,16 @@ const DEFAULT_LOGGER = {
   debug: () => {},
 };
 
+/** A grant for a team that does not exist is a NOT_FOUND, not a stray row. */
+async function refuseUnknownTeam(write: () => Promise<void>): Promise<void> {
+  try {
+    await write();
+  } catch (error) {
+    if (error instanceof TeamNotFoundError) throw notFound({ what: "Team" });
+    throw error;
+  }
+}
+
 /** `user.email` equals `email`, ignoring case (matches `user_email_lower_uidx`). */
 function emailEqualsIgnoringCase(email: string) {
   return sql`lower(${schema.user.email}) = lower(${email})`;
@@ -437,6 +452,8 @@ export const createAuthRouter = (
      * last system). Undefined until every plugin is ready, and in tests.
      */
     getEmitHook?: () => EmitHookFn | undefined;
+    /** What other plugins report running as an application. */
+    listApplicationUsageContributors?: () => readonly ApplicationUsageContributor[];
   } = {},
 ) => {
   // Typed reads of the auth plugin's `defineSettings` rows (registration, MCP).
@@ -524,6 +541,14 @@ export const createAuthRouter = (
 
   const accessRulesHandler = os.getMyAccessRules.handler(async ({ context }) => {
     const user = context.user;
+    // An API application holds its own rules and teams.
+    if (user?.type === "application") {
+      return {
+        accessRules: user.accessRules ?? [],
+        isInAnyTeam: (user.teamIds?.length ?? 0) > 0,
+        managesAnyTeam: false,
+      };
+    }
     // Anonymous callers get the anonymous role's effective rules (NOT empty), so
     // the UI can gate on what a guest may actually do.
     if (!isRealUser(user)) {
@@ -547,14 +572,17 @@ export const createAuthRouter = (
     const q = input?.query?.trim();
     const pattern = q ? containsPattern(q) : undefined;
     const baseQuery = internalDb.select().from(schema.user);
-    const filtered = pattern
-      ? baseQuery.where(
-          or(
-            ilike(schema.user.name, pattern),
-            ilike(schema.user.email, pattern),
-          ),
-        )
-      : baseQuery;
+    const filtered = baseQuery.where(
+      and(
+        pattern
+          ? or(
+              ilike(schema.user.name, pattern),
+              ilike(schema.user.email, pattern),
+            )
+          : undefined,
+        input?.includeDisabled ? undefined : isNull(schema.user.disabledAt),
+      ),
+    );
     const users = await (input?.limit ? filtered.limit(input.limit) : filtered);
     if (users.length === 0) return [];
 
@@ -570,6 +598,7 @@ export const createAuthRouter = (
 
     return users.map((u) => ({
       ...u,
+      disabled: !!u.disabledAt,
       roles: userRoles
         .filter((ur) => ur.userId === u.id)
         .map((ur) => ur.roleId),
@@ -623,11 +652,132 @@ export const createAuthRouter = (
       })
       .from(schema.user)
       .where(
-        or(ilike(schema.user.name, pattern), ilike(schema.user.email, pattern)),
+        and(
+          or(ilike(schema.user.name, pattern), ilike(schema.user.email, pattern)),
+          // A disabled account is not offered as a member or an assignee.
+          isNull(schema.user.disabledAt),
+        ),
       )
       .limit(20);
     return rows;
   });
+
+  /**
+   * The rule of deleting a user, for every other action on somebody's account:
+   * only an administrator may act on an administrator.
+   */
+  const assertMayActOnUser = async ({
+    caller,
+    userId,
+  }: {
+    caller: AuthUser | undefined;
+    userId: string;
+  }): Promise<void> => {
+    if (isWildcardOrService(caller)) return;
+    const rows = await internalDb
+      .select({ roleId: schema.userRole.roleId })
+      .from(schema.userRole)
+      .where(eq(schema.userRole.userId, userId));
+    assertMayRemoveRoles({
+      caller,
+      currentRoleIds: rows.map((row) => row.roleId),
+      nextRoleIds: [],
+    });
+  };
+
+  const setUserDisabled = os.setUserDisabled.handler(async ({ input, context }) => {
+    const caller = requireRealUser(context.user);
+    const { userId, disabled } = input;
+    if (disabled && caller.id === userId) {
+      throw new ORPCError("FORBIDDEN", {
+        message: "You cannot disable your own account. Ask another administrator.",
+      });
+    }
+    await assertMayActOnUser({ caller, userId });
+
+    const sessionIds = await internalDb.transaction(async (tx) => {
+      // The administrators lock first: two administrators disabling each other
+      // at once must not leave nobody.
+      if (disabled) {
+        await roleMembershipStore.assertNotLastAdministrator({ runner: tx, userId });
+      }
+      const [current] = await tx
+        .select({ disabledAt: schema.user.disabledAt })
+        .from(schema.user)
+        .where(eq(schema.user.id, userId))
+        .limit(1);
+      if (!current) {
+        throw new ORPCError("NOT_FOUND", { message: "This user no longer exists." });
+      }
+      if (!!current.disabledAt === disabled) return [];
+      const now = new Date();
+      await tx
+        .update(schema.user)
+        .set({ disabledAt: disabled ? now : null, updatedAt: now })
+        .where(eq(schema.user.id, userId));
+      // Also on enabling, so a session opened while disabling never revives.
+      const ended = await tx
+        .delete(schema.session)
+        .where(eq(schema.session.userId, userId))
+        .returning({ id: schema.session.id });
+      await recordIdentityAudit({
+        runner: tx,
+        actorId: caller.id,
+        action: disabled ? "user-disabled" : "user-enabled",
+        targetUserId: userId,
+        details: {},
+        now,
+      });
+      return ended.map((row) => row.id);
+    });
+
+    await authCache.markSessionsRevoked(sessionIds);
+    await authCache.invalidateUserRoles(userId);
+    if (disabled) {
+      await context.emitHook({ hook: coreHooks.signInsRevoked, payload: {} });
+    }
+    return { disabled };
+  });
+
+  const listUserAccessTokens = os.listUserAccessTokens.handler(async ({ input }) => ({
+    tokens: await patStore.list({ userId: input.userId }),
+  }));
+
+  const revokeUserAccessTokens = os.revokeUserAccessTokens.handler(
+    async ({ input, context }) => {
+      const caller = requireRealUser(context.user);
+      const { userId, tokenId } = input;
+      await assertMayActOnUser({ caller, userId });
+      const tokens = await patStore.list({ userId });
+      const revoked = [];
+      for (const token of tokens) {
+        if (token.revokedAt || (tokenId && token.id !== tokenId)) continue;
+        if (await patStore.revoke({ userId, id: token.id })) revoked.push(token);
+      }
+      if (revoked.length === 0) return { revoked: 0 };
+      await recordIdentityAudit({
+        runner: internalDb,
+        actorId: caller.id,
+        action: "user-access-revoked",
+        targetUserId: userId,
+        details: { tokenIds: revoked.map((token) => token.id) },
+      });
+      for (const token of revoked) {
+        await context.emitHook({
+          hook: authAuditHooks.personalAccessTokenChanged,
+          payload: {
+            action: "revoked",
+            tokenId: token.id,
+            userId,
+            name: token.name,
+            prefix: token.prefix,
+            expiresAt: token.expiresAt.toISOString(),
+          },
+        });
+      }
+      return { revoked: revoked.length };
+    },
+  );
 
   const deleteUser = os.deleteUser.handler(async ({ input: { id }, context }) => {
     if (isRealUser(context.user) && context.user.id === id) {
@@ -684,18 +834,19 @@ export const createAuthRouter = (
 
       // Finally, delete the user
       await tx.delete(schema.user).where(eq(schema.user.id, id));
+      // Other plugins clean up (on-call rotations, preferences). Recorded with
+      // the deletion, so it is not lost if this instance stops right after.
+      await context.emitHook({
+        hook: coreHooks.userDeleted,
+        payload: { userId: id },
+        tx,
+      });
       return browserSessionIds;
     });
     // A browser of the deleted user still holds a signed copy of its session,
     // and the shared cache their roles: end both now, not when they expire.
     await authCache.markSessionsRevoked(revokedSessionIds);
     await authCache.invalidateUserRoles(id);
-
-    // Emit hook for cross-plugin cleanup (notifications, theme preferences, etc.)
-    await context.emitHook({
-      hook: coreHooks.userDeleted,
-      payload: { userId: id },
-    });
   });
 
   const getRoles = os.getRoles.handler(async () => {
@@ -1642,7 +1793,10 @@ export const createAuthRouter = (
   // SERVICE-TO-SERVICE ENDPOINTS (for external auth providers like LDAP)
   // ==========================================================================
 
-  const getUserById = os.getUserById.handler(async ({ input }) => {
+  const getUserById = os.getUserById.handler(async ({ input, context }) => {
+    // Notification asks for the recipient before every external delivery: a
+    // disabled account is nobody to it. Others still need the name.
+    const forDelivery = callerPluginIdOf(context.user) === "notification";
     const users = await internalDb
       .select({
         id: schema.user.id,
@@ -1650,7 +1804,12 @@ export const createAuthRouter = (
         name: schema.user.name,
       })
       .from(schema.user)
-      .where(eq(schema.user.id, input.userId))
+      .where(
+        and(
+          eq(schema.user.id, input.userId),
+          forDelivery ? isNull(schema.user.disabledAt) : undefined,
+        ),
+      )
       .limit(1);
 
     return users.length > 0 ? users[0] : undefined;
@@ -1665,6 +1824,49 @@ export const createAuthRouter = (
 
     return users.length > 0 ? { id: users[0].id } : undefined;
   });
+
+  /**
+   * "Update users whenever they sign in": the address the directory asserts
+   * replaces the stored one, unless another account already has it. A new
+   * address starts unverified and is then verified by this same assertion.
+   */
+  const takeOverDirectoryEmail = async ({
+    userId,
+    email,
+    logger: log,
+  }: {
+    userId: string;
+    email: string;
+    logger: { warn: (message: string) => void };
+  }): Promise<void> => {
+    const [current] = await internalDb
+      .select({ email: schema.user.email })
+      .from(schema.user)
+      .where(eq(schema.user.id, userId))
+      .limit(1);
+    if (!current || current.email === email) return;
+    const [holder] = await internalDb
+      .select({ id: schema.user.id })
+      .from(schema.user)
+      .where(emailEqualsIgnoringCase(email))
+      .limit(1);
+    if (holder && holder.id !== userId) {
+      log.warn(
+        `The directory gives user ${userId} an email address another account already has; the old address is kept.`,
+      );
+      return;
+    }
+    await internalDb
+      .update(schema.user)
+      .set({ email, emailVerified: false, updatedAt: new Date() })
+      .where(eq(schema.user.id, userId));
+    await refreshEmailVerified({
+      runner: internalDb,
+      userId,
+      assertedEmail: email,
+      emailIsPlaceholder: false,
+    });
+  };
 
   const upsertExternalUser = os.upsertExternalUser.handler(
     async ({ input, context }) => {
@@ -1751,6 +1953,11 @@ export const createAuthRouter = (
 
       const { userId, created, linked } = outcome;
       await authCache.markSessionsRevoked(outcome.revokedSessionIds);
+      // The directory proved who this is, but it cannot enable the account:
+      // nothing is synced and no session follows.
+      if (await isUserDisabled({ runner: internalDb, userId })) {
+        throw new ORPCError("FORBIDDEN", { message: DISABLED_ACCOUNT_MESSAGE });
+      }
       if (created) {
         context.logger.info(`Created new user from ${providerId}: ${email}`);
       } else if (linked) {
@@ -1767,6 +1974,9 @@ export const createAuthRouter = (
           .update(schema.user)
           .set({ name, updatedAt: new Date() })
           .where(eq(schema.user.id, userId));
+        if (!(emailIsPlaceholder ?? false)) {
+          await takeOverDirectoryEmail({ userId, email, logger: context.logger });
+        }
       }
 
       // Handle role sync if syncRoles is provided
@@ -1836,28 +2046,28 @@ export const createAuthRouter = (
         // The store applies the add/remove in one transaction and, only when
         // something actually changed (this runs on every external login), busts
         // the cached user -> roles entry.
+        // The directory gives this user more authority: nothing done through
+        // a password an administrator chose for them may carry it (the
+        // takeover revokes it all; a no-op outside the bootstrap state). It
+        // commits together with the roles, so neither happens alone.
+        let revokedSessionIds: string[] = [];
         await roleMembershipStore.syncUserRoles({
           userId,
           addRoleIds: rolesToAdd,
           removeRoleIds: rolesToRemove,
-        });
-
-        // The directory just gave this user more authority: nothing done
-        // through a password an administrator chose for them may carry it
-        // (the takeover revokes it all; a no-op outside the bootstrap state).
-        if (rolesToAdd.length > 0) {
-          const takeover = await internalDb.transaction((tx) =>
-            takeOverBootstrapAccount({
+          onRolesAdded: async ({ tx }) => {
+            const takeover = await takeOverBootstrapAccount({
               runner: tx,
               userId,
               reason: "directory-roles-added",
               // The id the account is stored under, which may differ from
               // the asserted one in letter case.
               keepAccount: { providerId, accountId: outcome.accountId },
-            }),
-          );
-          await authCache.markSessionsRevoked(takeover.revokedSessionIds);
-        }
+            });
+            revokedSessionIds = takeover.revokedSessionIds;
+          },
+        });
+        await authCache.markSessionsRevoked(revokedSessionIds);
       }
 
       return { outcome: "signed-in" as const, userId, created, linked };
@@ -1996,7 +2206,10 @@ export const createAuthRouter = (
       })
       .from(schema.userRole)
       .innerJoin(schema.account, eq(schema.account.userId, schema.userRole.userId))
-      .where(eq(schema.userRole.roleId, ADMIN_ROLE_ID));
+      .innerJoin(schema.user, eq(schema.user.id, schema.userRole.userId))
+      .where(
+        and(eq(schema.userRole.roleId, ADMIN_ROLE_ID), isNull(schema.user.disabledAt)),
+      );
     const byUser = new Map<string, string[]>();
     for (const row of rows) {
       const list = byUser.get(row.userId) ?? [];
@@ -2602,6 +2815,27 @@ export const createAuthRouter = (
     },
   );
 
+  const getApplicationUsage = os.getApplicationUsage.handler(
+    async ({ input: { id }, context }) => {
+      const [existing] = await internalDb
+        .select({ id: schema.application.id })
+        .from(schema.application)
+        .where(eq(schema.application.id, id))
+        .limit(1);
+      if (!existing) throw notFound({ what: "Application", id });
+      return aggregateApplicationUsage({
+        contributors: sessionDeps.listApplicationUsageContributors?.() ?? [],
+        applicationId: id,
+        filterReadableIds: createFilterAccessibleIds({
+          user: context.user,
+          auth: context.auth,
+        }),
+        onError: ({ contributorId, message }) =>
+          context.logger.warn(`Application usage source "${contributorId}" failed: ${message}`),
+      });
+    },
+  );
+
   const deleteApplication = os.deleteApplication.handler(
     async ({ input: { id }, context }) => {
       // Check if application exists
@@ -2676,6 +2910,7 @@ export const createAuthRouter = (
         authCache,
         getCapabilities,
       });
+      if (!enriched) return null;
       return {
         id: enriched.id,
         name: enriched.name ?? row.name,
@@ -2998,6 +3233,13 @@ export const createAuthRouter = (
       nextStep: "delete the team",
     });
     await internalDb.transaction(async (tx) => {
+      // A grant being written for this team finishes first (it holds a share
+      // lock on the team), so none is left behind.
+      await tx
+        .select({ id: schema.team.id })
+        .from(schema.team)
+        .where(eq(schema.team.id, id))
+        .for("update");
       await tx.delete(schema.userTeam).where(eq(schema.userTeam.teamId, id));
       await tx
         .delete(schema.teamManager)
@@ -3017,6 +3259,13 @@ export const createAuthRouter = (
           ),
         );
       await tx.delete(schema.team).where(eq(schema.team.id, id));
+      // Recorded with the deletion, so other plugins hear of it even if this
+      // instance stops right after.
+      await context.emitHook({
+        hook: authGrantHooks.teamDeleted,
+        payload: { teamId: id },
+        tx,
+      });
     });
     // Every grant of the team is gone.
     // A team's read set (team notification channels) changed with its grants.
@@ -3417,12 +3666,15 @@ export const createAuthRouter = (
   // derives that verdict from the same contract and removes the query.
   const writeRelation = os.writeRelation.handler(async ({ input, context }) => {
     assertKnownResourceType(input.objectType);
-    await tupleStore.setTeamRelation({
-      objectType: input.objectType,
-      objectId: input.objectId,
-      teamId: input.teamId,
-      relation: input.relation,
-    });
+    await refuseUnknownTeam(() =>
+      tupleStore.setTeamRelation({
+        objectType: input.objectType,
+        objectId: input.objectId,
+        teamId: input.teamId,
+        relation: input.relation,
+        requireTeam: true,
+      }),
+    );
     // Making a team the owner demotes the previous owner to editor: only the
     // object's grants changed, so naming the written team is enough for
     // listeners that re-derive "systems a team owns or edits" (both keep
@@ -4008,11 +4260,14 @@ export const createAuthRouter = (
 
   const setCreateGrant = os.setCreateGrant.handler(async ({ input }) => {
     assertKnownResourceType(input.objectType);
-    await tupleStore.setCreator({
-      objectType: input.objectType,
-      teamId: input.teamId,
-      allowed: input.allowed,
-    });
+    await refuseUnknownTeam(() =>
+      tupleStore.setCreator({
+        objectType: input.objectType,
+        teamId: input.teamId,
+        allowed: input.allowed,
+        requireTeam: true,
+      }),
+    );
   });
 
   const getMyManagingTeams = os.getMyManagingTeams.handler(
@@ -4651,7 +4906,27 @@ export const createAuthRouter = (
     },
   );
 
-  const revokeUserSession = os.revokeUserSession.handler(async ({ input }) => {
+  /** An administrator took a connected app away from somebody else. */
+  const auditRevokedApps = async ({
+    actorId,
+    userId,
+    details,
+  }: {
+    actorId: string;
+    userId: string;
+    details: Record<string, unknown>;
+  }): Promise<void> => {
+    if (actorId === userId) return;
+    await recordIdentityAudit({
+      runner: internalDb,
+      actorId,
+      action: "user-access-revoked",
+      targetUserId: userId,
+      details,
+    });
+  };
+
+  const revokeUserSession = os.revokeUserSession.handler(async ({ input, context }) => {
     const revoked = await revokeAccountSession({
       accountSessions,
       authCache,
@@ -4659,6 +4934,13 @@ export const createAuthRouter = (
       kind: input.kind,
       id: input.id,
     });
+    if (revoked && input.kind === "oauth-client") {
+      await auditRevokedApps({
+        actorId: requireRealUser(context.user).id,
+        userId: input.userId,
+        details: { oauthClientId: input.id },
+      });
+    }
     return { revoked };
   });
 
@@ -4671,13 +4953,21 @@ export const createAuthRouter = (
         caller.id === input.userId
           ? await resolveCurrentSessionId(context.requestHeaders)
           : undefined;
-      return signOutEverywhere({
+      const result = await signOutEverywhere({
         accountSessions,
         authCache,
         userId: input.userId,
         exceptSessionId,
         includeOAuthClients: input.includeOAuthClients,
       });
+      if (result.revokedOAuthClients > 0) {
+        await auditRevokedApps({
+          actorId: caller.id,
+          userId: input.userId,
+          details: { oauthClients: result.revokedOAuthClients },
+        });
+      }
+      return result;
     },
   );
 
@@ -4731,6 +5021,9 @@ export const createAuthRouter = (
     getUsers,
     searchUsers,
     deleteUser,
+    setUserDisabled,
+    listUserAccessTokens,
+    revokeUserAccessTokens,
     getRoles,
     getCapabilities: getCapabilitiesHandler,
     previewRoleChange,
@@ -4779,6 +5072,7 @@ export const createAuthRouter = (
     getApplications,
     createApplication,
     updateApplication,
+    getApplicationUsage,
     deleteApplication,
     regenerateApplicationSecret,
     enrichApplicationPrincipal,

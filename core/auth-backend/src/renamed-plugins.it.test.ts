@@ -43,6 +43,23 @@ describe.skipIf(!isIntegrationEnabled())("access of a renamed plugin (Postgres)"
   });
   afterAll(async () => testDb?.dispose());
 
+  it("keeps the note that a grant was replaced, so it is not handed out again", async () => {
+    await testDb.pool.query(`
+      INSERT INTO access_rule (id, description) VALUES ('old-gears.gear.read', 'Read');
+      INSERT INTO role_access_rule (role_id, access_rule_id, superseded)
+        VALUES ('guests', 'old-gears.gear.read', true);`);
+    await carryOverRenamedPluginAccess({
+      database: testDb.db,
+      renamed: [{ pluginId: "new-gears", previousPluginIds: ["old-gears"] }],
+      logger: { info: () => {} },
+    });
+    expect(
+      await query(
+        "SELECT access_rule_id AS id, superseded FROM role_access_rule WHERE role_id = 'guests' AND access_rule_id LIKE '%gear%'",
+      ),
+    ).toEqual([{ id: "new-gears.gear.read", superseded: true }]);
+  });
+
   it("moves rules, capabilities, disabled defaults and team grants, once", async () => {
     const lines: string[] = [];
     const run = () =>

@@ -17,13 +17,15 @@ const directory = {
   passwords: {} as Record<string, string>,
   searches: [] as Array<Record<string, unknown>>,
   failSearchWith: undefined as Error | undefined,
+  failBindWith: undefined as Error | undefined,
 };
 
 const realLdapts = await import("ldapts");
 const { SizeLimitExceededError } = realLdapts;
 class Client {
   async bind(dn: string, password: string) {
-    if (directory.passwords[dn] !== password) throw new Error("49 invalid credentials");
+    if (directory.failBindWith) throw directory.failBindWith;
+    if (directory.passwords[dn] !== password) throw new realLdapts.InvalidCredentialsError();
   }
   async search(_base: string, options: Record<string, unknown>) {
     directory.searches.push(options);
@@ -85,6 +87,7 @@ beforeEach(() => {
   directory.passwords = { [jdoe.dn]: "right" };
   directory.searches = [];
   directory.failSearchWith = undefined;
+  directory.failBindWith = undefined;
 });
 
 const login = (username: string, password = "right") =>
@@ -155,6 +158,13 @@ it("takes the attempt before the password is checked and keeps it only when that
     "Too many failed sign-in attempts. Please wait a few minutes and try again.",
     "Username or password is not right.",
   ]);
+});
+
+it("does not take a lost connection for a wrong password, nor count it", async () => {
+  directory.failBindWith = new Error("Connection timeout");
+  const response = await login("jdoe");
+  expect(refusalOf(response)).toContain("LDAP authentication failed");
+  expect(taken).toBe(0);
 });
 
 it("signs nobody in for a page of another website", async () => {

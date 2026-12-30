@@ -54,6 +54,7 @@ describe("Auth Router", () => {
       orderBy: mock(() => chain),
       groupBy: mock(() => chain),
       onConflictDoUpdate: mock(() => Promise.resolve()),
+      onConflictDoNothing: mock(() => Promise.resolve()),
       then: (resolve: any) => Promise.resolve(resolve(data)),
     };
     return chain;
@@ -863,6 +864,11 @@ describe("Auth Router", () => {
     mockDb.select.mockImplementationOnce(() => ({
       from: mock(() => createChain([{ userId: "existing-user-id" }])),
     }));
+    // The disabled check: an enabled account.
+    mockDb.select.mockImplementationOnce(() => ({
+      from: mock(() => createChain([])),
+    }));
+
     // Mock the email-verification refresh lookup (already verified)
     mockDb.select.mockImplementationOnce(() => ({
       from: mock(() => createChain([{ email: "x@example.com", emailVerified: true }])),
@@ -873,6 +879,11 @@ describe("Auth Router", () => {
       set: mock(() => ({
         where: mock(() => Promise.resolve()),
       })),
+    }));
+
+    // Mock the stored address (autoUpdateUser compares it): unchanged
+    mockDb.select.mockImplementationOnce(() => ({
+      from: mock(() => createChain([{ email: "user@example.com" }])),
     }));
 
     // Note: When syncRoles is empty [], we skip the valid roles query
@@ -920,6 +931,11 @@ describe("Auth Router", () => {
     mockDb.select.mockImplementationOnce(() => ({
       from: mock(() => createChain([{ userId: "existing-user-id" }])),
     }));
+    // The disabled check: an enabled account.
+    mockDb.select.mockImplementationOnce(() => ({
+      from: mock(() => createChain([])),
+    }));
+
     // Mock the email-verification refresh lookup (already verified)
     mockDb.select.mockImplementationOnce(() => ({
       from: mock(() => createChain([{ email: "x@example.com", emailVerified: true }])),
@@ -930,6 +946,11 @@ describe("Auth Router", () => {
       set: mock(() => ({
         where: mock(() => Promise.resolve()),
       })),
+    }));
+
+    // Mock the stored address (autoUpdateUser compares it): unchanged
+    mockDb.select.mockImplementationOnce(() => ({
+      from: mock(() => createChain([{ email: "user@example.com" }])),
     }));
 
     // Mock valid sync roles lookup

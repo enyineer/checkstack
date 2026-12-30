@@ -93,3 +93,77 @@ export function displayScopes(scopes: readonly string[]): string[] {
     (scope) => !MCP_WRITE_TOOLS_LEVEL_SCOPES.includes(scope),
   );
 }
+
+const AUTHORIZE_PATH = "/api/auth/oauth2/authorize";
+
+/**
+ * The address that takes an authorization up again after a sign-in that does
+ * not carry the signed query itself (a method with its own form, or one that
+ * leaves the page). Undefined when the page is not part of an authorization.
+ *
+ * The signature and its companions belong to the sign-in page, not to the
+ * request, and `prompt=login` is dropped because that sign-in just happened.
+ */
+export function authorizationResumeUrl({
+  search,
+  baseUrl,
+}: {
+  search: string;
+  baseUrl: string;
+}): string | undefined {
+  if (!hasSignedOAuthQuery(search)) return undefined;
+  const params = new URLSearchParams(search);
+  // A copy: deleting while iterating the live list would skip entries.
+  const keys = [...params.keys()];
+  for (const key of keys) {
+    if (key === "sig" || key === "exp" || key.startsWith("ba_")) params.delete(key);
+  }
+  const prompt = (params.get("prompt") ?? "").split(" ").filter((value) => value !== "" && value !== "login");
+  if (prompt.length > 0) params.set("prompt", prompt.join(" "));
+  else params.delete("prompt");
+  return `${baseUrl}${AUTHORIZE_PATH}?${params.toString()}`;
+}
+
+const PENDING_KEY = "checkstack.pending-authorization";
+/** How long a sign-in that left the page may take and still be resumed. */
+const PENDING_FOR_MS = 10 * 60_000;
+
+const pendingSchema = z.object({ url: z.string(), at: z.number() });
+
+/** Keep the authorization for after a sign-in that leaves the page. */
+export function rememberAuthorization({
+  url,
+  storage,
+  now = Date.now(),
+}: {
+  url: string;
+  storage: Pick<Storage, "setItem">;
+  now?: number;
+}): void {
+  storage.setItem(PENDING_KEY, JSON.stringify({ url, at: now }));
+}
+
+/** The remembered authorization, once. Undefined when there is none or it is old. */
+export function takePendingAuthorization({
+  storage,
+  baseUrl,
+  now = Date.now(),
+}: {
+  storage: Pick<Storage, "getItem" | "removeItem">;
+  baseUrl: string;
+  now?: number;
+}): string | undefined {
+  const stored = storage.getItem(PENDING_KEY);
+  if (!stored) return undefined;
+  storage.removeItem(PENDING_KEY);
+  let value: unknown;
+  try {
+    value = JSON.parse(stored);
+  } catch {
+    return undefined;
+  }
+  const parsed = pendingSchema.safeParse(value);
+  if (!parsed.success || now - parsed.data.at > PENDING_FOR_MS) return undefined;
+  const { url } = parsed.data;
+  return url.startsWith(`${baseUrl}${AUTHORIZE_PATH}?`) ? url : undefined;
+}

@@ -1,5 +1,5 @@
 import { prefixPattern } from "@checkstack/backend-api";
-import { and, eq, gt, like, lt, sql } from "drizzle-orm";
+import { and, eq, gt, like, lt, or, sql } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import * as schema from "./schema";
 import { checkRateLimit, windowStartFor } from "./rate-limit";
@@ -18,8 +18,10 @@ export const LOGIN_THROTTLE_MAX_FAILURES = 30;
 export const LOGIN_THROTTLE_WINDOW_SECONDS = 15 * 60;
 
 const KEY_PREFIX = "login-throttle:";
+/** Every kind of counter kept in the table. */
+const COUNTER_PREFIXES = [KEY_PREFIX, "dcr:"];
 
-/** Keep throttle rows for a day after their window started, then prune. */
+/** Keep counter rows for at least a day after their window started. */
 export const LOGIN_THROTTLE_ROW_TTL_MS = 24 * 60 * 60 * 1000;
 
 /**
@@ -147,20 +149,32 @@ export async function releaseLoginAttempt({
     );
 }
 
-/** Delete throttle rows whose window is long over (idempotent, shared DB). */
-export async function pruneExpiredLoginThrottleRows({
+/**
+ * Delete counter rows of every kind (sign-in attempts, client registrations)
+ * whose window is long over (idempotent, shared DB).
+ */
+export async function pruneExpiredRateLimitRows({
   db,
+  longestWindowSeconds,
   now = Date.now(),
 }: {
   db: SafeDatabase<typeof schema>;
+  /** The longest window anybody counts in: younger rows may still be live. */
+  longestWindowSeconds: number;
   now?: number;
 }): Promise<{ deletedCount: number }> {
-  const cutoff = new Date(now - LOGIN_THROTTLE_ROW_TTL_MS);
+  const cutoff = new Date(
+    now - Math.max(LOGIN_THROTTLE_ROW_TTL_MS, longestWindowSeconds * 1000),
+  );
   const deleted = await db
     .delete(schema.aiRateLimit)
     .where(
       and(
-        like(schema.aiRateLimit.key, prefixPattern(KEY_PREFIX)),
+        or(
+          ...COUNTER_PREFIXES.map((prefix) =>
+            like(schema.aiRateLimit.key, prefixPattern(prefix)),
+          ),
+        ),
         lt(schema.aiRateLimit.windowStart, cutoff),
       ),
     )

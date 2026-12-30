@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, lt, ne, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, lt, max, ne, sql } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/common";
 import * as schema from "./schema";
@@ -169,7 +169,9 @@ export function createOrphanSweepStore({
           ),
         )
         .groupBy(tuple.objectId)
-        .having(lt(sql`max(${tuple.createdAt})`, olderThan))
+        // The cut-off is encoded by the column (UTC): a bare Date next to a raw
+        // expression is sent as local time.
+        .having(lt(max(tuple.createdAt), sql.param(olderThan, tuple.createdAt)))
         .orderBy(asc(tuple.objectId))
         .limit(limit);
       return rows.map((row) => row.objectId);
