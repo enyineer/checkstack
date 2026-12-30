@@ -113,7 +113,9 @@ export function authorizationResumeUrl({
 }): string | undefined {
   if (!hasSignedOAuthQuery(search)) return undefined;
   const params = new URLSearchParams(search);
-  for (const key of Array.from(params.keys())) {
+  // A copy: deleting while iterating the live list would skip entries.
+  const keys = [...params.keys()];
+  for (const key of keys) {
     if (key === "sig" || key === "exp" || key.startsWith("ba_")) params.delete(key);
   }
   const prompt = (params.get("prompt") ?? "").split(" ").filter((value) => value !== "" && value !== "login");
