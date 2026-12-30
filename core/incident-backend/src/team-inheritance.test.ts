@@ -284,7 +284,9 @@ function build({ world }: { world: World }) {
     updateIncident: mock(async (input: { id: string }) => incidents.get(input.id)),
     resolveIncident: mock(async (id: string) => {
       const found = incidents.get(id);
-      return found ? { ...found, status: "resolved" } : undefined;
+      return found
+        ? { incident: { ...found, status: "resolved" }, resolved: true }
+        : undefined;
     }),
     addUpdate: mock(async () => ({
       id: "u1",

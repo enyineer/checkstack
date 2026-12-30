@@ -229,7 +229,11 @@ export function describeSyncProblems({
   unread,
   broken,
   conflicts,
-}: Pick<CollectedDocuments, "unread" | "broken" | "conflicts">): string | undefined {
+  failed = [],
+}: Pick<CollectedDocuments, "unread" | "broken" | "conflicts"> & {
+  /** Objects that could not be applied or deleted. */
+  failed?: readonly SyncIssue[];
+}): string | undefined {
   const parts: string[] = [];
   if (unread.length > 0) parts.push(`Could not read everything. ${listIssues(unread)}.`);
   if (broken.length > 0) {
@@ -242,6 +246,11 @@ export function describeSyncProblems({
   }
   if (conflicts.length > 0) {
     parts.push(`Declared more than once. ${listIssues(conflicts)}.`);
+  }
+  if (failed.length > 0) {
+    parts.push(
+      `${countLabel({ count: failed.length, singular: "object" })} could not be synced. ${listIssues(failed)}.`,
+    );
   }
   return parts.length === 0 ? undefined : parts.join(" ");
 }

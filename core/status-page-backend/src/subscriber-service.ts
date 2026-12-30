@@ -73,6 +73,14 @@ function newToken(prefix: string): string {
   );
 }
 
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+
+/** A mail to queue about a row just written, and what the row was before. */
+interface PendingMail {
+  mail: SubscriberMail;
+  before: typeof statusPageSubscribers.$inferSelect | undefined;
+}
+
 /** What a subscriber hears about. `null` = everything. */
 interface SubscriptionScope {
   categories: string[] | null;
@@ -99,6 +107,11 @@ export interface SubscriberServiceDeps {
    * page resolve does).
    */
   rpcClient: RpcClient;
+  /**
+   * Whether anonymous visitors may read public pages. An admin switches public
+   * pages off by revoking that rule, and then nothing is mailed about them.
+   */
+  isPublicAccessAllowed: () => Promise<boolean>;
 }
 
 /**
@@ -119,13 +132,17 @@ export class SubscriberService {
    * page's configured quota (null -> platform default). Only gates NEW inserts;
    * re-activating an existing row is never quota-limited.
    */
-  private async isOverHourlyQuota(input: {
+  private async isOverHourlyQuota({
+    tx,
+    ...input
+  }: {
+    tx: Pick<Db, "select">;
     statusPageId: string;
     quota: number | null;
   }): Promise<boolean> {
     const quota = input.quota ?? DEFAULT_EMAIL_SUBSCRIBERS_HOURLY_QUOTA;
     const windowStart = new Date(Date.now() - SUBSCRIBE_PAGE_WINDOW_MS);
-    const [recent] = await this.deps.db
+    const [recent] = await tx
       .select({ n: count() })
       .from(statusPageSubscribers)
       .where(
@@ -138,8 +155,14 @@ export class SubscriberService {
   }
 
   /** True when the address has proven ownership on ANY page (global registry). */
-  private async isEmailGloballyVerified(email: string): Promise<boolean> {
-    const [row] = await this.deps.db
+  private async isEmailGloballyVerified({
+    tx,
+    email,
+  }: {
+    tx: Pick<Db, "select">;
+    email: string;
+  }): Promise<boolean> {
+    const [row] = await tx
       .select({ id: statusPageVerifiedEmails.id })
       .from(statusPageVerifiedEmails)
       .where(eq(statusPageVerifiedEmails.email, email))
@@ -183,66 +206,69 @@ export class SubscriberService {
   }
 
   /**
-   * Resolve a subscription's stored scope from the caller's requested categories
-   * / systemIds and, on a re-subscribe, the existing row.
-   *
-   * - An EXPLICIT list wins: categories clamped to valid values, systemIds
-   *   clamped to the systems the page CURRENTLY surfaces (else "all", as `null`).
-   *   The systemIds clamp uses the SAME live scope resolution the fan-out uses,
-   *   so a subscriber can never restrict to a system the page never emails about,
-   *   and a hidden system is silently dropped (no enumeration).
-   * - An OMITTED field PRESERVES the existing row's value on a re-subscribe (so a
-   *   legacy `null` = "everything" is not silently narrowed), or falls back to
-   *   the defaults for a brand-new subscription.
+   * The scope the caller asked for. An explicit list is clamped: categories to
+   * valid values, systemIds to the systems the page CURRENTLY surfaces (else
+   * "all", as `null`). The systemIds clamp uses the SAME live scope resolution
+   * the fan-out uses, so a subscriber can never restrict to a system the page
+   * never emails about, and a hidden system is silently dropped (no
+   * enumeration). An omitted field stays `undefined`.
    */
-  private async resolveSubscriptionScope(input: {
+  private async clampRequestedScope(input: {
     slug: string;
-    publishedLayout: StatusPageLayout | null;
+    publishedLayout: StatusPageLayout;
     publishedEnvironmentIds?: string[];
     categories?: string[];
     systemIds?: string[];
-    existing?: SubscriptionScope;
-  }): Promise<SubscriptionScope> {
-    // Categories: explicit -> clamp; omitted + existing -> preserve; else default.
-    let categories: string[] | null;
-    if (input.categories !== undefined) {
-      categories = clampSubscriptionCategories({
-        raw: input.categories,
-        available: this.deps.registry.listSubscriptionCategories(),
-      });
-    } else if (input.existing) {
-      categories = input.existing.categories;
-    } else {
-      categories = defaultSubscriptionCategories({
-        available: this.deps.registry.listSubscriptionCategories(),
-      });
-    }
+  }): Promise<Partial<SubscriptionScope>> {
+    const categories =
+      input.categories === undefined
+        ? undefined
+        : clampSubscriptionCategories({
+            raw: input.categories,
+            available: this.deps.registry.listSubscriptionCategories(),
+          });
 
-    // Systems: explicit -> clamp to surfaced; omitted + existing -> preserve;
-    // else "all" (null).
-    let systemIds: string[] | null;
-    if (input.systemIds !== undefined) {
-      const requested = input.systemIds;
-      if (requested.length === 0) {
-        systemIds = null;
-      } else {
-        const surfaced = input.publishedLayout
-          ? await resolveSurfacedSystemIds({
-              layout: input.publishedLayout,
-              registry: this.deps.registry,
-              ctx: this.newResolveContext(input.publishedEnvironmentIds),
-              logger: this.deps.logger,
-              slug: input.slug,
-            })
-          : new Set<string>();
-        systemIds = clampSubscriptionSystemIds({ requested, surfaced });
-      }
-    } else if (input.existing) {
-      systemIds = input.existing.systemIds;
-    } else {
-      systemIds = null;
-    }
+    if (input.systemIds === undefined) return { categories };
+    if (input.systemIds.length === 0) return { categories, systemIds: null };
+    const surfaced = await resolveSurfacedSystemIds({
+      layout: input.publishedLayout,
+      registry: this.deps.registry,
+      ctx: this.newResolveContext(input.publishedEnvironmentIds),
+      logger: this.deps.logger,
+      slug: input.slug,
+    });
+    return {
+      categories,
+      systemIds: clampSubscriptionSystemIds({
+        requested: input.systemIds,
+        surfaced,
+      }),
+    };
+  }
 
+  /**
+   * The scope to store: an explicit request wins; an omitted field PRESERVES the
+   * existing row's value on a re-subscribe (so a legacy `null` = "everything" is
+   * not silently narrowed), or falls back to the defaults for a new one.
+   */
+  private mergeScope({
+    requested,
+    existing,
+  }: {
+    requested: Partial<SubscriptionScope>;
+    existing: SubscriptionScope | undefined;
+  }): SubscriptionScope {
+    let { categories, systemIds } = requested;
+    if (categories === undefined) {
+      categories = existing
+        ? existing.categories
+        : defaultSubscriptionCategories({
+            available: this.deps.registry.listSubscriptionCategories(),
+          });
+    }
+    if (systemIds === undefined) {
+      systemIds = existing ? existing.systemIds : null;
+    }
     return { categories, systemIds };
   }
 
@@ -302,18 +328,61 @@ export class SubscriberService {
       return { ok: true };
     }
 
+    // The live scope lookup calls other services: it happens before the lock.
+    const requested = await this.clampRequestedScope({
+      slug: page.slug,
+      publishedLayout: page.publishedLayout,
+      publishedEnvironmentIds: effectivePublishedEnvironmentIds(page),
+      categories: input.categories,
+      systemIds: input.systemIds,
+    });
+
+    // One subscription of a page at a time, on every pod: the quota count, the
+    // lookup of the address and the write see each other's result.
+    const outcome = await this.deps.db.transaction(async (tx) => {
+      await tx.execute(
+        sql`SELECT pg_advisory_xact_lock(hashtext(${`status-page.subscribe:${page.id}`}))`,
+      );
+      return this.writeSubscription({ tx, page, email, requested });
+    });
+    if (outcome === "tryLater") return { ok: false, reason: "tryLater" };
+    // Queued after the commit, so the worker finds the row.
+    if (outcome) await this.enqueueOrUndo(outcome);
+    return { ok: true };
+  }
+
+  /**
+   * The database half of {@link subscribe}. Returns the mail to queue, nothing
+   * when there is none, or "tryLater" when the page's quota is used up.
+   */
+  private async writeSubscription({
+    tx,
+    page,
+    email,
+    requested,
+  }: {
+    tx: Tx;
+    page: {
+      id: string;
+      emailSubscribersHourlyQuota: number | null;
+      emailVerificationRequired: boolean;
+    };
+    email: string;
+    requested: Partial<SubscriptionScope>;
+  }): Promise<PendingMail | "tryLater" | undefined> {
     // Asked before the address is looked up, so the answer is the same for a
     // new address and one that is already subscribed.
     if (
       await this.isOverHourlyQuota({
+        tx,
         statusPageId: page.id,
         quota: page.emailSubscribersHourlyQuota,
       })
     ) {
-      return { ok: false, reason: "tryLater" };
+      return "tryLater";
     }
 
-    const [existing] = await this.deps.db
+    const [existing] = await tx
       .select()
       .from(statusPageSubscribers)
       .where(
@@ -324,31 +393,10 @@ export class SubscriberService {
       )
       .limit(1);
 
-    // Resolve the subscription's scope: an EXPLICIT categories/systemIds list
-    // is clamped (invalid categories dropped, hidden systems dropped - so the
-    // endpoint's constant outcome is preserved) and wins. When a field is
-    // OMITTED, a re-subscribe PRESERVES the existing row's value (so a legacy
-    // `null` = "everything" is never silently narrowed to the defaults) while a
-    // brand-new subscription uses the defaults.
-    const scope = await this.resolveSubscriptionScope({
-      slug: page.slug,
-      publishedLayout: page.publishedLayout,
-      publishedEnvironmentIds: effectivePublishedEnvironmentIds(page),
-      categories: input.categories,
-      systemIds: input.systemIds,
-      ...(existing
-        ? {
-            existing: {
-              categories: existing.categories,
-              systemIds: existing.systemIds,
-            },
-          }
-        : {}),
-    });
+    const scope = this.mergeScope({ requested, existing });
 
     if (existing?.verified) {
-      await this.requestScopeChange({ existing, scope });
-      return { ok: true };
+      return this.requestScopeChange({ tx, existing, scope });
     }
 
     const unsubscribeToken = existing?.unsubscribeToken ?? newToken("unsub");
@@ -359,7 +407,7 @@ export class SubscriberService {
     // address is already globally proven.
     const globallyVerified =
       page.emailVerificationRequired &&
-      (await this.isEmailGloballyVerified(email));
+      (await this.isEmailGloballyVerified({ tx, email }));
     const activateImmediately =
       !page.emailVerificationRequired || globallyVerified;
 
@@ -371,25 +419,21 @@ export class SubscriberService {
         ...scope,
       };
       const [row] = await (existing
-        ? this.deps.db
+        ? tx
             .update(statusPageSubscribers)
             .set(activated)
             .where(eq(statusPageSubscribers.id, existing.id))
             .returning({ id: statusPageSubscribers.id })
-        : this.deps.db
+        : tx
             .insert(statusPageSubscribers)
             .values({ statusPageId: page.id, email, unsubscribeToken, ...activated })
             .returning({ id: statusPageSubscribers.id }));
       // Verification-required page reached here => the address was already
       // globally proven: always tell the owner (courtesy) so a malicious add is
       // caught. An opt-out page sends NOTHING (the operator's trust choice).
-      if (globallyVerified && row) {
-        await this.enqueueOrUndo({
-          mail: { kind: "welcome", subscriberId: row.id },
-          before: existing,
-        });
-      }
-      return { ok: true };
+      return globallyVerified && row
+        ? { mail: { kind: "welcome", subscriberId: row.id }, before: existing }
+        : undefined;
     }
 
     // Verification required and the address is NOT yet proven: pending row +
@@ -397,15 +441,15 @@ export class SubscriberService {
     const verificationToken = newToken("verify");
     if (existing) {
       const age = Date.now() - existing.createdAt.getTime();
-      if (age < VERIFICATION_RESEND_COOLDOWN_MS) return { ok: true };
+      if (age < VERIFICATION_RESEND_COOLDOWN_MS) return undefined;
     }
     const [pending] = await (existing
-      ? this.deps.db
+      ? tx
           .update(statusPageSubscribers)
           .set({ verificationToken, createdAt: now, ...scope })
           .where(eq(statusPageSubscribers.id, existing.id))
           .returning({ id: statusPageSubscribers.id })
-      : this.deps.db
+      : tx
           .insert(statusPageSubscribers)
           .values({
             statusPageId: page.id,
@@ -416,13 +460,9 @@ export class SubscriberService {
             ...scope,
           })
           .returning({ id: statusPageSubscribers.id }));
-    if (pending) {
-      await this.enqueueOrUndo({
-        mail: { kind: "confirm", subscriberId: pending.id },
-        before: existing,
-      });
-    }
-    return { ok: true };
+    return pending
+      ? { mail: { kind: "confirm", subscriberId: pending.id }, before: existing }
+      : undefined;
   }
 
   /**
@@ -430,13 +470,7 @@ export class SubscriberService {
    * goes back to what it was (`before`; none = it is new), so trying again is
    * not taken for a repeat and sends the mail.
    */
-  private async enqueueOrUndo({
-    mail,
-    before,
-  }: {
-    mail: SubscriberMail;
-    before: typeof statusPageSubscribers.$inferSelect | undefined;
-  }): Promise<void> {
+  private async enqueueOrUndo({ mail, before }: PendingMail): Promise<void> {
     try {
       await this.deps.queue.enqueueMail({ mail });
     } catch (error) {
@@ -459,12 +493,14 @@ export class SubscriberService {
    * Asking again within the cooldown changes nothing.
    */
   private async requestScopeChange({
+    tx,
     existing,
     scope,
   }: {
+    tx: Pick<Db, "update">;
     existing: typeof statusPageSubscribers.$inferSelect;
     scope: SubscriptionScope;
-  }): Promise<void> {
+  }): Promise<PendingMail | undefined> {
     if (
       sameIds(existing.categories, scope.categories) &&
       sameIds(existing.systemIds, scope.systemIds)
@@ -473,7 +509,7 @@ export class SubscriberService {
     }
     const askedAt = existing.scopeChangeRequestedAt?.getTime() ?? 0;
     if (Date.now() - askedAt < VERIFICATION_RESEND_COOLDOWN_MS) return;
-    await this.deps.db
+    await tx
       .update(statusPageSubscribers)
       .set({
         scopeChangeToken: newToken("change"),
@@ -482,10 +518,10 @@ export class SubscriberService {
         scopeChangeRequestedAt: new Date(),
       })
       .where(eq(statusPageSubscribers.id, existing.id));
-    await this.enqueueOrUndo({
+    return {
       mail: { kind: "change", subscriberId: existing.id },
       before: existing,
-    });
+    };
   }
 
   /** What a scope means, for the mail that asks to confirm it. */
@@ -524,6 +560,7 @@ export class SubscriberService {
       .where(eq(statusPageSubscribers.id, mail.subscriberId))
       .limit(1);
     if (!row || !acceptsEmailSubscribers(row)) return;
+    if (!(await this.deps.isPublicAccessAllowed())) return;
     const { subscriber } = row;
     const urls = (token: string) =>
       subscriberUrls({
@@ -867,6 +904,7 @@ export class SubscriberService {
       sourcePluginId: event.sourcePluginId,
     });
     if (category === null) return 0;
+    if (!(await this.deps.isPublicAccessAllowed())) return 0;
 
     const pages = await this.deps.db
       .select({

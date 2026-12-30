@@ -239,7 +239,9 @@ function build({ world }: { world: World }) {
     updateMaintenance: mock(async (input: { id: string }) => rows.get(input.id)),
     closeMaintenance: mock(async (id: string) => {
       const found = rows.get(id);
-      return found ? { ...found, status: "completed" } : undefined;
+      return found
+        ? { maintenance: { ...found, status: "completed" }, outcome: "closed" }
+        : undefined;
     }),
     deleteMaintenance: mock(async (id: string) => rows.delete(id)),
     addUpdate: mock(async (input: { maintenanceId: string }) => ({

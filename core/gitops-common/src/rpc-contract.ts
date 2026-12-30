@@ -99,9 +99,9 @@ export const gitopsContract = {
     .output(PaginatedResult(provenanceSchema)),
 
   /**
-   * Every entity currently synced from a repository (the ones whose editors
-   * are locked), for the lock indicators of list pages. Capped; `truncated`
-   * says whether more exist than were returned.
+   * Every entity a repository manages (the ones whose editors are locked),
+   * whatever its last sync did, for the lock indicators of list pages. Capped;
+   * `truncated` says whether more exist than were returned.
    */
   listSyncedProvenance: proc({
     docs: {

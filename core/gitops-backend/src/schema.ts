@@ -95,6 +95,13 @@ export const provenance = pgTable("provenance", {
    * a row written before this column existed.
    */
   resolvedRefs: jsonb("resolved_refs").$type<Record<string, string | null>>(),
+  /**
+   * The spec sections another plugin's extension applied the last time. An
+   * unchanged file is applied again when the installed extensions no longer
+   * match, so a section is applied once its plugin is installed. Null on a row
+   * written before this column existed.
+   */
+  appliedSections: text("applied_sections").array(),
   status: provenanceStatusEnum("status").notNull().default("synced"),
   errorMessage: text("error_message"),
   /** Warnings about unresolved secret templates in non-secret fields. */

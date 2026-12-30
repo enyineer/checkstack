@@ -222,5 +222,34 @@ describe.skipIf(!isIntegrationEnabled())(
         expect(await service.isConfiguredDomain(domain)).toBe(false);
       });
     });
+
+    it("does not mark a domain verified that was changed during the DNS lookup", async () => {
+      await seedPage({ slug: "swap", publishedAt: new Date() });
+      const [page] = await testDb.db
+        .select({ id: statusPages.id })
+        .from(statusPages)
+        .where(eq(statusPages.slug, "swap"));
+      const id = page!.id;
+      await service.setCustomDomain({ id, domain: "status.first.test" });
+
+      const slow = new StatusPageService({
+        db: testDb.db,
+        registry: inertRegistry,
+        rpcClient: noRpc,
+        logger: noopLogger,
+        primaryHost: "status.checkstack.test",
+        txtResolver: async () => {
+          const [row] = await testDb.db
+            .select({ token: statusPages.customDomainToken })
+            .from(statusPages)
+            .where(eq(statusPages.id, id));
+          await service.setCustomDomain({ id, domain: "status.second.test" });
+          return [[row!.token!]];
+        },
+      });
+
+      await expect(slow.verifyCustomDomain({ id })).rejects.toThrow("changed");
+      expect(await service.resolveByHost("status.second.test")).toBeNull();
+    });
   },
 );

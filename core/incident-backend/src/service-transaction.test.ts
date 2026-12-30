@@ -49,6 +49,9 @@ function createFakeDb({ failOn }: { failOn?: string } = {}) {
           reject?: (reason: unknown) => unknown,
         ) => execute().then(resolve, reject),
         returning: () => execute(),
+        for: () => statement(kind, rows),
+        orderBy: () => statement(kind, rows),
+        limit: () => statement(kind, rows),
         where: () => statement(kind, rows),
         set: () => statement(kind, rows),
         values: () => statement(kind, rows),
@@ -147,8 +150,12 @@ describe("IncidentService writes run the hook last, on the write's own transacti
     const { calls, options } = hookRecorder();
     await serviceOver(db).resolveIncident("inc-1", "fixed", undefined, options);
     expect(calls).toHaveLength(1);
-    // The first select (existence probe) ran outside the write tx.
-    expect(calls[0]!.opsBefore.slice(0, 2)).toEqual(["update", "insert"]);
+    // The row is locked and read before it is written.
+    expect(calls[0]!.opsBefore.slice(0, 3)).toEqual([
+      "select",
+      "update",
+      "insert",
+    ]);
   });
 
   it("deleteIncident: the hook gets the incident as it was BEFORE the delete, after the delete", async () => {

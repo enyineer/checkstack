@@ -13,6 +13,8 @@ export {
   MaintenanceVisibilityEnum,
   type MaintenanceVisibility,
   MaintenanceSchema,
+  isOrderedWindow,
+  WINDOW_ORDER_MESSAGE,
   MaintenanceWithSystemsSchema,
   MaintenanceUpdateSchema,
   MaintenanceUpdateEditSnapshotSchema,

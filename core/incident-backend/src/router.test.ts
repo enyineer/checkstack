@@ -91,7 +91,7 @@ function buildRouter() {
       if (!PRESENT.has(id)) return undefined;
       const resolved = makeIncident(id, "resolved");
       await recordInTransaction(options, resolved);
-      return resolved;
+      return { incident: resolved, resolved: true };
     },
   );
   const statusOverride = new Map<string, string>();
@@ -692,7 +692,10 @@ describe("incident lifecycle events are recorded in the write's transaction", ()
 
   it("records nothing outside the write: a service that never ran the hook leaves emit untouched", async () => {
     const { router, emit, resolveIncident } = buildRouter();
-    resolveIncident.mockImplementationOnce(async () => makeIncident("inc-ok", "resolved"));
+    resolveIncident.mockImplementationOnce(async () => ({
+      incident: makeIncident("inc-ok", "resolved"),
+      resolved: true,
+    }));
     await call(
       router.resolveIncident,
       { id: "inc-ok" },
@@ -968,5 +971,22 @@ describe("incident router: who wrote an update", () => {
       { context: callerWith(["incident.incident.manage"]) },
     );
     expect(single?.updates.map((u) => u.createdByName)).toEqual(["Name of u1", "Name of u2"]);
+  });
+});
+
+describe("incident router resolving a resolved incident", () => {
+  it("reports it and tells nobody", async () => {
+    const { router, resolveIncident, notifyFollowers } = buildRouter();
+    resolveIncident.mockImplementation(async () => ({
+      incident: makeIncident("inc-ok", "resolved"),
+      resolved: false,
+    }));
+    const { results } = await call(
+      router.bulkResolveIncidents,
+      { ids: ["inc-ok"] },
+      { context: teamScopedContext(["inc-ok"]) },
+    );
+    expect(results).toEqual([{ id: "inc-ok", status: "alreadyResolved" }]);
+    expect(notifyFollowers).not.toHaveBeenCalled();
   });
 });

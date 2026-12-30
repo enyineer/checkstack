@@ -29,10 +29,10 @@ import { detachObjects } from "./sync/detached-objects";
 import { triggerSyncForProvider, scheduleSyncForProvider, cancelSyncForProvider } from "./sync/sync-worker";
 import * as schema from "./schema";
 import { managedEntityOf } from "./sync/managed-entity";
-import { recordDeletion } from "./sync/reconciler";
+import { missingKindMessage, recordDeletion } from "./sync/reconciler";
 import { listProvenanceEvents } from "./sync/provenance-events";
 import { validateManifest } from "./manifest/validate-manifest";
-import { eq, and, asc, count, inArray, sql } from "drizzle-orm";
+import { eq, and, asc, count, inArray, notLike, sql } from "drizzle-orm";
 import type { AccessRule, Logger } from "@checkstack/common";
 import { extractErrorMessage, resolveText } from "@checkstack/common";
 import {
@@ -41,7 +41,7 @@ import {
   provenanceVisibilitySql,
   resolveProvenanceVisibility,
 } from "./provenance-visibility";
-import { hasObjectId } from "./sync/provenance-event.logic";
+import { CLAIM_ENTITY_ID_PREFIX, hasObjectId } from "./sync/provenance-event.logic";
 import { v4 as uuidv4 } from "uuid";
 
 /**
@@ -215,7 +215,12 @@ export const createGitOpsRouter = ({
         ...(input.kind ? { kinds: [input.kind] } : {}),
       });
       const visible = provenanceVisibilitySql({ visibility });
-      const conditions = [eq(schema.provenance.status, "synced")];
+      // Every row that names an object, whatever its last sync did: the object
+      // is locked as long as a repository manages it.
+      const conditions = [
+        notLike(schema.provenance.entityId, "pending-%"),
+        notLike(schema.provenance.entityId, `${CLAIM_ENTITY_ID_PREFIX}%`),
+      ];
       if (visible) conditions.push(visible);
       if (input.kind) conditions.push(eq(schema.provenance.kind, input.kind));
       const rawRows = await db
@@ -475,6 +480,13 @@ export const createGitOpsRouter = ({
         kind: prov.kind,
       });
 
+      // Without its plugin the object cannot be deleted: keep the record.
+      if (!kindDef && hasObjectId(prov.entityId)) {
+        throw new ORPCError("CONFLICT", {
+          message: missingKindMessage({ kind: prov.kind }),
+        });
+      }
+
       // A `pending-` placeholder never created an object: there is nothing for
       // the kind to delete (and its id is not a valid object id).
       if (kindDef?.delete && hasObjectId(prov.entityId)) {
@@ -552,10 +564,23 @@ export const createGitOpsRouter = ({
     await withScopedTransaction({
       db,
       run: async (tx) => {
-        await detachObjects({ db: tx, rows });
-        await tx
+        // Only a row that is still an orphan now: a sync may have found its
+        // file again in the meantime.
+        const removed = await tx
           .delete(schema.provenance)
-          .where(eq(schema.provenance.id, input.provenanceId));
+          .where(
+            and(
+              eq(schema.provenance.id, input.provenanceId),
+              eq(schema.provenance.status, "orphaned"),
+            ),
+          )
+          .returning();
+        if (removed.length === 0) {
+          throw new ORPCError("BAD_REQUEST", {
+            message: "Only orphaned entities can be dismissed",
+          });
+        }
+        await detachObjects({ db: tx, rows: removed });
       },
     });
 

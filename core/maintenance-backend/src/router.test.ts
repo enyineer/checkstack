@@ -73,7 +73,12 @@ function buildRouter({
   });
   const closeMaintenance = mock(async (id: string) => {
     if (id === "m-throw") throw new Error("db exploded");
-    return PRESENT.has(id) ? makeMaintenance(id, "completed") : undefined;
+    return PRESENT.has(id)
+      ? {
+          maintenance: makeMaintenance(id, "completed"),
+          outcome: "closed" as const,
+        }
+      : undefined;
   });
   const getMaintenance = mock(async (id: string) =>
     PRESENT.has(id) ? makeMaintenance(id, readsAs) : undefined,
@@ -558,5 +563,28 @@ describe("maintenance router: who wrote an update", () => {
       { context: callerWith(["maintenance.maintenance.manage"]) },
     );
     expect(single?.updates.map((u) => u.createdByName)).toEqual(["Name of u1", "Name of u2"]);
+  });
+});
+
+describe("maintenance router closing a finished window", () => {
+  const canceled = () => ({
+    maintenance: makeMaintenance("m-ok", "cancelled"),
+    outcome: "cancelled" as const,
+  });
+
+  it("refuses a canceled one and tells nobody", async () => {
+    const { router, closeMaintenance, notifyFollowers } = buildRouter();
+    closeMaintenance.mockImplementation(async () => canceled());
+    const context = teamScopedContext(["m-ok"]);
+    await expect(
+      call(router.closeMaintenance, { id: "m-ok" }, { context }),
+    ).rejects.toThrow("canceled");
+    const { results } = await call(
+      router.bulkCloseMaintenances,
+      { ids: ["m-ok"] },
+      { context },
+    );
+    expect(results).toEqual([{ id: "m-ok", status: "cancelled" }]);
+    expect(notifyFollowers).not.toHaveBeenCalled();
   });
 });

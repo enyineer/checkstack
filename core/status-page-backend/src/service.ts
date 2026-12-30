@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { ORPCError } from "@orpc/server";
 import {
   extractErrorMessage,
@@ -671,6 +671,10 @@ export class StatusPageService {
         message: "No custom domain is configured for this page.",
       });
     }
+    const checked = {
+      domain: row.customDomain,
+      token: row.customDomainToken,
+    };
     const recordName = customDomainTxtRecordName(row.customDomain);
     const ok = await verifyDomainTxt({
       recordName,
@@ -686,11 +690,25 @@ export class StatusPageService {
     }
     const now = new Date();
     const updated = await this.deps.db.transaction(async (tx) => {
+      // Only for the domain and token that were just checked: they may have
+      // changed while the DNS answer was on its way.
       const [written] = await tx
         .update(statusPages)
         .set({ customDomainVerifiedAt: now, updatedAt: now })
-        .where(eq(statusPages.id, input.id))
+        .where(
+          and(
+            eq(statusPages.id, input.id),
+            eq(statusPages.customDomain, checked.domain),
+            eq(statusPages.customDomainToken, checked.token),
+          ),
+        )
         .returning();
+      if (!written) {
+        throw new ORPCError("CONFLICT", {
+          message:
+            "The custom domain changed while it was being verified. Verify the new domain.",
+        });
+      }
       await this.announceLifecycle({
         tx,
         event: "updated",

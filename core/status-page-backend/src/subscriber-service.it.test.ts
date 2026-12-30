@@ -36,6 +36,9 @@ const migrationsFolder = resolve(
 
 const feedLayout = [{ id: "b1", type: "test.feed", config: {} }];
 
+/** Whether anonymous visitors may read public pages. */
+let publicAccess = true;
+
 const noopLogger: Logger = {
   debug: () => {},
   info: () => {},
@@ -111,6 +114,7 @@ function scopeRegistry(scope: string[]): WidgetTypeRegistry {
 
 function makeService(registry: WidgetTypeRegistry): SubscriberService {
   const service: SubscriberService = new SubscriberService({
+    isPublicAccessAllowed: async () => publicAccess,
     db,
     logger: noopLogger,
     mailer: capturingMailer,
@@ -791,6 +795,63 @@ describe.skipIf(!isIntegrationEnabled())(
       const res = await service.unsubscribe({ token: "does-not-exist" });
       expect(res).toEqual({ ok: false, reason: "unknown" });
       expect(await subscriberCount("pu2")).toBe(1);
+    });
+
+    // ----- concurrent subscriptions -----
+
+    it("takes a double click as one subscription", async () => {
+      await insertPage("pc", { enabled: true, verificationRequired: false });
+      const answers = await Promise.all(
+        Array.from({ length: 5 }, () =>
+          service.subscribe({ slug: "slug-pc", email: "a@x.com" }),
+        ),
+      );
+      expect(answers).toEqual(Array.from({ length: 5 }, () => ({ ok: true })));
+      expect(await subscriberCount("pc")).toBe(1);
+    });
+
+    it("keeps the hourly quota when many subscribe at once", async () => {
+      await insertPage("pq", { enabled: true, quota: 2 });
+      await Promise.all(
+        Array.from({ length: 6 }, (_, i) =>
+          service.subscribe({ slug: "slug-pq", email: `u${i}@x.com` }),
+        ),
+      );
+      expect(await subscriberCount("pq")).toBe(2);
+    });
+
+    // ----- public pages switched off -----
+
+    it("mails nothing while public pages are off, and still lets people leave", async () => {
+      await insertPage("po", { enabled: true, publishedLayout: feedLayout });
+      await insertSubscriber({ id: "o1", pageId: "po", email: "a@x.com" });
+      publicAccess = false;
+      try {
+        const scoped = makeService(scopeRegistry(["sys-1"]));
+        const queued = await scoped.notifyForSystems({
+          deliveryKey: "d1",
+          systemIds: ["sys-1"],
+          sourcePluginId: "incident",
+          title: "Outage",
+          body: "Body",
+        });
+        expect(queued).toBe(0);
+        await scoped.sendMail({
+          mail: {
+            kind: "update",
+            subscriberId: "o1",
+            deliveryKey: "d1",
+            title: "Outage",
+            body: "Body",
+          },
+        });
+        expect(sentEmails).toEqual([]);
+        expect(await scoped.unsubscribe({ token: "unsub-o1" })).toEqual({
+          ok: true,
+        });
+      } finally {
+        publicAccess = true;
+      }
     });
   },
 );

@@ -168,13 +168,13 @@ export function createRouter({
     userId?: string;
     actor: ReturnType<typeof resolveActor>;
   }): Promise<{
-    status: "completed" | "notFound";
+    status: "completed" | "alreadyCompleted" | "cancelled" | "notFound";
     maintenance?: MaintenanceWithSystems;
   }> {
     const existing = await service.getMaintenance(id);
     if (!existing) return { status: "notFound" };
 
-    let closed: MaintenanceWithSystems | undefined;
+    let closed: Awaited<ReturnType<typeof service.closeMaintenance>>;
     await writeMaintenanceEntity({
       handle: entityHandle,
       maintenanceId: id,
@@ -185,19 +185,23 @@ export function createRouter({
         // back to the pre-write snapshot so the entity diff is a no-op.
         return readMaintenanceEntityState({
           service,
-          written: closed ?? existing,
+          written: closed?.maintenance ?? existing,
         });
       },
     });
     if (!closed) return { status: "notFound" };
+    // A finished window is left alone and nobody is told again.
+    if (closed.outcome !== "closed") {
+      return { status: closed.outcome, maintenance: closed.maintenance };
+    }
 
     await aftermath.changed({
-      maintenance: closed,
+      maintenance: closed.maintenance,
       action: "closed",
       verb: "completed",
       message,
     });
-    return { status: "completed", maintenance: closed };
+    return { status: "completed", maintenance: closed.maintenance };
   }
 
   /**
@@ -614,7 +618,13 @@ export function createRouter({
           userId,
           actor: resolveActor(context.user),
         });
-        if (outcome.status !== "completed" || !outcome.maintenance) {
+        if (outcome.status === "cancelled") {
+          throw new ORPCError("CONFLICT", {
+            message: "This maintenance is canceled, so it cannot be completed.",
+          });
+        }
+        // Closing a completed window changes nothing and returns it.
+        if (!outcome.maintenance) {
           throw notFound({ what: "Maintenance" });
         }
         return outcome.maintenance;

@@ -84,6 +84,8 @@ export const IncidentSchema = z.object({
   healthOverride: IncidentHealthOverrideEnum.nullable(),
   createdAt: z.date(),
   updatedAt: z.date(),
+  /** When the incident was resolved; absent or `null` while it is open. */
+  resolvedAt: z.date().nullable().optional(),
 });
 export type Incident = z.infer<typeof IncidentSchema>;
 
@@ -179,7 +181,8 @@ export type AddIncidentLinkInput = z.infer<typeof AddIncidentLinkInputSchema>;
 export const UpdateIncidentLinkInputSchema = z.object({
   id: ResourceIdSchema,
   incidentId: ResourceIdSchema,
-  label: z.string().max(120).optional(),
+  /** `null` removes the label; omit it to keep it. */
+  label: z.string().max(120).nullable().optional(),
   url: linkUrlSchema.optional(),
   visibility: IncidentVisibilityEnum.optional(),
 });
@@ -297,7 +300,8 @@ export const EditIncidentUpdateInputSchema = z.object({
   id: ResourceIdSchema,
   incidentId: ResourceIdSchema,
   message: z.string().min(1, requiredMessage({ field: "message" })).max(10_000).optional(),
-  statusChange: IncidentStatusEnum.optional(),
+  /** `null` removes the update's status change; omit it to keep it. */
+  statusChange: IncidentStatusEnum.nullable().optional(),
   visibility: IncidentVisibilityEnum.optional(),
   /**
    * Optional new published time for the update. Omit to leave it unchanged.
@@ -320,6 +324,8 @@ export const DeleteIncidentUpdateInputSchema = z.object({
  * Per-id outcome of a bulk incident action (mass delete / mass resolve).
  *
  * - `deleted` / `resolved`: the action succeeded for this incident.
+ * - `alreadyResolved`: it was already resolved; nothing was written and nobody
+ *   was notified.
  * - `notFound`: no incident with this id exists (or it vanished mid-batch).
  * - `forbidden`: the caller cannot MANAGE this incident (filtered out by the
  *   `bulk` instance-access mode before the handler ran).
@@ -328,6 +334,7 @@ export const DeleteIncidentUpdateInputSchema = z.object({
 export const BulkIncidentActionStatusEnum = z.enum([
   "deleted",
   "resolved",
+  "alreadyResolved",
   "notFound",
   "forbidden",
   "error",

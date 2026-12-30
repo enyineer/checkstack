@@ -48,7 +48,7 @@ function setup({
   }));
   const resolveIncident = mock(async () => {
     status = "resolved";
-    return incident({ status });
+    return { incident: incident({ status }), resolved: true };
   });
   const addUpdate = mock(async (input: { statusChange?: IncidentStatus }) => {
     status = input.statusChange ?? status;

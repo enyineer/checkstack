@@ -32,6 +32,7 @@ import {
   withoutSystemFilter,
   countLabel,
   doneText,
+  runBulkAction,
 } from "@checkstack/common";
 import {
   Button,
@@ -44,6 +45,7 @@ import {
   ActionIcon,
   Checkbox,
   useConfirm,
+  useToast,
   PageLayout,
   systemsColumn,
   resolveSystemLabel,
@@ -137,6 +139,7 @@ const MaintenancesPageContent: React.FC = () => {
     setSearchParams(withoutSystemFilter({ searchParams }), { replace: true });
 
   const confirm = useConfirm();
+  const toast = useToast();
 
   // Multi-select for the mass actions; only manageable ids ever enter it.
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -234,25 +237,15 @@ const MaintenancesPageContent: React.FC = () => {
 
   const bulkDeleteMutation =
     maintenanceClient.bulkDeleteMaintenances.useMutation({
-      toast: { ok: (data) => summarizeBulkOutcome({
-            results: data.results,
-            successStatus: "deleted",
-            successLabel: "deleted",
-          }), fail: "Could not delete the maintenances" },
+      toast: { fail: "Could not delete the maintenances" },
       onSuccess: () => {
-        setSelectedIds(new Set());
       },
     });
 
   const bulkCompleteMutation =
     maintenanceClient.bulkCloseMaintenances.useMutation({
-      toast: { ok: (data) => summarizeBulkOutcome({
-            results: data.results,
-            successStatus: "completed",
-            successLabel: "completed",
-          }), fail: "Could not complete the maintenances" },
+      toast: { fail: "Could not complete the maintenances" },
       onSuccess: () => {
-        setSelectedIds(new Set());
       },
     });
 
@@ -287,7 +280,22 @@ const MaintenancesPageContent: React.FC = () => {
     if (!confirmed) return;
     const ids = deletableSelected.filter((id) => selectableIds.includes(id));
     if (ids.length === 0) return;
-    bulkDeleteMutation.mutate({ ids });
+    void runBulkAction({
+      ids: ids,
+      run: (batch) => bulkDeleteMutation.mutateAsync({ ids: batch }),
+    })
+      .then(({ results }) => {
+        toast.success(
+          summarizeBulkOutcome({
+            results,
+            successStatus: "deleted",
+            successLabel: "deleted",
+          }),
+        );
+        setSelectedIds(new Set());
+      })
+      // The mutation reports the failure.
+      .catch(() => {});
   };
 
   const handleBulkComplete = async () => {
@@ -300,7 +308,22 @@ const MaintenancesPageContent: React.FC = () => {
     });
     if (!confirmed) return;
     if (completableSelected.length === 0) return;
-    bulkCompleteMutation.mutate({ ids: completableSelected });
+    void runBulkAction({
+      ids: completableSelected,
+      run: (batch) => bulkCompleteMutation.mutateAsync({ ids: batch }),
+    })
+      .then(({ results }) => {
+        toast.success(
+          summarizeBulkOutcome({
+            results,
+            successStatus: "completed",
+            successLabel: "completed",
+          }),
+        );
+        setSelectedIds(new Set());
+      })
+      // The mutation reports the failure.
+      .catch(() => {});
   };
 
   // A list narrowed to one system schedules for that system.

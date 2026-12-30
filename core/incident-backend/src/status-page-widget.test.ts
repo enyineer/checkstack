@@ -511,3 +511,34 @@ describe("incidents widget - public system name fallback", () => {
     expect(await names({ systemId: "gone-id" })).toEqual([]);
   });
 });
+
+describe("incidents widget - resolve time", () => {
+  const systems = [{ id: "s1", name: "System" }];
+  const incident = (resolvedAt: string): IncidentFixture & { resolvedAt: string } => ({
+    id: "old",
+    title: "Outage",
+    status: "resolved",
+    severity: "major",
+    systemIds: ["s1"],
+    createdAt: "2026-01-01T00:00:00Z",
+    // Edited today, long after it was resolved.
+    updatedAt: new Date().toISOString(),
+    resolvedAt,
+  });
+  const resolve = async (resolvedAt: string, pastMaxAgeDays: number) =>
+    (await capture().resolvePublic({
+      config: { systemIds: ["s1"], includePast: true, pastMaxAgeDays },
+      ctx: makeCtx({ incidents: [incident(resolvedAt)], systems }),
+    })) as { incidents: Array<{ resolvedAt?: string }> };
+
+  test("reports when it was resolved, not when it was last edited", async () => {
+    const resolvedAt = new Date(Date.now() - 3_600_000).toISOString();
+    const { incidents } = await resolve(resolvedAt, 7);
+    expect(incidents[0]?.resolvedAt).toBe(resolvedAt);
+  });
+
+  test("an edit does not bring an old incident back into the recent ones", async () => {
+    const { incidents } = await resolve("2026-01-02T00:00:00Z", 7);
+    expect(incidents).toEqual([]);
+  });
+});

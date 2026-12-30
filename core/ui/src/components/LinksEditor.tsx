@@ -81,7 +81,8 @@ export interface LinksEditorProps<T extends HotLink> {
    */
   onEdit?: (props: {
     id: string;
-    label?: string;
+    /** `null` when the label was emptied. */
+    label: string | null;
     url: string;
     visibility?: string;
   }) => Promise<void> | void;
@@ -182,7 +183,7 @@ export function LinksEditor<T extends HotLink>({
     setEditError(undefined);
     await onEdit({
       id: editingId,
-      label: editLabel.trim() || undefined,
+      label: editLabel.trim() || null,
       url: result.url,
       visibility: visibility ? editVisibility : undefined,
     });

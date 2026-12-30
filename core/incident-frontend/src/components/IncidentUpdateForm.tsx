@@ -110,7 +110,8 @@ export const IncidentUpdateForm: React.FC<IncidentUpdateFormProps> = ({
         id: editing.id,
         incidentId,
         message,
-        statusChange: statusChange || undefined,
+        // `null` removes it; leaving it out would keep the stored one.
+        statusChange: statusChange || null,
         visibility,
         // Only send a new time when the picker holds a valid value; omitting it
         // leaves the published time unchanged.
@@ -166,7 +167,9 @@ export const IncidentUpdateForm: React.FC<IncidentUpdateFormProps> = ({
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="__keep_current__">
-              {`Keep current (${presentIncidentStatus(currentStatus).label})`}
+              {editing
+                ? "No status change"
+                : `Keep current (${presentIncidentStatus(currentStatus).label})`}
             </SelectItem>
             <SelectItem value="investigating">Investigating</SelectItem>
             <SelectItem value="identified">Identified</SelectItem>

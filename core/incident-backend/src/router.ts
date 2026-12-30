@@ -182,18 +182,22 @@ export function createRouter({
     message?: string;
     userId?: string;
   }): Promise<{
-    status: "resolved" | "notFound";
+    status: "resolved" | "alreadyResolved" | "notFound";
     incident?: IncidentWithSystems;
   }> {
     const existing = await service.getIncident(id);
     if (!existing) return { status: "notFound" };
+    // Nothing to announce: followers were told when it was resolved.
+    if (existing.status === "resolved") {
+      return { status: "alreadyResolved", incident: existing };
+    }
 
-    let resolved: IncidentWithSystems | undefined;
+    let outcome: Awaited<ReturnType<typeof service.resolveIncident>>;
     await writeIncidentEntity({
       handle: getIncidentEntity?.(),
       incidentId: id,
       apply: async () => {
-        resolved = await service.resolveIncident(id, message, userId, {
+        outcome = await service.resolveIncident(id, message, userId, {
           // A resolve always writes a resolution timeline entry.
           inTransaction: announceInTransaction({
             emitHook,
@@ -204,20 +208,24 @@ export function createRouter({
         });
         // A race could delete the incident between probe and write; fall back
         // to the pre-write snapshot so the entity diff is a no-op.
-        return toIncidentEntityState(resolved ?? existing);
+        return toIncidentEntityState(outcome?.incident ?? existing);
       },
     });
-    if (!resolved) return { status: "notFound" };
+    if (!outcome) return { status: "notFound" };
+    // Someone else resolved it in the meantime and announced it.
+    if (!outcome.resolved) {
+      return { status: "alreadyResolved", incident: outcome.incident };
+    }
 
     await aftermath.changed({
       before: existing,
-      incident: resolved,
+      incident: outcome.incident,
       // A resolve always writes a resolution timeline entry.
       extra: ["updates"],
       verb: "resolved",
       message,
     });
-    return { status: "resolved", incident: resolved };
+    return { status: "resolved", incident: outcome.incident };
   }
 
   /**
@@ -774,7 +782,8 @@ export function createRouter({
         message: input.message,
         userId,
       });
-      if (outcome.status !== "resolved" || !outcome.incident) {
+      // Resolving a resolved incident changes nothing and returns it.
+      if (outcome.status === "notFound" || !outcome.incident) {
         throw notFound({ what: "Incident" });
       }
       return outcome.incident;

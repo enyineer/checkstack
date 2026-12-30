@@ -364,7 +364,7 @@ describe("incident automation actions", () => {
       };
       const service = makeServiceStub({
         resolveIncident: mock(
-          async () => resolved,
+          async () => ({ incident: resolved, resolved: true }),
         ) as unknown as IncidentService["resolveIncident"],
       });
       const actions = createIncidentActions({ service });
@@ -403,7 +403,7 @@ describe("incident automation actions", () => {
             options: HookOptions | undefined,
           ) => {
             await runHook(options, resolved as never);
-            return resolved;
+            return { incident: resolved, resolved: true };
           },
         ) as unknown as IncidentService["resolveIncident"],
       });
@@ -672,7 +672,7 @@ describe("incident automation actions", () => {
           systemIds: ["sys-1"],
         })) as unknown as IncidentService["getIncident"],
         resolveIncident: mock(
-          async () => resolved,
+          async () => ({ incident: resolved, resolved: true }),
         ) as unknown as IncidentService["resolveIncident"],
       });
       const mutate = mock(
@@ -805,7 +805,7 @@ describe("incident automation actions", () => {
       };
       const service = makeServiceStub({
         resolveIncident: mock(
-          async () => resolved,
+          async () => ({ incident: resolved, resolved: true }),
         ) as unknown as IncidentService["resolveIncident"],
       });
       const resolveAction = createIncidentActions({ service })[1];
@@ -837,10 +837,13 @@ describe("incident automation actions", () => {
       const service = makeServiceStub({
         resolveIncident: mock(
           async () => ({
-            id: "INC-CONFIG",
-            status: "resolved",
-            severity: "high",
-            systemIds: [],
+            incident: {
+              id: "INC-CONFIG",
+              status: "resolved",
+              severity: "high",
+              systemIds: [],
+            },
+            resolved: true,
           }),
         ) as unknown as IncidentService["resolveIncident"],
       });

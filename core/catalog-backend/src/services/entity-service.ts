@@ -376,7 +376,8 @@ export class EntityService {
   }: {
     linkId: string;
     systemId: string;
-    label?: string;
+    /** `null` clears the label. */
+    label?: string | null;
     url?: string;
   }) {
     const scope = and(

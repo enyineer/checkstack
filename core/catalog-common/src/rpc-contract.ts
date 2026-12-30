@@ -681,7 +681,12 @@ export const catalogContract = {
       z.object({
         id: ResourceIdSchema.describe("Id of the link to change."),
         systemId: ResourceIdSchema.describe("Id of the system the link belongs to."),
-        label: z.string().max(120).optional().describe("New link text."),
+        label: z
+          .string()
+          .max(120)
+          .nullable()
+          .optional()
+          .describe("New link text. null removes it; omit it to keep it."),
         url: linkUrlSchema.optional().describe("New link target."),
       }),
     )

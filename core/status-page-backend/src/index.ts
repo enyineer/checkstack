@@ -19,8 +19,14 @@ import {
   statusPageContract,
   statusPageResource,
   statusPageCapabilities,
+  statusPageAccess,
   statusPageRoutes } from "@checkstack/status-page-common";
-import { extractErrorMessage, foreignResourceType, resolveRoute } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  foreignResourceType,
+  isRuleGranted,
+  resolveRoute,
+} from "@checkstack/common";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend-api";
 import { count as usageCount } from "drizzle-orm";
@@ -100,9 +106,11 @@ export default createBackendPlugin({
         logger: coreServices.logger,
         rpcClient: coreServices.rpcClient,
         cacheManager: coreServices.cacheManager,
+        auth: coreServices.auth,
       },
       init: async ({
         database,
+        auth,
         rpc,
         logger,
         rpcClient,
@@ -206,6 +214,11 @@ export default createBackendPlugin({
           baseUrl,
           registry,
           rpcClient,
+          isPublicAccessAllowed: async () =>
+            isRuleGranted({
+              granted: await auth.getAnonymousAccessRules(),
+              rule: statusPageAccess.published.qualifiedId,
+            }),
         });
         // A deleted system leaves every subscriber filter (see
         // `removeSystemReferences` for why a subscriber that only watched it is

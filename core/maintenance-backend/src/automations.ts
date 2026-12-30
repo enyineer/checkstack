@@ -1098,13 +1098,14 @@ export function createMaintenanceActions(
             // row vanished mid-write (the loop just skips it below).
             return readMaintenanceEntityState({
               service: deps.service,
-              written: closed ?? window,
+              written: closed?.maintenance ?? window,
             });
           },
         });
-        if (!closed) continue;
-        closedIds.push(closed.id);
-        const saved = closed;
+        // Gone, or finished by someone else in the meantime.
+        if (closed?.outcome !== "closed") continue;
+        const saved = closed.maintenance;
+        closedIds.push(saved.id);
         await follow({
           logger,
           maintenanceId: saved.id,

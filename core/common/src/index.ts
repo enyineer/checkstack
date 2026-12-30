@@ -436,6 +436,7 @@ export {
 } from "./glossary";
 export * from "./measured-value";
 export * from "./count-label";
+export * from "./chunk";
 export * from "./define-settings";
 export * from "./schema-utils";
 export * from "./registry-definition";

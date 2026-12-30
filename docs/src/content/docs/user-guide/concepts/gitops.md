@@ -105,6 +105,10 @@ Keep every descriptor file under 1 MB. Checkstack does not apply a larger one: t
 > [!IMPORTANT]
 > Only resources Checkstack created from a GitOps sync are managed in Git. Removing a YAML file does not delete a hand-created resource with the same name. The reconciler tracks provenance per resource.
 
+Some parts of a descriptor come from plugins. When the plugin for a section is not installed, the sync applies the rest, shows a warning on the object that the section is not applied, and applies it once you install the plugin. When the plugin for a whole kind is not installed, Checkstack does not delete its objects: they stay listed as orphaned until you install the plugin again.
+
+An object that could not be synced is named in the provider's sync error.
+
 ## Secrets
 
 Sensitive values do not live in YAML. Use the `${{ secrets.NAME }}` template syntax to reference a secret stored in Checkstack's secret store:
