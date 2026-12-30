@@ -1,5 +1,6 @@
 import type { FilesystemPolicy } from "@checkstack/common";
 import { existsSync, realpathSync } from "node:fs";
+import { resolve as resolvePath } from "node:path";
 import type { SandboxCapabilities } from "./capabilities";
 import { isolationErrorReason } from "./readiness";
 import type { NetworkDecision } from "./network";
@@ -7,10 +8,10 @@ import type { NetworkDecision } from "./network";
 /**
  * Filesystem isolation (plan §5.2) composed with network egress control
  * (plan §5.3). Both are delivered by the SAME namespace-capable external
- * wrapper (`bwrap` first, then `nsjail`) per the external-wrapper-first
- * decision (§6 / D2): re-implementing unprivileged mount/user/net namespaces
- * natively is a large, security-critical surface, and these tools are small,
- * audited, and built exactly for this.
+ * wrapper (`bwrap`) per the external-wrapper-first decision (§6 / D2):
+ * re-implementing unprivileged mount/user/net namespaces natively is a large,
+ * security-critical surface, and the tool is small, audited, and built exactly
+ * for this.
  *
  * Filesystem modes:
  *  - `scratch-only`: the child sees a minimal read-only base system
@@ -19,15 +20,12 @@ import type { NetworkDecision } from "./network";
  *  - `scratch-plus-ro`: `scratch-only` PLUS a read-only bind of the reconciled
  *    `resolutionRoot/node_modules` so managed-package imports still resolve.
  *
- * Network composition (Phase 3): the FS wrapper used to hard-code
- * `--share-net` / `--disable_clone_newnet` to keep the host network namespace,
- * because network was a separate, not-yet-built layer. Now the FS and network
- * layers COMPOSE in one wrapper invocation: when the resolved
- * {@link NetworkDecision} keeps the host net we still emit `--share-net`; when
- * it asks for a fresh namespace we emit the net-unshare flags (and, for
- * `nsjail`, install the egress nftables ruleset). A network-only run (FS
- * `off` but `network.deny`/`allowlist`) still produces a wrapper invocation so
- * the namespace can be created.
+ * Network composition (Phase 3): the FS and network layers COMPOSE in one
+ * wrapper invocation: when the resolved {@link NetworkDecision} keeps the host
+ * net we emit `--share-net`; when it asks for a fresh namespace we emit
+ * `--unshare-net` (and an `allowlist` goes through the rootless-egress
+ * launcher). A network-only run (FS `off` but `network.deny`/`allowlist`)
+ * still produces a wrapper invocation so the namespace can be created.
  *
  * `firejail` is detected for capability reporting but never used to DELIVER
  * namespaces here (its profile model does not map onto the per-run bind/net set
@@ -43,6 +41,12 @@ export interface FilesystemRunInputs {
    * network-only run (no FS confinement) does not need it.
    */
   scratchDir?: string;
+  /**
+   * The folder the caller asked the child to start in. Defaults to
+   * `scratchDir`. Under FS confinement it must be inside something the namespace
+   * shows (the scratch dir or a read-only bind), else the run is refused.
+   */
+  cwd?: string;
   /**
    * Absolute path to the reconciled `node_modules` tree to expose read-only
    * under `scratch-plus-ro`. When the resolution root is unset (the ESM runner
@@ -67,7 +71,7 @@ export interface FilesystemRunInputs {
   extraReadOnlyPaths?: readonly string[];
   /**
    * The dedicated low-privilege UID/GID to drop to via the NAMESPACE WRAPPER
-   * (`bwrap --uid/--gid`, `nsjail --user/--group`). Set ONLY on the legacy
+   * (`bwrap --uid/--gid`). Set ONLY on the legacy
    * ROOT-supervisor path: a root supervisor needs the wrapper to map the child
    * to a dedicated low-priv id. It is left UNSET under the shipped NON-ROOT
    * supervisor model, where the child INHERITS the supervisor's non-root uid by
@@ -102,7 +106,12 @@ export type FilesystemBuildResult =
       /** `bwrap` argv WITHOUT the trailing `--` (the launcher appends it). */
       bwrapArgv: string[];
     }
-  | { kind: "degrade"; reason: string };
+  | { kind: "degrade"; reason: string }
+  /**
+   * The run cannot happen as asked, whatever `onUnavailable` says: going on
+   * would start the program somewhere other than the caller chose.
+   */
+  | { kind: "refused"; reason: string };
 
 /**
  * Read-only base system paths exposed inside the namespace so ordinary
@@ -170,15 +179,59 @@ function resolveExtraReadOnlyBinds({
   return result;
 }
 
+function isWithin({ path, root }: { path: string; root: string }): boolean {
+  return path === root || path.startsWith(`${root}/`);
+}
+
+/**
+ * Where the confined child starts: the requested folder when the namespace
+ * shows it, the scratch dir when none was requested.
+ */
+function resolveConfinedCwd({
+  cwd,
+  scratchDir,
+  readOnlyRoots,
+  pathExists,
+  realpath,
+}: {
+  cwd: string | undefined;
+  scratchDir: string;
+  readOnlyRoots: readonly string[];
+  pathExists: (path: string) => boolean;
+  realpath: (path: string) => string;
+}): { dir: string } | { reason: string } {
+  if (cwd === undefined) return { dir: scratchDir };
+  const requested = resolvePath(cwd);
+  if (isWithin({ path: requested, root: scratchDir })) return { dir: requested };
+  let resolved: string;
+  try {
+    resolved = realpath(requested);
+  } catch {
+    return { reason: `the working directory ${requested} does not exist` };
+  }
+  // `/tmp` is a fresh tmpfs inside the sandbox, so only an explicit bind below
+  // it is visible; the base roots never include it.
+  if (
+    pathExists(resolved) &&
+    readOnlyRoots.some((root) => isWithin({ path: resolved, root }))
+  ) {
+    return { dir: resolved };
+  }
+  return {
+    reason: `the working directory ${requested} is not visible in the script sandbox. A confined script can start only in its temporary folder or in a read-only system folder (${RO_BASE_PATHS.join(", ")}). Leave the working directory empty, or ask an administrator to turn filesystem confinement off`,
+  };
+}
+
 /**
  * Build a `bwrap` argv prelude. Confines the child to `scratchDir` (read-write)
  * over a read-only minimal base system when FS confinement is on, and applies
  * the resolved network decision: `--share-net` to keep the host net, or
- * `--unshare-net` for a fresh (deny / nsjail-handled) namespace.
+ * `--unshare-net` for a fresh (deny) namespace.
  */
 function buildBwrapPrelude({
   fsConfinement,
   scratchDir,
+  chdir,
   nodeModulesDir,
   interpreterBind,
   extraReadOnlyBinds,
@@ -191,6 +244,8 @@ function buildBwrapPrelude({
 }: {
   fsConfinement: boolean;
   scratchDir: string | undefined;
+  /** Where the confined child starts (only used with FS confinement). */
+  chdir: string | undefined;
   nodeModulesDir: string | undefined;
   interpreterBind: string | undefined;
   extraReadOnlyBinds: readonly string[];
@@ -261,7 +316,7 @@ function buildBwrapPrelude({
       args.push("--ro-bind", extra, extra);
     }
     // The standard pseudo-filesystems on top of the confined tree.
-    args.push("--proc", "/proc", "--dev", "/dev", "--chdir", scratchDir);
+    args.push("--proc", "/proc", "--dev", "/dev", "--chdir", chdir ?? scratchDir);
   } else {
     // Network-only confinement: `--unshare-all` also unshares the mount
     // namespace, so without binds the child would see an empty root. Keep the
@@ -273,127 +328,6 @@ function buildBwrapPrelude({
   if (terminate) {
     args.push("--");
   }
-  return args;
-}
-
-/**
- * Build the nsjail network flags for a decision.
- *
- *  - `host`               → `--disable_clone_newnet` (keep host net).
- *  - `deny` (no iface)    → `--clone_newnet` only: a ROUTELESS namespace,
- *                           loopback only — that is the goal, no filter/uplink.
- *  - `allowlist` (+iface) → `--clone_newnet` + `--macvlan_iface <iface>` to
- *                           plumb REAL egress into the namespace, the
- *                           `--macvlan_vs_ip/_nm/_gw` triple to ADDRESS the
- *                           endpoint so it actually routes (an unaddressed
- *                           macvlan still blackholes), + a final
- *                           `--nftables_file <path>` to filter it. The plumbed +
- *                           ADDRESSED uplink is what makes the allowlist
- *                           reachable rather than a blackhole.
- */
-function buildNsjailNetFlags({
-  net,
-  nftRulesetPath,
-}: {
-  net: NetworkDecision;
-  nftRulesetPath: string | undefined;
-}): string[] {
-  if (net.kind !== "namespaced") {
-    return ["--disable_clone_newnet"];
-  }
-  const flags: string[] = ["--clone_newnet"];
-  // Plumb real egress for a filtered allowlist (never for routeless deny).
-  if (net.egressIface !== undefined) {
-    flags.push("--macvlan_iface", net.egressIface);
-    // Address the endpoint so traffic ROUTES out of the macvlan; without these
-    // the macvlan interface is up but has no IP/route and still blackholes. The
-    // decision only carries addressing when it was available, and `allowlist` /
-    // metadata-block only reach `namespaced` WITH addressing (see network.ts).
-    if (net.egressAddressing !== undefined) {
-      flags.push(
-        "--macvlan_vs_ip",
-        net.egressAddressing.ip,
-        "--macvlan_vs_nm",
-        net.egressAddressing.netmask,
-        "--macvlan_vs_gw",
-        net.egressAddressing.gateway,
-      );
-    }
-  }
-  // Install the egress filter when we have both a ruleset and a place to stage
-  // it. (Only meaningful alongside the macvlan uplink above; a deny namespace
-  // carries no ruleset.)
-  if (net.nftRuleset !== undefined && nftRulesetPath !== undefined) {
-    flags.push("--nftables_file", nftRulesetPath);
-  }
-  return flags;
-}
-
-/**
- * Build an `nsjail` argv prelude with the equivalent bind set + network
- * handling (see {@link buildNsjailNetFlags}).
- */
-function buildNsjailPrelude({
-  fsConfinement,
-  scratchDir,
-  nodeModulesDir,
-  interpreterBind,
-  extraReadOnlyBinds,
-  net,
-  dropUid,
-  dropGid,
-  nftRulesetPath,
-  pathExists,
-}: {
-  fsConfinement: boolean;
-  scratchDir: string | undefined;
-  nodeModulesDir: string | undefined;
-  interpreterBind: string | undefined;
-  extraReadOnlyBinds: readonly string[];
-  net: NetworkDecision;
-  /** Low-priv UID/GID to drop to inside the namespace (`nsjail --user/--group`). */
-  dropUid: number | undefined;
-  dropGid: number | undefined;
-  nftRulesetPath: string | undefined;
-  pathExists: (path: string) => boolean;
-}): string[] {
-  const netFlags = buildNsjailNetFlags({ net, nftRulesetPath });
-  const args: string[] = ["nsjail", "--quiet", "--mode", "o", ...netFlags];
-
-  // Privilege drop inside the nsjail user namespace. `--user`/`--group` map the
-  // inside-namespace id to the dedicated low-priv id (the path that actually
-  // drops; Bun.spawn's uid/gid is ignored).
-  if (dropUid !== undefined) {
-    args.push("--user", String(dropUid));
-    if (dropGid !== undefined) {
-      args.push("--group", String(dropGid));
-    }
-  }
-
-  if (fsConfinement && scratchDir !== undefined) {
-    for (const base of RO_BASE_PATHS) {
-      if (pathExists(base)) {
-        args.push("--bindmount_ro", `${base}:${base}`);
-      }
-    }
-    if (interpreterBind !== undefined) {
-      args.push("--bindmount_ro", `${interpreterBind}:${interpreterBind}`);
-    }
-    for (const extra of extraReadOnlyBinds) {
-      args.push("--bindmount_ro", `${extra}:${extra}`);
-    }
-    args.push("--bindmount", `${scratchDir}:${scratchDir}`);
-    if (nodeModulesDir !== undefined && pathExists(nodeModulesDir)) {
-      args.push("--bindmount_ro", `${nodeModulesDir}:${nodeModulesDir}`);
-    }
-    args.push("--cwd", scratchDir);
-  } else {
-    // Network-only confinement: keep the host filesystem visible (no FS layer
-    // requested) by binding the host root, so ordinary binaries still resolve.
-    args.push("--bindmount", "/:/");
-  }
-
-  args.push("--");
   return args;
 }
 
@@ -420,7 +354,6 @@ export function buildFilesystemLayer({
   caps,
   inputs,
   network,
-  nftRulesetPath,
   pathExists = existsSyncDefault,
   realpath = realpathDefault,
 }: {
@@ -432,11 +365,6 @@ export function buildFilesystemLayer({
    * the host net is kept (the pre-Phase-3 behavior).
    */
   network?: NetworkDecision;
-  /**
-   * Path to a file holding the nftables ruleset (written by the runner) for
-   * `nsjail --nftables_file`. Required only when `network.nftRuleset` is set.
-   */
-  nftRulesetPath?: string;
   pathExists?: (path: string) => boolean;
   realpath?: (path: string) => string;
 }): FilesystemBuildResult {
@@ -476,14 +404,14 @@ export function buildFilesystemLayer({
     return {
       kind: "degrade",
       reason:
-        "namespace isolation requires a wrapper (bwrap/nsjail), none found on PATH; running with full host FS/net",
+        "namespace isolation requires the bwrap wrapper, none found on PATH; running with full host FS/net",
     };
   }
   if (caps.wrapper === "firejail") {
     return {
       kind: "degrade",
       reason:
-        "namespace isolation via firejail is not supported (profile model); install bwrap or nsjail; running with full host FS/net",
+        "namespace isolation via firejail is not supported (profile model); install bwrap; running with full host FS/net",
     };
   }
   if (wantsFsConfinement && inputs.scratchDir === undefined) {
@@ -507,65 +435,47 @@ export function buildFilesystemLayer({
     pathExists,
   });
 
-  // The ROOTLESS egress path is bwrap-only and cannot be a plain argv prelude:
-  // slirp4netns is orchestrated from the parent netns via a launcher. Build the
-  // bwrap argv WITHOUT the trailing `--` and hand it to the caller, which folds
-  // it into the launcher script (see rootless-egress.ts). The launcher creates
-  // the user+net namespace (and loads the filter in it) BEFORE it execs bwrap,
-  // so bwrap joins that namespace (`--share-net`) instead of making its own.
-  if (net.kind === "namespaced" && net.egressPath === "rootless") {
-    // The rootless path is only reachable when caps.wrapper === "bwrap" (see
-    // capabilities.ts: netEgressRootless gates on bwrap). Guard defensively.
-    if (caps.wrapper !== "bwrap") {
-      return {
-        kind: "degrade",
-        reason:
-          "rootless egress (slirp4netns) is delivered only via bwrap; this host's wrapper cannot orchestrate it; egress unrestricted",
-      };
-    }
-    const bwrapArgv = buildBwrapPrelude({
-      fsConfinement: wantsFsConfinement,
+  let chdir: string | undefined;
+  if (wantsFsConfinement && inputs.scratchDir !== undefined) {
+    const start = resolveConfinedCwd({
+      cwd: inputs.cwd,
       scratchDir: inputs.scratchDir,
-      nodeModulesDir,
-      interpreterBind,
-      extraReadOnlyBinds,
-      net,
-      dropUid: inputs.dropUid,
-      dropGid: inputs.dropGid,
+      readOnlyRoots: [
+        ...RO_BASE_PATHS,
+        ...(nodeModulesDir === undefined ? [] : [nodeModulesDir]),
+        ...extraReadOnlyBinds,
+      ],
       pathExists,
-      terminate: false,
-      joinLauncherNetNs: true,
+      realpath,
     });
-    return { kind: "enforced-rootless-egress", bwrapArgv };
+    if ("reason" in start) return { kind: "refused", reason: start.reason };
+    chdir = start.dir;
   }
 
-  const prelude =
-    caps.wrapper === "bwrap"
-      ? buildBwrapPrelude({
-          fsConfinement: wantsFsConfinement,
-          scratchDir: inputs.scratchDir,
-          nodeModulesDir,
-          interpreterBind,
-          extraReadOnlyBinds,
-          net,
-          dropUid: inputs.dropUid,
-          dropGid: inputs.dropGid,
-          pathExists,
-        })
-      : buildNsjailPrelude({
-          fsConfinement: wantsFsConfinement,
-          scratchDir: inputs.scratchDir,
-          nodeModulesDir,
-          interpreterBind,
-          extraReadOnlyBinds,
-          net,
-          dropUid: inputs.dropUid,
-          dropGid: inputs.dropGid,
-          nftRulesetPath,
-          pathExists,
-        });
-
-  return { kind: "enforced", prelude };
+  // Plumbed egress cannot be a plain argv prelude: slirp4netns is orchestrated
+  // from the parent netns via a launcher. Build the bwrap argv WITHOUT the
+  // trailing `--` and hand it to the caller, which folds it into the launcher
+  // script (see rootless-egress.ts). The launcher creates the user+net namespace
+  // (and loads the filter in it) BEFORE it execs bwrap, so bwrap joins that
+  // namespace (`--share-net`) instead of making its own.
+  const joinLauncherNetNs = net.kind === "namespaced" && net.mode === "allowlist";
+  const bwrapArgv = buildBwrapPrelude({
+    fsConfinement: wantsFsConfinement,
+    scratchDir: inputs.scratchDir,
+    chdir,
+    nodeModulesDir,
+    interpreterBind,
+    extraReadOnlyBinds,
+    net,
+    dropUid: inputs.dropUid,
+    dropGid: inputs.dropGid,
+    pathExists,
+    terminate: !joinLauncherNetNs,
+    joinLauncherNetNs,
+  });
+  return joinLauncherNetNs
+    ? { kind: "enforced-rootless-egress", bwrapArgv }
+    : { kind: "enforced", prelude: bwrapArgv };
 }
 
 /** Default on-disk probe. Tests inject a fake to stay off the filesystem. */

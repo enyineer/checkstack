@@ -175,7 +175,7 @@ const executeConfigSchemaV2 = z.object({
     .max(MAX_PATH_CHARS)
     .optional()
     .describe(
-      "Folder the script runs in (defaults to the folder Checkstack or the satellite runs in).",
+      "Folder the script runs in (defaults to a fresh temporary folder). With filesystem confinement on, only a system folder such as /usr or /etc can be used, and any other folder fails the run.",
     )
     .meta({ title: "Working directory" }),
   env: maxEntries({

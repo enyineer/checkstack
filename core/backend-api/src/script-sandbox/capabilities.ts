@@ -1,6 +1,5 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { networkInterfaces } from "node:os";
 
 /**
  * Per-process detection of which sandbox primitives the host kernel / process
@@ -26,7 +25,7 @@ export interface SandboxCapabilities {
    */
   rlimitNative: boolean;
   /** First namespace-capable wrapper found on PATH (Phase 2+ uses this). */
-  wrapper: "bwrap" | "nsjail" | "firejail" | null;
+  wrapper: "bwrap" | "firejail" | null;
   /**
    * Unprivileged user namespaces are usable (Phase 2+).
    *
@@ -44,7 +43,7 @@ export interface SandboxCapabilities {
   userNamespaces: boolean;
   /**
    * A network namespace can actually be DELIVERED via the chosen wrapper
-   * (Phase 3+). Only `bwrap` / `nsjail` are used to create the per-run net
+   * (Phase 3+). Only `bwrap` is used to create the per-run net
    * namespace here; `firejail`'s profile model is not used to deliver it, so a
    * firejail-only host reports `false` even though the kernel supports netns.
    * This guards against claiming a capability we cannot actually deliver.
@@ -60,7 +59,7 @@ export interface SandboxCapabilities {
    * path to the host network. This capability therefore only enables `deny`
    * (loopback-only IS the goal). Reaching real destinations under `allowlist`
    * (or applying a meaningful metadata block while keeping egress) additionally
-   * requires {@link netEgressIface} — see that field.
+   * requires {@link netEgressRootless}.
    */
   netNamespaces: boolean;
   /**
@@ -73,43 +72,12 @@ export interface SandboxCapabilities {
    */
   userNsCreatable: boolean;
   /**
-   * The host interface name that can plumb real egress INTO the child's net
-   * namespace (via `nsjail --macvlan_iface`), or `null` when egress cannot be
-   * plumbed on this host.
-   *
-   * Plumbing requires ALL of: a filter-capable wrapper (`nsjail`), the
-   * privilege to configure interfaces in the new namespace (CAP_NET_ADMIN —
-   * approximated here by euid root), and a usable non-loopback host interface.
-   * When this is `null`, `allowlist` and the keep-egress-but-block-metadata
-   * cases CANNOT be delivered without blackholing all traffic, so they
-   * degrade-and-surface to host net rather than engage a routeless namespace.
-   */
-  netEgressIface: string | null;
-  /**
-   * Static addressing for the child's macvlan endpoint, or `null` when it is
-   * not configured. A macvlan interface created inside the namespace comes up
-   * UNCONFIGURED — without an IP / netmask / default gateway it has no route, so
-   * `--macvlan_iface` ALONE still blackholes egress. nsjail addresses it with
-   * `--macvlan_vs_ip` / `--macvlan_vs_nm` / `--macvlan_vs_gw`.
-   *
-   * Reliably deriving a free address + the default gateway from the host is a
-   * genuine TOCTOU / collision footgun (the default route is not exposed by
-   * `os.networkInterfaces()`, and auto-picking an IP risks a clash), so v1 takes
-   * it EXPLICITLY from the operator via `CHECKSTACK_SANDBOX_MACVLAN_IP` /
-   * `_NM` / `_GW`. When unset, `allowlist` / metadata-block under a netns
-   * degrade-and-surface to host net rather than route into an unaddressed
-   * (blackholing) macvlan. This is the documented v1 allowlist-reachability
-   * limitation.
-   */
-  netEgressAddressing: MacvlanAddressing | null;
-  /**
    * A ROOTLESS userspace egress path can be plumbed into the child's net
-   * namespace via `slirp4netns`, for hosts that have NO privileged macvlan path
-   * (`netEgressIface === null`) but DO have unprivileged user namespaces — the
-   * common rootless-container case (rootless Podman/Docker).
+   * namespace via `slirp4netns`, for hosts that have unprivileged user
+   * namespaces, also rootless containers (rootless Podman/Docker).
    *
-   * Unlike macvlan, this needs NO CAP_NET_ADMIN, NO host uplink interface, and
-   * NO operator-supplied addressing: `slirp4netns` provides a userspace TCP/IP
+   * It needs NO CAP_NET_ADMIN, NO host uplink interface, and NO
+   * operator-supplied addressing: `slirp4netns` provides a userspace TCP/IP
    * stack and a `tap0` device inside the child's netns with DETERMINISTIC,
    * built-in static addressing (`10.0.2.0/24`, child `10.0.2.100`, gateway
    * `10.0.2.2`), so there is no TOCTOU/collision footgun to defer to the
@@ -122,13 +90,13 @@ export interface SandboxCapabilities {
    * namespace (see `rootless-egress.ts`).
    *
    * The nftables allowlist + always-on metadata block are filtered INSIDE this
-   * namespace exactly as on the macvlan path. The filter is loaded fail-closed
+   * namespace. The filter is loaded fail-closed
    * (default-drop egress is installed BEFORE `tap0` comes up), so a slirp4netns
    * that never readies leaves the child with no reachable egress rather than an
    * unfiltered one — egress is never unfiltered while `enforced.network` is true.
    *
-   * When `false`, `allowlist` / metadata-block fall back to the macvlan path if
-   * available, else degrade-and-surface to host net (never a blackhole).
+   * When `false`, `allowlist` / metadata-block degrade-and-surface to host net
+   * (never a blackhole).
    */
   netEgressRootless: boolean;
   /**
@@ -138,44 +106,6 @@ export interface SandboxCapabilities {
    * every mount. `userNsCreatable` is then false.
    */
   isolationError?: string;
-}
-
-/** Static addressing for the child's macvlan egress endpoint (nsjail). */
-export interface MacvlanAddressing {
-  /** Endpoint IP inside the child's namespace (`--macvlan_vs_ip`). */
-  ip: string;
-  /** Netmask for the endpoint (`--macvlan_vs_nm`). */
-  netmask: string;
-  /** Default gateway reachable from the endpoint (`--macvlan_vs_gw`). */
-  gateway: string;
-}
-
-/** Env vars supplying the macvlan endpoint addressing (see {@link MacvlanAddressing}). */
-export const MACVLAN_IP_ENV = "CHECKSTACK_SANDBOX_MACVLAN_IP";
-export const MACVLAN_NM_ENV = "CHECKSTACK_SANDBOX_MACVLAN_NM";
-export const MACVLAN_GW_ENV = "CHECKSTACK_SANDBOX_MACVLAN_GW";
-
-/**
- * Read the operator-supplied macvlan addressing from the environment. All three
- * of IP / netmask / gateway must be present and non-empty; a partial config is
- * treated as "not configured" (so the allowlist degrades-and-surfaces rather
- * than routing into a half-addressed endpoint).
- */
-function detectMacvlanAddressing(): MacvlanAddressing | null {
-  const ip = process.env[MACVLAN_IP_ENV]?.trim();
-  const netmask = process.env[MACVLAN_NM_ENV]?.trim();
-  const gateway = process.env[MACVLAN_GW_ENV]?.trim();
-  if (
-    ip === undefined ||
-    ip === "" ||
-    netmask === undefined ||
-    netmask === "" ||
-    gateway === undefined ||
-    gateway === ""
-  ) {
-    return null;
-  }
-  return { ip, netmask, gateway };
 }
 
 function detectPlatform(): SandboxCapabilities["platform"] {
@@ -202,7 +132,7 @@ function hasBinaryOnPath(binary: string): boolean {
 }
 
 function detectWrapper(): SandboxCapabilities["wrapper"] {
-  for (const candidate of ["bwrap", "nsjail", "firejail"] as const) {
+  for (const candidate of ["bwrap", "firejail"] as const) {
     if (hasBinaryOnPath(candidate)) {
       return candidate;
     }
@@ -313,29 +243,6 @@ function detectUserNamespacesToggle(): boolean {
   }
 }
 
-/**
- * Find a usable non-loopback host interface to plumb egress into the child's
- * net namespace via macvlan. Returns the first IPv4-or-IPv6, non-internal,
- * interface name, or `null` when none is usable.
- */
-function detectEgressIface(platform: SandboxCapabilities["platform"]): string | null {
-  if (platform !== "linux") return null;
-  let ifaces: ReturnType<typeof networkInterfaces>;
-  try {
-    ifaces = networkInterfaces();
-  } catch {
-    return null;
-  }
-  for (const [name, addrs] of Object.entries(ifaces)) {
-    if (addrs === undefined) continue;
-    // Skip loopback / internal interfaces; we need a real uplink.
-    if (addrs.some((a) => !a.internal)) {
-      return name;
-    }
-  }
-  return null;
-}
-
 /** The TUN device slirp4netns needs to create the namespace's tap0. */
 export const TUN_DEVICE = "/dev/net/tun";
 
@@ -353,27 +260,11 @@ function computeCapabilities(): SandboxCapabilities {
   const userNsCreatable = canUnshare && isolationError === undefined;
   const userNamespaces = userNsCreatable;
   const euidIsRoot = detectEuidIsRoot();
-  // Only wrappers we actually use to create the per-run net namespace count:
-  // bwrap (deny) and nsjail (deny + nftables allowlist). firejail is detected
-  // for reporting but never delivers the namespace here, so a firejail-only
-  // host must NOT claim netNamespaces it cannot deliver via the chosen wrapper.
-  const wrapperDeliversNetns = wrapper === "bwrap" || wrapper === "nsjail";
-  const netNamespaces = wrapperDeliversNetns && userNsCreatable;
-  // Egress plumbing (macvlan) needs nsjail + CAP_NET_ADMIN (euid root) + a real
-  // uplink interface. Without ALL three, a fresh netns is routeless and can
-  // ONLY deliver `deny`; allowlist / keep-egress-with-metadata-block degrade.
-  const netEgressIface =
-    wrapper === "nsjail" && netNamespaces && euidIsRoot
-      ? detectEgressIface(platform)
-      : null;
-  // The macvlan endpoint additionally needs static addressing to ROUTE (an
-  // unaddressed macvlan still blackholes). Only meaningful when we actually
-  // have a usable egress iface; taken explicitly from operator env (see
-  // detectMacvlanAddressing).
-  const netEgressAddressing =
-    netEgressIface === null ? null : detectMacvlanAddressing();
-  // Rootless egress (slirp4netns) is the fallback when the privileged macvlan
-  // path is unavailable. It needs: `bwrap` (it confines the command inside the
+  // Only bwrap creates the per-run net namespace. firejail is detected for
+  // reporting but never delivers the namespace here, so a firejail-only host
+  // must NOT claim netNamespaces.
+  const netNamespaces = wrapper === "bwrap" && userNsCreatable;
+  // Rootless egress (slirp4netns) needs: `bwrap` (it confines the command inside the
   // launcher's namespace), an actually-creatable unprivileged user+net
   // namespace (the same `unshare` the launcher runs), and `slirp4netns` + `nft`
   // on PATH. No CAP_NET_ADMIN, no host uplink, no operator addressing — the
@@ -401,8 +292,6 @@ function computeCapabilities(): SandboxCapabilities {
     userNamespaces,
     netNamespaces,
     userNsCreatable,
-    netEgressIface,
-    netEgressAddressing,
     netEgressRootless,
     ...(isolationError !== undefined && { isolationError }),
   };

@@ -31,7 +31,7 @@ import {
  *    `maxOutputBytes` surfaced for runner-side truncation (portable);
  *  - privilege drop via `uid`/`gid` (when euid is root);
  *  - the env denylist (via {@link buildSubprocessEnv});
- *  - filesystem isolation via a namespace wrapper (`bwrap`/`nsjail`) when one
+ *  - filesystem isolation via a namespace wrapper (`bwrap`) when one
  *    is present and the runner supplies a scratch dir (Phase 2, see
  *    {@link buildFilesystemLayer}); otherwise the layer degrades (or fails per
  *    `onUnavailable`) and the gap is surfaced;
@@ -40,7 +40,7 @@ import {
  *    `unrestricted`), COMPOSED into the SAME wrapper invocation as the FS layer
  *    so the two never fight over the net namespace — when network confinement
  *    is on the wrapper takes a fresh net namespace instead of `--share-net`,
- *    and for `allowlist` an nftables egress filter is installed (nsjail).
+ *    and for `allowlist` egress is plumbed and filtered with nftables.
  */
 
 export interface BuildSpawnHardeningInput {
@@ -62,8 +62,7 @@ export interface BuildSpawnHardeningInput {
   filesystem?: FilesystemRunInputs;
   /**
    * Path at which the runner WILL write the nftables egress ruleset (for the
-   * network allowlist / metadata-block filter installed via
-   * `nsjail --nftables_file`). The runner reads back {@link SpawnHardening.nftRuleset}
+   * network allowlist / metadata-block filter). The runner reads back {@link SpawnHardening.nftRuleset}
    * and writes it here before spawn. Omit on runners that cannot stage a file
    * (the network filter then degrades).
    */
@@ -113,7 +112,7 @@ export interface SpawnHardening {
   nodeMemoryFlagEnv?: Record<string, string>;
   /**
    * The nftables egress ruleset the runner must write to `nftRulesetPath`
-   * before spawn (consumed by `nsjail --nftables_file`). Undefined when no
+   * before spawn (loaded by the egress launcher). Undefined when no
    * filter is needed (FS-only, host net, or pure `deny`).
    */
   nftRuleset?: string;
@@ -284,7 +283,7 @@ export function buildSpawnHardening({
   //     root. `enforced.privilege` is therefore TRUE.
   //
   //  2. ROOT supervisor (legacy / some deployments: euid 0). The drop MUST be
-  //     performed by the NAMESPACE WRAPPER (`bwrap --uid` / `nsjail --user`),
+  //     performed by the NAMESPACE WRAPPER (`bwrap --uid`),
   //     NOT by `Bun.spawn`'s uid/gid (Bun silently ignores those - the child
   //     stays root). So a `drop-to-uid` only actually drops when the wrapper is
   //     engaged; the `enforced.privilege` verdict is deferred until after the FS
@@ -410,7 +409,7 @@ export function buildSpawnHardening({
   }
 
   // --- Layer: network (Phase 3) — resolved FIRST so it composes into the FS
-  // wrapper invocation (FS + net share ONE bwrap/nsjail call). The decision is
+  // wrapper invocation (FS + net share ONE bwrap call). The decision is
   // also what tells the FS layer whether to keep `--share-net` or take a fresh
   // net namespace.
   const networkDecision = buildNetworkLayer({ policy: policy.network, caps });
@@ -420,7 +419,7 @@ export function buildSpawnHardening({
       downgrades.push({
         layer: "network",
         reason:
-          "metadata/link-local egress block requested but not enforceable on this host: it needs a net namespace WITH real egress plumbed in (privileged macvlan: nsjail + CAP_NET_ADMIN + a usable host interface; or rootless: bwrap + an unprivileged user+net namespace + slirp4netns) so ordinary traffic still flows; a routeless namespace would sever ALL egress, so host net is kept; egress unrestricted (metadata NOT blocked)",
+          "metadata/link-local egress block requested but not enforceable on this host: it needs a net namespace WITH real egress plumbed in (bwrap + an unprivileged user+net namespace + slirp4netns) so ordinary traffic still flows; a routeless namespace would sever ALL egress, so host net is kept; egress unrestricted (metadata NOT blocked)",
       });
     } else {
       enforced.network = true;
@@ -473,6 +472,11 @@ export function buildSpawnHardening({
     nftRulesetPath,
   });
   switch (fsLayer.kind) {
+    case "refused": {
+      throw new SandboxUnavailableError([
+        { layer: "filesystem", reason: fsLayer.reason },
+      ]);
+    }
     case "off": {
       enforced.filesystem = true; // "off" is trivially "enforced as requested".
       break;
@@ -552,7 +556,7 @@ export function buildSpawnHardening({
         layer: "privilege",
         reason:
           "privilege drop-to-uid could not be enforced: it is performed by the " +
-          "namespace wrapper (bwrap/nsjail), which is not engaged for this run " +
+          "namespace wrapper (bwrap), which is not engaged for this run " +
           "(no filesystem confinement and no network namespace), and Bun's spawn " +
           "uid/gid is silently ignored; the child would run as host-root. Run " +
           "the supervisor as a non-root uid (the shipped images do) so the child " +
@@ -573,7 +577,7 @@ export function buildSpawnHardening({
   //
   // The wrapper engages a user namespace exactly when the FS/net layer built a
   // prelude (`enforced`) or the rootless-egress launcher (`enforced-rootless-
-  // egress`). Both `bwrap --unshare-all` and `nsjail` create the user (and PID)
+  // egress`). `bwrap --unshare-all` creates the user (and PID)
   // namespace, so the cap isolates the run and a single kill of the wrapper
   // reaps the whole fork tree.
   const runsInWrapperUserns =
@@ -645,7 +649,7 @@ export function buildSpawnHardening({
     throw new SandboxUnavailableError(downgrades);
   }
 
-  // Compose preludes outer-to-inner: the FS/net wrapper (bwrap/nsjail) sets up
+  // Compose preludes outer-to-inner: the FS/net wrapper (bwrap) sets up
   // the namespaces FIRST, then `prlimit` applies the rlimits INSIDE that
   // namespace, then the real command. Each prelude terminates with its own `--`.
   const captureCmdPrelude = [...fsPrelude, ...rlimitPrelude];

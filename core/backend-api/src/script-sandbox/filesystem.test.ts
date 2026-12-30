@@ -12,20 +12,7 @@ const LINUX_BWRAP: SandboxCapabilities = {
   userNamespaces: true,
   userNsCreatable: true,
   netNamespaces: true,
-  netEgressIface: null,
-  netEgressAddressing: null,
   netEgressRootless: false,
-};
-
-const LINUX_NSJAIL: SandboxCapabilities = {
-  ...LINUX_BWRAP,
-  wrapper: "nsjail",
-  netEgressIface: "eth0",
-  netEgressAddressing: {
-    ip: "10.0.0.2",
-    netmask: "255.255.255.0",
-    gateway: "10.0.0.1",
-  },
 };
 
 const LINUX_NO_WRAPPER: SandboxCapabilities = {
@@ -55,8 +42,6 @@ const MACOS: SandboxCapabilities = {
   userNamespaces: false,
   userNsCreatable: false,
   netNamespaces: false,
-  netEgressIface: null,
-  netEgressAddressing: null,
   netEgressRootless: false,
 };
 
@@ -124,19 +109,6 @@ describe("buildFilesystemLayer — privilege drop carried by the wrapper", () =>
     const joined = r.prelude.join(" ");
     expect(joined).toContain("--uid 65532");
     expect(joined).toContain("--gid 65532");
-  });
-
-  it("emits nsjail --user/--group when a drop target is supplied", () => {
-    const r = buildFilesystemLayer({
-      policy: fsPolicy({ mode: "scratch-only" }),
-      caps: LINUX_NSJAIL,
-      inputs: { scratchDir: "/tmp/run-uid2", dropUid: 65532, dropGid: 65532 },
-      pathExists: allExist,
-    });
-    if (r.kind !== "enforced") throw new Error("expected enforced");
-    const joined = r.prelude.join(" ");
-    expect(joined).toContain("--user 65532");
-    expect(joined).toContain("--group 65532");
   });
 
   it("omits the uid drop when no target is supplied", () => {
@@ -231,22 +203,6 @@ describe("buildFilesystemLayer — interpreter bind (P2 fix)", () => {
     expect(joined).not.toContain("--ro-bind /usr/local/bin/bun");
   });
 
-  it("nsjail ro-binds the interpreter too", () => {
-    const r = buildFilesystemLayer({
-      policy: fsPolicy({ mode: "scratch-only" }),
-      caps: LINUX_NSJAIL,
-      inputs: {
-        scratchDir: "/tmp/run-int3",
-        interpreterPath: "/opt/bun/bin/bun",
-      },
-      pathExists: allExist,
-      realpath: (p) => p,
-    });
-    if (r.kind !== "enforced") throw new Error("expected enforced");
-    expect(r.prelude.join(" ")).toContain(
-      "--bindmount_ro /opt/bun/bin/bun:/opt/bun/bin/bun",
-    );
-  });
 });
 
 describe("buildFilesystemLayer — network composition (Phase 3)", () => {
@@ -275,57 +231,6 @@ describe("buildFilesystemLayer — network composition (Phase 3)", () => {
     expect(r.prelude).toContain("--share-net");
   });
 
-  it("nsjail plumbs macvlan + installs the nftables ruleset for a namespaced allowlist", () => {
-    const r = buildFilesystemLayer({
-      policy: fsPolicy({ mode: "off" }),
-      caps: LINUX_NSJAIL,
-      inputs: {},
-      network: {
-        kind: "namespaced",
-        mode: "allowlist",
-        egressIface: "eth0",
-        egressAddressing: {
-          ip: "10.0.0.2",
-          netmask: "255.255.255.0",
-          gateway: "10.0.0.1",
-        },
-        nftRuleset: "table inet ...",
-      },
-      nftRulesetPath: "/tmp/egress.nft",
-      pathExists: allExist,
-    });
-    if (r.kind !== "enforced") throw new Error("expected enforced");
-    expect(r.prelude).toContain("--clone_newnet");
-    // Real uplink plumbed in so the allowed CIDR is reachable, not blackholed.
-    expect(r.prelude).toContain("--macvlan_iface");
-    expect(r.prelude).toContain("eth0");
-    // The endpoint must be ADDRESSED or the macvlan still blackholes (P3 NIT).
-    expect(r.prelude).toContain("--macvlan_vs_ip");
-    expect(r.prelude).toContain("10.0.0.2");
-    expect(r.prelude).toContain("--macvlan_vs_nm");
-    expect(r.prelude).toContain("255.255.255.0");
-    expect(r.prelude).toContain("--macvlan_vs_gw");
-    expect(r.prelude).toContain("10.0.0.1");
-    expect(r.prelude).toContain("--nftables_file");
-    expect(r.prelude).toContain("/tmp/egress.nft");
-    // FS off → host root bound so binaries still resolve.
-    expect(r.prelude.join(" ")).toContain("--bindmount /:/");
-  });
-
-  it("deny is routeless: clone_newnet but NO macvlan uplink, NO ruleset", () => {
-    const r = buildFilesystemLayer({
-      policy: fsPolicy({ mode: "off" }),
-      caps: LINUX_NSJAIL,
-      inputs: {},
-      network: { kind: "namespaced", mode: "deny" },
-      pathExists: allExist,
-    });
-    if (r.kind !== "enforced") throw new Error("expected enforced");
-    expect(r.prelude).toContain("--clone_newnet");
-    expect(r.prelude).not.toContain("--macvlan_iface");
-    expect(r.prelude).not.toContain("--nftables_file");
-  });
-
   it("builds a network-only bwrap wrapper (FS off) binding the host root", () => {
     const r = buildFilesystemLayer({
       policy: fsPolicy({ mode: "off" }),
@@ -348,29 +253,6 @@ describe("buildFilesystemLayer — network composition (Phase 3)", () => {
       pathExists: allExist,
     });
     expect(r.kind).toBe("off");
-  });
-});
-
-describe("buildFilesystemLayer — nsjail", () => {
-  it("builds an nsjail prelude with the equivalent bind set", () => {
-    const r = buildFilesystemLayer({
-      policy: fsPolicy({ mode: "scratch-plus-ro" }),
-      caps: LINUX_NSJAIL,
-      inputs: {
-        scratchDir: "/tmp/run-5",
-        nodeModulesDir: "/store/current/node_modules",
-      },
-      pathExists: allExist,
-    });
-    expect(r.kind).toBe("enforced");
-    if (r.kind !== "enforced") throw new Error("expected enforced");
-    expect(r.prelude[0]).toBe("nsjail");
-    const joined = r.prelude.join(" ");
-    expect(joined).toContain("--bindmount /tmp/run-5:/tmp/run-5");
-    expect(joined).toContain(
-      "--bindmount_ro /store/current/node_modules:/store/current/node_modules",
-    );
-    expect(joined).toContain("--cwd /tmp/run-5");
   });
 });
 
@@ -408,7 +290,7 @@ describe("buildFilesystemLayer — degrade paths", () => {
     });
     expect(r.kind).toBe("degrade");
     if (r.kind !== "degrade") throw new Error("expected degrade");
-    expect(r.reason).toContain("bwrap/nsjail");
+    expect(r.reason).toContain("bwrap wrapper");
   });
 
   it("degrades on a firejail-only host (profile model unsupported)", () => {
@@ -474,7 +356,7 @@ describe("extraReadOnlyPaths", () => {
       policy,
       caps: { ...LINUX_BWRAP, netEgressRootless: true },
       inputs: { scratchDir: "/tmp/run", extraReadOnlyPaths: ["/opt/chromium"] },
-      network: { kind: "namespaced", mode: "allowlist", egressPath: "rootless", nftRuleset: "x" },
+      network: { kind: "namespaced", mode: "allowlist", nftRuleset: "x" },
       nftRulesetPath: "/tmp/run/egress.nft",
       pathExists: exists,
       realpath: (path) => path,
@@ -482,6 +364,40 @@ describe("extraReadOnlyPaths", () => {
     expect(result.kind).toBe("enforced-rootless-egress");
     if (result.kind === "enforced-rootless-egress") {
       expect(result.bwrapArgv).toContain("/opt/chromium");
+    }
+  });
+});
+
+describe("buildFilesystemLayer - requested working directory", () => {
+  const build = (cwd: string | undefined, mode = "scratch-only") =>
+    buildFilesystemLayer({
+      policy: fsPolicy({ mode }),
+      caps: LINUX_BWRAP,
+      inputs: { scratchDir: "/tmp/run-cwd", ...(cwd === undefined ? {} : { cwd }) },
+      pathExists: allExist,
+      realpath: (p) => p,
+    });
+  const chdirOf = (result: ReturnType<typeof build>) => {
+    if (result.kind !== "enforced") throw new Error("expected enforced");
+    return result.prelude[result.prelude.indexOf("--chdir") + 1];
+  };
+
+  it("starts in the scratch dir when no folder is requested", () => {
+    expect(chdirOf(build(undefined))).toBe("/tmp/run-cwd");
+  });
+
+  it("starts in a requested folder the sandbox shows", () => {
+    expect(chdirOf(build("/usr/share"))).toBe("/usr/share");
+    expect(chdirOf(build("/tmp/run-cwd/sub"))).toBe("/tmp/run-cwd/sub");
+  });
+
+  it("refuses a folder the sandbox hides, naming it", () => {
+    for (const hidden of ["/opt/deploy", "/tmp/other", "/usr/../opt", "/usrx"]) {
+      const result = build(hidden);
+      expect(result.kind).toBe("refused");
+      if (result.kind === "refused") {
+        expect(result.reason).toContain("not visible in the script sandbox");
+      }
     }
   });
 });

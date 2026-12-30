@@ -16,12 +16,9 @@ describe("detectSandboxCapabilities", () => {
     expect(typeof caps.euidIsRoot).toBe("boolean");
     expect(typeof caps.hasPrlimit).toBe("boolean");
     expect(typeof caps.rlimitNative).toBe("boolean");
-    expect([null, "bwrap", "nsjail", "firejail"]).toContain(caps.wrapper);
+    expect([null, "bwrap", "firejail"]).toContain(caps.wrapper);
     expect(typeof caps.userNamespaces).toBe("boolean");
     expect(typeof caps.netNamespaces).toBe("boolean");
-    expect(
-      caps.netEgressIface === null || typeof caps.netEgressIface === "string",
-    ).toBe(true);
     expect(typeof caps.netEgressRootless).toBe("boolean");
   });
 
@@ -46,19 +43,6 @@ describe("detectSandboxCapabilities", () => {
     const caps = detectSandboxCapabilities();
     if (caps.platform !== "linux") {
       expect(caps.netEgressRootless).toBe(false);
-    }
-  });
-
-  it("only claims egress plumbing on a root nsjail host with a usable iface", () => {
-    __resetCapabilitiesCacheForTest();
-    const caps = detectSandboxCapabilities();
-    // netEgressIface gates the functional (non-blackhole) allowlist / metadata
-    // block. It is delivered via nsjail macvlan and needs CAP_NET_ADMIN (euid
-    // root). Never claim it without nsjail + root + a netns.
-    if (caps.netEgressIface !== null) {
-      expect(caps.wrapper).toBe("nsjail");
-      expect(caps.euidIsRoot).toBe(true);
-      expect(caps.netNamespaces).toBe(true);
     }
   });
 
@@ -102,14 +86,14 @@ describe("detectSandboxCapabilities", () => {
   it("never claims netNamespaces it cannot deliver via the chosen wrapper", () => {
     __resetCapabilitiesCacheForTest();
     const caps = detectSandboxCapabilities();
-    // netNamespaces is delivered ONLY via bwrap/nsjail here; a firejail-only or
+    // netNamespaces is delivered ONLY via bwrap here; a firejail-only or
     // wrapper-less host must report false even if the kernel supports netns.
     if (caps.wrapper === "firejail" || caps.wrapper === null) {
       expect(caps.netNamespaces).toBe(false);
     }
     // And it can only be true when a delivering wrapper + userns are present.
     if (caps.netNamespaces) {
-      expect(caps.wrapper === "bwrap" || caps.wrapper === "nsjail").toBe(true);
+      expect(caps.wrapper).toBe("bwrap");
       expect(caps.userNamespaces).toBe(true);
     }
   });

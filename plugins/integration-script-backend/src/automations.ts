@@ -154,7 +154,7 @@ export const shellRunConfigSchema = z.object({
     "x-help": {
       summary: "The folder the script starts in. Leave empty for a fresh temporary folder.",
       details:
-        "Use an absolute path. The folder must exist on the machine that runs the script.",
+        "Use an absolute path. The folder must exist on the machine that runs the script. With filesystem confinement on, only a system folder such as /usr or /etc can be used, and any other folder fails the run.",
       example: "/opt/deploy",
     },
   })

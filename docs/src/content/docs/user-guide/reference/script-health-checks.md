@@ -137,8 +137,12 @@ echo "base url for this environment: ${CHECKSTACK_ENV_BASE_URL}"
 
 ### Working directory
 
-`cwd` is optional and defaults to the satellite's current directory.
-Set it explicitly when your script reads relative paths.
+`cwd` is optional. Without it the script starts in a fresh temporary folder.
+
+With filesystem confinement on (the default on Linux), `cwd` can only be a
+read-only system folder such as `/usr` or `/etc`. The sandbox does not show any
+other folder of the host, so the run fails and the message names the folder. Set
+the field only when your script reads relative paths.
 
 ## Secrets in scripts
 
@@ -406,7 +410,7 @@ primitives (macOS, restricted containers, non-root), those strong
 layers degrade to the portable subset above and are reported per run
 rather than silently assumed.
 
-When a namespace wrapper (`bwrap` or `nsjail`) is installed, two more
+When the namespace wrapper (`bwrap`) is installed, two more
 layers become available:
 
 - **Filesystem isolation.** `filesystem.mode: "scratch-only"` confines
@@ -418,45 +422,28 @@ layers become available:
 - **Network egress control.** `network.mode: "deny"` drops the script
   into a fresh network namespace with loopback only - no outbound
   egress at all, covering `fetch`, raw sockets, and DNS at the kernel
-  level. A fresh namespace is routeless, so "no egress" is the default
-  and any wrapper (`bwrap` or `nsjail`) delivers `deny`.
+  level. A fresh namespace is routeless, so "no egress" is the default.
   `network.mode: "allowlist"` permits only the listed IPv4/IPv6 CIDRs
   (v1 is IP/CIDR only; resolve domains yourself or front them with an
   egress proxy). Because a fresh namespace is routeless, `allowlist`
-  additionally plumbs real egress into it - either a privileged `nsjail`
-  macvlan uplink, or a rootless `slirp4netns` userspace stack on
-  unprivileged hosts - so the allowed destinations are actually
-  reachable, then filters with nftables. When
+  additionally plumbs real egress into it with a `slirp4netns` userspace
+  stack, so the allowed destinations are actually reachable, then filters
+  with nftables. When
   `denyLinkLocalAndMetadata` is on (the default) the
   link-local and cloud-metadata ranges (`169.254.0.0/16`, `fe80::/10`,
   `fc00::/7`) are always blocked, so a script cannot reach
   `169.254.169.254` to exfiltrate instance credentials.
 
-  Reachability matters: `allowlist` and the always-on metadata block
-  only engage when real egress can be plumbed, by one of two paths.
-
-  - **Privileged macvlan** (`nsjail` running as root + a usable host
-    interface): the macvlan interface comes up unaddressed and has no
-    route, so a static address triple is required or the allowlist would
-    blackhole the allowed destinations. Supply it explicitly with the
-    `CHECKSTACK_SANDBOX_MACVLAN_IP`, `CHECKSTACK_SANDBOX_MACVLAN_NM`, and
-    `CHECKSTACK_SANDBOX_MACVLAN_GW` environment variables (deriving a
-    free address and the default gateway from the host automatically is a
-    collision/TOCTOU footgun, so it is taken from the operator).
-  - **Rootless slirp4netns** (`bwrap` + unprivileged user namespaces +
-    `slirp4netns` on PATH): a userspace TCP/IP stack with deterministic
-    built-in addressing - no root, no host interface, and no operator
-    configuration needed. The platform loads the nftables filter
-    fail-closed (default-drop before the device comes up), so there is no
-    unfiltered window. This is the common rootless-container case.
-
-  The privileged path is preferred when available, then the rootless
-  path. On a host that can deliver NEITHER (user namespaces disabled, no
-  wrapper, or non-Linux), `allowlist` and the metadata block do **not**
-  engage a routeless namespace - that would blackhole all traffic,
-  including the allowed destinations. Instead they keep the host network
-  and the gap is reported per run. `deny` (loopback-only) always works
-  wherever a namespace can be created.
+  Reachability matters: `allowlist` and the always-on metadata block only
+  engage when real egress can be plumbed. That needs `bwrap`, unprivileged user
+  namespaces, `slirp4netns` and `nft` on PATH and `/dev/net/tun`; no root, host
+  interface or configuration. The platform loads the nftables filter fail-closed
+  (default-drop before the device comes up), so there is no unfiltered window.
+  On a host that cannot do this, `allowlist` and the metadata block do **not**
+  engage a routeless namespace - that would blackhole all traffic, including the
+  allowed destinations. Instead they keep the host network and the gap is
+  reported per run. `deny` (loopback-only) always works wherever a namespace can
+  be created.
 
 The filesystem and network layers compose into a single wrapper
 invocation: enabling network confinement makes the same wrapper take a

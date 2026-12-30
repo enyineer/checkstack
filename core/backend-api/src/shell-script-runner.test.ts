@@ -139,7 +139,7 @@ describe("defaultShellScriptRunner — sandbox default profile", () => {
     // every dropped layer — it does not refuse to run.
     const hasWrapper =
       process.platform === "linux" &&
-      Bun.spawnSync(["sh", "-c", "command -v bwrap || command -v nsjail"])
+      Bun.spawnSync(["sh", "-c", "command -v bwrap"])
         .exitCode === 0;
     const result = await defaultShellScriptRunner.run({
       script: "echo ok",
