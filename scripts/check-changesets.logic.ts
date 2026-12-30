@@ -13,7 +13,7 @@
  *   spelled exactly `BREAKING CHANGES:` on its own line.
  * - `@checkstack/sdk` is generated and released by the release tooling; a
  *   changeset never names it.
- * - While the 1.0 release is pending, some changeset bumps every public package
+ * - While the 1.0 release is pending, some changeset should bump every public package
  *   that is still on 0.x `major` (`findPackagesLeftBelowOne`).
  */
 const BUMPS = new Set(["major", "minor", "patch"]);

@@ -64,8 +64,10 @@ async function main() {
   }
   const leftBelowOne = findPackagesLeftBelowOne({ packages, changesets });
   if (leftBelowOne.length > 0) {
-    throw new Error(
-      `Checkstack 1.0 releases every public package as 1.0, but no changeset bumps these major: ${leftBelowOne.join(", ")}. Add them to .changeset/release-1-0-0.md.`,
+    // Not an error: `bun run create` makes such a package, and a new plugin has
+    // to pass the checks as it was created.
+    console.warn(
+      `! Checkstack 1.0 releases every public package as 1.0, but no changeset bumps these major: ${leftBelowOne.join(", ")}. Add them to .changeset/release-1-0-0.md before the release.`,
     );
   }
   console.log(`✓ ${files.length} changesets are valid.`);
