@@ -45,7 +45,13 @@ export interface S3ClientOptions {
   /** Also trust Checkstack's trusted certificates (default on). */
   trustCheckstackCertificates?: boolean;
   fetchImpl?: S3Fetch;
+  /** Time limit of a request without a body. Tests shorten it. */
+  timeoutMs?: number;
 }
+
+const REQUEST_TIMEOUT_MS = 30_000;
+/** The slowest upload that is still given time to finish. */
+const MIN_UPLOAD_BYTES_PER_MS = 128;
 
 /** An S3 request that did not succeed, with the service's own error code. */
 export class S3Error extends Error {
@@ -173,12 +179,32 @@ export function createS3Client(options: S3ClientOptions) {
       trust: options.trustCheckstackCertificates,
       caCertificate: options.caCertificate,
     });
-    return doFetch(url.toString(), {
+    const timeoutMs =
+      (options.timeoutMs ?? REQUEST_TIMEOUT_MS) +
+      Math.ceil((body?.byteLength ?? 0) / MIN_UPLOAD_BYTES_PER_MS);
+    const abort = new AbortController();
+    const timer = setTimeout(
+      () =>
+        abort.abort(
+          new DOMException("S3 did not answer in time.", "TimeoutError"),
+        ),
+      timeoutMs,
+    );
+    const response = await doFetch(url.toString(), {
+      signal: abort.signal,
       method,
       headers: sendable,
       ...(body === undefined ? {} : { body: body as Uint8Array<ArrayBuffer> }),
       ...(ca === undefined ? {} : { tls: { ca: ca.join("\n") } }),
+    }).catch((error: unknown) => {
+      clearTimeout(timer);
+      throw error;
     });
+    // A download is read at the caller's pace, so only its start is timed.
+    // Every other answer is small and read under the same limit.
+    if (method === "GET" && key !== undefined) clearTimeout(timer);
+    else timer.unref?.();
+    return response;
   };
 
   return {
