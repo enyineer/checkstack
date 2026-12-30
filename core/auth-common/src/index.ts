@@ -10,6 +10,8 @@ export {
   type AuthStrategyDto,
   type EnabledAuthStrategyDto,
   authContract,
+  ApplicationUsageSchema,
+  type ApplicationUsage,
 } from "./rpc-contract";
 export {
   DEFAULT_MCP_OAUTH_SETTINGS,

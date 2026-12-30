@@ -20,6 +20,12 @@ External applications provide programmatic access to the Checkstack API for non-
 
 New applications are automatically assigned the `applications` role. If your administrators gave that role permissions, you can only create an application when you hold them yourself. Assign additional roles via the inline checkboxes in the Applications table.
 
+## Deleting an application
+
+The secret stops working at once. Before you confirm, Checkstack lists what runs as the application, such as automations that use it as their service account. Give each of them another service account first. An automation whose service account is gone records a failed run that says so each time it is triggered.
+
+A plugin reports its own uses through the `applicationUsageExtensionPoint` of `@checkstack/auth-backend-api`.
+
 ## Token format
 
 Application secrets follow a structured format:

@@ -27,7 +27,9 @@ import {
 import { CHANGES_SAVED, userFacingErrorText, doneText, requiredMessage } from "@checkstack/common";
 import { Plus, RotateCcw } from "lucide-react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
-import { AuthApi } from "@checkstack/auth-common";
+import { AuthApi, type ApplicationUsage } from "@checkstack/auth-common";
+import { applicationDeleteFacts } from "./applicationUsage.logic";
+import { ApplicationUses } from "./ApplicationUses";
 import type { Role } from "../api";
 import { RolesCell } from "./RolesCell";
 
@@ -51,7 +53,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
   canManageApplications,
 }) => {
   const authClient = usePluginClient(AuthApi);
-
+  
   const confirm = useConfirm();
   const toast = useToast();
   const [newSecretDialog, setNewSecretDialog] = useState<{
@@ -126,10 +128,20 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
   };
 
   const handleDeleteApplication = async (id: string) => {
+    let usage: ApplicationUsage | undefined;
+    try {
+      usage = await authClient.getApplicationUsage.call({ id });
+    } catch {
+      usage = undefined;
+    }
+    const { loses, shown, more } = applicationDeleteFacts({ usage });
     const confirmed = await confirm.confirmDelete({
       type: "application",
       name: applications.find((entry) => entry.id === id)?.name ?? "this application",
-      loses: "Its secret stops working at once.",
+      loses,
+      ...(shown.length > 0 || more
+        ? { details: <ApplicationUses shown={shown} more={more} /> }
+        : {}),
     });
     if (confirmed) deleteApplicationMutation.mutate({ id });
   };

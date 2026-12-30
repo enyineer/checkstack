@@ -74,6 +74,25 @@ const ConcreteObjectIdSchema = ResourceIdSchema.refine((id) => id !== "*", {
   message: "Name one resource. Use setCreateGrant for the right to create.",
 });
 
+/** What runs as an application: asked before it is deleted. */
+export const ApplicationUsageSchema = z.object({
+  /** Only what the caller may read. */
+  uses: z.array(
+    z.object({
+      /** What it is, e.g. "Automation". */
+      kindLabel: z.string(),
+      name: z.string(),
+      /** Where it is changed. */
+      href: z.string().optional(),
+    }),
+  ),
+  /** How many more things use it that the caller may not see. */
+  hiddenCount: z.number().int(),
+  /** False when a plugin could not answer: more may use it than listed. */
+  complete: z.boolean(),
+});
+export type ApplicationUsage = z.infer<typeof ApplicationUsageSchema>;
+
 const TeamRoleSchema = z.enum(TEAM_ROLES);
 
 /** What a team grant is checked against on a resource. */
@@ -2108,6 +2127,28 @@ export const authContract = {
       }),
     )
     .output(z.void()),
+
+  getApplicationUsage: proc({
+    docs: {
+      summary: "List what runs as an application",
+      errors: [{ code: "NOT_FOUND", when: "No application has this id." }],
+    },
+    ai: {
+      label: "List what uses an application",
+      effect: "read",
+      description:
+        "List the automations and other objects that run as an API application (service account). Check this before {{tool:auth.deleteApplication}}.",
+    },
+    userType: "user",
+    access: [authAccess.applications],
+  })
+    .route({ method: "GET" })
+    .input(
+      z.object({
+        id: ResourceIdSchema.describe("Id of the application, from auth.getApplications."),
+      }),
+    )
+    .output(ApplicationUsageSchema),
 
   deleteApplication: proc({
     docs: {

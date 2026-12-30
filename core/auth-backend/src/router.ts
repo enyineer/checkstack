@@ -60,6 +60,9 @@ import { hashPassword } from "better-auth/crypto";
 import * as schema from "./schema";
 import { searchPermitted } from "./search-permitted";
 import { TeamNotFoundError, RelationTupleStore } from "./relation-tuple-store";
+import { aggregateApplicationUsage } from "./application-usage";
+import { createFilterAccessibleIds } from "@checkstack/command-backend-api";
+import type { ApplicationUsageContributor } from "@checkstack/auth-backend-api";
 import { createExplainAccess, type ProcedureResolver } from "./explain-access-handler";
 
 /** Narrow the store's string relation to the team-role union. */
@@ -448,6 +451,8 @@ export const createAuthRouter = (
      * last system). Undefined until every plugin is ready, and in tests.
      */
     getEmitHook?: () => EmitHookFn | undefined;
+    /** What other plugins report running as an application. */
+    listApplicationUsageContributors?: () => readonly ApplicationUsageContributor[];
   } = {},
 ) => {
   // Typed reads of the auth plugin's `defineSettings` rows (registration, MCP).
@@ -2664,6 +2669,27 @@ export const createAuthRouter = (
     },
   );
 
+  const getApplicationUsage = os.getApplicationUsage.handler(
+    async ({ input: { id }, context }) => {
+      const [existing] = await internalDb
+        .select({ id: schema.application.id })
+        .from(schema.application)
+        .where(eq(schema.application.id, id))
+        .limit(1);
+      if (!existing) throw notFound({ what: "Application", id });
+      return aggregateApplicationUsage({
+        contributors: sessionDeps.listApplicationUsageContributors?.() ?? [],
+        applicationId: id,
+        filterReadableIds: createFilterAccessibleIds({
+          user: context.user,
+          auth: context.auth,
+        }),
+        onError: ({ contributorId, message }) =>
+          context.logger.warn(`Application usage source "${contributorId}" failed: ${message}`),
+      });
+    },
+  );
+
   const deleteApplication = os.deleteApplication.handler(
     async ({ input: { id }, context }) => {
       // Check if application exists
@@ -4860,6 +4886,7 @@ export const createAuthRouter = (
     getApplications,
     createApplication,
     updateApplication,
+    getApplicationUsage,
     deleteApplication,
     regenerateApplicationSecret,
     enrichApplicationPrincipal,

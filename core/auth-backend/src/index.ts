@@ -71,9 +71,11 @@ import { createPasswordReset } from "./password-reset";
 import { createSocialLinkingHooks } from "./social-account-linking";
 import { createLinkByCodeService } from "./link-by-code";
 import { createLinkCodeChannelRegistry } from "./link-code-channels";
+import { createApplicationUsageRegistry } from "./application-usage";
 import {
   authStrategyExtensionPoint,
   linkCodeChannelExtensionPoint,
+  applicationUsageExtensionPoint,
   CLIENT_IP_HEADER,
   clientIpForLimits,
   trustedProxyHopsFromEnv,
@@ -247,6 +249,15 @@ export default createBackendPlugin({
       create: ({ plugin }) => ({
       register: (provider) => linkCodeChannels.register({ provider, owner: plugin }),
     }),
+    });
+
+    const applicationUsage = createApplicationUsageRegistry();
+    env.registerExtensionPoint({
+      ref: applicationUsageExtensionPoint,
+      create: ({ plugin }) => ({
+        register: (contributor) =>
+          applicationUsage.register({ contributor, owner: plugin }),
+      }),
     });
 
     env.registerExtensionPoint({
@@ -1146,6 +1157,7 @@ export default createBackendPlugin({
           resolvedAuthCache,
           {
             getEmitHook: () => emitHookRef,
+            listApplicationUsageContributors: applicationUsage.list,
             // `auth.explainAccess` on a procedure reads its contract metadata.
             resolveProcedure: ({ pluginId, procedure }) => {
               const router = contractRegistry.getContracts().get(pluginId) as

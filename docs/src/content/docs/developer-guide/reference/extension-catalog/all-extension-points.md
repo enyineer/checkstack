@@ -15,6 +15,7 @@ Every backend extension point, grouped by plugin. Each plugin heading links to t
 
 ### [auth-backend-api](/checkstack/developer-guide/reference/extension-catalog/auth-backend-api/)
 
+- `auth.applicationUsage` (`@checkstack/auth-backend-api`): Report what runs as an API application, so it is shown before one is deleted.
 - `auth.linkCodeChannel` (`@checkstack/auth-backend-api`): Contribute the "deliver a link code to a user's confirmed channel" implementation (notification-backend does).
 - `auth.strategy` (`@checkstack/auth-backend-api`): Contribute a sign-in method (email and password, an OAuth / OIDC provider, LDAP, SAML, a custom protocol).
 

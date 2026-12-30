@@ -2,9 +2,11 @@ import { pluginMetadata } from "@checkstack/auth-common";
 import { createExtensionPoint } from "@checkstack/backend-api";
 import type { AuthStrategy } from "./strategy";
 import type { LinkCodeChannelExtensionPoint } from "./link-code";
+import type { ApplicationUsageExtensionPoint } from "./application-usage";
 
 export * from "./strategy";
 export * from "./strategy-test";
+export * from "./application-usage";
 export * from "./link-code";
 export * from "./link-flow";
 export * from "./oauth-urls";
@@ -46,5 +48,16 @@ export const linkCodeChannelExtensionPoint =
     id: "linkCodeChannel",
     contributions: { register: { ids: "local" } },
     description: "Contribute the \"deliver a link code to a user's confirmed channel\" implementation (notification-backend does).",
+    since: "1.0.0",
+  });
+
+/** Report what runs as an API application, so it is shown before one is deleted. */
+export const applicationUsageExtensionPoint =
+  createExtensionPoint<ApplicationUsageExtensionPoint>({
+    plugin: pluginMetadata,
+    id: "applicationUsage",
+    contributions: { register: { ids: "given" } },
+    description:
+      "Report what runs as an API application, so it is shown before one is deleted.",
     since: "1.0.0",
   });

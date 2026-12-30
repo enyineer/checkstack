@@ -7,6 +7,30 @@ Slots and extension points owned by `@checkstack/auth-backend-api`. This page is
 
 ## Backend extension points
 
+### `auth.applicationUsage`
+
+Report what runs as an API application, so it is shown before one is deleted.
+
+- Export: `applicationUsageExtensionPoint` from `@checkstack/auth-backend-api`
+- Defined in: `core/auth-backend-api/src/index.ts`
+- Interface: `ApplicationUsageExtensionPoint`
+
+Interface (`ApplicationUsageExtensionPoint`):
+
+```ts
+register(contributor: ApplicationUsageContributor): void;
+```
+
+Usage:
+
+```ts
+import { applicationUsageExtensionPoint } from "@checkstack/auth-backend-api";
+
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
+env.getExtensionPoint(applicationUsageExtensionPoint).register(contributor); // contributor: ApplicationUsageContributor
+```
+
 ### `auth.linkCodeChannel`
 
 Contribute the "deliver a link code to a user's confirmed channel" implementation (notification-backend does).
