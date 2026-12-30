@@ -114,6 +114,7 @@ async function setup() {
     providers,
     providerConfig,
     library,
+    recheckProvider: async () => {},
   } as Partial<VoiceRouterDeps> as VoiceRouterDeps);
   const as = (user: typeof manager | typeof secretUser | typeof admin | typeof service) => {
     const context = createMockRpcContext({

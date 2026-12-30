@@ -120,6 +120,12 @@ Being alerted is enough to acknowledge **that alert**: the Acknowledge button, t
 > [!IMPORTANT]
 > When you save a policy, and while you edit it, the editor lists the people it alerts who lack the **Respond to on-call alerts** capability. They are still alerted and can acknowledge the alerts sent to them. Give them the capability or the team Responder role if they should also answer other alerts or resolve alerts. It also lists the people no channel outside Checkstack reaches: nothing is set up or confirmed, or they switched every channel off. An alert to them only appears in the app. The schedule editor shows the same for the people of its layers, and Home counts the systems concerned as a [coverage gap](/checkstack/user-guide/concepts/home/#coverage-gaps).
 
+### When phone calls fail
+
+Checkstack checks the active phone provider every five minutes without calling anybody, and also learns from every call. While the provider cannot place calls, the [problem](/checkstack/user-guide/reference/problem-kinds/) **Phone calls are not working** is open and administrators of the phone provider are told on their other channels, never by phone. The provider settings show the reason and a **Test** button.
+
+An alert call that fails is recorded on the alert's timeline with the reason. The other channels of the same person deliver as usual, and escalation follows the step's timer: a phone call counts as pending until it ends, so a failed call does not bring the next step forward. A person who can only be reached by phone is therefore not replaced early.
+
 ### The timeline
 
 Open an on-call alert to see which step it is on, and what happened: which step was alerted, which people, on which channel and whether the delivery worked (for a phone call: whether somebody picked up), who declined or asked to escalate on a phone call, escalations (and whether the timer or a person caused them), steps skipped because nobody was on call or the schedule could not be read, the acknowledgement and how it came in.

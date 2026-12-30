@@ -3662,7 +3662,7 @@ export interface CheckstackClient {
      */
     setLevel: InferClient<typeof UsageReportingApi>["setLevel"];
   };
-  voice: Omit<InferClient<typeof VoiceApi>, "addPronunciation" | "configureSpeechServer" | "createCallFlow" | "deleteCallFlow" | "deletePronunciation" | "getAssistantSettings" | "getCall" | "getCallFlow" | "getCallRetentionSettings" | "getProviderConfig" | "getSpeechLibrary" | "getVoiceStatus" | "installSpeechEntry" | "listCallFlows" | "listFlowNodeTypes" | "listPronunciations" | "listProviders" | "previewAssistantText" | "previewFlow" | "previewSpeech" | "setActiveProvider" | "setAssistantSettings" | "setCallRetentionSettings" | "setProviderConfig" | "setSpeechDefaults" | "setSpeechVoice" | "testCall" | "testProviderConnection" | "testSpeechServer" | "uninstallSpeechEntry" | "updateCallFlow" | "updatePronunciation" | "validateFlow"> & {
+  voice: Omit<InferClient<typeof VoiceApi>, "addPronunciation" | "configureSpeechServer" | "createCallFlow" | "deleteCallFlow" | "deletePronunciation" | "getAssistantSettings" | "getCall" | "getCallFlow" | "getCallRetentionSettings" | "getProviderConfig" | "getProviderHealth" | "getSpeechLibrary" | "getVoiceStatus" | "installSpeechEntry" | "listCallFlows" | "listFlowNodeTypes" | "listPronunciations" | "listProviders" | "previewAssistantText" | "previewFlow" | "previewSpeech" | "setActiveProvider" | "setAssistantSettings" | "setCallRetentionSettings" | "setProviderConfig" | "setSpeechDefaults" | "setSpeechVoice" | "testCall" | "testProviderConnection" | "testSpeechServer" | "uninstallSpeechEntry" | "updateCallFlow" | "updatePronunciation" | "validateFlow"> & {
     /**
      * Teach calls how to say a word..
      * Side effects: Re-renders the prerecorded prompts of the call flows in the background.
@@ -3708,6 +3708,10 @@ export interface CheckstackClient {
      * Get a provider's settings form and stored values (secrets removed)..
      */
     getProviderConfig: InferClient<typeof VoiceApi>["getProviderConfig"];
+    /**
+     * Whether the active phone provider can place calls..
+     */
+    getProviderHealth: InferClient<typeof VoiceApi>["getProviderHealth"];
     /**
      * The speech library: every engine calls can speak and listen with, its requirements, licenses and per-server install state..
      */

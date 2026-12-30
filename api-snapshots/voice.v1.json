@@ -948,6 +948,68 @@
         "type": "object"
       }
     },
+    "getProviderHealth": {
+      "input": {
+        "properties": {},
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "broken": {
+            "additionalProperties": false,
+            "properties": {
+              "failedAlertCalls": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "problemId": {
+                "maxLength": 64,
+                "type": "string"
+              },
+              "providerId": {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              "providerName": {
+                "maxLength": 120,
+                "type": "string"
+              },
+              "reason": {
+                "maxLength": 500,
+                "type": "string"
+              },
+              "since": {
+                "maxLength": 40,
+                "type": "string"
+              },
+              "stage": {
+                "enum": [
+                  "setup",
+                  "reach",
+                  "sign-in",
+                  "call"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "providerId",
+              "providerName",
+              "stage",
+              "reason",
+              "since",
+              "failedAlertCalls"
+            ],
+            "type": "object"
+          }
+        },
+        "type": "object"
+      }
+    },
     "getSpeechLibrary": {
       "input": null,
       "operationType": "query",

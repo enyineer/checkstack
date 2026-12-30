@@ -95,6 +95,7 @@ describe("voice backend", () => {
     expect(t.workers.map((w) => w.names.queue).toSorted()).toEqual([
       "voice-place-call",
       "voice-prerender-clips",
+      "voice-recheck-phone-provider",
     ]);
   });
 

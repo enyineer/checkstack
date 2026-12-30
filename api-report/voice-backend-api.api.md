@@ -175,6 +175,11 @@ type ParsedNodeConfig = { ok: true; config: unknown; } | { ok: false; problems: 
 interface Pcm16 { samples: Int16Array; sampleRate: number; }
 ```
 
+### PhoneConnectionTestOutcome
+```ts
+type PhoneConnectionTestOutcome = ConnectionTestOutcome & ({ ok: true; checked: PhoneCheckStage; } | { ok: false; failure: CallFailure; });
+```
+
 ### PlaceCallArgs
 ```ts
 interface PlaceCallArgs<TConfig = unknown> { config: TConfig; request: PlaceCallRequest; onEvent: (event: CallEvent) => Promise<void>; tts: TtsSynthesizer; stt: SpeechTranscriber; assistant: CallResponder; flowNodes: FlowNodeRegistry; signal?: AbortSignal; }
@@ -367,7 +372,7 @@ interface TtsVoice { id: string; label: Text; locales?: readonly string[]; }
 
 ### VoiceProvider
 ```ts
-interface VoiceProvider<TConfig = unknown> extends RegistryDefinition<TConfig, VoiceProviderCapabilities> { placeCall(args: PlaceCallArgs<TConfig>): Promise<void>; testConnection?(args: { config: TConfig; to: string; }): Promise<ConnectionTestOutcome>; }
+interface VoiceProvider<TConfig = unknown> extends RegistryDefinition<TConfig, VoiceProviderCapabilities> { placeCall(args: PlaceCallArgs<TConfig>): Promise<void>; testConnection?(args: { config: TConfig; to: string; }): Promise<PhoneConnectionTestOutcome>; }
 ```
 
 ### VoiceProviderCapabilities

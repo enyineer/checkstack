@@ -45,11 +45,6 @@ type AssistantSettings = z.infer<typeof AssistantSettingsSchema>;
 const AssistantSettingsSchema: z.ZodObject<{ engineInstalled: z.ZodBoolean; connectionId: z.ZodNullable<z.ZodString>; connections: z.ZodArray<z.ZodObject<{ id: z.ZodString; label: z.ZodString; }, z.core.$strip>>; available: z.ZodBoolean; reason: z.ZodOptional<z.ZodString>; }, z.core.$strip>
 ```
 
-### CALL_LIFECYCLE_EVENTS
-```ts
-const CALL_LIFECYCLE_EVENTS: readonly ["ringing", "answered", "no_answer", "busy", "failed", "completed"]
-```
-
 ### CALL_OUTCOMES
 ```ts
 const CALL_OUTCOMES: readonly ["acknowledge", "escalate", "decline", "timeout", "hangup"]
@@ -72,7 +67,17 @@ type CallEvent = z.infer<typeof CallEventSchema>;
 
 ### CallEventSchema
 ```ts
-const CallEventSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ type: z.ZodEnum<{ failed: "failed"; completed: "completed"; ringing: "ringing"; answered: "answered"; no_answer: "no_answer"; busy: "busy"; }>; callId: z.ZodString; at: z.ZodString; detail: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodObject<{ type: z.ZodLiteral<"digits">; callId: z.ZodString; at: z.ZodString; stepId: z.ZodString; digits: z.ZodString; }, z.core.$strip>, z.ZodObject<{ type: z.ZodLiteral<"timeout">; callId: z.ZodString; at: z.ZodString; stepId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ type: z.ZodLiteral<"speech">; callId: z.ZodString; at: z.ZodString; stepId: z.ZodString; text: z.ZodString; confidence: z.ZodNumber; reply: z.ZodOptional<z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"intent">; intent: z.ZodString; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"speak">; text: z.ZodString; }, z.core.$strip>], "kind">>; }, z.core.$strip>], "type">
+const CallEventSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ type: z.ZodEnum<{ completed: "completed"; ringing: "ringing"; answered: "answered"; no_answer: "no_answer"; busy: "busy"; }>; callId: z.ZodString; at: z.ZodString; detail: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodObject<{ type: z.ZodLiteral<"failed">; callId: z.ZodString; at: z.ZodString; failure: z.ZodDiscriminatedUnion<[z.Z ...[len=1441 sha1=b549e0064883]
+```
+
+### CallFailure
+```ts
+type CallFailure = z.infer<typeof CallFailureSchema>;
+```
+
+### CallFailureSchema
+```ts
+const CallFailureSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ cause: z.ZodLiteral<"provider">; stage: z.ZodEnum<{ call: "call"; "sign-in": "sign-in"; setup: "setup"; reach: "reach"; }>; message: z.ZodString; }, z.core.$strip>, z.ZodObject<{ cause: z.ZodLiteral<"callee">; message: z.ZodString; }, z.core.$strip>, z.ZodObject<{ cause: z.ZodLiteral<"unknown">; message: z.ZodString; }, z.core.$strip>], "cause">
 ```
 
 ### CallFlow
@@ -620,6 +625,16 @@ type NodePosition = z.infer<typeof NodePositionSchema>;
 const NodePositionSchema: z.ZodObject<{ x: z.ZodNumber; y: z.ZodNumber; }, z.core.$strip>
 ```
 
+### PHONE_CHECK_STAGES
+```ts
+const PHONE_CHECK_STAGES: readonly ["setup", "reach", "sign-in", "call"]
+```
+
+### PHONE_PROVIDER_PROBLEM_RECOVERY_MS
+```ts
+const PHONE_PROVIDER_PROBLEM_RECOVERY_MS: 0
+```
+
 ### PORT_INVALID
 ```ts
 const PORT_INVALID: "invalid"
@@ -658,6 +673,21 @@ type PauseConfig = z.infer<typeof PauseConfigSchema>;
 ### PauseConfigSchema
 ```ts
 const PauseConfigSchema: z.ZodObject<{ seconds: z.ZodNumber; }, z.core.$strip>
+```
+
+### PhoneCheckStage
+```ts
+type PhoneCheckStage = z.infer<typeof PhoneCheckStageSchema>;
+```
+
+### PhoneCheckStageSchema
+```ts
+const PhoneCheckStageSchema: z.ZodEnum<{ call: "call"; "sign-in": "sign-in"; setup: "setup"; reach: "reach"; }>
+```
+
+### PhoneProviderFollowResource
+```ts
+interface PhoneProviderFollowResource { providerId: string; label: string; }
 ```
 
 ### PlaceCallRequest
@@ -748,6 +778,16 @@ const PronunciationSchema: z.ZodObject<{ word: z.ZodString; kind: z.ZodEnum<{ re
 ### ProviderConfigViewSchema
 ```ts
 const ProviderConfigViewSchema: z.ZodObject<{ providerId: z.ZodString; displayName: z.ZodString; schema: z.ZodRecord<z.ZodString, z.ZodUnknown>; config: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; storedSecretFields: z.ZodArray<z.ZodString>; }, z.core.$strip>
+```
+
+### ProviderHealth
+```ts
+type ProviderHealth = z.infer<typeof ProviderHealthSchema>;
+```
+
+### ProviderHealthSchema
+```ts
+const ProviderHealthSchema: z.ZodObject<{ broken: z.ZodOptional<z.ZodObject<{ providerId: z.ZodString; providerName: z.ZodString; stage: z.ZodEnum<{ call: "call"; "sign-in": "sign-in"; setup: "setup"; reach: "reach"; }>; reason: z.ZodString; since: z.ZodString; failedAlertCalls: z.ZodNumber; problemId: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### SAMPLE_VARIABLES
@@ -1052,7 +1092,7 @@ interface VariantLanguages { id: string; label: string; languages: SpeechLanguag
 
 ### VoiceApi
 ```ts
-const VoiceApi: ClientDefinition<{ getCallRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, z.core.$ZodTypeInternals<SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.Zo ...[len=31653 sha1=b6231c3f6b8b]
+const VoiceApi: ClientDefinition<{ getCallRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, z.core.$ZodTypeInternals<SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.Zo ...[len=32335 sha1=72a062aaaa4f]
 ```
 
 ### VoiceContract
@@ -1143,6 +1183,11 @@ function connect({ graph, nodeId, port, to, }: { graph: FlowGraph; nodeId: strin
 ### createFlowNodeCatalog
 ```ts
 function createFlowNodeCatalog({ types, }: { types: readonly FlowNodeTypeInfo[]; }): FlowNodeCatalog
+```
+
+### createPhoneProviderSubject
+```ts
+const createPhoneProviderSubject: (props: { id: string; name: string; url?: string; status?: NotificationSubject["status"]; }) => NotificationSubject
 ```
 
 ### defaultCallFlowGraph
@@ -1290,6 +1335,31 @@ function paletteItemOf({ catalog, key, }: { catalog: FlowNodeCatalog; key: strin
 function paletteItemsOf({ catalog, }: { catalog: FlowNodeCatalog; }): PaletteItem[]
 ```
 
+### phoneProviderAlertType
+```ts
+const phoneProviderAlertType: AlertType<NotificationTarget<PhoneProviderFollowResource, `${string}.phone-provider`>>
+```
+
+### phoneProviderCollapseKey
+```ts
+const phoneProviderCollapseKey: (entityIds_0: string, ...entityIds: string[]) => string
+```
+
+### phoneProviderProblem
+```ts
+const phoneProviderProblem: ProblemKind<{ providerId: string; }, { providerName: string; stage: "call" | "sign-in" | "setup" | "reach"; reason: string; failedAlertCalls: number; }>
+```
+
+### phoneProviderProblemMessages
+```ts
+const phoneProviderProblemMessages: { readonly headlineSetup: MessageRef; readonly headlineReach: MessageRef; readonly headlineSignIn: MessageRef; readonly headlineCall: MessageRef; readonly symptom: MessageRef; readonly itemName: MessageRef; readonly itemContext: MessageRef; readonly factReason: MessageRef; readonly factFailedCalls: MessageRef; readonly linkSettings: MessageRef; }
+```
+
+### phoneProviderTarget
+```ts
+const phoneProviderTarget: NotificationTarget<PhoneProviderFollowResource, `${string}.phone-provider`>
+```
+
 ### pluginMetadata
 ```ts
 const pluginMetadata: { pluginId: string; title: string; }
@@ -1357,7 +1427,7 @@ const voiceCapabilities: Record<"view" | "manage" | "provider" | "testCall", Cap
 
 ### voiceContract
 ```ts
-const voiceContract: { getCallRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, z.core.$ZodTypeInternals<SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, ...[len=31640 sha1=d879027c622a]
+const voiceContract: { getCallRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, z.core.$ZodTypeInternals<SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, ...[len=32322 sha1=4d6f7858a74b]
 ```
 
 ### voiceProviderManageRule
@@ -1372,11 +1442,11 @@ const voiceResourceTypes: { callFlow: ResourceType; }
 
 ### voiceRoutes
 ```ts
-const voiceRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "voice"; readonly group: "organization"; readonly label: "Voice calls"; readonly description: "What phone calls say, what each key press does, and the provider that places them."; readonly icon: "PhoneCall"; readonly routes: { readonly page: "home"; }; readonly keywords: readonly ["call", "phone", "sip", "tw ...[len=12663 sha1=20a150b22dbc]
+const voiceRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "voice"; readonly group: "organization"; readonly label: "Voice calls"; readonly description: "What phone calls say, what each key press does, and the provider that places them."; readonly icon: "PhoneCall"; readonly routes: { readonly page: "home"; }; readonly keywords: readonly ["call", "phone", "sip", "tw ...[len=12690 sha1=6f12337a6cd8]
 ```
 
 ### voiceSettingsPage
 ```ts
-const voiceSettingsPage: { readonly pluginId: string; readonly id: "voice"; readonly group: "organization"; readonly label: "Voice calls"; readonly description: "What phone calls say, what each key press does, and the provider that places them."; readonly icon: "PhoneCall"; readonly routes: { readonly page: "home"; }; readonly keywords: readonly ["call", "phone", "sip", "twilio", "dtmf", "press 1" ...[len=12637 sha1=d56a9f78d75e]
+const voiceSettingsPage: { readonly pluginId: string; readonly id: "voice"; readonly group: "organization"; readonly label: "Voice calls"; readonly description: "What phone calls say, what each key press does, and the provider that places them."; readonly icon: "PhoneCall"; readonly routes: { readonly page: "home"; }; readonly keywords: readonly ["call", "phone", "sip", "twilio", "dtmf", "press 1" ...[len=12664 sha1=12468f85a4b1]
 ```
 

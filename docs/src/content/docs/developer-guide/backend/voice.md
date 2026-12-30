@@ -215,7 +215,7 @@ export interface VoiceProvider {
     flowNodes: FlowNodeRegistry;   // the installed flow node types: hand it to interpretCall
     signal?: AbortSignal;
   }): Promise<void>;
-  testConnection?(args: { config: unknown; to: string }): Promise<ConnectionTestOutcome>;  // run by testProviderConnection through runConnectionTest
+  testConnection?(args: { config: unknown; to: string }): Promise<PhoneConnectionTestOutcome>;  // run by testProviderConnection, and on a schedule with an empty `to`
 }
 ```
 
@@ -239,6 +239,39 @@ A provider that cannot keep a call in one process (Twilio reports from webhooks 
 Provider ids are qualified by the contributing plugin (`voice-sip.sip`, `voice-twilio.twilio`); the host binds your plugin id and a duplicate throws, naming both plugins. A provider that reports through the provider host passes its QUALIFIED id. A provider declares what it can do in `capabilities` (the platform reads `capabilities.usesPlatformSpeech`, never the id) and its stored settings are a `Versioned` config, so a later shape change is a new version with a migration.
 
 In development and tests the platform registers a `voice.fake` provider whose config scripts the pressed keys (`script: "9,1"`). It never exists when `NODE_ENV` is `production`.
+
+## Say whose side a failure is on
+
+A `failed` event carries a required `failure`, and so does a connection check that did not pass. The platform uses it to open and close the **Phone calls are not working** problem.
+
+```ts
+type CallFailure =
+  | { cause: "provider"; stage: "setup" | "reach" | "sign-in" | "call"; message: string }
+  | { cause: "callee"; message: string }
+  | { cause: "unknown"; message: string };
+
+type PhoneConnectionTestOutcome = ConnectionTestOutcome &
+  ({ ok: true; checked: "setup" | "reach" | "sign-in" | "call" } | { ok: false; failure: CallFailure });
+
+await onEvent({
+  type: "failed",
+  callId: request.callId,
+  at: new Date().toISOString(),
+  failure: { cause: "callee", message: "The number does not exist." },
+});
+```
+
+- `provider`: the provider or its settings are broken, so no call can get through (unreachable, sign-in rejected, account disabled, unusable settings). The problem opens at once.
+- `callee`: about the person called (busy, declined, invalid or unreachable number). It never opens a problem, and it shows that the provider works.
+- `unknown`: a refusal that may be about one destination (SIP 403, a geo restriction). The problem opens only after 2 different destinations or 3 different alerts fail this way without a call that worked in between.
+
+`message` is one plain sentence without secrets. It is shown on the alert's timeline and on the problem page.
+
+`checked` says how far the check got. A passed check closes the problem only when it got at least as far as the failure: a check that only saw the server answer does not close a rejected sign-in.
+
+The platform calls `testConnection` with `to: ""` every five minutes on one server. It must place no call, respect the provider's sign-in limits and answer with an outcome instead of throwing. A failed check is repeated after 30 seconds before the problem opens. After a rejected sign-in the checks wait 5, 15 and then 60 minutes; saving the settings checks again at once. A provider without `testConnection` is judged by its calls only.
+
+The phone channel never carries the problem's own notifications (`NotificationStrategy.acceptsAlertType`), so a broken provider is never announced by a call through it.
 
 ## Text to speech
 
