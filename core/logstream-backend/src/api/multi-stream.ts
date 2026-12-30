@@ -1,7 +1,8 @@
 import { and, desc, eq, gte, ilike, inArray, lt, lte, or, sql } from "drizzle-orm";
 import {
-  withScopedTransaction,
+  withReadSnapshot,
   type SafeDatabase,
+  type ScopedQueryRunner,
   containsPattern,
 } from "@checkstack/backend-api";
 import {
@@ -24,11 +25,13 @@ import type * as schema from "../schema";
 import { logEvents, logPatterns, logStreams, logStreamSystemLinks } from "../schema";
 import { mapPatternRow } from "./patterns";
 import {
-  planSeverityReads,
+  rollupBoundary,
   resolveGrain,
   sumSeverityPointsByHour,
 } from "./buckets-merge";
-import type { Storage } from "../storage";
+import { floorToHour, type Storage } from "../storage";
+
+type Runner = ScopedQueryRunner<typeof schema>;
 
 /**
  * Multi-stream reads behind the Signals explorer. Authorization is NOT done
@@ -162,62 +165,59 @@ export function createLogMultiStreamReads({
     },
 
     async getSeverityBucketsInStreams({ streamIds, from, to, grain }) {
-      const resolved = resolveGrain({ from, to, explicit: grain });
-      if (streamIds.length === 0) return { grain: resolved, points: [] };
-      // Grouped reads: ONE `stream_id = ANY(...)` query per (tier, distinct
-      // rollup boundary), never one per stream. Minute grain needs no stream
-      // config at all; hour grain reads each stream's `minuteRetentionHours`
-      // (one query) to place its minute / hour boundary.
       const streamRows =
-        resolved === "minute"
+        streamIds.length === 0
           ? []
           : await db
-              .select({ id: logStreams.id, config: logStreams.config })
+              .select({ config: logStreams.config })
               .from(logStreams)
               .where(inArray(logStreams.id, streamIds));
-      const streams =
-        resolved === "minute"
-          ? streamIds.map((id) => ({ id, minuteRetentionHours: 0 }))
-          : streamRows.map((row) => ({
-              id: row.id,
-              minuteRetentionHours: row.config.minuteRetentionHours,
-            }));
-      const plan = planSeverityReads({
-        streams,
+      // The stream that rolls up first decides: its old minutes are gone.
+      const minuteRetentionHours = Math.min(
+        ...streamRows.map((row) => row.config.minuteRetentionHours),
+      );
+      const resolved = resolveGrain({
         from,
         to,
-        now: now(),
-        grain: resolved,
+        explicit: grain,
+        boundary:
+          streamRows.length === 0
+            ? from
+            : rollupBoundary({ now: now(), minuteRetentionHours }),
       });
-      const parts = await withScopedTransaction({
+      if (streamIds.length === 0) return { grain: resolved, points: [] };
+      // ONE `stream_id = ANY(...)` query per tier, never one per stream.
+      const read = (runner: Runner, tier: BucketGrain, since: Date) =>
+        storage.readSeverityBucketsForStreams({
+          runner,
+          streamIds,
+          from: since,
+          to,
+          grain: tier,
+        });
+      if (resolved === "minute") {
+        const points = await read(db, "minute", from);
+        return {
+          grain: resolved,
+          points: points.toSorted(
+            (a, b) => a.bucketStart.getTime() - b.bucketStart.getTime(),
+          ),
+        };
+      }
+      const fromHour = floorToHour(from);
+      const points = await withReadSnapshot({
         db,
         run: async (tx) => {
-          const collected: SeverityBucketPoint[] = [];
-          // Sequential: one pg client per transaction.
-          for (const read of plan) {
-            collected.push(
-              ...(await storage.readSeverityBucketsForStreams({
-                runner: tx,
-                ...read,
-              })),
-            );
-          }
-          return collected;
+          const hour = await read(tx, "hour", fromHour);
+          const minute = await read(tx, "minute", fromHour);
+          return sumSeverityPointsByHour([...hour, ...minute]);
         },
       });
-      return {
-        grain: resolved,
-        points:
-          resolved === "minute"
-            ? parts.toSorted(
-                (a, b) => a.bucketStart.getTime() - b.bucketStart.getTime(),
-              )
-            : sumSeverityPointsByHour(parts),
-      };
+      return { grain: resolved, points };
     },
 
     async countLogsInStreams({ streamIds, from, to }) {
-      const counts = await withScopedTransaction({
+      const counts = await withReadSnapshot({
         db,
         run: (tx) =>
           storage.countLinesForStreams({ runner: tx, streamIds, from, to }),

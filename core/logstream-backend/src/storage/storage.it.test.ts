@@ -20,6 +20,9 @@ import {
   addInTransitDrops,
 } from "./activity";
 import { floorToMinute } from "./time";
+import { createStorage } from ".";
+import { createDbReader } from "../health/reader";
+import { eq } from "drizzle-orm";
 
 const MIGRATIONS = path.join(import.meta.dir, "..", "..", "drizzle");
 
@@ -223,5 +226,43 @@ describe.skipIf(!isIntegrationEnabled())("logstream storage (integration)", () =
     await addInTransitDrops({ runner, streamId: "s5", dropped: 0 });
     const afterNoop = await readStreamActivity({ runner, streamId: "s5" });
     expect(afterNoop?.droppedInTransitCount).toBe(7);
+  });
+
+  it("does not count a pattern created by hand before a line matches it", async () => {
+    const runner = test.db;
+    const created = new Date("2026-01-01T10:00:00Z");
+    const matched = new Date("2026-01-01T12:00:00Z");
+    const row = {
+      id: "user-pattern",
+      streamId: "s-new-pattern",
+      template: "boom",
+      tokenCount: 1,
+      sampleBody: "boom",
+    };
+    await upsertPatterns({
+      runner,
+      patterns: [
+        { ...row, firstSeenAt: created, lastSeenAt: created, totalCount: 0 },
+      ],
+    });
+    const reader = createDbReader({
+      db: test.db,
+      storage: createStorage({ db: test.db }),
+      handle: { streamId: row.streamId, streamCreatedAt: created },
+    });
+    const window = {
+      from: new Date("2026-01-01T09:00:00Z"),
+      to: new Date("2026-01-01T13:00:00Z"),
+    };
+    expect(await reader.readNewPatternCount(window)).toBe(0);
+
+    const match = { ...row, firstSeenAt: matched, lastSeenAt: matched, totalCount: 1 };
+    await upsertPatterns({ runner, patterns: [match] });
+    expect(await reader.readNewPatternCount(window)).toBe(1);
+    const [stored] = await test.db
+      .select()
+      .from(schema.logPatterns)
+      .where(eq(schema.logPatterns.id, row.id));
+    expect(stored!.firstSeenAt).toEqual(matched);
   });
 });

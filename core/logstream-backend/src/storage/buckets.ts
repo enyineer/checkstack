@@ -123,6 +123,9 @@ export async function upsertPatterns({
           template: sql`excluded.template`,
           tokenCount: sql`excluded.token_count`,
           sampleBody: sql`excluded.sample_body`,
+          // A pattern created by hand was never seen yet: its first match is
+          // its first sighting.
+          firstSeenAt: sql`case when ${logPatterns.totalCount} = 0 then excluded.first_seen_at else ${logPatterns.firstSeenAt} end`,
           lastSeenAt: sql`greatest(${logPatterns.lastSeenAt}, excluded.last_seen_at)`,
           totalCount: sql`${logPatterns.totalCount} + excluded.total_count`,
           severityMax: sql`greatest(${logPatterns.severityMax}, excluded.severity_max)`,

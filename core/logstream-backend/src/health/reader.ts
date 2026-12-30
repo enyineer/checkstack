@@ -10,11 +10,11 @@
  */
 
 import {
-  withScopedTransaction,
+  withReadSnapshot,
   type SafeDatabase,
   type ScopedTransaction,
 } from "@checkstack/backend-api";
-import { and, eq, gte, lt, sql } from "drizzle-orm";
+import { and, eq, gt, gte, lt, sql } from "drizzle-orm";
 import {
   SEVERITY_BANDS,
   type StreamSeverityTotals,
@@ -137,12 +137,9 @@ async function readBothTiers<T>({
   from: Date;
   read: (tier: TierWindow) => Promise<T>;
 }): Promise<[minute: T, hour: T]> {
-  return withScopedTransaction({
+  return withReadSnapshot({
     db,
     run: async (tx) => {
-      await tx.execute(
-        sql`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY`,
-      );
       return [
         await read({ tx, grain: "minute", from }),
         await read({ tx, grain: "hour", from: floorToHour(from) }),
@@ -195,6 +192,8 @@ export function createDbReader({
         .where(
           and(
             eq(logPatterns.streamId, streamId),
+            // A pattern created by hand has no line until one matches it.
+            gt(logPatterns.totalCount, 0),
             gte(logPatterns.firstSeenAt, from),
             lt(logPatterns.firstSeenAt, to),
           ),

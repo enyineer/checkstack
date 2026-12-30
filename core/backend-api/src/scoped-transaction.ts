@@ -1,6 +1,6 @@
 import type { NodePgQueryResultHKT } from "drizzle-orm/node-postgres";
 import type { PgTransaction } from "drizzle-orm/pg-core";
-import type { ExtractTablesWithRelations } from "drizzle-orm";
+import { sql, type ExtractTablesWithRelations } from "drizzle-orm";
 import type { SafeDatabase } from "./plugin-system";
 
 /**
@@ -71,4 +71,27 @@ export function withScopedTransaction<S extends Record<string, unknown>, R>({
   run: (tx: ScopedTransaction<S>) => Promise<R>;
 }): Promise<R> {
   return db.transaction(run);
+}
+
+/**
+ * {@link withScopedTransaction} for reads that must agree with each other: every
+ * query sees the same snapshot. For data a background job moves between two
+ * tables (a rollup), where two separate reads would miss it or count it twice.
+ */
+export function withReadSnapshot<S extends Record<string, unknown>, R>({
+  db,
+  run,
+}: {
+  db: SafeDatabase<S>;
+  run: (tx: ScopedTransaction<S>) => Promise<R>;
+}): Promise<R> {
+  return withScopedTransaction({
+    db,
+    run: async (tx) => {
+      await tx.execute(
+        sql`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY`,
+      );
+      return run(tx);
+    },
+  });
 }
