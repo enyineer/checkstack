@@ -561,7 +561,7 @@ const KindPicker: React.FC<{
     <ul className="divide-y divide-border rounded-md border border-border bg-card">
       {kindChoices({ installed: read.data, selected }).map((kind) => (
         <li key={kind.kindId}>
-          <label className="flex min-w-0 cursor-pointer items-center gap-2 px-3 py-2 text-sm">
+          <Label className="flex min-w-0 cursor-pointer items-center gap-2 px-3 py-2 font-normal">
             <Checkbox
               checked={selected.includes(kind.kindId)}
               onCheckedChange={(checked) =>
@@ -581,7 +581,7 @@ const KindPicker: React.FC<{
             >
               {kind.label}
             </span>
-          </label>
+          </Label>
         </li>
       ))}
     </ul>
