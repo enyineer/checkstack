@@ -17,7 +17,6 @@ import {
   pluginMetadata,
   OPENAI_COMPATIBLE_PROVIDER_LOCAL_ID } from "@checkstack/ai-common";
 import { integrationProviderExtensionPoint, connectionStoreRef } from "@checkstack/integration-backend-api";
-import type { OpenAiCompatibleConnection } from "@checkstack/ai-common";
 import {
   aiToolExtensionPoint,
   aiGuidanceExtensionPoint,
@@ -77,7 +76,6 @@ import { createToolInputRedactor } from "./redact-input";
 import { createActiveChatStreams } from "./chat/active-streams";
 import { enforceToolBudget } from "./rate-limit/tool-budget";
 import { enforceSpendCap, recordSpend } from "./rate-limit/spend-ledger";
-import { OpenAiCompatibleConnectionSchema } from "./openai-provider";
 import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend-api";
 import { aiToolCallsCounter } from "./usage-counter";
 import * as schema from "./schema";

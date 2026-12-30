@@ -833,20 +833,18 @@ export function createMcpRequestHandler({
       body,
       protocolVersion: req.headers.get("mcp-protocol-version"),
       handle: (payload) =>
-        handleRequest({ payload, req, principal, bearerToken, toolset }),
+        handleRequest({ payload, principal, bearerToken, toolset }),
     });
   };
 
   /** One JSON-RPC request (it has an id; notifications never reach this). */
   async function handleRequest({
     payload,
-    req,
     principal,
     bearerToken,
     toolset,
   }: {
     payload: McpRequest;
-    req: Request;
     principal: AuthUser;
     bearerToken: ReturnType<typeof opaqueBearerToken>;
     toolset: McpToolset;
