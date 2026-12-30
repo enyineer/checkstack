@@ -7,7 +7,6 @@ import {
   concatResults,
   createTtsService,
   NO_ENGINE_REASON,
-  ttsCacheKey,
 } from "./tts-service";
 
 function memoryCache() {
@@ -81,12 +80,6 @@ describe("tts service", () => {
     await tts.synthesize({ text: "hello", locale: "en", voice: "f3" });
     await tts.synthesize({ text: "bye", locale: "en" });
     expect(e.calls()).toBe(4);
-    expect(ttsCacheKey({ engineId: "a", text: "x", locale: "en" })).not.toBe(
-      ttsCacheKey({ engineId: "b", text: "x", locale: "en" }),
-    );
-    expect(ttsCacheKey({ engineId: "a", text: "x", locale: "en" })).toMatch(
-      /^tts:[\da-f]{64}$/,
-    );
   });
 
   it("prefers the highest-precedence engine that is available", async () => {
@@ -572,18 +565,30 @@ describe("tts service: prerendering the fixed texts of a flow", () => {
     expect(pins.get("f")?.length).toBe(1);
   });
 
-  it("does nothing for a fast engine or without shared clip storage", async () => {
-    const fast = createTtsService({
-      engines: () => [engine({ id: "f" })],
-      cache: memoryCache(),
-      clips: memoryClips().clips,
+  it("stores a fixed prompt of an engine that speaks whole prompts, so no call synthesizes it again", async () => {
+    const e = engine({ id: "server" });
+    const { clips, pins } = memoryClips();
+    const create = () =>
+      createTtsService({ engines: () => [e], cache: memoryCache(), clips });
+    const result = await create().prerender({
+      owner: "o",
+      texts: [
+        { text: "Press 1 to acknowledge. Press 2 to escalate.", locale: "en" },
+        { text: "Alert on {{system.name}}. Press 1.", locale: "en" },
+      ],
     });
-    expect(
-      await fast.prerender({
-        owner: "o",
-        texts: [{ text: "Hello there", locale: "en" }],
-      }),
-    ).toMatchObject({ skipped: true, chunks: 0 });
+    // The whole prompt, and nothing of the one a call fills in.
+    expect(result).toEqual({ chunks: 1, synthesized: 1, skipped: false });
+    expect(pins.get("o")).toHaveLength(1);
+    // Another pod, with a cache of its own.
+    await create().synthesize({
+      text: "Press 1 to acknowledge. Press 2 to escalate.",
+      locale: "en",
+    });
+    expect(e.calls()).toBe(1);
+  });
+
+  it("does nothing without shared clip storage", async () => {
     const offline = createTtsService({
       engines: () => [chunkedEngine()],
       cache: memoryCache(),

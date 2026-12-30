@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { extractErrorMessage } from "@checkstack/common";
 import type { CachedScope } from "@checkstack/cache-utils";
 import {
@@ -42,26 +41,6 @@ export type TtsStatus =
   | { available: false; engineId: string | null; reason: string };
 
 export const NO_ENGINE_REASON = "No text-to-speech engine is registered.";
-
-/** Stable cache key of one prompt: engine, locale, voice and text hashed together. */
-export function ttsCacheKey({
-  engineId,
-  text,
-  locale,
-  voice,
-  pronunciations,
-}: SynthesizeArgs & { engineId: string }): string {
-  const hash = createHash("sha256")
-    .update(
-      JSON.stringify(
-        pronunciations && pronunciations.length > 0
-          ? [engineId, locale, voice ?? "", text, pronunciations]
-          : [engineId, locale, voice ?? "", text],
-      ),
-    )
-    .digest("hex");
-  return `tts:${hash}`;
-}
 
 /** What stored audio is keyed by: the engine and the settings it sounds by. */
 const soundOf = async (engine: TtsEngine) =>
@@ -114,8 +93,8 @@ export interface TtsService extends TtsSynthesizer {
   /**
    * Synthesize the fixed texts of a call flow ahead of time and pin their
    * clips to `owner`, so a call only synthesizes what it fills in. A text that
-   * contains a `{{variable}}` is rendered only as far as its chunks are fixed.
-   * Does nothing for an engine that answers whole prompts quickly.
+   * contains a `{{variable}}` is rendered only as far as its chunks are fixed;
+   * an engine that speaks whole prompts leaves such a text to the call.
    */
   prerender(args: {
     owner: string;
@@ -142,13 +121,13 @@ class SynthesisFailed extends Error {
  * engine speaks. "Available" is no promise (a saved server connection may be
  * down), so when synthesis fails the next engine speaks what is left.
  *
- * - A fast engine (a small local program, a remote server) speaks a whole prompt and
- *   the audio is cached in the shared platform cache, so a prompt synthesized
- *   on one pod is reused by all of them.
+ * - A fast engine (a small local program, a remote server) speaks a whole prompt,
+ *   which is stored as one clip.
  * - A model engine (`chunked`: a neural model) speaks in chunks of a few words:
- *   the first chunk is heard while the next is computed, and every chunk is
- *   cached in the shared storage under (engine, voice, normalized text), so a
- *   fixed prompt is synthesized once for the whole cluster.
+ *   the first chunk is heard while the next is computed, each stored as a clip.
+ *
+ * Clips are kept in the shared storage under (engine, voice, normalized text),
+ * so a fixed prompt is synthesized once for the whole cluster.
  */
 export function createTtsService({
   engines,
@@ -354,31 +333,15 @@ export function createTtsService({
       return;
     }
     assertVoice({ engine, voice: args.voice });
-    const text = normalizeSpokenText({ text: args.text });
-    const matched = matchingPronunciations({
-      text,
-      pronunciations: [
-        ...(engine.pronunciations ?? []),
-        ...(await pronunciations()),
-      ],
+    // A whole prompt at once, stored like the chunks of a model engine.
+    const { result } = await chunkAudio({
+      engine,
+      chunk: normalizeSpokenText({ text: args.text }),
+      locale: args.locale,
+      voice: args.voice,
+      overrides: await pronunciations(),
     });
-    const spoken = {
-      ...args,
-      text,
-      ...(matched.length > 0 ? { pronunciations: matched } : {}),
-    };
-    const stored = await cache.wrap<CachedAudio>({
-      key: ttsCacheKey({ ...spoken, engineId: await soundOf(engine) }),
-      loader: async () =>
-        toCached({
-          result: assertFormat({
-            engine,
-            result: await engine.synthesize(spoken),
-          }),
-        }),
-      ttlMs: CACHE_TTL_MS,
-    });
-    yield fromCached({ stored });
+    yield result;
   }
 
   /**
@@ -474,30 +437,40 @@ export function createTtsService({
       const keys = new Set<string>();
       let synthesized = 0;
       let skipped = false;
-      // Fixed chunks per (locale, chunk): a chunk shared by several prompts is rendered once.
-      const fixed = new Map<string, { locale: string; chunk: string }>();
+      const engineOf = new Map<string, TtsEngine | undefined>();
+      // Fixed pieces per (locale, piece): one shared by several prompts is rendered once.
+      const fixed = new Map<
+        string,
+        { locale: string; chunk: string; engine: TtsEngine }
+      >();
       for (const { text, locale } of texts) {
-        for (const chunk of chunkText({
-          text: normalizeSpokenText({ text }),
-        })) {
-          if (!hasPlaceholder({ text: chunk }))
-            fixed.set(`${locale}\u0000${chunk}`, { locale, chunk });
+        if (!engineOf.has(locale)) {
+          const chosen = await pick({ locale });
+          engineOf.set(locale, chosen.engine);
         }
-      }
-      for (const { locale, chunk } of fixed.values()) {
-        const chosen = await pick({ locale });
+        const engine = engineOf.get(locale);
         // No engine ready yet (none installed, or still installing): nothing to
         // prepare. Not a failure: installing an engine or choosing a voice
         // queues a fresh render once this pod has reconciled, so retrying here
-        // would only leave failed jobs behind. A fast engine needs no prepared
-        // clips either (it speaks a whole prompt at once).
-        if (!chosen.engine || !chosen.engine.chunked) {
+        // would only leave failed jobs behind.
+        if (!engine) {
           skipped = true;
           continue;
         }
-        const voice = await voiceOf({ engine: chosen.engine });
+        const spoken = normalizeSpokenText({ text });
+        for (const chunk of engine.chunked
+          ? chunkText({ text: spoken })
+          : [spoken]) {
+          if (!hasPlaceholder({ text: chunk }))
+            fixed.set(`${locale}\u0000${chunk}`, { locale, chunk, engine });
+        }
+      }
+      for (const { locale, chunk, engine } of fixed.values()) {
+        const voice = engine.chunked
+          ? await voiceOf({ engine })
+          : undefined;
         const clip = await chunkAudio({
-          engine: chosen.engine,
+          engine,
           chunk,
           locale,
           voice,

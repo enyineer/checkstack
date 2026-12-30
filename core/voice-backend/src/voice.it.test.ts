@@ -832,7 +832,12 @@ describe.skipIf(!isIntegrationEnabled())(
       const nodes = createBuiltInFlowNodeTypeRegistry();
       const graph: FlowGraph = {
         entryNodeId: "a",
-        edges: [{ from: { nodeId: "a", port: "next" }, to: "b" }],
+        edges: [
+          { from: { nodeId: "a", port: "next" }, to: "ask" },
+          { from: { nodeId: "ask", port: "1" }, to: "b" },
+          { from: { nodeId: "ask", port: "no-answer" }, to: "end" },
+          { from: { nodeId: "ask", port: "invalid" }, to: "ask" },
+        ],
         nodes: [
           {
             id: "a",
@@ -843,11 +848,20 @@ describe.skipIf(!isIntegrationEnabled())(
             fallback: { en: "An alert." },
           },
           {
-            id: "b",
-            type: "voice.say",
-            source: "fixed",
-            text: { en: "Goodbye." },
+            id: "ask",
+            type: "voice.keypress",
+            prompt: { en: "Press 1 to acknowledge." },
+            keys: ["1"],
+            timeoutSeconds: 5,
+            maxRetries: 0,
           },
+          {
+            id: "b",
+            type: "voice.action",
+            action: "acknowledge",
+            confirm: { en: "Goodbye." },
+          },
+          { id: "end", type: "voice.hangup" },
         ],
       };
       const order: string[] = [];
@@ -906,6 +920,7 @@ describe.skipIf(!isIntegrationEnabled())(
           },
           providerConfig: {
             resolve: async () => ({}),
+            isConfigured: async () => true,
             getActiveId: async () => provider.id,
           } as never,
           tts: wholeSynthesizer({
