@@ -558,10 +558,11 @@ describe("VaultBackend: the stored credential stays with its server", () => {
       const values = { ...base, ...change };
       const tested = await connection.testConnection!({ values });
       expect(tested).toMatchObject({ ok: false });
-      expect(tested.message).toStartWith("Re-enter credential when changing");
+      expect(tested.message).toContain("credential: Enter this again.");
+      // The form shows a refused save at the credential field.
       await expect(
         connection.configure({ values, clearSecrets: [] }),
-      ).rejects.toThrow("Re-enter credential");
+      ).rejects.toMatchObject({ data: { issues: [{ path: ["credential"] }] } });
       expect(sent).toEqual([]);
       expect(await store.load()).toEqual(tokenConfig);
     }

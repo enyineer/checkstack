@@ -1,9 +1,9 @@
-import type { SecretBackend } from "@checkstack/secrets-backend-api";
+import {
+  assertKeptSecretsStayWithDestination,
+  type SecretBackend,
+} from "@checkstack/secrets-backend-api";
 import {
   SECRET_NAME_REGEX,
-  findStoredSecretRedirects,
-  formatStoredSecretRedirects,
-  withStoredSecrets,
   type SecretMetadata,
   type SecretsBackendConfigValues,
 } from "@checkstack/secrets-common";
@@ -280,28 +280,16 @@ export function createVaultBackend(deps: VaultBackendDeps): SecretBackend {
     const parsed = schema.parse(values);
     const existing = await deps.configStore.load();
     const cleared = clearSecrets.includes("credential");
-    const redirects = findStoredSecretRedirects({
-      scopes: [
-        {
-          path: "config",
-          schema,
-          stored:
-            existing &&
-            withStoredSecrets({
-              values: existing,
-              storedSecretFields:
-                existing.credential === undefined ? [] : ["credential"],
-            }),
-          incoming: {
-            ...parsed,
-            ...(cleared ? { credential: SECRET_CLEAR_SENTINEL } : {}),
-          },
-        },
-      ],
+    // Refused at the credential field: it has to be entered again.
+    await assertKeptSecretsStayWithDestination({
+      schema,
+      stored: existing,
+      incoming: {
+        ...parsed,
+        ...(cleared ? { credential: SECRET_CLEAR_SENTINEL } : {}),
+      },
+      what: "Vault settings",
     });
-    if (redirects.length > 0) {
-      throw new Error(formatStoredSecretRedirects({ redirects }));
-    }
     const credential = cleared
       ? undefined
       : (parsed.credential ?? existing?.credential);
