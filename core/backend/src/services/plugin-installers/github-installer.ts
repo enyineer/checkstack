@@ -26,7 +26,10 @@ import type { z } from "zod";
  * go through the outbound network settings (proxy, trusted certificates) like
  * every other download. Large tarballs get a generous timeout.
  */
-const downloadFetch = createExternalFetch({ timeoutMs: 600_000 });
+const downloadFetch = createExternalFetch({
+  timeoutMs: 600_000,
+  maxResponseBytes: MAX_TARBALL_SIZE_BYTES,
+});
 
 type GithubReleaseAsset = z.infer<typeof githubReleaseAssetSchema>;
 

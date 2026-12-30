@@ -59,6 +59,8 @@ export interface OutboundNetworkService {
 export interface ExternalFetchOptions {
   userAgent: string;
   timeoutMs?: number;
+  /** Most of an answer that may be read (default 32 MiB). */
+  maxResponseBytes?: number;
   /** Apply the mirror rules to GET requests. Default false. */
   useMirrors?: boolean;
 }

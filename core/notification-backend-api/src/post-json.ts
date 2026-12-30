@@ -1,4 +1,7 @@
-import { parseRetryAfter } from "@checkstack/backend-api";
+import {
+  parseRetryAfter,
+  boundedFetch,
+} from "@checkstack/backend-api";
 import { failureOfStatus } from "./delivery-failure";
 import { egressErrorText, type Logger } from "@checkstack/common";
 import type { NotificationFailureKind } from "./strategy";
@@ -47,7 +50,7 @@ export interface PostJsonOptions {
    */
   redirect?: "follow" | "error" | "manual";
   /**
-   * The `fetch` used to issue the request. Defaults to the global `fetch`
+   * The `fetch` used to issue the request. Defaults to `boundedFetch`
    * (trusted, fixed vendor endpoints). For a USER-SUPPLIED destination pass
    * `createWebhookFetch({ logger })`, which pins the connection to the
    * validated IP and refuses every redirect (`redirect` is then irrelevant).
@@ -117,7 +120,7 @@ export async function postJson(
     redirect = "follow",
     serviceName,
     logger,
-    fetchImpl = globalThis.fetch,
+    fetchImpl = boundedFetch,
   } = options;
 
   try {

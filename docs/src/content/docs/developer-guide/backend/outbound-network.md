@@ -108,6 +108,16 @@ The outbound-proxy plugin installs a trust provider in `@checkstack/backend-api/
 
 A client that builds its own TLS (database, LDAP, SMTP, gRPC, health-check collectors) does not get this automatically: it needs its own option, or `NODE_EXTRA_CA_CERTS`.
 
+## Answer size limits
+
+The other server decides how much it sends, so every shared client limits what you can read: `boundedFetch`, `createExternalFetch`, `createGuardedFetch` and the service's `externalFetch` allow 32 MiB by default. Set `maxResponseBytes` when an answer is rightly larger, and use `readTruncatedText` for an answer you only record. Server code never calls the global `fetch`; `scripts/unbounded-response.test.ts` enforces it.
+
+```ts
+import { createBoundedFetch } from "@checkstack/backend-api";
+
+const catalogFetch = createBoundedFetch({ maxResponseBytes: 128 * 1024 * 1024 });
+```
+
 ## Settings and secrets
 
 The settings (`outbound-proxy`, version 2) hold the proxy, `trustedCertificates`, ordered `mirrorRules` and `allowDirectFallback`. A rule's `credentialsSecretName` names a platform secret; naming one is authorized like a `${{ secrets.NAME }}` reference (the outbound network manage rule or the secret-reference rule, plus the caller's read scope on the secret), in the settings `beforeChange` hook, pinned by `mirror-secret-access.test.ts`.

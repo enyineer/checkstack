@@ -1,4 +1,7 @@
-import { parseRetryAfter } from "@checkstack/backend-api";
+import {
+  parseRetryAfter,
+  boundedFetch,
+} from "@checkstack/backend-api";
 import { egressErrorText, type Logger } from "@checkstack/common";
 import {
   failureOfStatus,
@@ -78,7 +81,7 @@ export async function sendCardToUser({
     describeStatus?: Record<number, string>;
   }): Promise<CallResult<T>> => {
     try {
-      const response = await fetch(url, {
+      const response = await boundedFetch(url, {
         ...init,
         method: "POST",
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),

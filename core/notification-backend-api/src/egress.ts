@@ -3,7 +3,6 @@ import {
   DEFAULT_EGRESS_DENY_CIDRS,
   resolveAndValidateHost,
   SsrfBlockedError,
-  withBoundedBody,
   type GuardedLookupFn,
 } from "@checkstack/backend-api";
 import { type Logger } from "@checkstack/common";
@@ -188,6 +187,7 @@ export function createWebhookFetch({
     logger,
     denyCidrs,
     maxRedirects: 0,
+    maxResponseBytes,
     ...(lookupFn === undefined ? {} : { lookupFn }),
     ...(fetchImpl === undefined ? {} : { fetchImpl }),
   });
@@ -200,7 +200,7 @@ export function createWebhookFetch({
       await response.body?.cancel();
       throw new WebhookRedirectError(response.status);
     }
-    return withBoundedBody({ response, maxBytes: maxResponseBytes });
+    return response;
   };
   // Callers only ever invoke it; see createGuardedFetch for the same cast.
   return webhookFetch as unknown as typeof fetch;

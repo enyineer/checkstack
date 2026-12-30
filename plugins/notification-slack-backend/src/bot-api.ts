@@ -1,6 +1,9 @@
 import { egressErrorText, type Logger } from "@checkstack/common";
 import { z } from "zod";
-import { parseRetryAfter } from "@checkstack/backend-api";
+import {
+  parseRetryAfter,
+  boundedFetch,
+} from "@checkstack/backend-api";
 import {
   failureOfStatus,
   type NotificationFailureKind,
@@ -42,7 +45,7 @@ export async function callSlackApi({
   method,
   token,
   body,
-  fetchImpl = globalThis.fetch,
+  fetchImpl = boundedFetch,
   logger,
 }: {
   method: string;
@@ -132,7 +135,7 @@ export const SLACK_CHANNEL_LIST_MAX_PAGES = 10;
  */
 export async function listSlackChannels({
   token,
-  fetchImpl = globalThis.fetch,
+  fetchImpl = boundedFetch,
 }: {
   token: string;
   fetchImpl?: typeof fetch;

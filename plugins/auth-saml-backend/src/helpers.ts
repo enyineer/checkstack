@@ -1,3 +1,4 @@
+import { boundedFetch } from "@checkstack/backend-api";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import * as samlify from "samlify";
@@ -530,7 +531,7 @@ export interface MetadataCache {
 export const fetchIdpMetadata = async ({
   url,
   cache,
-  fetchImpl = fetch,
+  fetchImpl = boundedFetch,
   timeoutMs = IDP_METADATA_FETCH_TIMEOUT_MS,
   ttlMs = IDP_METADATA_CACHE_TTL_MS,
 }: {

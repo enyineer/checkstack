@@ -10,6 +10,7 @@
  *
  * @module
  */
+import { DEFAULT_MAX_RESPONSE_BYTES, withBoundedBody } from "./response-cap";
 import { resolveOutboundCa, resolveOutboundProxy } from "./outbound-tls-trust";
 import { noProxyExempts, proxyEnvAppliesTo, type ProxyEnv } from "./egress-proxy-env";
 
@@ -23,6 +24,8 @@ export interface CreateExternalFetchOptions {
   userAgent?: string;
   /** Request timeout in ms (default 10s). */
   timeoutMs?: number;
+  /** Most of an answer that may be read (default 32 MiB). */
+  maxResponseBytes?: number;
   /** The environment to read the proxy fallback from (injectable for tests). */
   env?: ProxyEnv;
 }
@@ -119,6 +122,7 @@ export function createExternalFetch({
   noProxy,
   userAgent,
   timeoutMs = 10_000,
+  maxResponseBytes = DEFAULT_MAX_RESPONSE_BYTES,
   env = process.env,
 }: CreateExternalFetchOptions = {}): ExternalFetch {
   return async (input, init = {}) => {
@@ -149,6 +153,9 @@ export function createExternalFetch({
       ...(proxy === undefined ? {} : { proxy }),
       ...(ca === undefined ? {} : { tls: { ca } }),
     };
-    return fetch(input, requestInit);
+    return withBoundedBody({
+      response: await fetch(input, requestInit),
+      maxBytes: maxResponseBytes,
+    });
   };
 }

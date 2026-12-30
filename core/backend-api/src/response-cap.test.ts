@@ -1,5 +1,10 @@
-import { describe, expect, it } from "bun:test";
-import { readTruncatedText, withBoundedBody } from "./response-cap";
+import { describe, expect, it, spyOn } from "bun:test";
+import { createExternalFetch } from "./external-fetch";
+import {
+  createBoundedFetch,
+  readTruncatedText,
+  withBoundedBody,
+} from "./response-cap";
 
 const endless = () => {
   let canceled = false;
@@ -42,5 +47,27 @@ describe("response size limits", () => {
     expect(
       await readTruncatedText({ response: new Response("hé"), maxBytes: 100 }),
     ).toEqual({ text: "hé", truncated: false });
+  });
+});
+
+describe("the shared clients", () => {
+  it("limit what they read without being asked to", async () => {
+    const huge = () => new Response(new Uint8Array(33 * 1024 * 1024));
+    const spy = spyOn(globalThis, "fetch").mockImplementation((async () =>
+      huge()) as unknown as typeof fetch);
+    try {
+      for (const send of [
+        createBoundedFetch(),
+        createExternalFetch({ proxyUrl: "" }),
+      ]) {
+        const response = await send("http://example.test/");
+        await expect(response.arrayBuffer()).rejects.toThrow("too large");
+      }
+      const small = createBoundedFetch({ maxResponseBytes: 34 * 1024 * 1024 });
+      const response = await small("http://example.test/");
+      expect((await response.arrayBuffer()).byteLength).toBe(33 * 1024 * 1024);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

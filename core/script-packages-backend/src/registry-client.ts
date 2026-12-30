@@ -1,3 +1,4 @@
+import { createBoundedFetch } from "@checkstack/backend-api";
 import { z } from "zod";
 import { PackageSearchHitSchema } from "@checkstack/script-packages-common";
 import type { RegistryRequestConfig } from "./registry-request-config";
@@ -26,6 +27,9 @@ export class RegistryClientError extends Error {
     this.name = "RegistryClientError";
   }
 }
+
+/** The document of a package with thousands of versions is tens of megabytes. */
+const registryFetch = createBoundedFetch({ maxResponseBytes: 128 * 1024 * 1024 });
 
 const DEFAULT_TIMEOUT_MS = 5000;
 const MAX_SEARCH_SIZE = 25;
@@ -158,7 +162,7 @@ async function fetchJson({
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   let response: Response;
   try {
-    response = await fetch(url, {
+    response = await registryFetch(url, {
       headers: authHeaders(authToken),
       signal: controller.signal,
     });

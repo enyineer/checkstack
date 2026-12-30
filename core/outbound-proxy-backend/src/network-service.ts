@@ -194,6 +194,7 @@ export function createNetworkService({
   function externalFetch({
     userAgent: agent,
     timeoutMs,
+    maxResponseBytes,
     useMirrors = false,
   }: ExternalFetchOptions): (
     input: RequestInfo | URL,
@@ -217,6 +218,7 @@ export function createNetworkService({
         noProxy: config.noProxy,
         userAgent: agent,
         ...(timeoutMs === undefined ? {} : { timeoutMs }),
+        ...(maxResponseBytes === undefined ? {} : { maxResponseBytes }),
       });
       let lastError: unknown;
       for (const [index, candidate] of candidates.entries()) {

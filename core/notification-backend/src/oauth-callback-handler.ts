@@ -6,7 +6,11 @@
  */
 
 import { type NotificationStrategyRegistry } from "@checkstack/notification-backend-api";
-import { verifyOAuthState, type ConfigService, withBoundedBody,
+import {
+  verifyOAuthState,
+  type ConfigService,
+  withBoundedBody,
+  boundedFetch,
 } from "@checkstack/backend-api";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import {
@@ -184,7 +188,7 @@ export function createOAuthCallbackHandler(
       const { tokenUrl } = await oauth.endpoints({ config: strategyConfig });
 
       // Exchange authorization code for tokens
-      const answer = await fetch(tokenUrl, {
+      const answer = await boundedFetch(tokenUrl, {
         method: "POST",
         headers: {
           "Content-Type": "application/x-www-form-urlencoded",
