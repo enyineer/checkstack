@@ -115,4 +115,41 @@ describe.skipIf(!isIntegrationEnabled())("personal identity migration (real Post
     );
     expect(channels.rows).toEqual([{ team_id: "t1", name: "#payments" }]);
   });
+
+  it("pauses all but one of two active identities of an address, then keeps it unique", async () => {
+    const partial = migrationsUpTo({ lastTag: "0023_flat_arclight" });
+    cleanups.push(() => rmSync(partial, { recursive: true, force: true }));
+    const before = await withTestDb({ schema, migrationsFolder: partial });
+    for (const [user, verified] of [
+      ["old", "2025-01-01"],
+      ["new", "2026-01-01"],
+    ]) {
+      await before.pool.query(
+        `INSERT INTO notification_personal_identities
+           (user_id, strategy_qualified_id, status, address, address_key, source, verified_at)
+         VALUES ($1, 'c.c', 'active', '{}'::jsonb, 'jane', 'code', $2)`,
+        [user, verified],
+      );
+    }
+    await before.pool.end();
+
+    const after = await withTestDb({ schema, migrationsFolder, schemaName: before.schema });
+    cleanups.push(() => after.dispose());
+    const store = createIdentityStore({ db: after.db });
+    const read = async (userId: string) => (await store.get({ userId, strategyId: "c.c" }))!;
+    expect(await read("new")).toMatchObject({ status: "active" });
+    const paused = await read("old");
+    expect(paused).toMatchObject({ status: "paused", reason: "reconfirm" });
+
+    const activate = { status: "active" as const };
+    // Another person holds the address.
+    expect(await store.patch({ userId: "old", strategyId: "c.c", set: activate, now: NOW })).toBe(false);
+    // The row moved on since it was read.
+    const stale = { userId: "old", strategyId: "c.c", set: { reason: null }, now: NOW };
+    expect(await store.patch({ ...stale, unchangedSince: new Date(0) })).toBe(false);
+    expect(await store.patch({ ...stale, unchangedSince: paused.updatedAt })).toBe(true);
+    const row = { ...(await read("old")), status: "active" as const };
+    expect(await store.upsert({ row, now: NOW })).toBe(false);
+    expect(await store.upsert({ row: { ...row, status: "suggested" }, now: NOW, unchangedSince: new Date(0) })).toBe(false);
+  });
 });

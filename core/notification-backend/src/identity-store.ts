@@ -1,8 +1,16 @@
-import { and, eq, gt, inArray, lt, ne, sql } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, lt, ne, sql } from "drizzle-orm";
+import { z } from "zod";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import * as schema from "./schema";
 
 export type IdentityRow = typeof schema.notificationPersonalIdentities.$inferSelect;
+
+const pgError = z.object({ code: z.literal("23505") });
+const wrappedPgError = z.object({ cause: pgError });
+
+/** Another person holds the address: the unique index on active ones refused. */
+const isAddressTaken = (error: unknown): boolean =>
+  pgError.safeParse(error).success || wrappedPgError.safeParse(error).success;
 
 /**
  * Postgres access for personal identities and in-flight sign-ins. Everything
@@ -10,6 +18,14 @@ export type IdentityRow = typeof schema.notificationPersonalIdentities.$inferSel
  */
 export function createIdentityStore({ db }: { db: SafeDatabase<typeof schema> }) {
   const table = schema.notificationPersonalIdentities;
+  /** The row as it was read: `updatedAt` has not moved since (JS keeps ms). */
+  const unchanged = (since: Date | undefined) =>
+    since === undefined
+      ? undefined
+      : and(
+          gte(table.updatedAt, since),
+          lt(table.updatedAt, new Date(since.getTime() + 1)),
+        );
 
   return {
     async get({
@@ -80,20 +96,26 @@ export function createIdentityStore({ db }: { db: SafeDatabase<typeof schema> })
       return rows.map((row) => row.userId);
     },
 
-    /** Insert or replace the person's identity on a channel. */
+    /**
+     * Insert or replace the person's identity on a channel. False when another
+     * person holds the address, or the row changed since `unchangedSince`.
+     */
     async upsert({
       row,
       now,
+      unchangedSince,
     }: {
       row: Omit<IdentityRow, "createdAt" | "updatedAt" | "checkedAt"> & {
         checkedAt?: Date | null;
       };
       now: Date;
-    }): Promise<void> {
-      await db
+      unchangedSince?: Date;
+    }): Promise<boolean> {
+      const write = db
         .insert(table)
         .values({ ...row, createdAt: now, updatedAt: now })
         .onConflictDoUpdate({
+          setWhere: unchanged(unchangedSince),
           target: [table.userId, table.strategyQualifiedId],
           set: {
             status: row.status,
@@ -110,7 +132,14 @@ export function createIdentityStore({ db }: { db: SafeDatabase<typeof schema> })
             checkedAt: row.checkedAt ?? null,
             updatedAt: now,
           },
-        });
+        })
+        .returning({ userId: table.userId });
+      try {
+        return (await write).length > 0;
+      } catch (error) {
+        if (isAddressTaken(error)) return false;
+        throw error;
+      }
     },
 
     /** Insert only when the person has no row yet (upgrade import). */
@@ -129,27 +158,57 @@ export function createIdentityStore({ db }: { db: SafeDatabase<typeof schema> })
       return inserted.length > 0;
     },
 
+    /** False when nothing was written; see `upsert`. */
     async patch({
       userId,
       strategyId,
       set,
       now,
+      unchangedSince,
     }: {
       userId: string;
       strategyId: string;
       set: Partial<Omit<IdentityRow, "userId" | "strategyQualifiedId" | "createdAt">>;
       now: Date;
-    }): Promise<void> {
-      await db
+      unchangedSince?: Date;
+    }): Promise<boolean> {
+      const write = db
         .update(table)
         .set({ ...set, updatedAt: now })
-        .where(and(eq(table.userId, userId), eq(table.strategyQualifiedId, strategyId)));
+        .where(
+          and(
+            eq(table.userId, userId),
+            eq(table.strategyQualifiedId, strategyId),
+            unchanged(unchangedSince),
+          ),
+        )
+        .returning({ userId: table.userId });
+      try {
+        return (await write).length > 0;
+      } catch (error) {
+        if (isAddressTaken(error)) return false;
+        throw error;
+      }
     },
 
-    async remove({ userId, strategyId }: { userId: string; strategyId: string }): Promise<void> {
+    async remove({
+      userId,
+      strategyId,
+      unchangedSince,
+    }: {
+      userId: string;
+      strategyId: string;
+      unchangedSince?: Date;
+    }): Promise<void> {
       await db
         .delete(table)
-        .where(and(eq(table.userId, userId), eq(table.strategyQualifiedId, strategyId)));
+        .where(
+          and(
+            eq(table.userId, userId),
+            eq(table.strategyQualifiedId, strategyId),
+            unchanged(unchangedSince),
+          ),
+        );
     },
 
     async removeSuggestions({ strategyId }: { strategyId: string }): Promise<number> {
