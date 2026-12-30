@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import type { ScopedQueryRunner } from "@checkstack/backend-api";
+import type { ScopedTransaction } from "@checkstack/backend-api";
 import {
   DEFAULT_METRIC_STREAM_CONFIG,
   type MetricStreamConfig,
@@ -219,7 +219,7 @@ function mockStorage(
   return { storage, calls };
 }
 
-const fakeRunner = {} as ScopedQueryRunner<never>;
+const fakeRunner = {} as ScopedTransaction<never>;
 const flushAt = new Date("2026-07-12T12:00:30.000Z");
 
 async function foldFor(items: BufferedDatapoint[]) {

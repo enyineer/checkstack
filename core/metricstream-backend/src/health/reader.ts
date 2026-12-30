@@ -173,18 +173,6 @@ export function labelFilterContainment(
   return obj;
 }
 
-/** A zero-filled window aggregate (a window that matched no buckets). */
-const EMPTY_WINDOW_AGGREGATE: SeriesWindowAggregate = {
-  sampleCount: 0,
-  sum: 0,
-  min: null,
-  max: null,
-  last: null,
-  lastTs: null,
-  deltaSum: 0,
-  seriesCount: 0,
-};
-
 /** Build the DB-backed reader for one stream. */
 export function createDbReader({
   db,

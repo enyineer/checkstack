@@ -627,6 +627,7 @@ describe("webhook handler: custom verify escape hatch", () => {
       sinkRegistry: emptySinks,
       resolveRunnableConfig: async ({ config }) => config,
       webhookKit: kit,
+      recordDelivery: async () => {},
       resolveWebhookSecret: async () => HMAC_KEY,
       markSignatureUnverifiable: async () => {},
       rateLimiter: new RateLimiter(),

@@ -27,7 +27,7 @@ async function setup({
   const gcDeps: GcDeps = {
     namespaces: h.namespaces,
     index: h.index,
-    storage: h.service,
+    storage: h.core,
     state: createMemoryGcState(),
     advisoryLock: noopLock,
     logger,

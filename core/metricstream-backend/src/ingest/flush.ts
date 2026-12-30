@@ -16,7 +16,7 @@
  *      fold the minute buckets, and touch the activity row with the drop counts.
  */
 
-import type { ScopedQueryRunner } from "@checkstack/backend-api";
+import type { ScopedTransaction } from "@checkstack/backend-api";
 import {
   withScopedTransaction,
   type SafeDatabase,
@@ -46,8 +46,6 @@ import {
 import type { ImportantEventRecorder } from "../events/recorder";
 import type { BufferedDatapoint } from "./sink";
 import type { StreamConfigResolver } from "./stream-config";
-
-type Runner = ScopedQueryRunner<typeof schema>;
 
 /** Datapoints processed between event-loop yields during the fold. */
 export const FOLD_YIELD_EVERY = 2000;
@@ -232,7 +230,7 @@ export async function writeFlushPlan({
   flushAt,
   received,
 }: {
-  runner: Runner;
+  runner: ScopedTransaction<typeof schema>;
   storage: FlushStorage;
   streamId: string;
   fold: SeriesFold;

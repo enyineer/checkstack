@@ -11,7 +11,6 @@ import {
   type SearchEventsAcrossStreams,
   type SearchEventsResult,
   type SeverityBand,
-  type SeverityBucketPoint,
   type SeverityBucketsResult,
   type BucketGrain,
 } from "@checkstack/logstream-common";

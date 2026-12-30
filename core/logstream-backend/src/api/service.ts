@@ -60,6 +60,7 @@ import {
   type MaskLineResult,
   type ListPatternVariables,
   type ListPatternVariablesResult,
+  type BucketGrain,
 } from "@checkstack/logstream-common";
 import type {
   ListSystemLinksResult,

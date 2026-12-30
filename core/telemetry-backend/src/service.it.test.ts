@@ -1438,6 +1438,7 @@ describe.skipIf(!isIntegrationEnabled())("TelemetryService (integration)", () =>
       sinkRegistry: sinkRegistry(),
       resolveRunnableConfig: (input) => service.resolveRunnableConfig(input),
       webhookKit: createSourceTokenKit({ prefix: "ckwh_" }),
+      recordDelivery: async () => {},
       resolveWebhookSecret: (sourceId) => store.resolveWebhookSecret({ sourceId }),
       markSignatureUnverifiable: async () => {},
       rateLimiter: new RateLimiter(),

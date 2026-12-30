@@ -252,7 +252,7 @@ export const ClassCard: React.FC<ClassCardProps> = ({
               <ul className="mt-1 [overflow-wrap:anywhere]">
                 {move.missingObjects.map((name) => (
                   <li key={name}>
-                    <IdText>{name}</IdText>
+                    <IdText value={name} />
                   </li>
                 ))}
               </ul>

@@ -46,6 +46,7 @@ function fakePipeline(
       return { ...result, accepted: result.accepted || lines.length };
     },
     flushNow: async () => {},
+    drain: async () => {},
     start: () => {},
     stop: () => {},
   };

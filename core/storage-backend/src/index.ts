@@ -92,6 +92,7 @@ export default createBackendPlugin({
       head: (args) => real().head(args),
       has: (args) => real().has(args),
       delete: (args) => real().delete(args),
+      deleteUnused: (args) => real().deleteUnused(args),
       list: (args) => real().list(args),
     };
     env.registerServiceFactory({

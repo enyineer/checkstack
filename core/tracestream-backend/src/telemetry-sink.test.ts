@@ -31,6 +31,7 @@ function capturingPipeline(result: IngestResult): {
       return result;
     },
     flushNow: async () => {},
+    drain: async () => {},
     start: () => {},
     stop: () => {},
   };
