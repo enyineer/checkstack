@@ -413,6 +413,7 @@ export default createBackendPlugin({
           voiceFor: async ({ entryId }) =>
             libraryRef.current?.selectedVoice({ entryId }),
           pronunciations: pronunciationOverrides,
+          log: (message) => logger.warn(`[voice] ${message}`),
         });
         const prerenderer = createPrerenderer({
           db: database,

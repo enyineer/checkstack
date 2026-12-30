@@ -120,9 +120,20 @@ export interface TtsService extends TtsSynthesizer {
   }>;
 }
 
+/** A chunked engine failed; `remaining` is the text it has not spoken. */
+class SynthesisFailed extends Error {
+  constructor(
+    readonly remaining: string,
+    readonly cause: unknown,
+  ) {
+    super(cause instanceof Error ? cause.message : String(cause), { cause });
+  }
+}
+
 /**
  * Text to speech over the registered engines. The highest-precedence AVAILABLE
- * engine speaks.
+ * engine speaks. "Available" is no promise (a saved server connection may be
+ * down), so when synthesis fails the next engine speaks what is left.
  *
  * - A fast engine (a small local program, a remote server) speaks a whole prompt and
  *   the audio is cached in the shared platform cache, so a prompt synthesized
@@ -139,7 +150,10 @@ export function createTtsService({
   voiceFor = async () => {},
   pronunciations = async () => [],
   clips,
+  log,
 }: {
+  /** Told about an engine that failed and was passed over. */
+  log?: (message: string) => void;
   engines: () => readonly TtsEngine[];
   cache: Pick<CachedScope, "wrap">;
   /** The library ENTRY id the administrator chose for a locale (library default); its engine is tried first. */
@@ -311,7 +325,12 @@ export function createTtsService({
       const current = next!;
       // The next chunk is computed while this one is played.
       next = index + 1 < chunks.length ? start(index + 1) : undefined;
-      const { result } = await current;
+      let result: TtsResult;
+      try {
+        ({ result } = await current);
+      } catch (error) {
+        throw new SynthesisFailed(chunks.slice(index).join(" "), error);
+      }
       yield result;
     }
   }
@@ -355,6 +374,54 @@ export function createTtsService({
     yield fromCached({ stored });
   }
 
+  /**
+   * Speak with the available engines in order until one succeeds. A fallback
+   * engine gets the text the failed one has not spoken yet.
+   */
+  async function* speak({
+    args,
+  }: {
+    args: SynthesizeArgs;
+  }): AsyncGenerator<TtsResult, void, undefined> {
+    let text = args.text;
+    let failure: unknown;
+    let unavailable: string | undefined;
+    const list = await ranked({ locale: args.locale });
+    for (const engine of list) {
+      try {
+        const check = await engine.checkAvailable();
+        if (!check.available) {
+          unavailable ??= check.reason;
+          continue;
+        }
+        // A voice belongs to one engine: a fallback uses its own.
+        const voice =
+          failure === undefined ||
+          engine.voices?.some((declared) => declared.id === args.voice)
+            ? args.voice
+            : undefined;
+        yield* stream({ engine, args: { ...args, text, voice } });
+        return;
+      } catch (error) {
+        if (error instanceof SynthesisFailed) text = error.remaining;
+        failure ??= error instanceof SynthesisFailed ? error.cause : error;
+        log?.(
+          `The speech engine "${engine.id}" failed, trying the next one: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
+    if (failure !== undefined) throw failure;
+    throw new Error(unavailable ?? NO_ENGINE_REASON);
+  }
+
+  const collect = async (
+    pieces: AsyncIterable<TtsResult>,
+  ): Promise<TtsResult> => {
+    const all: TtsResult[] = [];
+    for await (const piece of pieces) all.push(piece);
+    return all.length === 1 ? all[0]! : concatResults({ pieces: all });
+  };
+
   async function whole({
     engine,
     args,
@@ -362,9 +429,7 @@ export function createTtsService({
     engine: TtsEngine;
     args: SynthesizeArgs;
   }): Promise<TtsResult> {
-    const pieces: TtsResult[] = [];
-    for await (const piece of stream({ engine, args })) pieces.push(piece);
-    return pieces.length === 1 ? pieces[0]! : concatResults({ pieces });
+    return collect(stream({ engine, args }));
   }
 
   return {
@@ -378,16 +443,8 @@ export function createTtsService({
             reason: chosen.reason,
           };
     },
-    async synthesize(args): Promise<TtsResult> {
-      const chosen = await pick({ locale: args.locale });
-      if (!chosen.engine) throw new Error(chosen.reason);
-      return whole({ engine: chosen.engine, args });
-    },
-    async *synthesizeStream(args) {
-      const chosen = await pick({ locale: args.locale });
-      if (!chosen.engine) throw new Error(chosen.reason);
-      yield* stream({ engine: chosen.engine, args });
-    },
+    synthesize: (args) => collect(speak({ args })),
+    synthesizeStream: (args) => speak({ args }),
     engineIdOfEntry: ({ entryId }) =>
       engines().find((candidate) => candidate.libraryEntryId === entryId)?.id,
     async synthesizeWith({ entryId, ...args }) {

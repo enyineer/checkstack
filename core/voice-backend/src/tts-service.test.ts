@@ -646,3 +646,89 @@ describe("tts service over the engine registry: engine ids are qualified", () =>
     });
   });
 });
+
+describe("tts service: a failing engine", () => {
+  const down = (id: string, precedence: number) => {
+    const e = engine({ id, precedence });
+    e.synthesize = async () => {
+      throw new Error(`${id} is unreachable`);
+    };
+    return e;
+  };
+
+  it("falls back to another installed voice, whole and streamed", async () => {
+    const local = engine({ id: "local" });
+    const tts = createTtsService({
+      engines: () => [down("remote", 10), local],
+      cache: memoryCache(),
+    });
+    const whole = await tts.synthesize({ text: "page", locale: "en" });
+    expect(whole.audio.byteLength).toBeGreaterThan(0);
+    const pieces: TtsResult[] = [];
+    for await (const piece of tts.synthesizeStream({
+      text: "another page",
+      locale: "en",
+    })) {
+      pieces.push(piece);
+    }
+    expect(pieces.length).toBeGreaterThan(0);
+    expect(local.calls()).toBe(2);
+  });
+
+  it("does not ask a fallback engine for a voice it does not have", async () => {
+    const remote = down("remote", 10);
+    const local = engine({ id: "local", voices: [{ id: "kal", label: "Kal" }] });
+    const tts = createTtsService({
+      engines: () => [remote, local],
+      cache: memoryCache(),
+    });
+    await tts.synthesize({ text: "page", locale: "en", voice: "nova" });
+    expect(local.calls()).toBe(1);
+  });
+
+  it("fails with the first engine's error when no engine can speak", async () => {
+    const tts = createTtsService({
+      engines: () => [down("remote", 10), down("local", 0)],
+      cache: memoryCache(),
+    });
+    await expect(tts.synthesize({ text: "page", locale: "en" })).rejects.toThrow(
+      "remote is unreachable",
+    );
+  });
+});
+
+describe("tts service: a model engine that fails mid-prompt", () => {
+  it("hands only the text it has not spoken to the next engine", async () => {
+    const neural = engine({ id: "neural", precedence: 10 });
+    Object.assign(neural, { chunked: true });
+    let chunk = 0;
+    neural.synthesize = async () => {
+      if (++chunk > 1) throw new Error("out of memory");
+      return {
+        audio: new Uint8Array([1]),
+        format: "pcm_s16le_8k",
+        durationMs: 1,
+      };
+    };
+    const spoken: string[] = [];
+    const local = engine({ id: "local" });
+    local.synthesize = async ({ text }) => {
+      spoken.push(text);
+      return {
+        audio: new Uint8Array([2]),
+        format: "pcm_s16le_8k",
+        durationMs: 1,
+      };
+    };
+    const tts = createTtsService({
+      engines: () => [neural, local],
+      cache: memoryCache(),
+    });
+    const text =
+      "The checkout system is down. Press one to acknowledge the alert. Press two to pass it on to somebody else.";
+    await tts.synthesize({ text, locale: "en" });
+    expect(spoken).toHaveLength(1);
+    expect(spoken[0]).not.toContain("The checkout system is down");
+    expect(spoken[0]).toContain("pass it on");
+  });
+});
