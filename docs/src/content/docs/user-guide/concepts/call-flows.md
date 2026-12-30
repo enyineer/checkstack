@@ -191,7 +191,7 @@ Every call flow has one language, **English** or **German**, chosen under **Lang
 To call people in German:
 
 1. Click **New call flow**, choose **Alarmanruf (alert call in German)** under **Start with**, give it a name and save it.
-2. Install a German voice. The editor says so when none is installed and offers **Piper (German)** there. Installing it changes nothing for English flows.
+2. Install a German voice. The editor says so when none is installed and offers **Kokoro (German)** there. Installing it changes nothing for English flows.
 3. If the flow has a **Listen** step, choose a speech model for many languages (see [Enable speech recognition](/checkstack/user-guide/guides/enable-speech-recognition-for-voice-calls/)). Without one, keys still work.
 4. Use the flow: make it the **Default flow**, the default of a team, or choose it in an escalation step. English and German flows can exist side by side.
 

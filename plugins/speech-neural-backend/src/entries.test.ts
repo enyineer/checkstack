@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { SpeechLibraryEntrySchema } from "@checkstack/voice-backend-api";
-import { kittenEntry, kokoroEntry, piperEntry } from "./entries";
+import { kittenEntry, kokoroEntry, kokoroGermanEntry } from "./entries";
 import { KITTEN_VOICES, KOKORO_VOICES, kokoroPhonemizerOf } from "./models";
 
 describe("the natural voices (Kokoro, Kitten TTS)", () => {
@@ -172,27 +172,37 @@ describe("the natural voices (Kokoro, Kitten TTS)", () => {
       ).toBe(true);
   });
 
-  it("Piper (German): CC0 files pinned by checksum, German only, and it installs eSpeak NG as a separate entry", () => {
-    expect(SpeechLibraryEntrySchema.safeParse(piperEntry).success).toBe(true);
-    expect(piperEntry.meta.languages).toEqual({
+  it("Kokoro (German): Apache-2.0 files pinned by checksum, German only, and it installs eSpeak NG as a separate entry", () => {
+    expect(SpeechLibraryEntrySchema.safeParse(kokoroGermanEntry).success).toBe(
+      true,
+    );
+    expect(kokoroGermanEntry.meta.languages).toEqual({
       kind: "tags",
       tags: ["de-DE"],
     });
-    for (const artifact of piperEntry.artifacts) {
-      expect(artifact.license.spdx).toBe("CC0-1.0");
+    for (const artifact of kokoroGermanEntry.artifacts) {
+      expect(artifact.license.spdx).toBe("Apache-2.0");
       for (const source of Object.values(artifact.sources)) {
         expect(source.url).toMatch(/\/resolve\/[0-9a-f]{40}\//);
         expect(source.sha256).toMatch(/^[0-9a-f]{64}$/);
       }
     }
-    expect(piperEntry.variants![0]!.requiresEntries).toEqual(["espeak-ng"]);
+    // The voice file is the one of the maker of the weights, not the converter's.
+    const voice = kokoroGermanEntry.artifacts.find(
+      (artifact) => artifact.id === "voice-df_anna",
+    )!;
+    expect(voice.sources["linux-x64"]!.url).toContain("/software-mansion/");
+    expect(kokoroGermanEntry.variants![0]!.requiresEntries).toEqual([
+      "espeak-ng",
+    ]);
+    // What is not known about the voice is said on the card.
+    expect(kokoroGermanEntry.meta.cons.join(" ")).toMatch(
+      /does not say whose recordings/,
+    );
     // Kokoro stays the recommended voice of an English server.
-    expect(piperEntry.meta.recommendedRank!).toBeLessThan(
+    expect(kokoroGermanEntry.meta.recommendedRank!).toBeLessThan(
       kokoroEntry.meta.recommendedRank!,
     );
-    // The Lessac-based "high" voice forbids commercial use.
-    for (const artifact of piperEntry.artifacts)
-      expect(artifact.sources["linux-x64"]!.url).not.toContain("/high/");
   });
 
   it("never lists the GPL program as an artifact of Kokoro: it is the eSpeak entry's, run as a separate process", () => {

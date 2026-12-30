@@ -55,6 +55,16 @@ describe("German speech normalization", () => {
   test("abbreviations and &", () => {
     expect(de("z. B. CPU & RAM")).toBe("zum Beispiel C P U und RAM");
   });
+  test("host names are read with their dots", () => {
+    expect(de("jellyfin.home.arpa ist nicht erreichbar.")).toBe(
+      "jellyfin Punkt home Punkt arpa ist nicht erreichbar.",
+    );
+  });
+  test("an abbreviation with a pronunciation of its own is not spelled out", () => {
+    expect(
+      normalizeSpokenText({ text: "SLO der API", locale: "de", keep: ["slo"] }),
+    ).toBe("SLO der A P I");
+  });
   test("phone numbers digit by digit", () => {
     expect(de("+49 151 23456")).toBe(
       "plus vier neun, eins fünf eins, zwei drei vier fünf sechs",

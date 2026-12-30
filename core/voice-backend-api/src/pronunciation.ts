@@ -30,8 +30,8 @@ export function matchingPronunciations({
   return [...byWord.values()]
     .filter((entry) =>
       new RegExp(
-        String.raw`(?<![A-Za-z0-9])${escapeRegex(entry.word)}(?![A-Za-z0-9])`,
-        "i",
+        String.raw`(?<![\p{L}\p{N}])${escapeRegex(entry.word)}(?![\p{L}\p{N}])`,
+        "iu",
       ).test(text),
     )
     .toSorted((a, b) =>

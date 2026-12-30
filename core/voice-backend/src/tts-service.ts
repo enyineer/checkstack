@@ -294,7 +294,11 @@ export function createTtsService({
     assertVoice({ engine, voice });
     const overrides = await pronunciations();
     const chunks = chunkText({
-      text: normalizeSpokenText({ text: args.text, locale: args.locale }),
+      text: normalizeSpokenText({
+        text: args.text,
+        locale: args.locale,
+        keep: overrides.map((entry) => entry.word),
+      }),
     });
     const start = (index: number) => {
       const promise = chunkAudio({
@@ -336,12 +340,17 @@ export function createTtsService({
     }
     assertVoice({ engine, voice: args.voice });
     // A whole prompt at once, stored like the chunks of a model engine.
+    const overrides = await pronunciations();
     const { result } = await chunkAudio({
       engine,
-      chunk: normalizeSpokenText({ text: args.text, locale: args.locale }),
+      chunk: normalizeSpokenText({
+        text: args.text,
+        locale: args.locale,
+        keep: overrides.map((entry) => entry.word),
+      }),
       locale: args.locale,
       voice: args.voice,
-      overrides: await pronunciations(),
+      overrides,
     });
     yield result;
   }
@@ -474,7 +483,11 @@ export function createTtsService({
           skipped = true;
           continue;
         }
-        const spoken = normalizeSpokenText({ text, locale });
+        const spoken = normalizeSpokenText({
+          text,
+          locale,
+          keep: overrides.map((entry) => entry.word),
+        });
         for (const chunk of engine.chunked
           ? chunkText({ text: spoken })
           : [spoken]) {

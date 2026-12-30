@@ -121,11 +121,14 @@ export function splitCompounds({ text }: { text: string }): string {
 export function normalizeSpokenText({
   text,
   locale = "en",
+  keep = [],
 }: {
   text: string;
   locale?: string;
+  /** Words with a pronunciation of their own: they must reach the voice as written. */
+  keep?: readonly string[];
 }): string {
   if (locale.toLowerCase().split(/[-_]/)[0] === "de")
-    return normalizeSpokenTextDe({ text });
+    return normalizeSpokenTextDe({ text, keep });
   return splitCompounds({ text: normalizeNumbersAndDates({ text }) });
 }
