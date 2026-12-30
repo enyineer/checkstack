@@ -198,6 +198,8 @@ Telemetry sources follow the same rule with their own global rule (`telemetry.so
 
 For health checks the decision is a pure function (`resolveDestinationSecretAccess` in `core/healthcheck-backend/src/destination-secret-access.ts`) pinned by behavioral tests, and is documented on the procedure through its `accessNote`.
 
+Connections, notification channels and the Vault store keep a narrower rule that applies to every caller: when an `x-destination` field changes, the stored secret has to be given again. Use `assertKeptSecretsStayWithDestination` from `@checkstack/secrets-backend-api`, which refuses the save at the secret field. `scripts/secret-destination-marks.test.ts` fails on an address next to a secret that has no marker.
+
 #### Templated addresses
 
 `{{ environment.* }}` and `{{ system.metadata.* }}` are filled in per run with fields that other people may edit: a system's fields belong to whoever manages that system. A check with a credential and a templated address can therefore list the hosts it may connect to. Add the shared field to every strategy that has both:

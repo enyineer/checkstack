@@ -29,14 +29,14 @@ export interface TeamFetchers {
 }
 
 function memoize<TInput, TOutput>(
-  fetch: (input: TInput) => Promise<TOutput>,
+  load: (input: TInput) => Promise<TOutput>,
 ): (input: TInput) => Promise<TOutput> {
   const cache = new Map<string, Promise<TOutput>>();
   return (input) => {
     const key = JSON.stringify(input);
     let hit = cache.get(key);
     if (!hit) {
-      hit = fetch(input);
+      hit = load(input);
       cache.set(key, hit);
     }
     return hit;

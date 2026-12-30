@@ -163,6 +163,15 @@ function isLibraryMethod(value: unknown): value is LibraryMethod {
 }
 
 /**
+ * jsonpath-plus answers nothing at all for a falsy document and reads into a
+ * string as if it were an object. `$` is the document whatever it is, and no
+ * deeper path matches inside a value that is not an object or array.
+ */
+function isLeafDocument(json: JsonInput): boolean {
+  return json === null || typeof json !== "object";
+}
+
+/**
  * Evaluate a JSONPath against parsed JSON. Throws on a malformed path, a
  * blocked script/filter expression (eval is disabled) or a path that needs too
  * much work on this document.
@@ -178,7 +187,17 @@ export function queryJsonPath({
   budget?: JsonPathBudget;
 }): JsonPathMatch[] {
   if (!isJsonInput(json)) return [];
-  const raw = runJsonPath({ path, json, wrap: true, resultType: "all", budget });
+  if (path === "$") return [{ path: "$", value: json }];
+  const leaf = isLeafDocument(json);
+  // An empty document still reports a malformed or blocked path.
+  const raw = runJsonPath({
+    path,
+    json: leaf ? {} : json,
+    wrap: true,
+    resultType: "all",
+    budget,
+  });
+  if (leaf) return [];
   if (!Array.isArray(raw)) return [];
   const matches: JsonPathMatch[] = [];
   for (const entry of raw) {
@@ -226,5 +245,15 @@ export function extractJsonPathValue({
   budget?: JsonPathBudget;
 }): unknown {
   if (!isJsonInput(json)) return undefined;
-  return runJsonPath({ path, json, wrap: false, resultType: "value", budget });
+  if (path === "$") return json;
+  const leaf = isLeafDocument(json);
+  const value = runJsonPath({
+    path,
+    json: leaf ? {} : json,
+    wrap: false,
+    resultType: "value",
+    budget,
+  });
+  if (!leaf) return value;
+  return isIndefiniteJsonPath(path) ? [] : undefined;
 }

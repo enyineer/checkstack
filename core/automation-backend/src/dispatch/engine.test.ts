@@ -5,6 +5,7 @@ import { AutomationDefinitionSchema } from "@checkstack/automation-common";
 import { createActionRegistry } from "../action-registry";
 import { createArtifactTypeRegistry } from "../artifact-type-registry";
 import { readConditionRecord } from "./condition-reads";
+import { createRunSecretRegistry } from "./run-secret-registry";
 import { dispatchTrigger, resumeRun } from "./engine";
 import {
   makeDispatchDeps, runStateSnapshot,
@@ -345,6 +346,69 @@ describe("dispatch engine — parallel primitive", () => {
     expect(result.status).toBe("success");
     expect(rec.calls.map((c) => c.value).toSorted()).toEqual(["a", "b", "c"]);
   });
+
+  it.each([
+    ["a stop", { stop: { reason: "done here", error: false } }],
+    ["a condition that does not hold", { condition: "false" }],
+  ])("%s in a branch ends the run after the parallel", async (_, ender) => {
+    const actionsReg = createActionRegistry();
+    const rec = makeRecordingAction();
+    actionsReg.register(rec.definition, testPlugin);
+    const { deps, runs } = makeDispatchDeps({ actions: actionsReg });
+
+    const result = await dispatchTrigger(deps, {
+      automation: automation([
+        {
+          parallel: [
+            { sequence: [ender, { action: "test.record", config: { value: "behind" } }] },
+            { action: "test.record", config: { value: "sibling" } },
+          ],
+        },
+        { action: "test.record", config: { value: "after" } },
+      ]),
+      triggerId: "test_event",
+      triggerEventId: "test.event",
+      payload: {},
+      contextKey: null,
+    });
+    expect(result.status).toBe("success");
+    expect(rec.calls.map((c) => c.value)).toEqual(["sibling"]);
+    expect(runs.steps.find((s) => s.actionKind === "parallel")?.status).toBe("success");
+  });
+
+  it("a stop in a branch that waited ends the run when the branch resumes", async () => {
+    const actionsReg = createActionRegistry();
+    const rec = makeRecordingAction();
+    actionsReg.register(rec.definition, testPlugin);
+    const { deps, runs } = makeDispatchDeps({ actions: actionsReg });
+    const running = automation([
+      {
+        parallel: [
+          { sequence: [{ delay: { seconds: 5 } }, { stop: { reason: "late stop", error: false } }] },
+          { action: "test.record", config: { value: "sibling" } },
+        ],
+      },
+      { action: "test.record", config: { value: "after" } },
+    ]);
+
+    const first = await dispatchTrigger(deps, {
+      automation: running,
+      triggerId: "test_event",
+      triggerEventId: "test.event",
+      payload: {},
+      contextKey: null,
+    });
+    expect(first.status).toBe("waiting");
+    const [lock] = await deps.runStore.findWaitLocksByRun(first.runId);
+    const resumed = await resumeRun(deps, {
+      runId: first.runId,
+      automation: running,
+      waitedAtPath: lock!.actionPath,
+      waitLockId: lock!.id,
+    });
+    expect(resumed.status).toBe("success");
+    expect(rec.calls.map((c) => c.value)).toEqual(["sibling"]);
+  });
 });
 
 // ─── delay (queue-backed) ────────────────────────────────────────────────
@@ -576,6 +640,26 @@ describe("dispatch engine — condition guard primitive", () => {
     });
     expect(result.status).toBe("success"); // halt without error_flag
     expect(rec.calls).toHaveLength(0);
+  });
+
+  it("goes on past a falsy condition with continue_on_error", async () => {
+    const actionsReg = createActionRegistry();
+    const rec = makeRecordingAction();
+    actionsReg.register(rec.definition, testPlugin);
+    const { deps } = makeDispatchDeps({ actions: actionsReg });
+
+    const result = await dispatchTrigger(deps, {
+      automation: automation([
+        { condition: "false", continue_on_error: true },
+        { action: "test.record", config: { value: "after" } },
+      ]),
+      triggerId: "test_event",
+      triggerEventId: "test.event",
+      payload: {},
+      contextKey: null,
+    });
+    expect(result.status).toBe("success");
+    expect(rec.calls.map((c) => c.value)).toEqual(["after"]);
   });
 
   it("records what a failing guard read, with the evaluation time", async () => {
@@ -1450,3 +1534,40 @@ describe("dispatch engine — health.* scope enrichment", () => {
 
 // Make use of the artifact-type registry helper to keep its import live.
 void createArtifactTypeRegistry;
+
+describe("dispatch engine — secrets of a run that does not go on", () => {
+  it.each([
+    ["was canceled meanwhile", async () => false],
+    [
+      "cannot be marked running",
+      async (): Promise<boolean> => {
+        throw new Error("database gone");
+      },
+    ],
+  ])("leaves no secret in memory when the resumed run %s", async (_, updateRunStatus) => {
+    const secretRegistry = createRunSecretRegistry();
+    const { deps } = makeDispatchDeps();
+    const withSecrets = { ...deps, secretRegistry };
+    const running = automation([{ delay: { seconds: 5 } }]);
+    const first = await dispatchTrigger(withSecrets, {
+      automation: running,
+      triggerId: "test_event",
+      triggerEventId: "test.event",
+      payload: {},
+      contextKey: null,
+    });
+    const [lock] = await deps.runStore.findWaitLocksByRun(first.runId);
+    // What opening the run reads again on this instance.
+    secretRegistry.register(first.runId, ["sk-live-9999"]);
+    deps.runStore.updateRunStatus = updateRunStatus;
+
+    await resumeRun(withSecrets, {
+      runId: first.runId,
+      automation: running,
+      waitedAtPath: lock!.actionPath,
+      waitLockId: lock!.id,
+    }).catch(() => {});
+
+    expect(secretRegistry.maskText(first.runId, "sk-live-9999")).toBe("sk-live-9999");
+  });
+});

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { QueueApi, type JobStateDto } from "@checkstack/queue-common";
 import {
   EmptyState,
@@ -7,6 +7,7 @@ import {
   SegmentedControl,
   Spinner,
   SettingsSection,
+  useStepBackFromEmptyPage,
 } from "@checkstack/ui";
 import { JobsTableBody, PAGE_SIZE } from "./JobsTable";
 import { JOB_STATE_LABEL } from "./queueWording.logic";
@@ -32,12 +33,21 @@ const JobsTable = ({ state }: { state: JobStateDto }) => {
     { state, offset: (page - 1) * PAGE_SIZE, limit: PAGE_SIZE },
     { refetchInterval: REFRESH_INTERVAL_MS },
   );
+  const data = readyData(jobsQuery);
+  const isEmptyLaterPage = page > 1 && data?.items.length === 0;
+  useStepBackFromEmptyPage({
+    isEmptyLaterPage,
+    page,
+    total: data?.total ?? null,
+    pageSize: PAGE_SIZE,
+    onPageChange: setPage,
+  });
   return (
     <QueryBoundary
       query={jobsQuery}
       resource="jobs"
       loading={<Spinner label="Loading…" />}
-      isEmpty={(data) => data.items.length === 0}
+      isEmpty={(result) => page === 1 && result.items.length === 0}
       empty={<EmptyState title={EMPTY_TITLE[state]} />}
     >
       {(data) => <JobsTableBody data={data} state={state} page={page} onPageChange={setPage} />}

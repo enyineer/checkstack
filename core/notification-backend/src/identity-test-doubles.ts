@@ -20,6 +20,17 @@ export function createMemoryIdentityStore(): IdentityStore & {
   const signIns: SignInRow[] = [];
   const find = (userId: string, strategyId: string) =>
     rows.findIndex((r) => r.userId === userId && r.strategyQualifiedId === strategyId);
+  const holds = (row: IdentityRow) =>
+    row.status === "active" &&
+    rows.some(
+      (r) =>
+        r.userId !== row.userId &&
+        r.status === "active" &&
+        r.strategyQualifiedId === row.strategyQualifiedId &&
+        r.addressKey === row.addressKey,
+    );
+  const moved = (index: number, since: Date | undefined) =>
+    since !== undefined && rows[index].updatedAt.getTime() !== since.getTime();
   const store: IdentityStore = {
     async get({ userId, strategyId }) {
       const index = find(userId, strategyId);
@@ -52,29 +63,38 @@ export function createMemoryIdentityStore(): IdentityStore & {
         )
         .map((r) => r.userId);
     },
-    async upsert({ row, now }) {
+    async upsert({ row, now, unchangedSince }) {
       const index = find(row.userId, row.strategyQualifiedId);
+      if (index !== -1 && moved(index, unchangedSince)) return false;
       const next: IdentityRow = {
         ...row,
         checkedAt: row.checkedAt ?? null,
         createdAt: index === -1 ? now : rows[index].createdAt,
         updatedAt: now,
       };
+      if (holds(next)) return false;
       if (index === -1) rows.push(next);
       else rows[index] = next;
+      return true;
     },
     async insertIfAbsent({ row, now }) {
       if (find(row.userId, row.strategyQualifiedId) !== -1) return false;
-      rows.push({ ...row, checkedAt: null, createdAt: now, updatedAt: now });
+      const next = { ...row, checkedAt: null, createdAt: now, updatedAt: now };
+      if (holds(next)) return false;
+      rows.push(next);
       return true;
     },
-    async patch({ userId, strategyId, set, now }) {
+    async patch({ userId, strategyId, set, now, unchangedSince }) {
       const index = find(userId, strategyId);
-      if (index !== -1) rows[index] = { ...rows[index], ...set, updatedAt: now };
+      if (index === -1 || moved(index, unchangedSince)) return false;
+      const next = { ...rows[index], ...set, updatedAt: now };
+      if (holds(next)) return false;
+      rows[index] = next;
+      return true;
     },
-    async remove({ userId, strategyId }) {
+    async remove({ userId, strategyId, unchangedSince }) {
       const index = find(userId, strategyId);
-      if (index !== -1) rows.splice(index, 1);
+      if (index !== -1 && !moved(index, unchangedSince)) rows.splice(index, 1);
     },
     async removeSuggestions({ strategyId }) {
       let removed = 0;

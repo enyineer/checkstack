@@ -49,13 +49,13 @@ const SMTP_FORM_SECTIONS = [
 
 const smtpConfigSchemaV1 = defineForm(
   z.object({
-    host: field.ui(configString({}).max(253).optional(), {
+    host: field.ui(configString({ "x-destination": true }).max(253).optional(), {
       label: "Mail server",
       description: "The address of your mail server, for example smtp.example.com.",
       placeholder: "smtp.example.com",
       section: "connection",
     }),
-    port: field.ui(configNumber({}).int().min(1).max(65_535).default(587), {
+    port: field.ui(configNumber({ "x-destination": true }).int().min(1).max(65_535).default(587), {
       label: "Port",
       description: "587 (the secure upgrade most servers use) or 465 (secure from the first byte).",
       section: "connection",

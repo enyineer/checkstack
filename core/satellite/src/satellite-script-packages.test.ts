@@ -60,11 +60,14 @@ describe("SatelliteScriptPackages", () => {
     const sp = new SatelliteScriptPackages(
       makeDeps({ requestBlob: async () => null }),
     );
-    await sp.reconcile("hash-1");
+    const hash = computeLockfileHash([
+      { name: "leftpad", version: "0.0.1", integrity: "sha-1" },
+    ]);
+    await sp.reconcile(hash);
     expect(sp.currentReadyHash).toBeNull();
     const last = reports.at(-1);
     expect(last?.status).toBe("error");
-    expect(last?.lockfileHash).toBe("hash-1");
+    expect(last?.lockfileHash).toBe(hash);
     expect(last?.errorMessage).toContain("blob");
     // Reported syncing before erroring.
     expect(reports.some((r) => r.status === "syncing")).toBe(true);
@@ -108,6 +111,21 @@ describe("SatelliteScriptPackages", () => {
     expect(reports.at(-1)?.status).toBe("ready");
   }, 60_000);
 
+  test("does not install a package list that is not the one asked for", async () => {
+    const sp = new SatelliteScriptPackages(
+      makeDeps({ requestBlob: async () => await fakeArchive(storeRoot) }),
+    );
+    const other = computeLockfileHash([
+      { name: "other", version: "1.0.0", integrity: "sha-2" },
+    ]);
+    await sp.reconcile(other);
+    expect(sp.currentReadyHash).toBeNull();
+    expect(reports.at(-1)).toMatchObject({
+      status: "error",
+      errorMessage: expect.stringContaining("no package list"),
+    });
+  });
+
   test("does not build a tree from a package list whose lockfile is missing", async () => {
     const sp = new SatelliteScriptPackages(
       makeDeps({ requestBlob: async () => await fakeArchive(storeRoot) }),
@@ -115,7 +133,7 @@ describe("SatelliteScriptPackages", () => {
     await sp.reconcile("lock-1");
     expect(reports.at(-1)).toMatchObject({
       status: "error",
-      errorMessage: expect.stringContaining("lockfile of lock-1 is missing"),
+      errorMessage: expect.stringContaining("no package list for lock-1"),
     });
   });
 

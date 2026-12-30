@@ -75,6 +75,14 @@ Somebody who already gets mails can choose other kinds of updates or other syste
 
 Mails go out in the background, one per subscriber. If the mail server does not answer, Checkstack tries again for about 17 minutes. Subscribers never get a mail about a **Private** incident or maintenance.
 
+You can show a public status page inside your own website with a frame:
+
+```html
+<iframe src="https://checkstack.example.com/statuspage/view/public" title="Service status" width="100%" height="600"></iframe>
+```
+
+The rest of Checkstack refuses to be framed by another site.
+
 ## Who can see and change a page
 
 A page has no link to a system of its own: it follows the systems its widgets show. A team with any role on a shown system sees the page in the list. Editing the page needs the Editor role on **every** system its widgets show (or a role that lets you manage all status pages), so a page that shows two systems needs the role on both. When you add a widget for a new system, you need to be able to change that system, otherwise the save is refused. The builder's system pickers therefore list only the systems you can change, plus any the page already shows (so an existing choice stays visible and removable). With a role that lets you manage all status pages you see every system. At the top of the builder you see who looks after the page ("via System Checkout (Payments, Editor)") and, if you cannot edit it, why and who to ask. A page whose widgets show only **Private** systems is hidden from everyone without a team role on one of them, and a page that shows no system uses only the grants given on it directly. The links are derived from the saved layout (the published layout once published) and change at once when a group gains or loses a member. Publishing, custom domains and subscribers stay on the global publish permission. So do changes that show a published page to more people: making it public, showing more environments, turning on email updates and no longer asking subscribers to confirm their address. Any editor of the page can do the opposite.

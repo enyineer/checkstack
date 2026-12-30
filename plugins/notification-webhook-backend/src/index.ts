@@ -47,7 +47,7 @@ type WebhookConfig = z.infer<typeof webhookConfigSchemaV1>;
 /** Per-user config: the destination URL and an optional signing secret. */
 const webhookUserConfigSchemaV1 = defineForm(
   z.object({
-    url: field.ui(secret().url().max(2048), {
+    url: field.ui(secret({ "x-destination": true }).url().max(2048), {
       label: "Webhook URL",
       description: "The address Checkstack sends each notification to. Use https.",
       placeholder: "https://example.com/hooks/checkstack",

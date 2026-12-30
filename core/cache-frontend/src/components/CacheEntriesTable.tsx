@@ -1,6 +1,6 @@
 import { formatDuration } from "@checkstack/common";
 import { useState } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { CacheApi, type CacheEntrySummaryDto } from "@checkstack/cache-common";
 import {
   Pagination,
@@ -10,6 +10,7 @@ import {
   QueryErrorState,
   Spinner,
   NO_VALUE,
+  useStepBackFromEmptyPage,
 } from "@checkstack/ui";
 import { maxByteSize, sizeBarWidthPercent } from "./cacheDisplay.logic";
 
@@ -38,6 +39,15 @@ export const CacheEntriesTable = ({ sortBy }: { sortBy: SortBy }) => {
     { refetchInterval: REFRESH_INTERVAL_MS },
   );
 
+  const ready = readyData(entries);
+  useStepBackFromEmptyPage({
+    isEmptyLaterPage: page > 1 && ready?.supported === true && ready.items.length === 0,
+    page,
+    total: ready?.total ?? null,
+    pageSize: PAGE_SIZE,
+    onPageChange: setPage,
+  });
+
   if (entries.state === "denied" || entries.state === "idle") return null;
   if (entries.state === "error") {
     return (
@@ -60,7 +70,7 @@ export const CacheEntriesTable = ({ sortBy }: { sortBy: SortBy }) => {
       </p>
     );
   }
-  if (data.items.length === 0) {
+  if (data.items.length === 0 && page === 1) {
     return <p className="text-sm text-muted-foreground">The cache is empty.</p>;
   }
 

@@ -146,6 +146,28 @@ describe("integration-script.run_shell", () => {
     expect(artifact.timedOut).toBe(false);
   });
 
+  it("succeeds and carries the note when the working directory was not used", async () => {
+    const runner = makeShellRunner({
+      exitCode: 0,
+      stdout: "done",
+      stderr: "",
+      timedOut: false,
+      notice: "The script started in its temporary folder, not in /opt/deploy",
+    });
+    const action = createShellRunAction({ runner });
+    const result = await action.execute({
+      ...ctxBase,
+      consumedArtifacts: {},
+      config: { ...shellBaseConfig, workingDirectory: "/opt/deploy" },
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const parsed = shellResultArtifactType.schema.safeValidate(result.artifact);
+    expect(parsed.success).toBe(true);
+    expect(parsed.data?.stdout).toBe("done");
+    expect(parsed.data?.notice).toContain("/opt/deploy");
+  });
+
   it("passes script + cwd + env + timeout through to the runner", async () => {
     const runner = makeShellRunner({
       exitCode: 0,

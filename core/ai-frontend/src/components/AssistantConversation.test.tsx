@@ -115,6 +115,47 @@ async function mount({
 const calls = ({ view, name }: { view: Awaited<ReturnType<typeof mount>>["view"]; name: string }) =>
   view.calls.filter((call) => call.procedure === name).map((call) => call.input);
 
+describe("the model of a reopened chat", () => {
+  it("stays the stored one when the chat is on another connection than the first", async () => {
+    const fake = fakeChat({ answers: [() => sse([])] });
+    const connection = (id: string) => ({
+      connectionId: id,
+      name: id,
+      defaultModel: `${id}-default`,
+      availableModels: ["cheap"],
+    });
+    const view = await renderPlugin({
+      ui: <AssistantConversation variant="panel" initialConversationId="c1" />,
+      as: PERSON,
+      apis: [
+        mockApi(AiApi, {
+          listChatIntegrations: async () => ({
+            integrations: [connection("conn-1"), connection("conn-2")],
+          }),
+          listConversations: async () => ({ conversations: [] }),
+          getConversation: async () => ({
+            conversation: {
+              ...chat({ id: "c1", title: "c1" }),
+              integrationId: "conn-2",
+              model: "cheap",
+            },
+            messages: [message({ id: "q", role: "assistant", text: "Answer of c1" })],
+          }),
+          listSkills: async () => ({ skills: [] }),
+          getToolTitles: async () => ({ titles: {} }),
+        }),
+      ],
+      overrides: [fake.api],
+    });
+    await view.findByText("Answer of c1");
+    await settle();
+    await typeMessage("And now?");
+    await click(view.getByRole("button", { name: /send/i }));
+    await waitFor(() => expect(fake.sent).toHaveLength(1));
+    expect(fake.sent[0]).toMatchObject({ connectionId: "conn-2", model: "cheap" });
+  });
+});
+
 describe("a failed answer", () => {
   it("is shown once and in full, and Try again asks the same question without a second bubble", async () => {
     const reason = `The AI connection answered with an error (HTTP 400): ${"long ".repeat(40)}end`;

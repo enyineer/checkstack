@@ -56,7 +56,12 @@ const withKeptSecrets = async ({ address }: { address: Record<string, unknown> }
   // The stored secret fills a blank url.
   return address.url === "" ? { ...address, url: "https://old.example/stored" } : address;
 };
-const tool = createProposeTeamChannelTool({ teamChannels: { validateDraft, withKeptSecrets } });
+const storedUrls = new Set(["https://old.example/stored", "https://old.example/x"]);
+const isNewAddress: TeamChannelService["isNewAddress"] = async ({ address }) =>
+  !storedUrls.has((address as { url: string }).url);
+const tool = createProposeTeamChannelTool({
+  teamChannels: { validateDraft, withKeptSecrets, isNewAddress },
+});
 const draft = {
   teamId: "t1",
   strategyQualifiedId: "test.hook",
@@ -132,6 +137,28 @@ describe("notification.proposeTeamChannel dry run", () => {
     expect(keptSecretCalls.at(-1)).toEqual({ url: "" });
     expect(preview?.diff).toEqual([]);
     expect(preview?.summary).not.toContain("new code");
+  });
+
+  it("says that the address changes when what is shown of it stays the same", async () => {
+    const preview = await tool.dryRun?.({
+      input: {
+        ...draft,
+        name: "#old",
+        channelId: "c1",
+        address: { url: "https://old.example/another-webhook" },
+      },
+      principal: user,
+      rpcClient: rpcClient({ canManage: true }),
+    } as never);
+    expect(preview?.diff).toEqual([
+      {
+        path: "destination",
+        label: "Sends to",
+        before: "old.example",
+        after: "old.example (a different address)",
+      },
+    ]);
+    expect(preview?.summary).toContain("new code");
   });
 
   it("diffs a schedule change", async () => {

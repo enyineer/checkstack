@@ -93,6 +93,8 @@ export interface PluginAssetRecord {
   type: string;
   version: string;
   path: string;
+  /** A plugin installed at runtime, not one of the platform's own. */
+  isUninstallable: boolean;
 }
 
 /** Looks up a plugin's row by package name. */
@@ -139,6 +141,30 @@ export async function invalidatePluginAssetRecord({
   name: string;
 }): Promise<void> {
   await cache.delete({ key: pluginAssetCacheKey({ name }) });
+}
+
+/**
+ * What THIS instance can serve of a plugin. An installed plugin is served from
+ * the version running here and from this instance's own runtime directory: the
+ * shared row names what the cluster should run (after an upgrade that failed
+ * here that is another version) and the path of the instance that installed it.
+ */
+export function localPluginAssetRecord({
+  record,
+  servedVersion,
+  packageDir,
+  name,
+}: {
+  record: PluginAssetRecord | undefined;
+  /** The version running here; `undefined` when the plugin does not run here. */
+  servedVersion: (args: { name: string; version: string }) => string | undefined;
+  packageDir: () => string;
+  name: string;
+}): PluginAssetRecord | undefined {
+  if (!record?.isUninstallable) return record;
+  const version = servedVersion({ name, version: record.version });
+  if (version === undefined) return undefined;
+  return { ...record, version, path: packageDir() };
 }
 
 /**

@@ -272,8 +272,8 @@ export const scriptPackagesContract = {
   /**
    * Persist a satellite's reconcile state. Called by satellite-backend
    * (server-side, on a `script_package_sync_state` WS report) so the admin
-   * UI can show per-satellite sync status. Read-gated because it's an
-   * internal server-to-server call, not a user mutation of managed config.
+   * UI can show per-satellite sync status. Service-only: a user who may read
+   * packages must not be able to report a state for a satellite.
    */
   reportSatelliteSyncState: proc({
     docs: {
@@ -284,13 +284,9 @@ export const scriptPackagesContract = {
       ],
       idempotent: true,
     },
-    ai: {
-      exclude:
-        "Internal server-to-server callback satellites use to report their reconcile state; it is not an operator action.",
-    },
     operationType: "mutation",
-    userType: "authenticated",
-    access: [scriptPackagesAccess.read],
+    userType: "service",
+    access: [],
   })
     .input(
       z.object({
@@ -393,6 +389,11 @@ export const scriptPackagesContract = {
          * the central server resolved for it. Absent for an older install.
          */
         bunLock: z.string().optional(),
+        /**
+         * The hash is not the current install: there is no package list for it,
+         * and `entries` is empty. Never install from such an answer.
+         */
+        stale: z.boolean().optional(),
       }),
     ),
 

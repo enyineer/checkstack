@@ -4,10 +4,11 @@ import {
   createBackendPlugin,
   coreServices,
   coreHooks,
+  publicPathExtensionPoint,
   type SafeDatabase,
 } from "@checkstack/backend-api";
 import { hostServices } from "@checkstack/backend-api/host";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, resolveRoute } from "@checkstack/common";
 import { createCachedScope } from "@checkstack/cache-utils";
 import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend-api";
 import { createTriageAcknowledgeAction } from "./acknowledge-action";
@@ -18,6 +19,7 @@ import {
   triageCapabilities,
   triageContract,
   TriageApi,
+  triageRoutes,
   wallLinksSettingsPage } from "@checkstack/triage-common";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import * as schema from "./schema";
@@ -182,6 +184,10 @@ export default createBackendPlugin({
       }) => {
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
         env.getExtensionPoint(tourChapterExtensionPoint).register(triageTourContribution);
+        // The wall is read-only and made for screens and signage pages.
+        env
+          .getExtensionPoint(publicPathExtensionPoint)
+          .allowFraming({ pathPrefix: resolveRoute(triageRoutes.routes.wall) });
 
         const db = database as SafeDatabase<typeof schema>;
 

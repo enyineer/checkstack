@@ -1393,6 +1393,7 @@ jobs:
       - storybook
       - integration
       - protocol_integration
+      - scope
       - kubernetes_integration
       - browser_image
       - scaffold_matrix

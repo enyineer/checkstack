@@ -15,8 +15,6 @@ const LINUX_READY: SandboxCapabilities = {
   userNamespaces: true,
   userNsCreatable: true,
   netNamespaces: true,
-  netEgressIface: null,
-  netEgressAddressing: null,
   netEgressRootless: true,
 };
 

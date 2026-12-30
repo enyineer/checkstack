@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { AuthService } from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
-import { ChatPageContextSchema } from "@checkstack/ai-common";
+import { extractErrorMessage, isRuleGranted } from "@checkstack/common";
+import { aiAccess, ChatPageContextSchema } from "@checkstack/ai-common";
 import type { ChatService } from "./chat-service";
 import type { ActiveChatStreams } from "./active-streams";
 import { forwardableAuthHeadersFrom } from "@checkstack/backend-api";
@@ -89,6 +89,20 @@ export function createChatRequestHandler({
       // MCP. The in-app chat is the user's own.
       return Response.json(
         { error: "Connected apps use the MCP server, not the AI chat." },
+        { status: 403 },
+      );
+    }
+
+    // The same evaluation a contract procedure makes (the chat is a raw
+    // handler, so no procedure does it for us).
+    if (
+      !isRuleGranted({
+        granted: principal.accessRules ?? [],
+        rule: aiAccess.chatUse.qualifiedId,
+      })
+    ) {
+      return Response.json(
+        { error: "You need permission to use the AI chat." },
         { status: 403 },
       );
     }

@@ -25,6 +25,7 @@ import {
   StoredAutomationDefinitionSchema,
   FIND_ARTIFACT_FROM_ANY,
   FIND_ARTIFACT_FROM_THIS,
+  deriveTriggerId,
   type ActionInput,
   type AutomationDefinition,
 } from "@checkstack/automation-common";
@@ -135,6 +136,7 @@ export async function collectDefinitionIssues(
     }),
     ...outcomeConditionIssues,
     ...timeZoneIssues(parsed.data),
+    ...duplicateTriggerIdIssues(parsed.data, deps.triggerRegistry),
   );
   await validateActionList(parsed.data.actions, ["actions"], deps, issues);
   validateActionIds(parsed.data.actions, ["actions"], deps, issues);
@@ -925,6 +927,42 @@ async function validateTriggers(
       );
     }
   }
+}
+
+/**
+ * Triggers that share an id where the id is what keeps their state apart: a
+ * schedule (or any trigger with a setup) per event, and the waiting period,
+ * the window count and the first / all latch per id. Plain event triggers may
+ * share one, each still filters and starts runs on its own.
+ */
+function duplicateTriggerIdIssues(
+  definition: AutomationDefinition,
+  triggerRegistry: TriggerRegistry,
+): DefinitionIssue[] {
+  const issues: DefinitionIssue[] = [];
+  const seen: Array<{ id: string; event: string; keepsState: boolean }> = [];
+  for (const [index, trigger] of definition.triggers.entries()) {
+    const id = trigger.id ?? deriveTriggerId(trigger.event);
+    const keepsState =
+      trigger.for !== undefined ||
+      trigger.window !== undefined ||
+      trigger.behavior === "first" ||
+      trigger.behavior === "all";
+    const hasSetup = Boolean(triggerRegistry.getTrigger(trigger.event)?.setup);
+    const clash = seen.some(
+      (other) =>
+        other.id === id &&
+        (keepsState || other.keepsState || (hasSetup && other.event === trigger.event)),
+    );
+    if (clash) {
+      issues.push({
+        path: ["triggers", index, "id"],
+        message: `Another trigger already has the id "${id}". Set a different id on one of them.`,
+      });
+    }
+    seen.push({ id, event: trigger.event, keepsState });
+  }
+  return issues;
 }
 
 /**

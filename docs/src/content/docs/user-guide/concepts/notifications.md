@@ -132,7 +132,7 @@ title, facts and link.
 Admins set channels up under **Settings > Organization > Notification routing > Delivery channels** (`/settings/notification-routing`). The page is a compact list: one row per installed channel with its name, a one-line description, a status and a **Set up** link (or **Edit** once set up). The status is **Not set up** while a needed setting is missing, **Off**, **Working** when its last deliveries arrived, **Not working** with the reason when they all failed, or **On, not used lately** when nothing was sent in the last 7 days. Each channel opens on its own page (`/settings/notification-routing/channel/<channel id>`) with:
 
 - **Before you start**: the channel's own setup guide, when it has one (for example how to create the Slack app).
-- The channel's **settings**, grouped into sections. Secrets are stored encrypted and never shown again; leave a stored secret blank to keep it.
+- The channel's **settings**, grouped into sections. Secrets are stored encrypted and never shown again; leave a stored secret blank to keep it. When you change the address it is sent to, enter it again.
 - **Test**: press **Run test** to send yourself a test message through the channel with the settings on the page, before you save. The test goes to your own address on that channel, so add yours under **Settings > Personal > Notification settings** first. If it fails, the result shows the reason, with technical details you can expand.
 - **Status**: the **Use this channel** switch. While it is off, the channel keeps its settings but delivers nothing, and people can only connect it while it is on.
 

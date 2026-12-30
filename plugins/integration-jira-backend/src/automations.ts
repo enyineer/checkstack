@@ -254,6 +254,21 @@ const jiraTransitionIssueConfigSchema = z.object({
     .min(1)
     .max(128)
     .describe("Transition to apply").meta({ title: "Transition" }),
+  /**
+   * Jira does not say where a transition it no longer offers leads, so a
+   * retried step needs the status to recognise that it already happened.
+   */
+  targetStatus: configString({
+    "x-help": {
+      summary: "The status this transition leads to, such as Done.",
+      details:
+        "When the issue is already in this status, the step counts as done. Jira often stops offering a transition once the issue has reached its status.",
+      example: "Done",
+    },
+  })
+    .max(255)
+    .optional()
+    .describe("Status the transition leads to").meta({ title: "Target status" }),
   comment: configString({
     "x-editor-types": ["raw"],
     "x-help": {
@@ -726,6 +741,7 @@ export function createJiraActions(): DefinedAction[] {
           issueKey,
           config.transitionId,
           config.comment,
+          config.targetStatus,
         );
         const status = await client.getIssueStatus(issueKey);
         logger.info(

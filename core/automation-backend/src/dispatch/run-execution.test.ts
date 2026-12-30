@@ -552,6 +552,29 @@ describe("waits", () => {
 });
 
 describe("repeat with a wait inside", () => {
+  it("records a stop without an error after a wait as a success", async () => {
+    const t = setup({
+      actions: [
+        {
+          repeat: {
+            count: 3,
+            sequence: [
+              { delay: { seconds: 5 } },
+              { stop: { reason: "enough", error: false } },
+            ],
+          },
+        },
+        record("after"),
+      ],
+    });
+    await t.fire();
+    while (t.queue.jobs.length > 0) await (await t.pop()).run();
+    expect(t.statuses()).toEqual(["success"]);
+    const repeat = t.runs.steps.find((step) => step.actionKind === "repeat");
+    expect(repeat?.status).toBe("success");
+    expect(t.values()).toEqual([]);
+  });
+
   it("checks `until` after an iteration that waited", async () => {
     const t = setup({
       actions: [

@@ -2181,6 +2181,10 @@ export const createAuthRouter = (
     }),
   );
 
+  const grantApplicationRules = os.grantApplicationRules.handler(
+    async ({ input }) => await roleMembershipStore.grantRulesToApplications(input),
+  );
+
   const recordIdentityAuditEvent = os.recordIdentityAuditEvent.handler(
     async ({ input }) => {
       await recordIdentityAudit({
@@ -4763,6 +4767,7 @@ export const createAuthRouter = (
     listAccountLinkRequests,
     decideAccountLinkRequests,
     getIdentityAuditLog,
+    grantApplicationRules,
     recordIdentityAuditEvent,
     createSession,
     getPendingLinkByCode,

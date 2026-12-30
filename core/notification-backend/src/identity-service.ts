@@ -142,6 +142,12 @@ export function isProvenByPerson(
   return row.status === "active" && (row.source === "login" || row.source === "code");
 }
 
+/**
+ * How long an address may be missing from the directory and still resume on its
+ * own. After that the name may belong to somebody else.
+ */
+const RESUME_WITHIN_MS = 7 * 24 * 60 * 60_000;
+
 /** The plain-words reason shown for a paused identity. */
 export function pauseReasonText({
   reason,
@@ -154,6 +160,9 @@ export function pauseReasonText({
 }): string {
   if (reason === "changed") {
     return `Your details in ${channel} no longer point to ${address}. Confirm your address again to resume.`;
+  }
+  if (reason === "reconfirm") {
+    return `${address} has to be confirmed again for ${channel}. Confirm your address again to resume.`;
   }
   return `${address} no longer exists in ${channel}. Connect your account again to resume.`;
 }
@@ -346,17 +355,25 @@ export function createIdentityService(deps: IdentityServiceDeps) {
           address = undefined;
         }
         if (address === undefined) continue;
+        const addressKey = personalAddressKey({ personal: strategy.personal, address });
+        // Two people saved the same address: the second confirms it first.
+        const holders = await store.activeHolders({
+          strategyId: strategy.qualifiedId,
+          addressKey,
+          exceptUserId: userId,
+        });
+        const shared = holders.length > 0;
         const inserted = await store.insertIfAbsent({
           row: {
             userId,
             strategyQualifiedId: strategy.qualifiedId,
-            status: "active",
+            status: shared ? "paused" : "active",
             address,
-            addressKey: personalAddressKey({ personal: strategy.personal, address }),
+            addressKey,
             source: "legacy",
             matchedBy: null,
             displayName: null,
-            reason: null,
+            reason: shared ? "reconfirm" : null,
             vouched: false,
             snoozedUntil: null,
             promptedAt: null,
@@ -689,7 +706,7 @@ export function createIdentityService(deps: IdentityServiceDeps) {
     const holders = await store.activeHolders({ strategyId, addressKey, exceptUserId: userId });
     if (holders.length > 0) return { status: "taken" };
     const now = clock();
-    await store.upsert({
+    const written = await store.upsert({
       row: {
         userId,
         strategyQualifiedId: strategyId,
@@ -708,6 +725,7 @@ export function createIdentityService(deps: IdentityServiceDeps) {
       },
       now,
     });
+    if (!written) return { status: "taken" };
     return { status: "connected", address: describeAddress({ strategy, address: address }) };
   };
 
@@ -744,7 +762,7 @@ export function createIdentityService(deps: IdentityServiceDeps) {
       exceptUserId: userId,
     });
     if (holders.length > 0) return { status: "no-suggestion" };
-    await store.patch({
+    const written = await store.patch({
       userId,
       strategyId,
       set: {
@@ -757,7 +775,7 @@ export function createIdentityService(deps: IdentityServiceDeps) {
       },
       now,
     });
-    return { status: "connected" };
+    return { status: written ? "connected" : "no-suggestion" };
   };
 
   const disconnect = async ({ userId, strategyId }: { userId: string; strategyId: string }) => {
@@ -957,18 +975,18 @@ export function createIdentityService(deps: IdentityServiceDeps) {
       return back({ identityTest: "passed", identityAddress: shown });
     }
     const addressKey = personalAddressKey({ personal: strategy.personal, address });
+    const taken = () =>
+      back({
+        identityError: `${shown} is already connected to another Checkstack account. Ask an administrator if it is yours.`,
+      });
     const holders = await store.activeHolders({
       strategyId: strategy.qualifiedId,
       addressKey,
       exceptUserId: signIn.userId,
     });
-    if (holders.length > 0) {
-      return back({
-        identityError: `${shown} is already connected to another Checkstack account. Ask an administrator if it is yours.`,
-      });
-    }
+    if (holders.length > 0) return taken();
     const now = clock();
-    await store.upsert({
+    const written = await store.upsert({
       row: {
         userId: signIn.userId,
         strategyQualifiedId: strategy.qualifiedId,
@@ -987,6 +1005,7 @@ export function createIdentityService(deps: IdentityServiceDeps) {
       },
       now,
     });
+    if (!written) return taken();
     return back({ identityConnected: strategy.qualifiedId, identityAddress: shown });
   };
 
@@ -1358,14 +1377,15 @@ export function createIdentityService(deps: IdentityServiceDeps) {
       switch (operation.op) {
         case "suggest": {
           const address = operation.candidate.address;
-          await store.upsert({
+          // Planned from `row` as read: a person who answered meanwhile wins.
+          const suggestion = {
             row: {
               userId: operation.userId,
               strategyQualifiedId: strategyId,
-              status: "suggested",
+              status: "suggested" as const,
               address,
               addressKey: operation.candidate.addressKey,
-              source: "discovery",
+              source: "discovery" as const,
               matchedBy: matchedBy ?? null,
               displayName: operation.candidate.displayName ?? null,
               reason: null,
@@ -1376,7 +1396,11 @@ export function createIdentityService(deps: IdentityServiceDeps) {
               checkedAt: now,
             },
             now,
-          });
+          };
+          const written = row
+            ? await store.upsert({ ...suggestion, unchangedSince: row.updatedAt })
+            : await store.insertIfAbsent(suggestion);
+          if (!written) break;
           if (operation.fresh || !row?.promptedAt) {
             await promptSuggestion({
               strategy,
@@ -1388,23 +1412,30 @@ export function createIdentityService(deps: IdentityServiceDeps) {
               strategyId,
               set: { promptedAt: now },
               now,
+              unchangedSince: now,
             });
           }
           if (operation.fresh) counts.suggested += 1;
           break;
         }
         case "remove-suggestion": {
-          await store.remove({ userId: operation.userId, strategyId });
+          await store.remove({
+            userId: operation.userId,
+            strategyId,
+            unchangedSince: row?.updatedAt,
+          });
           break;
         }
         case "pause": {
           if (row && operation.reason === "not-found" && !(await isGone(row))) break;
-          await store.patch({
+          const paused = await store.patch({
             userId: operation.userId,
             strategyId,
             set: { status: "paused", reason: operation.reason, checkedAt: now, promptedAt: now },
             now,
+            unchangedSince: row?.updatedAt,
           });
+          if (!paused) break;
           if (row) {
             const address = describeAddress({ strategy, address: row.address });
             await notifyInApp({
@@ -1419,17 +1450,35 @@ export function createIdentityService(deps: IdentityServiceDeps) {
           break;
         }
         case "resume": {
-          await store.patch({
+          if (!row) break;
+          const holders = await store.activeHolders({
+            strategyId,
+            addressKey: row.addressKey,
+            exceptUserId: operation.userId,
+          });
+          const pausedAt = row.promptedAt ?? row.updatedAt;
+          const needsProof =
+            holders.length > 0 || now.getTime() - pausedAt.getTime() > RESUME_WITHIN_MS;
+          const written = await store.patch({
             userId: operation.userId,
             strategyId,
-            set: { status: "active", reason: null, checkedAt: now },
+            set: needsProof
+              ? { reason: "reconfirm", checkedAt: now }
+              : { status: "active", reason: null, checkedAt: now },
             now,
+            unchangedSince: row.updatedAt,
           });
-          counts.resumed += 1;
+          if (written && !needsProof) counts.resumed += 1;
           break;
         }
         case "checked": {
-          await store.patch({ userId: operation.userId, strategyId, set: { checkedAt: now }, now });
+          await store.patch({
+            userId: operation.userId,
+            strategyId,
+            set: { checkedAt: now },
+            now,
+            unchangedSince: row?.updatedAt,
+          });
           break;
         }
       }
@@ -1531,7 +1580,7 @@ export function createIdentityService(deps: IdentityServiceDeps) {
     });
     if (holders.length > 0) return { ok: false, reason: "address-taken" };
     const now = clock();
-    await store.upsert({
+    const written = await store.upsert({
       row: {
         userId,
         strategyQualifiedId: strategyId,
@@ -1550,7 +1599,7 @@ export function createIdentityService(deps: IdentityServiceDeps) {
       },
       now,
     });
-    return { ok: true, reason: null };
+    return written ? { ok: true, reason: null } : { ok: false, reason: "address-taken" };
   };
 
   return {

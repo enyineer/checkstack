@@ -52,6 +52,7 @@ Checkstack is unavailable until the first new replica is ready. With `strategy.t
 - **Several instances share the work of the BullMQ queue.** Before 1.0 every instance ran all scheduled work itself after a restart. Work that is still waiting in Redis is taken over; nobody gets a message about something long past.
 - **A cron or interval trigger starts when you save the automation**, and starts only that automation.
 - **You follow things instead of subscribing to groups.** Everybody follows what they were subscribed to. Anomaly alerts reach people whose role includes "View anomalies".
+- **The AI analysis step of an automation needs the permission to use the assistant.** Service accounts of automations that already have such a step are given a role called "AI steps in automations" during the upgrade, so they keep running. Give the permission yourself to accounts you use for this step from now on.
 - **New health check rules are stricter about missing fields.** The rules you already have keep giving the same result until you change what they compare. See [Health checks](/checkstack/user-guide/concepts/health-checks/).
 
 ## Bugs of earlier versions that 1.0 fixes

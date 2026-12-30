@@ -338,6 +338,7 @@ export {
   type PaginationProps,
 } from "./components/Pagination";
 export * from "./hooks/usePagination";
+export { useStepBackFromEmptyPage } from "./hooks/useStepBackFromEmptyPage";
 export * from "./components/DateTimePicker";
 export * from "./components/DurationInput";
 export * from "./components/NumberInput";

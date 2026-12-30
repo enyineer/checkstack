@@ -659,12 +659,23 @@ export function createProblemStore({ db }: { db: ProblemsDb }) {
         .where(and(eq(t.mutedByKind, muteKind), eq(t.mutedById, muteId), isNull(t.closedAt)));
     },
 
-    /** Open problems silenced by any mute (for the sweep that re-asks the mute sources). */
-    async mutedOpen({ limit }: { limit: number }) {
+    /**
+     * One page, in id order, of the open problems silenced by any mute (for the
+     * sweep that re-asks the mute sources). `afterId` is the last id of the
+     * page before.
+     */
+    async mutedOpen({ limit, afterId }: { limit: number; afterId?: string }) {
       return db
         .select()
         .from(t)
-        .where(and(isNotNull(t.mutedByKind), isNull(t.closedAt)))
+        .where(
+          and(
+            isNotNull(t.mutedByKind),
+            isNull(t.closedAt),
+            afterId === undefined ? undefined : gt(t.id, afterId),
+          ),
+        )
+        .orderBy(asc(t.id))
         .limit(limit);
     },
 

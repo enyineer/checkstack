@@ -1,5 +1,6 @@
 import {
   computeLockfileHash,
+  needsBunLock,
   reconcileToHash,
   createReconcileFsDeps,
   packageSync,
@@ -114,8 +115,13 @@ export class SatelliteScriptPackages {
     try {
       const { entries, bunLock } =
         await this.deps.requestManifest(lockfileHash);
-      // Core answers with nothing when it has moved on to another install.
-      if (entries.length === 0 && lockfileHash !== computeLockfileHash([])) {
+      // Install only the list that was asked for: an empty or different one
+      // (core has moved on to another install) must not fill this hash.
+      const received = computeLockfileHash(
+        entries,
+        needsBunLock(lockfileHash) ? (bunLock ?? null) : null,
+      );
+      if (received !== lockfileHash) {
         throw new Error(`Core has no package list for ${lockfileHash}.`);
       }
       const reconcileDeps = createReconcileFsDeps({

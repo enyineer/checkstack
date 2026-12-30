@@ -549,15 +549,25 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
      * The sweep: ask the mute sources again about every open, silenced
      * problem, so a mute that ended without anyone calling `ended` (a window
      * deleted, a call that failed) still sends its "still-open". Returns how
-     * many problems were looked at.
+     * many problems were looked at. Reads them `limit` at a time and looks at
+     * all of them, so one that stays muted never keeps another from its turn.
      */
     async reconcileMutes({ limit }: { limit: number }): Promise<number> {
       const runtime = await runtimeReady;
-      const rows = await runtime.store.mutedOpen({ limit });
-      for (const row of rows) {
-        await reconcileMutedRow({ runtime, row });
+      let looked = 0;
+      let afterId: string | undefined;
+      for (;;) {
+        const rows = await runtime.store.mutedOpen({
+          limit,
+          ...(afterId === undefined ? {} : { afterId }),
+        });
+        for (const row of rows) {
+          await reconcileMutedRow({ runtime, row });
+        }
+        looked += rows.length;
+        afterId = rows.at(-1)?.id;
+        if (rows.length < limit) return looked;
       }
-      return rows.length;
     },
 
     // ─── Read side (router) ──────────────────────────────────────────────

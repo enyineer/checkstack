@@ -12,8 +12,11 @@ import { Versioned } from "@checkstack/common";
 import {
   listConfigSecrets,
   mergeConfigSecrets,
+  redactConfigSecrets,
   storedSecretFieldsOf,
 } from "@checkstack/backend-api";
+import { assertKeptSecretsStayWithDestination } from "@checkstack/secrets-backend-api";
+import { collectSecretNames } from "@checkstack/secrets-common";
 import type { AdvisoryLockService, ConfigService } from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/common";
 import type { IntegrationProviderRegistry } from "./provider-registry";
@@ -115,6 +118,34 @@ export function mergeConnectionUpdate({
   return schema
     ? mergeConfigSecrets({ schema, incoming, stored: existing })
     : incoming;
+}
+
+/**
+ * Refuse a patch that changes where the connection points while keeping a
+ * stored credential: it has to be entered again.
+ */
+async function assertCredentialsStayWithAddress({
+  schema,
+  existing,
+  patch,
+}: {
+  schema: z.ZodType | undefined;
+  existing: Record<string, unknown>;
+  patch: Record<string, unknown>;
+}): Promise<void> {
+  if (!schema) return;
+  // What an edit form round-trips: no secret values, references kept.
+  const shown = redactConfigSecrets({
+    schema,
+    data: existing,
+    keep: (value) => collectSecretNames({ value }).length > 0,
+  });
+  await assertKeptSecretsStayWithDestination({
+    schema,
+    stored: existing,
+    incoming: { ...shown, ...patch },
+    what: "connection settings",
+  });
 }
 
 /** Thrown by the store when a connection id does not resolve. */
@@ -603,6 +634,14 @@ export function createConnectionStore(
         name: updates.name ?? metadata.name,
         updatedAt: new Date(),
       };
+
+      if (updates.config) {
+        await assertCredentialsStayWithAddress({
+          schema: providerRegistry.getProvider(providerId)?.config.schema,
+          existing: existingConfig,
+          patch: updates.config,
+        });
+      }
 
       const updatedConfig = updates.config
         ? mergeConnectionUpdate({

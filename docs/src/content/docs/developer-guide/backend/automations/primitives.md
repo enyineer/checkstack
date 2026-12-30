@@ -154,6 +154,8 @@ actions:
 
 Fans out actions concurrently and waits for all of them. Each branch is itself an action - wrap multi-step branches in a `sequence`.
 
+A `stop`, or a `condition` that does not hold, ends the branch it is in at once. The other branches still come to their end, waits included, and then the run stops: nothing after the `parallel` runs. To guard one branch without ending the run, use `choose`.
+
 ```yaml
 actions:
   - parallel:
@@ -393,6 +395,8 @@ ext.metadata(AutomationEntityLinkSlot, {
 ## Triggers
 
 A trigger is the entry point. Every trigger has an `event`; built-in triggers also take `config`. Optional per-trigger fields: an `id` (a discriminator for `trigger.id` in `choose` clauses), a gating `filter` expression (a bare expression, no `{{ }}`), a `for:` dwell, and a `window:` rate gate.
+
+Without an `id`, a trigger takes one from its event. Give two triggers different ids when they are schedules (or other set-up triggers) of the same event, or when either uses `for`, `window` or `behavior: first` / `all`: that state is kept by id, and saving refuses a shared one.
 
 ### Event trigger with filter
 

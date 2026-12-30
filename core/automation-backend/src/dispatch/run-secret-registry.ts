@@ -42,6 +42,8 @@ export interface RunSecretRegistry {
 export function createRunSecretRegistry(): RunSecretRegistry {
   const byRun = new Map<string, Set<string>>();
   const stepToRun = new Map<string, string>();
+  // The other direction, so dropping a run costs its own steps only.
+  const runSteps = new Map<string, Set<string>>();
 
   const maskTextForRun = (runId: string, text: string): string => {
     const set = byRun.get(runId);
@@ -68,6 +70,9 @@ export function createRunSecretRegistry(): RunSecretRegistry {
 
     linkStep(stepId, runId) {
       stepToRun.set(stepId, runId);
+      const steps = runSteps.get(runId);
+      if (steps) steps.add(stepId);
+      else runSteps.set(runId, new Set([stepId]));
     },
 
     maskText: maskTextForRun,
@@ -84,9 +89,8 @@ export function createRunSecretRegistry(): RunSecretRegistry {
 
     drop(runId) {
       byRun.delete(runId);
-      for (const [stepId, rid] of stepToRun) {
-        if (rid === runId) stepToRun.delete(stepId);
-      }
+      for (const stepId of runSteps.get(runId) ?? []) stepToRun.delete(stepId);
+      runSteps.delete(runId);
     },
   };
 }

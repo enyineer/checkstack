@@ -204,7 +204,7 @@ export async function runScriptTest({
       if (res.timedOut) {
         return mask({
           stdout: res.stdout,
-          stderr: res.stderr,
+          stderr: [res.stderr, res.notice].filter(Boolean).join("\n"),
           exitCode: res.exitCode,
           durationMs,
           timedOut: true,
@@ -213,7 +213,7 @@ export async function runScriptTest({
       }
       return mask({
         stdout: res.stdout,
-        stderr: res.stderr,
+        stderr: [res.stderr, res.notice].filter(Boolean).join("\n"),
         exitCode: res.exitCode,
         durationMs,
         timedOut: false,

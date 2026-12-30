@@ -34,6 +34,7 @@ export function TeamDestinationFields({
   onAddressChange,
   onAddressDefaultsFilled,
   keptSecrets,
+  fieldErrors,
 }: {
   teamId: string;
   strategy: TeamChannelStrategy;
@@ -45,6 +46,8 @@ export function TeamDestinationFields({
   /** Defaults the address form fills in: for the draft and the saved address. */
   onAddressDefaultsFilled: DynamicFormProps["onDefaultsFilled"];
   keptSecrets: readonly string[];
+  /** What the server said about single address fields when it refused a save. */
+  fieldErrors: DynamicFormProps["fieldErrors"];
 }) {
   const client = usePluginClient(NotificationApi);
   const [query, setQuery] = useState("");
@@ -117,6 +120,7 @@ export function TeamDestinationFields({
         onValueChange={onAddressChange}
         onDefaultsFilled={onAddressDefaultsFilled}
         keepExistingSecretFields={[...keptSecrets]}
+        fieldErrors={fieldErrors}
         idPrefix={TEAM_CHANNEL_FIELD_PREFIX}
       />
       {mode === "edit" && (

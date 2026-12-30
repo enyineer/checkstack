@@ -308,3 +308,23 @@ describe("resolvePackageTypeClosure", () => {
     expect(closure.truncated).toBe(true);
   });
 });
+
+describe("a specifier that leaves node_modules", () => {
+  test("resolves to nothing", async () => {
+    const root = await mkdtemp(path.join(tmpdir(), "cs-types-escape-"));
+    try {
+      const nodeModulesDir = path.join(root, "tree", "node_modules");
+      await mkdir(nodeModulesDir, { recursive: true });
+      await mkdir(path.join(root, "secret"), { recursive: true });
+      await writeFile(path.join(root, "secret", "index.d.ts"), "export {};\n");
+      const closure = await resolvePackageTypeClosure({
+        nodeModulesDir,
+        specifier: "../../secret",
+      });
+      expect(closure.notFound).toBe(true);
+      expect(closure.files).toEqual([]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});

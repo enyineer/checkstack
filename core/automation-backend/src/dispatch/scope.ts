@@ -33,6 +33,7 @@ import {
 import type { ArtifactTypeRegistry } from "../artifact-type-registry";
 import type { DispatchContext, DispatchDeps } from "./types";
 import { bindArtifact } from "./find-artifact";
+import type { ActionRunScope } from "@checkstack/automation-backend-api";
 
 /**
  * Build the initial scope at run start. Subsequent blocks (variables,
@@ -119,25 +120,53 @@ export async function seedContextArtifacts({
       automationId,
       contextKey,
     });
-    for (const artifact of latest) {
-      if (!artifact.actionId) continue;
-      // Bound exactly like an in-run producer, with the row remembered so a
-      // close_artifact step can close the artifact an earlier run opened.
-      bindArtifact({
-        scope,
-        actionId: artifact.actionId,
-        localName: localArtifactName(deps, artifact.artifactType),
-        data: await migrateStoredArtifactData({
-          artifactTypes: deps.registries.artifactTypes,
-          artifact,
-        }),
-        ref: { artifactId: artifact.id, automationId: artifact.automationId },
-      });
-    }
+    await bindStoredArtifacts({ scope, deps, artifacts: latest });
   } catch (error) {
     deps.logger.warn(
       `Failed to load earlier-run artifacts for context ${contextKey}; continuing without them: ${extractErrorMessage(error)}`,
     );
+  }
+}
+
+/** A stored artifact row, as far as binding it into a scope needs. */
+export interface StoredArtifact {
+  actionId: string | null;
+  artifactType: string;
+  schemaVersion: number;
+  data: Record<string, unknown>;
+  /** The row itself, for a `close_artifact` step; absent when only read. */
+  id?: string;
+  automationId?: string;
+}
+
+/**
+ * Bind stored artifacts exactly like an in-run producer does
+ * (`artifacts.<actionId>.<localName>`), the oldest first so the newest wins.
+ * A row without an action id has no place in a run scope. Runs and replays of
+ * them both use this, so they show one shape.
+ */
+export async function bindStoredArtifacts({
+  scope,
+  deps,
+  artifacts,
+}: {
+  scope: Record<string, unknown>;
+  deps: Pick<DispatchDeps, "registries">;
+  artifacts: ReadonlyArray<StoredArtifact>;
+}): Promise<void> {
+  for (const artifact of artifacts) {
+    const { id, automationId, actionId } = artifact;
+    if (!actionId) continue;
+    bindArtifact({
+      scope,
+      actionId,
+      localName: localArtifactName(deps, artifact.artifactType),
+      data: await migrateStoredArtifactData({
+        artifactTypes: deps.registries.artifactTypes,
+        artifact,
+      }),
+      ...(id && automationId ? { ref: { artifactId: id, automationId } } : {}),
+    });
   }
 }
 
@@ -242,4 +271,59 @@ export async function migrateStoredArtifactData({
   } catch {
     return artifact.data;
   }
+}
+
+/**
+ * Project the dispatch scope into the {@link ActionRunScope} handed to an
+ * action's `execute`. The internal `variables` key is normalized to the
+ * public contract name `vars`, and the trigger identity (`id`, `event`,
+ * `actor`) is projected so scripts can branch on which trigger fired and who
+ * caused it.
+ */
+export function actionRunScope(
+  runScope: Record<string, unknown>,
+): ActionRunScope {
+  const scope = runScope as {
+    trigger?: {
+      id?: unknown;
+      event?: unknown;
+      actor?: unknown;
+      payload?: unknown;
+    };
+    artifacts?: unknown;
+    variables?: unknown;
+    repeat?: { index?: unknown; item?: unknown };
+  };
+  const trigger = scope.trigger;
+  const event = typeof trigger?.event === "string" ? trigger.event : "";
+  const result: ActionRunScope = {
+    trigger: {
+      id: typeof trigger?.id === "string" ? trigger.id : "",
+      event,
+      actor: isActor(trigger?.actor) ? trigger.actor : SYSTEM_ACTOR,
+      payload: coerceRecord(trigger?.payload),
+    },
+    artifacts: coerceRecord(scope.artifacts),
+    vars: coerceRecord(scope.variables),
+  };
+  if (scope.repeat && typeof scope.repeat.index === "number") {
+    result.repeat = { index: scope.repeat.index, item: scope.repeat.item };
+  }
+  return result;
+}
+
+/** Narrow an unknown scope value to a string-keyed record (else `{}`). */
+function coerceRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+/** Structural check that a scope value is a usable {@link Actor}. */
+function isActor(value: unknown): value is Actor {
+  if (!value || typeof value !== "object") return false;
+  const candidate = value as Record<string, unknown>;
+  return (
+    typeof candidate.type === "string" && typeof candidate.id === "string"
+  );
 }

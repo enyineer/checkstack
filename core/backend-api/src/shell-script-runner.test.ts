@@ -1,11 +1,15 @@
 import { sandboxPolicySchema, type SandboxPolicyInput } from "@checkstack/common";
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, spyOn } from "bun:test";
+import { chmod, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { defaultShellScriptRunner } from "./shell-script-runner";
 import {
   registerSandboxPolicyProvider,
   resetSandboxPolicyProvider,
 } from "./script-sandbox/provider";
 import { resolveDefaultSandboxProfile } from "./script-sandbox/policy";
+import * as capabilities from "./script-sandbox/capabilities";
 
 /** Register a one-shot provider returning the given (partial) policy. */
 function withPolicy(input: SandboxPolicyInput): void {
@@ -136,7 +140,7 @@ describe("defaultShellScriptRunner — sandbox default profile", () => {
     // every dropped layer — it does not refuse to run.
     const hasWrapper =
       process.platform === "linux" &&
-      Bun.spawnSync(["sh", "-c", "command -v bwrap || command -v nsjail"])
+      Bun.spawnSync(["sh", "-c", "command -v bwrap"])
         .exitCode === 0;
     const result = await defaultShellScriptRunner.run({
       script: "echo ok",
@@ -259,6 +263,25 @@ describe("defaultShellScriptRunner — sandbox default profile", () => {
     expect(result.error).toContain("sandbox unavailable");
   });
 
+  it("a refused run leaves no scratch dir behind", async () => {
+    if (process.getuid?.() === 0 && process.platform === "linux") return;
+    withPolicy({ onUnavailable: "fail", filesystem: { mode: "scratch-only" } });
+    const root = await mkdtemp(path.join(tmpdir(), "refused-run-"));
+    const before = process.env.TMPDIR;
+    process.env.TMPDIR = root;
+    try {
+      const result = await defaultShellScriptRunner.run({
+        script: "true",
+        timeoutMs: 5000,
+      });
+      if (result.exitCode === -1) expect(await readdir(root)).toEqual([]);
+    } finally {
+      if (before === undefined) delete process.env.TMPDIR;
+      else process.env.TMPDIR = before;
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("scratch dir is writable by the run's effective identity (ownership)", async () => {
     // The reviewer flagged: is the per-run scratch dir writable by the run's
     // effective identity? Under the non-root supervisor it trivially is - the
@@ -274,5 +297,62 @@ describe("defaultShellScriptRunner — sandbox default profile", () => {
     });
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toBe("owned");
+  });
+});
+
+describe("defaultShellScriptRunner - working directory the sandbox hides", () => {
+  afterEach(() => {
+    resetSandboxPolicyProvider();
+  });
+
+  it("runs the script and puts the note beside its untouched output", async () => {
+    // Stand in for bwrap and prlimit: skip their options, run the command.
+    const bin = await mkdtemp(path.join(tmpdir(), "cs-fake-wrapper-"));
+    const hidden = await mkdtemp(path.join(tmpdir(), "cs-hidden-cwd-"));
+    for (const name of ["bwrap", "prlimit"]) {
+      await writeFile(
+        path.join(bin, name),
+        '#!/bin/sh\nwhile [ "$1" != -- ]; do shift; done\nshift\nexec "$@"\n',
+      );
+      await chmod(path.join(bin, name), 0o755);
+    }
+    const savedPath = process.env.PATH;
+    process.env.PATH = `${bin}:${savedPath}`;
+    const caps = spyOn(capabilities, "detectSandboxCapabilities").mockReturnValue({
+      platform: "linux",
+      euidIsRoot: false,
+      hasPrlimit: true,
+      rlimitNative: true,
+      wrapper: "bwrap",
+      userNamespaces: true,
+      userNsCreatable: true,
+      netNamespaces: true,
+      netEgressRootless: false,
+    });
+    try {
+      withPolicy({
+        onUnavailable: "fail",
+        filesystem: { mode: "scratch-only" },
+        privilege: { mode: "inherit" },
+        network: { mode: "unrestricted", denyLinkLocalAndMetadata: false },
+      });
+
+      const result = await defaultShellScriptRunner.run({
+        script: `echo '{"ok":true}'`,
+        timeoutMs: 5000,
+        cwd: hidden,
+      });
+
+      expect(result.error).toBeUndefined();
+      expect(result.exitCode).toBe(0);
+      expect(result.stdout).toBe('{"ok":true}');
+      expect(result.stderr).toBe("");
+      expect(result.notice).toContain(hidden);
+    } finally {
+      caps.mockRestore();
+      process.env.PATH = savedPath;
+      await rm(bin, { recursive: true, force: true });
+      await rm(hidden, { recursive: true, force: true });
+    }
   });
 });

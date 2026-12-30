@@ -93,7 +93,6 @@ import {
 } from "./run-subject";
 import { NoSubjectStopError } from "../outcomes/outcome-condition-inspect";
 import {
-  SYSTEM_ACTOR,
   extractErrorMessage,
   type Actor,
 } from "@checkstack/common";
@@ -101,7 +100,7 @@ import type {
   TemplateContext,
 } from "@checkstack/template-engine";
 
-import { actionErrorMessage, lifecycleEntityOf, type ActionRunScope, type ArtifactLifecycle, type RegisteredAction, type RegisteredTrigger, type RunAsAccess } from "@checkstack/automation-backend-api";
+import { actionErrorMessage, lifecycleEntityOf, type ArtifactLifecycle, type RegisteredAction, type RegisteredTrigger, type RunAsAccess } from "@checkstack/automation-backend-api";
 import type { PersistedArtifact } from "../artifact-store";
 import {
   artifactRowOf,
@@ -139,6 +138,7 @@ import {
   resolveConsumedArtifacts,
   withRepeatContext,
   seedContextArtifacts,
+  actionRunScope,
 } from "./scope";
 import {
   enrichRunScopeWithOutcomes,
@@ -541,8 +541,9 @@ async function executeRun({
     });
     return await finalizeRun({ deps, ctx, outcome });
   } catch (error) {
-    if (!(error instanceof RunHaltedError)) throw error;
+    // Whatever ended this execution, its secrets do not stay in memory.
     deps.secretRegistry?.drop(runId);
+    if (!(error instanceof RunHaltedError)) throw error;
     const run = await deps.runStore.loadRun(runId);
     deps.logger.debug(`Run ${runId} stopped here: it is "${run?.status}"`);
     return { runId, status: run?.status ?? "cancelled" };
@@ -682,12 +683,15 @@ export async function resumeRun(
     });
     if (!opened) return { status: "failed" };
     if (!(await deps.runStore.updateRunStatus(runId, "running"))) {
+      // Opening the run read its secrets into memory, and nothing runs here.
+      deps.secretRegistry?.drop(runId);
       return { status: "cancelled" };
     }
     // After the status: a crash in between leaves a run with a wait that is
     // marked as over, which the sweeper continues.
     if (lock) await deps.runStore.deleteWaitLock(lock.id);
   } catch (error) {
+    deps.secretRegistry?.drop(runId);
     await deps.runStateStore.release({ runId, owner });
     throw error;
   }
@@ -868,8 +872,14 @@ export async function recoverStalledRun(
   }
   const ctx = await openExecution({ deps, run, automation: args.automation, owner });
   if (!ctx) return { status: "failed" };
-  if (!(await deps.runStore.updateRunStatus(runId, "running"))) {
-    return { status: "cancelled" };
+  try {
+    if (!(await deps.runStore.updateRunStatus(runId, "running"))) {
+      deps.secretRegistry?.drop(runId);
+      return { status: "cancelled" };
+    }
+  } catch (error) {
+    deps.secretRegistry?.drop(runId);
+    throw error;
   }
   // Without a completed step, start from the top. A stall in the middle of a
   // `repeat` iteration is safe: iterations are sequential and the path tells
@@ -1469,59 +1479,6 @@ async function executeAction(
 
 // ─── Helpers ─────────────────────────────────────────────────────────────
 
-/**
- * Project the dispatch scope into the {@link ActionRunScope} handed to an
- * action's `execute`. The internal `variables` key is normalized to the
- * public contract name `vars`, and the trigger identity (`id`, `event`,
- * `actor`) is projected so scripts can branch on which trigger fired and who
- * caused it.
- */
-function actionRunScope(ctx: DispatchContext): ActionRunScope {
-  const scope = ctx.scope as {
-    trigger?: {
-      id?: unknown;
-      event?: unknown;
-      actor?: unknown;
-      payload?: unknown;
-    };
-    artifacts?: unknown;
-    variables?: unknown;
-    repeat?: { index?: unknown; item?: unknown };
-  };
-  const trigger = scope.trigger;
-  const event = typeof trigger?.event === "string" ? trigger.event : "";
-  const result: ActionRunScope = {
-    trigger: {
-      id: typeof trigger?.id === "string" ? trigger.id : "",
-      event,
-      actor: isActor(trigger?.actor) ? trigger.actor : SYSTEM_ACTOR,
-      payload: coerceRecord(trigger?.payload),
-    },
-    artifacts: coerceRecord(scope.artifacts),
-    vars: coerceRecord(scope.variables),
-  };
-  if (scope.repeat && typeof scope.repeat.index === "number") {
-    result.repeat = { index: scope.repeat.index, item: scope.repeat.item };
-  }
-  return result;
-}
-
-/** Narrow an unknown scope value to a string-keyed record (else `{}`). */
-function coerceRecord(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
-}
-
-/** Structural check that a scope value is a usable {@link Actor}. */
-function isActor(value: unknown): value is Actor {
-  if (!value || typeof value !== "object") return false;
-  const candidate = value as Record<string, unknown>;
-  return (
-    typeof candidate.type === "string" && typeof candidate.id === "string"
-  );
-}
-
 async function recordSkipStep(
   ctx: DispatchContext,
   path: ActionPath,
@@ -1770,7 +1727,7 @@ async function executeProviderAction(
     result = await registered.execute({
       config: parsedConfig,
       consumedArtifacts: consumed,
-      scope: actionRunScope(ctx),
+      scope: actionRunScope(ctx.scope),
       runId: ctx.run.runId,
       automationId: ctx.run.automation.id,
       contextKey: ctx.run.contextKey,
@@ -2203,8 +2160,9 @@ async function resumeParallel(
 /**
  * Aggregate the per-branch outcome map into a single step outcome.
  * Any still-suspended branch means the parallel itself stays
- * suspended; any failure (without `continue_on_error`) fails it; else
- * it completes.
+ * suspended; any failure (without `continue_on_error`) fails it; a branch
+ * that stopped the run (a `stop`, or a `condition` that did not hold) stops
+ * it here, after the other branches came to their end; else it completes.
  */
 async function finalizeParallel(
   action: ParallelInput,
@@ -2235,6 +2193,12 @@ async function finalizeParallel(
 
   await ctx.deps.runStore.updateStep(stepId, { status: "success" });
   await checkpoint(ctx, path);
+  const stopped = action.parallel
+    .map((_, i) => branchOutcomes[String(i)])
+    .find((o) => o?.status === "stopped");
+  if (stopped) {
+    return { kind: "stopped", reason: stopped.reason ?? "", error: false };
+  }
   return { kind: "ok" };
 }
 
@@ -2625,6 +2589,11 @@ async function executeConditionGuard(
     errorMessage: CONDITION_GATE_MESSAGE,
     resultPayload: { [CONDITION_READ_KEY]: trace.record },
   });
+  // `continue_on_error` turns the guard into a note: the run goes on.
+  if (action.continue_on_error) {
+    await checkpoint(ctx, path);
+    return { kind: "ok" };
+  }
   return { kind: "stopped", reason: CONDITION_GATE_MESSAGE, error: false };
 }
 

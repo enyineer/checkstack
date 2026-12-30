@@ -24,9 +24,9 @@ const MAX_LINE_LENGTH = 1000;
 const STREAK_RE = /<!-- pr-checks-failures: (\d+) -->/;
 
 /**
- * Report rows. `jobs` lists every job whose result decides the row (the E2E
- * row also depends on its matrix and build jobs, which skip the shards when
- * they fail). `artifact` is the prefix of the uploaded output artifact(s).
+ * Report rows. `jobs` lists every job whose result decides the row. That
+ * includes the jobs another one takes its scope or input from: when they fail,
+ * it is skipped, and a skip alone counts as passing. `artifact` is the prefix of the uploaded output artifact(s).
  */
 const CHECKS = [
   {
@@ -85,7 +85,7 @@ const CHECKS = [
   },
   {
     label: "Kubernetes integration",
-    jobs: ["kubernetes_integration"],
+    jobs: ["scope", "kubernetes_integration"],
     artifact: "kubernetes-integration-output",
     fix: "Start k3s with `docker compose -f docker-compose-it.yml --profile kubernetes up -d --wait k3s`, then run `CHECKSTACK_IT_KUBERNETES=1 bun run test:it:protocols plugins/healthcheck-kubernetes`. Fix the implementation; do not weaken or skip the tests. Tear down with `docker compose -f docker-compose-it.yml --profile kubernetes down -v`.",
   },
@@ -97,7 +97,7 @@ const CHECKS = [
   },
   {
     label: "Browser image",
-    jobs: ["browser_image"],
+    jobs: ["scope", "browser_image"],
     artifact: "browser-image-output",
     fix: "Build with `docker build -f Dockerfile.satellite.browser -t checkstack-satellite-browser:local .`, then run `CHECKSTACK_BROWSER_IMAGE_E2E=checkstack-satellite-browser:local bun --env-file=.env test core/e2e/satellite-browser-image.e2e.it.test.ts` (Docker and the dev Postgres must be running). The failure message carries the satellite's log tail.",
   },

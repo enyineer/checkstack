@@ -46,10 +46,10 @@ export const k8sEventsSourceType = defineTelemetrySourceType<K8sEventsConfig>({
   pull: {
     defaultIntervalSeconds: K8S_EVENTS_DEFAULT_INTERVAL_SECONDS,
     minIntervalSeconds: K8S_EVENTS_MIN_INTERVAL_SECONDS,
-    async execute({ config, sink, fetch, logger, abortSignal }) {
+    async execute({ config, sink, fetch: guardedFetch, logger, abortSignal }) {
       const { records, truncated } = await runK8sEventsPull({
         config,
-        fetchImpl: fetch,
+        fetchImpl: guardedFetch,
         abortSignal,
       });
       if (truncated) {

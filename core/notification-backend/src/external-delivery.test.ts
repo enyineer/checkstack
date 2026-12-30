@@ -56,8 +56,10 @@ function harness({
   userPreference,
   identityContacts,
   channelEnabled = () => true,
+  stillNeeded,
 }: {
   channelEnabled?: () => boolean;
+  stillNeeded?: () => boolean;
   sendResult?: (callIndex: number) => NotificationDeliveryResult;
   withSendDigest?: boolean;
   interactive?: boolean;
@@ -122,6 +124,7 @@ function harness({
       label: "Acknowledge",
       params: new Versioned({ version: 1, schema: z.object({ systemIds: z.array(z.string()).min(1) }) }),
       execute: async () => ({ status: "done", message: "ok" }),
+      ...(stillNeeded ? { isStillNeeded: async () => stillNeeded() } : {}),
     });
   const database = {
     insert: () => ({ values: async () => {} }),
@@ -852,6 +855,27 @@ describe("retrying a failed send", () => {
     await sendOne({ h });
     expect(await runRetries(h)).toEqual([15, 60, 300]);
     expect(h.sends).toHaveLength(4);
+  });
+
+  it("drops the retry once somebody took care of the alert", async () => {
+    let open = true;
+    const h = harness({
+      // A channel without buttons: the retry carries no button handle.
+      interactive: false,
+      sendResult: () => ({ ok: false, error: "503" }),
+      stillNeeded: () => open,
+    });
+    await sendOne({
+      h,
+      acknowledge: {
+        actionId: "triage.acknowledge",
+        params: { systemIds: ["s1"] },
+      },
+    });
+    expect(h.sends).toHaveLength(1);
+    open = false;
+    await runRetries(h);
+    expect(h.sends).toHaveLength(1);
   });
 
   it("waits as long as the channel asks", async () => {

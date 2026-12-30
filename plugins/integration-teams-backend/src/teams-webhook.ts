@@ -11,6 +11,7 @@
  */
 import {
   createGuardedFetch,
+  withBoundedBody,
   DEFAULT_EGRESS_DENY_CIDRS,
   parseRetryAfter,
   type GuardedLookupFn,
@@ -97,12 +98,13 @@ export async function postTeamsCard({
       denyCidrs: DEFAULT_EGRESS_DENY_CIDRS,
       ...transport,
     });
-    const response = await guardedFetch(webhookUrl, {
+    const answer = await guardedFetch(webhookUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(buildWorkflowMessage({ card })),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
+    const response = withBoundedBody({ response: answer, maxBytes: 64 * 1024 });
     if (response.ok) return { success: true };
     const text = await response.text();
     return {

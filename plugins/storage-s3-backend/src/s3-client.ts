@@ -1,5 +1,9 @@
 import tls from "node:tls";
-import { resolveOutboundCaIf } from "@checkstack/backend-api";
+import {
+  resolveOutboundCaIf,
+  readTruncatedText,
+  withBoundedBody,
+} from "@checkstack/backend-api";
 import { signRequest, sha256HexOf, uriEncode } from "./sigv4";
 
 /**
@@ -45,7 +49,13 @@ export interface S3ClientOptions {
   /** Also trust Checkstack's trusted certificates (default on). */
   trustCheckstackCertificates?: boolean;
   fetchImpl?: S3Fetch;
+  /** Time limit of a request without a body. Tests shorten it. */
+  timeoutMs?: number;
 }
+
+const REQUEST_TIMEOUT_MS = 30_000;
+/** The slowest upload that is still given time to finish. */
+const MIN_UPLOAD_BYTES_PER_MS = 128;
 
 /** An S3 request that did not succeed, with the service's own error code. */
 export class S3Error extends Error {
@@ -76,8 +86,14 @@ const decodeXml = (value: string) =>
     .replaceAll("&apos;", "'")
     .replaceAll("&amp;", "&");
 
+/** A listing of 1000 keys, the largest XML answer, stays far below this. */
+const MAX_ANSWER_BYTES = 8 * 1024 * 1024;
+
 async function failure({ response }: { response: Response }): Promise<S3Error> {
-  const text = await response.text().catch(() => "");
+  const { text } = await readTruncatedText({
+    response,
+    maxBytes: MAX_ANSWER_BYTES,
+  }).catch(() => ({ text: "" }));
   return new S3Error(
     response.status,
     tag({ xml: text, name: "Code" }) ?? response.statusText ?? "Error",
@@ -97,7 +113,9 @@ export interface S3Head {
  */
 export function createS3Client(options: S3ClientOptions) {
   const doFetch: S3Fetch =
-    options.fetchImpl ?? ((input, init) => fetch(input, init));
+    options.fetchImpl ??
+    // Objects are streamed; every other answer is limited below.
+    ((input, init) => fetch(input, init));
   const endpoint =
     options.endpoint === undefined
       ? undefined
@@ -173,12 +191,35 @@ export function createS3Client(options: S3ClientOptions) {
       trust: options.trustCheckstackCertificates,
       caCertificate: options.caCertificate,
     });
-    return doFetch(url.toString(), {
+    const timeoutMs =
+      (options.timeoutMs ?? REQUEST_TIMEOUT_MS) +
+      Math.ceil((body?.byteLength ?? 0) / MIN_UPLOAD_BYTES_PER_MS);
+    const abort = new AbortController();
+    const timer = setTimeout(
+      () =>
+        abort.abort(
+          new DOMException("S3 did not answer in time.", "TimeoutError"),
+        ),
+      timeoutMs,
+    );
+    const response = await doFetch(url.toString(), {
+      signal: abort.signal,
       method,
       headers: sendable,
       ...(body === undefined ? {} : { body: body as Uint8Array<ArrayBuffer> }),
       ...(ca === undefined ? {} : { tls: { ca: ca.join("\n") } }),
+    }).catch((error: unknown) => {
+      clearTimeout(timer);
+      throw error;
     });
+    // A download is read at the caller's pace, so only its start is timed.
+    // Every other answer is small and read under the same limit.
+    if (method === "GET" && key !== undefined) {
+      clearTimeout(timer);
+      return response;
+    }
+    timer.unref?.();
+    return withBoundedBody({ response, maxBytes: MAX_ANSWER_BYTES });
   };
 
   return {

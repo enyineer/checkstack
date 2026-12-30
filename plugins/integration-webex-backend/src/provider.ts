@@ -1,3 +1,7 @@
+import {
+  withBoundedBody,
+  boundedFetch,
+} from "@checkstack/backend-api";
 import { z } from "zod";
 import type { IntegrationProvider, GetConnectionOptionsParams, ConnectionOption } from "@checkstack/integration-backend-api";
 import {
@@ -66,6 +70,7 @@ export type WebexConnectionConfig = z.infer<typeof WebexConnectionSchema>;
 // ─── Webex API helpers ──────────────────────────────────────────────────
 
 const WEBEX_API_BASE = "https://webexapis.com/v1";
+const MAX_WEBEX_RESPONSE_BYTES = 1024 * 1024;
 
 interface WebexRoom {
   id: string;
@@ -79,10 +84,11 @@ async function fetchWebexRooms(
   { success: true; rooms: WebexRoom[] } | { success: false; error: string }
 > {
   try {
-    const response = await fetch(`${WEBEX_API_BASE}/rooms?type=group&max=100`, {
+    const answer = await boundedFetch(`${WEBEX_API_BASE}/rooms?type=group&max=100`, {
       headers: { Authorization: `Bearer ${botToken}` },
       signal: AbortSignal.timeout(10_000),
     });
+    const response = withBoundedBody({ response: answer, maxBytes: MAX_WEBEX_RESPONSE_BYTES });
     if (!response.ok) {
       return { success: false, error: `Webex API error: ${response.status}` };
     }
@@ -99,10 +105,11 @@ async function testWebexConnection(
   { success: true; botName: string } | { success: false; error: string }
 > {
   try {
-    const response = await fetch(`${WEBEX_API_BASE}/people/me`, {
+    const answer = await boundedFetch(`${WEBEX_API_BASE}/people/me`, {
       headers: { Authorization: `Bearer ${botToken}` },
       signal: AbortSignal.timeout(10_000),
     });
+    const response = withBoundedBody({ response: answer, maxBytes: MAX_WEBEX_RESPONSE_BYTES });
     if (!response.ok) {
       return { success: false, error: `Webex API error: ${response.status}` };
     }
@@ -151,7 +158,8 @@ export const webexProvider: IntegrationProvider<WebexConnectionConfig> = {
     const connection = await getConnectionWithCredentials(connectionId);
     if (!connection) return [];
     const result = await fetchWebexRooms(connection.config.botToken);
-    if (!result.success) return [];
+    // An empty list would read as "this bot is in no space".
+    if (!result.success) throw new Error(result.error);
     return result.rooms.map((room) => ({ value: room.id, label: room.title }));
   },
 

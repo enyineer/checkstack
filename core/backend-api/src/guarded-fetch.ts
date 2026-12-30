@@ -1,3 +1,4 @@
+import { DEFAULT_MAX_RESPONSE_BYTES, withBoundedBody } from "./response-cap";
 import type { Logger } from "@checkstack/common";
 /**
  * SSRF-guarded `fetch` for outbound requests to attacker-influenced URLs (a
@@ -106,6 +107,7 @@ export function createGuardedFetch({
   denyCidrs = DEFAULT_EGRESS_DENY_CIDRS,
   lookupFn,
   maxRedirects = 5,
+  maxResponseBytes = DEFAULT_MAX_RESPONSE_BYTES,
   fetchImpl,
   proxyEnv,
 }: {
@@ -117,6 +119,8 @@ export function createGuardedFetch({
    * follow" - the first 3xx response is returned as-is.
    */
   maxRedirects?: number;
+  /** Most of an answer that may be read (default 32 MiB). */
+  maxResponseBytes?: number;
   /**
    * Issue each hop with this `fetch` instead of the pinned transport. The host
    * is still pre-flight validated per hop, but `fetchImpl` re-resolves DNS, so
@@ -181,7 +185,7 @@ export function createGuardedFetch({
     });
   };
 
-  const guarded = async (
+  const follow = async (
     input: RequestInfo | URL,
     init?: RequestInit,
   ): Promise<Response> => {
@@ -259,6 +263,12 @@ export function createGuardedFetch({
   // The global `fetch` type is a callable with extra members (`.preconnect`) in
   // recent lib.dom typings; a caller only ever invokes it, so exposing the call
   // signature is sufficient.
+  const guarded = async (input: RequestInfo | URL, init?: RequestInit) =>
+    withBoundedBody({
+      response: await follow(input, init),
+      maxBytes: maxResponseBytes,
+    });
+
   return guarded as unknown as typeof fetch;
 }
 

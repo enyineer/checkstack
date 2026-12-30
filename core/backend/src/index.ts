@@ -71,6 +71,7 @@ import { createPublicPathRegistry } from "./public-host/public-path-registry";
 import { createHostRoutingMiddleware } from "./public-host/middleware";
 import { createCorsOriginResolver } from "./public-host/cors";
 import { injectBootstrap } from "./bootstrap-html";
+import { createSecurityHeadersMiddleware } from "./security-headers";
 import { plugins } from "./schema";
 import { eq, and, inArray } from "drizzle-orm";
 import { frontendSignalForHook } from "./services/frontend-lifecycle-signals";
@@ -90,6 +91,7 @@ import {
 } from "./static/http-caching";
 import {
   createCachedPluginAssetLookup,
+  localPluginAssetRecord,
   createHostAssetHandler,
   invalidatePluginAssetRecord,
   servePluginAsset,
@@ -126,6 +128,8 @@ import {
   type WebSocketData,
 } from "@checkstack/signal-backend";
 import type { BackendPlugin } from "@checkstack/backend-api";
+import { createAdvisoryLockService } from "@checkstack/backend-api/host";
+import { runtimePackageDir } from "./services/plugin-installers/runtime-package-dir";
 import { createDevAuthService } from "./services/dev-auth";
 import {
   findPackageRoot,
@@ -367,6 +371,18 @@ app.use("*", async (c, next) => {
     rootLogger.debug(line);
   }
 });
+
+// SECURITY: headers for everything outside the API (the API loop below sets its
+// own). A custom-domain public host serves only the public surface, which
+// customers may embed, so it may be framed.
+app.use(
+  "*",
+  createSecurityHeadersMiddleware({
+    isFrameable: async (c) =>
+      publicPathRegistry.isFrameable(c.req.path) ||
+      Boolean(await matchPublicHost(c)),
+  }),
+);
 
 // =============================================================================
 // PUBLIC CUSTOM-DOMAIN HOST ROUTING
@@ -853,6 +869,7 @@ const init = async () => {
       store: createPostgresSkippedJobsStore({ db }),
       logger: rootLogger,
     }),
+    createAdvisoryLockService(lockPool),
   );
   pluginManager.registerExtensionPoint({
     ref: queueBackendExtensionPoint,
@@ -873,7 +890,8 @@ const init = async () => {
   const cacheManager = new CacheManagerImpl(
     cacheRegistry,
     configService,
-    rootLogger
+    rootLogger,
+    createAdvisoryLockService(lockPool),
   );
   pluginManager.registerExtensionPoint({
     ref: cacheBackendExtensionPoint,
@@ -1062,7 +1080,12 @@ const init = async () => {
     load: async ({ name }) => {
       const [row] = await db.select().from(plugins).where(eq(plugins.name, name));
       return row
-        ? { type: row.type, version: row.version, path: row.path }
+        ? {
+            type: row.type,
+            version: row.version,
+            path: row.path,
+            isUninstallable: row.isUninstallable,
+          }
         : undefined;
     },
   });
@@ -1072,7 +1095,16 @@ const init = async () => {
     if (!parsed) return next();
     const response = await servePluginAsset({
       c,
-      record: await lookupPluginAsset({ name: parsed.packageName }),
+      record: localPluginAssetRecord({
+        name: parsed.packageName,
+        record: await lookupPluginAsset({ name: parsed.packageName }),
+        servedVersion: (args) => pluginManager.servedVersion(args),
+        packageDir: () =>
+          runtimePackageDir({
+            runtimeDir: runtimePluginsDir,
+            packageName: parsed.packageName,
+          }),
+      }),
       requestedVersion: parsed.version,
       assetPath: parsed.assetPath,
       hasFrontendPart,
@@ -1466,6 +1498,19 @@ const init = async () => {
       label: "Platform initialization has finished",
       critical: true,
       check: async () => ({ ok: initialized, message: initialized ? undefined : "init not complete" }),
+    },
+  });
+
+  pluginManager.getReadinessRegistry().register({
+    owner: { pluginId: "core" },
+    check: {
+      name: "core.queue",
+      label: "The queues of this instance are running",
+      critical: true,
+      check: async () => {
+        const failure = queueManager.getStartFailure();
+        return { ok: failure === undefined, message: failure };
+      },
     },
   });
 

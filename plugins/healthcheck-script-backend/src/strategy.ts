@@ -260,6 +260,8 @@ interface ScriptExecutionResult {
   timedOut: boolean;
   /** The script never started (the sandbox refused it). */
   error?: string;
+  /** How the run started differently from what was asked; not an error. */
+  notice?: string;
   sandbox?: EffectiveSandbox;
 }
 
@@ -444,6 +446,7 @@ export class ScriptHealthCheckStrategy extends HealthCheckStrategyBase<
             stderr: result.stderr,
             timedOut: result.timedOut,
             ...(result.error === undefined ? {} : { error: result.error }),
+            ...(result.notice === undefined ? {} : { notice: result.notice }),
           };
         } catch (error) {
           return {

@@ -152,6 +152,47 @@ describe("stalled sweeper — H4 + C1c: recoverStalledRun refuses a run holding 
   });
 });
 
+describe("stalled sweeper — expired waits", () => {
+  it("goes on with the other waits when ending one fails", async () => {
+    const actionsReg = createActionRegistry();
+    const rec = makeRecordingAction();
+    actionsReg.register(rec.definition, testPlugin);
+    const { deps, runs } = makeDispatchDeps({ actions: actionsReg });
+    const auto = automation([
+      { delay: { seconds: 5 } },
+      { action: "test.record", config: { value: "{{ trigger.payload.n }}" } },
+    ]);
+    const start = (n: string) =>
+      dispatchTrigger(deps, {
+        automation: auto,
+        triggerId: "test_event",
+        triggerEventId: "test.event",
+        payload: { n },
+        contextKey: n,
+      });
+    const broken = await start("broken");
+    await start("fine");
+    for (const lock of runs.waitLocks.values()) lock.timeoutAt = new Date(Date.now() - 1000);
+    const loadRun = deps.runStore.loadRun.bind(deps.runStore);
+    deps.runStore.loadRun = async (runId) => {
+      if (runId === broken.runId) throw new Error("row cannot be read");
+      return await loadRun(runId);
+    };
+
+    const sweeper = startStalledSweeper({
+      deps,
+      automationStore: storeFor(auto),
+      logger: deps.logger,
+      staleAfterMs: 1,
+      intervalMs: 1_000_000,
+    });
+    await sweeper.sweep();
+    sweeper.stop();
+
+    expect(rec.calls.map((c) => c.value)).toEqual(["fine"]);
+  });
+});
+
 describe("stalled sweeper — windowed-count occurrence prune", () => {
   it("deletes occurrence rows older than the 24h cap, keeping fresh ones", async () => {
     const { deps, windows } = makeDispatchDeps({});

@@ -194,6 +194,7 @@ export const integrationContract = {
       ],
       notes: [
         "The final merged config (existing values overlaid by your patch) is validated like a create.",
+        "A stored secret is not sent to a new address: changing the address needs the secret again.",
         "The response carries a redacted preview.",
       ],
       errors: [
@@ -205,7 +206,7 @@ export const integrationContract = {
       label: "Update integration connection",
       effect: "mutate",
       description:
-        "Update a connection's name or config. Secret fields that are omitted keep their stored value. Find connection ids with {{tool:integration.listConnections}}.",
+        "Update a connection's name or config. Secret fields that are omitted keep their stored value, except when an address they are sent to changes: then give them again. Find connection ids with {{tool:integration.listConnections}}.",
     },
     userType: "authenticated",
     access: [integrationAccess.manage],

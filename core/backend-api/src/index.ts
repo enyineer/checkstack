@@ -209,6 +209,13 @@ export {
   type ResolvedTarget,
 } from "./ssrf-guard";
 export * from "./guarded-fetch";
+export {
+  boundedFetch,
+  createBoundedFetch,
+  DEFAULT_MAX_RESPONSE_BYTES,
+  readTruncatedText,
+  withBoundedBody,
+} from "./response-cap";
 // The proxy (from HTTP(S)_PROXY / NO_PROXY) that applies to a URL, for
 // protocol checks that open their own connection (WebSocket).
 export { resolveEgressProxy } from "./external-fetch";

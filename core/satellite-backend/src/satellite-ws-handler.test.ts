@@ -819,12 +819,16 @@ describe("SatelliteWsHandler", () => {
           reportSyncState: mock(async (input) => {
             reports.push(input);
           }),
-          getManifest: mock(async () => ({
-            entries: [
-              { name: "leftpad", version: "0.0.1", integrity: "sha-1" },
-            ],
-            bunLock: "the lockfile",
-          })),
+          getManifest: mock(async (input: { lockfileHash: string }) =>
+            input.lockfileHash === "superseded"
+              ? { entries: [], stale: true }
+              : {
+                  entries: [
+                    { name: "leftpad", version: "0.0.1", integrity: "sha-1" },
+                  ],
+                  bunLock: "the lockfile",
+                },
+          ),
           getBlobBase64: mock(async () => "YmxvYg=="),
         },
       };
@@ -916,6 +920,18 @@ describe("SatelliteWsHandler", () => {
       expect(reply.type).toBe("script_package_manifest");
       expect(reply.entries[0].name).toBe("leftpad");
       expect(reply.bunLock).toBe("the lockfile");
+    });
+
+    it("sends no list for a hash that is no longer current", async () => {
+      const { ws, onMessage } = await authedHandlerWithSink("hash-123");
+      ws.messages.length = 0;
+      await onMessage(
+        JSON.stringify({
+          type: "request_script_package_manifest",
+          lockfileHash: "superseded",
+        }),
+      );
+      expect(ws.messages).toHaveLength(0);
     });
 
     it("answers a blob request over the WS channel", async () => {

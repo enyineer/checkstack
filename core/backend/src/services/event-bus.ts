@@ -187,18 +187,17 @@ export class EventBus implements HostEventBus {
     this.outbox?.relay.start();
   }
 
-  /** Hand one outbox row to the queue (the relay's `deliver`). */
+  /**
+   * Hand one outbox row to the queue (the relay's `deliver`).
+   *
+   * Always enqueued, whether or not this instance has a listener: the row was
+   * recorded because the emitting instance had one, and any instance may claim
+   * it (during an upgrade, one that does not know the listener yet). The queue
+   * hands the job to the consumer groups of the whole cluster and holds it
+   * while there is none.
+   */
   private async deliverOutboxRow({ row }: { row: HookOutboxRow }): Promise<void> {
-    // Same rule as a direct emit: nothing listens in this process, nothing to queue.
-    if (!this.isAwaited({ hookId: row.hookId })) {
-      this.logger.debug(`Dropped outbox hook ${row.hookId}: no listeners registered`);
-      return;
-    }
-    let channel = this.queueChannels.get(row.hookId);
-    if (!channel) {
-      channel = this.queueManager.getQueue<unknown>(row.queueId);
-      this.queueChannels.set(row.hookId, channel);
-    }
+    const channel = this.queueManager.getQueue<unknown>(row.queueId);
     const envelope: HookEnvelope<unknown> = {
       [HOOK_ENVELOPE_MARKER]: 1,
       payload: row.payload,

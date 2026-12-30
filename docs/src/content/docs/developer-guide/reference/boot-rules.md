@@ -653,3 +653,9 @@ Fix: upgrade to a version of the plugin with an id of its own. It takes the data
 **The plugin's dependencies could not be installed.**
 
 Fix: check that this instance can reach the npm registry it is configured with.
+
+### CSP720
+
+**A server did not unload the plugin in time.** An uninstall deletes data only after every running server stopped using the plugin. The plugin is switched off, and its tables, settings and stored package are kept. The message names the servers.
+
+Fix: wait until the named servers are done with the plugin's jobs, or restart them, and uninstall the plugin again.

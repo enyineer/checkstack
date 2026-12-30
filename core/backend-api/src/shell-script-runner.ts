@@ -64,6 +64,12 @@ export interface ShellScriptRunResult {
   /** True if captured output exceeded the sandbox `maxOutputBytes` cap and was trimmed. */
   outputTruncated?: boolean;
   /**
+   * Something the script's author should know about how the run was started,
+   * e.g. that it did not start in the requested working directory. Not an
+   * error, and never part of `stdout` or `stderr`.
+   */
+  notice?: string;
+  /**
    * What the OS-level sandbox actually enforced / degraded for this run.
    * Always present: the runner resolves the active GLOBAL policy itself and
    * reports the result so callers can surface downgrades.
@@ -105,6 +111,9 @@ export interface ShellScriptRunner {
   run(options: ShellScriptRunOptions): Promise<ShellScriptRunResult>;
 }
 
+const noticeOf = ({ workingDirectoryNotice }: { workingDirectoryNotice?: string }) =>
+  workingDirectoryNotice === undefined ? {} : { notice: workingDirectoryNotice };
+
 // =============================================================================
 // DEFAULT RUNNER
 // =============================================================================
@@ -116,7 +125,7 @@ export interface ShellScriptRunner {
 export const defaultShellScriptRunner: ShellScriptRunner = {
   async run({ script, timeoutMs, cwd, env }) {
     // Per-run writable scratch dir. Required to ENGAGE the namespace wrapper
-    // (bwrap/nsjail): the wrapper is what delivers filesystem confinement, the
+    // (bwrap): the wrapper is what delivers filesystem confinement, the
     // network namespace, AND the privilege drop (`--uid`, the only mechanism
     // that actually drops since Bun.spawn ignores uid/gid). Without a scratch
     // dir the FS layer degrades, the wrapper never engages, and under the
@@ -154,7 +163,7 @@ export const defaultShellScriptRunner: ShellScriptRunner = {
         caps,
         baseEnv: pickSafeEnv(),
         envOverrides: env,
-        ...(scratchDir === undefined ? {} : { filesystem: { scratchDir } }),
+        ...(scratchDir === undefined ? {} : { filesystem: { scratchDir, cwd } }),
         nftRulesetPath: egress.nftRulesetPath,
         // Shell scripts exec `sh -c`, which IGNORES NODE_OPTIONS, so the per-run
         // JS-heap memory cap is NOT applied here. Leaving this false makes the
@@ -224,8 +233,8 @@ export const defaultShellScriptRunner: ShellScriptRunner = {
         cmd: hardening.wrapCmd(["sh", "-c", script]),
         // Default the CWD to the per-run scratch dir so unconfined runs still
         // write temp files somewhere disposable; an explicit caller `cwd` wins.
-        // Under FS confinement the wrapper `--chdir`s into the scratch dir
-        // itself, so this only affects the non-wrapped path.
+        // Under FS confinement the wrapper `--chdir`s to the same folder, or to
+        // the scratch dir when the sandbox does not show it (see `notice`).
         cwd: cwd ?? scratchDir,
         env: hardening.env,
         // NOTE: we deliberately do NOT pass `uid`/`gid` to Bun.spawn. It is a
@@ -278,6 +287,7 @@ export const defaultShellScriptRunner: ShellScriptRunner = {
         timedOut: false,
         ...(refusal === undefined ? {} : { error: `sandbox unavailable: ${refusal}` }),
         outputTruncated: truncated,
+        ...noticeOf(hardening),
         sandbox: hardening.effective,
       };
     } catch (error) {
@@ -287,6 +297,7 @@ export const defaultShellScriptRunner: ShellScriptRunner = {
           stdout: "",
           stderr: "Script execution timed out",
           timedOut: true,
+          ...noticeOf(hardening),
           sandbox: hardening.effective,
         };
       }

@@ -254,7 +254,7 @@ export async function runCollectorScriptTest({
       if (res.timedOut) {
         return mask({
           stdout: res.stdout,
-          stderr: res.stderr,
+          stderr: [res.stderr, res.notice].filter(Boolean).join("\n"),
           exitCode: res.exitCode,
           durationMs,
           timedOut: true,
@@ -268,7 +268,7 @@ export async function runCollectorScriptTest({
       // or a timeout is an error.
       return mask({
         stdout: res.stdout,
-        stderr: res.stderr,
+        stderr: [res.stderr, res.notice].filter(Boolean).join("\n"),
         exitCode: res.exitCode,
         durationMs,
         timedOut: false,

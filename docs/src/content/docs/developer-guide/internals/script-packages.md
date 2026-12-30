@@ -84,7 +84,7 @@ Every user-script execution call site resolves the root per run and passes it to
 
 ### Filesystem isolation and the managed tree
 
-The OS-level script sandbox can confine a run to its per-run scratch dir through a namespace wrapper (`bwrap` or `nsjail`). Its `scratch-plus-ro` filesystem mode read-only binds the reconciled `<resolutionRoot>/node_modules` tree into the namespace, so managed-package imports still resolve while the rest of the host filesystem stays invisible. The runner derives that bind path from the same `resolutionRoot` shown above; when no resolution root is set there is nothing to bind and `scratch-plus-ro` behaves like `scratch-only`.
+The OS-level script sandbox can confine a run to its per-run scratch dir through a namespace wrapper (`bwrap`). Its `scratch-plus-ro` filesystem mode read-only binds the reconciled `<resolutionRoot>/node_modules` tree into the namespace, so managed-package imports still resolve while the rest of the host filesystem stays invisible. The runner derives that bind path from the same `resolutionRoot` shown above; when no resolution root is set there is nothing to bind and `scratch-plus-ro` behaves like `scratch-only`.
 
 This layer is **opt-in**: the default policy keeps `filesystem.mode: "off"`. Enable it in the global sandbox policy (`setSandboxPolicy`, see [Script sandbox](/checkstack/developer-guide/security/script-sandbox/)) with `filesystem: { mode: "scratch-plus-ro" }`. On a host without a namespace wrapper or unprivileged user namespaces (macOS, restricted containers, a `firejail`-only host), the layer gracefully degrades to `off` and the dropped layer is surfaced in the run's `EffectiveSandbox` report; set the policy's `onUnavailable: "fail"` to refuse to run instead.
 

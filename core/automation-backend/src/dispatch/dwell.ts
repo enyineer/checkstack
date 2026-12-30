@@ -16,6 +16,7 @@
  * health-state provider). A recovery within the dwell window therefore
  * cancels the pending fire even if no explicit inverse event arrived.
  */
+import { deriveTriggerId } from "@checkstack/automation-common";
 import { isTooLate } from "./staleness";
 import type { WorkOutcome } from "@checkstack/backend-api";
 import { migrateTriggerPayload } from "./trigger-payload-version";
@@ -450,6 +451,3 @@ async function reconfirmOutcome(args: {
 }
 
 /** Mirror of the dispatcher's id derivation (kept local to avoid a cycle). */
-function deriveTriggerId(event: string): string {
-  return event.replaceAll(/[^a-z0-9]+/gi, "_").toLowerCase();
-}

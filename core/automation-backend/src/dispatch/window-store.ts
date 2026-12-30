@@ -55,6 +55,18 @@ export function createWindowStore(db: SafeDatabase<Schema>): WindowStore {
       const newCount = await withScopedTransaction({
         db,
         run: async (tx) => {
+          // Occurrences of one key are recorded and counted one at a time.
+          // Without this, deliveries that overlap each count only their own
+          // row, and the crossing of the threshold is seen by none of them.
+          await tx.execute(
+            sql`SELECT pg_advisory_xact_lock(hashtextextended(${JSON.stringify([
+              "automation-window",
+              automationId,
+              triggerId,
+              contextKey,
+            ])}, 0))`,
+          );
+
           // (1) Append the qualifying occurrence. The queue delivers an event
           // again when its listener failed half way: the unique key keeps one
           // row, and the count below then answers for the time of that row.

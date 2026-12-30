@@ -52,7 +52,7 @@ import { createRateLimiterService } from "../services/rate-limiter";
 import { createPostgresHookOutboxStore } from "../services/hook-outbox";
 import { createDrizzleVerificationStore } from "../services/verification-store";
 import type { VerificationServiceImpl } from "../services/verification-service";
-import { createScopedCache, type CacheProvider } from "@checkstack/cache-api";
+import { createCachedScope, type CachedScope } from "@checkstack/cache-utils";
 import {
   AUTH_CACHE_PLUGIN_ID,
   ANONYMOUS_ACCESS_RULES_CACHE_KEY,
@@ -142,13 +142,16 @@ export function registerCoreServices({
   // sub-ms, non-blocking read across every pod and auth-backend's edit deletes
   // the same entry cluster-wide. Lazily built (the CacheManager is a service).
   const ANONYMOUS_RULES_TTL_MS = 60_000;
-  let anonymousRulesCache: CacheProvider | undefined;
-  const getAnonymousRulesCache = async (): Promise<CacheProvider> => {
+  let anonymousRulesCache: CachedScope | undefined;
+  const getAnonymousRulesCache = async (): Promise<CachedScope> => {
     if (!anonymousRulesCache) {
       const cacheManager = await registry.get(coreServices.cacheManager, corePluginMetadata);
-      anonymousRulesCache = createScopedCache({
+      anonymousRulesCache = createCachedScope({
+        cacheManager,
         pluginId: AUTH_CACHE_PLUGIN_ID,
-        provider: cacheManager.getProvider(),
+        defaultTtlMs: ANONYMOUS_RULES_TTL_MS,
+        onError: ({ op, error }) =>
+          rootLogger.warn(`[auth] cache ${op} failed. Error: ${error}`),
       });
     }
     return anonymousRulesCache;
@@ -263,49 +266,25 @@ export function registerCoreServices({
       },
 
       getAnonymousAccessRules: async (): Promise<string[]> => {
-        // Serve from the shared platform cache. With a distributed backend the
-        // entry is written here and DELETED cluster-wide by auth-backend when the
-        // anonymous role changes, so no broadcast is needed (the old
-        // `coreHooks.anonymousAccessRulesInvalidated` hook was removed). A cache
+        // Served from the shared platform cache. With a distributed backend the
+        // entry is written here and invalidated cluster-wide by auth-backend
+        // when the anonymous role changes, so no broadcast is needed (the old
+        // `coreHooks.anonymousAccessRulesInvalidated` hook was removed). An
+        // invalidation during a load keeps that load from being cached. A cache
         // outage falls through to the RPC (fail open), never a failed request.
         const cache = await getAnonymousRulesCache().catch(() => {
           return; // cache unavailable → fall through to RPC (fail open)
         });
-        if (cache) {
-          try {
-            const cached = await cache.get<string[]>({
-              key: ANONYMOUS_ACCESS_RULES_CACHE_KEY,
-            });
-            if (cached !== undefined) return cached;
-          } catch (error) {
-            rootLogger.warn(
-              `[auth] getAnonymousAccessRules: cache read failed, falling back to RPC. Error: ${error}`,
-            );
-          }
-        }
-
-        // Miss (or cache unavailable): resolve via RPC to auth-backend and, on
-        // success, populate the cache. Failures are NOT cached (no poisoning).
-        try {
+        const load = async (): Promise<string[]> => {
           const rpcClient = await registry.get(coreServices.rpcClient, corePluginMetadata);
-          const authClient = rpcClient.forPlugin(AuthApi);
-          const accessRulesResult = await authClient.getAnonymousAccessRules();
+          return rpcClient.forPlugin(AuthApi).getAnonymousAccessRules();
+        };
 
-          if (cache) {
-            try {
-              await cache.set({
-                key: ANONYMOUS_ACCESS_RULES_CACHE_KEY,
-                value: accessRulesResult,
-                ttlMs: ANONYMOUS_RULES_TTL_MS,
-              });
-            } catch (error) {
-              rootLogger.warn(
-                `[auth] getAnonymousAccessRules: cache write failed. Error: ${error}`,
-              );
-            }
-          }
-
-          return accessRulesResult;
+        try {
+          // A failed load is not cached (no poisoning).
+          return await (cache
+            ? cache.wrap({ key: ANONYMOUS_ACCESS_RULES_CACHE_KEY, loader: load })
+            : load());
         } catch (error) {
           // RPC client not available yet (during startup), return empty
           rootLogger.warn(
@@ -367,7 +346,7 @@ export function registerCoreServices({
           objectIds,
           readCachedPrivateIds: async () => {
             const cache = await getAnonymousRulesCache();
-            return cache.get<string[]>({
+            return cache.provider.get<string[]>({
               key: privateObjectIdsCacheKey(objectType),
             });
           },

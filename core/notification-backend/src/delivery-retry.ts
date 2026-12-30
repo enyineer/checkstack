@@ -66,6 +66,13 @@ export const DeliveryRetryPayloadSchema = z.discriminatedUnion("kind", [
     userId: z.string(),
     strategyQualifiedId: z.string(),
     notificationId: z.string(),
+    /** The alert behind the message: a retry is dropped once it is handled. */
+    acknowledge: z
+      .object({
+        actionId: z.string(),
+        params: z.record(z.string(), z.unknown()),
+      })
+      .optional(),
     ...common,
   }),
   z.object({

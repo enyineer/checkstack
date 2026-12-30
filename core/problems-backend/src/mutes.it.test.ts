@@ -110,9 +110,9 @@ function setup({ now }: { now: { value: Date } }) {
       defaultFollowers: async () => [],
       logger: { warn: () => {} },
     });
-  const openBad = async () =>
+  const openBad = async (systemId = "sys-1") =>
     health.report({
-      key: { systemId: "sys-1", environmentId: null },
+      key: { systemId, environmentId: null },
       condition: "bad",
       story: fixtureStory(),
       severity: "error",
@@ -231,6 +231,16 @@ describe.skipIf(!isIntegrationEnabled())("problem mutes (Postgres)", () => {
     expect(await env.service.reconcileMutes({ limit: 10 })).toBe(0);
     await env.drain();
     expect(env.sent).toEqual(["still-open"]);
+  });
+
+  it("re-asks every muted problem, past the first page", async () => {
+    const now = { value: new Date("2026-06-01T00:00:00Z") };
+    const env = setup({ now });
+    for (const system of ["sys-1", "sys-2", "sys-3"]) {
+      env.incidents.set(system, `inc-${system}`);
+      await env.openBad(system);
+    }
+    expect(await env.service.reconcileMutes({ limit: 2 })).toBe(3);
   });
 
   it("a mute source that fails never unmutes (no still-open by mistake)", async () => {

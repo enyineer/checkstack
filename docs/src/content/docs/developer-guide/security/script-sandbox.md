@@ -164,11 +164,10 @@ What this profile does:
   egress plumbing or nftables ruleset required) and therefore enforces on ANY
   netns-capable host. Ordinary outbound `fetch` does NOT work until an operator
   allowlists the destinations a script may reach (globally, in the durable
-  default); a non-empty allow list then needs the plumbed+filtered path (macvlan
-  or rootless slirp4netns). The metadata/link-local block
+  default); a non-empty allow list then needs the plumbed and filtered path
+  (slirp4netns). The metadata/link-local block
   (`denyLinkLocalAndMetadata`, a toggle that is on by default) additionally
-  closes SSRF-to-metadata exfil wherever egress is plumbed (macvlan or
-  slirp4netns); a routeless namespace blocks it inherently, and on a host with
+  closes SSRF-to-metadata exfil wherever egress is plumbed (slirp4netns); a routeless namespace blocks it inherently, and on a host with
   no network layer it cannot be enforced.
 - `filesystem: scratch-plus-ro` makes temp-file writes land in the per-run
   scratch dir and keeps managed-package imports resolving via a read-only
@@ -250,9 +249,18 @@ the fail-closed default still runs) and the container cgroup `pids` controller
 `scratch-only` confines the child to its per-run scratch directory (writable)
 over a read-only minimal base system. `scratch-plus-ro` additionally read-only
 binds the managed `node_modules` tree so package imports resolve. Delivered by a
-namespace wrapper (`bwrap`, then `nsjail`); the language interpreter is bound in
+namespace wrapper (`bwrap`); the language interpreter is bound in
 automatically and `$TMPDIR` is pinned to the in-namespace `/tmp`. Without a
 wrapper the layer degrades to `off` and is reported.
+
+A confined script starts in its scratch directory. A shell script can ask for
+another one (`cwd` on the health check, `workingDirectory` on `run_shell`), but
+only a folder the namespace shows works: the scratch directory or one of the
+read-only system folders (`/usr`, `/bin`, `/sbin`, `/lib`, `/lib64`, `/etc`).
+For any other folder the script starts in its scratch directory and the run
+carries a note that names the folder. The note is not an error: the health check
+result has it in its `notice` field, the `run_shell` result in `notice`, and the
+script test panel after the standard error output.
 
 ### Network egress control
 
@@ -260,37 +268,25 @@ Egress is filtered at the kernel (a network namespace), so it covers `fetch`,
 raw sockets, and DNS uniformly.
 
 - `deny` drops the child into a fresh, routeless network namespace with loopback
-  only. Any wrapper delivers it.
+  only.
 - `allowlist` permits only the listed IPv4/IPv6 CIDRs (v1 is IP/CIDR only;
   resolve domains yourself or front them with an egress proxy). A fresh
   namespace is routeless, so `allowlist` additionally plumbs real egress in and
-  then filters it with nftables. Egress is plumbed by one of two paths,
-  preferred in order:
-  1. **Privileged macvlan** (`nsjail` running as root): a macvlan uplink off a
-     usable host interface, addressed with `--macvlan_vs_ip/_nm/_gw`.
-  2. **Rootless slirp4netns** (`bwrap` + unprivileged user namespaces +
-     `slirp4netns`): a userspace TCP/IP stack with deterministic built-in
-     addressing (`10.0.2.0/24`, gateway `10.0.2.2`), NAT'd out through the
-     parent namespace. Needs no root, no host uplink, and no operator
-     addressing - the common rootless-container case (rootless Podman/Docker).
+  then filters it with nftables. Egress is plumbed by `slirp4netns` (`bwrap` +
+  unprivileged user namespaces): a userspace TCP/IP stack with deterministic
+  built-in addressing (`10.0.2.0/24`, gateway `10.0.2.2`), NAT'd out through the
+  parent namespace. It needs no root, no host uplink and no operator addressing,
+  also in rootless containers (rootless Podman/Docker).
 - `denyLinkLocalAndMetadata` (default on) always drops `169.254.0.0/16`,
   `fe80::/10`, and `fc00::/7`, so a script cannot reach `169.254.169.254`.
 
-On the **macvlan** path the interface comes up unaddressed and has no route, so
-`allowlist` and the metadata block (on by default) only engage when egress can be
-plumbed AND addressed: `nsjail` running as root, a usable host interface, plus
-the static address triple from `CHECKSTACK_SANDBOX_MACVLAN_IP`,
-`CHECKSTACK_SANDBOX_MACVLAN_NM`, and `CHECKSTACK_SANDBOX_MACVLAN_GW`. Deriving a
-free address and the default gateway from the host automatically is a
-collision/TOCTOU footgun, so it is supplied explicitly.
-
-On the **rootless** path there is nothing to configure: `slirp4netns` supplies
-the addressing deterministically. The platform generates a small launcher that
-brings up the userspace stack and loads the nftables filter **fail-closed** -
-the default-drop egress ruleset is installed inside the namespace BEFORE the
-`tap0` device comes up, and the real command only runs once both are ready. So
-there is no window in which traffic flows past an un-loaded filter; if
-`slirp4netns` or `nft` fails, the run fails closed (no unfiltered egress).
+There is nothing to configure: `slirp4netns` supplies the addressing
+deterministically. The platform generates a small launcher that brings up the
+userspace stack and loads the nftables filter **fail-closed** - the default-drop
+egress ruleset is installed inside the namespace BEFORE the `tap0` device comes
+up, and the real command only runs once both are ready. So there is no window in
+which traffic flows past an un-loaded filter; if `slirp4netns` or `nft` fails,
+the run fails closed (no unfiltered egress).
 
 The launcher shell stays outside the sandbox for the whole run, so nothing it
 reads is ever writable by the script: its text is passed on the command line, and
@@ -313,16 +309,15 @@ fail there. As that namespace's mapped root the launcher loads the filter, then
 execs `bwrap --share-net`, which drops every capability and maps the script back
 to the supervisor's uid. The script therefore cannot flush or rewrite the
 filter. The host needs `unshare` (util-linux), `nft`, `slirp4netns` and
-`/dev/net/tun` (in a container: `--device /dev/net/tun`); without any of them the
-rootless path is not offered.
+`/dev/net/tun` (in a container: `--device /dev/net/tun`); without any of them
+this path is not offered.
 
-When NEITHER path is available (no root + no `slirp4netns`/userns, or no
-wrapper, or non-Linux), engaging a routeless namespace would blackhole all
+When the path is not available (no `slirp4netns` or user namespaces, no
+wrapper, or not Linux), engaging a routeless namespace would blackhole all
 traffic, so the platform keeps the host network and reports the gap per run.
 This is the remaining v1 allowlist-reachability limitation: `allowlist` and the
-metadata block are enforced on privileged-macvlan OR rootless-slirp4netns hosts,
-and degrade-and-surface where neither is available (user namespaces disabled,
-macOS, no wrapper) - never a silent blackhole, never a silent allow-all.
+metadata block degrade-and-surface there - never a silent blackhole, never a
+silent allow-all.
 
 ### Privilege dropping
 
@@ -346,8 +341,7 @@ host-root.
 > [!NOTE]
 > Legacy ROOT supervisor (some deployments): when the supervisor euid IS root,
 > the child would inherit root, so the drop MUST be performed by the namespace
-> wrapper (`bwrap --uid`/`--gid`, `nsjail --user`/`--group`) to a dedicated
-> low-priv id. That only engages when filesystem confinement or a network
+> wrapper (`bwrap --uid`/`--gid`) to a dedicated low-priv id. That only engages when filesystem confinement or a network
 > namespace engages the wrapper. A `drop-to-uid` (or `inherit`) under a root
 > supervisor with NO wrapper engaged leaves the child as host-root: it is
 > reported NOT enforced with a surfaced downgrade, never a false positive. The
@@ -398,39 +392,32 @@ legitimate ceiling does not refuse the run or masquerade as a degradation.
 
 ## Cross-platform enforcement matrix
 
-| Layer | Linux privileged (`nsjail` root + uplink) | Linux rootless (`bwrap` + userns + `slirp4netns`) | Linux, no wrapper / userns | macOS / restricted container |
-| --- | --- | --- | --- | --- |
-| Resource caps | full (rlimit via `prlimit`; per-run `--nproc` fork-bomb cap inside the wrapper userns) | full (rlimit via `prlimit`; per-run `--nproc` fork-bomb cap inside the bwrap userns) | rlimit via `prlimit` if present, else portable subset; `--nproc` only when a wrapper engages | portable subset (timeout, ESM memory flag, output truncation) |
-| Filesystem | full (`scratch-only` / `-plus-ro`) | full (`scratch-only` / `-plus-ro`) | degrade to `off` (or `fail`) | degrade to `off` (or `fail`) |
-| Network | full: `deny`; `allowlist` + metadata block via macvlan uplink (addressed) | full: `deny`; `allowlist` + metadata block via slirp4netns (fail-closed nft) | `deny` if a netns wrapper is present, else host net; `allowlist`/metadata block degrade to host net (or `fail`) | degrade to host net (or `fail`) |
-| Privilege | non-root supervisor: inherited (or wrapper `--uid` on a root supervisor) | non-root supervisor: inherited (the shipped model) | inherited from a non-root supervisor; root supervisor + no wrapper = NOT enforced (surfaced) | inherited from a non-root supervisor (the dev/macOS case) |
+| Layer | Linux (`bwrap` + userns + `slirp4netns`) | Linux, no wrapper / userns | macOS / restricted container |
+| --- | --- | --- | --- |
+| Resource caps | full (rlimit via `prlimit`; per-run `--nproc` fork-bomb cap inside the bwrap userns) | rlimit via `prlimit` if present, else portable subset; `--nproc` only when a wrapper engages | portable subset (timeout, ESM memory flag, output truncation) |
+| Filesystem | full (`scratch-only` / `-plus-ro`) | degrade to `off` (or `fail`) | degrade to `off` (or `fail`) |
+| Network | full: `deny`; `allowlist` + metadata block via slirp4netns (fail-closed nft) | `deny` if a netns wrapper is present, else host net; `allowlist`/metadata block degrade to host net (or `fail`) | degrade to host net (or `fail`) |
+| Privilege | non-root supervisor: inherited (the shipped model), or wrapper `--uid` on a root supervisor | inherited from a non-root supervisor; root supervisor + no wrapper = NOT enforced (surfaced) | inherited from a non-root supervisor (the dev/macOS case) |
 
 The `allowlist` egress filter and the metadata/link-local block (on by default)
-are genuinely enforced on BOTH the privileged-macvlan and the rootless-slirp4netns
-columns. They degrade-and-surface (host net, reported per run) only where
-neither path exists: user namespaces disabled, no wrapper, or a non-Linux host.
+degrade-and-surface (host net, reported per run) where the path does not exist:
+user namespaces disabled, no wrapper, no `slirp4netns`, or a non-Linux host.
 
 ## Installing the wrapper for full isolation
 
-The filesystem and network namespace layers need a wrapper. Install
-[`bubblewrap`](https://github.com/containers/bubblewrap) (`bwrap`) for
-filesystem confinement and `deny`. For `allowlist` egress filtering and the
-metadata block there are two routes:
-
-- **Rootless (recommended for unprivileged hosts):** the host (or image) needs
-  `bwrap`, `unshare` (util-linux),
-  [`slirp4netns`](https://github.com/rootless-containers/slirp4netns), the
-  `nft` (nftables) CLI and `/dev/net/tun`, and unprivileged user namespaces
-  must be creatable (`sysctl kernel.unprivileged_userns_clone=1` /
-  `user.max_user_namespaces > 0`; in a container, the bundled seccomp profile
-  and `systempaths=unconfined` or `procMount: Unmasked`, see
-  [Container images](#container-images)). No root and no host network
-  configuration is required. The path is offered only when all of these are
-  present: the live `unshare --user --net` probe must succeed and `bwrap`,
-  `slirp4netns` and `nft` must be on `PATH`.
-- **Privileged:** install [`nsjail`](https://github.com/google/nsjail), run the
-  platform as root (CAP_NET_ADMIN), and set the macvlan address triple
-  (`CHECKSTACK_SANDBOX_MACVLAN_IP` / `_NM` / `_GW`).
+The filesystem and network namespace layers need
+[`bubblewrap`](https://github.com/containers/bubblewrap) (`bwrap`). It is enough
+for filesystem confinement and `deny`. For `allowlist` egress filtering and the
+metadata block the host (or image) also needs `unshare` (util-linux),
+[`slirp4netns`](https://github.com/rootless-containers/slirp4netns), the `nft`
+(nftables) CLI and `/dev/net/tun`, and unprivileged user namespaces must be
+creatable (`sysctl kernel.unprivileged_userns_clone=1` /
+`user.max_user_namespaces > 0`; in a container, the bundled seccomp profile and
+`systempaths=unconfined` or `procMount: Unmasked`, see
+[Container images](#container-images)). No root and no host network
+configuration is required. The path is offered only when all of these are
+present: the live `unshare --user --net` probe must succeed and `bwrap`,
+`slirp4netns` and `nft` must be on `PATH`.
 
 With no wrapper the platform still enforces the portable subset (resource
 truncation, the env denylist, and the privilege drop where available).

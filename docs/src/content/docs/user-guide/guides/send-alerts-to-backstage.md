@@ -114,7 +114,7 @@ Open **Settings > Personal > Notification settings > Your channels** and find **
 
 Your Backstage user is shown on your Backstage profile page. If the card says **Email not verified**, Checkstack cannot suggest a match by email yet: sign in once with your company login, or ask an admin. **Disconnect** stops delivery right away.
 
-If Backstage stops listing your user, or lists it for someone else, the card shows **Paused** with the reason and nothing is sent until you connect again.
+If Backstage stops listing your user, or lists it for someone else, the card shows **Paused** with the reason and nothing is sent. It resumes on its own only when your user is back within a week and nobody else connected it meanwhile. Otherwise you confirm it again.
 
 ## Send a team's alerts to its Backstage group
 

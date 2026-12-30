@@ -17,6 +17,8 @@ export {
 } from "./hooks";
 export {
   aiAgentRunnerRef,
+  aiModelConnectionsRef,
+  type AiModelConnections,
   aiScriptContextCatalogRef,
   aiSkillResolverRef,
   type AgentTaskInput,

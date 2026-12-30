@@ -18,8 +18,6 @@ const MACOS_NONE: SandboxCapabilities = {
   userNamespaces: false,
   userNsCreatable: false,
   netNamespaces: false,
-  netEgressIface: null,
-  netEgressAddressing: null,
   netEgressRootless: false,
 };
 
@@ -28,16 +26,10 @@ const LINUX_FULL: SandboxCapabilities = {
   euidIsRoot: true,
   hasPrlimit: true,
   rlimitNative: true,
-  wrapper: "nsjail",
+  wrapper: "bwrap",
   userNamespaces: true,
   userNsCreatable: true,
   netNamespaces: true,
-  netEgressIface: "eth0",
-  netEgressAddressing: {
-    ip: "10.0.0.2",
-    netmask: "255.255.255.0",
-    gateway: "10.0.0.1",
-  },
   netEgressRootless: false,
 };
 
@@ -63,8 +55,8 @@ describe("summarizeCapabilities", () => {
     const s = summarizeCapabilities(LINUX_FULL);
     expect(s.platform).toBe("linux");
     expect(s.supervisorEuidIsRoot).toBe(true);
-    expect(s.wrapper).toBe("nsjail");
-    expect(s.netEgressIface).toBe("eth0");
+    expect(s.wrapper).toBe("bwrap");
+    expect(s.netEgressRootless).toBe(false);
   });
 });
 

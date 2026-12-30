@@ -7,6 +7,8 @@ import {
   applySchemaDefaults,
   ConnectorSetupLayout,
   ConnectorTypePicker,
+  configSaveErrors,
+  type FieldErrorMap,
   EditorSection,
   prepareConfigSubmit,
   schemaSectionIssues,
@@ -147,6 +149,7 @@ export function TeamChannelSetupForm({
   );
   const [enabled, setEnabled] = useState(channel?.enabled ?? true);
   const [formError, setFormError] = useState<string>();
+  const [addressErrors, setAddressErrors] = useState<FieldErrorMap>({});
 
   // --- The flow ------------------------------------------------------------
   const [createdId, setCreatedId] = useState<string>();
@@ -348,10 +351,16 @@ export function TeamChannelSetupForm({
   /** Run one step; a failure that no toast explains lands in the form message. */
   const attempt = async (step: () => Promise<void>) => {
     setFormError(undefined);
+    setAddressErrors({});
     try {
       await step();
     } catch (error) {
-      setFormError(userFacingErrorText({ error }));
+      const fieldErrors = schema
+        ? configSaveErrors({ schema, error, fallback: "Saving the channel failed." }).fieldErrors
+        : {};
+      setAddressErrors(fieldErrors);
+      // A refused address field is explained at the field.
+      if (Object.keys(fieldErrors).length === 0) setFormError(userFacingErrorText({ error }));
     }
   };
   const steps = {
@@ -473,6 +482,7 @@ export function TeamChannelSetupForm({
               setSavedAddress(fill);
             }}
             keptSecrets={keptSecrets}
+            fieldErrors={addressErrors}
           />
         )}
       </EditorSection>

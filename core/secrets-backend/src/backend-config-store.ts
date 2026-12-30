@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { type SettingsService } from "@checkstack/backend-api";
-import { defineSettings, migrationChain, secret } from "@checkstack/common";
+import { configString, defineSettings, migrationChain, secret } from "@checkstack/common";
 
 /**
  * Persisted backend configuration, stored via the platform settings service
@@ -16,12 +16,12 @@ export const BACKEND_CONFIG_VERSION = 2;
 
 /** The nested legacy Vault connection (never read; kept so old rows round-trip). */
 const legacyVaultSchema = z.object({
-  address: z.string(),
+  address: configString({ "x-destination": true }),
   mount: z.string().default("secret"),
   authMethod: z.enum(["token", "approle", "oidc"]),
   role: z.string().optional(),
-  authMount: z.string().optional(),
-  namespace: z.string().optional(),
+  authMount: configString({ "x-destination": true }).optional(),
+  namespace: configString({ "x-destination": true }).optional(),
   /** Encrypted at rest; stripped by getRedacted. */
   credential: secret().optional(),
 });

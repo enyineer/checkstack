@@ -1,6 +1,10 @@
 import { failureOfStatus, markdownMessageFormat, notificationStrategyExtensionPoint, type NotificationDeliveryResult, type NotificationSendContext, type NotificationStrategy } from "@checkstack/notification-backend-api";
 import { z } from "zod";
-import { createBackendPlugin, parseRetryAfter } from "@checkstack/backend-api";
+import {
+  createBackendPlugin,
+  parseRetryAfter,
+  boundedFetch,
+} from "@checkstack/backend-api";
 import { buildWebexMarkdown, WEBEX_MAX_MARKDOWN_BYTES } from "./message";
 import { pluginMetadata } from "./plugin-metadata";
 import {
@@ -170,7 +174,7 @@ const webexStrategy: NotificationStrategy<WebexConfig, WebexUserConfig> = {
       const markdown = buildWebexMarkdown({ notification });
 
       // Send message via Webex API
-      const response = await fetch(`${WEBEX_API_BASE}/messages`, {
+      const response = await boundedFetch(`${WEBEX_API_BASE}/messages`, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${strategyConfig.botToken}`,

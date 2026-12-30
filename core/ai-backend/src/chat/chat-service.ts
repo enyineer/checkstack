@@ -56,7 +56,7 @@ import {
   estimateTextTokens,
 } from "./token-estimate.logic";
 import { planCompaction } from "./compaction.logic";
-import { renderRowsForSummary, summarizeTurns } from "./summarize-turns";
+import { foldRowsIntoSummary, summarizeTurns } from "./summarize-turns";
 import { executeTool } from "../tool-executor";
 import {
   createToolInputRedactor,
@@ -734,30 +734,26 @@ export function createChatService({
     let kept = uncovered;
     if (plan.needsSummary) {
       const summarizeIds = new Set(plan.summarizeRowIds);
-      const keepIds = new Set(plan.keepRowIds);
-      const toSummarize = uncovered.filter((r) => summarizeIds.has(r.id));
-      const newMarker = plan.summarizeRowIds.at(-1);
-      try {
-        const { summary: merged, usage } = await summarizeTurns({
-          model: languageModel,
-          priorSummary: summary,
-          transcript: renderRowsForSummary({ rows: toSummarize }),
-        });
-        summary = merged;
-        await recordUsage(usage); // the summary call counts against the ledger
-        if (newMarker) {
-          await conversations.setSummary({
+      const folded = await foldRowsIntoSummary({
+        rows: uncovered.filter((r) => summarizeIds.has(r.id)),
+        priorSummary: summary,
+        summarize: async (args) => {
+          const result = await summarizeTurns({ model: languageModel, ...args });
+          // The summary call counts against the ledger, usable or not.
+          await recordUsage(result.usage);
+          return result.summary;
+        },
+        persist: ({ summary: next, throughMessageId }) =>
+          conversations.setSummary({
             id: conversationId,
             userId,
-            summary,
-            summarizedThroughMessageId: newMarker,
-          });
-        }
-        kept = uncovered.filter((r) => keepIds.has(r.id));
-      } catch {
-        // FAIL-OPEN: keep the full uncovered history on a summarizer error.
-        kept = uncovered;
-      }
+            summary: next,
+            summarizedThroughMessageId: throughMessageId,
+          }),
+      });
+      summary = folded.summary;
+      // The rows to summarize are the oldest ones, so the covered ones lead.
+      kept = uncovered.slice(folded.covered);
     }
 
     const modelMessages: ModelMessage[] = [];

@@ -158,3 +158,30 @@ describe("hook outbox", () => {
     expect(outboxBackoffMs({ attempts: 30 })).toBe(300_000);
   });
 });
+
+describe("hook outbox across instances", () => {
+  it("an instance without a listener still queues the row for those that have one", async () => {
+    const { rows, store } = fakeStore();
+    const queueManager = createMockQueueManager();
+    const emitting = new EventBus(queueManager, logger);
+    emitting.configureOutbox({ store, executor });
+    const seen: string[] = [];
+    await emitting.subscribe({
+      pluginId: "p",
+      hook,
+      listener: async ({ id }) => {
+        seen.push(id);
+      },
+      options: { mode: "work-queue", workerGroup: "g", staleAfterSeconds: "never" },
+    });
+    await emitting.emit({ hook, payload: { id: "a" } });
+
+    // Another instance of the cluster (no listener) claims the row.
+    const other = new EventBus(queueManager, logger);
+    await other.configureOutbox({ store, executor }).drain();
+    await new Promise((r) => setTimeout(r, 30));
+
+    expect(rows[0]!.dispatched).toBe(true);
+    expect(seen).toEqual(["a"]);
+  });
+});
