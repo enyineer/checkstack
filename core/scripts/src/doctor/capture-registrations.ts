@@ -52,6 +52,8 @@ export interface CapturedRegistrations {
   contributionProblems: Array<{ pluginId: string; message: string }>;
   /** pluginId -> the types it registered with `env.registerResource`. */
   resourceTypes: Record<string, string[]>;
+  /** Qualified ids of the rules registered on their own or with a resource (a router registers its contract's rules itself). */
+  accessRules: string[];
   /** Plugins whose init threw inside the harness (message only). */
   initFailures: Record<string, string>;
 }
@@ -226,6 +228,7 @@ async function captureRegistrationsUnguarded(
     calls: [],
     contributionProblems: [],
     resourceTypes: {},
+    accessRules: [],
     initFailures: {},
   };
   // A few plugins read required environment variables at init.
@@ -323,9 +326,19 @@ async function captureRegistrationsUnguarded(
               });
             };
           }
+          if (prop === "registerAccessRules") {
+            return (rules: readonly { qualifiedId: string }[]) => {
+              for (const rule of rules) result.accessRules.push(rule.qualifiedId);
+            };
+          }
           if (prop === "registerExtensionPoint") return () => {};
           if (prop === "registerResource") {
-            return ({ resource }: { resource?: { type?: string } }) => {
+            return ({
+              resource,
+            }: {
+              resource?: { type?: string; allRules?: readonly { qualifiedId: string }[] };
+            }) => {
+              for (const rule of resource?.allRules ?? []) result.accessRules.push(rule.qualifiedId);
               if (typeof resource?.type === "string") {
                 (result.resourceTypes[pluginId] ??= []).push(resource.type);
               }

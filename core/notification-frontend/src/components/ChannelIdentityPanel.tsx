@@ -199,10 +199,10 @@ export function ChannelIdentityPanel({ identity }: ChannelIdentityPanelProps) {
               onChange={(event) => setCode(event.target.value)}
               className="w-40"
             />
-            <Button type="submit" size="sm" disabled={busy || code.trim().length === 0}>
+            <Button type="submit" disabled={busy || code.trim().length === 0}>
               Confirm
             </Button>
-            <CancelButton size="sm" onClick={() => setPending(undefined)} />
+            <CancelButton onClick={() => setPending(undefined)} />
           </div>
         </form>
       )}
@@ -236,7 +236,7 @@ export function ChannelIdentityPanel({ identity }: ChannelIdentityPanelProps) {
                 onChange={(event) => setInput(event.target.value)}
                 className="min-w-48 max-w-sm flex-1"
               />
-              <Button type="submit" size="sm" variant="secondary" className="shrink-0" disabled={busy || input.trim().length === 0}>
+              <Button type="submit" variant="secondary" className="shrink-0" disabled={busy || input.trim().length === 0}>
                 <Send className="mr-1 h-4 w-4" />
                 Send code
               </Button>

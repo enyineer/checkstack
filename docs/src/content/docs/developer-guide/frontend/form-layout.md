@@ -80,6 +80,8 @@ A search box, a dropdown, a button group and a switch in one row sit on one line
 
 In a row of your own, use `items-center` and one control size. A visible label above only one of the controls moves the others off its line, so name a filter by its options ("Any plugin") instead. A component never sets `self-start` or another `self-*` on itself: the row decides where its controls sit.
 
+A button after the last `FormRow` of a row goes in `FormRowAction`: it leaves the height of the labels free, so the button lines up with the fields without a margin of yours.
+
 ## Put an icon in an input
 
 Pass `leadingIcon` to `Input` or `PasswordField`. The control makes the room for it, so do not lay an icon over an input that has its own `pl-9`.

@@ -195,6 +195,26 @@ describe("SegmentedControl overflow", () => {
     expect(getByRole("radiogroup", { name: "Scope" })).toBeTruthy();
   });
 
+  it("wraps a deselectable filter, which has no dropdown, and returns to one row", () => {
+    const { getByRole, getAllByRole, queryByRole } = render(
+      <SegmentedControl
+        ariaLabel="Filter"
+        mode="optional"
+        options={options}
+        value={null}
+        onValueChange={() => {}}
+      />,
+    );
+    const isWrapped = () => getByRole("group", { name: "Filter" }).className.includes("flex-wrap");
+    expect(isWrapped()).toBe(false);
+    resize({ content: 300, container: 200 });
+    expect(isWrapped()).toBe(true);
+    expect(queryByRole("combobox")).toBeNull();
+    expect(getAllByRole("button")).toHaveLength(3);
+    resize({ content: 300, container: 400 });
+    expect(isWrapped()).toBe(false);
+  });
+
   it("reports the picked option and keeps disabled options disabled in the dropdown", () => {
     widths = { content: 400, container: 280 };
     const onValueChange = mock(() => {});

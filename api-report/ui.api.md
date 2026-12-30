@@ -1120,6 +1120,11 @@ type FormPart = "essential" | "rest";
 const FormRow: React.FC<FormRowProps>
 ```
 
+### FormRowAction
+```ts
+const FormRowAction: React.FC<{ className?: string; children: React.ReactNode; }>
+```
+
 ### FormRowProps
 ```ts
 interface FormRowProps { label: string; htmlFor?: string; hint?: React.ReactNode; more?: FieldHelpContent; error?: string; labelId?: string; errorId?: string; icon?: React.ReactNode; required?: boolean; optional?: boolean; action?: React.ReactNode; group?: boolean; inline?: boolean; size?: "sm" | "md"; className?: string; children: React.ReactNode; }

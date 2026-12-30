@@ -192,6 +192,21 @@ export const FormRow: React.FC<FormRowProps> = ({
 };
 
 /**
+ * A button after the last field of a row of `FormRow`s (`sm:flex-row
+ * sm:items-start`): it stands on the line of the controls, below the height of
+ * their labels, without a margin tuned by hand. Under the fields on a phone.
+ */
+export const FormRowAction: React.FC<{
+  className?: string;
+  children: React.ReactNode;
+}> = ({ className, children }) => (
+  <div className={className}>
+    <div aria-hidden className="hidden min-h-5 sm:block" />
+    <div className="sm:mt-1.5">{children}</div>
+  </div>
+);
+
+/**
  * Columns per breakpoint, plus the rule that drops the group spacing from the
  * rows of the FIRST row group (the grid has no gap above its first row). The
  * grid has no row gap on purpose: Chrome keeps a parent's row gap between the

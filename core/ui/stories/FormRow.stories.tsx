@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { userEvent, within } from "storybook/test";
 import { useState } from "react";
-import { FieldGroup, FormRow } from "../src/components/FormRow";
+import { Button } from "../src/components/Button";
+import { FieldGroup, FormRow, FormRowAction } from "../src/components/FormRow";
 import { Input } from "../src/components/Input";
 import { NumberInput } from "../src/components/NumberInput";
 import { Toggle } from "../src/components/Toggle";
@@ -110,4 +111,18 @@ export const MoreHelp: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole("button", { name: /Trigger filter/ }));
   },
+};
+
+/** A button after the fields of a row stands on their line, without a hand-tuned margin. */
+export const WithAction: Story = {
+  render: () => (
+    <div className="flex max-w-lg flex-col gap-3 sm:flex-row sm:items-start">
+      <FormRow label="Package" htmlFor="story-action-name" className="min-w-0 sm:flex-1">
+        <Input id="story-action-name" defaultValue="lodash" />
+      </FormRow>
+      <FormRowAction>
+        <Button className="w-full sm:w-auto">Add</Button>
+      </FormRowAction>
+    </div>
+  ),
 };

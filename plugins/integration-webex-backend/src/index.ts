@@ -5,17 +5,20 @@ import { pluginMetadata } from "./plugin-metadata";
 import { webexProvider } from "./provider";
 import {
   createWebexActions,
-  webexMessageArtifactType } from "./automations";
+  webexMessageArtifactType,
+  webexAccess,
+} from "./automations";
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
+    // No procedure uses it: a service account needs it to post from an automation.
+    env.registerAccessRules([webexAccess.postMessage]);
     env.registerInit({
       deps: {
         logger: coreServices.logger,
       },
       init: async ({ logger }) => {
-        // A runAs service account must hold this rule to post Webex messages.
         env
           .getExtensionPoint(integrationProviderExtensionPoint)
           .register(webexProvider);

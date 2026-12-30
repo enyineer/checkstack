@@ -226,6 +226,7 @@
       "FormHostValue": "interface",
       "FormPart": "type",
       "FormRow": "const",
+      "FormRowAction": "const",
       "FormRowProps": "interface",
       "FormatBytesOptions": "interface",
       "FormatMetricUnitValueOptions": "interface",

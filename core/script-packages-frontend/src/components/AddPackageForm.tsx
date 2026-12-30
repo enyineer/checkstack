@@ -5,7 +5,7 @@ import {
   PackageVersionSchema,
   ScriptPackagesApi,
 } from "@checkstack/script-packages-common";
-import { Button, FormRow } from "@checkstack/ui";
+import { Button, FormRow, FormRowAction } from "@checkstack/ui";
 import { PackageNameCombobox } from "./PackageNameCombobox";
 import { PackageVersionCombobox } from "./PackageVersionCombobox";
 import { applyLatestDistTag, versionFromHit } from "./version-autofill";
@@ -89,18 +89,20 @@ export const AddPackageForm: React.FC = () => {
           placeholder="4.17.21"
         />
       </FormRow>
-      <Button
-        type="submit"
-        className="w-full sm:mt-7 sm:w-auto"
-        disabled={
-          name.trim() === "" ||
-          pinned === "" ||
-          problem !== undefined ||
-          addMutation.isPending
-        }
-      >
-        Add
-      </Button>
+      <FormRowAction>
+        <Button
+          type="submit"
+          className="w-full sm:w-auto"
+          disabled={
+            name.trim() === "" ||
+            pinned === "" ||
+            problem !== undefined ||
+            addMutation.isPending
+          }
+        >
+          Add
+        </Button>
+      </FormRowAction>
     </form>
   );
 };

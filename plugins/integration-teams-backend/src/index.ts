@@ -5,17 +5,20 @@ import { pluginMetadata } from "./plugin-metadata";
 import { teamsProvider } from "./provider";
 import {
   createTeamsActions,
-  teamsMessageArtifactType } from "./automations";
+  teamsMessageArtifactType,
+  teamsAccess,
+} from "./automations";
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
+    // No procedure uses it: a service account needs it to post from an automation.
+    env.registerAccessRules([teamsAccess.postMessage]);
     env.registerInit({
       deps: {
         logger: coreServices.logger,
       },
       init: async ({ logger }) => {
-        // A runAs service account must hold this rule to post Teams messages.
         env
           .getExtensionPoint(integrationProviderExtensionPoint)
           .register(teamsProvider);

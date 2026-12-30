@@ -330,7 +330,8 @@ function DesktopEditor({
             );
           })}
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
+        {/* As high as a step button, so both groups share the first line. */}
+        <div className="flex h-7 shrink-0 items-center gap-1.5 [@media(pointer:coarse)]:h-11">
           {tidied?.after === graph && (
             <Button
               variant="ghost"

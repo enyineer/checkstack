@@ -203,10 +203,10 @@ export function SegmentedControl<TValue extends string>(
   props: SegmentedControlProps<TValue>,
 ): React.ReactElement {
   const { options, ariaLabel, size = "md", wrap = false, className } = props;
-  // Only the plain single-choice control can become a dropdown: a multi-select
-  // or a deselectable filter has no `Select` equivalent.
+  // Without room, a plain single choice becomes a dropdown. A multi-select or a
+  // deselectable filter has no `Select` equivalent: its options wrap instead.
   const isRadio = props.mode === undefined || props.mode === "single";
-  const canFallBack = isRadio && !wrap;
+  const canFallBack = !wrap;
   // A radio group is ONE tab stop: the selected segment (the first when the
   // value matches no option).
   const hasSelectedOption = options.some((option) =>
@@ -250,6 +250,36 @@ export function SegmentedControl<TValue extends string>(
     return () => observer.disconnect();
   }, [fits, optionsKey, size, canFallBack]);
 
+  /**
+   * Invisible copy of the segment row at its natural width: how wide the
+   * segments WOULD be. It gives the fallback the width the segments ask for,
+   * and lets the control return to them once they fit. Clipped to zero height
+   * so it never adds to the page's scrollable width.
+   */
+  const naturalWidth = (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none invisible h-0 overflow-hidden"
+    >
+      <div ref={measureRef} inert className={cn(GROUP_CLASSES, "w-max")}>
+        {options.map((option, index) => (
+          <button
+            key={option.value}
+            type="button"
+            tabIndex={-1}
+            className={segmentClasses({
+              size,
+              selected: option.value === value,
+              first: index === 0,
+            })}
+          >
+            <SegmentContent option={option} />
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+
   if (!fits && canFallBack && (props.mode === undefined || props.mode === "single")) {
     return (
       <div
@@ -279,41 +309,15 @@ export function SegmentedControl<TValue extends string>(
             ))}
           </SelectContent>
         </Select>
-        {/* Invisible copy of the segment row at its natural width: how wide
-            the segments WOULD be. It gives the dropdown the width the segments
-            ask for, and lets the control return to them once they fit. Clipped
-            to zero height so it never adds to the page's scrollable width. */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none invisible h-0 overflow-hidden"
-        >
-          <div ref={measureRef} inert className={cn(GROUP_CLASSES, "w-max")}>
-            {options.map((option, index) => (
-              <button
-                key={option.value}
-                type="button"
-                tabIndex={-1}
-                className={segmentClasses({
-                  size,
-                  selected: option.value === value,
-                  first: index === 0,
-                })}
-              >
-                {option.label}
-                {option.count !== undefined && (
-                  <span className="ml-1.5 tabular-nums opacity-70">{option.count}</span>
-                )}
-              </button>
-            ))}
-          </div>
-        </div>
+        {naturalWidth}
       </div>
     );
   }
 
-  return (
+  const wrapped = wrap || !fits;
+  const group = (
     <div
-      ref={rootRef}
+      ref={wrapped && canFallBack ? undefined : rootRef}
       role={isRadio ? "radiogroup" : "group"}
       aria-label={ariaLabel}
       onKeyDown={(event) => {
@@ -332,8 +336,8 @@ export function SegmentedControl<TValue extends string>(
         segments[next]?.click();
       }}
       className={cn(
-        wrap ? "flex flex-wrap gap-1" : cn(GROUP_CLASSES, size === "sm" && SMALL_GROUP_TOUCH),
-        className,
+        wrapped ? "flex flex-wrap gap-1" : cn(GROUP_CLASSES, size === "sm" && SMALL_GROUP_TOUCH),
+        !(wrapped && canFallBack) && className,
       )}
     >
       {options.map((option, index) => {
@@ -354,20 +358,39 @@ export function SegmentedControl<TValue extends string>(
                 (props.onValueChange as (value: unknown) => void)(next.value);
               }
             }}
-            className={segmentClasses({ size, selected, first: index === 0, wrap })}
+            className={segmentClasses({ size, selected, first: index === 0, wrap: wrapped })}
           >
-            {option.icon && (
-              <span aria-hidden className="mr-1.5 inline-flex align-middle [&>svg.lucide]:size-3.5">
-                {option.icon}
-              </span>
-            )}
-            {option.label}
-            {option.count !== undefined && (
-              <span className="ml-1.5 tabular-nums opacity-70">{option.count}</span>
-            )}
+            <SegmentContent option={option} />
           </button>
         );
       })}
     </div>
+  );
+  if (!wrapped || !canFallBack) return group;
+  return (
+    <div ref={rootRef} className={cn(ROOM_CLASSES, className)}>
+      {group}
+      {naturalWidth}
+    </div>
+  );
+}
+
+function SegmentContent({
+  option,
+}: {
+  option: SegmentedControlProps<string>["options"][number];
+}) {
+  return (
+    <>
+      {option.icon && (
+        <span aria-hidden className="mr-1.5 inline-flex align-middle [&>svg.lucide]:size-3.5">
+          {option.icon}
+        </span>
+      )}
+      {option.label}
+      {option.count !== undefined && (
+        <span className="ml-1.5 tabular-nums opacity-70">{option.count}</span>
+      )}
+    </>
   );
 }
