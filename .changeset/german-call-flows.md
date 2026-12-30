@@ -16,4 +16,3 @@ changed something.
 
 BREAKING CHANGES:
 - `SUPPORTED_LOCALES` is removed from `@checkstack/voice-common`. Use `FLOW_LANGUAGES`.
-- `thinkingSoundPcm()` in `@checkstack/voice-common` returns a promise. Await it.
