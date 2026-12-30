@@ -1,7 +1,8 @@
 import { describe, expect, it } from "bun:test";
-import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { z } from "zod";
 import runReport, {
   buildReport,
 } from "../.github/scripts/pr-checks-report.mjs";
@@ -39,6 +40,9 @@ const JOBS = [
   "integration",
   "security_deps",
   "security",
+  "scope",
+  "kubernetes_integration",
+  "browser_image",
   "e2e_matrix",
   "e2e_build",
   "e2e",
@@ -141,9 +145,50 @@ describe("pr-checks report", () => {
     expect(body).toContain("| Lint | ⏭️ Skipped |");
   });
 
+  it("fails a scoped row when the job that decides its scope did not succeed", () => {
+    for (const result of ["failure", "cancelled"]) {
+      const { allPassed, body } = report.buildReport({
+        needs: needsWith({
+          scope: result,
+          kubernetes_integration: "skipped",
+          browser_image: "skipped",
+        }),
+        artifactsDir: emptyDir(),
+        previousStreak: 0,
+      });
+      expect(allPassed).toBe(false);
+      expect(body).toContain("| Kubernetes integration | ❌ Failed |");
+      expect(body).toContain("| Browser image | ❌ Failed |");
+    }
+  });
+
+  it("reports on every job a gated job depends on", () => {
+    const workflow = z
+      .object({
+        jobs: z.record(
+          z.string(),
+          z.object({ needs: z.union([z.string(), z.array(z.string())]).optional() }),
+        ),
+      })
+      .parse(
+        Bun.YAML.parse(
+          readFileSync(
+            path.join(import.meta.dir, "../.github/workflows/pr-checks.yml"),
+            "utf8",
+          ),
+        ),
+      );
+    const needsOf = (job: string) => [workflow.jobs[job]?.needs ?? []].flat();
+    const reported = new Set(needsOf("report"));
+    const missing = [...reported].flatMap((job) =>
+      needsOf(job).filter((dependency) => !reported.has(dependency)),
+    );
+    expect(missing).toEqual([]);
+  });
+
   it("stays below GitHub's comment limit when every job fails with huge output, and keeps the end", () => {
     const dir = emptyDir();
-    const allJobs = [...JOBS, "protocol_integration", "kubernetes_integration", "scaffold_matrix", "browser_image"];
+    const allJobs = [...JOBS, "protocol_integration", "scaffold_matrix"];
     const artifacts = [
       "workflows", "checks", "typecheck", "lint", "deps", "test", "storybook", "integration",
       "protocol-integration", "kubernetes-integration", "scaffold", "browser-image", "security-deps", "security", "e2e",

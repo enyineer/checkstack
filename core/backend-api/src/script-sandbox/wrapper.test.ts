@@ -16,8 +16,6 @@ const LINUX_ROOT: SandboxCapabilities = {
   userNamespaces: true,
   userNsCreatable: true,
   netNamespaces: false,
-  netEgressIface: null,
-  netEgressAddressing: null,
   netEgressRootless: false,
 };
 
@@ -30,14 +28,7 @@ const LINUX_NONROOT_BWRAP: SandboxCapabilities = {
   userNamespaces: true,
   userNsCreatable: true,
   netNamespaces: true,
-  netEgressIface: null, // bwrap cannot plumb egress (macvlan); rootless tested separately
-  netEgressAddressing: null,
   netEgressRootless: false,
-};
-
-const LINUX_NONROOT_NSJAIL: SandboxCapabilities = {
-  ...LINUX_NONROOT_BWRAP,
-  wrapper: "nsjail",
 };
 
 // Root host WITH a bwrap wrapper + user namespaces: the wrapper can carry the
@@ -48,21 +39,7 @@ const LINUX_NONROOT_BWRAP_ROOT: SandboxCapabilities = {
   euidIsRoot: true,
 };
 
-// nsjail host that CAN plumb real egress (root + uplink + static addressing) —
-// required for a functional allowlist / metadata block.
-const LINUX_ROOT_NSJAIL_PLUMBED: SandboxCapabilities = {
-  ...LINUX_NONROOT_NSJAIL,
-  euidIsRoot: true,
-  netEgressIface: "eth0",
-  netEgressAddressing: {
-    ip: "10.0.0.2",
-    netmask: "255.255.255.0",
-    gateway: "10.0.0.1",
-  },
-};
-
-// bwrap host with the ROOTLESS slirp4netns egress path (no privileged macvlan):
-// the common rootless-container case. allowlist + metadata block are deliverable
+// bwrap host with the slirp4netns egress path: allowlist + metadata block are deliverable
 // here via the launcher, without root / uplink / operator addressing.
 const LINUX_BWRAP_ROOTLESS: SandboxCapabilities = {
   ...LINUX_NONROOT_BWRAP,
@@ -78,8 +55,6 @@ const MACOS_NONE: SandboxCapabilities = {
   userNamespaces: false,
   userNsCreatable: false,
   netNamespaces: false,
-  netEgressIface: null,
-  netEgressAddressing: null,
   netEgressRootless: false,
 };
 
@@ -542,48 +517,6 @@ describe("buildSpawnHardening — network egress (Phase 3)", () => {
     expect(h.effective.enforced.network).toBe(true);
   });
 
-  it("allowlist: plumbs macvlan egress + nft ruleset on a plumbed nsjail host", () => {
-    const policy = sandboxPolicySchema.parse({
-      filesystem: { mode: "scratch-plus-ro" },
-      network: { mode: "allowlist", allow: ["10.0.0.0/8"] },
-      privilege: { mode: "inherit" },
-    });
-    const h = buildSpawnHardening({
-      policy,
-      caps: LINUX_ROOT_NSJAIL_PLUMBED,
-      baseEnv,
-      filesystem: { scratchDir: "/tmp/run-n3" },
-      nftRulesetPath: "/tmp/run-n3/egress.nft",
-    });
-    const wrapped = h.wrapCmd([process.execPath, "runner.mjs"]);
-    expect(wrapped[0]).toBe("nsjail");
-    expect(wrapped).toContain("--clone_newnet");
-    // Real uplink plumbed in → allowed CIDR reachable (not a blackhole).
-    expect(wrapped).toContain("--macvlan_iface");
-    expect(wrapped).toContain("eth0");
-    expect(wrapped).toContain("--nftables_file");
-    expect(wrapped).toContain("/tmp/run-n3/egress.nft");
-    expect(h.nftRuleset).toContain("10.0.0.0/8");
-    expect(h.effective.enforced.network).toBe(true);
-  });
-
-  it("allowlist degrades (surfaced, NOT blackhole) on an nsjail host without plumbing", () => {
-    const policy = sandboxPolicySchema.parse({
-      filesystem: { mode: "off" },
-      network: { mode: "allowlist", allow: ["10.0.0.0/8"] },
-      privilege: { mode: "inherit" },
-    });
-    const h = buildSpawnHardening({
-      policy,
-      caps: LINUX_NONROOT_NSJAIL, // nsjail but euid not root / no iface
-      baseEnv,
-    });
-    expect(h.effective.enforced.network).toBe(false);
-    expect(h.effective.downgrades.map((d) => d.layer)).toContain("network");
-    // Degrade-to-host-net: NO routeless namespace engaged.
-    expect(h.wrapCmd(["sh", "-c", "x"])).not.toContain("--clone_newnet");
-  });
-
   it("allowlist degrades on bwrap (no plumbing), surfaced", () => {
     const policy = sandboxPolicySchema.parse({
       filesystem: { mode: "off" },
@@ -762,7 +695,7 @@ describe("buildSpawnHardening — network egress (Phase 3)", () => {
   it("EMPTY-allowlist secure default resolves to the routeless DENY netns (works without plumbing)", () => {
     // The shipped secure default is `allowlist` with an EMPTY allow list =
     // deny ALL egress. That is semantically `deny`, so it takes the routeless
-    // namespace path: NO slirp4netns/macvlan plumbing and NO nftables ruleset
+    // namespace path: NO slirp4netns plumbing and NO nftables ruleset
     // are needed, so it enforces on ANY netns-capable host (incl. rootless
     // containers where in-namespace nft is not permitted). A routeless netns
     // also inherently blocks metadata (nothing routes).
@@ -771,63 +704,17 @@ describe("buildSpawnHardening — network egress (Phase 3)", () => {
         ...DEFAULT_SANDBOX_PROFILE,
         privilege: { mode: "drop-to-uid", uid: 1001, gid: 1001 },
       }),
-      caps: LINUX_ROOT_NSJAIL_PLUMBED,
+      caps: LINUX_NONROOT_BWRAP_ROOT,
       baseEnv,
       filesystem: { scratchDir: "/tmp/run-id1" },
       nftRulesetPath: "/tmp/run-id1/egress.nft",
     });
     const wrapped = h.wrapCmd([process.execPath, "runner.mjs"]);
-    // Routeless deny netns: NO macvlan uplink, NO egress filter file.
-    expect(wrapped).toContain("--clone_newnet");
-    expect(wrapped).not.toContain("--macvlan_iface");
-    expect(wrapped).not.toContain("--nftables_file");
+    // Routeless deny netns: no egress filter at all.
+    expect(wrapped).toContain("--unshare-net");
     expect(h.nftRuleset).toBeUndefined();
     expect(h.effective.enforced.network).toBe(true);
     expect(h.effective.downgrades.map((d) => d.layer)).not.toContain("network");
-  });
-
-  it("a NON-EMPTY allowlist enforces via the macvlan uplink on a plumbed nsjail host", () => {
-    const h = buildSpawnHardening({
-      policy: sandboxPolicySchema.parse({
-        ...DEFAULT_SANDBOX_PROFILE,
-        network: { mode: "allowlist", allow: ["203.0.113.0/24"] },
-        privilege: { mode: "drop-to-uid", uid: 1001, gid: 1001 },
-      }),
-      caps: LINUX_ROOT_NSJAIL_PLUMBED,
-      baseEnv,
-      filesystem: { scratchDir: "/tmp/run-id1b" },
-      nftRulesetPath: "/tmp/run-id1b/egress.nft",
-    });
-    const wrapped = h.wrapCmd([process.execPath, "runner.mjs"]);
-    expect(wrapped).toContain("--macvlan_iface");
-    expect(wrapped).toContain("--nftables_file");
-    expect(h.nftRuleset).toContain("169.254.0.0/16");
-    expect(h.effective.enforced.network).toBe(true);
-  });
-
-  it("a NON-EMPTY allowlist does NOT blackhole on an nsjail host without plumbing (host net, surfaced)", () => {
-    // BLOCKER guard: a genuine (non-empty) allowlist on a host that cannot plumb
-    // egress must keep HOST net (no routeless netns that would blackhole the
-    // allowed destinations), surface the gap, and report enforced.network=false.
-    const h = buildSpawnHardening({
-      policy: sandboxPolicySchema.parse({
-        ...DEFAULT_SANDBOX_PROFILE,
-        onUnavailable: "degrade",
-        network: { mode: "allowlist", allow: ["10.0.0.0/8"] },
-      }),
-      caps: LINUX_NONROOT_NSJAIL,
-      baseEnv,
-      filesystem: { scratchDir: "/tmp/run-id2" },
-    });
-    const wrapped = h.wrapCmd([process.execPath, "runner.mjs"]);
-    expect(wrapped).not.toContain("--clone_newnet"); // no severing namespace
-    expect(wrapped).not.toContain("--unshare-net");
-    expect(h.effective.enforced.network).toBe(false);
-    const nd = h.effective.downgrades.find((d) => d.layer === "network");
-    // The allowlist could not be plumbed; egress is left on host net rather
-    // than blackholed.
-    expect(nd?.reason).toContain("blackhole");
-    expect(h.nftRuleset).toBeUndefined();
   });
 
   it("network-only deny (no FS) still builds a wrapper keeping host FS visible", () => {
@@ -1215,5 +1102,23 @@ describe("buildSpawnHardening — live netns probe verdict (Item 3)", () => {
     expect(
       h.effective.downgrades.some((d) => d.layer === "network"),
     ).toBe(true);
+  });
+});
+
+describe("buildSpawnHardening - hidden working directory", () => {
+  it("runs with a notice, also when onUnavailable is fail", () => {
+    const hardening = buildSpawnHardening({
+        policy: sandboxPolicySchema.parse({
+          onUnavailable: "fail",
+          filesystem: { mode: "scratch-only" },
+          privilege: { mode: "inherit" },
+          network: { mode: "unrestricted", denyLinkLocalAndMetadata: false },
+        }),
+        caps: LINUX_NONROOT_BWRAP,
+        baseEnv,
+        filesystem: { scratchDir: "/tmp/run-hidden", cwd: "/no-such-folder" },
+      });
+    expect(hardening.workingDirectoryNotice).toContain("/no-such-folder");
+    expect(hardening.effective.downgrades).toEqual([]);
   });
 });

@@ -16,6 +16,7 @@ import {
   readConfigView,
   type ConfigView,
   type SettingsService,
+  type AdvisoryLockService,
 } from "@checkstack/backend-api";
 import { z } from "zod";
 import { validateSubmittedConfig } from "./kept-secrets";
@@ -129,6 +130,8 @@ export class CacheManagerImpl implements CacheManager {
   private activeProvider: CacheProvider = this.bootProvider;
   /** Why the active backend is not serving (`undefined` while it is). */
   private unavailableReason: string | undefined;
+  /** Loading the backend failed; the poll loop tries again. */
+  private retryPending = false;
   private readonly providerProxy: CacheProvider;
   /** Typed reads of the pointer over the same config store. */
   private readonly settings: SettingsService;
@@ -139,6 +142,8 @@ export class CacheManagerImpl implements CacheManager {
     private registry: CachePluginRegistryImpl,
     private configService: ConfigService,
     private logger: Logger,
+    /** Serializes backend switches across instances. */
+    private readonly locks: Pick<AdvisoryLockService, "withXactLock">,
   ) {
     this.settings = createSettingsService({ config: configService });
     this.providerProxy = this.createProviderProxy();
@@ -210,13 +215,23 @@ export class CacheManagerImpl implements CacheManager {
       try {
         await this.loadSelection();
       } catch (error) {
-        this.logger.error("Failed to load cache configuration", error);
-        this.activeProvider = nullProvider;
+        this.markLoadFailed({ error });
         return;
       }
     }
     await this.starting;
     if (this.activeProvider === this.bootProvider) await this.start();
+  }
+
+  /**
+   * The database could not be read. The cache stays empty (and keeps
+   * remembering deletes while it is the boot one) until the poll loop
+   * manages to load it.
+   */
+  private markLoadFailed({ error }: { error: unknown }): void {
+    this.retryPending = true;
+    this.unavailableReason = `The settings of the cache could not be loaded: ${extractErrorMessage(error)}`;
+    this.logger.error("Failed to load cache configuration", error);
   }
 
   private async start(): Promise<void> {
@@ -231,13 +246,17 @@ export class CacheManagerImpl implements CacheManager {
       );
 
       this.initializeProvider();
+      this.retryPending = false;
       await this.bootProvider.replay({ provider: this.activeProvider });
     } catch (error) {
-      this.logger.error("Failed to load cache configuration", error);
-      // Continue without a backend, or with one that could not be cleaned.
       if (this.activeProvider === this.bootProvider) {
-        this.activeProvider = nullProvider;
+        this.markLoadFailed({ error });
+      } else {
+        // A backend that serves but could not be cleaned.
+        this.logger.error("Failed to carry out pending cache deletes", error);
       }
+    } finally {
+      this.starting = undefined;
     }
   }
 
@@ -323,6 +342,7 @@ export class CacheManagerImpl implements CacheManager {
           this.logger.info(`📦 Cache backend '${plugin.id}' is available again`);
         }
       } catch (error) {
+        this.retryPending = true;
         this.logger.error(`Failed to restore cache backend '${plugin.id}'`, error);
       }
     })();
@@ -488,17 +508,27 @@ export class CacheManagerImpl implements CacheManager {
 
     // Persist first: a failed save then leaves EVERY pod on the old backend,
     // instead of this one alone on the new (and the caches out of step).
-    const version = this.configVersion + 1;
+    // Under a cluster-wide lock, so two switches never get the same version
+    // and every instance follows the one saved last.
+    let version: number;
     try {
-      await this.configService.set({
-        id: pluginId,
-        config: newPlugin.config,
-        data: validated,
-        complete: true,
-      });
-      await this.settings.set({
-        def: activeCachePointerSettings,
-        value: { activePluginId: pluginId, version },
+      version = await this.locks.withXactLock({
+        key: "core.cache.switch",
+        fn: async () => {
+          const stored = await this.settings.find(activeCachePointerSettings);
+          const next = Math.max(this.configVersion, stored?.version ?? 0) + 1;
+          await this.configService.set({
+            id: pluginId,
+            config: newPlugin.config,
+            data: validated,
+            complete: true,
+          });
+          await this.settings.set({
+            def: activeCachePointerSettings,
+            value: { activePluginId: pluginId, version: next },
+          });
+          return next;
+        },
       });
     } catch (error) {
       await this.closeProvider({ provider: newProvider });
@@ -512,6 +542,8 @@ export class CacheManagerImpl implements CacheManager {
     this.configVersion = version;
     this.activeProvider = newProvider;
     this.unavailableReason = undefined;
+    this.retryPending = false;
+    this.selectionLoaded = true;
     await this.closeProvider({ provider: oldProvider });
 
     this.logger.info(`✅ Cache backend switched: ${oldPluginId} → ${pluginId}`);
@@ -535,7 +567,16 @@ export class CacheManagerImpl implements CacheManager {
   async pollOnce(): Promise<void> {
     try {
       const pointer = await this.settings.find(activeCachePointerSettings);
-      if (!pointer || pointer.version === this.configVersion) return;
+      // Version and id: an instance of an older release can write a version
+      // another one already used.
+      if (
+        !pointer ||
+        (pointer.version === this.configVersion &&
+          pointer.activePluginId === this.pointerId)
+      ) {
+        if (this.retryPending) await this.retryLoad();
+        return;
+      }
       this.logger.info(
         `🔄 Cache configuration changed (v${this.configVersion} → v${pointer.version}), reloading...`,
       );
@@ -547,6 +588,8 @@ export class CacheManagerImpl implements CacheManager {
       this.pointerId = pointer.activePluginId;
       this.configVersion = pointer.version;
       this.activeProvider = nullProvider;
+      this.retryPending = false;
+      this.selectionLoaded = true;
       if (plugin) {
         this.activeConfig = config;
         this.initializeProvider();
@@ -559,6 +602,20 @@ export class CacheManagerImpl implements CacheManager {
     } catch (error) {
       this.logger.error("Error polling cache config", error);
     }
+  }
+
+  /** Load the backend again after a failed attempt. */
+  private async retryLoad(): Promise<void> {
+    this.selectionLoaded = true;
+    if (this.activeProvider === this.bootProvider) {
+      await this.start();
+      return;
+    }
+    const plugin = this.registry.getPlugin(this.resolveActiveId());
+    if (!plugin) return;
+    this.activeConfig = await this.loadConfigOf({ plugin });
+    this.initializeProvider();
+    this.retryPending = false;
   }
 
   async shutdown(): Promise<void> {

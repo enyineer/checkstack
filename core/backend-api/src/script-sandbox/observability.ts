@@ -50,7 +50,6 @@ export function summarizeCapabilities(
     userNamespaces: caps.userNamespaces,
     userNsCreatable: caps.userNsCreatable,
     netNamespaces: caps.netNamespaces,
-    netEgressIface: caps.netEgressIface,
     netEgressRootless: caps.netEgressRootless,
   };
 }

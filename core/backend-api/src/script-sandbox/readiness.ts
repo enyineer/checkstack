@@ -60,7 +60,7 @@ export function assessSandboxHostReadiness({
   if (caps.platform === "linux") {
     if (caps.wrapper === null) {
       reasons.push(
-        "no namespace-capable wrapper found on PATH (install bubblewrap, or nsjail)",
+        "no namespace-capable wrapper found on PATH (install bubblewrap)",
       );
     }
     if (caps.isolationError !== undefined) {

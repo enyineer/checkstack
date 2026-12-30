@@ -227,10 +227,8 @@ export function createScriptPackagesRouter({
     getManifest: os.getManifest.handler(async ({ input }) => {
       const state = await installState.load();
       if (state.lockfileHash !== input.lockfileHash) {
-        // We only retain the current desired manifest; an older hash isn't
-        // reconstructable. Return empty so the caller falls back to a full
-        // pull against the current manifest.
-        return { entries: [] };
+        // Only the current manifest is kept; an older one cannot be rebuilt.
+        return { entries: [], stale: true };
       }
       return {
         entries: state.manifest,

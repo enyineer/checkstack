@@ -65,6 +65,23 @@ describe("ScriptHealthCheckStrategy", () => {
       connectedClient.close();
     });
 
+    it("hands the working directory note on to the collector", async () => {
+      const strategy = new ScriptHealthCheckStrategy({
+        execute: async () => ({
+          exitCode: 0,
+          stdout: "",
+          stderr: "",
+          timedOut: false,
+          notice: "not in /opt/deploy",
+        }),
+      });
+      const connectedClient = await strategy.createClient({ config: { timeout: 5000 } });
+
+      const result = await connectedClient.client.exec({ script: "true", timeout: 5000 });
+
+      expect(result.notice).toBe("not in /opt/deploy");
+    });
+
     it("should return non-zero exit code for failed script", async () => {
       const strategy = new ScriptHealthCheckStrategy(
         createMockExecutor({ exitCode: 1, stderr: "Error" }),

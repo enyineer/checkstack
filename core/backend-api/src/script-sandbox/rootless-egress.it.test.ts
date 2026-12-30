@@ -291,6 +291,6 @@ describe.skipIf(!sandboxLane)("rootless egress (real slirp4netns)", () => {
     });
     expect(d.kind).toBe("namespaced");
     if (d.kind !== "namespaced") throw new Error("expected namespaced");
-    expect(d.egressPath).toBe("rootless");
+    expect(d.mode).toBe("allowlist");
   });
 });

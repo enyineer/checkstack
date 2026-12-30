@@ -1,4 +1,4 @@
-import { stat } from "node:fs/promises";
+import { realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import type {
   ScriptPackageRoot,
@@ -73,7 +73,9 @@ async function readResolutionRoot({
     currentHash === desiredLockfileHash &&
     (await symlinkResolvesToTree(paths.current))
   ) {
-    return { mode: "ready", root: paths.current };
+    // The tree itself, not the `current` link: a run that started on it keeps
+    // it when a new install moves the link.
+    return { mode: "ready", root: await realpath(paths.current) };
   }
   return {
     mode: "notReady",
@@ -100,7 +102,7 @@ export async function resolveResolutionRootFromStore(
   const paths = storePaths(storeRoot);
   if (!(await symlinkResolvesToTree(paths.current))) await sync.settled();
   if (await symlinkResolvesToTree(paths.current)) {
-    return { mode: "ready", root: paths.current };
+    return { mode: "ready", root: await realpath(paths.current) };
   }
   return { mode: "none" };
 }

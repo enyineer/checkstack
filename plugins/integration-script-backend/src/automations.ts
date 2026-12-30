@@ -154,7 +154,7 @@ export const shellRunConfigSchema = z.object({
     "x-help": {
       summary: "The folder the script starts in. Leave empty for a fresh temporary folder.",
       details:
-        "Use an absolute path. The folder must exist on the machine that runs the script.",
+        "Use an absolute path. The folder must exist on the machine that runs the script. With filesystem confinement on, only a system folder such as /usr or /etc can be used. For any other folder the script starts in the temporary folder and the step says so.",
       example: "/opt/deploy",
     },
   })
@@ -209,6 +209,7 @@ const shellResultDataSchema = z.object({
   stderr: z.string(),
   durationMs: z.number().int().nonnegative().optional(),
   timedOut: z.boolean(),
+  notice: z.string().optional(),
 });
 
 export type ShellResultArtifact = z.infer<typeof shellResultDataSchema>;
@@ -291,6 +292,8 @@ export function createShellRunAction(
         });
         // Surface any per-run sandbox downgrade (degrade-surfaces-never-hides).
         surfaceSandbox({ logger, effective: raw.sandbox });
+        if (raw.notice !== undefined) logger.warn(raw.notice);
+        const notice = raw.notice === undefined ? {} : { notice: raw.notice };
         // Mask captured output at the boundary before logging / persisting.
         const result = {
           ...raw,
@@ -308,6 +311,7 @@ export function createShellRunAction(
               exitCode: -1,
               stdout: result.stdout,
               stderr: result.stderr,
+              ...notice,
               durationMs,
               timedOut: true,
             },
@@ -326,6 +330,7 @@ export function createShellRunAction(
               exitCode: result.exitCode,
               stdout: result.stdout,
               stderr: result.stderr,
+              ...notice,
               durationMs,
               timedOut: false,
             },
@@ -343,6 +348,7 @@ export function createShellRunAction(
             exitCode: result.exitCode,
             stdout: result.stdout,
             stderr: result.stderr,
+            ...notice,
             durationMs,
             timedOut: false,
           },

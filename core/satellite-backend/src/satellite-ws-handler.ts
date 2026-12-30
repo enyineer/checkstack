@@ -87,6 +87,7 @@ export interface SatelliteScriptPackageSink {
   getManifest(input: { lockfileHash: string }): Promise<{
     entries: { name: string; version: string; integrity: string }[];
     bunLock?: string;
+    stale?: boolean;
   }>;
   /** One content-addressed blob as base64, or null if not found. */
   getBlobBase64(input: { integrity: string }): Promise<string | null>;
@@ -642,10 +643,15 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
           const manifest = (await this.scriptPackageSink?.getManifest({
             lockfileHash: parsed.lockfileHash,
           })) ?? { entries: [] };
+          // No answer for a hash that is no longer current: a satellite of an
+          // older release would install the empty list. Its request times out
+          // and the refresh for the new install follows.
+          if (manifest.stale) break;
+          const { stale: _stale, ...reply } = manifest;
           this.send(conn, {
             type: "script_package_manifest",
             lockfileHash: parsed.lockfileHash,
-            ...manifest,
+            ...reply,
           });
           break;
         }

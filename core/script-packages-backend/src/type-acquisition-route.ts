@@ -1,3 +1,4 @@
+import { stat } from "node:fs/promises";
 import path from "node:path";
 import type { AuthService } from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/common";
@@ -104,17 +105,6 @@ export function createTypeClosureHttpHandler({
       );
       return jsonResponse({ error: "Internal error" }, 500);
     }
-    if (currentHash === null) {
-      // No packages configured: nothing to acquire. Cacheable empty result.
-      return cacheableClosure({
-        specifier,
-        files: [],
-        hasOwnTypes: false,
-        hasAtTypes: false,
-        notFound: true,
-        truncated: false,
-      });
-    }
     if (currentHash !== lockfileHash) {
       // Don't cache a stale-hash miss (no immutable guarantee).
       return jsonResponse(
@@ -129,6 +119,14 @@ export function createTypeClosureHttpHandler({
       lockfileHash,
       "node_modules",
     );
+    // This instance may not have built the tree yet. Answering "not found" here
+    // would stay in the browser's cache for the life of the install.
+    if (!(await isDirectory(nodeModulesDir))) {
+      return Response.json(
+        { error: "Packages are still being installed on this server." },
+        { status: 503, headers: { "Cache-Control": "no-store" } },
+      );
+    }
     let closure: PackageTypeClosure;
     try {
       closure = await resolvePackageTypeClosure({
@@ -150,6 +148,15 @@ export function createTypeClosureHttpHandler({
     }
     return cacheableClosure(closure);
   };
+}
+
+async function isDirectory(dir: string): Promise<boolean> {
+  try {
+    const stats = await stat(dir);
+    return stats.isDirectory();
+  } catch {
+    return false;
+  }
 }
 
 function cacheableClosure(closure: PackageTypeClosure): Response {

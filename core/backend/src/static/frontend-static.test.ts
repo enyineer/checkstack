@@ -8,6 +8,7 @@ import {
   createCachedPluginAssetLookup,
   createHostAssetHandler,
   invalidatePluginAssetRecord,
+  localPluginAssetRecord,
   serveHostFile,
   servePluginAsset,
   type PluginAssetRecord,
@@ -148,6 +149,7 @@ describe("runtime plugin assets", () => {
     type: "frontend",
     version: "1.0.0",
     path: pluginDir,
+    isUninstallable: true,
   });
   const run = async ({
     assetPath,
@@ -183,6 +185,19 @@ describe("runtime plugin assets", () => {
       headers: { "If-None-Match": etag },
     });
     expect(again.status).toBe(304);
+  });
+
+  it("serves the version and directory of this instance, not the shared row", () => {
+    const shared = { ...record(), version: "1.1.0", path: "/other/pod" };
+    const local = (servedVersion: string | undefined) =>
+      localPluginAssetRecord({
+        name: "@a/b",
+        record: shared,
+        servedVersion: () => servedVersion,
+        packageDir: () => pluginDir,
+      });
+    expect(local("1.0.0")).toEqual(record());
+    expect(local(undefined)).toBeUndefined();
   });
 
   it("misses on a stale version or a missing file", async () => {

@@ -2,7 +2,11 @@ import { describe, expect, it, mock } from "bun:test";
 import {
   renderTemplatableConfig,
 } from "@checkstack/backend-api";
-import { ExecuteCollector, type ExecuteConfig } from "./execute-collector";
+import {
+  ExecuteCollector,
+  executeResultContract,
+  type ExecuteConfig,
+} from "./execute-collector";
 import type { ScriptTransportClient } from "./transport-client";
 import { evaluateAssertionSet, normalizeAssertionSet } from "@checkstack/common";
 /** First failing rule's message (v2 engine), or null when every rule passes. */
@@ -31,6 +35,7 @@ describe("ExecuteCollector", () => {
       stderr?: string;
       timedOut?: boolean;
       error?: string;
+      notice?: string;
     } = {},
   ): ScriptTransportClient => ({
     exec: mock(() =>
@@ -40,11 +45,34 @@ describe("ExecuteCollector", () => {
         stderr: response.stderr ?? "",
         timedOut: response.timedOut ?? false,
         error: response.error,
+        notice: response.notice,
       }),
     ),
   });
 
   describe("execute", () => {
+    it("runs a stored config whose working directory the sandbox hides, with the note", async () => {
+      const collector = new ExecuteCollector();
+      // Stored by an older release, before the config had a `script` field.
+      const config = await collector.config.parse({
+        version: 1,
+        data: { command: "true", cwd: "/opt/deploy", timeout: 5000 },
+      });
+      const notice = "The script started in its temporary folder, not in /opt/deploy";
+
+      const result = await collector.execute({
+        config,
+        client: createMockClient({ exitCode: 0, notice }),
+        pluginId: "test",
+      });
+
+      expect(result.error).toBeUndefined();
+      expect(result.result.success).toBe(true);
+      expect(result.result.stderr).toBe("");
+      expect(result.result.notice).toBe(notice);
+      expect(executeResultContract.schema.parse(result.result).notice).toBe(notice);
+    });
+
     it("should execute script successfully", async () => {
       const collector = new ExecuteCollector();
       const client = createMockClient({ exitCode: 0, stdout: "Hello World" });

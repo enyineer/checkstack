@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtemp, mkdir, rm, symlink } from "node:fs/promises";
+import { mkdtemp, mkdir, realpath, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { PackageSync } from "./package-sync";
@@ -37,7 +37,7 @@ describe("resolveResolutionRoot", () => {
     expect(res.mode).toBe("none");
   });
 
-  test("returns mode:ready with the current path when materialized", async () => {
+  test("returns mode:ready with the tree itself, not the current link", async () => {
     await materialize("hash-1");
     const res = await resolveResolutionRoot({
       desiredLockfileHash: "hash-1",
@@ -45,7 +45,9 @@ describe("resolveResolutionRoot", () => {
     });
     expect(res.mode).toBe("ready");
     if (res.mode === "ready") {
-      expect(res.root).toBe(storePaths(storeRoot).current);
+      expect(res.root).toBe(
+        await realpath(path.join(storePaths(storeRoot).trees, "hash-1")),
+      );
     }
   });
 

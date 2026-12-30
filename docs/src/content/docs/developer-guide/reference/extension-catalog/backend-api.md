@@ -93,6 +93,8 @@ Interface (`PublicPathExtensionPoint`):
 ```ts
 /** Declare a path prefix (e.g. `/statuspage/view`) whose pages are public and must render via the lean public bundle. A request whose pathname equals the prefix or starts with `${prefix}/` is treated as public. */
 register(def: { pathPrefix: string }): void;
+/** Let other sites show the pages under this prefix in a frame. Every other page refuses framing. Only for a surface made to be embedded or left on a screen, where a click can change nothing. */
+allowFraming(def: { pathPrefix: string }): void;
 ```
 
 Usage:

@@ -1,21 +1,15 @@
 /**
- * Rootless network egress via `slirp4netns` (the unprivileged fallback for the
- * privileged macvlan path in `network.ts` / `filesystem.ts`).
+ * Network egress for `allowlist` and the metadata block, via `slirp4netns`.
  *
- * Why this exists: the macvlan path needs CAP_NET_ADMIN (euid root) + a usable
- * host uplink + operator-supplied static addressing. The common rootless
- * container case (rootless Podman/Docker) has NONE of those but DOES have
- * unprivileged user namespaces. `slirp4netns` is the standard rootless plumbing:
- * it runs in the PARENT network namespace and creates a `tap0` device with a
- * userspace TCP/IP stack INSIDE the child's net namespace, NAT'ing egress out
- * through the parent. So the child gets real, addressed, routed egress with no
- * privilege — and we can filter THAT egress with nftables inside the same netns,
- * exactly like the macvlan path.
+ * `slirp4netns` runs in the PARENT network namespace and creates a `tap0` device
+ * with a userspace TCP/IP stack INSIDE the child's net namespace, NAT'ing egress
+ * out through the parent. So the child gets real, addressed, routed egress with
+ * no privilege - and we can filter THAT egress with nftables inside the same
+ * netns.
  *
- * Determinism (no TOCTOU): slirp4netns uses a fixed, built-in addressing plan —
- * subnet `10.0.2.0/24`, child endpoint `10.0.2.100`, gateway `10.0.2.2`. Unlike
- * macvlan there is nothing to pick from the host, so there is no collision/race
- * footgun and nothing to defer to operator env.
+ * Determinism (no TOCTOU): slirp4netns uses a fixed, built-in addressing plan -
+ * subnet `10.0.2.0/24`, child endpoint `10.0.2.100`, gateway `10.0.2.2`, so
+ * there is nothing to pick from the host and nothing to defer to operator env.
  *
  * Correctness of `enforced.network` (the load-bearing invariant): the egress
  * filter is loaded FAIL-CLOSED, BEFORE `tap0` even exists. The ordering is:
@@ -51,8 +45,7 @@
  * the wrapper prelude, with a pair of FIFOs for the two-way
  * ready handshake. Because `unshare` does not fork, the inner shell's `$$` is
  * the PID that holds the namespace, so it reports that PID itself (no
- * `--info-fd` parsing). `bwrap` is the only wrapper used here; nsjail's macvlan
- * path is preferred when privileged anyway.
+ * `--info-fd` parsing).
  *
  * Everything below is PURE string/argv construction so it is fully testable
  * without a real `slirp4netns` (the end-to-end behavior is gated behind

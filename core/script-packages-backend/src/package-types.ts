@@ -1,6 +1,9 @@
 import { readFile, readdir, stat } from "node:fs/promises";
 import path from "node:path";
-import type { PackageTypeClosure } from "@checkstack/script-packages-common";
+import {
+  isNpmPackageName,
+  type PackageTypeClosure,
+} from "@checkstack/script-packages-common";
 
 /**
  * Tree-driven `.d.ts` closure extractor for editor IntelliSense (Monaco
@@ -103,6 +106,18 @@ export async function resolvePackageTypeClosure({
     // Always POSIX-style for the virtual editor URI.
     return `node_modules/${rel.split(path.sep).join("/")}`;
   };
+
+  // Anything that is not a package name could leave `node_modules`.
+  if (!isNpmPackageName(specifier)) {
+    return {
+      specifier,
+      files: [],
+      hasOwnTypes: false,
+      hasAtTypes: false,
+      notFound: true,
+      truncated: false,
+    };
+  }
 
   // ─── Seed: own types ──────────────────────────────────────────────────
   const pkgDir = path.join(nodeModulesDir, ...specifier.split("/"));
