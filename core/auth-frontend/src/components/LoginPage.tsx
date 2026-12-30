@@ -15,6 +15,7 @@ import {
   usePluginClient,
   UserMenuItemsSlot,
   UserMenuItemsContext,
+  useRuntimeConfig,
 } from "@checkstack/frontend-api";
 import { AuthApi, authRoutes } from "@checkstack/auth-common";
 import { SETTINGS_ROOT_PATH, resolveRoute, userFacingErrorText } from "@checkstack/common";
@@ -22,6 +23,8 @@ import { z } from "zod";
 import {
   hasSignedOAuthQuery,
   resolveOAuthRedirect,
+  authorizationResumeUrl,
+  rememberAuthorization,
 } from "../lib/oauth-flow.logic";
 import {
   Button,
@@ -84,6 +87,7 @@ export const LoginPage = () => {
   const [password, setPassword] = useState("");
 
   const authApi = useApi(authApiRef);
+  const { baseUrl } = useRuntimeConfig();
   const authClient = usePluginClient(AuthApi);
   const {
     strategies,
@@ -141,6 +145,10 @@ export const LoginPage = () => {
         return;
       }
       case "redirect": {
+        // This method leaves the page and comes back without the signed query:
+        // keep an AI tool's authorization for after the sign-in.
+        const resume = authorizationResumeUrl({ search: globalThis.location.search, baseUrl });
+        if (resume) rememberAuthorization({ url: resume, storage: globalThis.sessionStorage });
         // A backend address, not a page of the app: only a full load reaches it.
         openPage(action.target);
         return;
@@ -170,7 +178,10 @@ export const LoginPage = () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formValues),
       });
+      const resume = authorizationResumeUrl({ search: globalThis.location.search, baseUrl });
       if (response.redirected) {
+        // A refusal is a redirect to a page that says why; keep it.
+        if (resume) rememberAuthorization({ url: resume, storage: globalThis.sessionStorage });
         openPage(response.url);
         return;
       }
@@ -180,7 +191,8 @@ export const LoginPage = () => {
       );
       const { success, error: refusal } = answer.success ? answer.data : {};
       if (response.ok && success === true) {
-        openPage(safeReturnPath({ search: globalThis.location.search }));
+        // An AI tool waiting for this sign-in gets its authorization back.
+        openPage(resume ?? safeReturnPath({ search: globalThis.location.search }));
         return;
       }
       setError(
