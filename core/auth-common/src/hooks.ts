@@ -35,6 +35,20 @@ export const authGrantHooks = {
     description: "Team grants changed.",
     payload: TeamGrantsChangedSchema,
   }),
+  /**
+   * A team was deleted. Recorded in the deletion's own transaction, so a
+   * listener that removes what it stores for the team always hears of it.
+   * `teamGrantsChanged` (without `objectType`) follows for what only
+   * re-derives from grants.
+   */
+  teamDeleted: defineHook({
+    plugin: pluginMetadata,
+    id: "team.deleted",
+    version: 1,
+    outbox: true,
+    description: "A team was deleted.",
+    payload: z.object({ teamId: z.string() }),
+  }),
 } as const;
 
 /**

@@ -145,7 +145,7 @@ it("never shows the webhook token", () => {
 | Threads | `notification_team_thread_messages` |
 | Code rate limit | Shared cache, fixed one-minute window per team |
 
-Every read resolves from Postgres or the shared cache, so each pod answers the same. When a team is deleted, a work-queue listener on `authGrantHooks.teamGrantsChanged` (one pod claims each change) removes its channels, their stored addresses and its follows.
+Every read resolves from Postgres or the shared cache, so each pod answers the same. When a team is deleted, a work-queue listener on `authGrantHooks.teamDeleted` (one pod claims each change) removes its channels, their stored addresses and its follows.
 
 ## AI
 

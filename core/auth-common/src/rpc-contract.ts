@@ -66,6 +66,14 @@ import {
  * A team's role on a resource: viewer (read), responder (read + operate),
  * editor (read + operate + manage), owner (editor + may share the resource).
  */
+/**
+ * One object. `*` stands for a whole resource type (the right to create it),
+ * which only `setCreateGrant` changes.
+ */
+const ConcreteObjectIdSchema = ResourceIdSchema.refine((id) => id !== "*", {
+  message: "Name one resource. Use setCreateGrant for the right to create.",
+});
+
 const TeamRoleSchema = z.enum(TEAM_ROLES);
 
 /** What a team grant is checked against on a resource. */
@@ -2758,7 +2766,7 @@ export const authContract = {
           .min(1)
           .max(200)
           .describe("Resource type, from auth.getResourceKinds."),
-        objectId: ResourceIdSchema
+        objectId: ConcreteObjectIdSchema
           .describe("Id of the resource, from the owning plugin's list tool."),
         teamId: ResourceIdSchema
           .describe("Team id, from auth.getTeams."),
@@ -2802,7 +2810,7 @@ export const authContract = {
           .min(1)
           .max(200)
           .describe("Resource type, from auth.getResourceKinds."),
-        objectId: ResourceIdSchema
+        objectId: ConcreteObjectIdSchema
           .describe("Id of the resource, from the owning plugin's list tool."),
         teamId: ResourceIdSchema
           .describe("Team id, from auth.getTeams."),
@@ -2848,7 +2856,7 @@ export const authContract = {
           .min(1)
           .max(200)
           .describe("Resource type, from auth.getResourceKinds."),
-        objectId: ResourceIdSchema
+        objectId: ConcreteObjectIdSchema
           .describe("Id of the resource, from the owning plugin's list tool."),
         isPublic: z
           .boolean()

@@ -29,10 +29,15 @@ describe("searchPermitted", () => {
     expect(small.search).toHaveBeenCalledTimes(1);
   });
 
+  it("looks as far as the resource picker does", async () => {
+    const late = setup({ count: 20_000, allowed: (id) => id === "r-9000" });
+    expect(await searchPermitted({ ...late, limit: 20 })).toHaveLength(1);
+  });
+
   it("is bounded, also for a search that caps the limit itself", async () => {
     const huge = setup({ count: 100_000, allowed: () => false });
     expect(await searchPermitted({ ...huge, limit: 20 })).toEqual([]);
-    expect(huge.search).toHaveBeenCalledTimes(3);
+    expect(huge.search).toHaveBeenCalledTimes(4);
 
     const capped = {
       search: mock(async () => ({ items: items(50) })),

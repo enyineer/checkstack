@@ -129,6 +129,7 @@ interface Shape {
   confirmation: string;
   destination: string;
   authnStatement: string;
+  notBefore: string;
 }
 
 const audienceFor = (...ids: string[]) =>
@@ -146,10 +147,11 @@ function signedResponse(overrides: Partial<Shape> = {}): string {
     audience: audienceFor(SP),
     confirmation: bearer(),
     destination: ` Destination="${ACS_URL}"`,
+    notBefore: at(-1),
     authnStatement: `<saml:AuthnStatement AuthnInstant="${at(-1)}" SessionIndex="_s1"><saml:AuthnContext><saml:AuthnContextClassRef>urn:oasis:names:tc:SAML:2.0:ac:classes:Password</saml:AuthnContextClassRef></saml:AuthnContext></saml:AuthnStatement>`,
     ...overrides,
   };
-  const xml = `<samlp:Response xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" ID="_r1" Version="2.0" IssueInstant="${at(-1)}"${shape.destination}><saml:Issuer>${IDP}</saml:Issuer><samlp:Status><samlp:StatusCode Value="urn:oasis:names:tc:SAML:2.0:status:Success"/></samlp:Status><saml:Assertion xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xs="http://www.w3.org/2001/XMLSchema" ID="_a1" Version="2.0" IssueInstant="${at(-1)}"><saml:Issuer>${IDP}</saml:Issuer><saml:Subject><saml:NameID Format="urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress">${EMAIL}</saml:NameID>${shape.confirmation}</saml:Subject><saml:Conditions NotBefore="${at(-1)}" NotOnOrAfter="${at(5)}">${shape.audience}</saml:Conditions>${shape.authnStatement}<saml:AttributeStatement><saml:Attribute Name="email" NameFormat="urn:oasis:names:tc:SAML:2.0:attrname-format:basic"><saml:AttributeValue xsi:type="xs:string">${EMAIL}</saml:AttributeValue></saml:Attribute></saml:AttributeStatement></saml:Assertion></samlp:Response>`;
+  const xml = `<samlp:Response xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" ID="_r1" Version="2.0" IssueInstant="${at(-1)}"${shape.destination}><saml:Issuer>${IDP}</saml:Issuer><samlp:Status><samlp:StatusCode Value="urn:oasis:names:tc:SAML:2.0:status:Success"/></samlp:Status><saml:Assertion xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xs="http://www.w3.org/2001/XMLSchema" ID="_a1" Version="2.0" IssueInstant="${at(-1)}"><saml:Issuer>${IDP}</saml:Issuer><saml:Subject><saml:NameID Format="urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress">${EMAIL}</saml:NameID>${shape.confirmation}</saml:Subject><saml:Conditions NotBefore="${shape.notBefore}" NotOnOrAfter="${at(5)}">${shape.audience}</saml:Conditions>${shape.authnStatement}<saml:AttributeStatement><saml:Attribute Name="email" NameFormat="urn:oasis:names:tc:SAML:2.0:attrname-format:basic"><saml:AttributeValue xsi:type="xs:string">${EMAIL}</saml:AttributeValue></saml:Attribute></saml:AttributeStatement></saml:Assertion></samlp:Response>`;
   return samlify.SamlLib.constructSAMLSignature({
     rawSamlMessage: xml,
     privateKey,
@@ -203,7 +205,7 @@ it.each([
   ["a second restriction that leaves us out", { audience: audienceFor(SP) + audienceFor("https://other.example.com") }],
   ["another recipient", { confirmation: bearer({ recipient: "https://other.example.com/acs" }) }],
   ["no recipient", { confirmation: bearer({ recipient: "" }) }],
-  ["an expired confirmation", { confirmation: bearer({ until: at(-1) }) }],
+  ["an expired confirmation", { confirmation: bearer({ until: at(-2) }) }],
   ["a confirmation without an end", { confirmation: bearer({ until: "" }) }],
   ["no bearer confirmation", { confirmation: bearer({ method: "sender-vouches" }) }],
   ["another destination", { destination: ` Destination="https://other.example.com/acs"` }],
@@ -211,6 +213,18 @@ it.each([
   const response = await post(signedResponse(shape));
   expect(refusalOf(response)).toContain("not for this Checkstack");
   expect(response.headers.getSetCookie().join(";")).not.toContain("session=abc");
+  expect(state.signedIn).toEqual([]);
+});
+
+// The identity provider's clock is a little ahead of this server's.
+it("signs in with an assertion that starts a few seconds from now", async () => {
+  const response = await post(signedResponse({ notBefore: at(0.25) }));
+  expect(refusalOf(response)).toBeUndefined();
+  expect(state.signedIn).toEqual([EMAIL]);
+});
+
+it("signs nobody in with an assertion that starts further ahead than a clock may differ", async () => {
+  await post(signedResponse({ notBefore: at(3) }));
   expect(state.signedIn).toEqual([]);
 });
 

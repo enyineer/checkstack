@@ -744,6 +744,8 @@ export interface ExplainLoaders {
     action: "read" | "operate" | "manage";
     includeCreator: boolean;
   }): Promise<boolean>;
+  /** May one of the principal's teams CREATE the type? */
+  hasCreateGrant(args: { objectType: string }): Promise<boolean>;
   /** Display title of a rule (its description), when known. */
   ruleTitle(args: { ruleId: string }): string | undefined;
   /** The capability and guest goals behind a rule, for advice wording. */
@@ -781,6 +783,8 @@ export interface ExplainProcedureFacts {
     parentAction?: "read" | "operate" | "manage";
     /** Parent ids of a `create.parent` gate, resolved from the input. */
     parentIds?: string[];
+    /** Sibling types whose create grant also authorizes this create. */
+    alsoAcceptCreatorOf?: string[];
   };
 }
 
@@ -951,11 +955,16 @@ export async function explainProcedure({
           break;
         }
       }
-      const creator = await loaders.hasAnyTypeGrant({
-        objectType: gate.objectType,
-        action: "manage",
-        includeCreator: true,
-      });
+      // Only the right to create counts, as in `authorizeCreate`: a role on
+      // an existing object grants no create.
+      const creatorTypes = [gate.objectType, ...(gate.alsoAcceptCreatorOf ?? [])];
+      let creator = false;
+      for (const objectType of creatorTypes) {
+        if (await loaders.hasCreateGrant({ objectType })) {
+          creator = true;
+          break;
+        }
+      }
       main = creator
         ? {
             allowed: true,

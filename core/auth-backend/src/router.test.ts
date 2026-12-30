@@ -54,6 +54,7 @@ describe("Auth Router", () => {
       orderBy: mock(() => chain),
       groupBy: mock(() => chain),
       onConflictDoUpdate: mock(() => Promise.resolve()),
+      onConflictDoNothing: mock(() => Promise.resolve()),
       then: (resolve: any) => Promise.resolve(resolve(data)),
     };
     return chain;
@@ -875,6 +876,11 @@ describe("Auth Router", () => {
       })),
     }));
 
+    // Mock the stored address (autoUpdateUser compares it): unchanged
+    mockDb.select.mockImplementationOnce(() => ({
+      from: mock(() => createChain([{ email: "user@example.com" }])),
+    }));
+
     // Note: When syncRoles is empty [], we skip the valid roles query
     // So next select is the current roles lookup
 
@@ -930,6 +936,11 @@ describe("Auth Router", () => {
       set: mock(() => ({
         where: mock(() => Promise.resolve()),
       })),
+    }));
+
+    // Mock the stored address (autoUpdateUser compares it): unchanged
+    mockDb.select.mockImplementationOnce(() => ({
+      from: mock(() => createChain([{ email: "user@example.com" }])),
     }));
 
     // Mock valid sync roles lookup

@@ -106,7 +106,7 @@ import {
 import {
   releaseLoginAttempt,
   reserveLoginAttempt,
-  pruneExpiredLoginThrottleRows,
+  pruneExpiredRateLimitRows,
 } from "./login-throttle";
 import { createEmailSignInThrottlePlugin } from "./email-sign-in-throttle";
 import { pruneExpiredOneTimeIds } from "./one-time-id-store";
@@ -654,7 +654,17 @@ export default createBackendPlugin({
           }
           const platformRegistrationConfig = await settings.get(registrationSettings);
           const mcpOAuthConfig = await settings.get(mcpOAuthSettings);
+          // Every access rule is a valid OAuth scope. Plugins register theirs
+          // after auth initialized (and at runtime), so the set is part of what
+          // better-auth is built from and a change rebuilds it.
+          const scopeRuleIds = mcpOAuthConfig.enabled
+            ? pluginIntrospection()
+                .getAllAccessRules()
+                .map((rule) => rule.id)
+                .toSorted()
+            : [];
           return {
+            scopeRuleIds,
             strategySettings,
             credentialEnabled: passwordEnabled,
             registrationAllowed: platformRegistrationConfig.allowRegistration,
@@ -732,8 +742,12 @@ export default createBackendPlugin({
           }
           const socialProviders = oauthProviders.socialProviders;
 
-          const { credentialEnabled, registrationAllowed, mcpOAuthConfig } =
-            settings;
+          const {
+            credentialEnabled,
+            registrationAllowed,
+            mcpOAuthConfig,
+            scopeRuleIds,
+          } = settings;
 
           const baseUrl = process.env.BASE_URL;
           if (!baseUrl) {
@@ -846,9 +860,7 @@ export default createBackendPlugin({
                     baseUrl,
                     allowDynamicClientRegistration:
                       mcpOAuthConfig.allowDynamicClientRegistration,
-                    accessRuleIds: pluginIntrospection()
-                      .getAllAccessRules()
-                      .map((rule) => rule.id),
+                    accessRuleIds: scopeRuleIds,
                     hashToken: (token: string) => hashOAuthToken(token),
                     accessTokenTtlSeconds: mcpOAuthConfig.accessTokenTtlSeconds,
                     refreshTokenTtlSeconds:
@@ -1194,11 +1206,14 @@ export default createBackendPlugin({
           handler: async (incoming: Request) => {
           const req = withClientIp(incoming);
           const url = new URL(req.url);
-          if (
-            req.method === "POST" &&
-            url.pathname.endsWith("/oauth2/register")
-          ) {
-            const cfg = await settings.get(mcpOAuthSettings);
+          // Counted only while apps may register at all: otherwise better-auth
+          // refuses the request, and a row per caller would be written for
+          // nothing.
+          const cfg =
+            req.method === "POST" && url.pathname.endsWith("/oauth2/register")
+              ? await settings.get(mcpOAuthSettings)
+              : undefined;
+          if (cfg?.enabled && cfg.allowDynamicClientRegistration) {
             const ip = req.headers.get(CLIENT_IP_HEADER) ?? "unknown";
             const result = await checkRateLimit({
               db: database as SafeDatabase<typeof schema>,
@@ -1329,8 +1344,13 @@ export default createBackendPlugin({
             const sweepDb = database as SafeDatabase<typeof schema>;
             const { deletedCount: authLimitRows } =
               await pruneExpiredBetterAuthRateLimits({ db: sweepDb });
+            const { dcrRateLimitWindowSeconds } =
+              await settings.get(mcpOAuthSettings);
             const { deletedCount: throttleRows } =
-              await pruneExpiredLoginThrottleRows({ db: sweepDb });
+              await pruneExpiredRateLimitRows({
+                db: sweepDb,
+                longestWindowSeconds: dcrRateLimitWindowSeconds,
+              });
             const { deletedCount: oneTimeIdRows } =
               await pruneExpiredOneTimeIds({ db: sweepDb });
             const deletedCount = authLimitRows + throttleRows + oneTimeIdRows;
@@ -1462,6 +1482,9 @@ export default createBackendPlugin({
             // A runtime-registered plugin adds capabilities to the presets.
             await resolvedAuthCache.invalidateRoleAccessRules();
             await resolvedAuthCache.invalidateAnonymousAccessRules();
+            // The new rules become valid OAuth scopes here; other pods follow
+            // at their next reconcile.
+            await reconcileAuth?.();
           },
           options: {
             mode: "work-queue",
@@ -1552,6 +1575,10 @@ export default createBackendPlugin({
             `Orphan grant sweep failed: ${String(error)}`,
           );
         });
+
+        // Every plugin's access rules are registered now: rebuild better-auth
+        // so each is a valid OAuth scope (no-op while MCP is off).
+        await reconcileAuth?.();
 
         // Dev personas (`checkstack-dev --as editor|viewer`): seed the real
         // users, role, team and create grants they authenticate as. Strictly

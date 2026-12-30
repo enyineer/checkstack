@@ -39,6 +39,7 @@ import {
   readSamlLinkBinding,
   resolveAcsLinkIntent,
   samlLinkBindingCookieHeader,
+  SAML_CLOCK_DRIFTS,
 } from "./helpers";
 import {
   resolveRoute,
@@ -455,6 +456,8 @@ const createSp = ({ samlConfig }: { samlConfig: SamlConfig }) => {
     ],
     wantAssertionsSigned: samlConfig.wantAssertionsSigned,
     authnRequestsSigned: samlConfig.signAuthnRequest,
+    // A clock a few seconds apart must not refuse a fresh response.
+    clockDrifts: SAML_CLOCK_DRIFTS,
   };
 
   if (samlConfig.spPrivateKey) {

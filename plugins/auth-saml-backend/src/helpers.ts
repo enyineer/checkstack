@@ -379,7 +379,7 @@ export const assertionAddressProblem = ({
   }
   const isCurrent = forUs.some((confirmation) => {
     const until = parseDate(confirmation.notOnOrAfter);
-    return until !== undefined && until.getTime() > now.getTime();
+    return until !== undefined && until.getTime() + SAML_CLOCK_DRIFT_MS > now.getTime();
   });
   if (!isCurrent) return "the assertion's confirmation has expired";
 
@@ -392,6 +392,13 @@ export const assertionAddressProblem = ({
   }
   return undefined;
 };
+
+/**
+ * How far the identity provider's clock may differ from ours. samlify adds the
+ * first value to `NotBefore` and the second to `NotOnOrAfter`.
+ */
+export const SAML_CLOCK_DRIFT_MS = 60_000;
+export const SAML_CLOCK_DRIFTS: [number, number] = [-SAML_CLOCK_DRIFT_MS, SAML_CLOCK_DRIFT_MS];
 
 /** Minimum time a consumed assertion stays blocked (covers clock drift). */
 const MIN_REPLAY_RETENTION_MS = 5 * 60 * 1000;
@@ -480,7 +487,10 @@ export const assertionReplayKey = ({
     parseDate(sessionIndex?.sessionNotOnOrAfter) ??
     new Date(now.getTime() + DEFAULT_REPLAY_RETENTION_MS);
   const minimum = now.getTime() + MIN_REPLAY_RETENTION_MS;
-  const expiresAt = new Date(Math.max(validUntil.getTime(), minimum));
+  // Blocked for as long as the assertion is accepted, clock drift included.
+  const expiresAt = new Date(
+    Math.max(validUntil.getTime() + SAML_CLOCK_DRIFT_MS, minimum),
+  );
 
   return { id, expiresAt };
 };

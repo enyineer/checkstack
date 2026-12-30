@@ -332,6 +332,7 @@ describe("explainProcedure", () => {
   const loaders: ExplainLoaders = {
     loadObject: async () => ({ object, teamNames }),
     hasAnyTypeGrant: async () => false,
+    hasCreateGrant: async () => false,
     ruleTitle: () => undefined,
   };
   const member = principal({ teams: [{ id: "t-pay", name: "Payments" }] });
@@ -413,6 +414,33 @@ describe("explainProcedure", () => {
       loaders,
     });
     expect(out.allowed).toBe(true);
+  });
+
+  it("allows a create only with a create grant, its own type's or an accepted one", async () => {
+    const create = (granted: string[]) =>
+      explainProcedure({
+        principal: member,
+        procedure: {
+          name: "catalog.createGroup",
+          userType: "authenticated",
+          ruleIds: ["catalog.group.manage"],
+          gate: {
+            kind: "create",
+            objectType: "catalog.group",
+            action: "manage",
+            alsoAcceptCreatorOf: ["catalog.system"],
+          },
+        },
+        loaders: {
+          ...loaders,
+          // A role on an existing object is not a create grant.
+          hasAnyTypeGrant: async () => true,
+          hasCreateGrant: async ({ objectType }) => granted.includes(objectType),
+        },
+      });
+    expect((await create([])).allowed).toBe(false);
+    expect((await create(["catalog.group"])).allowed).toBe(true);
+    expect((await create(["catalog.system"])).allowed).toBe(true);
   });
 
   it("rejects a guest on a non-public procedure", async () => {

@@ -87,6 +87,8 @@ describe("Teams and Resource Access Control", () => {
       groupBy: mock(() => chain),
       onConflictDoUpdate: mock(() => Promise.resolve()),
       onConflictDoNothing: mock(() => Promise.resolve()),
+      // A locked row read (the team a grant names): it exists.
+      for: mock(() => Promise.resolve([{ id: "locked-row" }])),
       then: (resolve: (value: T[]) => void) => Promise.resolve(resolve(data)),
     };
     return chain;
@@ -115,8 +117,12 @@ describe("Teams and Resource Access Control", () => {
         })),
       })),
       delete: mock(() => ({
-        where: mock(() => Promise.resolve()),
+        where: mock(() =>
+          Object.assign(Promise.resolve(), { returning: () => Promise.resolve([]) }),
+        ),
       })),
+      // Advisory locks: nothing to observe.
+      execute: mock(() => Promise.resolve([])),
       transaction: mock((cb: (tx: typeof mockDb) => Promise<void>) =>
         cb(mockDb)
       ),
@@ -969,6 +975,12 @@ describe("Teams and Resource Access Control", () => {
       const deletedTables: unknown[] = [];
 
       const mockTx = {
+        // The team row, locked so no grant is written while it goes.
+        select: mock(() => ({
+          from: mock(() => ({
+            where: mock(() => ({ for: mock(() => Promise.resolve([{ id: "team-1" }])) })),
+          })),
+        })),
         delete: mock((table: unknown) => {
           deletedTables.push(table);
           return {

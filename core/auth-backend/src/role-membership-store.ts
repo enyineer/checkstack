@@ -297,10 +297,18 @@ export class RoleMembershipStore {
     userId,
     addRoleIds,
     removeRoleIds,
+    onRolesAdded,
   }: {
     userId: string;
     addRoleIds: string[];
     removeRoleIds: string[];
+    /**
+     * Runs in the SAME transaction as the new roles, so that neither exists
+     * without the other.
+     */
+    onRolesAdded?: (args: {
+      tx: ScopedQueryRunner<typeof schema>;
+    }) => Promise<void>;
   }): Promise<boolean> {
     if (addRoleIds.length === 0 && removeRoleIds.length === 0) return false;
     const changed = await this.db.transaction(async (tx) => {
@@ -315,9 +323,12 @@ export class RoleMembershipStore {
         }
       }
       if (addRoleIds.length > 0) {
-        await tx.insert(schema.userRole).values(
-          addRoleIds.map((roleId) => ({ userId, roleId })),
-        );
+        // Two sign-ins of one person may add the same role at once.
+        await tx
+          .insert(schema.userRole)
+          .values(addRoleIds.map((roleId) => ({ userId, roleId })))
+          .onConflictDoNothing();
+        await onRolesAdded?.({ tx });
       }
       if (removals.length > 0) {
         await tx

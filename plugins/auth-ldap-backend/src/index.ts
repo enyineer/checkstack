@@ -31,6 +31,7 @@ import {
   ldapAccountIds,
   ldapLoginBodySchema,
   TOO_MANY_ATTEMPTS_MESSAGE,
+  isRefusedBind,
 } from "./helpers";
 import {
   countLabel,
@@ -725,6 +726,10 @@ export default createBackendPlugin({
               try {
                 await userClient.bind(userDN, password);
               } catch (bindError) {
+                // Only the directory refusing the password is a wrong
+                // password. A timeout or a lost connection is not, and must
+                // not count toward the lockout.
+                if (!isRefusedBind({ error: bindError })) throw bindError;
                 logger.debug(`LDAP bind failed for user ${userDN}:`, bindError);
                 return { success: false, reason: "invalid-credentials" };
               } finally {

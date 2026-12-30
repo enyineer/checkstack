@@ -63,8 +63,8 @@ export async function carryOverRenamedPluginAccess({
         `);
         let total = 0;
         total += await count(sql`
-          INSERT INTO role_access_rule (role_id, access_rule_id)
-          SELECT role_id, ${newRuleId} FROM role_access_rule
+          INSERT INTO role_access_rule (role_id, access_rule_id, superseded)
+          SELECT role_id, ${newRuleId}, superseded FROM role_access_rule
            WHERE starts_with(access_rule_id, ${from})
           ON CONFLICT DO NOTHING
         `);

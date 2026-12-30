@@ -17,7 +17,7 @@ import {
 import { createSettingsService, hostServices } from "@checkstack/backend-api/host";
 import { definePluginMetadata } from "@checkstack/common";
 import { authStrategyExtensionPoint } from "@checkstack/auth-backend-api";
-import { fixturePasswordStrategy } from "./test-strategies";
+import { fixturePasswordStrategy, fixtureStrategy } from "./test-strategies";
 import type { createAuthRouter } from "./router";
 import { createAuthCache } from "./auth-cache";
 import authPlugin from "./index";
@@ -33,7 +33,15 @@ export const PASSWORD = "correct horse battery";
  */
 export async function startAuthServer({
   baseUrl = BASE,
-}: { baseUrl?: string } = {}) {
+  accessRules = [
+    { id: "demo.thing.manage", description: "Manage things" },
+    { id: "demo.thing.read", description: "See things" },
+  ],
+}: {
+  baseUrl?: string;
+  /** The rules plugins have registered; a test may add to it later. */
+  accessRules?: Array<{ id: string; description: string }>;
+} = {}) {
   const testDb: TestDb<typeof schema> = await withTestDb({
     schema,
     migrationsFolder: path.resolve(
@@ -80,7 +88,11 @@ export async function startAuthServer({
         provideService(coreServices.cacheManager, cacheManager as never),
         provideService(coreServices.logger, logger as never),
         provideService(hostServices.pluginIntrospection, {
-          getAllAccessRules: () => [{ id: "demo.thing.manage" }, { id: "demo.thing.read" }],
+          getAllAccessRules: () => accessRules,
+          // Nothing known: every resource type is accepted.
+          getResourceKinds: () => null,
+          getRenamedPlugins: () => [],
+          getAnonymousUsableAccessRuleIds: () => [],
         } as never),
         provideService(coreServices.rpc, {
           registerRouter: (args: { router: typeof router }) => {
@@ -103,6 +115,15 @@ export async function startAuthServer({
         },
       })
       .register(fixturePasswordStrategy() as never);
+    plugin
+      .extensionPointHandle({
+        ref: authStrategyExtensionPoint,
+        contributor: {
+          ...definePluginMetadata({ pluginId: "auth-ldap", title: "LDAP" }),
+          firstParty: true,
+        },
+      })
+      .register(fixtureStrategy({ id: "ldap" }) as never);
     await plugin.init();
     return { plugin, handler: handler!, router: router! };
   };

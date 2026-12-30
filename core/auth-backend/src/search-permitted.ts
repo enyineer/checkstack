@@ -3,9 +3,10 @@ import {
   type ResolvedResource,
   type ResourceResolver,
 } from "@checkstack/backend-api";
+import { PICK_FETCH_CAP } from "./pick-resources";
 
 /** How many matches are looked at, one attempt after the other. */
-const SEARCH_LIMITS = [50, 500, 5000];
+const SEARCH_LIMITS = [50, 500, 5000, PICK_FETCH_CAP];
 
 /**
  * The first `limit` matches the caller is permitted, for a search that knows

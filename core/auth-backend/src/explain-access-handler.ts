@@ -369,6 +369,13 @@ export function createExplainAccess({
           includeCreator,
         });
       },
+      hasCreateGrant: async ({ objectType }) => {
+        const creators = await tupleStore.creatorTeamIds({
+          objectType,
+          userTeamIds: teamIds,
+        });
+        return creators.length > 0;
+      },
       loadObject: async ({ objectType, objectId }) => {
         const facts = await tupleStore.decisionFacts({
           objectType,
@@ -490,6 +497,7 @@ export function createExplainAccess({
           : undefined,
         parentType: gate.parentType,
         parentAction: gate.parentAction,
+        alsoAcceptCreatorOf: gate.alsoAcceptCreatorOf,
         parentIds:
           createParentPath && input
             ? stringsAt({ input, path: createParentPath })

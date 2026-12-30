@@ -59,7 +59,7 @@ import {
 import { hashPassword } from "better-auth/crypto";
 import * as schema from "./schema";
 import { searchPermitted } from "./search-permitted";
-import { RelationTupleStore } from "./relation-tuple-store";
+import { TeamNotFoundError, RelationTupleStore } from "./relation-tuple-store";
 import { createExplainAccess, type ProcedureResolver } from "./explain-access-handler";
 
 /** Narrow the store's string relation to the team-role union. */
@@ -108,6 +108,7 @@ import {
   markEmailsVerified,
   hasAdminSetPassword,
   takeOverBootstrapAccount,
+  refreshEmailVerified,
 } from "./account-linking-store";
 import {
   BOOTSTRAP_CONNECT_REFUSED_MESSAGE,
@@ -337,6 +338,16 @@ const DEFAULT_LOGGER = {
   debug: () => {},
 };
 
+/** A grant for a team that does not exist is a NOT_FOUND, not a stray row. */
+async function refuseUnknownTeam(write: () => Promise<void>): Promise<void> {
+  try {
+    await write();
+  } catch (error) {
+    if (error instanceof TeamNotFoundError) throw notFound({ what: "Team" });
+    throw error;
+  }
+}
+
 /** `user.email` equals `email`, ignoring case (matches `user_email_lower_uidx`). */
 function emailEqualsIgnoringCase(email: string) {
   return sql`lower(${schema.user.email}) = lower(${email})`;
@@ -524,6 +535,14 @@ export const createAuthRouter = (
 
   const accessRulesHandler = os.getMyAccessRules.handler(async ({ context }) => {
     const user = context.user;
+    // An API application holds its own rules and teams.
+    if (user?.type === "application") {
+      return {
+        accessRules: user.accessRules ?? [],
+        isInAnyTeam: (user.teamIds?.length ?? 0) > 0,
+        managesAnyTeam: false,
+      };
+    }
     // Anonymous callers get the anonymous role's effective rules (NOT empty), so
     // the UI can gate on what a guest may actually do.
     if (!isRealUser(user)) {
@@ -684,18 +703,19 @@ export const createAuthRouter = (
 
       // Finally, delete the user
       await tx.delete(schema.user).where(eq(schema.user.id, id));
+      // Other plugins clean up (on-call rotations, preferences). Recorded with
+      // the deletion, so it is not lost if this instance stops right after.
+      await context.emitHook({
+        hook: coreHooks.userDeleted,
+        payload: { userId: id },
+        tx,
+      });
       return browserSessionIds;
     });
     // A browser of the deleted user still holds a signed copy of its session,
     // and the shared cache their roles: end both now, not when they expire.
     await authCache.markSessionsRevoked(revokedSessionIds);
     await authCache.invalidateUserRoles(id);
-
-    // Emit hook for cross-plugin cleanup (notifications, theme preferences, etc.)
-    await context.emitHook({
-      hook: coreHooks.userDeleted,
-      payload: { userId: id },
-    });
   });
 
   const getRoles = os.getRoles.handler(async () => {
@@ -1666,6 +1686,49 @@ export const createAuthRouter = (
     return users.length > 0 ? { id: users[0].id } : undefined;
   });
 
+  /**
+   * "Update users whenever they sign in": the address the directory asserts
+   * replaces the stored one, unless another account already has it. A new
+   * address starts unverified and is then verified by this same assertion.
+   */
+  const takeOverDirectoryEmail = async ({
+    userId,
+    email,
+    logger: log,
+  }: {
+    userId: string;
+    email: string;
+    logger: { warn: (message: string) => void };
+  }): Promise<void> => {
+    const [current] = await internalDb
+      .select({ email: schema.user.email })
+      .from(schema.user)
+      .where(eq(schema.user.id, userId))
+      .limit(1);
+    if (!current || current.email === email) return;
+    const [holder] = await internalDb
+      .select({ id: schema.user.id })
+      .from(schema.user)
+      .where(emailEqualsIgnoringCase(email))
+      .limit(1);
+    if (holder && holder.id !== userId) {
+      log.warn(
+        `The directory gives user ${userId} an email address another account already has; the old address is kept.`,
+      );
+      return;
+    }
+    await internalDb
+      .update(schema.user)
+      .set({ email, emailVerified: false, updatedAt: new Date() })
+      .where(eq(schema.user.id, userId));
+    await refreshEmailVerified({
+      runner: internalDb,
+      userId,
+      assertedEmail: email,
+      emailIsPlaceholder: false,
+    });
+  };
+
   const upsertExternalUser = os.upsertExternalUser.handler(
     async ({ input, context }) => {
       const {
@@ -1767,6 +1830,9 @@ export const createAuthRouter = (
           .update(schema.user)
           .set({ name, updatedAt: new Date() })
           .where(eq(schema.user.id, userId));
+        if (!(emailIsPlaceholder ?? false)) {
+          await takeOverDirectoryEmail({ userId, email, logger: context.logger });
+        }
       }
 
       // Handle role sync if syncRoles is provided
@@ -1836,28 +1902,28 @@ export const createAuthRouter = (
         // The store applies the add/remove in one transaction and, only when
         // something actually changed (this runs on every external login), busts
         // the cached user -> roles entry.
+        // The directory gives this user more authority: nothing done through
+        // a password an administrator chose for them may carry it (the
+        // takeover revokes it all; a no-op outside the bootstrap state). It
+        // commits together with the roles, so neither happens alone.
+        let revokedSessionIds: string[] = [];
         await roleMembershipStore.syncUserRoles({
           userId,
           addRoleIds: rolesToAdd,
           removeRoleIds: rolesToRemove,
-        });
-
-        // The directory just gave this user more authority: nothing done
-        // through a password an administrator chose for them may carry it
-        // (the takeover revokes it all; a no-op outside the bootstrap state).
-        if (rolesToAdd.length > 0) {
-          const takeover = await internalDb.transaction((tx) =>
-            takeOverBootstrapAccount({
+          onRolesAdded: async ({ tx }) => {
+            const takeover = await takeOverBootstrapAccount({
               runner: tx,
               userId,
               reason: "directory-roles-added",
               // The id the account is stored under, which may differ from
               // the asserted one in letter case.
               keepAccount: { providerId, accountId: outcome.accountId },
-            }),
-          );
-          await authCache.markSessionsRevoked(takeover.revokedSessionIds);
-        }
+            });
+            revokedSessionIds = takeover.revokedSessionIds;
+          },
+        });
+        await authCache.markSessionsRevoked(revokedSessionIds);
       }
 
       return { outcome: "signed-in" as const, userId, created, linked };
@@ -2994,6 +3060,13 @@ export const createAuthRouter = (
       nextStep: "delete the team",
     });
     await internalDb.transaction(async (tx) => {
+      // A grant being written for this team finishes first (it holds a share
+      // lock on the team), so none is left behind.
+      await tx
+        .select({ id: schema.team.id })
+        .from(schema.team)
+        .where(eq(schema.team.id, id))
+        .for("update");
       await tx.delete(schema.userTeam).where(eq(schema.userTeam.teamId, id));
       await tx
         .delete(schema.teamManager)
@@ -3013,6 +3086,13 @@ export const createAuthRouter = (
           ),
         );
       await tx.delete(schema.team).where(eq(schema.team.id, id));
+      // Recorded with the deletion, so other plugins hear of it even if this
+      // instance stops right after.
+      await context.emitHook({
+        hook: authGrantHooks.teamDeleted,
+        payload: { teamId: id },
+        tx,
+      });
     });
     // Every grant of the team is gone.
     // A team's read set (team notification channels) changed with its grants.
@@ -3413,12 +3493,15 @@ export const createAuthRouter = (
   // derives that verdict from the same contract and removes the query.
   const writeRelation = os.writeRelation.handler(async ({ input, context }) => {
     assertKnownResourceType(input.objectType);
-    await tupleStore.setTeamRelation({
-      objectType: input.objectType,
-      objectId: input.objectId,
-      teamId: input.teamId,
-      relation: input.relation,
-    });
+    await refuseUnknownTeam(() =>
+      tupleStore.setTeamRelation({
+        objectType: input.objectType,
+        objectId: input.objectId,
+        teamId: input.teamId,
+        relation: input.relation,
+        requireTeam: true,
+      }),
+    );
     // Making a team the owner demotes the previous owner to editor: only the
     // object's grants changed, so naming the written team is enough for
     // listeners that re-derive "systems a team owns or edits" (both keep
@@ -4004,11 +4087,14 @@ export const createAuthRouter = (
 
   const setCreateGrant = os.setCreateGrant.handler(async ({ input }) => {
     assertKnownResourceType(input.objectType);
-    await tupleStore.setCreator({
-      objectType: input.objectType,
-      teamId: input.teamId,
-      allowed: input.allowed,
-    });
+    await refuseUnknownTeam(() =>
+      tupleStore.setCreator({
+        objectType: input.objectType,
+        teamId: input.teamId,
+        allowed: input.allowed,
+        requireTeam: true,
+      }),
+    );
   });
 
   const getMyManagingTeams = os.getMyManagingTeams.handler(

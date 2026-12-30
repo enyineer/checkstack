@@ -586,7 +586,7 @@ export const notificationInteractionReplays = pgTable(
  * (`verified_at`). Changing the address clears the verification.
  *
  * `team_id` is an auth team id (no FK: another plugin's table). Deleting the
- * team removes its rows (see the `teamGrantsChanged` listener).
+ * team removes its rows (see the `teamDeleted` listener).
  */
 export const notificationTeamChannels = pgTable(
   "notification_team_channels",

@@ -59,7 +59,8 @@ describe("assertionReplayKey", () => {
 
   it("expires at the assertion's NotOnOrAfter", () => {
     expect(assertionReplayKey({ extract, now })?.expiresAt.toISOString()).toBe(
-      "2026-06-02T12:30:00.000Z",
+      // NotOnOrAfter plus the accepted clock drift.
+      "2026-06-02T12:31:00.000Z",
     );
   });
 

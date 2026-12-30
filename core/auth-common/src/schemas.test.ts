@@ -1,3 +1,4 @@
+import { authContract } from "./rpc-contract";
 import { describe, expect, test } from "bun:test";
 import {
   PASSWORD_CRITERIA,
@@ -57,4 +58,19 @@ describe("password criteria", () => {
       "number",
     ]);
   });
+});
+
+describe("grants of one resource", () => {
+  const base = { objectType: "catalog.system", teamId: "t", relation: "viewer", isPublic: true };
+
+  test.each(["writeRelation", "removeRelation", "setObjectPublic"] as const)(
+    "%s does not take the whole type for one resource",
+    async (name) => {
+      const schema = authContract[name]["~orpc"].inputSchema!;
+      const validate = async (objectId: string) =>
+        (await schema["~standard"].validate({ ...base, objectId })).issues;
+      expect(await validate("system-1")).toBeUndefined();
+      expect(await validate("*")).toBeDefined();
+    },
+  );
 });
