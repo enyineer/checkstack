@@ -63,6 +63,8 @@ const PublicWallBody: React.FC = () => {
           ? Math.max(REFRESH_MS, data.retryAfterSeconds * 1000)
           : REFRESH_MS,
       refetchIntervalInBackground: true,
+      // A screen keeps what it showed when a refresh fails ("Paused at ...").
+      keepOnError: true,
     },
   );
 
