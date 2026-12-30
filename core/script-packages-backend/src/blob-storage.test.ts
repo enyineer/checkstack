@@ -21,6 +21,7 @@ function fakeStorage() {
     contentType: "application/gzip",
     adapterId: "memory",
     createdAt: new Date(),
+    lastUsedAt: new Date(),
   });
   const storage = {
     put: async ({ sha256, body }: { sha256: string; body: unknown }) => {

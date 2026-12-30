@@ -61,6 +61,8 @@ const emptyMove = (sizeClass: "small" | "large") => ({
   total: 0,
   moved: 0,
   bytesMoved: 0,
+  missing: 0,
+  missingObjects: [],
   error: null,
   startedAt: null,
   finishedAt: null,

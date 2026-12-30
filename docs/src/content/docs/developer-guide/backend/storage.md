@@ -132,7 +132,7 @@ Rules to keep in mind:
 
 ## How objects are tracked
 
-The `storage_object` table records `(namespace, sha256, size, contentType, adapterId, createdAt)`. The adapter holds the bytes; the index says **which adapter**. That is what makes adapter changes safe: choosing a new adapter changes where NEW objects go, and old objects stay readable where they are until you move them.
+The `storage_object` table records `(namespace, sha256, size, contentType, adapterId, createdAt, lastUsedAt)`. The adapter holds the bytes; the index says **which adapter**. That is what makes adapter changes safe: choosing a new adapter changes where NEW objects go, and old objects stay readable where they are until you move them.
 
 ## Move between adapters
 
@@ -142,15 +142,15 @@ The `storage_object` table records `(namespace, sha256, size, contentType, adapt
 2. For each object: stream it from its current adapter, **verifying the SHA-256 on the way out**, write it to the target (which verifies again), confirm by `head`, flip the index row with a compare-and-set on the old adapter, then delete the old copy.
 3. Progress (`moved`, `bytesMoved`, `total`) is a row in Postgres, so any pod serves the same progress. A running move refreshes a heartbeat; a move whose heartbeat stops (its pod died) is resumed by a one-minute job on whichever pod notices first. The work set is re-derived from the index, so a resumed or repeated move copies nothing twice.
 
-A failure (a missing source object, a mismatch) marks the move `error` with the reason and leaves every object where it was: the old copy is removed only after a verified copy and an index flip.
+An object its adapter no longer has is skipped: the move finishes, and `missing` and `missingObjects` (the first 100) name what was left out. Any other failure (an unreachable adapter, a mismatch) marks the move `error` with the reason and leaves every object where it was: the old copy is removed only after a verified copy and an index flip.
 
 ## Clean-up (garbage collection)
 
-A namespace that provides `listReferenced` is cleaned daily (and on demand with `storage.runGc`): objects that the feature no longer references **and** that are older than the grace period (24 hours by default) are deleted. It is safe by construction:
+A namespace that provides `listReferenced` is cleaned daily (and on demand with `storage.runGc`): objects that the feature no longer references **and** that were not used within the grace period (24 hours by default) are deleted. Storing the same bytes again, or a `has` that answers `true`, counts as a use (`lastUsedAt`), so a feature that reuses an existing object is safe. It is safe by construction:
 
 - if `listReferenced` throws (or its `signal` aborts the run), nothing is deleted;
 - a namespace with no `listReferenced` is never cleaned;
-- an unreferenced object younger than the grace period stays (a feature may store an object a moment before it records the reference);
+- an unreferenced object stored or reused within the grace period stays (a feature may store an object a moment before it records the reference);
 - an advisory lock per namespace keeps two pods from cleaning it at once.
 
 ## Write an adapter

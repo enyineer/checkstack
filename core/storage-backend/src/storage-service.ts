@@ -85,7 +85,17 @@ export type AdapterConnector = ReturnType<typeof createAdapterConnector>;
  * core wrapped by {@link bindStorageService}; the platform's own jobs (clean-up,
  * move) use the core directly.
  */
-export type StorageCore = Omit<StorageService, "registerNamespace">;
+export type StorageCore = Omit<StorageService, "registerNamespace"> & {
+  /**
+   * The clean-up's delete: removes the object only when it was not used since
+   * `usedBefore`. False when it was kept.
+   */
+  deleteUnused(args: {
+    namespace: string;
+    sha256: string;
+    usedBefore: Date;
+  }): Promise<boolean>;
+};
 
 /**
  * The service feature plugins use. Every byte streams through; the object
@@ -155,7 +165,9 @@ export function createStorageService({
 
     async put({ namespace, sha256, size, contentType, body }) {
       const definition = requireNamespace({ namespace });
-      const existing = await stored({ namespace, sha256 });
+      // Touched first: from here on the clean-up leaves the object alone for
+      // another grace period.
+      const existing = await index.touch({ namespace, sha256 });
       if (existing) {
         // Content addressed: the same bytes are already stored. Confirm the
         // adapter really still has them before trusting the index.
@@ -273,7 +285,22 @@ export function createStorageService({
       );
       if (!holder) return false;
       const present = await holder.backend.head({ namespace, sha256 });
-      return present?.size === row.size;
+      if (present?.size !== row.size) return false;
+      // The caller is about to rely on it instead of storing it again.
+      return (await index.touch({ namespace, sha256 })) !== undefined;
+    },
+
+    async deleteUnused({ namespace, sha256, usedBefore }) {
+      requireNamespace({ namespace });
+      return index.removeUnused({
+        namespace,
+        sha256,
+        usedBefore,
+        deleteBytes: async (object) => {
+          const holder = await connect({ adapterId: object.adapterId });
+          await holder.backend.delete({ namespace, sha256 });
+        },
+      });
     },
 
     async delete({ namespace, sha256 }) {

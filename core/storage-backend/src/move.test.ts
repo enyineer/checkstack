@@ -165,3 +165,27 @@ describe("moving objects between adapters", () => {
     expect(t.s3.store.objects.size).toBe(2);
   });
 });
+
+describe("moving objects their adapter lost", () => {
+  it("skips them, moves the rest and names them in the report", async () => {
+    const t = await setup();
+    const lost = await store({ service: t.service, text: "lost" });
+    const kept = await store({ service: t.service, text: "kept" });
+    for (const key of [...t.local.store.objects.keys()]) {
+      if (key.includes(lost.sha256)) t.local.store.objects.delete(key);
+    }
+    await t.configs.select({ sizeClass: "large", adapterId: S3 });
+    await startMove({ deps: t.deps, sizeClass: "large" });
+    await runMove({ deps: t.deps, sizeClass: "large" });
+
+    const done = await t.moves.get({ sizeClass: "large" });
+    expect(done.status).toBe("completed");
+    expect(done.moved).toBe(1);
+    expect(done.missing).toBe(1);
+    expect(done.missingObjects).toEqual([`storage-models/${lost.sha256}`]);
+    expect(
+      (await t.service.head({ namespace: "storage-models", sha256: kept.sha256 }))
+        ?.adapterId,
+    ).toBe(S3);
+  });
+});

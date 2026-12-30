@@ -29,9 +29,24 @@ export function createMemoryObjectIndex(): ObjectIndex & {
     async insert({ object }) {
       const existing = rows.get(rowKey(object));
       if (existing) return existing;
-      const row = { ...object, createdAt: new Date() };
+      const createdAt = new Date();
+      const row = { ...object, createdAt, lastUsedAt: createdAt };
       rows.set(rowKey(object), row);
       return row;
+    },
+    async touch(args) {
+      const row = rows.get(rowKey(args));
+      if (!row) return;
+      const touched = { ...row, lastUsedAt: new Date() };
+      rows.set(rowKey(args), touched);
+      return touched;
+    },
+    async removeUnused({ namespace, sha256, usedBefore, deleteBytes }) {
+      const row = rows.get(rowKey({ namespace, sha256 }));
+      if (!row || row.lastUsedAt.getTime() > usedBefore.getTime()) return false;
+      await deleteBytes(row);
+      rows.delete(rowKey({ namespace, sha256 }));
+      return true;
     },
     async repoint({ namespace, sha256, adapterId }) {
       const row = rows.get(rowKey({ namespace, sha256 }));
@@ -53,12 +68,15 @@ export function createMemoryObjectIndex(): ObjectIndex & {
         .slice(0, limit);
       return { items };
     },
-    async listNotOnAdapter({ namespaces, adapterId, limit }) {
+    async listNotOnAdapter({ namespaces, adapterId, limit, after }) {
       return [...rows.values()]
         .filter(
           (row) =>
-            namespaces.includes(row.namespace) && row.adapterId !== adapterId,
+            namespaces.includes(row.namespace) &&
+            row.adapterId !== adapterId &&
+            (!after || rowKey(row) > rowKey(after)),
         )
+        .toSorted((a, b) => (rowKey(a) < rowKey(b) ? -1 : 1))
         .slice(0, limit);
     },
     async countNotOnAdapter({ namespaces, adapterId }) {

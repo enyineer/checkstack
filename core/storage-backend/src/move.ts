@@ -10,6 +10,8 @@ import { verifySha256Stream } from "@checkstack/storage-backend-api";
 /** A move whose heartbeat is older than this crashed and is resumed. */
 export const MOVE_STALE_MS = 2 * 60 * 1000;
 const BATCH = 100;
+/** How many lost objects the move's report names. */
+const MISSING_LISTED = 100;
 const MOVE_HEARTBEAT_MS = 30 * 1000;
 
 export interface MoveDeps {
@@ -109,23 +111,38 @@ export async function runMove({
   const ids = namespacesOf({ namespaces: deps.namespaces, sizeClass });
   let moved = state.moved;
   let bytesMoved = state.bytesMoved;
+  // Counted anew by every run: a resumed move meets the lost objects again.
+  let missing = 0;
+  const missingObjects: string[] = [];
+  const report = () =>
+    deps.moves.progress({
+      sizeClass,
+      moved,
+      bytesMoved,
+      missing,
+      missingObjects,
+    });
 
   // A single object can take minutes to copy: keep the heartbeat alive so
   // another pod does not mistake a slow copy for a crashed move.
   const keepAlive = setInterval(() => {
-    void deps.moves.progress({ sizeClass, moved, bytesMoved }).catch(() => {});
+    void report().catch(() => {});
   }, MOVE_HEARTBEAT_MS);
 
   try {
     const targetAdapter = await deps.connect({ adapterId: target });
+    let after: { namespace: string; sha256: string } | undefined;
     for (;;) {
       const batch = await deps.index.listNotOnAdapter({
         namespaces: ids,
         adapterId: target,
         limit: BATCH,
+        ...(after ? { after } : {}),
       });
-      if (batch.length === 0) break;
-      let progressed = 0;
+      const last = batch.at(-1);
+      if (!last) break;
+      // Past this batch whatever happens to its rows, so the loop ends.
+      after = { namespace: last.namespace, sha256: last.sha256 };
       for (const object of batch) {
         const source = await deps.connect({ adapterId: object.adapterId });
         const read = await source.backend.get({
@@ -133,9 +150,16 @@ export async function runMove({
           sha256: object.sha256,
         });
         if (!read) {
-          throw new Error(
-            `${object.namespace}/${object.sha256} is missing from its adapter "${object.adapterId}"; it cannot be moved.`,
+          // Lost bytes cannot come back; the other objects still have to move.
+          deps.logger.warn(
+            `${object.namespace}/${object.sha256} is missing from its adapter "${object.adapterId}"; the move skips it.`,
           );
+          missing += 1;
+          if (missingObjects.length < MISSING_LISTED) {
+            missingObjects.push(`${object.namespace}/${object.sha256}`);
+          }
+          await report();
+          continue;
         }
         // The target verifies SHA-256 + size while writing; verifying the read
         // as well catches a source that returns damaged bytes before they are
@@ -177,11 +201,9 @@ export async function runMove({
             });
         }
         moved += 1;
-        progressed += 1;
         bytesMoved += object.size;
-        await deps.moves.progress({ sizeClass, moved, bytesMoved });
+        await report();
       }
-      if (progressed === 0) break;
     }
     await deps.moves.complete({ sizeClass });
     deps.logger.debug(

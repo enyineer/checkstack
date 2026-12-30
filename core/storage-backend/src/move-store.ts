@@ -21,6 +21,8 @@ export interface MoveStore {
     sizeClass: StorageSizeClass;
     moved: number;
     bytesMoved: number;
+    missingObjects: string[];
+    missing: number;
   }): Promise<void>;
   complete(args: { sizeClass: StorageSizeClass }): Promise<void>;
   fail(args: { sizeClass: StorageSizeClass; message: string }): Promise<void>;
@@ -46,6 +48,8 @@ function idle(sizeClass: StorageSizeClass): MoveState {
     total: 0,
     moved: 0,
     bytesMoved: 0,
+    missing: 0,
+    missingObjects: [],
     error: null,
     startedAt: null,
     finishedAt: null,
@@ -60,6 +64,8 @@ function toState(row: typeof storageMove.$inferSelect): MoveState {
     total: row.total,
     moved: row.moved,
     bytesMoved: row.bytesMoved,
+    missing: row.missing,
+    missingObjects: row.missingObjects,
     error: row.error,
     startedAt: row.startedAt,
     finishedAt: row.finishedAt,
@@ -96,6 +102,8 @@ export function createMoveStore({
           total,
           moved: 0,
           bytesMoved: 0,
+          missing: 0,
+          missingObjects: [],
           error: null,
           startedAt: now,
           finishedAt: null,
@@ -114,10 +122,16 @@ export function createMoveStore({
       return claimed.length > 0;
     },
 
-    async progress({ sizeClass, moved, bytesMoved }) {
+    async progress({ sizeClass, moved, bytesMoved, missing, missingObjects }) {
       await db
         .update(storageMove)
-        .set({ moved, bytesMoved, updatedAt: new Date() })
+        .set({
+          moved,
+          bytesMoved,
+          missing,
+          missingObjects,
+          updatedAt: new Date(),
+        })
         .where(eq(storageMove.sizeClass, sizeClass));
     },
 

@@ -15,6 +15,13 @@
       "when": 1797598394234,
       "tag": "0001_qualify_adapter_ids",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798631860996,
+      "tag": "0002_workable_bill_hollister",
+      "breakpoints": true
     }
   ]
 }
