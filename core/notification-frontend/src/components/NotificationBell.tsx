@@ -95,10 +95,6 @@ export const NotificationBell = () => {
     });
   };
 
-  const handleClose = useCallback(() => {
-    setIsOpen(false);
-  }, []);
-
   // No bell for a caller who may not read their notifications.
   if (isAuthLoading || !session || unreadRead.state === "denied") {
     return;
@@ -273,10 +269,7 @@ export const NotificationBell = () => {
 
   const footer = (
     <div className="flex justify-center px-3 py-2">
-      <SectionCardAction
-        to={resolveRoute(notificationRoutes.routes.home)}
-        onClick={handleClose}
-      >
+      <SectionCardAction to={resolveRoute(notificationRoutes.routes.home)}>
         View all notifications
       </SectionCardAction>
     </div>

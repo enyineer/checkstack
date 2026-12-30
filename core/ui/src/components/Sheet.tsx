@@ -9,6 +9,12 @@ import { PortalContainerContext } from "./portalContainer";
 import { ModalScrim } from "./ModalScrim";
 import { IconButton } from "./IconButton";
 import { sheetInitialFocus } from "./sheetInitialFocus";
+import {
+  OverlayNavigationProvider,
+  useClosingOverlayRoot,
+  useOverlayContentNavigation,
+  type CloseOnNavigateProps,
+} from "./closeOnNavigate";
 import type {
   DialogDescriptionProps,
   DialogPortalProps,
@@ -18,7 +24,20 @@ import type {
   PrimitiveButtonProps,
 } from "./primitive-props";
 
-const Sheet: React.FC<DialogProps> = DialogPrimitive.Root;
+const Sheet: React.FC<DialogProps & CloseOnNavigateProps> = ({
+  open,
+  defaultOpen,
+  onOpenChange,
+  closeOnNavigate,
+  ...props
+}) => {
+  const overlay = useClosingOverlayRoot({ open, defaultOpen, onOpenChange, closeOnNavigate });
+  return (
+    <OverlayNavigationProvider value={overlay.navigation}>
+      <DialogPrimitive.Root {...props} open={overlay.open} onOpenChange={overlay.setOpen} />
+    </OverlayNavigationProvider>
+  );
+};
 const SheetTrigger: React.ForwardRefExoticComponent<
   PrimitiveButtonProps & React.RefAttributes<HTMLButtonElement>
 > = DialogPrimitive.Trigger;
@@ -64,8 +83,9 @@ interface SheetContentProps extends LayerContentProps {
 const SheetContent = React.forwardRef<
   HTMLDivElement,
   SheetContentProps
->(({ className, children, size, side = "right", onEscapeKeyDown, onOpenAutoFocus, ...props }, ref) => {
+>(({ className, children, size, side = "right", onEscapeKeyDown, onOpenAutoFocus, onClickCapture, onCloseAutoFocus, ...props }, ref) => {
   const { isLowPower } = usePerformance();
+  const navigation = useOverlayContentNavigation({ onClickCapture, onCloseAutoFocus });
   // Expose the content element so popovers/comboboxes rendered inside the
   // sheet portal INTO it — otherwise the modal scroll-lock blocks their
   // internal scrolling (a popover portaled to body is outside the dialog).
@@ -107,6 +127,7 @@ const SheetContent = React.forwardRef<
           className,
         )}
         {...props}
+        {...navigation}
         onOpenAutoFocus={(event) => {
           onOpenAutoFocus?.(event);
           if (event.defaultPrevented) return;

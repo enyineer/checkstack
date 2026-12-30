@@ -544,6 +544,9 @@ const HealthCheckHistoryDetailPageContent = () => {
       {/* Mobile: the detail opens as a sheet over the list. */}
       {isMobile && (
         <Sheet
+          // The open run is in the address (`/.../:runId`): moving to another
+          // run keeps the sheet, and Back closes it by dropping the run.
+          closeOnNavigate={false}
           open={!!runId}
           onOpenChange={(open) => {
             if (!open) dismissHighlightedRun();

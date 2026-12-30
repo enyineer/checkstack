@@ -668,6 +668,10 @@ function AppContent() {
       fallback={<ShellSkeleton />}
     >
     <BrowserRouter>
+      {/* The one confirmation dialog behind `useConfirm()`. Inside the router,
+          so a question still open when the page changes (Back) is cancelled
+          like any other overlay. */}
+      <ConfirmProvider>
       <Routes>
         {/* Standalone routes: no chrome (public surfaces, e.g. status pages). */}
         {standaloneRoutes.map((route) => (
@@ -745,6 +749,7 @@ function AppContent() {
           />
         </Route>
       </Routes>
+      </ConfirmProvider>
     </BrowserRouter>
     </AccessApiReady>
   );
@@ -897,16 +902,13 @@ function AppWithApis() {
                   {/* A changed display time zone remounts the app content so every
                       timestamp re-renders in the new zone. */}
                   <TimeZoneBoundary>
-                    {/* The one confirmation dialog behind `useConfirm()`. */}
-                    <ConfirmProvider>
-                      {/* Remounts the app once the auth plugin replaces the
-                          hook-free AccessApi placeholder, so no component
-                          renders across that swap with a different hook
-                          count (UX re-check N1: a hard load of / crashed). */}
-                      <PlaceholderApiBoundary>
-                        <AppContent />
-                      </PlaceholderApiBoundary>
-                    </ConfirmProvider>
+                    {/* Remounts the app once the auth plugin replaces the
+                        hook-free AccessApi placeholder, so no component
+                        renders across that swap with a different hook
+                        count (UX re-check N1: a hard load of / crashed). */}
+                    <PlaceholderApiBoundary>
+                      <AppContent />
+                    </PlaceholderApiBoundary>
                   </TimeZoneBoundary>
                 </PerformanceProvider>
               </ToastProvider>

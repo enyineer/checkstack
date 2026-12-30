@@ -717,7 +717,7 @@ type DetailCardProps = React.HTMLAttributes<HTMLDivElement>;
 
 ### Dialog
 ```ts
-const Dialog: React.FC<DialogProps>
+const Dialog: React.FC<DialogProps & CloseOnNavigateProps>
 ```
 
 ### DialogCancel
@@ -1807,7 +1807,7 @@ interface PluginOption { id: string; label: string; description?: string; config
 
 ### Popover
 ```ts
-const Popover: React.FC<PopoverProps>
+const Popover: React.FC<PopoverProps & CloseOnNavigateProps>
 ```
 
 ### PopoverAnchor
@@ -2492,7 +2492,7 @@ interface SettingsSectionProps { id: string; title?: string; keepTitle?: boolean
 
 ### Sheet
 ```ts
-const Sheet: React.FC<DialogProps>
+const Sheet: React.FC<DialogProps & CloseOnNavigateProps>
 ```
 
 ### SheetBody

@@ -11,6 +11,12 @@ import { Button, type ButtonProps } from "./Button";
 import { CancelButton } from "./CancelButton";
 import { IconButton } from "./IconButton";
 import { dialogWrapperClass, type DialogAnchor } from "./dialogAnchor";
+import {
+  OverlayNavigationProvider,
+  useClosingOverlayRoot,
+  useOverlayContentNavigation,
+  type CloseOnNavigateProps,
+} from "./closeOnNavigate";
 import type {
   DialogDescriptionProps,
   DialogPortalProps,
@@ -20,7 +26,20 @@ import type {
   PrimitiveButtonProps,
 } from "./primitive-props";
 
-const Dialog: React.FC<DialogProps> = DialogPrimitive.Root;
+const Dialog: React.FC<DialogProps & CloseOnNavigateProps> = ({
+  open,
+  defaultOpen,
+  onOpenChange,
+  closeOnNavigate,
+  ...props
+}) => {
+  const overlay = useClosingOverlayRoot({ open, defaultOpen, onOpenChange, closeOnNavigate });
+  return (
+    <OverlayNavigationProvider value={overlay.navigation}>
+      <DialogPrimitive.Root {...props} open={overlay.open} onOpenChange={overlay.setOpen} />
+    </OverlayNavigationProvider>
+  );
+};
 
 const DialogTrigger: React.ForwardRefExoticComponent<
   PrimitiveButtonProps & React.RefAttributes<HTMLButtonElement>
@@ -81,8 +100,9 @@ interface DialogContentExtraProps {
 const DialogContent = React.forwardRef<
   HTMLDivElement,
   DialogContentProps & DialogContentExtraProps
->(({ className, children, size, hideCloseButton, closeDisabled = false, anchor = "center", flush = false, onEscapeKeyDown, ...props }, ref) => {
+>(({ className, children, size, hideCloseButton, closeDisabled = false, anchor = "center", flush = false, onEscapeKeyDown, onClickCapture, onCloseAutoFocus, ...props }, ref) => {
   const { isLowPower } = usePerformance();
+  const navigation = useOverlayContentNavigation({ onClickCapture, onCloseAutoFocus });
   // Expose the content element so popovers/comboboxes inside the dialog portal
   // INTO it, otherwise the modal scroll-lock blocks their internal scrolling.
   const [content, setContent] = React.useState<HTMLDivElement | null>(null);
@@ -109,6 +129,7 @@ const DialogContent = React.forwardRef<
             className,
           )}
           {...props}
+          {...navigation}
           onEscapeKeyDown={(event) => {
             // An open suggestion list inside the dialog owns this Escape.
             if (isEscapeOwnedByOpenCombobox(event.target)) {
