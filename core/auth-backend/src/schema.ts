@@ -44,6 +44,11 @@ export const user = pgTable(
      * While it is set, the account cannot Connect another sign-in method.
      */
     adminSetPassword: boolean("admin_set_password").notNull().default(false),
+    /**
+     * Set while an administrator has disabled the account: no credential acts
+     * as this user (see `disabled-accounts.ts`). Cleared by enabling it.
+     */
+    disabledAt: timestamp("disabled_at"),
   },
   (t) => ({
     // Email is unique regardless of case: external sign-ins and invites match

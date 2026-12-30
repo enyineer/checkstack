@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import type { RealUser, ScopedQueryRunner } from "@checkstack/backend-api";
 import { withScopedTransaction } from "@checkstack/backend-api";
 import * as schema from "../schema";
+import { isUserDisabled } from "../disabled-accounts";
 import type { AuthCache } from "../auth-cache";
 import {
   loadEffectiveRoleRules,
@@ -43,7 +44,10 @@ export const readEnrichedUser = async ({
   authCache: AuthCache;
   /** The capability registry (presets and capability-based roles resolve against it). */
   getCapabilities: CapabilityRegistryProvider;
-}): Promise<RealUser> => {
+}): Promise<RealUser | undefined> => {
+  // A disabled account is nobody, whichever credential asked.
+  if (await isUserDisabled({ runner, userId: user.id })) return;
+
   // 1. Get the user's role ids, served cache-first (membership changes only on
   //    rare admin edits, but this join ran on EVERY authenticated request). The
   //    miss loader's join to `role` filters out orphaned `user_role` rows whose
@@ -130,7 +134,7 @@ export const enrichUser = async ({
   db: SafeDatabase<typeof schema>;
   authCache: AuthCache;
   getCapabilities: CapabilityRegistryProvider;
-}): Promise<RealUser> =>
+}): Promise<RealUser | undefined> =>
   readEnrichedUser({ user, runner: db, authCache, getCapabilities });
 
 /**

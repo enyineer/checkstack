@@ -148,6 +148,11 @@ export const IdentityAuditActionSchema = z.enum([
    * user's address (a later case variant of an existing one).
    */
   "email-deduplicated",
+  /** An administrator disabled the account. */
+  "user-disabled",
+  "user-enabled",
+  /** An administrator revoked API tokens or connected apps of another user. */
+  "user-access-revoked",
   /** Somebody who signs in through a provider also set a password. */
   "password-added",
   /**

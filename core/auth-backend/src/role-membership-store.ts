@@ -1,4 +1,4 @@
-import { and, eq, exists, inArray, lt, ne, sql } from "drizzle-orm";
+import { and, eq, exists, inArray, lt, ne, sql, isNull } from "drizzle-orm";
 import { ORPCError } from "@orpc/server";
 import type {
   SafeDatabase,
@@ -219,6 +219,26 @@ export class RoleMembershipStore {
    * at the same moment are handled one after the other and the second one sees
    * what the first one did, on every pod.
    */
+  /**
+   * Refuse, under the administrators lock, to stop the last administrator who
+   * can sign in. Run it in the transaction that disables the account.
+   */
+  async assertNotLastAdministrator({
+    runner,
+    userId,
+  }: {
+    runner: ScopedQueryRunner<typeof schema>;
+    userId: string;
+  }): Promise<void> {
+    const { anotherRemains } = await this.lockAndCheckAdministrators({ runner, userId });
+    if (!anotherRemains) {
+      throw new ORPCError("FORBIDDEN", {
+        message:
+          "This is the last administrator. Make another person an administrator first.",
+      });
+    }
+  }
+
   private async lockAndCheckAdministrators({
     runner,
     userId,
@@ -241,10 +261,12 @@ export class RoleMembershipStore {
     const others = await runner
       .select({ userId: schema.userRole.userId })
       .from(schema.userRole)
+      .innerJoin(schema.user, eq(schema.user.id, schema.userRole.userId))
       .where(
         and(
           eq(schema.userRole.roleId, ADMIN_ROLE_ID),
           ne(schema.userRole.userId, userId),
+          isNull(schema.user.disabledAt),
         ),
       )
       .limit(1);

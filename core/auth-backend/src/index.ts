@@ -67,6 +67,11 @@ import { carryOverRenamedPluginAccess } from "./renamed-plugins";
 import { selectAccessRulesToRemove } from "./plugin-access-rule-cleanup";
 import { createAuthCache, type AuthCache } from "./auth-cache";
 import { createConsentGuardPlugin, UNUSED_OAUTH_PATHS } from "./consent-guard";
+import {
+  assertAccountEnabled,
+  createDisabledAccountPlugin,
+  isUserDisabled,
+} from "./disabled-accounts";
 import { createPasswordReset } from "./password-reset";
 import { createSocialLinkingHooks } from "./social-account-linking";
 import { createLinkByCodeService } from "./link-by-code";
@@ -391,7 +396,7 @@ export default createBackendPlugin({
             authCache,
             getCapabilities,
           });
-          return toPersonalAccessTokenPrincipal({ owner, tokenId: row.id });
+          return owner && toPersonalAccessTokenPrincipal({ owner, tokenId: row.id });
         }
 
         // Bearer OAuth-access-token branch (AI platform MCP / OAuth AS).
@@ -441,6 +446,7 @@ export default createBackendPlugin({
                 authCache: resolvedAuthCache,
                 getCapabilities,
               });
+              if (!base) return;
               const catalogRows = await tx
                 .select({ id: schema.accessRule.id })
                 .from(schema.accessRule);
@@ -873,6 +879,8 @@ export default createBackendPlugin({
                       mcpOAuthConfig.allowDynamicClientRegistration,
                     accessRuleIds: scopeRuleIds,
                     hashToken: (token: string) => hashOAuthToken(token),
+                    assertAccountEnabled: (userId) =>
+                      assertAccountEnabled({ runner: database, userId }),
                     accessTokenTtlSeconds: mcpOAuthConfig.accessTokenTtlSeconds,
                     refreshTokenTtlSeconds:
                       mcpOAuthConfig.refreshTokenTtlSeconds,
@@ -1014,6 +1022,10 @@ export default createBackendPlugin({
               },
               session: {
                 create: {
+                  // Every sign-in method ends here.
+                  before: async (session) => {
+                    await assertAccountEnabled({ runner: database, userId: session.userId });
+                  },
                   after: async (session) => {
                     // First sign-in ends an admin invite's linking window.
                     await socialLinking.onSessionCreated({
@@ -1051,6 +1063,9 @@ export default createBackendPlugin({
             // @better-auth/oauth-provider hold in managed-overrides.json).
             plugins: [
               checkstackBridge,
+              createDisabledAccountPlugin({
+                isDisabled: (userId) => isUserDisabled({ runner: database, userId }),
+              }),
               // Per-email failure throttle on /sign-in/email, independent of
               // the (spoofable-by-default) client IP. Shared-DB counter.
               createEmailSignInThrottlePlugin({

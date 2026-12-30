@@ -111,6 +111,8 @@ const UserDtoSchema = z.object({
   emailVerified: z.boolean(),
   /** Admin-created and never signed in (first external sign-in may link). */
   invitedPending: z.boolean(),
+  /** Set while an administrator has disabled the account. */
+  disabled: z.boolean(),
 });
 
 const AccessRuleDtoSchema = z.object({
@@ -635,6 +637,10 @@ export const authContract = {
             .max(500)
             .optional()
             .describe("Maximum users to return. Omit for all users."),
+          includeDisabled: z
+            .boolean()
+            .optional()
+            .describe("Also return disabled accounts. They are left out by default."),
         })
         .optional(),
     )
@@ -853,6 +859,76 @@ export const authContract = {
       }),
     )
     .output(ResourceSearchOutputSchema),
+
+  setUserDisabled: proc({
+    docs: {
+      summary: "Disable or enable a user account",
+      sideEffects: [
+        "Disabling signs the user out at once on every instance and refuses every sign-in method, API token and connected AI tool of the account until it is enabled again. Nothing but the sessions is deleted.",
+        "Enabling restores API tokens and connected AI tools, not the old sessions.",
+      ],
+      notes: [
+        "You cannot disable yourself or the last administrator, and only an administrator can disable or enable an administrator (FORBIDDEN).",
+      ],
+      idempotent: true,
+    },
+    ai: {
+      label: "Disable or enable user",
+      effect: "destructive",
+      description:
+        "Disable a user account so it cannot sign in and its API tokens and connected AI tools stop working, or enable it again. Find the user id with {{tool:auth.getUsers}} (pass includeDisabled to find disabled accounts).",
+    },
+    userType: "user",
+    interactiveOnly: true,
+    access: [authAccess.users.manage],
+  })
+    .input(z.object({ userId: ResourceIdSchema, disabled: z.boolean() }))
+    .output(z.object({ disabled: z.boolean() })),
+
+  listUserAccessTokens: proc({
+    docs: {
+      summary: "List another user's API tokens (admin)",
+      description: "Names, dates and states of a user's personal access tokens. The tokens themselves are never stored or returned.",
+    },
+    ai: {
+      label: "List a user's API tokens",
+      effect: "read",
+      description:
+        "List the personal access tokens (API tokens) of one user: name, prefix, created, last used and expiry, never the token. Needs the manage-users permission; find the user id with {{tool:auth.getUsers}}.",
+    },
+    userType: "user",
+    access: [authAccess.users.manage],
+  })
+    .input(z.object({ userId: ResourceIdSchema }))
+    .output(z.object({ tokens: z.array(personalAccessTokenSchema) })),
+
+  revokeUserAccessTokens: proc({
+    docs: {
+      summary: "Revoke API tokens of another user (admin)",
+      sideEffects: [
+        "Anything using a revoked token stops working immediately. Cannot be undone.",
+        "Recorded in the identity audit log.",
+      ],
+      notes: ["Only an administrator can revoke an administrator's tokens (FORBIDDEN)."],
+      idempotent: true,
+    },
+    ai: {
+      label: "Revoke a user's API tokens",
+      effect: "destructive",
+      description:
+        "Revoke one personal access token (API token) of a user, or all of them when no token id is given. Token ids come from {{tool:auth.listUserAccessTokens}}. Cannot be undone.",
+    },
+    userType: "user",
+    interactiveOnly: true,
+    access: [authAccess.users.manage],
+  })
+    .input(
+      z.object({
+        userId: ResourceIdSchema,
+        tokenId: ResourceIdSchema.optional().describe("Omit to revoke every token of the user."),
+      }),
+    )
+    .output(z.object({ revoked: z.number().int() })),
 
   deleteUser: proc({
     docs: {

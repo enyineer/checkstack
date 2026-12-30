@@ -16,6 +16,7 @@ export function buildMcpProviderOptions({
   allowDynamicClientRegistration,
   accessRuleIds,
   hashToken,
+  assertAccountEnabled = async () => {},
   accessTokenTtlSeconds = OAUTH_TOKEN_TTL_BOUNDS.accessToken.default,
   refreshTokenTtlSeconds = OAUTH_TOKEN_TTL_BOUNDS.refreshToken.default,
 }: {
@@ -23,6 +24,8 @@ export function buildMcpProviderOptions({
   allowDynamicClientRegistration: boolean;
   accessRuleIds: string[];
   hashToken: (token: string) => string | Promise<string>;
+  /** Throws for a disabled account: no token is issued or answered for it. */
+  assertAccountEnabled?: (userId: string) => Promise<void>;
   /** Access token lifetime (seconds); admin-configurable, default 1h. */
   accessTokenTtlSeconds?: number;
   /** Sliding refresh token lifetime (seconds); default 30 days. */
@@ -43,6 +46,16 @@ export function buildMcpProviderOptions({
     // a client that SENDS `application_type` is never overridden.
     clientRegistrationDefaultApplicationType: "infer",
     storeTokens: { hash: hashToken },
+    // Runs for the code and refresh grants before anything is rotated, so a
+    // refresh token works again once the account is enabled.
+    customTokenResponseFields: async ({ user }) => {
+      if (user) await assertAccountEnabled(user.id);
+      return {};
+    },
+    customUserInfoClaims: async ({ user }) => {
+      await assertAccountEnabled(user.id);
+      return {};
+    },
     accessTokenExpiresIn: accessTokenTtlSeconds,
     // Sliding: each refresh-token rotation issues a new token valid for this
     // long, so an actively used client stays signed in indefinitely while an

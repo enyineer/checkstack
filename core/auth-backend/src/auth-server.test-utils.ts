@@ -154,8 +154,42 @@ export async function startAuthServer({
       }),
     );
 
+  const principalOf = async (headers: Record<string, string>) => {
+    const service = running.plugin.providedServices.find(
+      (provided) => "authenticate" in (provided.impl as object) || "validate" in (provided.impl as object),
+    )!.impl as { authenticate?: (r: Request) => Promise<unknown>; validate?: (r: Request) => Promise<unknown> };
+    const req = new Request(`${baseUrl}/api/catalog/x`, { headers });
+    return (await (service.validate ?? service.authenticate)!(req)) as
+      | { id: string }
+      | undefined;
+  };
+
+  /** An OAuth token request, which is form encoded. */
+  const formRequest = async ({
+    path,
+    fields,
+    headers = {},
+  }: {
+    path: string;
+    fields: Record<string, string>;
+    headers?: Record<string, string>;
+  }) =>
+    running.handler(
+      new Request(`${baseUrl}/api/auth${path}`, {
+        method: "POST",
+        headers: {
+          origin: baseUrl,
+          [PEER_IP_HEADER]: "198.51.100.7",
+          "content-type": "application/x-www-form-urlencoded",
+          ...headers,
+        },
+        body: new URLSearchParams(fields).toString(),
+      }),
+    );
+
   return {
     db: testDb.db,
+    formRequest,
     settings,
     logger,
     messages,
@@ -203,15 +237,9 @@ export async function startAuthServer({
         .join("; ");
     },
     /** Who the platform thinks a browser is: the real `authenticate`. */
-    whoIs: async (cookie: string) => {
-      const service = running.plugin.providedServices.find(
-        (provided) => "authenticate" in (provided.impl as object) || "validate" in (provided.impl as object),
-      )!.impl as { authenticate?: (r: Request) => Promise<unknown>; validate?: (r: Request) => Promise<unknown> };
-      const req = new Request(`${baseUrl}/api/catalog/x`, { headers: { cookie } });
-      return (await (service.validate ?? service.authenticate)!(req)) as
-        | { id: string }
-        | undefined;
-    },
+    whoIs: (cookie: string) => principalOf({ cookie }),
+    /** The same for any credential a request can carry. */
+    principalOf,
     stop: async () => {
       await running.plugin.cleanup();
       for (const [key, value] of Object.entries(env)) {

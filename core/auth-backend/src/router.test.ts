@@ -864,6 +864,11 @@ describe("Auth Router", () => {
     mockDb.select.mockImplementationOnce(() => ({
       from: mock(() => createChain([{ userId: "existing-user-id" }])),
     }));
+    // The disabled check: an enabled account.
+    mockDb.select.mockImplementationOnce(() => ({
+      from: mock(() => createChain([])),
+    }));
+
     // Mock the email-verification refresh lookup (already verified)
     mockDb.select.mockImplementationOnce(() => ({
       from: mock(() => createChain([{ email: "x@example.com", emailVerified: true }])),
@@ -926,6 +931,11 @@ describe("Auth Router", () => {
     mockDb.select.mockImplementationOnce(() => ({
       from: mock(() => createChain([{ userId: "existing-user-id" }])),
     }));
+    // The disabled check: an enabled account.
+    mockDb.select.mockImplementationOnce(() => ({
+      from: mock(() => createChain([])),
+    }));
+
     // Mock the email-verification refresh lookup (already verified)
     mockDb.select.mockImplementationOnce(() => ({
       from: mock(() => createChain([{ email: "x@example.com", emailVerified: true }])),

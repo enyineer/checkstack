@@ -30,8 +30,10 @@ const INTERACTIVE_ONLY = [
   "revokeAllUserSessions",
   "revokeMySession",
   "revokePersonalAccessToken",
+  "revokeUserAccessTokens",
   "revokeUserSession",
   "setMcpOAuthSettings",
+  "setUserDisabled",
   "updateCurrentUser",
 ];
 
