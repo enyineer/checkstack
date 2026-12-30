@@ -71,6 +71,7 @@ import { createScopedSystemAccessResolver } from "./system-access-resolver";
 import { AiSystemScopeRegistry } from "./system-scope";
 import { createChatService } from "./chat/chat-service";
 import { createChatConnectionResolver } from "./chat/connection-resolver";
+import { deleteUserData } from "./user-data-cleanup";
 import { createChatRequestHandler } from "./chat/chat-handler";
 import { createToolInputRedactor } from "./redact-input";
 import { createActiveChatStreams } from "./chat/active-streams";
@@ -109,6 +110,12 @@ export default createBackendPlugin({
     // (so a stream never holds the drain up and is never cut mid-event), and
     // the client offers to resume on a surviving pod.
     const chatStreams = createActiveChatStreams();
+    env.onUserDeleted({
+      handler: async ({ userId, tx }) => {
+        await deleteUserData({ db: tx, userId });
+      },
+    });
+
     env.registerShutdownHook({
       name: "end-chat-streams",
       phase: "quiesce",
