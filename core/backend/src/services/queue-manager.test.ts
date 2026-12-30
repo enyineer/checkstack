@@ -1100,6 +1100,37 @@ describe("QueueManagerImpl - a start that fails", () => {
   });
 });
 
+describe("QueueManagerImpl - a queue that cannot be created during a switch", () => {
+  test("stays failed until it runs on the new backend", async () => {
+    let refusals = 0;
+    const next = fakePlugin("next", {
+      queueFactory: () => {
+        // Let the connection test through; refuse queue creation after it.
+        if (next.created.length > 0 && refusals-- > 0) throw new Error("no room");
+        return new FakeQueue();
+      },
+    });
+    const registry = new QueuePluginRegistryImpl();
+    for (const plugin of [fakePlugin("memory"), next]) {
+      registry.register({ plugin, owner: { pluginId: `queue-${plugin.id}`, firstParty: true } });
+    }
+    const manager = new QueueManagerImpl(registry, memoryConfigService(), noopLogger, skippedJobs(), noLock);
+    await manager.getQueue("a").consume({ consumer: async () => {}, options: { consumerGroup: "g" } });
+    await manager.loadConfiguration();
+
+    refusals = 2;
+    await manager.setActiveBackend({ pluginId: "next", config: {} });
+    expect(manager.getStartFailure()).toContain("no room");
+
+    await manager.pollOnce();
+    expect(manager.getStartFailure()).toContain("no room");
+
+    await manager.pollOnce();
+    expect(manager.getStartFailure()).toBeUndefined();
+    expect(next.created.at(-1)!.consumers).toBe(1);
+  });
+});
+
 describe("QueueManagerImpl - switches made on two instances", () => {
   test("each switch gets its own version and both instances end on the last one", async () => {
     const config = memoryConfigService();

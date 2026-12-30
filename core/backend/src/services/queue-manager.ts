@@ -94,6 +94,11 @@ export class QueueManagerImpl implements QueueManager {
 
   // Stable queue proxies - survive backend switches
   private queueProxies = new Map<string, QueueProxy<unknown>>();
+  /** The backend and config each queue runs on, by queue name. */
+  private readonly queueBackends = new Map<
+    string,
+    { plugin: QueuePlugin<unknown>; config: unknown }
+  >();
 
   /** The readable names of this process's jobs. */
   private readonly jobLabels = new JobLabels();
@@ -190,9 +195,7 @@ export class QueueManagerImpl implements QueueManager {
         const failures: string[] = [];
         for (const [name, proxy] of this.queueProxies) {
           try {
-            await (proxy.getDelegate()
-              ? proxy.startFailedConsumers()
-              : this.attachQueue({ plugin, name, proxy }));
+            await this.startQueue({ plugin, name, proxy });
           } catch (error) {
             this.logger.error(`Failed to start queue '${name}'`, error);
             failures.push(extractErrorMessage(error));
@@ -218,6 +221,64 @@ export class QueueManagerImpl implements QueueManager {
     return this.loadingBackend;
   }
 
+  /**
+   * Bring one queue up on the active backend: attach it, move it there when a
+   * switch could not, or start what did not start on it.
+   */
+  private async startQueue({
+    plugin,
+    name,
+    proxy,
+  }: {
+    plugin: QueuePlugin<unknown>;
+    name: string;
+    proxy: QueueProxy<unknown>;
+  }): Promise<void> {
+    if (!proxy.getDelegate()) {
+      await this.attachQueue({ plugin, name, proxy });
+      return;
+    }
+    const running = this.queueBackends.get(name);
+    if (running?.plugin === plugin && running.config === this.activeConfig) {
+      await proxy.startFailedConsumers();
+      return;
+    }
+    await this.moveQueue({ plugin, config: this.activeConfig, name, proxy });
+  }
+
+  /** Replace the queue behind `proxy` with one of `plugin` with `config`. */
+  private async moveQueue({
+    plugin,
+    config,
+    name,
+    proxy,
+  }: {
+    plugin: QueuePlugin<unknown>;
+    config: unknown;
+    name: string;
+    proxy: QueueProxy<unknown>;
+  }): Promise<ReplacedDelegate> {
+    const running = this.queueBackends.get(name);
+    const storage =
+      running?.plugin === plugin
+        ? plugin.storageKey?.({ config: running.config })
+        : undefined;
+    const sameStorage =
+      storage !== undefined && storage === plugin.storageKey?.({ config });
+    const before = proxy.getDelegate();
+    try {
+      return await proxy.replaceDelegate({
+        create: () => plugin.createQueue({ name, config, logger: this.logger }),
+        sameStorage,
+      });
+    } finally {
+      // Also when a consumer failed to start: the new queue is in place.
+      if (proxy.getDelegate() !== before) {
+        this.queueBackends.set(name, { plugin, config });
+      }
+    }
+  }
+
   private markStartFailed({ reason }: { reason: string }): void {
     this.startFailure = reason;
     this.unavailableReason = reason;
@@ -238,13 +299,10 @@ export class QueueManagerImpl implements QueueManager {
     name: string;
     proxy: QueueProxy<T>;
   }): Promise<void> {
-    await proxy.attach({
-      queue: plugin.createQueue<T>({
-        name,
-        config: this.activeConfig,
-        logger: this.logger,
-      }),
-    });
+    const config = this.activeConfig;
+    const queue = plugin.createQueue<T>({ name, config, logger: this.logger });
+    this.queueBackends.set(name, { plugin, config });
+    await proxy.attach({ queue });
   }
 
   getQueue<T>(name: string): Queue<T> {
@@ -293,6 +351,7 @@ export class QueueManagerImpl implements QueueManager {
     if (plugin.id !== this.resolveActiveId()) return;
     this.backendReady = false;
     this.startFailure = undefined;
+    this.queueBackends.clear();
     const reason = `${plugin.label} was removed with its plugin. Choose another queue.`;
     this.unavailableReason = reason;
     this.logger.error(
@@ -514,14 +573,6 @@ export class QueueManagerImpl implements QueueManager {
     config: unknown;
     version: number;
   }): Promise<ReplacedDelegate> {
-    const oldPlugin = this.registry.getPlugin(this.resolveActiveId());
-    const oldStorage =
-      this.backendReady && oldPlugin === plugin
-        ? plugin.storageKey?.({ config: this.activeConfig })
-        : undefined;
-    const sameStorage =
-      oldStorage !== undefined && oldStorage === plugin.storageKey?.({ config });
-
     this.pointerId = plugin.id;
     this.activeConfig = config;
     this.configVersion = version;
@@ -537,11 +588,7 @@ export class QueueManagerImpl implements QueueManager {
     };
     for (const [name, proxy] of this.queueProxies) {
       try {
-        const result = await proxy.replaceDelegate({
-          create: () =>
-            plugin.createQueue({ name, config, logger: this.logger }),
-          sameStorage,
-        });
+        const result = await this.moveQueue({ plugin, config, name, proxy });
         total.migratedRecurringJobs += result.migratedRecurringJobs;
         total.movedJobs += result.movedJobs;
         total.warnings.push(...result.warnings);
