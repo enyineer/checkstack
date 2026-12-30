@@ -33,7 +33,7 @@ export function OutboundProxySettingsPage(): React.ReactElement {
     client.describeTrustedCertificates.useGatedQuery(),
   );
   const artifacts = readyData(client.listOfflineArtifacts.useGatedQuery());
-  const { secretNames } = useSecretNames();
+  const { secretNames, loaded: namesLoaded } = useSecretNames();
   const save = client.updateOutboundProxySettings.useMutation({
     toast: {
       ok: CHANGES_SAVED,
@@ -84,7 +84,7 @@ export function OutboundProxySettingsPage(): React.ReactElement {
           />
           <MirrorsSection
             saved={value.mirrorRules ?? []}
-            secretNames={secretNames ?? []}
+            secretNames={namesLoaded ? secretNames : undefined}
             saving={save.isPending}
             onSave={(rules) => save.mutateAsync({ mirrorRules: rules })}
             onTest={(input) => testRule.mutateAsync(input)}

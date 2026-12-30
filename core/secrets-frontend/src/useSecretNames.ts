@@ -13,6 +13,8 @@ import { SecretsApi } from "@checkstack/secrets-common";
 export function useSecretNames(): {
   secretNames: string[];
   isLoading: boolean;
+  /** False while loading, denied or failed: an empty list then says nothing. */
+  loaded: boolean;
 } {
   const client = usePluginClient(SecretsApi);
   // Gated: a caller without secret read (e.g. a team-scoped script author with
@@ -24,5 +26,6 @@ export function useSecretNames(): {
   return {
     secretNames: readyData(query) ?? [],
     isLoading: query.state === "loading",
+    loaded: query.state === "ready",
   };
 }

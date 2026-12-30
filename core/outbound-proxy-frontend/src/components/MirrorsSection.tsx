@@ -48,7 +48,8 @@ export function MirrorsSection({
   onTest,
 }: {
   saved: readonly MirrorRule[];
-  secretNames: readonly string[];
+  /** Undefined while the names could not be read. */
+  secretNames: readonly string[] | undefined;
   saving: boolean;
   onSave: (rules: MirrorRule[]) => Promise<unknown>;
   onTest: (input: {
@@ -153,9 +154,10 @@ export function MirrorsSection({
           const ruleDirty =
             baselineRule === undefined ||
             !sameRules({ a: [rule], b: [baselineRule] });
+          // Only a list that was read can say a secret is gone.
           const missingSecret =
             rule.credentialsSecretName !== undefined &&
-            !secretNames.includes(rule.credentialsSecretName);
+            secretNames?.includes(rule.credentialsSecretName) === false;
           return (
             <Panel key={rule.id} className="space-y-3">
               <div className="flex flex-wrap items-center gap-2">
@@ -247,7 +249,10 @@ export function MirrorsSection({
                   label="Sign in with (a secret)"
                   htmlFor={`rule-secret-${rule.id}`}
                   hint={
-                    rule.credentialsScheme === "basic"
+                    secretNames === undefined &&
+                    rule.credentialsSecretName !== undefined
+                      ? "The list of secrets could not be read, so this name is not checked."
+                      : rule.credentialsScheme === "basic"
                       ? "The secret's value is user:password."
                       : "The secret's value is the token."
                   }
@@ -270,12 +275,12 @@ export function MirrorsSection({
                     <SelectContent>
                       <SelectItem value={NO_SECRET}>No credentials</SelectItem>
                       {rule.credentialsSecretName !== undefined &&
-                        !secretNames.includes(rule.credentialsSecretName) && (
+                        !secretNames?.includes(rule.credentialsSecretName) && (
                           <SelectItem value={rule.credentialsSecretName}>
                             {rule.credentialsSecretName}
                           </SelectItem>
                         )}
-                      {secretNames.map((name) => (
+                      {secretNames?.map((name) => (
                         <SelectItem key={name} value={name}>
                           {name}
                         </SelectItem>
