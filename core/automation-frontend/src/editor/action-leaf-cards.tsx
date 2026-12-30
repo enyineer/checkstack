@@ -1,3 +1,4 @@
+import { lineListText, linesOf } from "./line-list.logic";
 import React from "react";
 import { HelpLabel } from "./HelpLabel";
 import { Link } from "react-router";
@@ -327,6 +328,7 @@ export const SetSubjectActionBody: React.FC<{
   completionProvider: TemplateCompletionProvider;
   disabled?: boolean;
 }> = ({ value, onChange, completionProvider, disabled }) => {
+  const [systemsDraft, setSystemsDraft] = React.useState<string>();
   const config = value.set_subject;
   const source = config.systems === undefined ? "from" : "systems";
   const mode = config.mode ?? "replace";
@@ -375,16 +377,14 @@ export const SetSubjectActionBody: React.FC<{
           <Label className="text-xs">System ids, one per line</Label>
           <Textarea
             className="min-h-16 font-mono text-xs"
-            value={(config.systems ?? []).join("\n")}
-            onChange={(event) =>
-              update({
-                systems: event.target.value
-                  .split("\n")
-                  .map((line) => line.trim())
-                  .filter((line) => line.length > 0),
-                mode,
-              })
-            }
+            value={lineListText({
+              draft: systemsDraft,
+              lines: config.systems ?? [],
+            })}
+            onChange={(event) => {
+              setSystemsDraft(event.target.value);
+              update({ systems: linesOf({ text: event.target.value }), mode });
+            }}
             placeholder={"{{ trigger.payload.systemIds }}"}
             disabled={disabled}
           />

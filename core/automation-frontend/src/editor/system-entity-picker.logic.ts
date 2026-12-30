@@ -45,3 +45,23 @@ export function shouldStartManual({
   if (value.includes("{{")) return true;
   return !knownSystemIds.has(value);
 }
+
+/**
+ * Whether the picker shows its text field now. `choice` is what the operator
+ * picked (or typed); without one it follows the value. While the systems are
+ * still loading (`knownSystemIds` undefined) only a template is known to need
+ * the text field: every id would otherwise count as unknown.
+ */
+export function isManualEntry({
+  choice,
+  value,
+  knownSystemIds,
+}: {
+  choice: boolean | undefined;
+  value: string;
+  knownSystemIds: ReadonlySet<string> | undefined;
+}): boolean {
+  if (choice !== undefined) return choice;
+  if (!knownSystemIds) return value.includes("{{");
+  return shouldStartManual({ value, knownSystemIds });
+}
