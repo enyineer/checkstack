@@ -5,7 +5,7 @@ import { createSecurityHeadersMiddleware } from "./security-headers";
 
 function app() {
   const registry = createPublicPathRegistry();
-  const points = registry.extensionPoint({ plugin: { pluginId: "triage" } });
+  const points = registry.extensionPoint({ plugin: { pluginId: "triage", title: "Triage" } });
   points.allowFraming({ pathPrefix: "/triage/wall" });
   const hono = new Hono();
   hono.use(

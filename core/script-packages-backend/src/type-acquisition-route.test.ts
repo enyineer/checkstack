@@ -8,11 +8,11 @@ import type { AuthService } from "@checkstack/backend-api";
 import { createTypeClosureHttpHandler } from "./type-acquisition-route";
 import { storePaths } from "./data-dir";
 
-const auth: AuthService = {
+/** Only `authenticate` is used by the handler. */
+const stub: Pick<AuthService, "authenticate"> = {
   authenticate: async () => ({ type: "service", pluginId: "test" }),
-  getCredentials: async () => ({ headers: {} }),
-  getAnonymousAccessRules: async () => [],
 };
+const auth = stub as unknown as AuthService;
 
 describe("createTypeClosureHttpHandler", () => {
   let storeRoot: string;

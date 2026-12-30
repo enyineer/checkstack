@@ -152,7 +152,8 @@ export function createTypeClosureHttpHandler({
 
 async function isDirectory(dir: string): Promise<boolean> {
   try {
-    return (await stat(dir)).isDirectory();
+    const stats = await stat(dir);
+    return stats.isDirectory();
   } catch {
     return false;
   }

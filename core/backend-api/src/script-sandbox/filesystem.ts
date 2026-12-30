@@ -1,6 +1,6 @@
 import type { FilesystemPolicy } from "@checkstack/common";
 import { existsSync, realpathSync } from "node:fs";
-import { resolve as resolvePath } from "node:path";
+import path from "node:path";
 import type { SandboxCapabilities } from "./capabilities";
 import { isolationErrorReason } from "./readiness";
 import type { NetworkDecision } from "./network";
@@ -201,7 +201,7 @@ function resolveConfinedCwd({
   realpath: (path: string) => string;
 }): { dir: string } | { reason: string } {
   if (cwd === undefined) return { dir: scratchDir };
-  const requested = resolvePath(cwd);
+  const requested = path.resolve(cwd);
   if (isWithin({ path: requested, root: scratchDir })) return { dir: requested };
   let resolved: string;
   try {

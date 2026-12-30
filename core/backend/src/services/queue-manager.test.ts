@@ -86,7 +86,7 @@ class FakeQueue implements Queue<unknown> {
     this.enqueued.push(data);
     return "job-id";
   }
-  async consume() {
+  async consume(_args?: { options: { consumerGroup: string } }) {
     this.consumers++;
     return {
       close: async () => {
@@ -1074,7 +1074,7 @@ describe("QueueManagerImpl - a start that fails", () => {
         const queue = new FakeQueue();
         const consume = queue.consume.bind(queue);
         queue.consume = async (args) => {
-          if (args.options.consumerGroup === "a" && refused-- > 0) throw new Error("no room");
+          if (args?.options.consumerGroup === "a" && refused-- > 0) throw new Error("no room");
           return consume(args);
         };
         return queue;

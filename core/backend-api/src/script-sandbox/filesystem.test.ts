@@ -357,7 +357,6 @@ describe("extraReadOnlyPaths", () => {
       caps: { ...LINUX_BWRAP, netEgressRootless: true },
       inputs: { scratchDir: "/tmp/run", extraReadOnlyPaths: ["/opt/chromium"] },
       network: { kind: "namespaced", mode: "allowlist", nftRuleset: "x" },
-      nftRulesetPath: "/tmp/run/egress.nft",
       pathExists: exists,
       realpath: (path) => path,
     });

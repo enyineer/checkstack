@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { decrypt, encrypt } from "@checkstack/backend-api/host";
-import { rotateStoredValue } from "./reencrypt-secrets";
+import { reencryptAllSecrets, rotateStoredValue } from "./reencrypt-secrets";
 
 const OLD_KEY = "11".repeat(32);
 const NEW_KEY = "22".repeat(32);
@@ -55,5 +55,32 @@ describe("rotateStoredValue", () => {
       value: "a:b:c",
       failed: false,
     });
+  });
+});
+
+describe("reencryptAllSecrets", () => {
+  afterAll(() => useKeys(saved));
+
+  it("does not report completion when a row changed while it ran", async () => {
+    useKeys({ key: OLD_KEY });
+    const stored = encrypt("value");
+    useKeys({ key: NEW_KEY, previous: OLD_KEY });
+    const updates: string[] = [];
+    const result = await reencryptAllSecrets({
+      client: {
+        query: async (text: string) => {
+          if (text.startsWith("SELECT to_")) return { rows: [{ present: true }], rowCount: 1 };
+          if (text.startsWith("UPDATE")) {
+            updates.push(text);
+            // Somebody else wrote the row, so the guarded update matches none.
+            return { rows: [], rowCount: 0 };
+          }
+          return { rows: [{ k0: "row-1", k1: "row-1", value: JSON.stringify(stored) }], rowCount: 1 };
+        },
+      },
+    });
+    expect(updates.length).toBeGreaterThan(0);
+    expect(result.complete).toBe(false);
+    expect(result.columns.flatMap((column) => column.changed).length).toBe(updates.length);
   });
 });

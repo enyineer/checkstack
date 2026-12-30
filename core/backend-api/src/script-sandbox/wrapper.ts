@@ -469,7 +469,6 @@ export function buildSpawnHardening({
     // uid/gid is ignored). `uid`/`gid` are undefined unless a drop was resolved.
     inputs: { ...filesystem, dropUid: uid, dropGid: gid },
     network: effectiveNetDecision,
-    nftRulesetPath,
   });
   switch (fsLayer.kind) {
     case "refused": {

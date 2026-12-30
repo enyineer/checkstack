@@ -190,8 +190,9 @@ export class QueueManagerImpl implements QueueManager {
         const failures: string[] = [];
         for (const [name, proxy] of this.queueProxies) {
           try {
-            if (proxy.getDelegate()) await proxy.startFailedConsumers();
-            else await this.attachQueue({ plugin, name, proxy });
+            await (proxy.getDelegate()
+              ? proxy.startFailedConsumers()
+              : this.attachQueue({ plugin, name, proxy }));
           } catch (error) {
             this.logger.error(`Failed to start queue '${name}'`, error);
             failures.push(extractErrorMessage(error));
