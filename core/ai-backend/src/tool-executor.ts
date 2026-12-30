@@ -164,6 +164,12 @@ export async function executeTool({
   // Opt-in usage reporting: the tool NAME only (a closed vocabulary), never
   // the arguments or the result.
   aiToolCallsCounter.current?.increment({ label: tool.id });
+  // Chat and MCP propose first, which runs the dry run. An unattended run has
+  // no proposal, so the same checks run here and reject the call with their
+  // issues before anything is written.
+  if (transport === "automation" && tool.effect !== "read" && tool.dryRun) {
+    await tool.dryRun({ input: validInput, principal, rpcClient, transport });
+  }
   const output = await tool.execute({
     input: validInput,
     principal,

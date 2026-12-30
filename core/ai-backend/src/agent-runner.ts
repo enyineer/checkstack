@@ -67,6 +67,7 @@ import type { AiToolResolver } from "./resolver";
 import type { AuditPrincipal } from "./propose-apply/store";
 import { buildLanguageModel } from "./chat/llm-provider";
 import { executeTool } from "./tool-executor";
+import { ToolValidationError } from "@checkstack/ai-backend-api";
 import { createActivationPrepareStep } from "./tools/activation.logic";
 import { renderGuidanceSections, type GuidanceRegistry } from "./guidance";
 import { composeAgentPrompt, toUntrustedModelOutput } from "./untrusted-data";
@@ -164,6 +165,16 @@ export function meteringPrincipal({ principal }: { principal: AuthUser }): Audit
 export interface AgentRunnerModelFns {
   generateText: typeof generateText;
   generateObject: typeof generateObject;
+}
+
+/** The error the model reads, with every validation issue it has to fix. */
+function describeToolFailure(error: unknown): string {
+  const message = extractErrorMessage(error);
+  if (!(error instanceof ToolValidationError)) return message;
+  const issues = error.issues
+    .filter((issue) => !message.includes(issue.message))
+    .map((issue) => `- ${issue.path.join(".")}: ${issue.message}`);
+  return [message, ...issues].join("\n");
 }
 
 export function createAgentRunner({
@@ -332,7 +343,7 @@ export function createAgentRunner({
             // result part and the unattended model self-corrects, instead of
             // returning `{ error }` as a success value it reads as data. An error
             // we threw ourselves (the memory cap) is re-thrown unchanged.
-            const message = extractErrorMessage(error);
+            const message = describeToolFailure(error);
             toolCalls.push({ tool: t.id, ok: false });
             if (recordToolCall) {
               await recordToolCall({
