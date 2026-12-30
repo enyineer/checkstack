@@ -1,3 +1,4 @@
+import { defaultCallFlowGraph } from "@checkstack/voice-common";
 import { describe, expect, it } from "bun:test";
 import {
   callRouter,
@@ -723,5 +724,77 @@ describe("testProviderConnection", () => {
         as: admin,
       }),
     ).toMatchObject({ code: "BAD_REQUEST" });
+  });
+});
+
+describe("calls in another language", () => {
+  const germanOnlyEnglishVoice: Partial<VoiceRouterDeps> = {
+    tts: {
+      speaks: async ({ locale }: { locale: string }) => locale === "en",
+    } as never,
+    calls: {
+      lastTestCallAt: async () => undefined,
+      requestCall: async () => ({ callId: "c" }),
+    } as never,
+    rpcClientAsUser: async () =>
+      ({
+        forPlugin: () => ({
+          getUserDeliveryChannels: async () => [
+            {
+              strategyId: "voice.voice",
+              contact: "+4915123456789",
+              userConfig: { phoneNumber: "+4915123456789" },
+            },
+          ],
+        }),
+      }) as never,
+  };
+
+  it("says which languages a voice speaks and speech recognition understands", async () => {
+    const { router } = setup({
+      extra: {
+        ...germanOnlyEnglishVoice,
+        speech: {
+          status: async (args?: { locale?: string }) => ({
+            available: args?.locale !== "de",
+            engineId: null,
+            reason: "no model",
+          }),
+          conversationEngine: () => engine,
+        } as never,
+      },
+    });
+    const status = await callRouter({
+      procedure: router.getVoiceStatus,
+      input: undefined,
+      as: admin,
+    });
+    expect(status).toMatchObject({
+      languages: [
+        { language: "en", voice: true, recognition: true },
+        { language: "de", voice: false, recognition: false },
+      ],
+    });
+  });
+
+  it("refuses a test call in a language no installed voice speaks, and places an English one", async () => {
+    const { router } = setup({
+      activeProviderId: "sip",
+      extra: germanOnlyEnglishVoice,
+    });
+    const error = await callRouterError({
+      procedure: router.testCall,
+      input: { language: "de", graph: defaultCallFlowGraph({ language: "de" }) },
+      as: admin,
+    });
+    expect(error).toMatchObject({ code: "PRECONDITION_FAILED" });
+    expect(error.message).toContain("No installed voice speaks German");
+    await expect(
+      callRouter({
+        procedure: router.testCall,
+        input: { language: "en", graph: defaultCallFlowGraph() },
+        as: admin,
+      }),
+    ).resolves.toMatchObject({ callId: "c" });
   });
 });

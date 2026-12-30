@@ -241,7 +241,7 @@ describe("a German call over a SIP trunk", () => {
           };
         },
       }),
-      speech: { stt },
+      speech: { stt, assistant: { respond: async () => undefined } },
       answerPauseMs: 0,
       onInput: async () => {},
       onSpeech: async () => {},
