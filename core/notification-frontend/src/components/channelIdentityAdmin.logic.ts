@@ -119,3 +119,23 @@ export function discoveryFromDraft({
     },
   };
 }
+
+/**
+ * Whether saving the draft would change the stored matching. Fields the chosen
+ * mode does not use are not saved, so they do not count; a draft that cannot be
+ * saved yet does.
+ */
+export function discoveryDraftDirty({
+  draft,
+  stored,
+  admin,
+}: {
+  draft: DiscoveryDraft;
+  stored: DiscoveryDraft;
+  admin: Pick<ChannelIdentityAdmin, "customField">;
+}): boolean {
+  if (JSON.stringify(draft) === JSON.stringify(stored)) return false;
+  const next = discoveryFromDraft({ draft, admin });
+  const before = discoveryFromDraft({ draft: stored, admin });
+  return !next.ok || !before.ok || JSON.stringify(next.discovery) !== JSON.stringify(before.discovery);
+}

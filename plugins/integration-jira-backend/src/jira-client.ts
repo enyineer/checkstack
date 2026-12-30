@@ -1,3 +1,4 @@
+import { withBoundedBody } from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/common";
 import type {
   JiraProject,
@@ -25,6 +26,8 @@ import {
  * Teams/Webex actions already use.
  */
 const JIRA_REQUEST_TIMEOUT_MS = 10_000;
+/** A bulk fetch of 100 issues is the largest answer Checkstack asks for. */
+const MAX_JIRA_RESPONSE_BYTES = 20 * 1024 * 1024;
 
 /**
  * Issue fields requested by the issue-lifecycle poller. Kept minimal: exactly
@@ -274,7 +277,7 @@ export function createJiraClient(options: JiraClientOptions) {
   async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const url = `${baseUrl.replace(/\/$/, "")}/rest/api/${apiVersion}${path}`;
 
-    const response = await fetch(url, {
+    const answer = await fetch(url, {
       ...init,
       headers: {
         Authorization: authHeader,
@@ -283,6 +286,10 @@ export function createJiraClient(options: JiraClientOptions) {
         ...init?.headers,
       },
       signal: init?.signal ?? AbortSignal.timeout(JIRA_REQUEST_TIMEOUT_MS),
+    });
+    const response = withBoundedBody({
+      response: answer,
+      maxBytes: MAX_JIRA_RESPONSE_BYTES,
     });
 
     if (!response.ok) {
@@ -747,23 +754,32 @@ export function createJiraClient(options: JiraClientOptions) {
      * is posted as the transition's accompanying audit note.
      *
      * Returns `alreadyApplied: true` if the issue's current status
-     * already matches the requested transition's destination — callers
-     * should treat that as success.
+     * already matches the requested transition's destination, or
+     * `targetStatus` — callers should treat that as success.
      */
     async transitionIssue(
       issueKey: string,
       transitionId: string,
       comment?: string,
+      targetStatus?: string,
     ): Promise<{ alreadyApplied: boolean }> {
       // Check destination first so we can short-circuit idempotently.
       const [available, current] = await Promise.all([
         this.getTransitions(issueKey),
         this.getIssueStatus(issueKey),
       ]);
+      const wanted = targetStatus?.trim().toLowerCase();
+      if (wanted && current?.name.toLowerCase() === wanted) {
+        return { alreadyApplied: true };
+      }
       const target = available.find((t) => t.id === transitionId);
       if (!target) {
+        const status = current ? ` The issue is in "${current.name}".` : "";
+        const hint = wanted
+          ? ""
+          : " Set the target status on this step to count an issue that is already there as done.";
         throw new Error(
-          `Transition ${transitionId} is not available on ${issueKey}`,
+          `Transition ${transitionId} is not available on ${issueKey}.${status}${hint}`,
         );
       }
       if (target.to && current && target.to.id === current.id) {
@@ -780,7 +796,7 @@ export function createJiraClient(options: JiraClientOptions) {
       // Jira returns 204 No Content for transitions — bypass `request`
       // which always tries to JSON-parse the body.
       const url = plan.url;
-      const response = await fetch(url, {
+      const answer = await fetch(url, {
         method: plan.method,
         body: JSON.stringify(plan.body),
         headers: {
@@ -789,6 +805,10 @@ export function createJiraClient(options: JiraClientOptions) {
           Accept: "application/json",
         },
         signal: AbortSignal.timeout(JIRA_REQUEST_TIMEOUT_MS),
+      });
+      const response = withBoundedBody({
+        response: answer,
+        maxBytes: MAX_JIRA_RESPONSE_BYTES,
       });
       if (!response.ok) {
         const errorText = await response.text();

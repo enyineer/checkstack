@@ -21,6 +21,7 @@ import {
   type InferClient,
   toJsonSchema,
   type Logger,
+  SECRET_CLEAR_SENTINEL,
   type Versioned,
 } from "@checkstack/common";
 import type { AuthApi } from "@checkstack/auth-common";
@@ -39,6 +40,7 @@ import {
   type TeamChannelStrategy,
   type TeamDestinationOption,
 } from "@checkstack/notification-common";
+import { assertKeptSecretsStayWithDestination } from "@checkstack/secrets-backend-api";
 import { enabledStrategies } from "./channel-state";
 import { mapWithConcurrency } from "./concurrency";
 import * as schema from "./schema";
@@ -945,6 +947,18 @@ export function createTeamChannelService({
       current = undefined;
     }
     const addressSchema = strategy.team.address.schema;
+    // A `null` removes the secret, so it is not kept at the new address.
+    await assertKeptSecretsStayWithDestination({
+      schema: addressSchema,
+      stored: current,
+      incoming: Object.fromEntries(
+        Object.entries(address).map(([key, value]) => [
+          key,
+          value === null ? SECRET_CLEAR_SENTINEL : value,
+        ]),
+      ),
+      what: "channel address",
+    });
     const merged = mergeConfigSecrets({ schema: addressSchema, incoming: address, stored: current });
     const nulls = Object.keys(address).filter((key) => address[key] === null);
     const removed = storedSecretFieldsOf({
@@ -953,6 +967,23 @@ export function createTeamChannelService({
     });
     for (const key of removed) delete merged[key];
     return merged;
+  };
+
+  /**
+   * Whether a validated draft address is another one than the stored address.
+   * Compared on the whole address, secrets included, because what is shown of
+   * a webhook does not change with its URL.
+   */
+  const isNewAddress = async ({
+    channel,
+    address,
+  }: {
+    channel: { id: string; strategyQualifiedId: string };
+    address: unknown;
+  }): Promise<boolean> => {
+    // An address that cannot be read counts as another one.
+    const before = await fingerprintOf(channel).catch(() => "");
+    return addressFingerprint(address) !== before;
   };
 
   /**
@@ -1004,9 +1035,7 @@ export function createTeamChannelService({
         }),
       });
       if (!validated.ok) throw badRequest(validated.issues);
-      // An address that cannot be read counts as another one.
-      const before = await fingerprintOf(row).catch(() => "");
-      addressChanged = addressFingerprint(validated.draft.address.data) !== before;
+      addressChanged = await isNewAddress({ channel: row, address: validated.draft.address.data });
       if (addressChanged) {
         // A new address must be proven again before it receives anything, so the
         // proof goes first: whatever fails below leaves an unconfirmed channel.
@@ -1814,6 +1843,7 @@ export function createTeamChannelService({
     deliverDigest,
     retryDelivery,
     withKeptSecrets,
+    isNewAddress,
     listStrategies,
     search,
     validateDraft,

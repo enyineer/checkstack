@@ -29,6 +29,7 @@ import { NotificationApi } from "@checkstack/notification-common";
 import {
   CUSTOM_FIELD,
   coverageText,
+  discoveryDraftDirty,
   discoveryFromDraft,
   draftFromDiscovery,
   loginStatusText,
@@ -136,7 +137,7 @@ export function ChannelIdentityAdminPanel({ strategyId }: { strategyId: string }
   const lastSync = admin.coverage.lastSync;
   const storedDraft = draftFromDiscovery({ discovery: admin.discovery, admin });
   const draftDirty =
-    draft !== undefined && JSON.stringify(draft) !== JSON.stringify(storedDraft);
+    draft !== undefined && discoveryDraftDirty({ draft, stored: storedDraft, admin });
 
   return (
     <Card className="space-y-5 bg-card p-4">

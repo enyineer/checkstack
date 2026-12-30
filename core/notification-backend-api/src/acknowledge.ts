@@ -37,7 +37,8 @@ export interface NotificationAcknowledgeAction<TParams = unknown> {
   }): Promise<NotificationAcknowledgeResult>;
   /**
    * Whether somebody still has to take care of this. Asked before a channel
-   * reaches a person late (a phone call that had to wait). Absent: always.
+   * reaches a person late (a phone call that had to wait, a retried message).
+   * Absent: always.
    */
   isStillNeeded?(args: { params: TParams }): Promise<boolean>;
 }

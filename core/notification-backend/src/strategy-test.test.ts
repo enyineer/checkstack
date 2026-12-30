@@ -1,6 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
 import { z } from "zod";
-import { secret } from "@checkstack/common";
+import { configString, secret } from "@checkstack/common";
 import type { Logger } from "@checkstack/common";
 import {
   buildTestNotification,
@@ -66,6 +66,23 @@ describe("testStrategyDraft", () => {
     const sent = strategy.send.mock.calls[0]![0] as { strategyConfig: unknown; contact: string };
     expect(sent.strategyConfig).toEqual({ host: "smtp.example.com", password: "stored-secret" });
     expect(sent.contact).toBe("me@example.com");
+  });
+
+  it("sends nothing when the draft keeps a secret for another server", async () => {
+    const addressed = z.object({
+      host: configString({ "x-destination": true }),
+      password: secret().optional(),
+    });
+    const strategy = { ...makeStrategy(), config: { schema: addressed } };
+    await expect(
+      testStrategyDraft({
+        ...base,
+        strategy,
+        draftConfig: { host: "other.example.com", password: "" },
+        storedConfig: { host: "smtp.example.com", password: "stored-secret" },
+      }),
+    ).rejects.toMatchObject({ data: { issues: [{ path: ["password"] }] } });
+    expect(strategy.send).not.toHaveBeenCalled();
   });
 
   it("tests the saved config when no draft is sent", async () => {

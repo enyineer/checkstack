@@ -76,7 +76,7 @@ export const JiraConnectionConfigSchema = defineForm(
           section: "auth",
         },
       ),
-      baseUrl: field.ui(configString({}).url().max(2048), {
+      baseUrl: field.ui(configString({ "x-destination": true }).url().max(2048), {
         label: "Jira URL",
         description: "The address you open Jira with, for example https://acme.atlassian.net.",
         placeholder: "https://your-team.atlassian.net",

@@ -21,7 +21,7 @@ import type { IntegrationProviderRegistry } from "./provider-registry";
 
 // Test connection config schema with secret field
 const testConnectionSchema = z.object({
-  baseUrl: configString({}).url(),
+  baseUrl: configString({ "x-destination": true }).url(),
   apiKey: secret(),
 });
 
@@ -155,6 +155,47 @@ describe("ConnectionStore", () => {
 
       const listed = await reader.listConnections("test-plugin.jira");
       expect(listed.map((c) => c.name).toSorted()).toEqual(["A", "B"]);
+    });
+  });
+
+  describe("a changed address", () => {
+    const create = () =>
+      connectionStore.createConnection({
+        providerId: "test-plugin.jira",
+        name: "Jira",
+        config: { baseUrl: "https://jira.example.com", apiKey: "k" },
+      });
+
+    it("asks for the stored credential again, at its field", async () => {
+      const { id } = await create();
+      await expect(
+        connectionStore.updateConnection({
+          connectionId: id,
+          updates: { config: { baseUrl: "https://other.example.com" } },
+        }),
+      ).rejects.toMatchObject({
+        data: { issues: [{ path: ["apiKey"] }] },
+      });
+      const stored = await connectionStore.getConnectionWithCredentials(id);
+      expect(stored?.config.baseUrl).toBe("https://jira.example.com");
+    });
+
+    it("saves when the credential is entered again, the same value too", async () => {
+      const { id } = await create();
+      const updated = await connectionStore.updateConnection({
+        connectionId: id,
+        updates: { config: { baseUrl: "https://other.example.com", apiKey: "k" } },
+      });
+      expect(updated.config.baseUrl).toBe("https://other.example.com");
+    });
+
+    it("keeps the credential while the address stays", async () => {
+      const { id } = await create();
+      const updated = await connectionStore.updateConnection({
+        connectionId: id,
+        updates: { config: { baseUrl: "https://jira.example.com" } },
+      });
+      expect(updated.config.apiKey).toBe("k");
     });
   });
 
@@ -383,11 +424,11 @@ describe("ConnectionStore", () => {
       });
       await connectionStore.updateConnection({
         connectionId: created.id,
-        updates: { config: { baseUrl: "https://new.atlassian.net", apiKey: "" } },
+        updates: { config: { baseUrl: "https://old.atlassian.net", apiKey: "" } },
       });
       const stored = await connectionStore.getConnectionWithCredentials(created.id);
       expect(stored?.config).toMatchObject({
-        baseUrl: "https://new.atlassian.net",
+        baseUrl: "https://old.atlassian.net",
         apiKey: "oldkey",
       });
     });

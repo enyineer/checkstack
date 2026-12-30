@@ -384,6 +384,38 @@ describe("directory suggestions", () => {
     expect(rowOf(h, "ann")?.status).toBe("active");
   });
 
+  const leftAndReturned = async (between: (h: ReturnType<typeof harness>) => void) => {
+    const listed = [{ handle: "ann", email: "ann@corp.example" }];
+    const h = harness({ directory: listed, people: [person("ann")] });
+    await h.service.syncDirectory({ strategyId: QID });
+    h.state.directory = [{ handle: "other", email: "other@corp.example" }];
+    await h.service.syncDirectory({ strategyId: QID });
+    between(h);
+    h.state.directory = listed;
+    await h.service.syncDirectory({ strategyId: QID });
+    return h;
+  };
+
+  it("asks for a new proof instead of resuming when another person connected the address", async () => {
+    const h = await leftAndReturned((h) => {
+      h.store.rows.push({
+        ...rowOf(h, "ann")!,
+        userId: "bob",
+        status: "active",
+        reason: null,
+      });
+    });
+    expect(rowOf(h, "ann")).toMatchObject({ status: "paused", reason: "reconfirm" });
+  });
+
+  it("asks for a new proof after a long absence", async () => {
+    const h = await leftAndReturned((h) => {
+      const row = h.store.rows.find((r) => r.userId === "ann")!;
+      row.promptedAt = new Date(0);
+    });
+    expect(rowOf(h, "ann")).toMatchObject({ status: "paused", reason: "reconfirm" });
+  });
+
   it("changes nothing when the list is empty or most connected people are missing", async () => {
     const names = ["u1", "u2", "u3", "u4"];
     const everyone = names.map((n) => ({ handle: n, email: `${n}@corp.example` }));

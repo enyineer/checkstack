@@ -10,7 +10,7 @@ import { z } from "zod";
 
 /** v1 (up to this release): URL, static token, the prefix the old guess used. */
 export const backstageConfigSchemaV1 = z.object({
-  baseUrl: configString({})
+  baseUrl: configString({ "x-destination": true })
     .url()
     .max(2048)
     .optional()
@@ -34,7 +34,7 @@ export type BackstageConfigV1 = z.infer<typeof backstageConfigSchemaV1>;
  */
 export const backstageConfigSchemaV2 = defineForm(
   z.object({
-    baseUrl: field.ui(configString({}).url().max(2048).optional(), {
+    baseUrl: field.ui(configString({ "x-destination": true }).url().max(2048).optional(), {
       label: "Backend URL",
       description:
         "Backstage backend URL (e.g., https://backstage.example.com). Checkstack calls its notifications, catalog and auth APIs.",

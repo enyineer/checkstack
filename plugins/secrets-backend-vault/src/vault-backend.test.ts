@@ -301,6 +301,18 @@ describe("VaultBackend config (form, configure, load, testDraft)", () => {
   });
 });
 
+describe("Vault credential length", () => {
+  it("stores every credential the form accepts", () => {
+    const credential = "a".repeat(20_000);
+    expect(
+      vaultConfigForm.schema.shape.credential.safeParse(credential).success,
+    ).toBe(true);
+    expect(
+      storedVaultConfigSchema.shape.credential.safeParse(credential).success,
+    ).toBe(true);
+  });
+});
+
 describe("vaultConfigForm", () => {
   it("labels every field, hides the role for token auth and keeps the credential secret", () => {
     const json = vaultConfigForm.toJsonSchema() as {
@@ -558,10 +570,11 @@ describe("VaultBackend: the stored credential stays with its server", () => {
       const values = { ...base, ...change };
       const tested = await connection.testConnection!({ values });
       expect(tested).toMatchObject({ ok: false });
-      expect(tested.message).toStartWith("Re-enter credential when changing");
+      expect(tested.message).toContain("credential: Enter this again.");
+      // The form shows a refused save at the credential field.
       await expect(
         connection.configure({ values, clearSecrets: [] }),
-      ).rejects.toThrow("Re-enter credential");
+      ).rejects.toMatchObject({ data: { issues: [{ path: ["credential"] }] } });
       expect(sent).toEqual([]);
       expect(await store.load()).toEqual(tokenConfig);
     }

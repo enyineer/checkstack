@@ -58,13 +58,13 @@ const CONFIRM_HINT =
 export function createProposeTeamChannelTool({
   teamChannels,
 }: {
-  teamChannels: Pick<TeamChannelService, "validateDraft" | "withKeptSecrets">;
+  teamChannels: Pick<TeamChannelService, "validateDraft" | "withKeptSecrets" | "isNewAddress">;
 }): RegisteredAiTool<ProposeTeamChannelInput, ProposeTeamChannelResult> {
   return {
     id: notificationTeamAiTools.proposeTeamChannel.id,
     label: "Propose a team notification channel",
     description:
-      "Add a shared channel to a team (a Slack or Discord channel, a mailing list, a webhook, a Telegram group) so the alerts the team follows go there, or edit one (pass channelId). Find teams with {{tool:auth.getMyManagingTeams}} and channel types and their address fields with {{tool:notification.listTeamChannelStrategies}}. The draft is validated (the caller manages the team, the channel type is enabled and serves teams, the address matches its schema and passes the outbound URL guard) and rejected with every problem listed. Applying sends a 6-digit code to the channel (on an edit only when the address changed); the user confirms it with {{tool:notification.confirmTeamChannel}}. On an edit, leave secret address fields (webhook URLs, tokens) empty to keep the stored ones, or send null to remove one (for example the webhook URL when you switch to a picked channel). Team channels get only what the team can read, on their schedule: instant, or an hourly / daily digest with optional quiet hours.",
+      "Add a shared channel to a team (a Slack or Discord channel, a mailing list, a webhook, a Telegram group) so the alerts the team follows go there, or edit one (pass channelId). Find teams with {{tool:auth.getMyManagingTeams}} and channel types and their address fields with {{tool:notification.listTeamChannelStrategies}}. The draft is validated (the caller manages the team, the channel type is enabled and serves teams, the address matches its schema and passes the outbound URL guard) and rejected with every problem listed. Applying sends a 6-digit code to the channel (on an edit only when the address changed); the user confirms it with {{tool:notification.confirmTeamChannel}}. On an edit, leave secret address fields (webhook URLs, tokens) empty to keep the stored ones, or send null to remove one (for example the webhook URL when you switch to a picked channel). When the address changes, a stored secret has to be given again. Team channels get only what the team can read, on their schedule: instant, or an hourly / daily digest with optional quiet hours.",
     effect: "mutate",
     input: ProposeTeamChannelInputSchema,
     // Offered to every signed-in user: team managers hold no global rule, and
@@ -124,8 +124,21 @@ export function createProposeTeamChannelTool({
       if (current.name !== input.name) {
         diff.push({ path: "name", label: "Name", before: current.name, after: input.name });
       }
-      if (current.destination !== destination) {
-        diff.push({ path: "destination", label: "Sends to", before: current.destination, after: destination });
+      const newAddress = await teamChannels.isNewAddress({
+        channel: current,
+        address: validated.draft.address.data,
+      });
+      if (newAddress) {
+        // A webhook reads the same whatever its URL is: say it is another one.
+        diff.push({
+          path: "destination",
+          label: "Sends to",
+          before: current.destination,
+          after:
+            current.destination === destination
+              ? `${destination} (a different address)`
+              : destination,
+        });
       }
       if (input.enabled !== undefined && input.enabled !== current.enabled) {
         diff.push({ path: "enabled", label: "On", before: current.enabled, after: input.enabled });
@@ -136,8 +149,7 @@ export function createProposeTeamChannelTool({
       ) {
         diff.push({ path: "schedule", label: "When it sends", before: current.schedule, after: input.schedule });
       }
-      const reverify =
-        current.destination === destination ? "" : " The new address needs a new code.";
+      const reverify = newAddress ? " The new address needs a new code." : "";
       return {
         summary: `Update team channel "${current.name}": ${
           diff.map((d) => d.label).join(", ") || "no changes"

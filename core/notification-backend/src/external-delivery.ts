@@ -68,6 +68,8 @@ export interface FanOutContext {
   /** userId -> strategyQualifiedId -> stored thread root. */
   roots: Map<string, Map<string, ThreadRoot>>;
   thread?: FanOutThread;
+  /** What the message asks somebody to take care of. */
+  acknowledge?: FanOutAcknowledge;
   /** strategyQualifiedId -> userId -> button handle. */
   ackHandles: Map<string, Map<string, string>>;
   ackLabel?: string;
@@ -200,6 +202,30 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
   const clock = deps.now ?? (() => new Date());
 
   /**
+   * Whether somebody took care of the alert behind a message meanwhile, so
+   * sending it now would only call people to something that is over. Read from
+   * the owning plugin at send time. When that cannot be told, it is sent.
+   */
+  const isHandled = async ({
+    acknowledge,
+  }: {
+    acknowledge: FanOutAcknowledge | undefined;
+  }): Promise<boolean> => {
+    if (!acknowledge) return false;
+    try {
+      const action = acknowledgeActions.get(acknowledge.actionId);
+      if (!action?.isStillNeeded) return false;
+      const parsed = prepareAckParams({ action, params: acknowledge.params });
+      return parsed.ok && !(await action.isStillNeeded({ params: parsed.params }));
+    } catch (error) {
+      logger.warn(
+        `[external-delivery] Could not tell whether ${acknowledge.actionId} is still needed: ${extractErrorMessage(error)}`,
+      );
+      return false;
+    }
+  };
+
+  /**
    * Load the per-recipient inputs of one fan-out in set-based queries: every
    * recipient's schedule (2 queries), the thread roots (1 query when threaded)
    * and one batched insert of button handles per interactive strategy.
@@ -221,6 +247,7 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
       schedules: new Map(),
       roots: new Map(),
       thread,
+      acknowledge,
       ackHandles: new Map(),
       identityContacts: new Map(),
     };
@@ -367,6 +394,10 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
     const authClient = rpcApi.forPlugin(AuthApi);
     const user = await authClient.getUserById({ userId });
     if (!user) return { failed: [], sent: [] };
+    // A fan-out resumed after a restart may be late.
+    if (await isHandled({ acknowledge: fanOut.acknowledge })) {
+      return { failed: [], sent: [] };
+    }
 
     const userSchedule = scheduleForUser({
       schedules: fanOut.schedules,
@@ -533,6 +564,7 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
           payload,
           sent: 1,
           ...(fanOut.thread ? { threadKey: fanOut.thread.key } : {}),
+          ...(fanOut.acknowledge ? { acknowledge: fanOut.acknowledge } : {}),
         },
       });
       if (result.ok) sent.push(strategy.qualifiedId);
@@ -626,6 +658,12 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
     ) {
       logger.debug(
         `[external-delivery] Not retrying ${notificationId} on ${strategyQualifiedId}: a newer message of ${threadKey} replaced it`,
+      );
+      return;
+    }
+    if (await isHandled({ acknowledge: data.acknowledge })) {
+      logger.debug(
+        `[external-delivery] Not retrying ${notificationId} on ${strategyQualifiedId}: somebody took care of it`,
       );
       return;
     }

@@ -1,9 +1,10 @@
 import { z } from "zod";
 import { type SettingsService } from "@checkstack/backend-api";
-import { defineSettings, field, Versioned, secret } from "@checkstack/common";
+import { configString, defineSettings, field, Versioned, secret } from "@checkstack/common";
 import {
   DEFAULT_VAULT_FOLDER,
   DEFAULT_VAULT_VALUE_KEY,
+  MAX_VAULT_CREDENTIAL_LENGTH,
   VAULT_AUTH_METHODS,
   VAULT_AUTH_METHOD_LABELS,
 } from "./vault-config-form";
@@ -21,8 +22,7 @@ export const VAULT_CONFIG_ID = "vault-config";
 export const VAULT_CONFIG_VERSION = 1;
 
 export const storedVaultConfigSchema = z.object({
-  address: z
-    .string()
+  address: configString({ "x-destination": true })
     .max(2000)
     .describe("URL of the Vault server, including the port."),
   mount: z
@@ -43,13 +43,11 @@ export const storedVaultConfigSchema = z.object({
     .max(200)
     .optional()
     .describe("AppRole role id, or the Vault role of an OIDC / JWT login."),
-  authMount: z
-    .string()
+  authMount: configString({ "x-destination": true })
     .max(200)
     .optional()
     .describe("Mount path of the auth method, when it is not the default."),
-  namespace: z
-    .string()
+  namespace: configString({ "x-destination": true })
     .max(200)
     .optional()
     .describe("Vault Enterprise namespace; empty for open-source Vault."),
@@ -65,7 +63,7 @@ export const storedVaultConfigSchema = z.object({
     .describe("Key inside each secret that holds its value."),
   /** Encrypted at rest; stripped by getRedacted. */
   credential: secret()
-    .max(8192)
+    .max(MAX_VAULT_CREDENTIAL_LENGTH)
     .optional()
     .describe(
       "Token, AppRole secret id or OIDC JWT. Stored encrypted, never returned.",

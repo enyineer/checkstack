@@ -100,7 +100,12 @@ export function UserChannelCard({
   const [userConfig, setUserConfig] = useState<Record<string, unknown>>(
     channel.userConfig ?? {}
   );
-  const [localEnabled, setLocalEnabled] = useState(channel.enabled);
+  // The switch shows what the server has. While a change is being saved it
+  // shows the requested value, until the server's state moves or the save fails.
+  const [pendingSwitch, setPendingSwitch] = useState<{ value: boolean; before: boolean }>();
+  const switchPending = pendingSwitch !== undefined && pendingSwitch.before === channel.enabled;
+  if (pendingSwitch !== undefined && !switchPending) setPendingSwitch(undefined);
+  const enabled = switchPending ? pendingSwitch.value : channel.enabled;
   const [configValid, setConfigValid] = useState(true); // Start true since existing config is valid
   // Holds the full error message from the last failed test so it can be shown
   // (and copied) inline. Toasts truncate to ~100 chars, which hid the actual
@@ -129,13 +134,18 @@ export function UserChannelCard({
   };
 
   const handleToggle = async () => {
-    const newEnabled = !localEnabled;
+    const newEnabled = !enabled;
     if (!canEnable() && newEnabled) {
       // Can't enable - missing requirements
       return;
     }
-    setLocalEnabled(newEnabled);
-    await onToggle(channel.strategyId, newEnabled);
+    setPendingSwitch({ value: newEnabled, before: channel.enabled });
+    try {
+      await onToggle(channel.strategyId, newEnabled);
+    } catch {
+      // The page's mutation reports the failure; the switch goes back.
+      setPendingSwitch(undefined);
+    }
   };
 
   const handleConnect = async () => {
@@ -144,7 +154,6 @@ export function UserChannelCard({
 
   const handleDisconnect = async () => {
     await onDisconnect(channel.strategyId);
-    setLocalEnabled(false);
   };
 
   const configDirty =
@@ -282,7 +291,7 @@ export function UserChannelCard({
             <div className="flex items-center gap-2">
               <Toggle
                 id={`channel-enabled-${channel.strategyId}`}
-                checked={localEnabled}
+                checked={enabled}
                 onCheckedChange={() => void handleToggle()}
                 disabled={saving}
               />
@@ -290,7 +299,7 @@ export function UserChannelCard({
                 htmlFor={`channel-enabled-${channel.strategyId}`}
                 className="text-sm font-medium"
               >
-                {localEnabled ? "On" : "Off"}
+                {enabled ? "On" : "Off"}
               </Label>
             </div>
           )}

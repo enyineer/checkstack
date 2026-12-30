@@ -151,6 +151,31 @@ describe("webhook.send", () => {
     expect(headers["Content-Type"]).toBe("application/json");
   });
 
+  it("reads only the start of an answer that never ends", async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async () =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          pull(controller) {
+            controller.enqueue(new Uint8Array(64 * 1024).fill(97));
+          },
+        }),
+      )) as unknown as typeof fetch;
+    try {
+      const result = await webhookSendAction.execute({
+        ...ctxBase,
+        consumedArtifacts: {},
+        config: { ...baseConfig, body: "{}" },
+      });
+      expect(result).toMatchObject({
+        ok: true,
+        artifact: { responseBody: "a".repeat(1000) },
+      });
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   it("attaches a bearer token to the Authorization header", async () => {
     fetchFixture = setupFetchSequence([{ body: {} }]);
     await webhookSendAction.execute({

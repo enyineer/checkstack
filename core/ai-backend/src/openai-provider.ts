@@ -57,7 +57,7 @@ function normalizeSpendCap(value: unknown): unknown {
 export const OpenAiCompatibleConnectionSchema = defineForm(
   z.object({
     baseUrl: field.ui(
-      configString({})
+      configString({ "x-destination": true })
         .url()
         .max(2048)
         .default(OPENAI_COMPATIBLE_DEFAULT_BASE_URL),

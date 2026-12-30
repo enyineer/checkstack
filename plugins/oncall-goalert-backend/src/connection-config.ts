@@ -41,7 +41,7 @@ export const GOALERT_READ_QUERY = `query CheckstackOnCall($scheduleId: ID!, $sta
 export const GoAlertConnectionSchema = defineForm(
   z
     .object({
-      baseUrl: field.ui(configString({}).url().max(2048), {
+      baseUrl: field.ui(configString({ "x-destination": true }).url().max(2048), {
         label: "GoAlert URL",
         description: "The address you open GoAlert with, for example https://goalert.example.com.",
         placeholder: "https://goalert.example.com",

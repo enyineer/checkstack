@@ -1,9 +1,10 @@
-import type { SecretBackend } from "@checkstack/secrets-backend-api";
+import { withBoundedBody } from "@checkstack/backend-api";
+import {
+  assertKeptSecretsStayWithDestination,
+  type SecretBackend,
+} from "@checkstack/secrets-backend-api";
 import {
   SECRET_NAME_REGEX,
-  findStoredSecretRedirects,
-  formatStoredSecretRedirects,
-  withStoredSecrets,
   type SecretMetadata,
   type SecretsBackendConfigValues,
 } from "@checkstack/secrets-common";
@@ -97,6 +98,9 @@ const foundInVault = (name: string): SecretMetadata => ({
   timesUnknown: true,
 });
 
+/** A list of secret names is the largest thing Vault answers here. */
+const MAX_VAULT_RESPONSE_BYTES = 8 * 1024 * 1024;
+
 /** Plain code-unit order: the same on every pod, unlike a database collation. */
 const byName = (a: SecretMetadata, b: SecretMetadata): number =>
   a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
@@ -111,12 +115,18 @@ export function createVaultBackend(deps: VaultBackendDeps): SecretBackend {
   const fetchImpl: FetchLike =
     deps.fetchImpl ??
     ((url, init) =>
-      fetch(url, init).then((r) => ({
-        ok: r.ok,
-        status: r.status,
-        json: () => r.json(),
-        text: () => r.text(),
-      })));
+      fetch(url, init).then((answer) => {
+        const r = withBoundedBody({
+          response: answer,
+          maxBytes: MAX_VAULT_RESPONSE_BYTES,
+        });
+        return {
+          ok: r.ok,
+          status: r.status,
+          json: () => r.json(),
+          text: () => r.text(),
+        };
+      }));
   const now = deps.now ?? (() => Date.now());
 
   const clientFor = (config: StoredVaultConfig): VaultClient =>
@@ -280,28 +290,16 @@ export function createVaultBackend(deps: VaultBackendDeps): SecretBackend {
     const parsed = schema.parse(values);
     const existing = await deps.configStore.load();
     const cleared = clearSecrets.includes("credential");
-    const redirects = findStoredSecretRedirects({
-      scopes: [
-        {
-          path: "config",
-          schema,
-          stored:
-            existing &&
-            withStoredSecrets({
-              values: existing,
-              storedSecretFields:
-                existing.credential === undefined ? [] : ["credential"],
-            }),
-          incoming: {
-            ...parsed,
-            ...(cleared ? { credential: SECRET_CLEAR_SENTINEL } : {}),
-          },
-        },
-      ],
+    // Refused at the credential field: it has to be entered again.
+    await assertKeptSecretsStayWithDestination({
+      schema,
+      stored: existing,
+      incoming: {
+        ...parsed,
+        ...(cleared ? { credential: SECRET_CLEAR_SENTINEL } : {}),
+      },
+      what: "Vault settings",
     });
-    if (redirects.length > 0) {
-      throw new Error(formatStoredSecretRedirects({ redirects }));
-    }
     const credential = cleared
       ? undefined
       : (parsed.credential ?? existing?.credential);

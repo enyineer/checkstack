@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   CUSTOM_FIELD,
   coverageText,
+  discoveryDraftDirty,
   discoveryFromDraft,
   draftFromDiscovery,
   loginStatusText,
@@ -79,5 +80,26 @@ describe("discovery draft", () => {
     expect(
       discoveryFromDraft({ draft: { mode: "off", field: "x", customKey: "", providerId: "", vouch: true }, admin }),
     ).toEqual({ ok: true, discovery: { mode: "off", vouch: false } });
+  });
+});
+
+describe("discoveryDraftDirty", () => {
+  const stored = draftFromDiscovery({
+    discovery: { mode: "email", directoryField: "spec.profile.email", vouch: false },
+    admin,
+  });
+
+  it("is clean once saved, though the form still holds what another mode uses", () => {
+    const draft = { ...stored, providerId: "ldap", vouch: true };
+    expect(discoveryDraftDirty({ draft, stored, admin })).toBe(false);
+  });
+
+  it("is dirty for a real change and for a draft that cannot be saved yet", () => {
+    for (const draft of [
+      { ...stored, field: "metadata.name" },
+      { ...stored, mode: "account" as const },
+    ]) {
+      expect(discoveryDraftDirty({ draft, stored, admin })).toBe(true);
+    }
   });
 });

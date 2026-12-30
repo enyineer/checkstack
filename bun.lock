@@ -2410,6 +2410,7 @@
         "@checkstack/common": "workspace:*",
         "@checkstack/notification-backend-api": "workspace:*",
         "@checkstack/notification-common": "workspace:*",
+        "@checkstack/secrets-backend-api": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
         "@checkstack/tips-backend-api": "workspace:*",
         "@checkstack/triage-backend-api": "workspace:*",

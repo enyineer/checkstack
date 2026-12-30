@@ -740,6 +740,16 @@ describe("a team channel whose webhook URL is a secret", () => {
     },
   );
 
+  it("tells a new URL from the stored one, which is shown the same way", async () => {
+    const { row, rows } = seeded();
+    const h = await setup({ rows, secretAddress: true });
+    const channel = { id: row.id, strategyQualifiedId: "test.hook" };
+    expect(await h.service.isNewAddress({ channel, address: { url } })).toBe(false);
+    expect(
+      await h.service.isNewAddress({ channel, address: { url: "https://hooks.example/other" } }),
+    ).toBe(true);
+  });
+
   it("removes the URL an older release left in the row", async () => {
     const { rows } = seeded();
     const h = await setup({ rows, secretAddress: true });

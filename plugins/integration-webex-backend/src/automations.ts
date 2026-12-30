@@ -1,3 +1,4 @@
+import { withBoundedBody } from "@checkstack/backend-api";
 /**
  * Webex action — post a markdown message to a Webex room.
  *
@@ -124,12 +125,13 @@ async function postWebexMessage(params: {
 > {
   try {
     const request = buildWebexRequest(params);
-    const response = await fetch(request.url, {
+    const answer = await fetch(request.url, {
       method: request.method,
       headers: request.headers,
       body: JSON.stringify(request.body),
       signal: AbortSignal.timeout(10_000),
     });
+    const response = withBoundedBody({ response: answer, maxBytes: 1024 * 1024 });
     if (!response.ok) {
       const errorText = await response.text();
       return {

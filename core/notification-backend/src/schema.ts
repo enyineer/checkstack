@@ -770,6 +770,10 @@ export const notificationPersonalIdentities = pgTable(
       t.strategyQualifiedId,
       t.addressKey,
     ),
+    /** One person per active address, whichever path connects it. */
+    activeAddressUq: uniqueIndex("notification_personal_identities_active_uq")
+      .on(t.strategyQualifiedId, t.addressKey)
+      .where(sql`${t.status} = 'active'`),
     strategyStatusIdx: index("notification_personal_identities_status_idx").on(
       t.strategyQualifiedId,
       t.status,

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { replaceResourceParents } from "./resource-parents";
 import { resolveNotificationInstructions } from "@checkstack/notification-backend-api";
 import { type ErasedNotificationSendContext, type NotificationPayload, type NotificationStrategyRegistry, type RegisteredNotificationStrategy } from "@checkstack/notification-backend-api";
 import { describeAttempts, summarizeAttemptCounts } from "./delivery-attempts";
@@ -170,6 +171,7 @@ import {
   type UserFanOut,
 } from "./fan-out-store";
 import { usersWithoutAlertChannel } from "./alert-channels";
+import { assertKeptSecretsStayWithDestination } from "@checkstack/secrets-backend-api";
 import { createSendTransactional } from "./send-transactional";
 import { createNotifyUsers } from "./notify-users";
 import { z } from "zod";
@@ -395,6 +397,12 @@ export const createNotificationRouter = ({
       });
     }
     const stored = await strategyService.getUserPreference(userId, strategy.qualifiedId);
+    await assertKeptSecretsStayWithDestination({
+      schema: strategy.userConfig.schema,
+      stored: toConfigRecord(stored?.userConfig),
+      incoming: userConfig,
+      what: "channel settings",
+    });
     const parsed = strategy.userConfig.safeValidate(
       mergeConfigSecrets({
         schema: strategy.userConfig.schema,
@@ -412,6 +420,22 @@ export const createNotificationRouter = ({
         )
         .join("; "),
     });
+  };
+
+  /** The saved admin settings of a channel; a save replaces unreadable ones. */
+  const readableStrategyConfig = async ({
+    strategy,
+  }: {
+    strategy: RegisteredNotificationStrategy;
+  }): Promise<Record<string, unknown> | undefined> => {
+    try {
+      return toConfigRecord(await strategyService.getStrategyConfig({ strategy }));
+    } catch (error) {
+      logger.warn(
+        `[notification] Saved settings of ${strategy.qualifiedId} cannot be read: ${extractErrorMessage(error)}`,
+      );
+      return undefined;
+    }
   };
 
   const logAccessResolverError = (error: unknown) => {
@@ -1317,33 +1341,12 @@ export const createNotificationRouter = ({
             callerPluginId: caller.pluginId,
           });
 
-          await database
-            .delete(schema.notificationResourceParents)
-            .where(
-              and(
-                eq(
-                  schema.notificationResourceParents.childTargetTypeId,
-                  input.childTargetTypeId,
-                ),
-                eq(
-                  schema.notificationResourceParents.childResourceKey,
-                  input.childResourceKey,
-                ),
-              ),
-            );
-          if (input.parents.length > 0) {
-            await database
-              .insert(schema.notificationResourceParents)
-              .values(
-                input.parents.map((p) => ({
-                  childTargetTypeId: input.childTargetTypeId,
-                  childResourceKey: input.childResourceKey,
-                  parentTargetTypeId: p.parentTargetTypeId,
-                  parentResourceKey: p.parentResourceKey,
-                })),
-              )
-              .onConflictDoNothing();
-          }
+          await replaceResourceParents({
+            db: database,
+            childTargetTypeId: input.childTargetTypeId,
+            childResourceKey: input.childResourceKey,
+            parents: input.parents,
+          });
           return { success: true };
         },
       ),
@@ -1777,6 +1780,16 @@ export const createNotificationRouter = ({
         const strategy = strategyRegistry.getStrategy({ qualifiedId: strategyId });
         if (!strategy) {
           throw notFound({ what: "Strategy", id: strategyId });
+        }
+
+        // Before any write: a changed address must not keep a stored secret.
+        if (config !== undefined) {
+          await assertKeptSecretsStayWithDestination({
+            schema: strategy.config.schema,
+            stored: await readableStrategyConfig({ strategy }),
+            incoming: config,
+            what: "channel settings",
+          });
         }
 
         // Update meta-config (enabled state)

@@ -53,7 +53,7 @@ const _ldapConfigV1 = z.object({
   enabled: configBoolean({})
     .default(false)
     .describe("Enable LDAP authentication"),
-  url: configString({})
+  url: configString({ "x-destination": true })
     .url()
     .default("ldaps://ldap.example.com:636")
     .describe("LDAP server URL (e.g., ldaps://ldap.example.com:636)"),
@@ -118,7 +118,7 @@ const _ldapConfigV1 = z.object({
 
 // LDAP Configuration Schema V2 (kept for migration type reference)
 const _ldapConfigV2 = z.object({
-  url: configString({})
+  url: configString({ "x-destination": true })
     .url()
     .default("ldaps://ldap.example.com:636")
     .describe("LDAP server URL (e.g., ldaps://ldap.example.com:636)"),
