@@ -41,10 +41,13 @@ for (const [size, viewport] of [
     await expect(page.getByText(/Drücken Sie die 1/).first()).toBeVisible();
     await expect(page.getByText("No problems found.")).toBeVisible();
     await page.locator("#vc-name").fill(`${FLOW_NAME} ${size}`);
+    // The "no German voice" notice depends on the server: a voice installed by
+    // another spec, or an eSpeak on the machine, speaks German.
     if (process.env.SHOTS_DIR)
-      await page.getByTestId("language-voice-missing").waitFor({
-        timeout: NAV,
-      });
+      await page
+        .getByTestId("language-voice-missing")
+        .waitFor({ timeout: 10_000 })
+        .catch(() => {});
     await shot({ page, name: `german-builder-${size}` });
 
     await page.getByRole("button", { name: "Create call flow" }).click();
