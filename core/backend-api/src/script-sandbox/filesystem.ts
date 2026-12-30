@@ -43,8 +43,9 @@ export interface FilesystemRunInputs {
   scratchDir?: string;
   /**
    * The folder the caller asked the child to start in. Defaults to
-   * `scratchDir`. Under FS confinement it must be inside something the namespace
-   * shows (the scratch dir or a read-only bind), else the run is refused.
+   * `scratchDir`. Under FS confinement it is used only when the namespace shows
+   * it (the scratch dir or a read-only bind), else the child starts in
+   * `scratchDir` and the result carries a notice.
    */
   cwd?: string;
   /**
@@ -90,6 +91,8 @@ export type FilesystemBuildResult =
       kind: "enforced";
       /** argv prelude that wraps the real command (e.g. `bwrap ... --`). */
       prelude: string[];
+      /** Set when the requested working directory is not the one used. */
+      cwdNotice?: string;
     }
   | {
       /**
@@ -105,13 +108,9 @@ export type FilesystemBuildResult =
       kind: "enforced-rootless-egress";
       /** `bwrap` argv WITHOUT the trailing `--` (the launcher appends it). */
       bwrapArgv: string[];
+      cwdNotice?: string;
     }
-  | { kind: "degrade"; reason: string }
-  /**
-   * The run cannot happen as asked, whatever `onUnavailable` says: going on
-   * would start the program somewhere other than the caller chose.
-   */
-  | { kind: "refused"; reason: string };
+  | { kind: "degrade"; reason: string };
 
 /**
  * Read-only base system paths exposed inside the namespace so ordinary
@@ -185,7 +184,9 @@ function isWithin({ path, root }: { path: string; root: string }): boolean {
 
 /**
  * Where the confined child starts: the requested folder when the namespace
- * shows it, the scratch dir when none was requested.
+ * shows it, else the scratch dir with a notice that says so. Never refuses a
+ * run: a stored check or automation with a folder the sandbox hides has always
+ * started in the scratch dir.
  */
 function resolveConfinedCwd({
   cwd,
@@ -199,26 +200,28 @@ function resolveConfinedCwd({
   readOnlyRoots: readonly string[];
   pathExists: (path: string) => boolean;
   realpath: (path: string) => string;
-}): { dir: string } | { reason: string } {
+}): { dir: string; notice?: string } {
   if (cwd === undefined) return { dir: scratchDir };
   const requested = path.resolve(cwd);
   if (isWithin({ path: requested, root: scratchDir })) return { dir: requested };
-  let resolved: string;
+  let resolved: string | undefined;
   try {
     resolved = realpath(requested);
   } catch {
-    return { reason: `the working directory ${requested} does not exist` };
+    resolved = undefined;
   }
   // `/tmp` is a fresh tmpfs inside the sandbox, so only an explicit bind below
   // it is visible; the base roots never include it.
   if (
+    resolved !== undefined &&
     pathExists(resolved) &&
     readOnlyRoots.some((root) => isWithin({ path: resolved, root }))
   ) {
     return { dir: resolved };
   }
   return {
-    reason: `the working directory ${requested} is not visible in the script sandbox. A confined script can start only in its temporary folder or in a read-only system folder (${RO_BASE_PATHS.join(", ")}). Leave the working directory empty, or ask an administrator to turn filesystem confinement off`,
+    dir: scratchDir,
+    notice: `The script started in its temporary folder, not in ${requested}: the script sandbox does not show that folder. With filesystem confinement on, only a system folder such as /usr or /etc can be used.`,
   };
 }
 
@@ -436,6 +439,7 @@ export function buildFilesystemLayer({
   });
 
   let chdir: string | undefined;
+  let cwdNotice: string | undefined;
   if (wantsFsConfinement && inputs.scratchDir !== undefined) {
     const start = resolveConfinedCwd({
       cwd: inputs.cwd,
@@ -448,8 +452,8 @@ export function buildFilesystemLayer({
       pathExists,
       realpath,
     });
-    if ("reason" in start) return { kind: "refused", reason: start.reason };
     chdir = start.dir;
+    cwdNotice = start.notice;
   }
 
   // Plumbed egress cannot be a plain argv prelude: slirp4netns is orchestrated
@@ -473,9 +477,10 @@ export function buildFilesystemLayer({
     terminate: !joinLauncherNetNs,
     joinLauncherNetNs,
   });
+  const notice = cwdNotice === undefined ? {} : { cwdNotice };
   return joinLauncherNetNs
-    ? { kind: "enforced-rootless-egress", bwrapArgv }
-    : { kind: "enforced", prelude: bwrapArgv };
+    ? { kind: "enforced-rootless-egress", bwrapArgv, ...notice }
+    : { kind: "enforced", prelude: bwrapArgv, ...notice };
 }
 
 /** Default on-disk probe. Tests inject a fake to stay off the filesystem. */

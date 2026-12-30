@@ -64,6 +64,12 @@ export interface ShellScriptRunResult {
   /** True if captured output exceeded the sandbox `maxOutputBytes` cap and was trimmed. */
   outputTruncated?: boolean;
   /**
+   * Something the script's author should know about how the run was started,
+   * e.g. that it did not start in the requested working directory. Not an
+   * error, and never part of `stdout` or `stderr`.
+   */
+  notice?: string;
+  /**
    * What the OS-level sandbox actually enforced / degraded for this run.
    * Always present: the runner resolves the active GLOBAL policy itself and
    * reports the result so callers can surface downgrades.
@@ -104,6 +110,9 @@ export interface ShellScriptRunOptions {
 export interface ShellScriptRunner {
   run(options: ShellScriptRunOptions): Promise<ShellScriptRunResult>;
 }
+
+const noticeOf = ({ workingDirectoryNotice }: { workingDirectoryNotice?: string }) =>
+  workingDirectoryNotice === undefined ? {} : { notice: workingDirectoryNotice };
 
 // =============================================================================
 // DEFAULT RUNNER
@@ -224,8 +233,8 @@ export const defaultShellScriptRunner: ShellScriptRunner = {
         cmd: hardening.wrapCmd(["sh", "-c", script]),
         // Default the CWD to the per-run scratch dir so unconfined runs still
         // write temp files somewhere disposable; an explicit caller `cwd` wins.
-        // Under FS confinement the wrapper `--chdir`s to the same folder, and
-        // a folder the sandbox does not show refused the run above.
+        // Under FS confinement the wrapper `--chdir`s to the same folder, or to
+        // the scratch dir when the sandbox does not show it (see `notice`).
         cwd: cwd ?? scratchDir,
         env: hardening.env,
         // NOTE: we deliberately do NOT pass `uid`/`gid` to Bun.spawn. It is a
@@ -278,6 +287,7 @@ export const defaultShellScriptRunner: ShellScriptRunner = {
         timedOut: false,
         ...(refusal === undefined ? {} : { error: `sandbox unavailable: ${refusal}` }),
         outputTruncated: truncated,
+        ...noticeOf(hardening),
         sandbox: hardening.effective,
       };
     } catch (error) {
@@ -287,6 +297,7 @@ export const defaultShellScriptRunner: ShellScriptRunner = {
           stdout: "",
           stderr: "Script execution timed out",
           timedOut: true,
+          ...noticeOf(hardening),
           sandbox: hardening.effective,
         };
       }

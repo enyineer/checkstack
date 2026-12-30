@@ -390,12 +390,12 @@ describe("buildFilesystemLayer - requested working directory", () => {
     expect(chdirOf(build("/tmp/run-cwd/sub"))).toBe("/tmp/run-cwd/sub");
   });
 
-  it("refuses a folder the sandbox hides, naming it", () => {
+  it("starts in the scratch dir and says so for a folder the sandbox hides", () => {
     for (const hidden of ["/opt/deploy", "/tmp/other", "/usr/../opt", "/usrx"]) {
       const result = build(hidden);
-      expect(result.kind).toBe("refused");
-      if (result.kind === "refused") {
-        expect(result.reason).toContain("not visible in the script sandbox");
+      expect(chdirOf(result)).toBe("/tmp/run-cwd");
+      if (result.kind === "enforced") {
+        expect(result.cwdNotice).toContain("does not show that folder");
       }
     }
   });

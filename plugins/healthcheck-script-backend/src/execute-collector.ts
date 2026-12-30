@@ -175,7 +175,7 @@ const executeConfigSchemaV2 = z.object({
     .max(MAX_PATH_CHARS)
     .optional()
     .describe(
-      "Folder the script runs in (defaults to a fresh temporary folder). With filesystem confinement on, only a system folder such as /usr or /etc can be used, and any other folder fails the run.",
+      "Folder the script runs in (defaults to a fresh temporary folder). With filesystem confinement on, only a system folder such as /usr or /etc can be used. For any other folder the script starts in the temporary folder and the run says so.",
     )
     .meta({ title: "Working directory" }),
   env: maxEntries({
@@ -244,6 +244,11 @@ const executeResultSchema = healthResultSchema({
     "x-chart-label": "Standard error",
     "x-anomaly-enabled": false,
   }),
+  notice: healthResultString({
+    "x-chart-type": "text",
+    "x-chart-label": "Note",
+    "x-anomaly-enabled": false,
+  }).optional(),
   executionTimeMs: healthResultNumber({
     "x-chart-type": "line",
     "x-chart-label": "Run time",
@@ -507,6 +512,7 @@ export class ExecuteCollector implements CollectorStrategy<
         exitCode: response.exitCode,
         stdout: masked.stdout,
         stderr: masked.stderr,
+        ...(response.notice === undefined ? {} : { notice: response.notice }),
         executionTimeMs,
         success,
         timedOut: response.timedOut,

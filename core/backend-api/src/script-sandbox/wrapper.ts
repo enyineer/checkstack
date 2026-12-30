@@ -125,6 +125,11 @@ export interface SpawnHardening {
    * network decision picked the rootless slirp4netns path.
    */
   rootlessLauncher?: string;
+  /**
+   * Set when the run starts in its temporary folder instead of the requested
+   * working directory. For the user who owns the script.
+   */
+  workingDirectoryNotice?: string;
   /** What was actually enforced / degraded. */
   effective: EffectiveSandbox;
 }
@@ -471,11 +476,6 @@ export function buildSpawnHardening({
     network: effectiveNetDecision,
   });
   switch (fsLayer.kind) {
-    case "refused": {
-      throw new SandboxUnavailableError([
-        { layer: "filesystem", reason: fsLayer.reason },
-      ]);
-    }
     case "off": {
       enforced.filesystem = true; // "off" is trivially "enforced as requested".
       break;
@@ -527,6 +527,14 @@ export function buildSpawnHardening({
       }
       break;
     }
+  }
+
+  const workingDirectoryNotice =
+    fsLayer.kind === "enforced" || fsLayer.kind === "enforced-rootless-egress"
+      ? fsLayer.cwdNotice
+      : undefined;
+  if (workingDirectoryNotice !== undefined) {
+    notes.push({ layer: "filesystem", note: workingDirectoryNotice });
   }
 
   // --- Privilege verdict (root-supervisor path only) ---------------------
@@ -688,6 +696,7 @@ export function buildSpawnHardening({
     nodeMemoryFlagEnv,
     nftRuleset,
     rootlessLauncher,
+    ...(workingDirectoryNotice === undefined ? {} : { workingDirectoryNotice }),
     effective: {
       requested: policy,
       enforced,

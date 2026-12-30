@@ -257,12 +257,10 @@ A confined script starts in its scratch directory. A shell script can ask for
 another one (`cwd` on the health check, `workingDirectory` on `run_shell`), but
 only a folder the namespace shows works: the scratch directory or one of the
 read-only system folders (`/usr`, `/bin`, `/sbin`, `/lib`, `/lib64`, `/etc`).
-Any other folder fails the run with a message that names it, whatever
-`onUnavailable` says:
-
-```text
-sandbox unavailable: filesystem: the working directory /opt/deploy is not visible in the script sandbox. ...
-```
+For any other folder the script starts in its scratch directory and the run
+carries a note that names the folder. The note is not an error: the health check
+result has it in its `notice` field, the `run_shell` result in `notice`, and the
+script test panel after the standard error output.
 
 ### Network egress control
 

@@ -31,6 +31,8 @@ export interface ScriptResult {
   stderr: string;
   timedOut: boolean;
   error?: string;
+  /** How the run started differently from what was asked; not an error. */
+  notice?: string;
 }
 
 /**

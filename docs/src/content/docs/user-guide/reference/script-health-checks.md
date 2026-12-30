@@ -141,8 +141,9 @@ echo "base url for this environment: ${CHECKSTACK_ENV_BASE_URL}"
 
 With filesystem confinement on (the default on Linux), `cwd` can only be a
 read-only system folder such as `/usr` or `/etc`. The sandbox does not show any
-other folder of the host, so the run fails and the message names the folder. Set
-the field only when your script reads relative paths.
+other folder of the host. For such a folder the script starts in the temporary
+folder, and the run shows a note that names the folder. The note does not change
+the result of the run. Set the field only when your script reads relative paths.
 
 ## Secrets in scripts
 

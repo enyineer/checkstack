@@ -1106,18 +1106,19 @@ describe("buildSpawnHardening — live netns probe verdict (Item 3)", () => {
 });
 
 describe("buildSpawnHardening - hidden working directory", () => {
-  it("refuses the run even when onUnavailable is degrade", () => {
-    expect(() =>
-      buildSpawnHardening({
+  it("runs with a notice, also when onUnavailable is fail", () => {
+    const hardening = buildSpawnHardening({
         policy: sandboxPolicySchema.parse({
-          onUnavailable: "degrade",
+          onUnavailable: "fail",
           filesystem: { mode: "scratch-only" },
           privilege: { mode: "inherit" },
+          network: { mode: "unrestricted", denyLinkLocalAndMetadata: false },
         }),
         caps: LINUX_NONROOT_BWRAP,
         baseEnv,
         filesystem: { scratchDir: "/tmp/run-hidden", cwd: "/no-such-folder" },
-      }),
-    ).toThrow(SandboxUnavailableError);
+      });
+    expect(hardening.workingDirectoryNotice).toContain("/no-such-folder");
+    expect(hardening.effective.downgrades).toEqual([]);
   });
 });
