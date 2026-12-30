@@ -126,13 +126,11 @@ export async function detectErrorSpike({
     streamId,
     from: new Date(now.getTime() - SPIKE_TRAILING_MS),
     to: now,
-    grain: "minute",
   });
   const current = await storage.opBuckets.sumWindowCounts({
     streamId,
     from: minuteStart,
     to: new Date(minuteStart.getTime() + 60_000),
-    grain: "minute",
   });
 
   const event = evaluateErrorSpike({

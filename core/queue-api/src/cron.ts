@@ -1,4 +1,5 @@
 import { CronExpressionParser } from "cron-parser";
+import { DEFAULT_CRON_TIMEZONE } from "./queue";
 
 /**
  * Reads a cron pattern; `next()` steps through its matches after `after`, in
@@ -27,16 +28,31 @@ export function parseCron({
 }
 
 /**
- * The next time a cron pattern matches after `after`, in the server's time zone
- * (which is what the queue contract asks for). Throws for a pattern that does
- * not parse. For backends whose broker has no schedules of its own.
+ * The next time a cron pattern matches after `after`, read in `timezone` (UTC
+ * by default, as the queue contract asks). Throws for a pattern that does not
+ * parse. For backends whose broker has no schedules of its own.
  */
 export function nextCronRun({
   cronPattern,
   after = new Date(),
+  timezone = DEFAULT_CRON_TIMEZONE,
 }: {
   cronPattern: string;
   after?: Date;
+  timezone?: string;
 }): Date {
-  return parseCron({ cronPattern, after }).next();
+  return parseCron({ cronPattern, after, timezone }).next();
+}
+
+/** The zone a schedule's cron pattern is read in; none for an interval. */
+export function cronTimezone({
+  cronPattern,
+  timezone,
+}: {
+  cronPattern?: string;
+  timezone?: string;
+}): string | undefined {
+  return cronPattern === undefined
+    ? undefined
+    : (timezone ?? DEFAULT_CRON_TIMEZONE);
 }

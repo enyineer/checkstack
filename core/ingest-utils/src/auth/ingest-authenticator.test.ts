@@ -195,6 +195,26 @@ describe("createIngestAuthenticator", () => {
     await auth.clearNegative?.(gen.tokenHash);
     expect(await cache.provider.get({ key: ingestTokenMissKey(gen.tokenHash) })).toBeUndefined();
   });
+
+  it("clearNegative forgets a cached revoked verdict, so a re-enabled token works", async () => {
+    const gen = kit.generateToken({ resourceId: "res-1" });
+    const row = {
+      tokenId: "tok-1",
+      resourceId: "res-1",
+      tokenHash: gen.tokenHash,
+      revokedAt: new Date() as Date | null,
+    };
+    const auth = createIngestAuthenticator({
+      lookup: async () => ({ ...row }),
+      cache: memoryCache(),
+      hashToken,
+    });
+
+    expect(await auth.verify(gen.secret)).toEqual({ ok: false, reason: "revoked" });
+    row.revokedAt = null;
+    await auth.clearNegative?.(gen.tokenHash);
+    expect(await auth.verify(gen.secret)).toMatchObject({ ok: true });
+  });
 });
 
 describe("NegativeTokenCache", () => {

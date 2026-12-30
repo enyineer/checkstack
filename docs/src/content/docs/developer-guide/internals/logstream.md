@@ -48,6 +48,10 @@ Normalized lines are admitted into a bounded per-pod buffer (line and byte cappe
 3. Select which raw lines to persist (the sampler; see below), apply the stream's optional trace-extraction rules to kept lines that don't already carry a trace/span id (`config.traceExtraction` - attribute paths, then a capture-group body regex; see [trace correlation](/checkstack/developer-guide/backend/trace-correlation/)), and insert them in one multi-row statement, chunked.
 4. Touch the one-row-per-stream activity record.
 
+Sample lines (a pattern's `sampleBody` and the line on an important event) are redacted before they are stored. A one-time upgrade step redacts the ones already stored.
+
+A flush writes only for streams that still exist, and `deleteStream` removes every row the stream owns. A daily sweep and a one-time upgrade step remove rows whose stream is gone.
+
 The flush is split so a failed write can be retried without re-running the non-idempotent Drain classification: `prepareFlush` mutates the engine exactly once and produces a plan; `writeFlush` applies the plan in one transaction and is safe to retry. The classify loop yields to the event loop periodically so even a full-buffer flush cannot stall the pod. On a first write failure the flush retries once after a short backoff; on a second failure it drops the batch, increments a dropped counter, and logs, but never crashes the ingest path and never holds more than one in-flight flush. Error-spike detection runs after commit in its own read.
 
 ### Worker offload
@@ -168,7 +172,7 @@ The plugin registers three recurring jobs with `env.registerJob`. The platform r
 - **Rollup** (hourly) folds minute buckets past `minuteRetentionHours` into hourly buckets.
 - **Cleanup** (daily) deletes expired raw events (batched at 5,000 per statement), expired hourly buckets and important events past `hourlyRetentionDays`, and stale patterns not seen since the hourly cutoff that also have no remaining bucket rows.
 
-The rollup uses `INSERT ... SELECT ... ON CONFLICT DO UPDATE` to sum minute rows into the hour before deleting the minute rows, so counts are never lost across the tier boundary. All deletes are forward-only, following the healthcheck retention precedent.
+The rollup deletes minute rows with `DELETE ... RETURNING` and adds exactly those rows to the hour in the same statement, so a line that arrives late stays in the minute tier for the next pass. Reads use both tiers in one snapshot. All deletes are forward-only, following the healthcheck retention precedent.
 
 ## API and RLAC
 

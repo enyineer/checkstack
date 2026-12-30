@@ -18,6 +18,7 @@ function fakeFlushLoop(): FlushLoop & { calls: number } {
       loop.calls += 1;
     },
     start() {},
+    async drain() {},
     stop() {},
   };
   return loop;

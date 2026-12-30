@@ -25,6 +25,7 @@ import {
 } from "./resource-deleted-listener";
 import {
   coreHooks,
+  runUpgradeStep,
   createBackendPlugin,
   coreServices,
   type SafeDatabase,
@@ -52,6 +53,7 @@ import {
   telemetrySourceLifecycleRef,
 } from "@checkstack/telemetry-backend-api";
 import { satelliteCapabilityExtensionPoint } from "@checkstack/satellite-backend-api";
+import { deleteOrphanedStreamData } from "./storage/postgres/ownership";
 import * as schema from "./schema";
 import {
   createTriageChangeNotifier,
@@ -315,6 +317,11 @@ export default createBackendPlugin({
         const { removeSystemLinks } = initResult;
 
         const db = database as SafeDatabase<typeof schema>;
+        await runUpgradeStep({
+          name: "Removing data of deleted trace streams",
+          logger,
+          run: () => deleteOrphanedStreamData({ db }),
+        });
         const onSystemDeleted = createSystemDeletedHandler({
           removeSystemLinks: ({ systemId }) =>
             removeSystemLinks({ systemId, emitHook }),

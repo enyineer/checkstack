@@ -1,3 +1,4 @@
+import { countLabel } from "@checkstack/common";
 import React from "react";
 import { AlertTriangle, CheckCircle2, MoveRight } from "lucide-react";
 import type {
@@ -25,6 +26,7 @@ import {
   Panel,
   ProgressBar,
   Subheading,
+  IdText,
 } from "@checkstack/ui";
 import {
   adaptersForClass,
@@ -234,6 +236,26 @@ export const ClassCard: React.FC<ClassCardProps> = ({
               {move.error ?? "The move failed."} No file is lost: moved files
               are in the new place, the others are still where they were. Start
               the move again to continue.
+            </AlertDescription>
+          </AlertContent>
+        </Alert>
+      )}
+      {move.status === "completed" && move.missing > 0 && (
+        <Alert tone="warning">
+          <AlertContent>
+            <AlertTitle>
+              {countLabel({ count: move.missing, singular: "file" })} could not
+              be moved
+            </AlertTitle>
+            <AlertDescription>
+              The old storage no longer has them. Every other file was moved.
+              <ul className="mt-1 [overflow-wrap:anywhere]">
+                {move.missingObjects.map((name) => (
+                  <li key={name}>
+                    <IdText value={name} />
+                  </li>
+                ))}
+              </ul>
             </AlertDescription>
           </AlertContent>
         </Alert>

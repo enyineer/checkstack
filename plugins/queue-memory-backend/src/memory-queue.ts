@@ -4,6 +4,7 @@ import {
   assertRecurringOptions,
   isUnrecoverableJobError,
   nextCronRun,
+  cronTimezone,
   retryDelaySeconds,
   type ConsumeOptions,
   type EnqueueOptions,
@@ -499,7 +500,8 @@ export class InMemoryQueue<T> implements Queue<T> {
     if (
       existing &&
       existing.intervalSeconds === options.intervalSeconds &&
-      existing.cronPattern === options.cronPattern
+      existing.cronPattern === options.cronPattern &&
+      existing.timezone === cronTimezone(options)
     ) {
       existing.json = json;
       existing.priority = priority;
@@ -510,7 +512,10 @@ export class InMemoryQueue<T> implements Queue<T> {
     const schedule: RecurringSchedule =
       options.cronPattern === undefined
         ? { intervalSeconds: options.intervalSeconds }
-        : { cronPattern: options.cronPattern };
+        : {
+            cronPattern: options.cronPattern,
+            timezone: cronTimezone(options),
+          };
     const job: RecurringJob = {
       jobId,
       json,
@@ -518,7 +523,10 @@ export class InMemoryQueue<T> implements Queue<T> {
       nextRunAt:
         options.cronPattern === undefined
           ? new Date(Date.now() + this.toMs(startDelay))
-          : nextCronRun({ cronPattern: options.cronPattern }),
+          : nextCronRun({
+              cronPattern: options.cronPattern,
+              timezone: cronTimezone(options),
+            }),
       ...schedule,
     };
     this.recurringJobs.set(jobId, job);
@@ -548,7 +556,10 @@ export class InMemoryQueue<T> implements Queue<T> {
       const missed = Math.floor((Date.now() - dueAt.getTime()) / intervalMs);
       job.nextRunAt = new Date(dueAt.getTime() + (missed + 1) * intervalMs);
     } else {
-      job.nextRunAt = nextCronRun({ cronPattern: job.cronPattern });
+      job.nextRunAt = nextCronRun({
+        cronPattern: job.cronPattern,
+        timezone: job.timezone,
+      });
     }
     job.timer = setTimeout(
       () => this.armRecurring({ job }),
@@ -612,7 +623,11 @@ export class InMemoryQueue<T> implements Queue<T> {
     };
     return job.cronPattern === undefined
       ? { ...details, intervalSeconds: job.intervalSeconds }
-      : { ...details, cronPattern: job.cronPattern };
+      : {
+          ...details,
+          cronPattern: job.cronPattern,
+          timezone: job.timezone,
+        };
   }
 
   // ─── Switching to another backend ───────────────────────────────────────

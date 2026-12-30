@@ -722,3 +722,19 @@ describe("DrainEngine mining scope", () => {
     expect(b.patternId).not.toBe(a.patternId);
   });
 });
+
+describe("stored samples", () => {
+  it("redacts credentials before the sample is cut", async () => {
+    const engine = createDrainEngine({ loadPatternRows: async () => [] });
+    const key = `ghp_${"a1B2".repeat(8)}`;
+    engine.classify({
+      streamId: "s",
+      body: `${"x ".repeat(1015)}key ${key}`,
+      severityNumber: 9,
+      at: new Date(),
+    });
+    const [row] = engine.pendingPatternUpserts();
+    expect(row!.sampleBody).not.toContain("ghp_");
+    expect(row!.sampleBody.length).toBeLessThanOrEqual(2048);
+  });
+});

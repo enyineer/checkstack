@@ -156,6 +156,10 @@ export const MoveStateSchema = z.object({
   total: z.number().int().nonnegative(),
   moved: z.number().int().nonnegative(),
   bytesMoved: z.number().nonnegative(),
+  /** Objects the move skipped because their adapter no longer has them. */
+  missing: z.number().int().nonnegative(),
+  /** The first of them, as `<namespace>/<sha256>`. */
+  missingObjects: z.array(z.string().max(300)).max(100),
   error: z.string().max(2000).nullable(),
   startedAt: z.date().nullable(),
   finishedAt: z.date().nullable(),

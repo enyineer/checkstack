@@ -19,6 +19,13 @@ function makeCapturingDb() {
       },
     }),
   };
+  // The parent-row lock of the write: the stream exists.
+  Object.assign(db, {
+    select: () => ({
+      from: () => ({ where: () => ({ for: async () => [{ id: "stream" }] }) }),
+    }),
+    transaction: (fn: (tx: unknown) => Promise<unknown>) => fn(db),
+  });
   return {
     db: db as unknown as SafeDatabase<typeof schema>,
     inserts,

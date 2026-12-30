@@ -17,10 +17,10 @@ import {
   readPerSeriesWindowAggregates,
   readCumulativeBaselines,
   readCumulativePoints,
-  rollupMinuteToHourly,
 } from "./buckets";
 import { touchStreamActivity, readStreamActivity } from "./activity";
 import { updateSeriesExemplars, readSeriesExemplars } from "./exemplars";
+import { lockStream } from "./ownership";
 
 export * from "./time";
 export * from "./series-id";
@@ -30,6 +30,7 @@ export * from "./names";
 export * from "./buckets";
 export * from "./activity";
 export * from "./exemplars";
+export * from "./ownership";
 
 /**
  * The storage seam shared by the ingest, health and API areas. Every helper
@@ -40,6 +41,7 @@ export * from "./exemplars";
 export function createStorage({ db }: { db: SafeDatabase<typeof schema> }) {
   return {
     db,
+    lockStream,
     // series
     countStreamSeries,
     selectExistingSeriesIds,
@@ -55,8 +57,7 @@ export function createStorage({ db }: { db: SafeDatabase<typeof schema> }) {
     readPerSeriesWindowAggregates,
     readCumulativeBaselines,
     readCumulativePoints,
-    rollupMinuteToHourly,
-    // activity
+      // activity
     touchStreamActivity,
     readStreamActivity,
     // exemplars

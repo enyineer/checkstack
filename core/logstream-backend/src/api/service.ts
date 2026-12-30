@@ -12,6 +12,8 @@ import {
   emitResourceLifecycle,
   readScopeSql,
   withScopedTransaction,
+  withReadSnapshot,
+  type ScopedQueryRunner,
   notFound,
   containsPattern,
 } from "@checkstack/backend-api";
@@ -58,6 +60,7 @@ import {
   type MaskLineResult,
   type ListPatternVariables,
   type ListPatternVariablesResult,
+  type BucketGrain,
 } from "@checkstack/logstream-common";
 import type {
   ListSystemLinksResult,
@@ -89,19 +92,19 @@ import {
   logSeverityHourly,
   logPatternHourly,
   logPatterns,
+  logPatternVariableBuckets,
+  logPatternVariableHourly,
   logImportantEvents,
   logStreamActivity,
   logStreamSystemLinks,
 } from "../schema";
-import type { Storage } from "../storage";
+import { floorToHour, type Storage } from "../storage";
 import {
   resolveGrain,
   rollupBoundary,
-  partitionWindowAtBoundary,
   sumSeverityPointsByHour,
   sumPatternPointsByHour,
   addSeverityTotals,
-  ZERO_SEVERITY_TOTALS,
 } from "./buckets-merge";
 
 /** How many raw rows to delete per statement in the deleteStream cascade. */
@@ -291,55 +294,63 @@ export function createLogstreamService({
     return row;
   }
 
-  /**
-   * Cross-tier severity sum over `[from, to)`: the part older than the rollup
-   * boundary from the hourly tier, the newer part from the minute tier, added.
-   */
+  /** The severity totals over `[from, to)`, from both tiers in one snapshot. */
   async function sumSeverityMerged({
     streamId,
     from,
     to,
-    minuteRetentionHours,
   }: {
     streamId: string;
     from: Date;
     to: Date;
-    minuteRetentionHours: number;
   }): Promise<StreamSeverityTotals> {
-    const boundary = rollupBoundary({ now: now(), minuteRetentionHours });
-    const { coarse, fine } = partitionWindowAtBoundary({ from, to, boundary });
-    return withScopedTransaction({
+    return withReadSnapshot({
       db,
       run: async (tx) => {
-        let totals = ZERO_SEVERITY_TOTALS;
-        if (coarse) {
-          totals = addSeverityTotals(
-            totals,
-            await storage.sumSeverityBands({
-              runner: tx,
-              streamId,
-              from: coarse.from,
-              to: coarse.to,
-              grain: "hour",
-            }),
-          );
-        }
-        if (fine) {
-          totals = addSeverityTotals(
-            totals,
-            await storage.sumSeverityBands({
-              runner: tx,
-              streamId,
-              from: fine.from,
-              to: fine.to,
-              grain: "minute",
-            }),
-          );
-        }
-        return totals;
+        const minute = await storage.sumSeverityBands({
+          runner: tx,
+          streamId,
+          from,
+          to,
+          grain: "minute",
+        });
+        const hour = await storage.sumSeverityBands({
+          runner: tx,
+          streamId,
+          from: floorToHour(from),
+          to,
+          grain: "hour",
+        });
+        return addSeverityTotals(minute, hour);
       },
     });
   }
+
+  /** The grain a window of one stream is answered in (see `resolveGrain`). */
+  async function grainOfWindow({
+    streamId,
+    from,
+    to,
+    grain,
+  }: {
+    streamId: string;
+    from: Date;
+    to: Date;
+    grain?: BucketGrain;
+  }): Promise<BucketGrain> {
+    const stream = await getStreamRowOrThrow(streamId);
+    return resolveGrain({
+      from,
+      to,
+      explicit: grain,
+      boundary: rollupBoundary({
+        now: now(),
+        minuteRetentionHours: stream.config.minuteRetentionHours,
+      }),
+    });
+  }
+
+  type Runner = ScopedQueryRunner<typeof schema>;
 
   const singleStream: Omit<LogstreamService, keyof LogMultiStreamReads> = {
     async createStream(input, { emitHook }) {
@@ -443,6 +454,13 @@ export function createLogstreamService({
       const deleted = await withScopedTransaction({
         db,
         run: async (tx) => {
+          // The stream row first: it waits for writes in flight (they lock the
+          // row) and every later write finds no stream.
+          const removed = await tx
+            .delete(logStreams)
+            .where(eq(logStreams.id, id))
+            .returning({ id: logStreams.id });
+
           // Batched delete of the raw lines (potentially millions of rows).
           for (;;) {
             const batch = await tx
@@ -475,6 +493,12 @@ export function createLogstreamService({
             .where(eq(logPatternHourly.streamId, id));
           await tx.delete(logPatterns).where(eq(logPatterns.streamId, id));
           await tx
+            .delete(logPatternVariableBuckets)
+            .where(eq(logPatternVariableBuckets.streamId, id));
+          await tx
+            .delete(logPatternVariableHourly)
+            .where(eq(logPatternVariableHourly.streamId, id));
+          await tx
             .delete(logImportantEvents)
             .where(eq(logImportantEvents.streamId, id));
           await tx
@@ -483,10 +507,6 @@ export function createLogstreamService({
           await tx
             .delete(logStreamSystemLinks)
             .where(eq(logStreamSystemLinks.streamId, id));
-          const removed = await tx
-            .delete(logStreams)
-            .where(eq(logStreams.id, id))
-            .returning({ id: logStreams.id });
           // Only a stream that actually existed is announced.
           if (removed.length === 0) return false;
           await emitResourceLifecycle({
@@ -547,7 +567,7 @@ export function createLogstreamService({
       const to = now();
       const from = new Date(to.getTime() - 24 * 3_600_000);
       const bands: SeverityBand[] = ["error", "warn"];
-      const summaries = await withScopedTransaction({
+      const summaries = await withReadSnapshot({
         db,
         run: async (tx) => {
           // SEQUENTIAL on purpose: all five queries share this transaction's ONE
@@ -592,7 +612,7 @@ export function createLogstreamService({
             .from(logSeverityHourly)
             .where(
               and(
-                gte(logSeverityHourly.bucketStart, from),
+                gte(logSeverityHourly.bucketStart, floorToHour(from)),
                 inArray(logSeverityHourly.band, bands),
               ),
             )
@@ -778,119 +798,55 @@ export function createLogstreamService({
     },
 
     async getSeverityBuckets(input) {
-      const grain = resolveGrain({
-        from: input.from,
-        to: input.to,
-        explicit: input.grain,
-      });
-      if (grain === "minute") {
-        const points = await storage.readSeverityBuckets({
-          runner: db,
+      const grain = await grainOfWindow(input);
+      const read = (runner: Runner, tier: BucketGrain, from: Date) =>
+        storage.readSeverityBuckets({
+          runner,
           streamId: input.streamId,
-          from: input.from,
+          from,
           to: input.to,
-          grain: "minute",
+          grain: tier,
         });
-        return { grain, points };
+      if (grain === "minute") {
+        return { grain, points: await read(db, "minute", input.from) };
       }
-      const stream = await getStreamRowOrThrow(input.streamId);
-      const boundary = rollupBoundary({
-        now: now(),
-        minuteRetentionHours: stream.config.minuteRetentionHours,
-      });
-      const { coarse, fine } = partitionWindowAtBoundary({
-        from: input.from,
-        to: input.to,
-        boundary,
-      });
-      const points = await withScopedTransaction({
+      const fromHour = floorToHour(input.from);
+      const points = await withReadSnapshot({
         db,
         run: async (tx) => {
-          const parts = [];
-          if (coarse) {
-            parts.push(
-              ...(await storage.readSeverityBuckets({
-                runner: tx,
-                streamId: input.streamId,
-                from: coarse.from,
-                to: coarse.to,
-                grain: "hour",
-              })),
-            );
-          }
-          if (fine) {
-            parts.push(
-              ...(await storage.readSeverityBuckets({
-                runner: tx,
-                streamId: input.streamId,
-                from: fine.from,
-                to: fine.to,
-                grain: "minute",
-              })),
-            );
-          }
-          return sumSeverityPointsByHour(parts);
+          // Sequential: one pg client per transaction.
+          const hour = await read(tx, "hour", fromHour);
+          const minute = await read(tx, "minute", fromHour);
+          return sumSeverityPointsByHour([...hour, ...minute]);
         },
       });
-      return { grain: "hour", points };
+      return { grain, points };
     },
 
     async getPatternBuckets(input) {
-      const grain = resolveGrain({
-        from: input.from,
-        to: input.to,
-        explicit: input.grain,
-      });
-      if (grain === "minute") {
-        const points = await storage.readPatternBuckets({
-          runner: db,
+      const grain = await grainOfWindow(input);
+      const read = (runner: Runner, tier: BucketGrain, from: Date) =>
+        storage.readPatternBuckets({
+          runner,
           streamId: input.streamId,
-          from: input.from,
+          from,
           to: input.to,
-          grain: "minute",
+          grain: tier,
         });
-        return { grain, points };
+      if (grain === "minute") {
+        return { grain, points: await read(db, "minute", input.from) };
       }
-      const stream = await getStreamRowOrThrow(input.streamId);
-      const boundary = rollupBoundary({
-        now: now(),
-        minuteRetentionHours: stream.config.minuteRetentionHours,
-      });
-      const { coarse, fine } = partitionWindowAtBoundary({
-        from: input.from,
-        to: input.to,
-        boundary,
-      });
-      const points = await withScopedTransaction({
+      const fromHour = floorToHour(input.from);
+      const points = await withReadSnapshot({
         db,
         run: async (tx) => {
-          const parts = [];
-          if (coarse) {
-            parts.push(
-              ...(await storage.readPatternBuckets({
-                runner: tx,
-                streamId: input.streamId,
-                from: coarse.from,
-                to: coarse.to,
-                grain: "hour",
-              })),
-            );
-          }
-          if (fine) {
-            parts.push(
-              ...(await storage.readPatternBuckets({
-                runner: tx,
-                streamId: input.streamId,
-                from: fine.from,
-                to: fine.to,
-                grain: "minute",
-              })),
-            );
-          }
-          return sumPatternPointsByHour(parts);
+          // Sequential: one pg client per transaction.
+          const hour = await read(tx, "hour", fromHour);
+          const minute = await read(tx, "minute", fromHour);
+          return sumPatternPointsByHour([...hour, ...minute]);
         },
       });
-      return { grain: "hour", points };
+      return { grain, points };
     },
 
     async listPatterns({ streamId, limit, includeHidden, bands, orderBy }) {
@@ -1000,7 +956,6 @@ export function createLogstreamService({
             streamId,
             from,
             to,
-            minuteRetentionHours: stream.config.minuteRetentionHours,
           }),
           db
             .select()

@@ -94,15 +94,13 @@ export function createStorageReader({
     streamCreatedAt,
 
     async readWindowSpanTotals({ from, to }) {
-      // Health windows are short (complete minutes + the in-progress minute),
-      // always inside the minute-tier retention, so a single minute-grain read
-      // covers them. SUM the counts in SQL - the two integers are all we need,
+      // A window can reach past the minute retention, so both tiers are
+      // summed. SUM the counts in SQL - the two integers are all we need,
       // so we never fetch/merge the per-bucket t-digests queryBuckets returns.
       return storage.opBuckets.sumWindowCounts({
         streamId,
         from,
         to,
-        grain: "minute",
       });
     },
 
@@ -123,7 +121,6 @@ export function createStorageReader({
         spanName,
         from,
         to,
-        grain: "minute",
       });
     },
   };

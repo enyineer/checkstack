@@ -16,7 +16,7 @@
  *      fold the minute buckets, and touch the activity row with the drop counts.
  */
 
-import type { ScopedQueryRunner } from "@checkstack/backend-api";
+import type { ScopedTransaction } from "@checkstack/backend-api";
 import {
   withScopedTransaction,
   type SafeDatabase,
@@ -46,8 +46,6 @@ import {
 import type { ImportantEventRecorder } from "../events/recorder";
 import type { BufferedDatapoint } from "./sink";
 import type { StreamConfigResolver } from "./stream-config";
-
-type Runner = ScopedQueryRunner<typeof schema>;
 
 /** Datapoints processed between event-loop yields during the fold. */
 export const FOLD_YIELD_EVERY = 2000;
@@ -202,6 +200,7 @@ export type FlushStorage = Pick<
   | "touchSeriesLastSeen"
   | "upsertMetricNames"
   | "upsertMinuteBuckets"
+  | "lockStream"
   | "touchStreamActivity"
   | "updateSeriesExemplars"
 >;
@@ -231,7 +230,7 @@ export async function writeFlushPlan({
   flushAt,
   received,
 }: {
-  runner: Runner;
+  runner: ScopedTransaction<typeof schema>;
   storage: FlushStorage;
   streamId: string;
   fold: SeriesFold;
@@ -239,6 +238,15 @@ export async function writeFlushPlan({
   flushAt: Date;
   received: number;
 }): Promise<FlushOutcome> {
+  // A stream deleted meanwhile (also from another pod) takes this batch with it.
+  if (!(await storage.lockStream({ tx: runner, streamId }))) {
+    return {
+      admittedNewSeries: 0,
+      droppedSeries: 0,
+      droppedDatapoints: 0,
+      persistedDatapoints: 0,
+    };
+  }
   // Every multi-row write below goes in key order. Two pods that write the same
   // series then lock the rows in the same order and cannot deadlock.
   const allSeriesIds = [...fold.series.keys()].toSorted();
@@ -472,12 +480,18 @@ export function createMetricFlusher({
     datapoints: number;
   }): Promise<void> {
     try {
-      await storage.touchStreamActivity({
-        runner: db,
-        streamId,
-        receivedAt: flushAt,
-        received: datapoints,
-        droppedDatapoints: datapoints,
+      await withScopedTransaction({
+        db,
+        run: async (tx) => {
+          if (!(await storage.lockStream({ tx, streamId }))) return;
+          await storage.touchStreamActivity({
+            runner: tx,
+            streamId,
+            receivedAt: flushAt,
+            received: datapoints,
+            droppedDatapoints: datapoints,
+          });
+        },
       });
     } catch (error) {
       logger.warn(

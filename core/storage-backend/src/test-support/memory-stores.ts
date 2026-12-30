@@ -21,6 +21,8 @@ export function createMemoryMoveStore({
       total: 0,
       moved: 0,
       bytesMoved: 0,
+      missing: 0,
+      missingObjects: [],
       error: null,
       startedAt: null,
       finishedAt: null,
@@ -49,6 +51,8 @@ export function createMemoryMoveStore({
         total,
         moved: 0,
         bytesMoved: 0,
+        missing: 0,
+        missingObjects: [],
         error: null,
         startedAt: new Date(now()),
         finishedAt: null,
@@ -56,11 +60,13 @@ export function createMemoryMoveStore({
       });
       return true;
     },
-    async progress({ sizeClass, moved, bytesMoved }) {
+    async progress({ sizeClass, moved, bytesMoved, missing, missingObjects }) {
       states.set(sizeClass, {
         ...read(sizeClass),
         moved,
         bytesMoved,
+        missing,
+        missingObjects: [...missingObjects],
         updatedAt: now(),
       });
     },

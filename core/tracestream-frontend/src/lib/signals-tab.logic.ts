@@ -73,7 +73,8 @@ export function selectedTrace({
 
 /**
  * "Open as query" for the Traces tab: a `tracestream.traces` latency query,
- * offered when the view covers exactly one stream.
+ * offered when the view covers exactly one stream. A query can neither show one
+ * trace nor only the successful ones, so none is offered then.
  */
 export function tracesOpenAsQueryHref({
   filters,
@@ -83,6 +84,7 @@ export function tracesOpenAsQueryHref({
   coveredStreamIds: readonly string[];
 }): string | undefined {
   if (coveredStreamIds.length !== 1) return undefined;
+  if (filters.trace || filters.status === "ok") return undefined;
   const [streamId] = coveredStreamIds;
   if (!streamId) return undefined;
   return buildExploreQueryHref({

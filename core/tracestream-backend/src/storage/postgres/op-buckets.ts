@@ -220,8 +220,12 @@ export function createOpBucketStore({
         const processed = await withScopedTransaction({
           db,
           run: async (tx) => {
-          const source = await tx
-            .select()
+          const batch = tx
+            .select({
+              serviceName: traceOpMinuteBuckets.serviceName,
+              spanName: traceOpMinuteBuckets.spanName,
+              bucketStart: traceOpMinuteBuckets.bucketStart,
+            })
             .from(traceOpMinuteBuckets)
             .where(
               and(
@@ -231,6 +235,17 @@ export function createOpBucketStore({
             )
             .orderBy(asc(traceOpMinuteBuckets.bucketStart))
             .limit(batchSize);
+          // The delete returns the rows it removed, and only those are folded:
+          // a late span written between a read and a delete would be lost.
+          const source = await tx
+            .delete(traceOpMinuteBuckets)
+            .where(
+              and(
+                eq(traceOpMinuteBuckets.streamId, streamId),
+                sql`(${traceOpMinuteBuckets.serviceName}, ${traceOpMinuteBuckets.spanName}, ${traceOpMinuteBuckets.bucketStart}) in ${batch}`,
+              ),
+            )
+            .returning();
           if (source.length === 0) return 0;
 
           // Pre-aggregate minute rows that fold into the SAME hourly bucket
@@ -324,7 +339,6 @@ export function createOpBucketStore({
               });
           }
 
-          await deleteMinuteTuples(tx, streamId, source);
           return source.length;
         },
         });
@@ -421,29 +435,35 @@ export function createOpBucketStore({
         });
     },
 
-    async queryWindowLatency({ streamId, serviceName, spanName, from, to, grain }) {
-      const table = tierTable(grain);
-      const conditions = [
-        eq(table.streamId, streamId),
-        eq(table.serviceName, serviceName),
-        gte(table.bucketStart, from),
-        lt(table.bucketStart, to),
-      ];
-      if (spanName !== undefined) conditions.push(eq(table.spanName, spanName));
+    async queryWindowLatency({ streamId, serviceName, spanName, from, to }) {
       // Fetch the RAW rows so their t-digests can be MERGED in JS (SQL cannot
       // merge t-digests) into ONE window digest - averaging per-bucket p95s is
       // statistically wrong. Counts/sum fold by SQL arithmetic below in JS.
-      const rows = await runner
-        .select({
-          spanCount: table.spanCount,
-          errorCount: table.errorCount,
-          durSumMs: table.durSumMs,
-          durMinMs: table.durMinMs,
-          durMaxMs: table.durMaxMs,
-          digest: table.digest,
-        })
-        .from(table)
-        .where(and(...conditions));
+      const readTier = (tier: BucketGrain) => {
+        const table = tierTable(tier);
+        return runner
+          .select({
+            spanCount: table.spanCount,
+            errorCount: table.errorCount,
+            durSumMs: table.durSumMs,
+            durMinMs: table.durMinMs,
+            durMaxMs: table.durMaxMs,
+            digest: table.digest,
+          })
+          .from(table)
+          .where(
+            and(
+              eq(table.streamId, streamId),
+              eq(table.serviceName, serviceName),
+              spanName === undefined ? undefined : eq(table.spanName, spanName),
+              gte(table.bucketStart, tier === "hour" ? floorToHour(from) : from),
+              lt(table.bucketStart, to),
+            ),
+          );
+      };
+      // Both tiers in ONE statement: a bucket is in exactly one of them, and a
+      // rollup in between two reads could move it.
+      const rows = await unionAll(readTier("minute"), readTier("hour"));
 
       let spanCount = 0;
       let errorCount = 0;
@@ -476,48 +496,57 @@ export function createOpBucketStore({
       return result;
     },
 
-    async sumWindowCounts({ streamId, from, to, grain }) {
-      const table = tierTable(grain);
+    async sumWindowCounts({ streamId, from, to }) {
       // Pure SQL SUM - never fetches the per-bucket digest blobs (see the port
-      // doc). One row back regardless of how many buckets the window spans.
-      const [row] = await runner
-        .select({
-          spanCount: sql<string>`coalesce(sum(${table.spanCount}), 0)`,
-          errorSpanCount: sql<string>`coalesce(sum(${table.errorCount}), 0)`,
-        })
-        .from(table)
-        .where(
-          and(
-            eq(table.streamId, streamId),
-            gte(table.bucketStart, from),
-            lt(table.bucketStart, to),
-          ),
-        );
-      return {
-        spanCount: Number(row?.spanCount ?? 0),
-        errorSpanCount: Number(row?.errorSpanCount ?? 0),
+      // doc). One row per tier, in one statement (see queryWindowLatency).
+      const sumTier = (tier: BucketGrain) => {
+        const table = tierTable(tier);
+        return runner
+          .select({
+            spanCount: sql<string>`coalesce(sum(${table.spanCount}), 0)`,
+            errorSpanCount: sql<string>`coalesce(sum(${table.errorCount}), 0)`,
+          })
+          .from(table)
+          .where(
+            and(
+              eq(table.streamId, streamId),
+              gte(table.bucketStart, tier === "hour" ? floorToHour(from) : from),
+              lt(table.bucketStart, to),
+            ),
+          );
       };
+      let spanCount = 0;
+      let errorSpanCount = 0;
+      for (const row of await unionAll(sumTier("minute"), sumTier("hour"))) {
+        spanCount += Number(row.spanCount);
+        errorSpanCount += Number(row.errorSpanCount);
+      }
+      return { spanCount, errorSpanCount };
     },
 
     async topServices({ streamId, since, limit }) {
-      const byService = new Map<string, number>();
-      for (const table of [traceOpMinuteBuckets, traceOpHourlyBuckets]) {
-        const rows = await runner
+      const readTier = (tier: BucketGrain) => {
+        const table = tierTable(tier);
+        return runner
           .select({
             serviceName: table.serviceName,
             spanCount: sql<string>`coalesce(sum(${table.spanCount}), 0)`,
           })
           .from(table)
           .where(
-            and(eq(table.streamId, streamId), gte(table.bucketStart, since)),
+            and(
+              eq(table.streamId, streamId),
+              gte(table.bucketStart, tier === "hour" ? floorToHour(since) : since),
+            ),
           )
           .groupBy(table.serviceName);
-        for (const r of rows) {
-          byService.set(
-            r.serviceName,
-            (byService.get(r.serviceName) ?? 0) + Number(r.spanCount),
-          );
-        }
+      };
+      const byService = new Map<string, number>();
+      for (const r of await unionAll(readTier("minute"), readTier("hour"))) {
+        byService.set(
+          r.serviceName,
+          (byService.get(r.serviceName) ?? 0) + Number(r.spanCount),
+        );
       }
       return [...byService.entries()]
         .map(([serviceName, spanCount]): TraceTopService => ({
@@ -594,23 +623,4 @@ function maxNullable(a: number | null, b: number | null): number | null {
   if (a === null) return b;
   if (b === null) return a;
   return Math.max(a, b);
-}
-
-/** Delete the exact minute rows just folded, by their `(service, span, bucketStart)`. */
-async function deleteMinuteTuples(
-  tx: Runner,
-  streamId: string,
-  rows: { serviceName: string; spanName: string; bucketStart: Date }[],
-): Promise<void> {
-  for (const part of chunk({ items: rows, size: STORAGE_CHUNK_SIZE })) {
-    await tx.delete(traceOpMinuteBuckets).where(
-      sql`(${traceOpMinuteBuckets.streamId}, ${traceOpMinuteBuckets.serviceName}, ${traceOpMinuteBuckets.spanName}, ${traceOpMinuteBuckets.bucketStart}) in (${sql.join(
-        part.map(
-          (p) =>
-            sql`(${streamId}, ${p.serviceName}, ${p.spanName}, ${p.bucketStart})`,
-        ),
-        sql`, `,
-      )})`,
-    );
-  }
 }

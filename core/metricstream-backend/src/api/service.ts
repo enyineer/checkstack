@@ -8,7 +8,7 @@ import type {
   EmitHookFn,
   ResourceRegistration,
 } from "@checkstack/backend-api";
-import { emitResourceLifecycle, readScopeSql, withScopedTransaction, notFound,
+import { emitResourceLifecycle, readScopeSql, withScopedTransaction, withReadSnapshot, notFound,
   containsPattern,
 } from "@checkstack/backend-api";
 import type { ReadScope, Logger } from "@checkstack/common";
@@ -311,7 +311,7 @@ export function createMetricstreamService({
       return read({ runner: db, tiers: [{ grain: "minute", from, to }] });
     }
     const fromHour = floorToHour(from);
-    return withScopedTransaction({
+    return withReadSnapshot({
       db,
       run: (tx) =>
         read({
@@ -472,6 +472,13 @@ export function createMetricstreamService({
       const deleted = await withScopedTransaction({
         db,
         run: async (tx) => {
+          // The stream row first: it waits for writes in flight (they lock the
+          // row) and every later write finds no stream.
+          const removed = await tx
+            .delete(metricStreams)
+            .where(eq(metricStreams.id, id))
+            .returning({ id: metricStreams.id });
+
           // Delete buckets for this stream's series in bounded batches, then the
           // series rows themselves.
           for (;;) {
@@ -507,10 +514,6 @@ export function createMetricstreamService({
           await tx
             .delete(metricStreamActivity)
             .where(eq(metricStreamActivity.streamId, id));
-          const removed = await tx
-            .delete(metricStreams)
-            .where(eq(metricStreams.id, id))
-            .returning({ id: metricStreams.id });
           // Only a stream that actually existed is announced.
           if (removed.length === 0) return false;
           await emitResourceLifecycle({

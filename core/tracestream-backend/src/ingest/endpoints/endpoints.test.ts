@@ -34,6 +34,7 @@ function pipe(result: IngestResult): {
       return result;
     },
     flushNow: async () => {},
+    drain: async () => {},
     start: () => {},
     stop: () => {},
   };

@@ -4,7 +4,7 @@ import type {
   AdvisoryLockService,
   SafeDatabase,
 } from "@checkstack/backend-api";
-import type { StorageService } from "@checkstack/storage-backend-api";
+import type { StorageCore } from "./storage-service";
 import {
   DEFAULT_STORAGE_GC_GRACE_MS,
   type GcSummary,
@@ -94,7 +94,7 @@ export interface GcDeps {
   namespaces: NamespaceRegistry;
   index: ObjectIndex;
   /** Deletes the bytes from the adapter and the index row. */
-  storage: Pick<StorageService, "delete">;
+  storage: Pick<StorageCore, "deleteUnused">;
   state: GcStateStore;
   advisoryLock: AdvisoryLockService;
   now?: () => number;
@@ -137,13 +137,13 @@ function empty({
 
 /**
  * Delete the objects of ONE namespace that its feature no longer references and
- * that are older than the grace period. Safe by construction:
+ * that were not used within the grace period. Safe by construction:
  *
  * - the feature lists what it still references (from its own durable tables);
  *   if that call throws, NOTHING is deleted;
  * - a namespace with no `listReferenced` is never cleaned;
- * - an unreferenced object younger than the grace period stays (a feature may
- *   store an object a moment before it records the reference);
+ * - an unreferenced object stored or reused within the grace period stays (a
+ *   feature may store an object a moment before it records the reference);
  * - one advisory lock per namespace keeps two pods from cleaning it at once.
  */
 export async function runNamespaceGc({
@@ -214,13 +214,22 @@ export async function runNamespaceGc({
       if (page.length === 0) break;
       for (const object of page) {
         if (referenced.has(object.sha256)) continue;
-        if (object.createdAt.getTime() > before) {
+        if (object.lastUsedAt.getTime() > before) {
           keptWithinGrace += 1;
           continue;
         }
         candidates += 1;
         try {
-          await deps.storage.delete({ namespace, sha256: object.sha256 });
+          // Checked again as it is deleted: it may be in use again by now.
+          const removed = await deps.storage.deleteUnused({
+            namespace,
+            sha256: object.sha256,
+            usedBefore: new Date(before),
+          });
+          if (!removed) {
+            keptWithinGrace += 1;
+            continue;
+          }
           deleted += 1;
           bytesReclaimed += object.size;
         } catch (error) {

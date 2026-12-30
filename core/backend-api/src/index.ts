@@ -112,6 +112,7 @@ export {
   optional,
 } from "./clients";
 export * from "./scoped-transaction";
+export * from "./owned-rows";
 export {
   getPlatformMeter,
   type MetricAttributes,

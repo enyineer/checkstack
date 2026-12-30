@@ -44,6 +44,7 @@ import {
   telemetryPushTokenVerifierRef,
   telemetrySourceLifecycleRef,
 } from "@checkstack/telemetry-backend-api";
+import { deleteOrphanedStreamData } from "./storage/ownership";
 import * as schema from "./schema";
 import {
   createTriageChangeNotifier,
@@ -463,6 +464,11 @@ export default createBackendPlugin({
         // rollup/retention/silence jobs, then re-key any migrated scrape bearers
         // (both need the router up).
         for (const job of maintenanceJobs) env.registerJob(job);
+        await runUpgradeStep({
+          name: "Removing data of deleted metric streams",
+          logger,
+          run: () => deleteOrphanedStreamData({ db }),
+        });
         await runScrapeBearerRekey();
       },
     });

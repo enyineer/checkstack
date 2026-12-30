@@ -395,6 +395,26 @@ describe.skipIf(!isIntegrationEnabled())("TelemetryService (integration)", () =>
     expect(row!.webhookSecretHash).not.toBeNull();
   });
 
+  it("a refused update changes no stored secret", async () => {
+    const { service, secretStore } = build(testDb.db);
+    const created = await service.createSource({ input: createInput, user });
+
+    await expect(
+      service.updateSource({
+        id: created.id,
+        // Refused: this source type cannot run on a satellite.
+        body: {
+          config: { url: "https://vendor", apiToken: "replacement" },
+          satelliteId: "sat-1",
+        },
+        user,
+      }),
+    ).rejects.toThrow("satellite");
+
+    expect([...secretStore.values()]).toContain("secret-value");
+    expect([...secretStore.values()]).not.toContain("replacement");
+  });
+
   it("does NOT store a raw webhook secret for a plain-secret webhook type", async () => {
     const { service, secretStore } = build(testDb.db);
     const created = await service.createSource({ input: createInput, user });
@@ -425,6 +445,19 @@ describe.skipIf(!isIntegrationEnabled())("TelemetryService (integration)", () =>
     const rotated = await service.rotateWebhookSecret({ id: created.id });
     expect(rotated.secret).not.toBe(created.webhook?.secret);
     expect(secretStore.get(storedKey)).toBe(rotated.secret);
+  });
+
+  it("rotating the webhook secret ends an error that no run caused", async () => {
+    const { service } = build(testDb.db);
+    const created = await service.createSource({ input: createInput, user });
+    await testDb.db
+      .update(telemetrySources)
+      .set({ lastError: "Deliveries are refused" });
+
+    await service.rotateWebhookSecret({ id: created.id });
+
+    const [row] = await testDb.db.select().from(telemetrySources);
+    expect(row!.lastError).toBeNull();
   });
 
   it("clears the raw webhook secret on delete", async () => {
@@ -1405,6 +1438,7 @@ describe.skipIf(!isIntegrationEnabled())("TelemetryService (integration)", () =>
       sinkRegistry: sinkRegistry(),
       resolveRunnableConfig: (input) => service.resolveRunnableConfig(input),
       webhookKit: createSourceTokenKit({ prefix: "ckwh_" }),
+      recordDelivery: async () => {},
       resolveWebhookSecret: (sourceId) => store.resolveWebhookSecret({ sourceId }),
       markSignatureUnverifiable: async () => {},
       rateLimiter: new RateLimiter(),

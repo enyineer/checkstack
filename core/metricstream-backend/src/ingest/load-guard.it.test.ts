@@ -150,6 +150,7 @@ describe.skipIf(!isLoadTestEnabled())(
       });
       flushLoop = createFlushLoop({
         intervalMs: 500,
+        hasPending: () => buffer.size > 0,
         runCycle: async () => {
           const drained = buffer.drain();
           if (drained.size === 0) return;

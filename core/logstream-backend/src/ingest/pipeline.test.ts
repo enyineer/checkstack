@@ -62,6 +62,7 @@ function mockStorage(): Storage {
     upsertVariableBuckets: mock(async () => {}),
     insertLogEventsBatch: mock(async () => {}),
     touchStreamActivity: mock(async () => {}),
+    lockStream: async () => true,
     sumSeverityBands: mock(async () => ({
       trace: 0, debug: 0, info: 0, warn: 0, error: 0, fatal: 0,
     })),

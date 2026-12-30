@@ -23,7 +23,7 @@ async function setup({ referenced }: { referenced?: () => Promise<string[]> }) {
   const deps: GcDeps = {
     namespaces: h.namespaces,
     index: h.index,
-    storage: h.service,
+    storage: h.core,
     state: createMemoryGcState(),
     advisoryLock: noopLock,
     now: () => Date.now() + 48 * 60 * 60 * 1000,
@@ -126,4 +126,38 @@ describe("storage clean-up", () => {
     expect(result.ran).toBe(false);
     expect(t.pg.store.objects.size).toBe(1);
   });
+});
+
+describe("storage clean-up and reuse", () => {
+  const reuse = {
+    "storing the same bytes again": ({
+      service,
+    }: {
+      service: { put: Function };
+    }) => put({ service, text: "again" }),
+    "asking whether it is stored": ({
+      service,
+    }: {
+      service: { has: Function };
+    }) =>
+      service.has({
+        namespace: "storage-things",
+        sha256: payload({ text: "again" }).sha256,
+      }),
+  };
+  for (const [how, use] of Object.entries(reuse)) {
+    it(`starts the grace period anew after ${how}`, async () => {
+      const t = await setup({ referenced: async () => [] });
+      await put({ service: t.service, text: "again" });
+      await Bun.sleep(30);
+      await use({ service: t.service });
+      const result = await runNamespaceGc({
+        deps: { ...t.deps, now: () => Date.now() },
+        namespace: "storage-things",
+        graceMs: 20,
+      });
+      expect(result).toMatchObject({ deleted: 0, keptWithinGrace: 1 });
+      expect(t.pg.store.objects.size).toBe(1);
+    });
+  }
 });

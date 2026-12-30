@@ -209,20 +209,22 @@ export async function rollupSeverityBuckets({
         if (buckets.length === 0) return 0;
         const bucketStarts = buckets.map((b) => b.bucketStart);
 
+        // The delete returns the rows it removed, and only those are folded: a
+        // late line written between a read and a delete would otherwise be lost.
         const rows = await tx
-          .select({
-            bucketStart: logSeverityBuckets.bucketStart,
-            band: logSeverityBuckets.band,
-            count: logSeverityBuckets.count,
-            mutedCount: logSeverityBuckets.mutedCount,
-          })
-          .from(logSeverityBuckets)
+          .delete(logSeverityBuckets)
           .where(
             and(
               eq(logSeverityBuckets.streamId, streamId),
               inArray(logSeverityBuckets.bucketStart, bucketStarts),
             ),
-          );
+          )
+          .returning({
+            bucketStart: logSeverityBuckets.bucketStart,
+            band: logSeverityBuckets.band,
+            count: logSeverityBuckets.count,
+            mutedCount: logSeverityBuckets.mutedCount,
+          });
 
         const hourly = rollupSeverityToHourly(
           rows.map((r) => ({
@@ -248,14 +250,6 @@ export async function rollupSeverityBuckets({
               },
             });
         }
-        await tx
-          .delete(logSeverityBuckets)
-          .where(
-            and(
-              eq(logSeverityBuckets.streamId, streamId),
-              inArray(logSeverityBuckets.bucketStart, bucketStarts),
-            ),
-          );
         return buckets.length;
       },
     });
@@ -296,19 +290,21 @@ export async function rollupPatternBuckets({
         if (buckets.length === 0) return 0;
         const bucketStarts = buckets.map((b) => b.bucketStart);
 
+        // The delete returns the rows it removed, and only those are folded: a
+        // late line written between a read and a delete would otherwise be lost.
         const rows = await tx
-          .select({
-            bucketStart: logPatternBuckets.bucketStart,
-            patternId: logPatternBuckets.patternId,
-            count: logPatternBuckets.count,
-          })
-          .from(logPatternBuckets)
+          .delete(logPatternBuckets)
           .where(
             and(
               eq(logPatternBuckets.streamId, streamId),
               inArray(logPatternBuckets.bucketStart, bucketStarts),
             ),
-          );
+          )
+          .returning({
+            bucketStart: logPatternBuckets.bucketStart,
+            patternId: logPatternBuckets.patternId,
+            count: logPatternBuckets.count,
+          });
 
         const hourly = rollupPatternToHourly(
           rows.map((r) => ({
@@ -332,14 +328,6 @@ export async function rollupPatternBuckets({
               },
             });
         }
-        await tx
-          .delete(logPatternBuckets)
-          .where(
-            and(
-              eq(logPatternBuckets.streamId, streamId),
-              inArray(logPatternBuckets.bucketStart, bucketStarts),
-            ),
-          );
         return buckets.length;
       },
     });

@@ -12,6 +12,7 @@ import {
 } from "./resource-deleted-listener";
 import {
   coreHooks,
+  runUpgradeStep,
   createBackendPlugin,
   coreServices,
   type SafeDatabase,
@@ -44,6 +45,8 @@ import { logsSnapshotReader } from "./dashboard-snapshot-readers";
 import { createSetPatternMutedTool } from "./ai/set-pattern-muted-tool";
 import { buildLogstreamGuidance } from "./ai/guidance";
 import { eq, inArray } from "drizzle-orm";
+import { redactStoredSamples } from "./upgrade/redact-stored-samples";
+import { deleteOrphanedStreamData } from "./storage/ownership";
 import * as schema from "./schema";
 import {
   createTriageChangeNotifier,
@@ -435,6 +438,16 @@ export default createBackendPlugin({
         // Phase 3: every plugin's router is now registered, so the retention
         // pass's cross-plugin reference resolution cannot 404.
         for (const job of maintenanceJobs) env.registerJob(job);
+        await runUpgradeStep({
+          name: "Redacting credentials in stored log samples",
+          logger,
+          run: () => redactStoredSamples({ db }),
+        });
+        await runUpgradeStep({
+          name: "Removing data of deleted log streams",
+          logger,
+          run: () => deleteOrphanedStreamData({ db }),
+        });
       },
     });
   },

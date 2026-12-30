@@ -40,6 +40,8 @@ const idle: MoveState = {
   target: null,
   total: 0,
   moved: 0,
+  missing: 0,
+  missingObjects: [],
   bytesMoved: 0,
   error: null,
   startedAt: null,

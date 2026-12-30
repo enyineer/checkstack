@@ -1,4 +1,14 @@
-import { and, asc, count, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  getTableColumns,
+  inArray,
+  ne,
+  sql,
+} from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import type { StoredObject } from "@checkstack/storage-backend-api";
 import { storageObject } from "./schema";
@@ -14,8 +24,28 @@ export interface ObjectIndex {
   }): Promise<StoredObject | undefined>;
   /** Insert, or keep the existing row (first writer wins). Returns the row that stands. */
   insert(args: {
-    object: Omit<StoredObject, "createdAt">;
+    object: Omit<StoredObject, "createdAt" | "lastUsedAt">;
   }): Promise<StoredObject>;
+  /**
+   * Note that the object is in use again, so the clean-up's grace period starts
+   * anew. Returns the row, or undefined when there is none. Waits for a
+   * clean-up that is deleting the object right now.
+   */
+  touch(args: {
+    namespace: string;
+    sha256: string;
+  }): Promise<StoredObject | undefined>;
+  /**
+   * Delete the object only if it was not used since `usedBefore`. The row stays
+   * locked while `deleteBytes` runs, so nothing can take it into use meanwhile.
+   * False when it was kept or is gone.
+   */
+  removeUnused(args: {
+    namespace: string;
+    sha256: string;
+    usedBefore: Date;
+    deleteBytes: (object: StoredObject) => Promise<void>;
+  }): Promise<boolean>;
   /** Re-point a row at the adapter that now holds the bytes (a lost object re-stored). */
   repoint(args: {
     namespace: string;
@@ -35,11 +65,15 @@ export interface ObjectIndex {
     cursor?: string;
     limit: number;
   }): Promise<{ items: StoredObject[]; nextCursor?: string }>;
-  /** Objects of `namespaces` NOT on `adapterId`: the work set of a move (oldest first). */
+  /**
+   * Objects of `namespaces` NOT on `adapterId`: the work set of a move, ordered
+   * by `(namespace, sha256)` and starting after `after`.
+   */
   listNotOnAdapter(args: {
     namespaces: readonly string[];
     adapterId: string;
     limit: number;
+    after?: { namespace: string; sha256: string };
   }): Promise<StoredObject[]>;
   countNotOnAdapter(args: {
     namespaces: readonly string[];
@@ -67,22 +101,27 @@ function toObject(row: typeof storageObject.$inferSelect): StoredObject {
     contentType: row.contentType,
     adapterId: row.adapterId,
     createdAt: row.createdAt,
+    lastUsedAt: row.lastUsedAt ?? row.createdAt,
   };
 }
 
-/** Cursor of a listing: `<ISO created_at>|<sha256>` (stable even while rows are added). */
-function encodeCursor(object: StoredObject): string {
-  return `${object.createdAt.toISOString()}|${object.sha256}`;
-}
-
-function decodeCursor(cursor: string): { createdAt: Date; sha256: string } {
-  const [iso, sha256] = cursor.split("|");
-  const createdAt = new Date(iso ?? "");
-  if (Number.isNaN(createdAt.getTime()) || !sha256) {
+/**
+ * Cursor of a listing: `<created_at>|<sha256>`, stable while rows are added. The
+ * timestamp is the database's own text: a `Date` would drop its microseconds.
+ */
+function decodeCursor(cursor: string): { createdAt: string; sha256: string } {
+  const [createdAt, sha256] = cursor.split("|");
+  if (!createdAt || Number.isNaN(Date.parse(createdAt)) || !sha256) {
     throw new Error("Invalid storage listing cursor.");
   }
   return { createdAt, sha256 };
 }
+
+const keyOf = ({ namespace, sha256 }: { namespace: string; sha256: string }) =>
+  and(
+    eq(storageObject.namespace, namespace),
+    eq(storageObject.sha256, sha256),
+  );
 
 export function createObjectIndex({
   db,
@@ -123,6 +162,31 @@ export function createObjectIndex({
         .limit(1);
       if (!row) throw new Error("Storage index insert did not persist.");
       return toObject(row);
+    },
+
+    async touch({ namespace, sha256 }) {
+      const [row] = await db
+        .update(storageObject)
+        .set({ lastUsedAt: sql`now()` })
+        .where(keyOf({ namespace, sha256 }))
+        .returning();
+      return row ? toObject(row) : undefined;
+    },
+
+    async removeUnused({ namespace, sha256, usedBefore, deleteBytes }) {
+      return db.transaction(async (tx) => {
+        const [row] = await tx
+          .select()
+          .from(storageObject)
+          .where(keyOf({ namespace, sha256 }))
+          .for("update");
+        if (!row) return false;
+        const object = toObject(row);
+        if (object.lastUsedAt.getTime() > usedBefore.getTime()) return false;
+        await deleteBytes(object);
+        await tx.delete(storageObject).where(keyOf({ namespace, sha256 }));
+        return true;
+      });
     },
 
     async repoint({ namespace, sha256, adapterId }) {
@@ -169,26 +233,29 @@ export function createObjectIndex({
         const after = decodeCursor(cursor);
         // Newest first: rows strictly after the cursor in (created_at desc, sha256 desc).
         conditions.push(
-          sql`(${storageObject.createdAt}, ${storageObject.sha256}) < (${after.createdAt.toISOString()}, ${after.sha256})`,
+          sql`(${storageObject.createdAt}, ${storageObject.sha256}) < (${after.createdAt}::timestamp, ${after.sha256})`,
         );
       }
       const rows = await db
-        .select()
+        .select({
+          ...getTableColumns(storageObject),
+          createdAtText: sql<string>`${storageObject.createdAt}::text`,
+        })
         .from(storageObject)
         .where(and(...conditions))
         .orderBy(desc(storageObject.createdAt), desc(storageObject.sha256))
         .limit(limit + 1);
-      const items = rows.slice(0, limit).map((row) => toObject(row));
-      const last = items.at(-1);
+      const page = rows.slice(0, limit);
+      const last = page.at(-1);
       return {
-        items,
+        items: page.map((row) => toObject(row)),
         ...(rows.length > limit && last
-          ? { nextCursor: encodeCursor(last) }
+          ? { nextCursor: `${last.createdAtText}|${last.sha256}` }
           : {}),
       };
     },
 
-    async listNotOnAdapter({ namespaces, adapterId, limit }) {
+    async listNotOnAdapter({ namespaces, adapterId, limit, after }) {
       if (namespaces.length === 0) return [];
       const rows = await db
         .select()
@@ -197,9 +264,12 @@ export function createObjectIndex({
           and(
             inArray(storageObject.namespace, [...namespaces]),
             ne(storageObject.adapterId, adapterId),
+            after
+              ? sql`(${storageObject.namespace}, ${storageObject.sha256}) > (${after.namespace}, ${after.sha256})`
+              : undefined,
           ),
         )
-        .orderBy(asc(storageObject.createdAt), asc(storageObject.sha256))
+        .orderBy(asc(storageObject.namespace), asc(storageObject.sha256))
         .limit(limit);
       return rows.map((row) => toObject(row));
     },

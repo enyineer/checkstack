@@ -7,6 +7,7 @@ import {
   type RecordImportantEventInput,
 } from "@checkstack/metricstream-common";
 import * as schema from "../schema";
+import { whileStreamExists } from "../storage/ownership";
 import { metricImportantEvents } from "../schema";
 
 type Runner = ScopedQueryRunner<typeof schema>;
@@ -44,14 +45,19 @@ export function createImportantEventRecorder({
       const runner = options?.runner ?? db;
       const id = crypto.randomUUID();
       const createdAt = new Date();
-      await runner.insert(metricImportantEvents).values({
-        id,
+      await whileStreamExists({
+        runner,
         streamId: input.streamId,
-        ts: input.ts,
-        type: input.type,
-        title: input.title,
-        detail: input.detail ?? null,
-        createdAt,
+        write: (tx) =>
+          tx.insert(metricImportantEvents).values({
+            id,
+            streamId: input.streamId,
+            ts: input.ts,
+            type: input.type,
+            title: input.title,
+            detail: input.detail ?? null,
+            createdAt,
+          }),
       });
 
       const event: ImportantEvent = {

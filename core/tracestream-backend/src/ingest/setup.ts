@@ -253,7 +253,7 @@ export function registerIngest(deps: RegisterIngestDeps): IngestHandle {
       stopped = true;
       // Final drain so the last buffered spans are persisted, then stop the timer.
       try {
-        await pipeline.flushNow();
+        await pipeline.drain();
       } catch (error) {
         logger.warn(`tracestream: final flush on teardown failed: ${String(error)}`);
       }

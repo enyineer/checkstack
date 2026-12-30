@@ -45,7 +45,12 @@ function fakeQueue() {
           jobId,
           options.cronPattern === undefined
             ? { jobId, data, intervalSeconds: options.intervalSeconds }
-            : { jobId, data, cronPattern: options.cronPattern },
+            : {
+                jobId,
+                data,
+                cronPattern: options.cronPattern,
+                timezone: options.timezone,
+              },
         );
         return jobId;
       },
@@ -112,6 +117,14 @@ describe("time trigger schedules", () => {
     await h.scheduler.reconcileAll();
     await h.scheduler.reconcile({ automationId: "a" });
     expect(h.writes).toEqual([]);
+  });
+
+  it("keeps a cron trigger on the server's clock", async () => {
+    const h = harness([automation("a", cron("n", "0 3 * * *"))]);
+    await h.scheduler.reconcileAll();
+    expect(h.jobs.get("builtin:cron:a:n")?.timezone).toBe(
+      Intl.DateTimeFormat().resolvedOptions().timeZone,
+    );
   });
 
   it("brings back a schedule somebody canceled", async () => {

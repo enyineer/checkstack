@@ -25,6 +25,11 @@ export const storageObject = pgTable(
     /** The adapter that currently holds the bytes. */
     adapterId: text("adapter_id").notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
+    /**
+     * When the object was last stored or confirmed for reuse; the clean-up's
+     * grace period starts here. NULL = not since it was created.
+     */
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
   },
   (t) => ({
     pk: primaryKey({ columns: [t.namespace, t.sha256] }),
@@ -45,6 +50,10 @@ export const storageMove = pgTable("storage_move", {
   total: integer("total").notNull().default(0),
   moved: integer("moved").notNull().default(0),
   bytesMoved: bigint("bytes_moved", { mode: "number" }).notNull().default(0),
+  /** Objects the current run skipped because their adapter lost them. */
+  missing: integer("missing").notNull().default(0),
+  /** The first of them, as `<namespace>/<sha256>`. */
+  missingObjects: jsonb("missing_objects").$type<string[]>().notNull().default([]),
   error: text("error"),
   startedAt: timestamp("started_at"),
   finishedAt: timestamp("finished_at"),

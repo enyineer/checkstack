@@ -10,6 +10,7 @@ import { createServiceOpCatalogStore } from "./postgres/service-ops";
 import { createActivityStore } from "./postgres/activity";
 import { createImportantEventStore } from "./postgres/important-events";
 import { createSystemLinkStore } from "./postgres/system-links";
+import { deleteOrphanedStreamData } from "./postgres/ownership";
 
 export * from "./ports";
 export * from "./time";
@@ -62,6 +63,7 @@ export function createStorage({
       await importantEvents.deleteAllForStream({ streamId });
       await systemLinks.deleteAllForStream({ streamId });
     },
+    deleteOrphanedStreamData: () => deleteOrphanedStreamData({ db }),
     async withWriteTransaction(fn) {
       // Stream/link writes and their outbox lifecycle event share ONE
       // transaction (one SET LOCAL search_path): the ports run on the tx runner
@@ -84,6 +86,7 @@ export function createStorage({
         db,
         run: (tx) =>
           fn({
+            streams: createStreamStore({ runner: tx }),
             spans: createSpanStore({ runner: tx }),
             summaries: createTraceSummaryStore({ runner: tx }),
             // db is present for the rollup seam but a flush never calls it.

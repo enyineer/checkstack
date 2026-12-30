@@ -398,7 +398,7 @@ export function registerIngestEndpoints({
       // Final drain so the last buffered lines are persisted, then stop the
       // timer.
       try {
-        await pipeline.flushNow();
+        await pipeline.drain();
       } catch (error) {
         logger.warn(`logstream: final flush on teardown failed: ${String(error)}`);
       }

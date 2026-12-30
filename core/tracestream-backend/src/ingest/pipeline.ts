@@ -82,6 +82,8 @@ export interface IngestPipeline {
   }): IngestResult;
   /** Run one flush cycle now (also used by the size trigger + timer). */
   flushNow(): Promise<void>;
+  /** Flush everything still buffered (shutdown). */
+  drain(): Promise<void>;
   /** Start the periodic flush timer. */
   start(): void;
   /** Stop the timer (test cleanup / shutdown). */
@@ -139,6 +141,7 @@ export function createIngestPipeline({
 
   const loop = createFlushLoop({
     runCycle,
+    hasPending: () => buffer.size > 0,
     intervalMs: flushIntervalMs,
     onError: (error) =>
       logger.error(`tracestream: a flush cycle failed: ${String(error)}`),
@@ -236,6 +239,19 @@ export function createIngestPipeline({
     /** Write some of the batch in ONE transaction and report what was stored. */
     const write = (spans: PreparedSpan[]) =>
       storage.withFlushTransaction(async (ports) => {
+        // A stream deleted meanwhile (also from another pod) takes the batch
+        // with it.
+        if (!(await ports.streams.lock({ id: streamId }))) {
+          return {
+            agg: foldAggregates({ streamId, spans: [], receivedAt: flushAt }),
+            drops: {
+              droppedServices: new Set<string>(),
+              droppedOperations: new Map<string, Set<string>>(),
+            },
+            spanCapDropped: 0,
+            countedSpans: 0,
+          };
+        }
         const stored = await ports.summaries.storedTraces({
           streamId,
           traceIds: [...new Set(spans.map((span) => span.traceId))],
@@ -514,6 +530,7 @@ export function createIngestPipeline({
   return {
     ingest,
     flushNow: loop.flushNow,
+    drain: loop.drain,
     start: loop.start,
     stop: loop.stop,
   };

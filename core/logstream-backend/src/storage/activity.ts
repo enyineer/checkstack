@@ -4,6 +4,7 @@ import { rateAfterFlushSql } from "@checkstack/telemetry-backend-api";
 import type { StreamActivity } from "@checkstack/logstream-common";
 import * as schema from "../schema";
 import { logStreamActivity } from "../schema";
+import { whileStreamExists } from "./ownership";
 
 type Runner = ScopedQueryRunner<typeof schema>;
 
@@ -62,13 +63,18 @@ export async function setSilenceMarker({
   streamId: string;
   silenceEventAt: Date | null;
 }): Promise<void> {
-  await runner
-    .insert(logStreamActivity)
-    .values({ streamId, silenceEventAt })
-    .onConflictDoUpdate({
-      target: [logStreamActivity.streamId],
-      set: { silenceEventAt: sql`excluded.silence_event_at` },
-    });
+  await whileStreamExists({
+    runner,
+    streamId,
+    write: (tx) =>
+      tx
+        .insert(logStreamActivity)
+        .values({ streamId, silenceEventAt })
+        .onConflictDoUpdate({
+          target: [logStreamActivity.streamId],
+          set: { silenceEventAt: sql`excluded.silence_event_at` },
+        }),
+  });
 }
 
 /**
@@ -89,15 +95,20 @@ export async function addInTransitDrops({
   dropped: number;
 }): Promise<void> {
   if (!Number.isFinite(dropped) || dropped <= 0) return;
-  await runner
-    .insert(logStreamActivity)
-    .values({ streamId, droppedInTransitCount: dropped })
-    .onConflictDoUpdate({
-      target: [logStreamActivity.streamId],
-      set: {
-        droppedInTransitCount: sql`${logStreamActivity.droppedInTransitCount} + excluded.dropped_in_transit_count`,
-      },
-    });
+  await whileStreamExists({
+    runner,
+    streamId,
+    write: (tx) =>
+      tx
+        .insert(logStreamActivity)
+        .values({ streamId, droppedInTransitCount: dropped })
+        .onConflictDoUpdate({
+          target: [logStreamActivity.streamId],
+          set: {
+            droppedInTransitCount: sql`${logStreamActivity.droppedInTransitCount} + excluded.dropped_in_transit_count`,
+          },
+        }),
+  });
 }
 
 /** Read a stream's activity row, or null if it has never received a line. */

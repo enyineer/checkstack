@@ -214,8 +214,17 @@ export async function rollupVariableBuckets({
         if (buckets.length === 0) return 0;
         const bucketStarts = buckets.map((b) => b.bucketStart);
 
+        // The delete returns the rows it removed, and only those are folded: a
+        // late line written between a read and a delete would otherwise be lost.
         const rows = await tx
-          .select({
+          .delete(logPatternVariableBuckets)
+          .where(
+            and(
+              eq(logPatternVariableBuckets.streamId, streamId),
+              inArray(logPatternVariableBuckets.bucketStart, bucketStarts),
+            ),
+          )
+          .returning({
             patternId: logPatternVariableBuckets.patternId,
             varIndex: logPatternVariableBuckets.varIndex,
             bucketStart: logPatternVariableBuckets.bucketStart,
@@ -223,14 +232,7 @@ export async function rollupVariableBuckets({
             sum: logPatternVariableBuckets.sum,
             min: logPatternVariableBuckets.min,
             max: logPatternVariableBuckets.max,
-          })
-          .from(logPatternVariableBuckets)
-          .where(
-            and(
-              eq(logPatternVariableBuckets.streamId, streamId),
-              inArray(logPatternVariableBuckets.bucketStart, bucketStarts),
-            ),
-          );
+          });
 
         const hourly = rollupVariableToHourly(
           rows.map((r) => ({
@@ -262,14 +264,6 @@ export async function rollupVariableBuckets({
               },
             });
         }
-        await tx
-          .delete(logPatternVariableBuckets)
-          .where(
-            and(
-              eq(logPatternVariableBuckets.streamId, streamId),
-              inArray(logPatternVariableBuckets.bucketStart, bucketStarts),
-            ),
-          );
         return buckets.length;
       },
     });

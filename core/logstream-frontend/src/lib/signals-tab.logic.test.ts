@@ -14,6 +14,7 @@ import {
   topPatternRows,
   linkedSystemRows,
   linkedTraceWindow,
+  volumePointsOfLevels,
   pickSampleTraceLine,
 } from "./signals-tab.logic";
 
@@ -114,6 +115,17 @@ describe("logsOpenAsQueryHref", () => {
     ).toBeUndefined();
   });
 
+  it("is not offered for a filter a query cannot express", () => {
+    for (const patch of [{ pattern: "p1" }, { trace: "abc" }]) {
+      expect(
+        logsOpenAsQueryHref({
+          filters: filtersOf(patch),
+          coveredStreamIds: ["s1"],
+        }),
+      ).toBeUndefined();
+    }
+  });
+
   it("seeds a logstream.logs query bound to the single system filter", () => {
     const href = logsOpenAsQueryHref({
       filters: filtersOf({ q: "boom", level: ["error"], system: ["sys"] }),
@@ -210,5 +222,16 @@ describe("toStreamScope environment", () => {
     expect(toStreamScope({ filters, environmentId: undefined })).toEqual({
       streamIds: ["s1"],
     });
+  });
+});
+
+describe("volumePointsOfLevels", () => {
+  const points = [{ band: "error" as const }, { band: "info" as const }];
+
+  it("keeps the filtered levels, or all without a filter", () => {
+    expect(volumePointsOfLevels({ points, levels: ["error"] })).toEqual([
+      { band: "error" },
+    ]);
+    expect(volumePointsOfLevels({ points, levels: [] })).toEqual(points);
   });
 });

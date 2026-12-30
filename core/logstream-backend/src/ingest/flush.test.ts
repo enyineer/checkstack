@@ -96,6 +96,7 @@ function mockStorage(sumBands?: (from: Date, to: Date) => StreamSeverityTotals):
     upsertVariableBuckets: mock(async () => {}),
     insertLogEventsBatch: mock(async () => {}),
     touchStreamActivity: mock(async () => {}),
+    lockStream: async () => true,
     sumSeverityBands: mock(async ({ from, to }: { from: Date; to: Date }) =>
       sumBands ? sumBands(from, to) : { trace: 0, debug: 0, info: 0, warn: 0, error: 0, fatal: 0 },
     ),

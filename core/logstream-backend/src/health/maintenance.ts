@@ -31,6 +31,7 @@ import {
   deleteStalePatterns,
   computeRetentionCutoffs,
 } from "./retention";
+import { deleteOrphanedStreamData } from "../storage/ownership";
 
 type Db = SafeDatabase<typeof schema>;
 
@@ -89,6 +90,7 @@ export async function runCleanupPass({
   getReferencedPatternIds?: ResolveReferencedPatternIds;
   now?: Date;
 }): Promise<void> {
+  await deleteOrphanedStreamData({ db });
   for (const { streamId, config } of await loadStreamPolicies(db)) {
     const cutoffs = computeRetentionCutoffs({ config, now });
     try {

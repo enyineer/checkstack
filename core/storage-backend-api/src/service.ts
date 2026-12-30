@@ -47,6 +47,8 @@ export interface StoredObject {
   /** The adapter that holds the bytes. */
   adapterId: string;
   createdAt: Date;
+  /** When it was last stored or confirmed for reuse (the clean-up's clock). */
+  lastUsedAt: Date;
 }
 
 /** Whether a namespace can store right now, and where. */
@@ -120,7 +122,11 @@ export interface StorageService {
     sha256: string;
   }): Promise<StoredObject | undefined>;
 
-  /** Whether the object is stored. */
+  /**
+   * Whether the object is stored. A `true` answer also counts as a use: the
+   * clean-up keeps the object for another grace period, so the caller can
+   * reference it instead of storing it again.
+   */
   has(args: { namespace: string; sha256: string }): Promise<boolean>;
 
   /** Delete the object from its adapter and the index. Idempotent. */

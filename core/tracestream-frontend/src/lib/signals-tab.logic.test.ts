@@ -94,6 +94,17 @@ describe("tracesOpenAsQueryHref", () => {
     ).toBeUndefined();
   });
 
+  it("is not offered for one trace or for successful traces only", () => {
+    for (const patch of [{ trace: "abc" }, { status: "ok" }]) {
+      expect(
+        tracesOpenAsQueryHref({
+          filters: filtersOf(patch),
+          coveredStreamIds: ["s1"],
+        }),
+      ).toBeUndefined();
+    }
+  });
+
   it("seeds an errors query for the error status", () => {
     const href = tracesOpenAsQueryHref({
       filters: filtersOf({ status: "error", service: "api" }),

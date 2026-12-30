@@ -72,6 +72,22 @@ export function toLogSearchInput({
   };
 }
 
+/**
+ * The volume points of the levels the user filters by (all without a level
+ * filter). The counts read is per level, so this needs no second read.
+ */
+export function volumePointsOfLevels<Point extends { band: SeverityBand }>({
+  points,
+  levels,
+}: {
+  points: readonly Point[];
+  levels: readonly string[];
+}): Point[] {
+  const bands = toSeverityBands({ levels });
+  if (bands.length === 0) return [...points];
+  return points.filter((point) => bands.includes(point.band));
+}
+
 /** Patterns table rows: the top patterns, with their share of the total. */
 export function topPatternRows({
   patterns,
@@ -92,6 +108,8 @@ export function topPatternRows({
  * "Open as query" for the Logs tab: a `logstream.logs` query of ONE stream (a
  * dashboard query reads one stream), so only offered when the view covers
  * exactly one stream. With one system filter the query is pre-bound to it.
+ * A query cannot filter by pattern or trace, so none is offered then: it would
+ * show other lines than the view.
  */
 export function logsOpenAsQueryHref({
   filters,
@@ -101,13 +119,14 @@ export function logsOpenAsQueryHref({
   coveredStreamIds: readonly string[];
 }): string | undefined {
   if (coveredStreamIds.length !== 1) return undefined;
+  if (filters.pattern || filters.trace) return undefined;
   const [streamId] = coveredStreamIds;
   if (!streamId) return undefined;
   return buildExploreQueryHref({
     dataSourceId: "logstream.logs",
     query: {
       streamId,
-      mode: filters.q || filters.trace ? "events" : "volume",
+      mode: filters.q ? "events" : "volume",
       text: filters.q ?? "",
       severityBands: toSeverityBands({ levels: filters.level }),
       limit: 100,

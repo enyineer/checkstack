@@ -10,7 +10,7 @@ import { deriveSourceStatus } from "../lib/source-health.logic";
 export function SourceStatus({ source }: { source: TelemetrySource }) {
   const { status, label, failures, error } = deriveSourceStatus(source);
   const badge = <StatusBadge status={status} size="sm" label={label} />;
-  if (failures === 0) return badge;
+  if (status !== "down") return badge;
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -24,9 +24,11 @@ export function SourceStatus({ source }: { source: TelemetrySource }) {
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-80 max-w-[calc(100vw-2rem)] space-y-1 text-sm">
-        <p className="font-medium text-foreground">
-          {countLabel({ count: failures, singular: "try", plural: "tries" })} failed in a row
-        </p>
+        {failures > 0 && (
+          <p className="font-medium text-foreground">
+            {countLabel({ count: failures, singular: "try", plural: "tries" })} failed in a row
+          </p>
+        )}
         <p className="max-h-60 overflow-y-auto whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">
           {error ?? "The source did not say why."}
         </p>
