@@ -3,6 +3,7 @@ import path from "node:path";
 import { coreHooks, coreServices, type SafeDatabase, type FetchedTarball } from "@checkstack/backend-api";
 import { hostServices } from "@checkstack/backend-api/host";
 import {
+  countLabel,
   extractErrorMessage,
   pluginErrorCodeOf,
   type PluginSource,
@@ -443,17 +444,23 @@ async function installLocked({
   });
 
   // 3. The real test: does it start?
+  let committed = false;
   try {
     await step({
       phase: "in-process-load",
       run: () =>
         pluginManager.tryRuntimePlugin({
           rows: newRows,
-          commit: () => saveRows({ db, newRows, replaced }),
+          commit: async () => {
+            await saveRows({ db, newRows, replaced });
+            committed = true;
+          },
         }),
     });
   } catch (error) {
-    await undoArtifacts();
+    // Once the shared rows name the new packages, every instance restores
+    // from their artifacts: those must stay.
+    if (!committed) await undoArtifacts();
     throw new PluginInstallError(
       "VALIDATION_FAILED",
       withoutCode(extractErrorMessage(error)),
@@ -662,9 +669,14 @@ async function waitForInstances({
   pluginName: string;
   /** Whether one instance's records show that it is done. */
   isSettled: (states: readonly InstanceRecord[]) => boolean;
-}): Promise<{ instances: PluginInstanceState[]; pending: number }> {
+}): Promise<{
+  instances: PluginInstanceState[];
+  pending: number;
+  /** The host names of the instances that did not get there in time. */
+  pendingServers: string[];
+}> {
   const states = pluginManager.getInstanceStates();
-  if (!states) return { instances: [], pending: 0 };
+  if (!states) return { instances: [], pending: 0, pendingServers: [] };
   const deadline = Date.now() + FOLLOW_TIMEOUT_MS;
   for (;;) {
     const records = await states.list();
@@ -676,6 +688,10 @@ async function waitForInstances({
       const done = new Set(live.filter((id) => !open.includes(id)));
       return {
         pending: open.length,
+        pendingServers: open.map(
+          (id) =>
+            records.find((record) => record.instanceId === id)?.hostname ?? id,
+        ),
         instances: records
           .filter(
             (record) =>
@@ -929,12 +945,21 @@ async function uninstallLocked({
         packageNames: names,
         change: "uninstall",
       });
-      await waitForInstances({
+      const { pending, pendingServers } = await waitForInstances({
         pluginManager,
         pluginName,
         isSettled: (states) =>
           !states.some((state) => names.includes(state.pluginName)),
       });
+      // Its data must not go while an instance still runs it.
+      if (pending > 0) {
+        throw new PluginInstallError(
+          "CONFLICT",
+          `The plugin is switched off, but ${countLabel({ count: pending, singular: "server" })} did not unload it in time: ${pendingServers.join(", ")}. Nothing was deleted. Uninstall it again in a moment.`,
+          undefined,
+          { code: "CSP720" },
+        );
+      }
     },
   });
 

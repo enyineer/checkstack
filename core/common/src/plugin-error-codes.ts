@@ -31,7 +31,7 @@ const CODES = [
   "CSP608", "CSP609", "CSP610", "CSP611",
   "CSP701", "CSP702", "CSP703", "CSP704", "CSP705", "CSP706", "CSP707",
   "CSP708", "CSP709", "CSP710", "CSP711", "CSP712", "CSP713", "CSP714",
-  "CSP715", "CSP716", "CSP717", "CSP718", "CSP719",
+  "CSP715", "CSP716", "CSP717", "CSP718", "CSP719", "CSP720",
 ] as const;
 
 export type PluginErrorCode = (typeof CODES)[number];

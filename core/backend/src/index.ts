@@ -90,6 +90,7 @@ import {
 } from "./static/http-caching";
 import {
   createCachedPluginAssetLookup,
+  localPluginAssetRecord,
   createHostAssetHandler,
   invalidatePluginAssetRecord,
   servePluginAsset,
@@ -127,6 +128,7 @@ import {
 } from "@checkstack/signal-backend";
 import type { BackendPlugin } from "@checkstack/backend-api";
 import { createAdvisoryLockService } from "@checkstack/backend-api/host";
+import { runtimePackageDir } from "./services/plugin-installers/runtime-package-dir";
 import { createDevAuthService } from "./services/dev-auth";
 import {
   findPackageRoot,
@@ -1065,7 +1067,12 @@ const init = async () => {
     load: async ({ name }) => {
       const [row] = await db.select().from(plugins).where(eq(plugins.name, name));
       return row
-        ? { type: row.type, version: row.version, path: row.path }
+        ? {
+            type: row.type,
+            version: row.version,
+            path: row.path,
+            isUninstallable: row.isUninstallable,
+          }
         : undefined;
     },
   });
@@ -1075,7 +1082,16 @@ const init = async () => {
     if (!parsed) return next();
     const response = await servePluginAsset({
       c,
-      record: await lookupPluginAsset({ name: parsed.packageName }),
+      record: localPluginAssetRecord({
+        name: parsed.packageName,
+        record: await lookupPluginAsset({ name: parsed.packageName }),
+        servedVersion: (args) => pluginManager.servedVersion(args),
+        packageDir: () =>
+          runtimePackageDir({
+            runtimeDir: runtimePluginsDir,
+            packageName: parsed.packageName,
+          }),
+      }),
       requestedVersion: parsed.version,
       assetPath: parsed.assetPath,
       hasFrontendPart,

@@ -109,6 +109,8 @@ The defaults are conservative on purpose: an uninstall is reversible (re-install
 > [!CAUTION]
 > Ticking **Delete the plugin's database tables** drops the plugin's data tables with `DROP SCHEMA ... CASCADE`. There is no undo. Take a Postgres backup first if you might want the data back.
 
+An uninstall first switches the plugin off and waits up to 60 seconds for every server to unload it. If a server does not finish in time, the uninstall stops with [CSP720](/checkstack/developer-guide/reference/boot-rules/#csp720) before anything is deleted. Uninstall the plugin again once the named server is done.
+
 ### Cascading uninstalls
 
 If other installed plugins declare a `@checkstack/<id>` dependency on the plugin you're removing, the uninstall dialog names them. You then choose (the **Also uninstall ...** checkbox, which names them):
