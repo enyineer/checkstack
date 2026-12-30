@@ -133,11 +133,12 @@ If signing in with a password is turned off, turn it on again first with the [br
 1. Open **Settings > Organization > Teams and access > Users** (`/settings/access/users`).
 2. Find the user and use the **Delete user** action. Deleting removes their access everywhere at once: sessions, access tokens, connected AI tools, roles and teams. API applications they created keep working and now belong to you, so replace the secret of any application whose key they may still know.
 
-If you want to keep the account and only take its access away for a while, do all of this. Roles, teams and running sessions give access independently of each other, so note the roles and teams first if you want to restore them later:
+If you want to keep the account and only take its access away for a while, do all of this. Roles, teams, running sessions and API applications give access independently of each other, so note the roles and teams first if you want to restore them later:
 
 1. In the list of users, click **Edit roles** in the person's row, clear every role and save.
 2. Open every team they belong to (**Settings > Organization > Teams and access > Teams**). Click **Remove manager** if they manage it, then **Remove**.
 3. Back in the list of users, open the row's menu, choose **View sessions** and click **Sign out everywhere**. This also disconnects their connected apps.
+4. Open **Settings > Organization > Teams and access > Applications** and click **Replace secret** for every API application whose secret they may know, including the ones they created. An application has its own roles and teams, so the steps above do not limit it. Give the new secret to whatever uses the application.
 
 They can still sign in, and their API tokens stay valid, but neither can do more than a signed-in person without roles and teams. If they sign in through a directory that assigns roles, block them there too: the next sign-in gives them those roles again. To end the sign-in and the tokens as well, delete the user.
 

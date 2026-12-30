@@ -46,9 +46,16 @@ describe("the user guide names what a running instance has", () => {
   it("locking somebody out ends everything that gives access", () => {
     const faq = read(`${GUIDE}/troubleshooting/faq.md`);
     const section = faq.split("## How do I disable a compromised user?")[1]?.split("\n## ")[0];
-    // Roles, teams and running sessions give access independently of each other.
-    for (const control of ["Edit roles", "Sign out everywhere", "Remove manager"]) {
-      expect(section).toContain(`**${control}**`);
+    const lockOut = section?.split("If you want to keep the account")[1];
+    // Roles, teams, running sessions and API applications give access
+    // independently of each other.
+    for (const control of [
+      "Edit roles",
+      "Sign out everywhere",
+      "Remove manager",
+      "Replace secret",
+    ]) {
+      expect(lockOut).toContain(`**${control}**`);
     }
   });
 });
