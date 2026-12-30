@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import type { z } from "zod";
 import { TcpHealthCheckStrategy } from "../plugins/healthcheck-tcp-backend/src/strategy";
 import { SshHealthCheckStrategy } from "../plugins/healthcheck-ssh-backend/src/strategy";
 import { RedisHealthCheckStrategy } from "../plugins/healthcheck-redis-backend/src/strategy";
@@ -21,13 +22,16 @@ import { resolveServer } from "../plugins/healthcheck-dns-backend/src/dns-wire";
 const BLOCKED = "169.254.169.254";
 const REFUSED = /denied egress range|Refusing to connect/;
 
-const connect = ({
+const connect = <Config>({
   strategy,
   config,
 }: {
-  strategy: { createClient(input: { config: never }): Promise<unknown> };
+  strategy: {
+    config: { schema: z.ZodType<Config> };
+    createClient(input: { config: Config }): Promise<unknown>;
+  };
   config: Record<string, unknown>;
-}) => strategy.createClient({ config: config as never });
+}) => strategy.createClient({ config: strategy.config.schema.parse(config) });
 
 describe("check transports refuse cloud-metadata and link-local targets", () => {
   const base = { host: BLOCKED, timeout: 1000 };

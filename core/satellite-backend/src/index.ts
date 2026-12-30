@@ -196,7 +196,7 @@ export default createBackendPlugin({
         // (afterPluginsReady binds it). Deletes cannot happen before then: the
         // RPC server and GitOps syncs start after every plugin is ready.
         let emitSatelliteRemoved:
-          | ((payload: { satelliteId: string }) => Promise<void>)
+          | ((input: SatelliteRemovedEmission) => Promise<void>)
           | undefined;
         let emitAccessRevoked:
           | ((payload: SatelliteAccessRevoked) => Promise<void>)
@@ -320,7 +320,12 @@ export default createBackendPlugin({
           listener: async ({ satelliteId }) => {
             await offlineProblems.deleteForSubject({ satelliteId });
           },
-          options: { mode: "work-queue", workerGroup: "satellite-problems" },
+          options: {
+            mode: "work-queue",
+            workerGroup: "satellite-problems",
+            // Cleaning up is worth doing however late.
+            staleAfterSeconds: "never",
+          },
         });
         bindAccessRevokedEmitter((payload) =>
           emitHook({ hook: satelliteAccessRevokedHook, payload }),

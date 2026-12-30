@@ -8,7 +8,7 @@ async function broker({ code }: { code: number }) {
   const server = net.createServer((socket) => {
     sockets.push(socket);
     socket.on("error", () => {});
-    socket.on("data", (data) => {
+    socket.on("data", (data: Buffer) => {
       const type = (data[0] ?? 0) >> 4;
       if (type === 1) socket.write(Buffer.from([0x20, 0x02, 0x00, 0x00]));
       if (type === 8) {

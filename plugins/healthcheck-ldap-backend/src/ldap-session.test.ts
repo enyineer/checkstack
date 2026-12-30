@@ -13,7 +13,7 @@ async function stallingServer() {
     sockets.push(socket);
     socket.on("error", () => {});
     socket.on("close", () => resolve());
-    socket.once("data", (request) => {
+    socket.once("data", (request: Buffer) => {
       const id = request[request.indexOf(Buffer.from([0x02, 0x01])) + 2] ?? 1;
       // ExtendedResponse, resultCode success.
       socket.write(
