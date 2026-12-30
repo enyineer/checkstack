@@ -10,9 +10,18 @@ import {
   field,
   configNumber,
   configString,
+  migrationChain,
   secret,
+  Versioned,
 } from "@checkstack/common";
 import { z } from "zod";
+
+/**
+ * The longest a call may be set to last. The platform ends every call after 15
+ * minutes, ringing included (`CALL_DEADLINE_MS`), so ring time plus this must
+ * stay below it.
+ */
+export const MAX_CALL_SECONDS = 12 * 60;
 
 export const sipConfigSchema = defineForm(
   z
@@ -112,8 +121,8 @@ export const sipConfigSchema = defineForm(
           storedAs: "s",
           integer: true,
           min: "10s",
-          max: "1h",
-          presets: ["5m", "10m", "30m"],
+          max: "12m",
+          presets: ["2m", "5m", "10m"],
           section: "calls",
         })
         .default(600),
@@ -243,6 +252,33 @@ export const sipConfigSchema = defineForm(
 ).schema;
 
 export type SipConfig = z.infer<typeof sipConfigSchema>;
+
+type StoredSipConfig = Record<string, unknown>;
+
+/** The stored settings, and how older ones are read. */
+export const sipVersionedConfig = new Versioned({
+  version: 2,
+  schema: sipConfigSchema,
+  migrations: migrationChain<StoredSipConfig>({
+    examples: [
+      { host: "sip.example.com", fromNumber: "+4930123456", maxCallSeconds: 3600 },
+    ],
+  }).step({
+    fromVersion: 1,
+    toVersion: 2,
+    description: "Shorten a maximum call length the platform cannot keep",
+    migrate: (old: StoredSipConfig): z.input<typeof sipConfigSchema> => {
+      const { maxCallSeconds } = old;
+      // Validated against the schema right after the chain.
+      return {
+        ...old,
+        ...(typeof maxCallSeconds === "number" && maxCallSeconds > MAX_CALL_SECONDS
+          ? { maxCallSeconds: MAX_CALL_SECONDS }
+          : {}),
+      } as z.input<typeof sipConfigSchema>;
+    },
+  }),
+});
 
 export type ConfigResult =
   { ok: true; config: SipConfig } | { ok: false; message: string };

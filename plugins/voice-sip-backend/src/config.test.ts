@@ -3,7 +3,9 @@ import {
   buildTargetUri,
   describeConfig,
   resolveSipConfig,
+  MAX_CALL_SECONDS,
   sipConfigSchema,
+  sipVersionedConfig,
 } from "./config";
 
 const BASE = { host: "trunk.example.com", fromNumber: "+4930123456" };
@@ -100,5 +102,28 @@ describe("buildTargetUri", () => {
         config: { ...config, domain: "sip.example.com" },
       }),
     ).toBe("sip:100@sip.example.com");
+  });
+});
+
+describe("maximum call length", () => {
+  const stored = {
+    host: "sip.example.com",
+    fromNumber: "+4930123456",
+    ringTimeoutSeconds: 120,
+    maxCallSeconds: 3600,
+  };
+
+  it("keeps settings saved with a longer call, shortened to what the platform allows", async () => {
+    const config = await sipVersionedConfig.parse({ version: 1, data: stored });
+    expect(config.maxCallSeconds).toBe(MAX_CALL_SECONDS);
+    expect(config.host).toBe("sip.example.com");
+  });
+
+  it("rejects a length the platform would cut off", () => {
+    expect(sipConfigSchema.safeParse(stored).success).toBe(false);
+    expect(
+      sipConfigSchema.safeParse({ ...stored, maxCallSeconds: MAX_CALL_SECONDS })
+        .success,
+    ).toBe(true);
   });
 });

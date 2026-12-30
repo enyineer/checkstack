@@ -13,7 +13,7 @@
  * `callId` twice on one pod is a no-op; cross-pod idempotency is the queue
  * job's `(callId)` key on the platform side.
  */
-import { extractErrorMessage, Versioned } from "@checkstack/common";
+import { extractErrorMessage } from "@checkstack/common";
 import {
   reportAnswer,
   type CallResponder,
@@ -26,7 +26,7 @@ import type { CallEvent, PlaceCallRequest } from "@checkstack/voice-common";
 import {
   describeConfig,
   resolveSipConfig,
-  sipConfigSchema,
+  sipVersionedConfig,
   type SipConfig,
 } from "./config";
 import { runFlow, ttsToPcm } from "./flow-runner";
@@ -116,7 +116,7 @@ export function createSipVoiceProvider({
       speechInput: true,
       sip: true,
     },
-    config: new Versioned({ version: 1, schema: sipConfigSchema }),
+    config: sipVersionedConfig,
     placeCall,
     testConnection: test,
   };
