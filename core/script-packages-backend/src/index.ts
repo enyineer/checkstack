@@ -670,6 +670,7 @@ export {
   buildDependencies,
   buildStorePackageJson,
   computeLockfileHash,
+  needsBunLock,
   sortManifest,
 } from "./lockfile";
 export { renderNpmrc, type NpmrcInput } from "./npmrc";

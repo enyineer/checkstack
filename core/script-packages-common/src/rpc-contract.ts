@@ -389,6 +389,11 @@ export const scriptPackagesContract = {
          * the central server resolved for it. Absent for an older install.
          */
         bunLock: z.string().optional(),
+        /**
+         * The hash is not the current install: there is no package list for it,
+         * and `entries` is empty. Never install from such an answer.
+         */
+        stale: z.boolean().optional(),
       }),
     ),
 

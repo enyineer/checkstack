@@ -38,6 +38,17 @@ export function buildTypeAcquisitionPath({
 }
 
 /**
+ * An npm package name, scoped or not. A name can never contain `..` or a
+ * further path segment, so it is safe to join below `node_modules`.
+ */
+const NPM_PACKAGE_NAME =
+  /^(?:@[a-z0-9~-][a-z0-9._~-]*\/)?[a-z0-9~-][a-z0-9._~-]*$/i;
+
+export function isNpmPackageName(value: string): boolean {
+  return value.length <= 214 && NPM_PACKAGE_NAME.test(value);
+}
+
+/**
  * Parse a request pathname's trailing `:lockfileHash/:encodedSpecifier`
  * segments back into the hash + decoded specifier. Pure; used by the
  * backend handler. Returns undefined when the path doesn't match.
@@ -65,6 +76,6 @@ export function parseTypeAcquisitionPath(
   } catch {
     return undefined;
   }
-  if (lockfileHash.length === 0 || specifier.length === 0) return undefined;
+  if (lockfileHash.length === 0 || !isNpmPackageName(specifier)) return undefined;
   return { lockfileHash, specifier };
 }
