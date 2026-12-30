@@ -13,19 +13,19 @@ const base: UpdateCheckResult = {
 
 describe("describeUpdateStatus", () => {
   it("is off when the check is disabled", () => {
-    expect(describeUpdateStatus({ lastCheck: base, enabled: false })).toEqual({
+    expect(describeUpdateStatus({ lastCheck: base, lastError: null, enabled: false })).toEqual({
       kind: "off",
     });
   });
 
   it("is never when no check has run", () => {
-    expect(describeUpdateStatus({ lastCheck: null, enabled: true })).toEqual({
+    expect(describeUpdateStatus({ lastCheck: null, lastError: null, enabled: true })).toEqual({
       kind: "never",
     });
   });
 
   it("is available with the version and link", () => {
-    expect(describeUpdateStatus({ lastCheck: base, enabled: true })).toEqual({
+    expect(describeUpdateStatus({ lastCheck: base, lastError: null, enabled: true })).toEqual({
       kind: "available",
       version: "v1.0.1",
       url: "https://github.com/enyineer/checkstack/releases/tag/v1.0.1",
@@ -36,6 +36,7 @@ describe("describeUpdateStatus", () => {
     expect(
       describeUpdateStatus({
         lastCheck: { ...base, updateAvailable: false },
+        lastError: null,
         enabled: true,
       }),
     ).toEqual({ kind: "up-to-date", latestVersion: "v1.0.1" });
@@ -44,7 +45,8 @@ describe("describeUpdateStatus", () => {
   it("is unknown for an unparsable running version", () => {
     expect(
       describeUpdateStatus({
-        lastCheck: {
+        lastCheck: null,
+        lastError: {
           ...base,
           outcome: "error",
           latestVersion: null,
@@ -60,7 +62,8 @@ describe("describeUpdateStatus", () => {
   it("is error for a failed check", () => {
     expect(
       describeUpdateStatus({
-        lastCheck: {
+        lastCheck: null,
+        lastError: {
           ...base,
           outcome: "error",
           latestVersion: null,
@@ -71,6 +74,28 @@ describe("describeUpdateStatus", () => {
         enabled: true,
       }),
     ).toEqual({ kind: "error", reason: "http-503" });
+  });
+});
+
+describe("describeUpdateStatus after a failure", () => {
+  it("keeps the last successful result", () => {
+    expect(
+      describeUpdateStatus({
+        lastCheck: base,
+        lastError: { ...base, outcome: "error", reason: "timeout" },
+        enabled: true,
+      }).kind,
+    ).toBe("available");
+  });
+
+  it("says unknown when no release was found", () => {
+    expect(
+      describeUpdateStatus({
+        lastCheck: null,
+        lastError: { ...base, outcome: "error", reason: "no-release-found" },
+        enabled: true,
+      }),
+    ).toEqual({ kind: "no-release" });
   });
 });
 

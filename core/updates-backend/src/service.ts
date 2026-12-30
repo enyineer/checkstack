@@ -1,10 +1,12 @@
 import type { PlatformInfo, SettingsService } from "@checkstack/backend-api";
 import {
+  isNewer,
   updatesSettings,
   type UpdateCheckResult,
   type UpdatesStatus,
 } from "@checkstack/updates-common";
 import {
+  isTransientReason,
   performCheck,
   type JsonFetch,
 } from "./check";
@@ -40,7 +42,10 @@ export interface UpdatesService {
   getStatus(): Promise<UpdatesStatus>;
   /** Run the check now. Fails when the environment forces it off. */
   checkNow(): Promise<CheckNowOutcome>;
-  /** The daily job: run the check unless skipped. */
+  /**
+   * The daily job: run the check unless skipped. Throws on a failure that a
+   * retry can fix, so the queue tries again.
+   */
   runDailyCheck(): Promise<DailyCheckOutcome>;
 }
 
@@ -87,10 +92,12 @@ export function createUpdatesService({
     });
 
     const state = await settings.get(updatesStateSettings);
-    await settings.set({
-      def: updatesStateSettings,
-      value: { ...state, lastCheck: result },
-    });
+    // A failed check never replaces what the last successful one found.
+    const next =
+      result.outcome === "ok"
+        ? { ...state, lastCheck: result, lastError: null }
+        : { ...state, lastError: result };
+    await settings.set({ def: updatesStateSettings, value: next });
 
     if (
       result.outcome === "ok" &&
@@ -111,8 +118,7 @@ export function createUpdatesService({
       await settings.set({
         def: updatesStateSettings,
         value: {
-          ...state,
-          lastCheck: result,
+          ...next,
           lastNotifiedVersion: result.latestVersion,
         },
       });
@@ -125,12 +131,27 @@ export function createUpdatesService({
     async getStatus() {
       const value = await settings.get(updatesSettings);
       const state = await settings.get(updatesStateSettings);
+      const running = runningVersion();
+      const stored = state.lastCheck;
+      // Judged now, not when the check ran: the instance may have been upgraded
+      // since. A failed result stored by a 1.0 candidate counts as the error.
+      const lastCheck =
+        stored === null || stored.outcome === "error"
+          ? null
+          : {
+              ...stored,
+              updateAvailable:
+                stored.latestVersion !== null &&
+                isNewer({ candidate: stored.latestVersion, running }),
+            };
       return {
-        runningVersion: runningVersion(),
+        runningVersion: running,
         releaseLine: value.releaseLine,
         enabled: !env.forceOff && value.enabled,
         source: env.forceOff ? "environment" : "admin",
-        lastCheck: state.lastCheck,
+        lastCheck,
+        lastError:
+          state.lastError ?? (stored?.outcome === "error" ? stored : null),
       };
     },
 
@@ -144,7 +165,13 @@ export function createUpdatesService({
       if (env.forceOff) return "skipped-forced-off";
       const value = await settings.get(updatesSettings);
       if (!value.enabled) return "skipped-disabled";
-      await runCheck();
+      const result = await runCheck();
+      if (
+        result.outcome === "error" &&
+        isTransientReason({ reason: result.reason })
+      ) {
+        throw new Error(`The update check failed (${result.reason})`);
+      }
       return "checked";
     },
   };

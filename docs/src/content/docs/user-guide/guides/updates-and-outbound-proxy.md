@@ -15,7 +15,9 @@ Once a day, Checkstack asks GitHub for the releases of `enyineer/checkstack`. It
 - **Release line** - which releases count. **Stable** considers released versions only (`v1.0.1`). **Release candidates (beta)** also considers prereleases (`v1.0.0-rc.7`).
 - **Notify admins** - send one notification to platform admins when a newer release is available. A version is notified at most once, however often the check runs.
 
-Click **Check now** to run the check immediately, for example after changing the release line. An unparsable running version shows as **Unknown** rather than a false "update available".
+Click **Check now** to run the check immediately, for example after changing the release line. An unparsable running version, or a release line with no release, shows as **Unknown** rather than a false result.
+
+When a check fails, the page keeps the result of the last successful one and says that the last check failed. The daily check retries a timeout, a network error, a rate limit or a server error up to twice.
 
 The check sends nothing about your instance: it is a plain request for a public list of releases. That is why `DO_NOT_TRACK=1` does not affect it. To turn the check off from the environment instead, set:
 

@@ -3,6 +3,7 @@ export * from "./access";
 export * from "./capabilities";
 export {
   compareVersions,
+  isNewer,
 } from "./version";
 export {
   type GithubRelease,
@@ -12,6 +13,7 @@ export {
   ReleaseLineSchema,
   type UpdateEvaluation,
   evaluateUpdateCheck,
+  selectNewestRelease,
 } from "./release";
 export * from "./schemas";
 export * from "./update-check-settings";

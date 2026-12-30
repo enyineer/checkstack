@@ -1,6 +1,7 @@
 import {
   GithubReleasesSchema,
   evaluateUpdateCheck,
+  selectNewestRelease,
   type GithubRelease,
   type ReleaseLine,
   type UpdateCheckResult,
@@ -53,6 +54,55 @@ export async function fetchReleases({
   return GithubReleasesSchema.parse(json);
 }
 
+/** How many pages of releases one check reads at most. */
+export const MAX_RELEASE_PAGES = 10;
+
+/** GitHub's page size when the URL names none. */
+const GITHUB_DEFAULT_PAGE_SIZE = 30;
+
+/**
+ * Read release pages, newest first, until the chosen line has a release or
+ * there are no more. A full page of release candidates can hide the latest
+ * stable release behind it.
+ */
+export async function fetchReleasesForLine({
+  fetch: send,
+  url,
+  version,
+  releaseLine,
+}: {
+  fetch: JsonFetch;
+  url: string;
+  version: string;
+  releaseLine: ReleaseLine;
+}): Promise<GithubRelease[]> {
+  const pageUrl = new URL(url);
+  const pageSize =
+    Number(pageUrl.searchParams.get("per_page")) || GITHUB_DEFAULT_PAGE_SIZE;
+  const releases: GithubRelease[] = [];
+  for (let page = 1; page <= MAX_RELEASE_PAGES; page += 1) {
+    if (page > 1) pageUrl.searchParams.set("page", String(page));
+    const batch = await fetchReleases({
+      fetch: send,
+      url: page === 1 ? url : pageUrl.toString(),
+      version,
+    });
+    releases.push(...batch);
+    if (batch.length < pageSize) break;
+    if (selectNewestRelease({ releases: batch, releaseLine }) !== null) break;
+  }
+  return releases;
+}
+
+/**
+ * Whether trying again shortly can help: a timeout, a network failure, a rate
+ * limit (GitHub answers 403 or 429) or a server error.
+ */
+export function isTransientReason({ reason }: { reason: string | null }): boolean {
+  if (reason === "timeout" || reason === "network-error") return true;
+  return reason !== null && /^http-(403|408|429|5\d\d)$/.test(reason);
+}
+
 /** A short machine-readable reason for a failed check. */
 function reasonFromError(error: unknown): string {
   const name =
@@ -87,7 +137,12 @@ export async function performCheck({
 }): Promise<UpdateCheckResult> {
   const checkedAt = now().toISOString();
   try {
-    const releases = await fetchReleases({ fetch, url, version: runningVersion });
+    const releases = await fetchReleasesForLine({
+      fetch,
+      url,
+      version: runningVersion,
+      releaseLine,
+    });
     const evaluation = evaluateUpdateCheck({
       releases,
       releaseLine,

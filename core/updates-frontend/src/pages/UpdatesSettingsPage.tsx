@@ -85,9 +85,11 @@ function UpdateCheckSection({
   const value = readyData(settings);
   const view = describeUpdateStatus({
     lastCheck: status.lastCheck,
+    lastError: status.lastError,
     enabled: status.enabled,
   });
   const forcedOff = status.source === "environment";
+  const lastRun = status.lastError ?? status.lastCheck;
 
   return (
     <SettingsSection
@@ -108,9 +110,9 @@ function UpdateCheckSection({
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="text-muted-foreground">Running</span>
           <Badge variant="outline">v{status.runningVersion}</Badge>
-          {status.lastCheck !== null && (
+          {lastRun !== null && (
             <span className="text-muted-foreground">
-              Last checked {formatDateTime(status.lastCheck.checkedAt)}
+              Last checked {formatDateTime(lastRun.checkedAt)}
             </span>
           )}
         </div>
@@ -137,6 +139,17 @@ function UpdateCheckSection({
             </a>
           )}
         </div>
+
+        {status.enabled &&
+          status.lastCheck !== null &&
+          status.lastError !== null && (
+            <Alert tone="warning">
+              <AlertDescription>
+                The last check failed. The result above is from{" "}
+                {formatDateTime(status.lastCheck.checkedAt)}.
+              </AlertDescription>
+            </Alert>
+          )}
 
         {forcedOff && (
           <Alert tone="info">

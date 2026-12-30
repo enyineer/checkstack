@@ -53,7 +53,9 @@ function makeService({
   secondary = false,
   releases = [release("v1.0.1")],
   adminUserIds = ["admin-1", "admin-2"],
+  respond,
 }: {
+  respond?: (url: string) => { status: number; body: unknown };
   seed?: Record<string, unknown>;
   env?: Record<string, string>;
   secondary?: boolean;
@@ -67,7 +69,10 @@ function makeService({
     env: parseUpdatesEnv({ env }),
     platformInfo,
     isSecondaryInstance: secondary,
-    createFetch: () => async () => ({ ok: true, status: 200, json: async () => releases }),
+    createFetch: () => async (url) => {
+      const { status, body } = respond?.(url) ?? { status: 200, body: releases };
+      return { ok: status < 400, status, json: async () => body };
+    },
     listAdminUserIds: async () => adminUserIds,
     sendNotification: async (notification) => {
       notifications.push(notification);
@@ -189,5 +194,66 @@ describe("createUpdatesService.runDailyCheck", () => {
     };
     expect(state.lastCheck?.latestVersion).toBe("v1.0.1");
     expect(state.lastNotifiedVersion).toBe("v1.0.1");
+  });
+});
+
+describe("createUpdatesService after a failed or outdated check", () => {
+  const found = {
+    checkedAt: "2026-01-01T00:00:00.000Z",
+    outcome: "ok",
+    latestVersion: "v1.0.1",
+    updateAvailable: true,
+    url: "https://example.test/v1.0.1",
+    reason: null,
+  };
+
+  it("throws for a transient failure and keeps the last good result", async () => {
+    const { service } = makeService({
+      seed: { [updatesStateSettings.id]: { lastCheck: found, lastNotifiedVersion: "v1.0.1" } },
+      respond: () => ({ status: 403, body: {} }),
+    });
+    expect(service.runDailyCheck()).rejects.toThrow("http-403");
+    await Bun.sleep(0);
+    const status = await service.getStatus();
+    expect(status.lastCheck?.latestVersion).toBe("v1.0.1");
+    expect(status.lastError?.reason).toBe("http-403");
+  });
+
+  it("does not throw for a failure a retry cannot fix", async () => {
+    const { service } = makeService({ respond: () => ({ status: 404, body: {} }) });
+    expect(await service.runDailyCheck()).toBe("checked");
+  });
+
+  it("stops reporting an update once the instance runs it", async () => {
+    const { service } = makeService({
+      seed: {
+        [updatesStateSettings.id]: {
+          lastCheck: { ...found, latestVersion: "v1.0.0" },
+          lastNotifiedVersion: null,
+        },
+      },
+    });
+    const status = await service.getStatus();
+    expect(status.lastCheck?.updateAvailable).toBe(false);
+  });
+
+  it("finds a stable release behind a full page of release candidates", async () => {
+    const candidates = Array.from({ length: 100 }, (_, i) =>
+      release(`v1.1.0-rc.${i + 1}`, true),
+    );
+    const { service } = makeService({
+      respond: (url) => ({
+        status: 200,
+        body: new URL(url).searchParams.get("page") === "2" ? [release("v1.0.1")] : candidates,
+      }),
+    });
+    const outcome = await service.checkNow();
+    expect(outcome.ok && outcome.result.latestVersion).toBe("v1.0.1");
+  });
+
+  it("says unknown when the line has no release", async () => {
+    const { service } = makeService({ releases: [release("v1.1.0-rc.1", true)] });
+    const outcome = await service.checkNow();
+    expect(outcome.ok && outcome.result.reason).toBe("no-release-found");
   });
 });
