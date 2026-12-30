@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { boundedFetch } from "@checkstack/backend-api";
 import {
   defineForm,
   extractErrorMessage,
@@ -215,7 +216,7 @@ Configure credentials for any OpenAI-compatible chat-completions endpoint.
         // (`/\/+$/` is O(n^2) on inputs like "////...x" - CodeQL js/polynomial-redos).
         let base = config.baseUrl;
         while (base.endsWith("/")) base = base.slice(0, -1);
-        const response = await fetch(`${base}/models`, {
+        const response = await boundedFetch(`${base}/models`, {
           headers: { authorization: `Bearer ${config.apiKey}` },
         });
         if (!response.ok) {
