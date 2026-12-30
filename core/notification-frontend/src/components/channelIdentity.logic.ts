@@ -164,18 +164,21 @@ export function afterConfirmCode({
   }
 }
 
-/** What a sign-in redirect brought back in the URL (`?identity...`). */
+/**
+ * What a redirect back brought in the URL: `?identity...` after a sign-in,
+ * `?error=` when connecting an account failed.
+ */
 export type IdentityReturn =
   | { kind: "connected"; strategyId: string; address?: string }
   | { kind: "test-passed"; address?: string }
   | { kind: "error"; message: string };
 
-const RETURN_PARAMS = ["identityConnected", "identityAddress", "identityError", "identityTest"];
+const RETURN_PARAMS = ["identityConnected", "identityAddress", "identityError", "identityTest", "error"];
 
 export function readIdentityReturn({ search }: { search: string }): IdentityReturn | undefined {
   const params = new URLSearchParams(search);
   const address = params.get("identityAddress") ?? undefined;
-  const error = params.get("identityError");
+  const error = params.get("identityError") ?? params.get("error");
   if (error) return { kind: "error", message: error };
   if (params.get("identityTest") === "passed") return { kind: "test-passed", ...(address ? { address } : {}) };
   const connected = params.get("identityConnected");

@@ -41,7 +41,7 @@ The channel receives nothing until it is verified. A Slack team channel needs an
 
 ## Edit a channel
 
-Click the pencil next to a channel. The edit page has the same sections as adding one, without the type, which cannot change. Rename the channel, change its address, set its delivery, or turn it off under **Status**. Secret fields such as a webhook URL are not shown: leave them blank to keep the stored value. A changed address makes the channel unverified again: the button reads **Save and send code**, Checkstack posts a new code to the new address, and the channel receives nothing until you confirm it under **Verify**, the same as when you added it.
+Click the pencil next to a channel. The edit page has the same sections as adding one, without the type, which cannot change. Rename the channel, change its address, set its delivery, or turn it off under **Status**. Secret fields such as a webhook URL are not shown: leave them blank to keep the stored value. When you pick a channel from the list instead, the stored webhook URL is removed. A changed address makes the channel unverified again: the button reads **Save and send code**, Checkstack posts a new code to the new address, and the channel receives nothing until you confirm it under **Verify**, the same as when you added it.
 
 To stop a channel for good, click the trash icon next to it on the team page.
 

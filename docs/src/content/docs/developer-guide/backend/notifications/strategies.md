@@ -962,8 +962,11 @@ and it is verified on the callback before any token is stored:
 - The state is an HMAC-signed payload (keyed from `BETTER_AUTH_SECRET`, falling
   back to `ENCRYPTION_MASTER_KEY`) with a random nonce and a 10 minute expiry.
   A forged, tampered or expired state is rejected.
-- When the callback request carries a signed-in session, that session's user
-  must equal the user in the state. Otherwise the callback is rejected.
+- The callback request must carry the browser session of the user in the state.
+  Without a session, or with another user's, nothing is linked and no code is
+  exchanged: the browser returns to `returnUrl` with an `?error=` that says to
+  sign in and start again. The sign-in callback of a `personal` channel follows
+  the same rule.
 - `returnUrl` must be a same-site relative path (a single leading `/`, no `//`,
   no backslash, no control characters, same origin after resolution). Anything
   else falls back to `/settings/notifications`.

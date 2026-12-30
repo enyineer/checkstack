@@ -109,7 +109,7 @@ Unverified emails and directory placeholders (for example `jane@ldap.local`) are
 Open **Settings > Personal > Notification settings > Your channels** and find **Backstage**:
 
 - **We found you in Backstage as `user:default/jane.doe`**: choose **Turn on** (you get a 6-digit code in your Backstage inbox; type it in Checkstack), **Not me**, or **Later**.
-- **Sign in with Backstage**: one click, then you are connected.
+- **Sign in with Backstage**: one click, then you are connected. Finish it in the browser you started in, while you are signed in to Checkstack; otherwise nothing is connected and you are asked to start again.
 - **Enter your Backstage user**: type `user:default/jane.doe` (or just `jane.doe`) and confirm with the code from your Backstage inbox.
 
 Your Backstage user is shown on your Backstage profile page. If the card says **Email not verified**, Checkstack cannot suggest a match by email yet: sign in once with your company login, or ask an admin. **Disconnect** stops delivery right away.

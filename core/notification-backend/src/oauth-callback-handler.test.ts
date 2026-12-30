@@ -124,14 +124,36 @@ describe("notification OAuth callback", () => {
     expect(writes).toHaveLength(0);
   });
 
-  it("works without a session cookie (signed state alone)", async () => {
+  it("links nothing in a browser that is not signed in, and says what to do", async () => {
     const { handler, writes } = build(undefined);
-    await handler(callbackRequest(stateFor({ userId: "u1" })));
-    expect(writes.some((w) => w.id.includes("u1"))).toBe(true);
+    const res = await handler(callbackRequest(stateFor({ userId: "u1" })));
+    const location = new URL(res.headers.get("location") ?? "");
+    expect(location.pathname).toBe("/settings/notifications");
+    expect(location.searchParams.get("error")).toMatch(/not signed in.*again/);
+    expect(writes).toHaveLength(0);
+    // The code is not redeemed either.
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+
+  it("links nothing when the session cannot be read", async () => {
+    const config = makeConfigService();
+    const handler = createOAuthCallbackHandler({
+      db: {} as never,
+      configService: config.service,
+      strategyRegistry: makeRegistry({ externalId: "ext-1" }),
+      baseUrl: BASE,
+      logger: createMockLogger(),
+      getRequestUserId: async () => {
+        throw new Error("session store down");
+      },
+    });
+    const res = await handler(callbackRequest(stateFor({ userId: "u1" })));
+    expect(res.headers.get("location")).toContain("error=");
+    expect(config.writes).toHaveLength(0);
   });
 
   it("rejects the legacy unsigned state (no token storage for a forged userId)", async () => {
-    const { handler, writes } = build(undefined);
+    const { handler, writes } = build("victim");
     const forged = btoa(JSON.stringify({ userId: "victim", returnUrl: "/" }));
     const res = await handler(callbackRequest(forged));
     expect(res.headers.get("location")).toContain("error=");

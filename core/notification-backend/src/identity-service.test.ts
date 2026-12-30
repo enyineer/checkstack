@@ -556,6 +556,35 @@ describe("sign-in callback", () => {
     // Single use: the state is gone.
     expect(h.store.signIns).toHaveLength(0);
   });
+
+  it.each(["connect", "test"] as const)(
+    "rejects a %s callback in a browser that is not signed in, and says what to do",
+    async (mode) => {
+      const h = harness();
+      await h.store.createSignIn({
+        signIn: {
+          id: "s1",
+          userId: "ann",
+          strategyQualifiedId: QID,
+          mode,
+          codeVerifier: "v",
+          nonce: "n",
+          returnUrl: "/settings/notifications/channels",
+          expiresAt: new Date(NOW.getTime() + 60_000),
+        },
+      });
+      const target = await h.service.completeSignIn({
+        state: "s1",
+        code: "c",
+        error: null,
+        errorDescription: null,
+        sessionUserId: undefined,
+      });
+      expect(target).toStartWith("/settings/notifications/channels?");
+      expect(new URLSearchParams(target.split("?")[1]).get("identityError")).toMatch(/not signed in.*again/);
+      expect(h.store.signIns).toHaveLength(0);
+    },
+  );
 });
 
 describe("proven contacts (account linking)", () => {

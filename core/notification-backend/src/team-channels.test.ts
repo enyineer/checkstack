@@ -27,7 +27,7 @@ import {
 import type { NewHeldItem, HeldItem } from "./delivery-stores";
 import type { EnqueueDeliveryRetry } from "./delivery-retry";
 import { createAcknowledgeActionRegistry } from "./acknowledge-actions";
-import { secret, Versioned } from "@checkstack/common";
+import { secret, SECRET_CLEAR_SENTINEL, Versioned } from "@checkstack/common";
 
 // ─── Fakes ──────────────────────────────────────────────────────────────────
 
@@ -113,11 +113,14 @@ function hookStrategy({
   sent,
   digestsSent,
   listMode = "none",
+  secretAddress = false,
   sendResult = () => ({ ok: true, threadRoot: { externalId: "root-1" } }),
 }: {
   sent: ErasedNotificationSendContext[];
   digestsSent: string[][];
   listMode?: ListMode;
+  /** The address is a secret webhook URL or a plain channel id (like Slack). */
+  secretAddress?: boolean;
   sendResult?: (call: number) => NotificationDeliveryResult;
 }) {
   const erased = defineNotificationStrategy({
@@ -131,10 +134,16 @@ function hookStrategy({
     team: {
       address: new Versioned({
         version: 1,
-        schema: z.object({ url: z.string().url() }),
+        schema: z.object({
+          url: secretAddress ? secret().url().optional() : z.string().url(),
+          channel: z.string().optional(),
+        }),
       }),
-      describe: ({ address }) => new URL(address.url).host,
-      toRecipient: ({ address }) => ({ contact: address.url, userConfig: undefined }),
+      describe: ({ address }) => address.channel ?? new URL(address.url ?? "").host,
+      toRecipient: ({ address }) => ({
+        contact: address.url ?? address.channel ?? "",
+        userConfig: undefined,
+      }),
       ...(listMode === "none"
         ? {}
         : {
@@ -181,7 +190,9 @@ async function setup({
   sendResult,
   unreadable = false,
   changedMeanwhile = false,
+  secretAddress,
 }: {
+  secretAddress?: boolean;
   /** The channel's settings cannot be read. */
   unreadable?: boolean;
   /** The row changes between the read and the conditional update. */
@@ -197,7 +208,7 @@ async function setup({
 } = {}) {
   const sent: ErasedNotificationSendContext[] = [];
   const digestsSent: string[][] = [];
-  const strategy = hookStrategy({ sent, digestsSent, listMode, sendResult });
+  const strategy = hookStrategy({ sent, digestsSent, listMode, sendResult, secretAddress });
   const registry = {
     getStrategy: ({ qualifiedId: id }: { qualifiedId: string }) => (id === strategy.qualifiedId ? strategy : undefined),
     getStrategies: () => [strategy],
@@ -669,6 +680,84 @@ describe("team channel visibility (members read-only)", () => {
     expect(listed?.schedule).toEqual(DEFAULT_TEAM_CHANNEL_SCHEDULE);
     expect(listed?.pendingCount).toBe(3);
     expect(listed?.address).toEqual({ url: "https://hooks.example/abc" });
+  });
+});
+
+describe("a team channel whose webhook URL is a secret", () => {
+  const url = "https://hooks.example/abc";
+  const seeded = (overrides: Row = {}) => {
+    const row = channelRow(overrides);
+    return { row, rows: new Map<unknown, Row[]>([[schema.notificationTeamChannels, [row]]]) };
+  };
+  const stored = async ({ configService }: Awaited<ReturnType<typeof setup>>) =>
+    configService.get({
+      id: teamChannelAddressConfigId(channelRow().id),
+      config: new Versioned({
+        version: 1,
+        schema: z.object({ url: z.string().optional(), channel: z.string().optional() }),
+      }),
+    });
+
+  it("lists it as stored, without its value, also when the row's copy is older", async () => {
+    const { rows } = seeded();
+    const h = await setup({ rows, secretAddress: true });
+    const [listed] = await h.service.list({ teamId: "t1" });
+    expect(JSON.stringify(listed)).not.toContain("abc");
+    expect(listed?.storedAddressSecretFields).toEqual(["url"]);
+    expect(listed?.destination).toBe("hooks.example");
+  });
+
+  it("does not show the row's copy when the address cannot be read", async () => {
+    const { rows } = seeded();
+    const h = await setup({ rows, secretAddress: true });
+    await h.configService.delete({ id: teamChannelAddressConfigId(channelRow().id) });
+    const [listed] = await h.service.list({ teamId: "t1" });
+    expect(JSON.stringify(listed)).not.toContain("abc");
+  });
+
+  it("can be renamed by its manager with the URL left blank, without a new code", async () => {
+    const { row, rows } = seeded();
+    const h = await setup({ rows, secretAddress: true });
+    const result = await h.service.update({
+      user: manager,
+      input: { id: row.id, name: "#renamed", address: { url: "" } },
+    });
+    expect(result.code).toBeUndefined();
+    expect(await stored(h)).toEqual({ url });
+  });
+
+  it.each([null, SECRET_CLEAR_SENTINEL])(
+    "drops the stored URL when the address moves to a channel (%p)",
+    async (removed) => {
+      const { row, rows } = seeded();
+      const h = await setup({ rows, secretAddress: true });
+      const result = await h.service.update({
+        user: manager,
+        input: { id: row.id, address: { channel: "C1", url: removed } },
+      });
+      expect(result.code?.status).toBe("sent");
+      expect(await stored(h)).toEqual({ channel: "C1" });
+    },
+  );
+
+  it("removes the URL an older release left in the row", async () => {
+    const { rows } = seeded();
+    const h = await setup({ rows, secretAddress: true });
+    await h.service.healStoredAddresses({
+      advisoryLock: { tryAcquire: async () => ({ release: async () => {} }) },
+    });
+    expect(h.db.updated).toEqual([
+      { table: schema.notificationTeamChannels, set: { address: { version: 1, data: {} } } },
+    ]);
+  });
+
+  it("leaves a row without a secret alone", async () => {
+    const { rows } = seeded({ address: { version: 1, data: { channel: "C1" } } });
+    const h = await setup({ rows, secretAddress: true });
+    await h.service.healStoredAddresses({
+      advisoryLock: { tryAcquire: async () => ({ release: async () => {} }) },
+    });
+    expect(h.db.updated).toEqual([]);
   });
 });
 

@@ -14,6 +14,7 @@ import {
   type Logger,
 } from "@checkstack/common";
 import { notificationRoutes } from "@checkstack/notification-common";
+import { linkingRefusal, sessionUserOf } from "./linking-user";
 import { createStrategyService } from "./strategy-service";
 import type * as schema from "./schema";
 
@@ -24,12 +25,11 @@ export interface OAuthCallbackDeps {
   baseUrl: string;
   logger: Logger;
   /**
-   * Resolve the id of the principal authenticated on the callback request (the
-   * browser's session cookie rides along on the top-level redirect). When it
-   * resolves to an id, it MUST equal the user the signed state was minted
-   * for. Optional so existing test setups keep working; production wires it.
+   * The user signed in on the callback request (the browser's session cookie
+   * rides along on the top-level redirect). It MUST be the user the signed
+   * state was minted for; without one nothing is linked.
    */
-  getRequestUserId?: (req: Request) => Promise<string | undefined>;
+  getRequestUserId: (req: Request) => Promise<string | undefined>;
 }
 
 /** Longest wait for the provider to exchange a code. */
@@ -149,27 +149,18 @@ export function createOAuthCallbackHandler(
     // `returnUrl` is already sanitized to a same-site relative path.
     const { userId, returnUrl: finalReturnUrl } = stateData;
 
-    // When the request carries a session, it must be the user the flow was
-    // started for: otherwise someone is completing a flow in a different
-    // user's browser (account-linking CSRF).
-    if (getRequestUserId) {
-      let sessionUserId: string | undefined;
-      try {
-        sessionUserId = await getRequestUserId(req);
-      } catch {
-        sessionUserId = undefined;
-      }
-      if (sessionUserId !== undefined && sessionUserId !== userId) {
-        logger.warn(
-          `OAuth callback for ${strategyId} rejected: session user does not match the signed state`
-        );
-        return Response.redirect(
-          `${baseUrl}${finalReturnUrl}?error=${encodeURIComponent(
-            "This link was started by a different user. Please start linking again."
-          )}`,
-          302
-        );
-      }
+    // Only the signed-in user who started the flow may finish it. The settings
+    // page asks a signed-out browser to sign in and then shows the message.
+    const refusal = linkingRefusal({
+      sessionUserId: await sessionUserOf({ req, getRequestUserId, logger }),
+      startedBy: userId,
+    });
+    if (refusal) {
+      logger.warn(`OAuth callback for ${strategyId} rejected: ${refusal.reason}`);
+      return Response.redirect(
+        `${baseUrl}${finalReturnUrl}?error=${encodeURIComponent(refusal.message)}`,
+        302
+      );
     }
 
     try {

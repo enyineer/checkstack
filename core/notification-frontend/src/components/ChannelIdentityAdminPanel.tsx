@@ -73,11 +73,13 @@ export function ChannelIdentityAdminPanel({ strategyId }: { strategyId: string }
     setDraft(draftFromDiscovery({ discovery: loaded.discovery, admin: loaded })),
   });
 
-  // Back from Test sign-in: say the result (the status line below shows it too).
+  // Back from Test sign-in: say the result.
   useEffect(() => {
     const result = readIdentityReturn({ search: globalThis.location.search });
     if (result?.kind === "test-passed") {
       toastSuccess(toast, `Test sign-in passed${result.address ? ` as ${result.address}` : ""}.`);
+    } else if (result?.kind === "error") {
+      toast.error(result.message);
     }
   }, [toast]);
 

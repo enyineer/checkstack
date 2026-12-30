@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from "bun:test";
+import { SECRET_CLEAR_SENTINEL } from "@checkstack/common";
 import { loadAjv } from "./ajv-loader";
 import { configSaveErrors, prepareConfigSubmit } from "./configSubmit.logic";
 import type { JsonSchema } from "./types";
@@ -33,6 +34,22 @@ describe("prepareConfigSubmit", () => {
       keepExistingSecretFields: ["token"],
     });
     expect(result).toEqual({ ok: true, config: { address: "https://a.example", retries: 2 } });
+  });
+});
+
+describe("a stored secret with a format that is being removed", () => {
+  it("is not reported as badly formatted", () => {
+    const withUrl: JsonSchema = {
+      type: "object",
+      properties: {
+        webhookUrl: { type: "string", format: "uri", "x-secret": true, title: "Webhook URL" },
+      },
+    };
+    const removal = { webhookUrl: SECRET_CLEAR_SENTINEL };
+    expect(
+      prepareConfigSubmit({ schema: withUrl, value: removal, keepExistingSecretFields: ["webhookUrl"] }),
+    ).toEqual({ ok: true, config: removal });
+    expect(prepareConfigSubmit({ schema: withUrl, value: { webhookUrl: "nope" } }).ok).toBe(false);
   });
 });
 

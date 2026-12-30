@@ -13,6 +13,7 @@ Your endpoint must be reachable from the Checkstack server.
 
 1. Open **Settings > Personal > Notification settings** (`/settings/notifications`), choose **Your channels** and expand the **Webhook** card.
 2. Enter the address of your endpoint. Only `http` and `https` addresses are accepted.
+   The address is stored encrypted and not shown again. Leave the field blank later to keep it.
 3. Enter a signing secret. It is optional, but without one your endpoint cannot tell a request from Checkstack from any other request.
 4. Click **Save changes**, then **Send test notification**.
 

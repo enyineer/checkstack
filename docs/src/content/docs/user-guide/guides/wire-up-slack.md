@@ -33,7 +33,7 @@ Each user configures their own webhook from their notification settings:
 3. Paste the webhook URL into the **Webhook URL** field.
 4. Click **Save changes**.
 
-Checkstack validates that the URL is well-formed and stores it encrypted at rest.
+Checkstack validates that the URL is well-formed and stores it encrypted at rest. It is not shown again: the field stays blank when you come back, and a blank field keeps the stored URL.
 
 ## 4. Follow a system
 
@@ -58,7 +58,7 @@ Send a test message to verify the wiring before you rely on it:
 
 If nothing arrives:
 
-- Re-open **Settings > Personal > Notification settings**, expand the **Slack** card and confirm the webhook URL is correct.
+- Re-open **Settings > Personal > Notification settings**, expand the **Slack** card, paste the webhook URL again and save.
 - Ask an admin to open **Settings > Organization > Notification routing > Deliveries** (`/settings/notification-routing/attempts`) and look for a row matching the test attempt. The log records every dispatch, including failures with the response body Slack returned.
 - Confirm the Slack app is still installed in your workspace and the webhook has not been revoked.
 

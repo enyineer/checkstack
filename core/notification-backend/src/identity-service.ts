@@ -56,6 +56,7 @@ import {
   type IdentitySettingsStore,
 } from "./identity-settings";
 import type { IdentityRow, IdentityStore } from "./identity-store";
+import { linkingRefusal } from "./linking-user";
 import { configOrDefaults, type StrategyService } from "./strategy-service";
 
 /** Verification purpose of a personal address confirmation code. */
@@ -889,9 +890,10 @@ export function createIdentityService(deps: IdentityServiceDeps) {
       });
     }
     const back = (params: Record<string, string>) => withQuery(signIn.returnUrl, params);
-    if (sessionUserId !== undefined && sessionUserId !== signIn.userId) {
-      logger.warn("[identity] Sign-in callback rejected: session user does not match the sign-in");
-      return back({ identityError: "This sign-in was started by a different user. Start it again." });
+    const refusal = linkingRefusal({ sessionUserId, startedBy: signIn.userId });
+    if (refusal) {
+      logger.warn(`[identity] Sign-in callback rejected: ${refusal.reason}`);
+      return back({ identityError: refusal.message });
     }
     const strategy = strategyRegistry.getStrategy({ qualifiedId: signIn.strategyQualifiedId });
     if (!strategy || !isPersonal(strategy)) {

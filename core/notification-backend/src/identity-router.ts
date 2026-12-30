@@ -6,7 +6,9 @@ import {
 } from "@checkstack/backend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import { notificationContract } from "@checkstack/notification-common";
+import type { Logger } from "@checkstack/common";
 import type { IdentityService } from "./identity-service";
+import { sessionUserOf } from "./linking-user";
 
 const CLIENT_METADATA_SEGMENT = "/identity/client-metadata/";
 
@@ -24,11 +26,13 @@ export function createIdentityCallbackHandler({
   identity,
   frontendBaseUrl,
   getRequestUserId,
+  logger,
 }: {
   identity: IdentityService;
   /** Absolute origin the browser is sent back to (paths are relative). */
   frontendBaseUrl: () => string;
   getRequestUserId: (req: Request) => Promise<string | undefined>;
+  logger: Logger;
 }): (req: Request) => Promise<Response> {
   return async (req) => {
     const url = new URL(req.url);
@@ -52,33 +56,18 @@ export function createIdentityCallbackHandler({
       code: url.searchParams.get("code"),
       error: url.searchParams.get("error"),
       errorDescription: url.searchParams.get("error_description"),
-      sessionUserId: await sessionUserOf({ req, getRequestUserId }),
+      sessionUserId: await sessionUserOf({ req, getRequestUserId, logger }),
     });
     return Response.redirect(`${frontendBaseUrl().replace(/\/$/, "")}${target}`, 302);
   };
 }
 
+const userIdOf = (user: unknown): string => (user as RealUser).id;
+
 /**
  * Handlers of the personal-identity procedures (`identityProcedures` in
  * notification-common), spread into the notification router.
  */
-/** The signed-in user of a browser request, or undefined when there is none. */
-async function sessionUserOf({
-  req,
-  getRequestUserId,
-}: {
-  req: Request;
-  getRequestUserId: (req: Request) => Promise<string | undefined>;
-}): Promise<string | undefined> {
-  try {
-    return await getRequestUserId(req);
-  } catch {
-    return undefined;
-  }
-}
-
-const userIdOf = (user: unknown): string => (user as RealUser).id;
-
 export function createIdentityHandlers({
   identity,
   rpcApi,

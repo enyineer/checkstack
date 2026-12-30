@@ -1,4 +1,4 @@
-import { requiredMessage } from "@checkstack/common";
+import { requiredMessage, SECRET_CLEAR_SENTINEL } from "@checkstack/common";
 import {
   DEFAULT_TEAM_CHANNEL_SCHEDULE,
   type TeamChannelCodeResult,
@@ -325,4 +325,26 @@ export function teamChannelKeptSecrets({
   channel: { storedAddressSecretFields: readonly string[] } | undefined;
 }): string[] {
   return mode === "edit" ? [...(channel?.storedAddressSecretFields ?? [])] : [];
+}
+
+/**
+ * The address after a destination was picked from the list. It replaces the
+ * whole address, so a stored secret it does not carry (the webhook URL of the
+ * old destination) is removed instead of kept by its blank field.
+ */
+export function pickedAddress({
+  picked,
+  keptSecrets,
+}: {
+  picked: Record<string, unknown>;
+  keptSecrets: readonly string[];
+}): Record<string, unknown> {
+  return {
+    ...Object.fromEntries(
+      keptSecrets
+        .filter((path) => !path.includes("."))
+        .map((key) => [key, SECRET_CLEAR_SENTINEL]),
+    ),
+    ...picked,
+  };
 }

@@ -1,5 +1,6 @@
 import type { ValidateFunction } from "ajv";
 import type { z } from "zod";
+import { isSecretClearSentinel } from "@checkstack/common";
 import { isUnchangedStoredValue } from "@checkstack/common/host";
 
 import type { JsonSchema } from "./types";
@@ -163,6 +164,8 @@ function filterProblems({
   const out: FieldProblem[] = [];
   for (const problem of problems) {
     if (seen.has(problem.path)) continue;
+    // A stored secret that is being removed holds a marker, not a value.
+    if (isSecretClearSentinel(valueAt({ value, path: problem.path.split(".") }))) continue;
     const root = problem.path.split(".")[0];
     const node = schema.properties?.[root];
     if (node?.["x-hidden"]) continue;

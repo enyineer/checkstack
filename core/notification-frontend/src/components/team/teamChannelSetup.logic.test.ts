@@ -1,10 +1,12 @@
 import { describe, expect, it } from "bun:test";
+import { SECRET_CLEAR_SENTINEL } from "@checkstack/common";
 import { DEFAULT_TEAM_CHANNEL_SCHEDULE } from "@checkstack/notification-common";
 import {
   activeStep,
   addressChanged,
   createDirty,
   nextCodeAt,
+  pickedAddress,
   primaryAction,
   resendLabel,
   resendRemainingSeconds,
@@ -237,5 +239,19 @@ describe("teamChannelKeptSecrets", () => {
     expect(
       teamChannelKeptSecrets({ mode: "create", channel: { storedAddressSecretFields: ["token"] } }),
     ).toEqual([]);
+  });
+});
+
+describe("pickedAddress", () => {
+  it("removes the stored webhook URL of the destination it replaces", () => {
+    expect(pickedAddress({ picked: { channelId: "C1" }, keptSecrets: ["webhookUrl"] })).toEqual({
+      channelId: "C1",
+      webhookUrl: SECRET_CLEAR_SENTINEL,
+    });
+  });
+
+  it("is the picked address when nothing is stored", () => {
+    expect(pickedAddress({ picked: { url: "https://x" }, keptSecrets: [] })).toEqual({ url: "https://x" });
+    expect(pickedAddress({ picked: { url: "https://x" }, keptSecrets: ["url"] })).toEqual({ url: "https://x" });
   });
 });

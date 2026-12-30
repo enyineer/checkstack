@@ -89,7 +89,7 @@ type SlackConfig = z.infer<typeof slackConfigSchemaV1>;
  */
 const slackUserConfigSchema = defineForm(
   z.object({
-    webhookUrl: field.ui(configString({}).url().max(2048), {
+    webhookUrl: field.ui(secret().url().max(2048), {
       label: "Webhook URL",
       description: "The address Slack gives a channel for messages from other tools. It starts with https://hooks.slack.com/.",
       help: {
@@ -132,7 +132,7 @@ type SlackUserConfig = z.infer<typeof slackUserConfigSchema>;
 const slackTeamAddressSchema = defineForm(
   z
     .object({
-      webhookUrl: field.ui(configString({}).url().max(2048).optional(), {
+      webhookUrl: field.ui(secret().url().max(2048).optional(), {
         label: "Webhook URL",
         description: "Slack incoming webhook URL of the team's channel. Not needed when you pick a channel.",
         placeholder: "https://hooks.slack.com/services/...",

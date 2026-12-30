@@ -44,14 +44,14 @@ export interface NotificationTeamDestination<TConfig, TUserConfig, TTeamAddress>
 }
 
 export interface NotificationTeamDestinationOption<TTeamAddress> {
-  address: Partial<TTeamAddress>; // merged into what the manager typed
+  address: Partial<TTeamAddress>; // replaces what the manager typed
   label: Text; // what the picker shows
   description?: Text;
 }
 ```
 
-- Mark credential fields of the address with `secret()`: the full address is encrypted at rest and the channel row keeps only the redacted copy.
-- Implement `list` when the strategy can find destinations itself (a Backstage group, a Slack channel list). The UI then shows a picker next to the address form. An option fills only the fields it knows (`Partial<TTeamAddress>`); the picker merges them into what the manager typed. Never put a credential (a webhook URL with its token) in an option: every team manager sees it.
+- Mark credential fields of the address with `secret()`: the full address is encrypted at rest and the channel row keeps only the redacted copy. That includes a webhook URL whose path carries a token. On an update a blank secret field keeps the stored value and `null` removes it. When a release marks an existing field as secret, stored addresses keep working and are encrypted after the start.
+- Implement `list` when the strategy can find destinations itself (a Backstage group, a Slack channel list). The UI then shows a picker next to the address form. An option fills only the fields it knows (`Partial<TTeamAddress>`); a pick replaces the whole address, a stored secret included. Never put a credential (a webhook URL with its token) in an option: every team manager sees it.
 - Implement `canList` when `list` needs admin config (a bot token). Without it the picker is always offered. A `list` that throws is logged and shown as an empty picker.
 - During `send()` for a team, `userId` is `team:<teamId>`. Do not look it up as a user.
 

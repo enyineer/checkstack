@@ -97,7 +97,7 @@ type DiscordConfig = z.infer<typeof discordConfigSchemaV1>;
  */
 const discordUserConfigSchema = defineForm(
   z.object({
-    webhookUrl: field.ui(configString({}).url().max(2048), {
+    webhookUrl: field.ui(secret().url().max(2048), {
       label: "Webhook URL",
       description: "The address Discord gives a channel for messages from other tools. It starts with https://discord.com/api/webhooks/.",
       help: {
@@ -128,7 +128,7 @@ type DiscordUserConfig = z.infer<typeof discordUserConfigSchema>;
 const discordTeamAddressSchema = defineForm(
   z
     .object({
-      webhookUrl: field.ui(configString({}).url().max(2048).optional(), {
+      webhookUrl: field.ui(secret().url().max(2048).optional(), {
         label: "Webhook URL",
         description: "Discord webhook URL of the team's channel. Not needed when you pick a channel.",
         placeholder: "https://discord.com/api/webhooks/...",

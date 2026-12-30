@@ -11,7 +11,11 @@ import {
 } from "@checkstack/ui";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { NotificationApi, type TeamChannelStrategy } from "@checkstack/notification-common";
-import { TEAM_CHANNEL_FIELD_PREFIX, TEAM_CHANNEL_NAME_ANCHOR } from "./teamChannelSetup.logic";
+import {
+  pickedAddress,
+  TEAM_CHANNEL_FIELD_PREFIX,
+  TEAM_CHANNEL_NAME_ANCHOR,
+} from "./teamChannelSetup.logic";
 
 /**
  * The Destination section's content: where the strategy says to find the
@@ -95,7 +99,7 @@ export function TeamDestinationFields({
                 description={option.description}
                 className="rounded-none px-3"
                 onSelect={() => {
-                  onAddressChange(option.address);
+                  onAddressChange(pickedAddress({ picked: option.address, keptSecrets }));
                   if (mode === "create" && name.trim() === "") onNameChange(option.label);
                 }}
               >
