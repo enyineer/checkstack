@@ -52,7 +52,7 @@ export function createInspectDashboardTool({
         .getDashboard({ id: input.dashboardId });
       if (!dashboard) {
         throw new Error(
-          `Dashboard ${input.dashboardId} was not found or you cannot view it. Find ids with dashboards_listDashboards.`,
+          "This dashboard was not found or you cannot view it. Find ids with dashboards_listDashboards.",
         );
       }
       return {

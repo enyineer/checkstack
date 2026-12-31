@@ -149,7 +149,7 @@ export async function resolveActionOptions({
   } catch {
     return {
       options: [],
-      note: `Could not resolve options for "${input.field}" - the connection could not be reached or "${input.connectionId}" is not valid for this provider. Confirm the connectionId with automation.listConnections.`,
+      note: `Could not resolve options for "${input.field}" - the connection could not be reached or it is not valid for this provider. Confirm the connectionId with automation.listConnections.`,
     };
   }
 

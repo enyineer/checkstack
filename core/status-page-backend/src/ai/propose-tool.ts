@@ -60,7 +60,7 @@ async function loadPage({
   const current = await rpcClient.forPlugin(StatusPageApi).getStatusPage({ id });
   if (!current) {
     throw new Error(
-      `Status page ${id} was not found or you cannot view it. Find ids with statuspage_listStatusPages.`,
+      "This status page was not found or you cannot view it. Find ids with statuspage_listStatusPages.",
     );
   }
   return current;

@@ -223,14 +223,14 @@ export function createOncallActions(): DefinedAction[] {
       } catch (error) {
         return dryRunProblems({
           problems: [
-            `Who is on call for ${config.systemId} could not be read: ${extractErrorMessage(error)}`,
+            `Who is on call for this system could not be read: ${extractErrorMessage(error)}`,
           ],
         });
       }
       if (!result.attached) {
         return dryRunProblems({
           problems: [
-            `Nobody is on call for ${config.systemId}: no schedule is attached.`,
+            "Nobody is on call for this system: no schedule is attached.",
           ],
         });
       }
@@ -238,7 +238,7 @@ export function createOncallActions(): DefinedAction[] {
         (s) => s.user.name ?? unknownName({ thing: "user" }),
       );
       return dryRunPlan({
-        summary: `Would alert ${names.length > 0 ? names.join(", ") : "nobody right now (nobody is on call, so the later steps are tried)"} for ${config.systemId}.`,
+        summary: `Would alert ${names.length > 0 ? names.join(", ") : "nobody right now (nobody is on call, so the later steps are tried)"} for this system.`,
         payload: config,
       });
     },
@@ -275,7 +275,7 @@ export function createOncallActions(): DefinedAction[] {
       if (!problem) {
         return dryRunProblems({
           problems: [
-            `Problem ${config.problemId} was not found or may not be read.`,
+            "The problem was not found or may not be read.",
           ],
         });
       }

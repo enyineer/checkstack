@@ -874,8 +874,8 @@ export function createAutomationRouter(deps: RouterDeps) {
       if (!selectedTrigger) {
         throw new ORPCError("BAD_REQUEST", {
           message: input.triggerId
-            ? `Trigger ${input.triggerId} not found on automation ${automation.id}`
-            : `Automation ${automation.id} has no triggers`,
+            ? `The automation "${automation.name}" has no trigger "${input.triggerId}".`
+            : `The automation "${automation.name}" has no triggers.`,
         });
       }
 

@@ -655,7 +655,7 @@ describe("collectDefinitionIssues", () => {
     const issue = issues.find(
       (i) => i.path.join(".") === "actions.0.config.connectionId",
     );
-    expect(issue?.message).toMatch(/unknown connectionId "made-up"/);
+    expect(issue?.message).toMatch(/references a connection that does not exist/);
   });
 
   it("accepts a known connectionId on a provider action", async () => {
@@ -721,7 +721,7 @@ describe("collectDefinitionIssues", () => {
       }),
     });
     expect(
-      issues.some((i) => i.message.includes("Could not verify connectionId")),
+      issues.some((i) => i.message.includes("Could not verify the connectionId")),
     ).toBe(true);
   });
 
@@ -766,7 +766,7 @@ describe("collectConnectionIdIssues", () => {
       }),
     });
     expect(issues).toHaveLength(1);
-    expect(issues[0]?.message).toMatch(/unknown connectionId "nope"/);
+    expect(issues[0]?.message).toMatch(/references a connection that does not exist/);
   });
 
   it("returns no issues for a non-connection action", async () => {

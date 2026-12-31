@@ -21,6 +21,6 @@ describe("tracestream environment gate", () => {
     });
     await expect(
       service.createStream({ name: "X", environmentId: "gone" }, { emitHook: async () => {} }),
-    ).rejects.toThrow(/Unknown environment/);
+    ).rejects.toThrow(/This environment does not exist/);
   });
 });

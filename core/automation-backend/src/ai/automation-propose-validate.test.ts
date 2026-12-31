@@ -212,7 +212,7 @@ describe("collectProposeIssues — connectionId", () => {
     const issue = issues.find(
       (i) => i.path.join(".") === "actions.0.config.connectionId",
     );
-    expect(issue?.message).toMatch(/unknown connectionId "made-up"/);
+    expect(issue?.message).toMatch(/references a connection that does not exist/);
   });
 
   test("accepts a known connectionId", async () => {

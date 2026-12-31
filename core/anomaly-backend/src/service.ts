@@ -948,7 +948,9 @@ export class AnomalyService {
   }): Promise<{ notify: boolean; watched: boolean }> {
     const settings = await this.loadAnomalySettings({ configurationId, systemId });
     if (settings.unreadable.has(configurationId)) {
-      throw new Error(`The anomaly settings of health check ${configurationId} cannot be read`);
+      throw new Error("The anomaly settings of this health check cannot be read", {
+        cause: { configurationId },
+      });
     }
     const templateConfig = settings.templates.get(configurationId);
     const assignmentConfig = settings.assignments.get(

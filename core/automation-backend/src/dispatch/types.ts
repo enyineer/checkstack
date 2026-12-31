@@ -450,7 +450,7 @@ export interface CreateRunInput {
 /** The dwell a run was to be started for has been fired or canceled already. */
 export class DwellGoneError extends Error {
   constructor({ dwellId }: { dwellId: string }) {
-    super(`Dwell ${dwellId} is gone`);
+    super("This waiting period no longer exists.", { cause: { dwellId } });
     this.name = "DwellGoneError";
   }
 }

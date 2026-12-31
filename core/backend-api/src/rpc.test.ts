@@ -895,7 +895,7 @@ describe("autoAuthMiddleware", () => {
 
       await expect(
         call(procedure, { systemId: "sys-x" }, { context: ctx }),
-      ).rejects.toThrow("Access denied to catalog.system:sys-x");
+      ).rejects.toThrow("Access denied to this item.");
     });
 
     it("allows a team-scoped caller via a grant on the parent system", async () => {

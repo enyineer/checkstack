@@ -391,7 +391,7 @@ async function collectOptionsIssues({
       if (!validValues.has(raw)) {
         issues.push({
           path: [...path, "config", resolver.field],
-          message: `"${raw}" is not a valid ${resolver.field} for connection "${connectionId}". Call automation.resolveActionOptions({ action: "${action.action}", field: "${resolver.field}", connectionId, ... }) to pick a valid value.`,
+          message: `"${raw}" is not a valid ${resolver.field} for this connection. Call automation.resolveActionOptions({ action: "${action.action}", field: "${resolver.field}", connectionId, ... }) to pick a valid value.`,
         });
       }
     }

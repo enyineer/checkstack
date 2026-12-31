@@ -24,7 +24,7 @@
  * change deriver therefore emits NO legacy trigger events — operators author
  * thresholds as reactive conditions, not pre-baked event triggers.
  */
-import { entityKind } from "@checkstack/common";
+import { entityKind, noLongerExistsText } from "@checkstack/common";
 import { sloAccess } from "@checkstack/slo-common";
 import { z } from "zod";
 import type { EntityHandle, EntityMutationOpts, EntityRead } from "@checkstack/automation-backend-api";
@@ -269,7 +269,9 @@ export async function publishSloBudget(deps: {
             objectiveId,
           });
           if (!next) {
-            throw new Error(`SLO objective ${objectiveId} no longer exists`);
+            throw new Error(noLongerExistsText({ thing: "SLO objective" }), {
+          cause: { objectiveId },
+        });
           }
           return next;
         },

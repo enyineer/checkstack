@@ -291,7 +291,9 @@ export function createAnomalyEntityWriter({
               const state = await writeAtomically({ id, apply, needsNext: true });
               markWritten();
               if (!state) {
-                throw new Error(`Anomaly ${id} does not exist after its write`);
+                throw new Error("The anomaly does not exist after its write", {
+          cause: { anomalyId: id },
+        });
               }
               return state;
             },

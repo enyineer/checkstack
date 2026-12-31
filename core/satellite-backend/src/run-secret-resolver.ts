@@ -34,7 +34,8 @@ export async function resolveSatelliteRunSecrets({
   const assignment = await getAssignedCheck({ satelliteId, configId });
   if (!assignment) {
     throw new Error(
-      `No assignment "${configId}" for this satellite; cannot deliver secrets.`,
+      "This health check is not assigned to this satellite; cannot deliver secrets.",
+      { cause: { configId } },
     );
   }
 
@@ -43,7 +44,8 @@ export async function resolveSatelliteRunSecrets({
   );
   if (!collector) {
     throw new Error(
-      `Collector "${collectorId}" not found in assignment "${configId}".`,
+      "This health check has no such check item.",
+      { cause: { collectorId, configId } },
     );
   }
 
@@ -54,7 +56,7 @@ export async function resolveSatelliteRunSecrets({
   );
   if (!parsed.success || Object.keys(parsed.data).length === 0) {
     throw new Error(
-      `Collector "${collectorId}" declares no secretEnv; nothing to resolve.`,
+      `Check item "${collector.collectorId}" declares no secretEnv; nothing to resolve.`,
     );
   }
 

@@ -200,7 +200,7 @@ describe("jira automation actions", () => {
         } as never,
       });
       expect(result.ok).toBe(false);
-      expect(result.error).toMatch(/connection not found/i);
+      expect(result.error).toMatch(/connection no longer exists/i);
     });
   });
 
@@ -381,7 +381,7 @@ describe("jira automation actions", () => {
         config: { connectionId: "missing", projectKey: "PROJ" } as never,
       });
       expect(result.ok).toBe(false);
-      expect(result.error).toMatch(/connection not found/i);
+      expect(result.error).toMatch(/connection no longer exists/i);
     });
 
     it("refuses to run when a configured filter rendered empty (no broadening)", async () => {

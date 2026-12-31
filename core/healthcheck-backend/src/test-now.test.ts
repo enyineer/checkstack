@@ -283,7 +283,7 @@ describe("runTestNow (satellite)", () => {
     });
     expect(runOnSatellite).toHaveBeenCalledTimes(1);
     expect(envelope.verdict).toBe("failed");
-    expect(envelope.location).toEqual({ id: "sat-1", label: "Satellite sat-1" });
+    expect(envelope.location).toEqual({ id: "sat-1", label: "Satellite" });
     // The raw body the satellite sent is shown, not stored.
     expect(envelope.sections.some((section) => section.kind === "body")).toBe(true);
   });

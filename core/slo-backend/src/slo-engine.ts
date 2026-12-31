@@ -295,7 +295,9 @@ export class SloEngine {
     });
     if (!result) {
       throw new Error(
-        `SLO ${objectiveId}: the budget writer did not run the downtime write`,
+        "The SLO budget writer did not run the downtime write", {
+        cause: { objectiveId },
+      },
       );
     }
     return result.value;

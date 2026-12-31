@@ -5,6 +5,7 @@ import {
   Versioned,
   configString,
   type TransportClient,
+  noLongerExistsText,
 } from "@checkstack/common";
 /**
  * The `logstream` health-check strategy. Unlike a network strategy it probes
@@ -196,7 +197,9 @@ export class LogStreamHealthStrategy
     if (!handle) {
       // Config error: the referenced stream was deleted. Treated by the
       // executor as a connection failure (unhealthy) BEFORE assertions run.
-      throw new Error(`Log stream not found: ${streamId}`);
+      throw new Error(noLongerExistsText({ thing: "log stream" }), {
+            cause: { streamId },
+          });
     }
 
     const reader = createDbReader({

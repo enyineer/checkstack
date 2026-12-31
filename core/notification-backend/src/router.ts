@@ -55,6 +55,7 @@ import {
   type Logger,
   type Versioned,
   unknownName,
+  noLongerExistsText,
 } from "@checkstack/common";
 import { AuthApi } from "@checkstack/auth-common";
 import { createTeamChannelService, type TeamChannelService } from "./team-channels";
@@ -943,7 +944,7 @@ export const createNotificationRouter = ({
         if (!readable) {
           throw notFound({
             what: "Resource",
-            message: `Resource ${input.targetTypeId}/${input.resourceKey} does not exist`,
+            message: noLongerExistsText({ thing: "item" }),
           });
         }
       }

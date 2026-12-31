@@ -174,7 +174,7 @@ export function createTeamChannelHandlers({
       if (!readable) {
         throw notFound({
           what: "Resource",
-          message: `The team cannot read ${input.targetTypeId}/${input.resourceKey}`,
+          message: "The team may not see this item.",
         });
       }
       const summaries = await loadAlertTypeSummaries({ db: database });

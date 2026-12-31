@@ -80,7 +80,8 @@ function specOfGroup({ groupId, specs }: { groupId: string; specs: LegacySpec[] 
   const spec = specs.find((candidate) => groupId.startsWith(`${candidate.specId}.`));
   if (!spec) {
     throw new ORPCError("NOT_FOUND", {
-      message: `Unknown notification group "${groupId}". Notifications are followed per system or group since Checkstack 1.0: use notification.setFollow.`,
+      message: `Unknown notification group. Notifications are followed per system or group since Checkstack 1.0: use notification.setFollow.`,
+      data: { groupId },
     });
   }
   return { spec, resourceKey: groupId.slice(spec.specId.length + 1) };

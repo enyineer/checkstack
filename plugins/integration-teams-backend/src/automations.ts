@@ -16,6 +16,7 @@ import {
   configString,
   migrationChain,
   Versioned,
+  noLongerExistsText,
 } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -153,7 +154,7 @@ export function createTeamsActions(transport: TeamsTransport = {}): DefinedActio
       );
       if (!connection) {
         return dryRunProblems({
-          problems: [`Teams connection not found: ${config.connectionId}`],
+          problems: [noLongerExistsText({ thing: "Teams connection" })],
         });
       }
       if (connection.providerId !== TEAMS_PROVIDER_QUALIFIED_ID) {
@@ -192,7 +193,7 @@ export function createTeamsActions(transport: TeamsTransport = {}): DefinedActio
       if (!connection) {
         return {
           ok: false,
-          error: `Teams connection not found: ${config.connectionId}`,
+          error: noLongerExistsText({ thing: "Teams connection" }),
         };
       }
       const result = await postTeamsCard({

@@ -50,6 +50,7 @@ import {
   type Text,
   toJsonSchema,
   unknownName,
+  noLongerExistsText,
 } from "@checkstack/common";
 import { decideTeamReadable, teamsVouchedByManagers } from "./team-principal";
 import {
@@ -4526,7 +4527,8 @@ export const createAuthRouter = (
           .limit(1);
         if (exists.length === 0) {
           throw new ORPCError("BAD_REQUEST", {
-            message: `Unknown team: ${requestedTeamId}`,
+            message: noLongerExistsText({ thing: "team" }),
+            data: { teamId: requestedTeamId },
           });
         }
         return { ownerTeamId: requestedTeamId, isPrivate: false };

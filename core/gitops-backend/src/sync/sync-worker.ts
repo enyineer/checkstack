@@ -1,3 +1,4 @@
+import { noLongerExistsText } from "@checkstack/common";
 import { decrypt } from "@checkstack/backend-api/host";
 import type { SafeDatabase, WorkerDefinition } from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/common";
@@ -204,13 +205,15 @@ async function runSyncForProvider(params: {
 
   const provider = rows[0];
   if (!provider) {
-    throw new Error(`Provider not found: ${providerId}`);
+    throw new Error(noLongerExistsText({ thing: "GitOps provider" }), {
+      cause: { providerId },
+    });
   }
 
   const providerType = providerTypes.get(provider.type);
   if (!providerType) {
     throw new Error(
-      `Provider ${providerId} has type "${provider.type}", which no installed plugin provides. Available: ${providerTypes
+      `This GitOps provider has type "${provider.type}", which no installed plugin provides. Available: ${providerTypes
         .list()
         .map((entry) => entry.id)
         .join(", ")}.`,
@@ -238,7 +241,9 @@ async function runSyncForProvider(params: {
       logger.error(
         `GitOps sync: failed to decrypt authToken for provider ${providerId}: ${error}`,
       );
-      throw new Error(`Failed to decrypt auth token for provider ${providerId}`);
+      throw new Error("Failed to decrypt the auth token of this GitOps provider", {
+        cause: { providerId },
+      });
     }
   }
 

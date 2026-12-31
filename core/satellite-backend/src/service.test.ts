@@ -622,7 +622,7 @@ describe("SatelliteService", () => {
           lastEvent: "connected",
           lastHeartbeatAt: new Date(),
         }),
-      ).rejects.toThrow(/not found/);
+      ).rejects.toThrow(/no longer exists/);
     });
   });
 });

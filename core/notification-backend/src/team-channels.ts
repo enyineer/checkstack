@@ -24,6 +24,7 @@ import {
   SECRET_CLEAR_SENTINEL,
   type Versioned,
   unknownName,
+  noLongerExistsText,
 } from "@checkstack/common";
 import type { AuthApi } from "@checkstack/auth-common";
 import type { CachedScope } from "@checkstack/cache-utils";
@@ -227,7 +228,10 @@ function throwVerdict({
 }): void {
   if (verdict === "forbidden") throw new ORPCError("FORBIDDEN", { message });
   if (verdict === "team-not-found") {
-    throw new ORPCError("NOT_FOUND", { message: `Team ${teamId} not found` });
+    throw new ORPCError("NOT_FOUND", {
+      message: noLongerExistsText({ thing: "team" }),
+      data: { teamId },
+    });
   }
 }
 
@@ -424,7 +428,12 @@ export function createTeamChannelService({
   /** Load a channel and authorize its team; NOT_FOUND hides other teams' ids. */
   const authorizeChannel = async ({ user, id }: { user: ContextUser; id: string }) => {
     const row = await loadChannel(id);
-    if (!row) throw new ORPCError("NOT_FOUND", { message: `Team channel ${id} not found` });
+    if (!row) {
+    throw new ORPCError("NOT_FOUND", {
+      message: noLongerExistsText({ thing: "team channel" }),
+      data: { teamChannelId: id },
+    });
+  }
     const { teamName } = await authorize({ user, teamId: row.teamId });
     return { row, teamName };
   };

@@ -17,6 +17,7 @@ import {
   resolveText,
   type Logger,
   unknownName,
+  noLongerExistsText,
 } from "@checkstack/common";
 import { secretsAccess } from "@checkstack/secrets-common";
 import {
@@ -319,7 +320,7 @@ export function createOncallRouter({
     }
     for (const teamId of teamIds) {
       if ((await directory.targetName({ kind: "team", id: teamId })) === null) {
-        throw badRequest(`Unknown team: ${teamId}.`);
+        throw badRequest(noLongerExistsText({ thing: "team" }));
       }
       const membership =
         caller.kind === "user"

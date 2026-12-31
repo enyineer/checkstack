@@ -679,7 +679,7 @@ describe("team channel visibility (members read-only)", () => {
       /members of this team/,
     );
     await expect(service.authorizeView({ user: member, teamId: "gone" })).rejects.toThrow(
-      /not found/,
+      /This team no longer exists/,
     );
   });
 

@@ -350,7 +350,7 @@ describe("incident automation actions", () => {
         config: { incidentId: "missing" } as never,
       });
       expect(result.ok).toBe(false);
-      expect(result.error).toMatch(/not found/i);
+      expect(result.error).toMatch(/no longer exists/);
       // Guard short-circuits before attempting the resolve.
       expect(service.resolveIncident).not.toHaveBeenCalled();
     });
@@ -926,8 +926,8 @@ describe("incident automation actions", () => {
         } as never,
       });
       expect(result.ok).toBe(false);
-      expect(result.error).toContain("System a");
-      expect(result.error).toContain("System b");
+      // Said once, however many are missing, and without an id.
+      expect(result.error).toContain("One of the chosen systems was not found");
       expect(service.createIncident).not.toHaveBeenCalled();
     });
 
@@ -973,7 +973,7 @@ describe("incident automation actions", () => {
         ...actionContext,
         config: { incidentId: "INC-9" } as never,
       });
-      expect(notFound.error).toContain("Incident INC-9 not found");
+      expect(notFound.error).toContain("This incident no longer exists.");
       expect(missing.resolveIncident).not.toHaveBeenCalled();
     });
 

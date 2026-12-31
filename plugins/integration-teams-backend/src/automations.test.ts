@@ -104,7 +104,7 @@ describe("teams.post_message", () => {
   it("fails when the connection is missing", async () => {
     const teams = fakeTeams();
     const result = await run({ teams, config: { connectionId: "missing" } });
-    expect(result).toEqual({ ok: false, error: "Teams connection not found: missing" });
+    expect(result).toEqual({ ok: false, error: "This Teams connection no longer exists." });
   });
 
   it("says what to do when the connection has no usable workflow URL, and sends nothing", async () => {

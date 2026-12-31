@@ -7,6 +7,7 @@ import {
   presetForLevel,
   type CapabilityDefinition,
   unknownName,
+  noLongerExistsText,
 } from "@checkstack/common";
 import {
   GUEST_ACCESS_PRESETS,
@@ -391,11 +392,11 @@ export async function previewRoleChange({
         {
           code: "unknown-role",
           path: "roleId",
-          message: `Role "${input.roleId}" does not exist.`,
+          message: noLongerExistsText({ thing: "role" }),
           fix: "Pick a role id from auth.getRoles, or omit roleId to preview a new role.",
         },
       ],
-      summary: `Role "${input.roleId}" was not found.`,
+      summary: noLongerExistsText({ thing: "role" }),
       diff: empty,
       effectiveCapabilities: [],
       affected: { users: 0, applications: 0, guests: false },

@@ -214,9 +214,12 @@ export class DependencyService {
           );
 
         if (existing) {
-          throw new Error(
-            `Dependency already exists between ${input.sourceSystemId} and ${input.targetSystemId}`,
-          );
+          throw new Error("A dependency between these two systems already exists", {
+            cause: {
+              sourceSystemId: input.sourceSystemId,
+              targetSystemId: input.targetSystemId,
+            },
+          });
         }
 
         // Cycle detection: check if adding this edge would create a cycle

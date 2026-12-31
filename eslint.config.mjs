@@ -280,6 +280,7 @@ export default tseslint.config(
     files: [
       "core/*-backend/src/**/*.ts",
       "core/backend/src/**/*.ts",
+      "core/backend-api/src/**/*.ts",
       "core/*-backend-api/src/**/*.ts",
       "core/*-common/src/**/*.ts",
       "core/common/src/**/*.ts",
@@ -287,9 +288,10 @@ export default tseslint.config(
       "plugins/*-backend/src/**/*.ts",
       "plugins/*-common/src/**/*.ts",
     ],
-    ignores: ["**/*.test.ts", "**/*.test-utils.ts", "**/*.test-fakes.ts", "**/generated/**"],
+    ignores: ["**/*.test.ts", "**/*.test-utils.ts", "**/*.test-fakes.ts", "**/test-support/**", "**/generated/**"],
     rules: {
       "checkstack/no-id-as-name": "error",
+      "checkstack/no-id-in-message": "error",
     },
   },
   // Domain frontends are leaves: a domain plugin's `*-frontend` must not import

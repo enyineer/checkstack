@@ -24,7 +24,7 @@ export function createEnvironmentValidator({
     if (environmentId === null || environmentId === undefined) return;
     if (await environmentExists(environmentId)) return;
     throw new ORPCError("BAD_REQUEST", {
-      message: `Unknown environment "${environmentId}". Pick an environment that exists in the catalog, or clear the field to show the stream in every environment.`,
+      message: `This environment does not exist. Pick an environment that exists in the catalog, or clear the field to show the stream in every environment.`,
     });
   };
 }

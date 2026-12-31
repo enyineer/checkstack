@@ -5,6 +5,7 @@
  * Returns are typed against the public `Automation` shape from
  * `@checkstack/automation-common`, with parsed `definition`.
  */
+import { noLongerExistsText } from "@checkstack/common";
 import { and, asc, eq, ilike, inArray, isNotNull, or, sql } from "drizzle-orm";
 import {
   readScopeSql,
@@ -222,7 +223,11 @@ export function createAutomationStore(
 
     async update(input, options) {
       const existing = await this.getById(input.id);
-      if (!existing) throw new Error(`Automation ${input.id} not found`);
+      if (!existing) {
+        throw new Error(noLongerExistsText({ thing: "automation" }), {
+          cause: { automationId: input.id },
+        });
+      }
 
       const set: Record<string, unknown> = { updatedAt: new Date() };
       if (input.name !== undefined) set.name = input.name;
@@ -274,7 +279,11 @@ export function createAutomationStore(
             .set({ status, updatedAt: new Date() })
             .where(eq(automations.id, id))
             .returning();
-          if (!row) throw new Error(`Automation ${id} not found`);
+          if (!row) {
+        throw new Error(noLongerExistsText({ thing: "automation" }), {
+          cause: { automationId: id },
+        });
+      }
           const automation = mapToAutomation(row);
           await options?.onWritten?.({ tx: runner as OutboxExecutor, automation });
           return automation;

@@ -792,7 +792,7 @@ export class ProvenanceOwnershipConflictError extends Error {
     ownerFilePath: string;
   }) {
     super(
-      `${args.kind} "${args.entityName}" is already managed by another GitOps provider (${args.ownerProviderId}, ${args.ownerRepository}/${args.ownerFilePath}). A provider cannot take over another provider's objects: declare it in one repository only, or rename it.`,
+      `${args.kind} "${args.entityName}" is already managed by another GitOps provider (${args.ownerRepository}/${args.ownerFilePath}). A provider cannot take over another provider's objects: declare it in one repository only, or rename it.`,
     );
     this.name = "ProvenanceOwnershipConflictError";
   }

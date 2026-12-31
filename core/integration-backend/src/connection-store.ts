@@ -7,7 +7,7 @@
  * Index pattern: integration_connection_index_{providerId} (tracks connection IDs)
  */
 import { z } from "zod";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, noLongerExistsText } from "@checkstack/common";
 import { Versioned } from "@checkstack/common";
 import {
   listConfigSecrets,
@@ -151,7 +151,7 @@ async function assertCredentialsStayWithAddress({
 /** Thrown by the store when a connection id does not resolve. */
 export class ConnectionNotFoundError extends Error {
   constructor(connectionId: string) {
-    super(`Connection not found: ${connectionId}`);
+    super(noLongerExistsText({ thing: "connection" }), { cause: { connectionId } });
     this.name = "ConnectionNotFoundError";
   }
 }

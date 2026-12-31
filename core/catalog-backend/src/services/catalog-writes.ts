@@ -15,6 +15,7 @@ import {
   extractErrorMessage,
   type InferClient,
   type Logger,
+  noLongerExistsText,
 } from "@checkstack/common";
 import type { AuthApi } from "@checkstack/auth-common";
 import type { NotificationApi } from "@checkstack/notification-common";
@@ -70,7 +71,7 @@ export class CatalogNotFoundError extends Error {
     readonly entity: "System" | "Group" | "Environment",
     readonly id: string,
   ) {
-    super(`${entity} ${id} not found`);
+    super(noLongerExistsText({ thing: entity.toLowerCase() }));
     this.name = "CatalogNotFoundError";
   }
 }

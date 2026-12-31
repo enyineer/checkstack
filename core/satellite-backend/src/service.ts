@@ -527,7 +527,8 @@ export class SatelliteService {
       const current = staleGuard ? await this.getConnectionRow(satelliteId) : undefined;
       if (current) return connectionStateOf({ row: current });
       throw new Error(
-        `Cannot apply connection state: satellite ${satelliteId} not found`,
+        "Cannot apply the connection state: this satellite no longer exists.",
+        { cause: { satelliteId } },
       );
     }
 

@@ -241,7 +241,7 @@ export function createHealthcheckUpdateTool(): RegisteredAiTool<
     const existing = await healthcheckClient.getConfiguration({ id: input.id });
     if (!existing) {
       throw new Error(
-        `No health check found with id "${input.id}". List health checks first to get a valid id.`,
+        "No health check has this id. List health checks first to get a valid id.",
       );
     }
     const merged = mergeConfig({ existing, body: input.body });

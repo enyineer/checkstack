@@ -181,7 +181,7 @@ describe("webex.post_message", () => {
     });
     expect(result.ok).toBe(false);
     if (result.ok) return;
-    expect(result.error).toMatch(/connection not found/i);
+    expect(result.error).toMatch(/connection no longer exists/i);
   });
 
   it("returns failure when the Webex API responds non-OK", async () => {

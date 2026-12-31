@@ -43,6 +43,10 @@ const ctxBase = {
   rpcClient: createMockRpcClient(),
 };
 
+const namedSystems = stubRpcClient({
+  forPlugin: () => ({ getSystem: async () => ({ id: "sys-1", name: "Payments" }) }),
+});
+
 interface RecordedMutate {
   id: string;
   next: MaintenanceEntityState;
@@ -253,7 +257,7 @@ describe("maintenance.update", () => {
 
     expect(result.ok).toBe(false);
     if (result.ok) return;
-    expect(result.error).toMatch(/not found/i);
+    expect(result.error).toMatch(/no longer exists/);
     expect(entityHandle.mutates).toHaveLength(0);
   });
 
@@ -314,7 +318,7 @@ describe("maintenance.add_update", () => {
 
     expect(result.ok).toBe(false);
     if (result.ok) return;
-    expect(result.error).toMatch(/not found/i);
+    expect(result.error).toMatch(/no longer exists/);
     expect(entityHandle.mutates).toHaveLength(0);
   });
 });
@@ -332,6 +336,7 @@ describe("maintenance.set_system", () => {
 
     await setSystem!.execute({
       ...ctxBase,
+      rpcClient: namedSystems,
       consumedArtifacts: {},
       config: {
         systemId: "sys-1",
@@ -344,7 +349,9 @@ describe("maintenance.set_system", () => {
       systemIds: string[];
       startAt: Date;
       endAt: Date;
+      title: string;
     };
+    expect(call.title).toBe("Automation maintenance (Payments)");
     expect(call.systemIds).toEqual(["sys-1"]);
     expect(call.startAt.toISOString()).toBe("2026-05-29T11:00:00.000Z");
     expect(call.endAt.toISOString()).toBe("2026-05-29T12:00:00.000Z");
@@ -367,6 +374,7 @@ describe("the state a write reports", () => {
     });
     await setSystem!.execute({
       ...ctxBase,
+      rpcClient: namedSystems,
       consumedArtifacts: {},
       config: { systemId: "sys-1", durationMinutes: 60 } as never,
     });
@@ -469,6 +477,7 @@ describe("what follows an automation's write (caches, open pages, followers)", (
     });
     const result = await actions[actionIndex]!.execute({
       ...ctxBase,
+      rpcClient: namedSystems,
       consumedArtifacts: {},
       config: config as never,
     });
@@ -643,7 +652,7 @@ describe("maintenance dry runs", () => {
     });
     expect(result.ok).toBe(false);
     expect(result.error).toContain("endAt must be after startAt");
-    expect(result.error).toContain("System ghost");
+    expect(result.error).toContain("One of the chosen systems was not found");
     expect(service.createMock).not.toHaveBeenCalled();
   });
 
@@ -670,7 +679,7 @@ describe("maintenance dry runs", () => {
         config: { maintenanceId: "gone", message: "x" } as never,
       });
       expect(result.ok).toBe(false);
-      expect(result.error).toContain("Maintenance not found: gone");
+      expect(result.error).toContain("This maintenance no longer exists.");
     }
     expect(service.updateMock).not.toHaveBeenCalled();
     expect(service.addUpdateMock).not.toHaveBeenCalled();
@@ -869,8 +878,8 @@ describe("maintenance steps are held to the service account's access", () => {
       runAsAccess: allowed["team roles"],
     });
     expect(result.ok).toBe(false);
-    expect(String(result.error)).toContain("sys-2");
-    expect(String(result.error)).not.toContain("sys-1");
+    expect(String(result.error)).toContain("for one of the chosen items");
+    expect(String(result.error)).not.toContain("sys-");
     expect(writes).toBe(0);
   });
 

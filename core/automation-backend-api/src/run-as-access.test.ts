@@ -130,7 +130,9 @@ describe("runAsProblems: who may act on an object", () => {
       runAsAccess: world({}).access,
       requires: [operate],
     });
-    expect(problem).toContain("Ticket t1");
+    // The kind of object, never its id.
+    expect(problem).toContain("A chosen ticket");
+    expect(problem).not.toContain("t1");
     expect(problem).toContain('"Runner"');
     expect(problem).toContain("tickets.ticket.operate");
   });
@@ -143,7 +145,8 @@ describe("runAsProblems: who may act on an object", () => {
         { rule: system.rules.read, ids: ["s1"] },
       ],
     });
-    expect(problems).toHaveLength(2);
+    // One sentence per requirement, however many ids it refuses.
+    expect(problems).toHaveLength(1);
   });
 });
 

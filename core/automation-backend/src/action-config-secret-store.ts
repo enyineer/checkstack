@@ -7,6 +7,7 @@
  * so a concurrent writer's orphan prune can never delete a secret another
  * writer's definition still points at (state-and-scale: N pods, one database).
  */
+import { noLongerExistsText } from "@checkstack/common";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { runUpgradeStep } from "@checkstack/backend-api";
@@ -158,7 +159,11 @@ export function withActionConfigSecrets({
       const definition = AutomationDefinitionSchema.parse(input.definition);
       return secrets.withLock(input.id, async () => {
         const existing = await store.getById(input.id);
-        if (!existing) throw new Error(`Automation ${input.id} not found`);
+        if (!existing) {
+        throw new Error(noLongerExistsText({ thing: "automation" }), {
+          cause: { automationId: input.id },
+        });
+      }
         const prepared = await secrets.prepare({
           automationId: input.id,
           definition,

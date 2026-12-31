@@ -5,6 +5,7 @@ import {
   Versioned,
   configString,
   type TransportClient,
+  noLongerExistsText,
 } from "@checkstack/common";
 /**
  * The `metricstream` health-check strategy. Like the log-stream strategy it
@@ -192,7 +193,9 @@ export class MetricStreamHealthStrategy
     if (!handle) {
       // Config error: the referenced stream was deleted. Treated by the
       // executor as a connection failure (unhealthy) BEFORE assertions run.
-      throw new Error(`Metric stream not found: ${streamId}`);
+      throw new Error(noLongerExistsText({ thing: "metric stream" }), {
+            cause: { streamId },
+          });
     }
 
     const reader = createDbReader({

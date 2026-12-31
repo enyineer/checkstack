@@ -532,7 +532,8 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
           const denied = unique.filter((id) => !ok.has(id));
           if (denied.length > 0) {
             throw new ORPCError("FORBIDDEN", {
-              message: `Cannot read problem(s): ${denied.join(", ")}`,
+              message: "You cannot read one of these problems.",
+              data: { problemIds: denied },
             });
           }
         },

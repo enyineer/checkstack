@@ -779,7 +779,7 @@ describe("Automation Router", () => {
           { id: "missing" },
           { context: h.context },
         ),
-      ).rejects.toThrow(/not found/i);
+      ).rejects.toThrow(/no longer exists/);
     });
   });
 
@@ -894,7 +894,7 @@ describe("Automation Router", () => {
           { id: "missing", name: "Whatever" },
           { context: h.context },
         ),
-      ).rejects.toThrow(/not found/i);
+      ).rejects.toThrow(/no longer exists/);
     });
   });
 
@@ -922,7 +922,7 @@ describe("Automation Router", () => {
           { id: "missing" },
           { context: h.context },
         ),
-      ).rejects.toThrow(/not found/i);
+      ).rejects.toThrow(/no longer exists/);
     });
   });
 
@@ -1048,7 +1048,7 @@ describe("Automation Router", () => {
           { automationId: "missing", payload: {} },
           { context: h.context },
         ),
-      ).rejects.toThrow(/not found/i);
+      ).rejects.toThrow(/no longer exists/);
     });
 
     it("400s when no trigger matches", async () => {
@@ -1068,7 +1068,7 @@ describe("Automation Router", () => {
           },
           { context: h.context },
         ),
-      ).rejects.toThrow(/Trigger does-not-exist not found/);
+      ).rejects.toThrow(/has no trigger "does-not-exist"/);
     });
 
     it("finds a trigger without an id by its derived id and by its event", async () => {
@@ -1178,7 +1178,7 @@ describe("Automation Router", () => {
           { id: "missing", automationId: "a1" },
           { context: h.context },
         ),
-      ).rejects.toThrow(/not found/i);
+      ).rejects.toThrow(/no longer exists/);
     });
 
     it("is idempotent for runs already in a terminal state", async () => {
@@ -1276,7 +1276,7 @@ describe("Automation Router", () => {
         asUser(["automation.automation.manage"]),
       ]) {
         // Past the access check: no such run in the empty database.
-        await expect(cancel(context)).rejects.toThrow(/not found/i);
+        await expect(cancel(context)).rejects.toThrow(/no longer exists/);
       }
     });
 
@@ -1507,7 +1507,7 @@ describe("Automation Router", () => {
           { runId: "missing", automationId: "a1" },
           { context: h.context },
         ),
-      ).rejects.toThrow(/not found/i);
+      ).rejects.toThrow(/no longer exists/);
     });
   });
 });

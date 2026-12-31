@@ -351,7 +351,7 @@ export function createGoAlertClient({
       if (!data.schedule) {
         throw new GoAlertError({
           kind: "request",
-          message: `GoAlert has no schedule ${scheduleId}.`,
+          message: "This schedule no longer exists in GoAlert.",
         });
       }
       // For a few seconds after a rotation is created GoAlert answers with

@@ -41,7 +41,8 @@ export async function resolveSatelliteConfigSecrets({
   const assignment = await getAssignedCheck({ satelliteId, configId });
   if (!assignment) {
     throw new Error(
-      `No assignment "${configId}" for this satellite; cannot deliver config secrets.`,
+      "This health check is not assigned to this satellite; cannot deliver config secrets.",
+      { cause: { configId } },
     );
   }
 

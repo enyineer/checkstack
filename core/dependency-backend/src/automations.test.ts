@@ -352,7 +352,7 @@ describe("dependency.remove", () => {
 
     expect(result.ok).toBe(false);
     if (result.ok) return;
-    expect(result.error).toMatch(/not found/i);
+    expect(result.error).toMatch(/no longer exists/);
     expect(emitHook).not.toHaveBeenCalled();
   });
 
@@ -379,7 +379,7 @@ describe("dependency.remove", () => {
 
     expect(result.ok).toBe(false);
     if (result.ok) return;
-    expect(result.error).toMatch(/disappeared mid-delete/);
+    expect(result.error).toMatch(/This dependency no longer exists/);
     expect(emitHook).not.toHaveBeenCalled();
   });
 });
@@ -402,7 +402,7 @@ function dryRunDeps(args: {
     getDependencyById: mock(async () => args.existing),
   } as unknown as DependencyService;
   const getSystem = mock(async ({ systemId }: { systemId: string }) =>
-    args.knownSystems.includes(systemId) ? { id: systemId } : undefined,
+    args.knownSystems.includes(systemId) ? { id: systemId, name: `Name of ${systemId}` } : undefined,
   );
   const rpcClient = stubRpcClient({
     forPlugin: () => ({ getSystem }),
@@ -430,7 +430,7 @@ describe("dependency.create dry run", () => {
       config: createConfig,
     });
     expect(result.ok).toBe(true);
-    expect(result.dryRun?.summary).toContain("sys-a depends on sys-b");
+    expect(result.dryRun?.summary).toContain("Name of sys-a depends on Name of sys-b");
     expect(result.dryRun?.payload).toEqual({
       sourceSystemId: "sys-a",
       targetSystemId: "sys-b",
@@ -453,8 +453,8 @@ describe("dependency.create dry run", () => {
       config: createConfig,
     });
     expect(result.ok).toBe(false);
-    expect(result.error).toContain("Source system sys-a");
-    expect(result.error).toContain("Target system sys-b");
+    expect(result.error).toContain("The source system was not found");
+    expect(result.error).toContain("The target system was not found");
     expect(createDependency).not.toHaveBeenCalled();
   });
 
@@ -530,7 +530,7 @@ describe("dependency.remove dry run", () => {
       config: { dependencyId: "nope" } as never,
     });
     expect(result.ok).toBe(false);
-    expect(result.error).toContain("Dependency not found: nope");
+    expect(result.error).toContain("This dependency no longer exists.");
     expect(deleteDependency).not.toHaveBeenCalled();
   });
 });

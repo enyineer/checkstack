@@ -47,13 +47,13 @@ function describeChange({
   input: SetPatternMutedToolInput;
 }): string {
   if (!input.muted) {
-    return `Unmute pattern "${input.patternId}" on stream "${input.streamId}": its lines count toward alerting again from now on.`;
+    return `Unmute this log pattern: its lines count toward alerting again from now on.`;
   }
   const duration = input.muteForHours
     ? `for ${input.muteForHours} hour(s)`
     : "until someone unmutes it";
   const reason = input.reason ? ` Reason: ${input.reason}` : "";
-  return `Mute pattern "${input.patternId}" on stream "${input.streamId}" ${duration}: its lines are still stored and counted, but stop counting toward error metrics and alerts.${reason}`;
+  return `Mute this log pattern ${duration}: its lines are still stored and counted, but stop counting toward error metrics and alerts.${reason}`;
 }
 
 /**

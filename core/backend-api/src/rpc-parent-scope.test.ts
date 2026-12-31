@@ -178,7 +178,7 @@ describe("parentScope enforces the procedure's own rule", () => {
     const ctx = ctxFor({ base, accessRules: ["test-plugin.incident.read"] });
     await expect(
       call(readProc(), { systemId: "s1" }, { context: ctx }),
-    ).rejects.toThrow("Access denied to catalog.system:s1");
+    ).rejects.toThrow("Access denied to this item.");
   });
 
   it("allows a team viewer on the system to read without the global rule", async () => {
@@ -415,7 +415,7 @@ describe("a request naming many parents", () => {
     const { context, calls } = counting({ denied: ["s3"] });
     await expect(
       call(readMany, { systemIds: ids(1200) }, { context }),
-    ).rejects.toThrow("catalog.system:s3");
+    ).rejects.toMatchObject({ data: { resource: "catalog.system", resourceId: "s3" } });
     expect(calls.batches).toEqual([ACCESS_IDS_PER_CALL]);
   });
 

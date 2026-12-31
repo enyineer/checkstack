@@ -201,8 +201,8 @@ export function createMemoryTools({
     if (!allowed.has(input.systemId)) {
       throw new Error(
         action === "manage"
-          ? `Not allowed to save an always-applied memory for system ${input.systemId}: that requires manage access to the system. Save it without alwaysInject instead.`
-          : `Not allowed to save a memory for system ${input.systemId}: you do not have access to it.`,
+          ? "Not allowed to save an always-applied memory for this system: that requires manage access to the system. Save it without alwaysInject instead."
+          : "Not allowed to save a memory for this system: you do not have access to it.",
       );
     }
   }
@@ -354,7 +354,7 @@ export function createMemoryTools({
       const row = await store.findById(input.id);
       if (!row) {
         return {
-          summary: `Delete memory ${input.id} (not found — may already be gone)`,
+          summary: "Delete a memory (it was not found and may already be gone)",
           payload: input,
         };
       }
@@ -373,7 +373,7 @@ export function createMemoryTools({
       return {
         summary: visible
           ? `Delete memory (${row.scope}): ${row.recallHint}`
-          : `Delete memory ${input.id}`,
+          : "Delete a memory",
         payload: input,
       };
     },

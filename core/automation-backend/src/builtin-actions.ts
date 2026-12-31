@@ -181,7 +181,7 @@ export const notifyUserAction = defineAction({
       return dryRunProblems({ problems: ["No recipient: choose a person."] });
     }
     return dryRunPlan({
-      summary: `Would notify user ${config.userId} ("${config.title}", ${config.importance ?? "info"}).`,
+      summary: `Would notify the chosen person ("${config.title}", ${config.importance ?? "info"}).`,
       payload: planNotifyUser({ config }),
       externalId: config.userId,
       artifact: { userId: config.userId, deliveredCount: 0, results: [] },

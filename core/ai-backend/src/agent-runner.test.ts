@@ -755,7 +755,7 @@ describe("createAgentRunner", () => {
     });
     await expect(
       runner({ principal, rpcClient, connectionId: "missing", prompt: "go" }),
-    ).rejects.toThrow(/connection "missing"/i);
+    ).rejects.toThrow(/AI connection was not found/);
   });
 });
 

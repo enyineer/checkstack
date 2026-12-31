@@ -19,6 +19,7 @@ import {
   type ReadScope,
   type TeamAccessAction,
   type TeamRole,
+  noLongerExistsText,
 } from "@checkstack/common";
 import * as schema from "./schema";
 
@@ -179,7 +180,7 @@ type TupleTx = Parameters<Parameters<AuthDb["transaction"]>[0]>[0];
 /** A grant was written for a team that does not exist. */
 export class TeamNotFoundError extends Error {
   constructor(readonly teamId: string) {
-    super(`Team ${teamId} does not exist`);
+    super(noLongerExistsText({ thing: "team" }));
     this.name = "TeamNotFoundError";
   }
 }

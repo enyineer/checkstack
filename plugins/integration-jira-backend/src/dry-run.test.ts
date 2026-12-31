@@ -133,7 +133,7 @@ describe("jira.create_issue dryRun", () => {
       config: { ...config, connectionId: "nope" },
     });
     expect(result.ok).toBe(false);
-    expect(result.error).toContain("Jira connection not found: nope");
+    expect(result.error).toContain("This Jira connection no longer exists.");
   });
 
   it("reports a connection of another provider and one without base URL", async () => {
@@ -197,7 +197,7 @@ describe("jira.transition_issue dryRun", () => {
     });
     expect(result.ok).toBe(false);
     expect(result.error).toContain("No issueKey");
-    expect(result.error).toContain("connection not found");
+    expect(result.error).toContain("This Jira connection no longer exists.");
   });
 });
 
@@ -226,7 +226,7 @@ describe("jira.add_comment dryRun", () => {
     });
     expect(result.ok).toBe(false);
     expect(result.error).toContain("No issueKey");
-    expect(result.error).toContain("connection not found");
+    expect(result.error).toContain("This Jira connection no longer exists.");
   });
 });
 
@@ -262,6 +262,6 @@ describe("jira.search_issues dryRun", () => {
     });
     expect(result.ok).toBe(false);
     expect(result.error).toContain('"labels" rendered to an empty value');
-    expect(result.error).toContain("connection not found");
+    expect(result.error).toContain("This Jira connection no longer exists.");
   });
 });

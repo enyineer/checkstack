@@ -438,6 +438,7 @@ export {
 export * from "./measured-value";
 export * from "./count-label";
 export * from "./unknown-name";
+export * from "./no-longer-exists";
 export * from "./chunk";
 export * from "./define-settings";
 export * from "./schema-utils";

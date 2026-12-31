@@ -99,7 +99,8 @@ export async function assertAnomalySystemReadable({
   });
   if (!readable.has(systemId)) {
     throw new ORPCError("FORBIDDEN", {
-      message: `Access denied to catalog.system:${systemId}`,
+      message: "Access denied to this system.",
+      data: { systemId },
     });
   }
 }

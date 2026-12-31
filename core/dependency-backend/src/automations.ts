@@ -33,6 +33,8 @@ import {
   withConfigMeta,
   APP_DOC_SLUGS,
   docsPath,
+  noLongerExistsText,
+  unknownName,
 } from "@checkstack/common";
 import {
   dependencyAccess,
@@ -347,6 +349,10 @@ export function createDependencyActions(
       const request = planDependencyCreate({ config });
       const problems: string[] = [];
       const catalog = rpcClient.forPlugin(CatalogApi);
+      const names = {
+        Source: unknownName({ thing: "system" }),
+        Target: unknownName({ thing: "system" }),
+      };
       for (const [role, systemId] of [
         ["Source", config.sourceSystemId],
         ["Target", config.targetSystemId],
@@ -354,9 +360,10 @@ export function createDependencyActions(
         const system = await catalog
           .getSystem({ systemId })
           .catch(() => null);
+        if (system) names[role] = system.name;
         if (!system) {
           problems.push(
-            `${role} system ${systemId} was not found or the service account may not read it.`,
+            `The ${role.toLowerCase()} system was not found or the service account may not read it.`,
           );
         }
       }
@@ -367,7 +374,7 @@ export function createDependencyActions(
         });
         if (upstream.some((d) => d.targetSystemId === config.targetSystemId)) {
           problems.push(
-            `Dependency already exists between ${config.sourceSystemId} and ${config.targetSystemId}.`,
+            "A dependency between these two systems already exists.",
           );
         } else {
           const cycle = await deps.service.detectCycle({
@@ -383,7 +390,7 @@ export function createDependencyActions(
       }
       if (problems.length > 0) return dryRunProblems({ problems });
       return dryRunPlan({
-        summary: `Would add a ${config.impactType} dependency: ${config.sourceSystemId} depends on ${config.targetSystemId}.`,
+        summary: `Would add a ${config.impactType} dependency: ${names.Source} depends on ${names.Target}.`,
         payload: request,
       });
     },
@@ -445,11 +452,11 @@ export function createDependencyActions(
       );
       if (!existing) {
         return dryRunProblems({
-          problems: [`Dependency not found: ${config.dependencyId}`],
+          problems: [noLongerExistsText({ thing: "dependency" })],
         });
       }
       return dryRunPlan({
-        summary: `Would delete the ${existing.impactType} dependency ${existing.id} (${existing.sourceSystemId} depends on ${existing.targetSystemId}).`,
+        summary: `Would delete a ${existing.impactType} dependency between two systems.`,
         payload: {
           before: {
             dependencyId: existing.id,
@@ -473,7 +480,7 @@ export function createDependencyActions(
       if (!existing) {
         return {
           ok: false,
-          error: `Dependency not found: ${config.dependencyId}`,
+          error: noLongerExistsText({ thing: "dependency" }),
         };
       }
       // The shared write path: the entity tombstone (fires
@@ -485,7 +492,7 @@ export function createDependencyActions(
       if (!removed) {
         return {
           ok: false,
-          error: `Dependency ${config.dependencyId} disappeared mid-delete`,
+          error: noLongerExistsText({ thing: "dependency" }),
         };
       }
       logger.info(`Automation removed dependency ${existing.id}`);

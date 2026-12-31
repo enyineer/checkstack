@@ -94,7 +94,7 @@ describe("TraceStreamHealthStrategy.createClient (config-error signal)", () => {
     });
     await expect(
       strategy.createClient({ config: { streamId: "gone" } }),
-    ).rejects.toThrow("Trace stream not found: gone");
+    ).rejects.toThrow("This trace stream no longer exists.");
   });
 
   it("resolves a read handle when the stream exists", async () => {

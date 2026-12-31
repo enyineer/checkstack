@@ -533,7 +533,7 @@ describe("catalog.system.update_metadata", () => {
 
     expect(result.ok).toBe(false);
     if (result.ok) return;
-    expect(result.error).toMatch(/disappeared mid-update/);
+    expect(result.error).toMatch(/This system no longer exists/);
     expect(fx.invalidateTopologyMock).not.toHaveBeenCalled();
     // The probe found the row, so the write was driven — but `apply` fell
     // back to the pre-write state, so the framework handle would diff it as a
