@@ -764,6 +764,16 @@ describe("the alert in another tool", () => {
         .map((e) => e.detail);
     return { h, pageId: r.pageId, notes };
   };
+
+  it("arms an alert still to hand off again at start", async () => {
+    const tool = otherTool();
+    const { h } = await openWith(tool);
+    // A restart lost the job; the row still says it is due.
+    h.handoffs.clear();
+    expect(await h.service.rearmTimers({ limit: 10 })).toBeGreaterThan(0);
+    await h.runHandoffs();
+    expect(tool.calls).toBe(1);
+  });
   const ack = (h: ReturnType<typeof harness>, pageId: string) =>
     h.service.acknowledge({ pageId, userId: "alice", via: "ui" });
 

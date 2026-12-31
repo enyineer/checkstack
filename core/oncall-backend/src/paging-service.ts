@@ -450,6 +450,9 @@ const LATE_PAGE_TIMEOUT_MINUTES = 5;
  * are delayed queue jobs that re-read the page, so any pod may run any step
  * and a duplicate or late step is a no-op (see `paging.ts` for the pure rules).
  */
+/** A due date no page is past: asks the store for every pending hand-off. */
+const FOREVER = new Date("9999-01-01T00:00:00Z");
+
 export class PagingService {
   constructor(private readonly deps: PagingDeps) {}
 
@@ -1232,12 +1235,24 @@ export class PagingService {
   }
 
   /**
-   * At start: arm the timer of every open page again, for what is left of it.
+   * At start: arm the timer of every open page again, and every alert still to
+   * raise or close in another tool, for what is left of each.
    * A restart can take the delayed job with it (the in-memory queue always
    * does), and the sweep would only notice after its grace. The job id is the
    * same, so a job that is still waiting is kept and nothing runs twice.
    */
   async rearmTimers({ limit }: { limit: number }): Promise<number> {
+    const handoffs = await this.deps.store.dueHandoffs({
+      before: FOREVER,
+      limit,
+    });
+    for (const page of handoffs) {
+      const left = (page.handoffDueAt?.getTime() ?? 0) - this.now().getTime();
+      await this.queueHandoff({
+        page,
+        delaySeconds: Math.max(0, Math.ceil(left / 1000)),
+      });
+    }
     const armed = await this.deps.store.armedPages({ limit });
     for (const page of armed) {
       const left = page.nextEscalationAt.getTime() - this.now().getTime();
@@ -1249,7 +1264,7 @@ export class PagingService {
         delaySeconds: Math.max(0, Math.ceil(left / 1000)),
       });
     }
-    return armed.length;
+    return armed.length + handoffs.length;
   }
 
   /**

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
 import { coreServices } from "@checkstack/backend-api";
 import {
   callRouterError,
@@ -13,6 +13,7 @@ import {
   oncallResourceTypes,
 } from "@checkstack/oncall-common";
 import oncallBackend from "./index";
+import { PagingService } from "./paging-service";
 import type { createOncallRouter } from "./router";
 
 const READ = oncallAccess.schedule.read.id;
@@ -42,6 +43,21 @@ describe("oncall backend registration", () => {
     expect(t.resources.map((r) => r.resource.type).toSorted()).toEqual(
       [oncallResourceTypes.policy, oncallResourceTypes.schedule].toSorted(),
     );
+  });
+});
+
+describe("oncall backend start", () => {
+  it("arms the timers again, and starts even when that fails", async () => {
+    const rearm = spyOn(PagingService.prototype, "rearmTimers").mockRejectedValue(
+      new Error("queue is away"),
+    );
+    try {
+      const { t } = await setup();
+      await t.afterPluginsReady();
+      expect(rearm).toHaveBeenCalledWith({ limit: 1000 });
+    } finally {
+      rearm.mockRestore();
+    }
   });
 });
 
