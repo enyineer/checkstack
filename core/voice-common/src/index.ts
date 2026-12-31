@@ -10,6 +10,7 @@ export { voiceSettingsPage } from "./settings";
 export * from "./retention-settings";
 export * from "./call-sound-settings";
 export * from "./thinking-sound";
+export * from "./filler-phrases";
 export * from "./schemas";
 export * from "./flow-schemas";
 export * from "./call-flow";
@@ -191,6 +192,9 @@ export {
   SpeechSpeedRangeSchema,
   speedProblem,
   projectSpeechPreviewForModel,
+  projectFillerPreviewForModel,
+  type PreviewFillerPhrasesResult,
+  PreviewFillerPhrasesResultSchema,
   type SpeechRequirements,
   SpeechRequirementsSchema,
   type SpeechSetupKind,

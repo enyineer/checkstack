@@ -15,6 +15,7 @@ import {
 } from "@checkstack/voice-backend-api";
 import {
   defaultCallFlowGraph,
+  fillerPhrases,
   initialInterpreterState,
   thinkingSoundPcm,
   THINKING_CYCLE_MS,
@@ -26,6 +27,7 @@ import {
   type SpeechReply,
 } from "@checkstack/voice-common";
 import { createCallResponder } from "./assistant-responder";
+import { callFillers } from "./call-fillers";
 import {
   claimCall,
   coveredByCalls,
@@ -187,6 +189,8 @@ export interface CallServiceDeps {
   assistantConnectionId: () => Promise<string | undefined>;
   /** Whether calls play the sound heard while an answer is worked out. */
   thinkingSoundEnabled: () => Promise<boolean>;
+  /** Whether calls say a short phrase while the assistant takes a moment. */
+  fillerPhrasesEnabled: () => Promise<boolean>;
   /** Put the placement job on the queue (one job per `jobId`, on one pod). */
   enqueue: (args: {
     callId: string;
@@ -812,8 +816,12 @@ export function createCallService(deps: CallServiceDeps) {
           flow: claimed.compiledFlow,
           composed: rewrites ? {} : await written,
         });
+        const phrases = (await deps.fillerPhrasesEnabled())
+          ? fillerPhrases({ locale: claimed.locale })
+          : undefined;
         const speech = platformSpeech
           ? createCallSpeech({
+              fillers: phrases && [...phrases.first, ...phrases.longer],
               tts: deps.tts,
               flow,
               nodes: deps.flowNodes,
@@ -867,6 +875,12 @@ export function createCallService(deps: CallServiceDeps) {
             },
             log: (message) => logger.warn(`[voice] Call ${callId}: ${message}`),
           }),
+          fillers:
+            phrases &&
+            callFillers({
+              phrases,
+              ready: speech && ((args) => speech.ready(args)),
+            }),
           thinkingSound:
             platformSpeech && (await deps.thinkingSoundEnabled())
               ? await thinkingSound()

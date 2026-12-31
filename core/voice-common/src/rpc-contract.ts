@@ -15,6 +15,8 @@ import {
   SpeechEnginePreferenceSchema,
   projectSpeechLibraryForModel,
   projectSpeechPreviewForModel,
+  PreviewFillerPhrasesResultSchema,
+  projectFillerPreviewForModel,
   SetSpeechSpeedInputSchema,
   SpeechLibrarySchema,
 } from "./speech-library";
@@ -25,6 +27,7 @@ import {
   ResourceIdSchema,
 } from "@checkstack/common";
 import { voiceAccess, voiceResourceTypes } from "./access";
+import { FlowLanguageSchema } from "./call-flow";
 import {
   FlowValidationSchema,
   ListFlowNodeTypesOutputSchema,
@@ -549,6 +552,33 @@ export const voiceContract = {
   })
     .input(PreviewSpeechInputSchema)
     .output(PreviewSpeechResultSchema),
+
+  previewFillerPhrases: proc({
+    userType: "authenticated",
+    access: [voiceAccess.provider],
+    instanceAccess: { by: "global" },
+    operationType: "mutation",
+    docs: {
+      summary: "Hear the short phrases calls say while an answer takes long.",
+      description:
+        "The phrases of one call language, spoken by the voice, engine and speed calls use and taken from the same prepared audio.",
+      errors: [
+        {
+          code: "PRECONDITION_FAILED",
+          when: "No installed voice speaks the language.",
+        },
+      ],
+    },
+    ai: {
+      label: "Preview filler phrases",
+      effect: "read",
+      description:
+        "List and speak the short filler phrases (one moment, let me check) that phone calls say while the assistant takes a moment, in English or German. Persists nothing. Turn them on or off with {{tool:voice.setCallSoundSettings}}.",
+      projectResult: projectFillerPreviewForModel,
+    },
+  })
+    .input(z.object({ language: FlowLanguageSchema }))
+    .output(PreviewFillerPhrasesResultSchema),
 
   listPronunciations: proc({
     userType: "authenticated",

@@ -222,7 +222,7 @@ const CallRetentionSettingsSchema: z.ZodObject<{ retentionDays: z.ZodDefault<z.Z
 
 ### CallSoundSettingsSchema
 ```ts
-const CallSoundSettingsSchema: z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>
+const CallSoundSettingsSchema: z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; fillerPhrases: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>
 ```
 
 ### CallStatus
@@ -405,6 +405,16 @@ const ESTIMATED_ROW_HEIGHT: 29
 const FALLBACK_LOCALE: "en"
 ```
 
+### FILLER_AFTER_MS
+```ts
+const FILLER_AFTER_MS: 1000
+```
+
+### FILLER_PAUSE_MS
+```ts
+const FILLER_PAUSE_MS: 250
+```
+
 ### FLOW_ISSUE_CODES
 ```ts
 const FLOW_ISSUE_CODES: readonly ["schema", "node-config", "unknown-node-type", "duplicate-node-id", "missing-entry", "edge-source-not-found", "edge-port-invalid", "duplicate-edge", "edge-target-not-found", "unconnected-output", "unreachable-node", "loop-without-limit", "no-acknowledge", "unknown-variable", "unbalanced-braces", "missing-fallback", "missing-english", "hangup-on-misunderstanding"]
@@ -418,6 +428,11 @@ const FLOW_LANGUAGES: readonly ["en", "de"]
 ### FLOW_LANGUAGE_LABELS
 ```ts
 const FLOW_LANGUAGE_LABELS: Record<"en" | "de", string>
+```
+
+### FillerPhrases
+```ts
+interface FillerPhrases<T = string> { readonly first: readonly T[]; readonly longer: readonly T[]; }
 ```
 
 ### FlowConfigIssue
@@ -603,6 +618,11 @@ const KeypressConfigSchema: z.ZodObject<{ prompt: z.ZodRecord<z.ZodString, z.Zod
 ### LISTEN_MODES
 ```ts
 const LISTEN_MODES: readonly ["keywords", "assistant"]
+```
+
+### LONGER_FILLER_AFTER_MS
+```ts
+const LONGER_FILLER_AFTER_MS: 6000
 ```
 
 ### LanguageOption
@@ -858,6 +878,16 @@ const PreviewAssistantTextInputSchema: z.ZodObject<{ language: z.ZodOptional<z.Z
 ### PreviewAssistantTextOutputSchema
 ```ts
 const PreviewAssistantTextOutputSchema: z.ZodObject<{ text: z.ZodString; usedFallback: z.ZodBoolean; reason: z.ZodOptional<z.ZodString>; details: z.ZodOptional<z.ZodObject<{ connection: z.ZodOptional<z.ZodObject<{ name: z.ZodOptional<z.ZodString>; model: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; totalMs: z.ZodNumber; requests: z.ZodArray<z.ZodObject<{ ms: z.ZodNumber; running: z.ZodOptional< ...[len=1387 sha1=342caa8cd6d5]
+```
+
+### PreviewFillerPhrasesResult
+```ts
+type PreviewFillerPhrasesResult = z.infer<typeof PreviewFillerPhrasesResultSchema>;
+```
+
+### PreviewFillerPhrasesResultSchema
+```ts
+const PreviewFillerPhrasesResultSchema: z.ZodObject<{ phrases: z.ZodArray<z.ZodString>; audioBase64: z.ZodString; mimeType: z.ZodLiteral<"audio/wav">; }, z.core.$strip>
 ```
 
 ### PreviewFlowInputSchema
@@ -1192,7 +1222,7 @@ const StoredCallFlowSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; sc
 
 ### THINKING_CYCLE_MS
 ```ts
-const THINKING_CYCLE_MS: 4000
+const THINKING_CYCLE_MS: 3000
 ```
 
 ### THINKING_DELAY_MS
@@ -1302,7 +1332,7 @@ interface VariantLanguages { id: string; label: string; languages: SpeechLanguag
 
 ### VoiceApi
 ```ts
-const VoiceApi: ClientDefinition<{ getCallSoundSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, z.core.$ZodTypeInternals<SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodB ...[len=43311 sha1=fe5e7a75aa10]
+const VoiceApi: ClientDefinition<{ getCallSoundSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; fillerPhrases: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; fillerPhrases: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, z. ...[len=44370 sha1=58e887b67435]
 ```
 
 ### VoiceContract
@@ -1387,7 +1417,7 @@ const callRetentionSettings: SettingsDefinition<z.ZodObject<{ retentionDays: z.Z
 
 ### callSoundSettings
 ```ts
-const callSoundSettings: SettingsDefinition<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>, "getCallSoundSettings", "setCallSoundSettings">
+const callSoundSettings: SettingsDefinition<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; fillerPhrases: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>, "getCallSoundSettings", "setCallSoundSettings">
 ```
 
 ### clipText
@@ -1453,6 +1483,21 @@ function evaluateSpeechReadiness({ entries, }: { entries: readonly SpeechLibrary
 ### evaluateSpeechUninstall
 ```ts
 function evaluateSpeechUninstall({ entries, entryId, activeProviderUsesPlatformSpeech, }: { entries: readonly SpeechLibraryEntryStatus[]; entryId: string; activeProviderUsesPlatformSpeech: boolean; }): UninstallDecision
+```
+
+### fillerAt
+```ts
+function fillerAt<T>({ phrases, callId, said, }: { phrases: readonly T[]; callId: string; said: number; }): T | undefined
+```
+
+### fillerPhrases
+```ts
+function fillerPhrases({ locale, }: { locale: string; }): FillerPhrases | undefined
+```
+
+### fillerTexts
+```ts
+function fillerTexts(): Array<{ text: string; locale: string; }>
 ```
 
 ### filterEntriesByLanguage
@@ -1600,6 +1645,11 @@ function phoneWav({ pcm }: { pcm: Uint8Array; }): Uint8Array
 const pluginMetadata: { pluginId: string; title: string; }
 ```
 
+### projectFillerPreviewForModel
+```ts
+function projectFillerPreviewForModel(output: unknown): unknown
+```
+
 ### projectSpeechPreviewForModel
 ```ts
 function projectSpeechPreviewForModel(output: unknown): unknown
@@ -1682,7 +1732,7 @@ const voiceCapabilities: Record<"view" | "manage" | "provider" | "testCall", Cap
 
 ### voiceContract
 ```ts
-const voiceContract: { getCallSoundSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, z.core.$ZodTypeInternals<SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; },  ...[len=43298 sha1=4cbfc42b989a]
+const voiceContract: { getCallSoundSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; fillerPhrases: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; fillerPhrases: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, z.core.$ZodTyp ...[len=44357 sha1=8e25a599b6c5]
 ```
 
 ### voiceProviderManageRule

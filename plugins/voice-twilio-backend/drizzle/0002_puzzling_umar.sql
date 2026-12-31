@@ -1,0 +1,1 @@
+ALTER TABLE "twilio_calls" ADD COLUMN "fillers" jsonb DEFAULT '{"first":0,"longer":0}'::jsonb NOT NULL;

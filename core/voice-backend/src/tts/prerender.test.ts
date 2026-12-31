@@ -1,5 +1,9 @@
 import { describe, expect, it } from "bun:test";
-import { defaultCallFlowGraph, type FlowGraph } from "@checkstack/voice-common";
+import {
+  defaultCallFlowGraph,
+  fillerTexts,
+  type FlowGraph,
+} from "@checkstack/voice-common";
 import { createBuiltInFlowNodeTypeRegistry } from "../flow-nodes";
 import { builtInTexts, fixedTextsOf } from "./prerender";
 
@@ -76,6 +80,13 @@ describe("fixedTextsOf", () => {
     expect(
       texts.some((entry) => entry.text.includes("{{problem.title}}")),
     ).toBe(true);
+  });
+
+  it("includes the short phrases of every call language", () => {
+    expect(builtInTexts()).toEqual(
+      expect.arrayContaining(fillerTexts()),
+    );
+    expect(fillerTexts().map((entry) => entry.locale)).toContain("de");
   });
 
   it("includes the interpreter's own messages", () => {

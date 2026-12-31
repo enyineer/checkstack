@@ -192,20 +192,32 @@ export function hangupTwiml(): string {
 }
 
 /**
- * The document that fills the wait for a spoken answer: one round of the
- * thinking sound (a key pressed during it answers the step), then the next
- * request asks whether the answer is there.
+ * The document that fills the wait for a spoken answer: a short phrase when one
+ * is due, then one round of the thinking sound (a key pressed during either
+ * answers the step), then the next request asks whether the answer is there.
+ * Twilio plays a document to its end before the next, so a phrase is never cut
+ * off by the answer. Without a sound the wait is a second of silence.
  */
 export function thinkingTwiml({
   soundUrl,
   keyUrl,
   waitUrl,
+  phrase,
 }: {
-  soundUrl: string;
+  soundUrl?: string;
   keyUrl: string;
   waitUrl: string;
+  phrase?: { text: string; locale: string; voice?: string };
 }): string {
-  return `<?xml version="1.0" encoding="UTF-8"?><Response><Gather input="dtmf" numDigits="1" finishOnKey="" timeout="1" action="${escapeXml({ text: keyUrl })}" method="POST"><Play>${escapeXml({ text: soundUrl })}</Play></Gather><Redirect method="POST">${escapeXml({ text: waitUrl })}</Redirect></Response>`;
+  const said = phrase
+    ? sayTag({
+        text: phrase.text,
+        language: twilioLanguage({ locale: phrase.locale }),
+        voice: phrase.voice,
+      })
+    : "";
+  const sound = soundUrl ? `<Play>${escapeXml({ text: soundUrl })}</Play>` : "";
+  return `<?xml version="1.0" encoding="UTF-8"?><Response><Gather input="dtmf" numDigits="1" finishOnKey="" timeout="1" action="${escapeXml({ text: keyUrl })}" method="POST">${said}${sound}</Gather><Redirect method="POST">${escapeXml({ text: waitUrl })}</Redirect></Response>`;
 }
 
 /** The one-sentence document of a test call. */

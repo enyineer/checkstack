@@ -351,6 +351,10 @@ export default createBackendPlugin({
           if (!providerHost) throw hostNotReady();
           return providerHost.thinkingSound();
         },
+        fillerPhrases: (args) => {
+          if (!providerHost) throw hostNotReady();
+          return providerHost.fillerPhrases(args);
+        },
         resolveConfig: (args) => {
           if (!providerHost) throw hostNotReady();
           return providerHost.resolveConfig(args);
@@ -751,6 +755,10 @@ export default createBackendPlugin({
           const sounds = await settings.get(callSoundSettings);
           return sounds.thinkingSound;
         };
+        const fillerPhrasesEnabled = async () => {
+          const sounds = await settings.get(callSoundSettings);
+          return sounds.fillerPhrases;
+        };
         const calls = createCallService({
           monitor: providerMonitor,
           db: database,
@@ -765,6 +773,7 @@ export default createBackendPlugin({
           conversationEngine: () => conversationEngine(),
           assistantConnectionId: () => assistantSettings.connectionId(),
           thinkingSoundEnabled,
+          fillerPhrasesEnabled,
           enqueue: async ({ callId, jobId = callId, delaySeconds }) => {
             await placeCall.enqueue({
               data: { callId },
@@ -801,6 +810,7 @@ export default createBackendPlugin({
           providerConfig,
           flowNodes,
           thinkingSound: thinkingSoundEnabled,
+          fillerPhrasesEnabled,
         });
 
         // A call whose provider never reported an end is failed, not left open,

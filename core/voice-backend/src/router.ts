@@ -52,6 +52,7 @@ import type { SpeechStatus } from "./speech-service";
 import type { TtsService, TtsStatus } from "./tts-service";
 import type { PronunciationService } from "./tts/pronunciation-service";
 import { wavFromPcm16 } from "./tts/wav";
+import { previewFillers } from "./call-fillers";
 import { createGate } from "./speech-service";
 import { tryConversationTurn } from "./try-conversation";
 import { VOICE_STRATEGY_QUALIFIED_ID } from "./strategy";
@@ -77,7 +78,10 @@ export interface VoiceRouterDeps {
   /** The speech provider library (install, connect, defaults). */
   library: SpeechLibraryService;
   /** Text to speech, for the voice preview. */
-  tts: Pick<TtsService, "synthesizeWith" | "engineIdOfEntry" | "speaks">;
+  tts: Pick<
+    TtsService,
+    "synthesize" | "synthesizeWith" | "engineIdOfEntry" | "speaks"
+  >;
   pronunciations: PronunciationService;
   /** Background rendering of the fixed prompts of a flow. */
   prerender: {
@@ -715,6 +719,37 @@ export function createVoiceRouter(
         voiceId: voiceId ?? null,
         text,
       };
+    }),
+
+    previewFillerPhrases: os.previewFillerPhrases.handler(async ({ input }) => {
+      if (!(await deps.tts.speaks({ locale: input.language }))) {
+        throw new ORPCError("PRECONDITION_FAILED", {
+          message: "Install a voice for this language first.",
+        });
+      }
+      const outcome = await previewGate.run(async () => {
+        try {
+          return await previewFillers({
+            tts: deps.tts,
+            language: input.language,
+          });
+        } catch (error) {
+          throw new ORPCError("PRECONDITION_FAILED", {
+            message: extractErrorMessage(error),
+          });
+        }
+      });
+      if (!outcome.ran) {
+        throw new ORPCError("TOO_MANY_REQUESTS", {
+          message: "Another preview is running. Try again in a few seconds.",
+        });
+      }
+      if (!outcome.value) {
+        throw new ORPCError("PRECONDITION_FAILED", {
+          message: "Calls have no short phrases in this language.",
+        });
+      }
+      return outcome.value;
     }),
 
     listPronunciations: os.listPronunciations.handler(async () =>

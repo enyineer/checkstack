@@ -12,7 +12,10 @@ import { extractErrorMessage } from "@checkstack/common";
  */
 import { buildTargetUri, type SipConfig } from "./config";
 import { mediaFailure, unexplained } from "./failure";
-import type { CallFailure } from "@checkstack/voice-common";
+import {
+  FILLER_PAUSE_MS,
+  type CallFailure,
+} from "@checkstack/voice-common";
 import type {
   SpeechStreamListeners,
   TranscriberStream,
@@ -127,6 +130,12 @@ export interface Thinking {
   >;
   /** The key pressed during the wait. */
   readonly pressed: string | undefined;
+  /**
+   * Say a short phrase now: the sound fades, the phrase is heard in full, a
+   * short pause follows and the sound goes on. `stop` lets it finish; only a
+   * key or the hang-up cuts it. Resolves false when it was not said in full.
+   */
+  interject(args: { pcm: Uint8Array }): Promise<boolean>;
   /**
    * Fade the sound out; resolves once it is silent. A sound that has only just
    * started is first played long enough to be heard as one. Safe to call twice.
@@ -258,15 +267,46 @@ export class ActiveSipCall {
     const interrupted: Thinking["interrupted"] = new Promise((resolve) => {
       interrupt = resolve;
     });
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    /** Until the sound starts. */
+    let delay: ReturnType<typeof setTimeout> | undefined;
     let startedAt = 0;
-    /** A key or the hang-up: the sound goes without waiting. */
+    /** A key or the hang-up: everything goes without waiting. */
     let cut = false;
+    /** A phrase is being heard right now (not the sound). */
+    let speaking = false;
+    let interjection: Promise<boolean> | undefined;
+    let stopping: Promise<void> | undefined;
     let release: (() => void) | undefined;
+    /** A wait that a key or the hang-up ends at once. */
+    const linger = async (ms: number) => {
+      if (cut || ms <= 0) return;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      await new Promise<void>((resolve) => {
+        release = resolve;
+        timer = setTimeout(resolve, ms);
+      });
+      clearTimeout(timer);
+    };
     const cutShort = () => {
       cut = true;
-      clearTimeout(timer);
+      clearTimeout(delay);
       release?.();
+      // A phrase is cut off at once, as a prompt is by a key.
+      if (speaking) this.parts.rtp.stopPlayback();
+    };
+    const startSound = () => {
+      if (!sound) return;
+      startedAt = performance.now();
+      playing = this.parts.rtp.play({ pcm: sound, loop: true });
+    };
+    /** Fade the sound out, one only just started after it was heard as one. */
+    const quietSound = async () => {
+      clearTimeout(delay);
+      if (!playing) return;
+      await linger(startedAt + THINKING_MIN_MS - performance.now());
+      this.parts.rtp.fadeOut({ ms: THINKING_FADE_MS });
+      await playing;
+      playing = undefined;
     };
     const onKey = (digit: string) => {
       pressed = digit;
@@ -279,40 +319,46 @@ export class ActiveSipCall {
       interrupt({ reason: "hangup" });
     };
     const finish = async () => {
-      clearTimeout(timer);
-      const left = startedAt + THINKING_MIN_MS - performance.now();
-      if (playing && !cut && left > 0) {
-        await new Promise<void>((resolve) => {
-          release = resolve;
-          timer = setTimeout(resolve, left);
-        });
-        clearTimeout(timer);
-      }
-      if (playing) this.parts.rtp.fadeOut({ ms: THINKING_FADE_MS });
-      await playing;
+      clearTimeout(delay);
+      // A phrase that has started is heard to its end, with its pause.
+      await interjection;
+      await quietSound();
       // Listened for until the sound is gone, so no key falls in between.
       if (this.digitListener === onKey) this.digitListener = undefined;
       this.endListeners.delete(onEnd);
     };
-    let stopping: Promise<void> | undefined;
     const stop = () => (stopping ??= finish());
+    const say = async (pcm: Uint8Array) => {
+      await quietSound();
+      // The reply came while the sound faded: the phrase is not started.
+      if (cut || stopping || this.hasEnded) return false;
+      speaking = true;
+      const result = await this.parts.rtp.play({ pcm });
+      speaking = false;
+      if (result !== "completed" || cut) return false;
+      await linger(FILLER_PAUSE_MS);
+      if (!stopping && !cut) startSound();
+      return true;
+    };
     if (this.hasEnded) {
+      cut = true;
       interrupt({ reason: "hangup" });
     } else {
       this.queue.length = 0;
       this.digitListener = onKey;
       this.endListeners.add(onEnd);
-      if (sound) {
-        timer = setTimeout(() => {
-          startedAt = performance.now();
-          playing = this.parts.rtp.play({ pcm: sound, loop: true });
-        }, delayMs);
-      }
+      if (sound) delay = setTimeout(startSound, delayMs);
     }
     return {
       interrupted,
       get pressed() {
         return pressed;
+      },
+      interject({ pcm }) {
+        if (cut || stopping || interjection) return Promise.resolve(false);
+        const run = say(pcm).finally(() => (interjection = undefined));
+        interjection = run;
+        return run;
       },
       stop,
     };

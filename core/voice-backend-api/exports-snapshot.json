@@ -16,6 +16,8 @@
       "CallConversationEngineExtensionPoint": "interface",
       "CallConversationReply": "type",
       "CallConversationRespondArgs": "type",
+      "CallFillerPhrase": "interface",
+      "CallFillers": "type",
       "CallNoAnswerReason": "type",
       "CallResponder": "interface",
       "CallSpeech": "interface",

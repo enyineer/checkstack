@@ -5,6 +5,7 @@ import type {
   CallEvent,
   CallStatus,
   CompiledCallFlow,
+  FillerPhrases,
   InterpreterState,
   SpeechReply,
 } from "@checkstack/voice-common";
@@ -56,6 +57,16 @@ export interface VoiceProviderHost {
   }): Promise<SpeechReply | undefined>;
   /** Whether calls play the thinking sound while an answer is worked out (a voice setting). */
   thinkingSound(): Promise<boolean>;
+  /**
+   * The short phrases one of the provider's calls says while a reply takes
+   * long, as text (the provider speaks them itself): `undefined` when the
+   * setting is off, the language has none or the call is not that provider's.
+   * See `PlaceCallArgs.fillers` for when to say them.
+   */
+  fillerPhrases(args: {
+    providerId: string;
+    callId: string;
+  }): Promise<FillerPhrases | undefined>;
   /** The provider's saved settings (secrets decrypted), as `placeCall` receives them. */
   resolveConfig(args: { providerId: string }): Promise<unknown>;
 }

@@ -12,6 +12,7 @@ import type {
   CallEvent,
   CallHistoryEntry,
   CallFailure,
+  FillerPhrases,
   CallStatus,
   PhoneCheckStage,
   PlaceCallRequest,
@@ -339,6 +340,20 @@ export type VoiceProviderCapabilities = RegistryCapabilities & {
   sip?: boolean;
 };
 
+/** One phrase said while the reply takes long. */
+export interface CallFillerPhrase {
+  text: string;
+  /**
+   * The phrase already spoken by the platform's voice, complete. Always there
+   * for a provider on which the platform speaks (`usesPlatformSpeech`), absent
+   * for one that speaks itself: it says `text`.
+   */
+  audio?: TtsResult;
+}
+
+/** The phrases of one call, in its language. */
+export type CallFillers = FillerPhrases<CallFillerPhrase>;
+
 /** Everything `placeCall` receives. */
 export interface PlaceCallArgs<TConfig = unknown> {
   config: TConfig;
@@ -361,6 +376,16 @@ export interface PlaceCallArgs<TConfig = unknown> {
    * stopped talking and fades it out when the speech starts.
    */
   thinkingSound?: TtsResult;
+  /**
+   * Short phrases to say when the assistant's reply takes more than a moment
+   * ("One moment, let me check."); absent when the setting is off or the
+   * language has none. Say one only when the assistant was asked and no reply is
+   * there `FILLER_AFTER_MS` after the caller stopped talking, never cut it off
+   * for the reply (leave `FILLER_PAUSE_MS` after it), and at most one of `first`
+   * and, `LONGER_FILLER_AFTER_MS` later, one of `longer` per reply. `fillerAt`
+   * picks without repeating. A provider that ignores this stays correct.
+   */
+  fillers?: CallFillers;
   /**
    * The installed flow node types. A provider that runs the flow in-process
    * hands it to `interpretCall`; the interpreter knows no node kind itself.

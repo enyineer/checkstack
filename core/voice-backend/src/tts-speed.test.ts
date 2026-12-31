@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import type { SynthesizeArgs, TtsEngine } from "@checkstack/voice-backend-api";
 import { createTtsService } from "./tts-service";
 import { ttsClipKey, type ClipStore } from "./tts/clip-store";
+import { fillerTexts } from "@checkstack/voice-common";
 
 function memoryCache() {
   const store = new Map<string, unknown>();
@@ -203,4 +204,42 @@ describe("speaking speed", () => {
       expect(pins.get("flow")).not.toEqual(normal);
     });
   }
+});
+
+describe("the short phrases after a change of the voice or the speed", () => {
+  it("are synthesized again, never served from the old audio", async () => {
+    const e = engine({
+      speedRange: RANGE,
+      chunked: true,
+      voices: [
+        { id: "anna", label: "Anna" },
+        { id: "ben", label: "Ben" },
+      ],
+    });
+    const { clips, pins } = memoryClips();
+    let voice = "anna";
+    let speed = 1;
+    const tts = createTtsService({
+      engines: () => [e],
+      cache: memoryCache(),
+      clips,
+      voiceFor: async () => voice,
+      speedFor: async () => speed,
+    });
+    const texts = fillerTexts().filter((entry) => entry.locale === "de");
+    const seen: Array<readonly string[] | undefined> = [];
+    for (const change of [
+      () => {},
+      () => void (voice = "ben"),
+      () => void (speed = 0.8),
+    ]) {
+      change();
+      await tts.prerender({ owner: "built-in", texts });
+      seen.push(pins.get("built-in"));
+    }
+    expect(e.spoken.length).toBeGreaterThanOrEqual(texts.length * 3);
+    expect(new Set(seen.flatMap((keys) => keys ?? [])).size).toBe(
+      seen.flatMap((keys) => keys ?? []).length,
+    );
+  });
 });

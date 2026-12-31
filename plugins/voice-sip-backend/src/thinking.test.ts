@@ -39,6 +39,8 @@ afterEach(() => {
 
 interface Frame {
   atMs: number;
+  sequence: number;
+  timestamp: number;
   /** Loudest sample of the 20 ms frame. */
   peak: number;
 }
@@ -56,7 +58,12 @@ async function connectedCall() {
     const samples = decodeToLinear({ data: packet.payload, law: "ulaw" });
     let peak = 0;
     for (const sample of samples) peak = Math.max(peak, Math.abs(sample));
-    frames.push({ atMs: performance.now(), peak });
+    frames.push({
+      atMs: performance.now(),
+      sequence: packet.sequenceNumber,
+      timestamp: packet.timestamp,
+      peak,
+    });
   });
   const rtp = await RtpSession.open({
     portRange: { min: 41_300, max: 41_500 },
@@ -173,6 +180,107 @@ describe("thinking on a call", () => {
   });
 });
 
+/** A phrase that no other audio of these tests is as loud as. */
+function phrase({ ms }: { ms: number }): Uint8Array {
+  const samples = new Int16Array(ms * 8);
+  for (let index = 0; index < samples.length; index++)
+    samples[index] = index % 8 < 4 ? 28_000 : -28_000;
+  return new Uint8Array(samples.buffer);
+}
+const isPhrase = (frame: Frame) => frame.peak > 24_000;
+
+/** Every packet follows the one before it: nothing jumped or played twice. */
+function expectContinuous(frames: readonly Frame[]) {
+  for (let index = 1; index < frames.length; index++) {
+    const [before, frame] = [frames[index - 1]!, frames[index]!];
+    expect((frame.sequence - before.sequence) & 0xff_ff).toBe(1);
+  }
+}
+
+describe("a short phrase while thinking", () => {
+  it("is heard once and in full between two stretches of the sound", async () => {
+    const { call, frames } = await connectedCall();
+    const thinking = call.think({ sound, delayMs: 0 });
+    await Bun.sleep(600);
+    expect(await thinking.interject({ pcm: phrase({ ms: 600 }) })).toBe(true);
+    await Bun.sleep(400);
+    await thinking.stop();
+    const first = frames.findIndex((frame) => isPhrase(frame));
+    const last = frames.findLastIndex((frame) => isPhrase(frame));
+    expect(last - first + 1).toBe(600 / 20);
+    expect(frames.filter((frame) => isPhrase(frame))).toHaveLength(600 / 20);
+    // The pause, then the sound again.
+    const after = frames.slice(last + 1);
+    expect(after.slice(0, 8).every((frame) => frame.peak < 100)).toBe(true);
+    expect(after.some((frame) => frame.peak > 100)).toBe(true);
+    expectContinuous(frames);
+    await call.hangup();
+  });
+
+  it("is not cut off by the reply, which follows it after a pause", async () => {
+    const { call, frames } = await connectedCall();
+    const thinking = call.think({ delayMs: 0 });
+    const said = thinking.interject({ pcm: phrase({ ms: 500 }) });
+    await Bun.sleep(100);
+    const asked = performance.now();
+    await thinking.stop();
+    expect(performance.now() - asked).toBeGreaterThanOrEqual(500 - 100 + 250 - 40);
+    expect(await said).toBe(true);
+    await call.say({ pcm: tonePcm({ ms: 200 }) });
+    await Bun.sleep(50);
+    expect(frames.filter((frame) => isPhrase(frame))).toHaveLength(500 / 20);
+    const last = frames.findLastIndex((frame) => isPhrase(frame));
+    const reply = frames.findIndex(
+      (frame, index) => index > last && frame.peak > 100,
+    );
+    expect((reply - last - 1) * 20).toBeGreaterThanOrEqual(220);
+    expect((reply - last - 1) * 20).toBeLessThan(450);
+    expectContinuous(frames);
+    await call.hangup();
+  });
+
+  it("is not started once the reply is there", async () => {
+    const { call, frames } = await connectedCall();
+    const thinking = call.think({ sound, delayMs: 0 });
+    await Bun.sleep(500);
+    const said = thinking.interject({ pcm: phrase({ ms: 400 }) });
+    const stopped = thinking.stop();
+    expect(await said).toBe(false);
+    await stopped;
+    await Bun.sleep(100);
+    expect(frames.some((frame) => isPhrase(frame))).toBe(false);
+    await call.hangup();
+  });
+
+  it("is cut at once by a key", async () => {
+    const { call, frames } = await connectedCall();
+    const thinking = call.think({ sound, delayMs: 2000 });
+    const said = thinking.interject({ pcm: phrase({ ms: 1500 }) });
+    await Bun.sleep(200);
+    const pressed = performance.now();
+    call.pushDigit({ digit: "1" });
+    expect(await said).toBe(false);
+    await thinking.stop();
+    expect(performance.now() - pressed).toBeLessThan(150);
+    await Bun.sleep(100);
+    expect(frames.filter((frame) => isPhrase(frame)).length).toBeLessThan(20);
+    expect(thinking.pressed).toBe("1");
+    await call.hangup();
+  });
+
+  it("ends at the hang-up", async () => {
+    const { call } = await connectedCall();
+    const thinking = call.think({ sound, delayMs: 2000 });
+    const started = performance.now();
+    const said = thinking.interject({ pcm: phrase({ ms: 1500 }) });
+    setTimeout(() => call.remoteHangup(), 100);
+    expect(await said).toBe(false);
+    expect(await thinking.interrupted).toEqual({ reason: "hangup" });
+    await thinking.stop();
+    expect(performance.now() - started).toBeLessThan(600);
+  });
+});
+
 describe("the pause after the pick-up on a call", () => {
   it("starts talking after the minimum", async () => {
     const { call } = await connectedCall();
@@ -234,11 +342,30 @@ const graph: FlowGraph = {
 async function run({
   answerAfterMs,
   during,
+  fillers = false,
+  quiet = false,
+  heard = "what is wrong",
+  recognitionMs = 0,
 }: {
   answerAfterMs: number;
   during?: (call: ActiveSipCall) => void;
+  fillers?: boolean;
+  /** The thinking sound is off. */
+  quiet?: boolean;
+  heard?: string;
+  recognitionMs?: number;
 }) {
-  const { call, loud } = await connectedCall();
+  const { call, loud, frames } = await connectedCall();
+  const clip = (text: string) => ({
+    text,
+    audio: {
+      audio: phrase({ ms: 800 }),
+      format: "pcm_s16le_8k" as const,
+      durationMs: 800,
+    },
+  });
+  /** When things happened, on the clock of the frames. */
+  const at = { heard: 0, answer: 0 };
   const flow = await compileCallFlow({
     flow: { id: "f", graph },
     locale: "en",
@@ -250,6 +377,7 @@ async function run({
   const listen = async (): Promise<ListenResult> => {
     listens += 1;
     if (listens === 1) {
+      at.heard = performance.now();
       return {
         reason: "speech",
         pcm: tonePcm({ ms: 100 }),
@@ -267,7 +395,8 @@ async function run({
     available: async () => true,
     transcribe: async () => {
       if (during) setTimeout(() => during(call), 100);
-      return { text: "what is wrong", confidence: 0.9 };
+      await Bun.sleep(recognitionMs);
+      return { text: heard, confidence: 0.9 };
     },
   };
   const assistant: CallResponder = {
@@ -283,10 +412,22 @@ async function run({
     nodes,
     locale: "en",
     answerPauseMs: 0,
-    thinkingSound: sound,
+    thinkingSound: quiet ? undefined : sound,
+    ...(fillers
+      ? {
+          fillers: {
+            callId: "c",
+            phrases: {
+              first: [clip("one"), clip("two")],
+              longer: [clip("three"), clip("four")],
+            },
+          },
+        }
+      : {}),
     tts: wholeSynthesizer({
       synthesize: async ({ text }) => {
         spoken.push(text);
+        if (text.includes("503")) at.answer = performance.now();
         return {
           audio: new Uint8Array(1600),
           format: "pcm_s16le_8k",
@@ -302,7 +443,15 @@ async function run({
       events.push("speech");
     },
   });
-  return { events, spoken, loud, result };
+  /** The stretches of phrase frames, as [first, length]. */
+  const phrases: Array<{ atMs: number; frames: number }> = [];
+  for (const [index, frame] of frames.entries()) {
+    if (!isPhrase(frame)) continue;
+    const before = frames[index - 1];
+    if (before && isPhrase(before)) phrases.at(-1)!.frames += 1;
+    else phrases.push({ atMs: frame.atMs, frames: 1 });
+  }
+  return { events, spoken, loud, result, frames, phrases, at };
 }
 
 describe("runFlow while it thinks", () => {
@@ -331,6 +480,89 @@ describe("runFlow while it thinks", () => {
     expect(events).toEqual(["digits 1"]);
     expect(spoken).not.toContain("The check returns 503.");
     expect(result.state.outcome).toBe("acknowledge");
+  });
+
+  it("says no phrase for a reply that comes quickly", async () => {
+    const { phrases } = await run({ answerAfterMs: 400, fillers: true });
+    expect(phrases).toEqual([]);
+  });
+
+  it("says one phrase a second after the caller stopped, then sounds until the answer", async () => {
+    const { phrases, frames, at, spoken } = await run({
+      answerAfterMs: 2800,
+      fillers: true,
+    });
+    expect(phrases).toHaveLength(1);
+    expect(phrases[0]!.frames).toBe(800 / 20);
+    // The recording ended 300 ms after the last word.
+    expect(phrases[0]!.atMs - at.heard).toBeGreaterThan(600);
+    expect(phrases[0]!.atMs - at.heard).toBeLessThan(1000);
+    const soundAfter = frames.filter(
+      (frame) =>
+        frame.atMs > phrases[0]!.atMs + 800 &&
+        frame.peak > 100 &&
+        !isPhrase(frame),
+    );
+    expect(soundAfter.length).toBeGreaterThan(10);
+    expect(spoken).toContain("The check returns 503.");
+    expectContinuous(frames);
+  });
+
+  it("finishes the phrase when the reply arrives during it", async () => {
+    const { phrases, spoken } = await run({
+      answerAfterMs: 1100,
+      fillers: true,
+    });
+    expect(phrases).toEqual([expect.objectContaining({ frames: 800 / 20 })]);
+    expect(spoken).toContain("The check returns 503.");
+  });
+
+  it("says the phrase with the sound off, too", async () => {
+    const { phrases, loud } = await run({
+      answerAfterMs: 2500,
+      fillers: true,
+      quiet: true,
+    });
+    expect(phrases).toHaveLength(1);
+    expect(loud().every((frame) => isPhrase(frame))).toBe(true);
+  });
+
+  it("says no phrase while only the words are recognized, or for a phrase of the step", async () => {
+    const { phrases, result } = await run({
+      answerAfterMs: 0,
+      recognitionMs: 2000,
+      heard: "yes",
+      fillers: true,
+    });
+    expect(phrases).toEqual([]);
+    expect(result.state.outcome).toBe("acknowledge");
+  });
+
+  it("says a second, longer phrase for a very long wait, and no third", async () => {
+    const { phrases } = await run({ answerAfterMs: 11_000, fillers: true });
+    expect(phrases.map((entry) => entry.frames)).toEqual([40, 40]);
+    expect(phrases[1]!.atMs - phrases[0]!.atMs).toBeGreaterThan(6500);
+  }, 20_000);
+
+  it("lets a key pressed during a phrase win at once", async () => {
+    const { events, spoken, phrases } = await run({
+      answerAfterMs: 5000,
+      fillers: true,
+      during: (call) => setTimeout(() => call.pushDigit({ digit: "1" }), 900),
+    });
+    expect(events).toEqual(["digits 1"]);
+    expect(spoken).not.toContain("The check returns 503.");
+    expect(phrases[0]!.frames).toBeLessThan(30);
+  });
+
+  it("ends at once when the callee hangs up during a phrase", async () => {
+    const { events, result } = await run({
+      answerAfterMs: 5000,
+      fillers: true,
+      during: (call) => setTimeout(() => call.remoteHangup(), 900),
+    });
+    expect(events).toEqual([]);
+    expect(result.stoppedBy).toBe("callee_hung_up");
   });
 
   it("stops at once when the callee hangs up meanwhile", async () => {

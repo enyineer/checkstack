@@ -310,6 +310,8 @@ export interface CallSpeech extends TtsSynthesizer {
    * is tried again when it is spoken. Never rejects.
    */
   prepared(args?: { maxMs?: number }): Promise<boolean>;
+  /** The whole audio of a text, only when it is produced in full right now. */
+  ready(args: { text: string }): TtsResult | undefined;
 }
 
 /**
@@ -326,6 +328,7 @@ export function createCallSpeech({
   graceMs = OPENING_GRACE_MS,
   queue = podQueue,
   rewrites,
+  fillers = [],
   log,
 }: {
   tts: TtsSynthesizer;
@@ -340,6 +343,8 @@ export function createCallSpeech({
    * its fallback). A promise must resolve to what is spoken and never reject.
    */
   rewrites?: ReadonlyMap<string, Promise<string>>;
+  /** The short phrases said while a reply takes long: produced with the call's own texts. */
+  fillers?: readonly string[];
   log?: (message: string) => void;
 }): CallSpeech {
   const sentences = new Map<string, Sentence>();
@@ -406,7 +411,12 @@ export function createCallSpeech({
     }),
     { opening: true },
   );
-  spoken.push(...prepare([...new Set([...followUps.values()].flat())]));
+  // The phrases are short, usually stored already and useless unless ready:
+  // they go before what can follow a question.
+  spoken.push(
+    ...prepare(fillers),
+    ...prepare([...new Set([...followUps.values()].flat())]),
+  );
   const allSpoken = Promise.all(
     spoken.map(async (wanted) => {
       while (!wanted.done) await wanted.changed();
@@ -472,6 +482,11 @@ export function createCallSpeech({
       const ready = await promise;
       clearTimeout(timer);
       return ready;
+    },
+    ready({ text }) {
+      const found = sentences.get(keyOf({ text, locale }));
+      if (!found?.done || found.failure || found.pieces.length === 0) return;
+      return joined({ pieces: found.pieces });
     },
     async synthesize(args) {
       const { wanted, leave } = demand(args);

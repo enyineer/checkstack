@@ -23,6 +23,7 @@ export function createMemoryCallStore(): TwilioCallStore & {
         lastResponse: null,
         seenStatuses: [],
         pending: null,
+        fillers: { first: 0, longer: 0 },
         createdAt: new Date(),
         updatedAt: new Date(),
       };

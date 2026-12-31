@@ -70,6 +70,16 @@ type CallConversationReply = { kind: "action"; action: string; } | { kind: "spea
 type CallConversationRespondArgs = CallConversationContext & { transcript: string; history: readonly CallHistoryEntry[]; allowedActions: readonly string[]; prompt: string; };
 ```
 
+### CallFillerPhrase
+```ts
+interface CallFillerPhrase { text: string; audio?: TtsResult; }
+```
+
+### CallFillers
+```ts
+type CallFillers = FillerPhrases<CallFillerPhrase>;
+```
+
 ### CallNoAnswerReason
 ```ts
 type CallNoAnswerReason = AssistantNoneReason;
@@ -82,7 +92,7 @@ interface CallResponder { respond(args: { stepId: string; transcript: string; })
 
 ### CallSpeech
 ```ts
-interface CallSpeech extends TtsSynthesizer { prepared(args?: { maxMs?: number; }): Promise<boolean>; }
+interface CallSpeech extends TtsSynthesizer { prepared(args?: { maxMs?: number; }): Promise<boolean>; ready(args: { text: string; }): TtsResult | undefined; }
 ```
 
 ### CallTurnDetails
@@ -247,7 +257,7 @@ type PhoneConnectionTestOutcome = ConnectionTestOutcome & ({ ok: true; checked: 
 
 ### PlaceCallArgs
 ```ts
-interface PlaceCallArgs<TConfig = unknown> { config: TConfig; request: PlaceCallRequest; onEvent: (event: CallEvent) => Promise<void>; tts: TtsSynthesizer; stt: SpeechTranscriber; assistant: CallResponder; thinkingSound?: TtsResult; flowNodes: FlowNodeRegistry; signal?: AbortSignal; }
+interface PlaceCallArgs<TConfig = unknown> { config: TConfig; request: PlaceCallRequest; onEvent: (event: CallEvent) => Promise<void>; tts: TtsSynthesizer; stt: SpeechTranscriber; assistant: CallResponder; thinkingSound?: TtsResult; fillers?: CallFillers; flowNodes: FlowNodeRegistry; signal?: AbortSignal; }
 ```
 
 ### PreparationQueue
@@ -492,7 +502,7 @@ interface VoiceProviderExtensionPoint { register<TConfig>(provider: VoiceProvide
 
 ### VoiceProviderHost
 ```ts
-interface VoiceProviderHost { readonly flowNodes: FlowNodeRegistry; reportEvent(args: { providerId: string; event: CallEvent; }): Promise<void>; getCall(args: { providerId: string; callId: string; }): Promise<ProviderCallView | undefined>; respond(args: { providerId: string; callId: string; stepId: string; transcript: string; }): Promise<SpeechReply | undefined>; thinkingSound(): Promise<boolean>; resolveConfig(args: { providerId: string; }): Promise<unknown>; }
+interface VoiceProviderHost { readonly flowNodes: FlowNodeRegistry; reportEvent(args: { providerId: string; event: CallEvent; }): Promise<void>; getCall(args: { providerId: string; callId: string; }): Promise<ProviderCallView | undefined>; respond(args: { providerId: string; callId: string; stepId: string; transcript: string; }): Promise<SpeechReply | undefined>; thinkingSound(): Promise<boolean>; fillerPhrases(args: { providerId: string; callId: string; }): Promise<FillerPhrases | undefined>; resolveConfig(args: { providerId: string; }): Promise<unknown>; }
 ```
 
 ### builtInMessages
@@ -522,7 +532,7 @@ function compileCallFlow({ flow, locale, variables, nodes, onInvalid, }: { flow:
 
 ### createCallSpeech
 ```ts
-function createCallSpeech({ tts, flow, nodes, locale, signal, graceMs, queue, rewrites, log, }: { tts: TtsSynthesizer; flow: CompiledCallFlow; nodes: FlowNodeRegistry; locale: string; signal?: AbortSignal; graceMs?: number; queue?: PreparationQueue; rewrites?: ReadonlyMap<string, Promise<string>>; log?: (message: string) => void; }): CallSpeech
+function createCallSpeech({ tts, flow, nodes, locale, signal, graceMs, queue, rewrites, fillers, log, }: { tts: TtsSynthesizer; flow: CompiledCallFlow; nodes: FlowNodeRegistry; locale: string; signal?: AbortSignal; graceMs?: number; queue?: PreparationQueue; rewrites?: ReadonlyMap<string, Promise<string>>; fillers?: readonly string[]; log?: (message: string) => void; }): CallSpeech
 ```
 
 ### createPreparationQueue

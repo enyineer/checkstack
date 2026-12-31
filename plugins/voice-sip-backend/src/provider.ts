@@ -17,6 +17,7 @@ import { extractErrorMessage } from "@checkstack/common";
 import {
   type PhoneConnectionTestOutcome,
   reportAnswer,
+  type CallFillers,
   type CallResponder,
   type TtsResult,
   FlowNodeRegistry,
@@ -89,6 +90,7 @@ export function createSipVoiceProvider({
     stt,
     assistant,
     thinkingSound,
+    fillers,
     flowNodes,
     signal,
   }) => {
@@ -106,6 +108,7 @@ export function createSipVoiceProvider({
       tts,
       speech: { stt, assistant },
       thinkingSound,
+      fillers,
       nodes: flowNodes,
       signal,
       pool,
@@ -150,6 +153,7 @@ async function runCall({
   tts,
   speech,
   thinkingSound,
+  fillers,
   nodes,
   signal,
   pool,
@@ -162,6 +166,7 @@ async function runCall({
   tts: TtsSynthesizer;
   speech: { stt: SpeechTranscriber; assistant: CallResponder };
   thinkingSound?: TtsResult;
+  fillers?: CallFillers;
   nodes: FlowNodeRegistry;
   signal?: AbortSignal;
   pool: EndpointPool;
@@ -232,6 +237,7 @@ async function runCall({
       speech,
       thinkingSound:
         thinkingSound && ttsToPcm({ result: thinkingSound }),
+      fillers: fillers && { callId: request.callId, phrases: fillers },
       variables: request.variables,
       nodes,
       signal,

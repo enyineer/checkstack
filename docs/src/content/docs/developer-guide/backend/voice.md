@@ -410,6 +410,8 @@ env.getExtensionPoint(callConversationEngineExtensionPoint).register(createCallA
 
 **The thinking sound on SIP.** It starts at the earliest 600 ms after the answer was recorded, plays for at least 400 ms once started, and fades out over 200 ms.
 
+**Short phrases on SIP.** `scheduleFillers` (`waiting-phrases.ts`) starts counting when the assistant is asked, never while only the recognition runs. `Thinking.interject` fades the sound, plays the phrase, leaves `FILLER_PAUSE_MS` and resumes the sound from its start; `stop` waits for a phrase that has started, a key or the hang-up cuts it.
+
 **Pacing.** Phone audio is one packet every 20 ms. A SIP call therefore sends from a thread of its own (`rtp/pacer-worker.ts`), which also owns the UDP socket, so a busy main thread does not delay a packet. After a stall of more than 100 ms the missed time is skipped: the RTP timestamp stays in step with real time and the next packet carries the marker bit. The built-in natural voices run their models on a thread of their own as well. An engine you contribute must not block the main thread while it synthesizes: every call in progress and the rest of the server share it.
 
 ## The thinking sound
@@ -417,6 +419,17 @@ env.getExtensionPoint(callConversationEngineExtensionPoint).register(createCallA
 `await thinkingSoundPcm()` (`@checkstack/voice-common`) is one 4 second cycle of 8 kHz PCM, `shortenedPcm` cuts a shorter clip that fades out, and `phoneWav` wraps it as a WAV file. A provider that plays audio itself gets it as `PlaceCallArgs.thinkingSound` (absent when the setting `voice.call-sounds` is off). Start it `THINKING_DELAY_MS` after the caller stopped talking, loop it, fade it out when the first piece of the reply is ready, and let keys and the hang-up end it. Give a reply that is nearly ready no sound, and do not cut a sound that has only just started: both are heard as a glitch. It is never part of the audio you listen to. A provider that reports from webhooks asks `voiceProviderHostRef.thinkingSound()`.
 
 Recognition hints: `recognitionHints({ phrases, variables, spoken })` (`@checkstack/voice-backend-api`) puts the call's names first, then the step's phrases, then distinctive words of what was just spoken.
+
+## The short phrases
+
+`PlaceCallArgs.fillers` holds the phrases of the call's language (`first` and `longer`), or is absent when the setting is off or the language has none. Where the platform speaks, each phrase carries its complete `audio` and only those that were ready when the call was dialed are listed. A provider that speaks itself gets the `text`; one that reports from webhooks asks `voiceProviderHostRef.fillerPhrases()`. Say one only when the assistant was asked and no reply is there `FILLER_AFTER_MS` after the caller stopped talking, never cut it off for the reply, and say at most one more `LONGER_FILLER_AFTER_MS` later. `fillerAt({ phrases, callId, said })` picks without repeating and the same on every pod. Ignoring the field is fine.
+
+```ts
+const phrase = fillerAt({ phrases: fillers.first, callId, said: saidSoFar });
+if (phrase?.audio) await play(phrase.audio);
+```
+
+The phrases are prepared with the other fixed texts (`builtInTexts`), so a changed voice, speed, engine or pronunciation renders them again.
 
 ## The voice notification strategy
 

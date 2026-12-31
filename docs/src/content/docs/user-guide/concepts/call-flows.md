@@ -188,6 +188,16 @@ It is on by default. Change it, or listen to it with **Hear it**, under Settings
 
 With Twilio the sound is played in rounds of about 2 seconds with a short gap, only while the assistant works, and Twilio must be able to fetch it from your public address.
 
+### A short phrase before a long answer
+
+When somebody asks the assistant something and no answer is there about a second after they stopped talking, the call says one short phrase, such as "One moment, let me check.", and then the sound plays until the answer. The answer never cuts the phrase off: it follows after a short pause. When the answer is still missing about 6 seconds later, one more phrase is said, such as "Still with you, one more moment." A call never says more than two for one answer, and not the same one twice in a row. A key pressed or a hang-up stops a phrase at once.
+
+No phrase is said for an answer that matches a phrase or key of the step, or while the words are still being recognized. With a SIP trunk the sound waits until about 1.5 seconds after they stopped talking in an assistant step, so that the phrase comes first.
+
+The phrases come in the language of the flow (English or German), in the voice and speed calls use. They are prepared ahead of time, and one that is not ready is not said. Turn them off with **Say a short phrase first** under Settings > Voice calls > Assistant; **Hear the phrases** plays them. The two switches work independently.
+
+With Twilio the phrase is spoken by Twilio's voice at the start of the first round of waiting, also when the sound is off.
+
 ### Checks while you build
 
 The builder validates as you type. A problem is shown on the step, on the exact answer, and in the list under the canvas (select one to jump to its step). Save stays blocked until the list is empty:

@@ -19,6 +19,7 @@ import {
   interpretCall,
   recognitionHints,
   understandSpeech,
+  type CallFillers,
   type CallResponder,
   type FlowNodeRegistry,
   type SpeechTranscriber,
@@ -30,6 +31,7 @@ import {
   initialInterpreterState,
   isCompiledListenNode,
   THINKING_DELAY_MS,
+  type FillerPhrases,
   type CallCommand,
   type CompiledCallFlow,
   type CompiledListenNode,
@@ -47,6 +49,11 @@ import type {
   Thinking,
 } from "./outbound-call";
 import type { PlaybackResult } from "./rtp/session";
+import {
+  scheduleFillers,
+  type FillerClip,
+  type FillerCounts,
+} from "./waiting-phrases";
 
 /** The slice of an active call the runner needs (an `ActiveSipCall` fits). */
 export interface FlowCall {
@@ -102,6 +109,11 @@ export interface RunFlowArgs {
   }) => Promise<void | boolean>;
   /** 8 kHz PCM heard while a spoken answer is worked out; absent: silence. */
   thinkingSound?: Uint8Array;
+  /**
+   * Short phrases said when the assistant takes long, with their audio; the
+   * call id picks them.
+   */
+  fillers?: { callId: string; phrases: CallFillers };
   /** The call's template variables: their names are recognition hints. */
   variables?: Record<string, string>;
   /**
@@ -124,6 +136,38 @@ export interface RunFlowArgs {
  * this soon: it would start only to be faded out again.
  */
 export const THINKING_GRACE_MS = 600;
+
+/**
+ * With phrases to say, the sound of an assistant step waits this long after the
+ * caller stopped talking, so the usual order is silence, phrase, sound.
+ */
+export const FILLER_SOUND_HOLD_MS = 1500;
+
+/** The phrases of the call as audio, and how many of them were said. */
+interface Fillers {
+  callId: string;
+  phrases: FillerPhrases<FillerClip>;
+  counts: FillerCounts;
+}
+
+/** The phrases that have audio, as the phone line plays it. */
+function fillerClips(list: CallFillers["first"]): FillerClip[] {
+  return list.flatMap(({ text, audio }) =>
+    audio ? [{ text, pcm: ttsToPcm({ result: audio }) }] : [],
+  );
+}
+
+function fillersOf(fillers: RunFlowArgs["fillers"]): Fillers | undefined {
+  if (!fillers) return;
+  return {
+    callId: fillers.callId,
+    phrases: {
+      first: fillerClips(fillers.phrases.first),
+      longer: fillerClips(fillers.phrases.longer),
+    },
+    counts: { first: 0, longer: 0 },
+  };
+}
 
 /** The wait for what the call says to a spoken answer, until its first words. */
 interface Turn {
@@ -189,6 +233,7 @@ export async function runFlow({
   onSpeech,
   speech,
   thinkingSound,
+  fillers,
   variables,
   signal,
   answerPauseMs = ANSWER_PAUSE_MS,
@@ -206,6 +251,7 @@ export async function runFlow({
     });
   }
   const turn: Turn = {};
+  const phrases = fillersOf(fillers);
   // The speech engine of this language is made ready before the first question.
   void speech?.stt.prepare?.({ locale })?.catch(() => {});
   const quiet = async () => {
@@ -238,6 +284,7 @@ export async function runFlow({
           onSpeech,
           speech,
           thinkingSound,
+          fillers: phrases,
           variables,
           history: state.history ?? [],
           turn,
@@ -311,12 +358,14 @@ async function perform({
   onSpeech,
   speech,
   thinkingSound,
+  fillers,
   variables,
   history,
   turn,
   commands,
   log,
 }: {
+  fillers: Fillers | undefined;
   thinkingSound: RunFlowArgs["thinkingSound"];
   variables: RunFlowArgs["variables"];
   history: NonNullable<InterpreterState["history"]>;
@@ -386,6 +435,7 @@ async function perform({
           onSpeech,
           speech,
           thinkingSound,
+          fillers,
           variables,
           history,
           turn,
@@ -459,10 +509,12 @@ async function listenForSpeech({
   onSpeech,
   speech,
   thinkingSound,
+  fillers,
   variables,
   history,
   turn,
 }: {
+  fillers: Fillers | undefined;
   thinkingSound: RunFlowArgs["thinkingSound"];
   variables: RunFlowArgs["variables"];
   history: NonNullable<InterpreterState["history"]>;
@@ -526,12 +578,19 @@ async function listenForSpeech({
         heard.stream?.abort();
         return { type: "timeout", stepId: command.stepId };
       }
-      const handle = call.think({
+      const filled = step.mode === "assistant" ? fillers : undefined;
+      const thinking = call.think({
         sound: thinkingSound,
         delayMs: Math.max(
           THINKING_GRACE_MS,
           THINKING_DELAY_MS - heard.quietMs,
+          filled ? FILLER_SOUND_HOLD_MS - heard.quietMs : 0,
         ),
+      });
+      const { handle, asked } = withFillers({
+        thinking,
+        fillers: filled,
+        quietMs: heard.quietMs,
       });
       turn.thinking = { handle, stepId: command.stepId };
       const work = understandAnswer({
@@ -541,7 +600,15 @@ async function listenForSpeech({
         silenceMs: Math.round(heard.quietMs),
         locale,
         hints,
-        speech,
+        speech: {
+          ...speech,
+          assistant: {
+            respond: (args) => {
+              asked();
+              return speech.assistant.respond(args);
+            },
+          },
+        },
       });
       const first = await Promise.race([work, handle.interrupted]);
       if ("reason" in first) {
@@ -580,6 +647,41 @@ async function listenForSpeech({
       };
     }
   }
+}
+
+/**
+ * The wait, with the short phrases said into it once the assistant is asked.
+ * Ending the wait starts none further; one already started is heard in full.
+ */
+function withFillers({
+  thinking,
+  fillers,
+  quietMs,
+}: {
+  thinking: Thinking;
+  fillers: Fillers | undefined;
+  quietMs: number;
+}): { handle: Thinking; asked: () => void } {
+  if (!fillers) return { handle: thinking, asked: () => {} };
+  const schedule = scheduleFillers({
+    ...fillers,
+    quietMs,
+    say: (args) => thinking.interject(args),
+  });
+  return {
+    handle: {
+      interrupted: thinking.interrupted,
+      get pressed() {
+        return thinking.pressed;
+      },
+      interject: (args) => thinking.interject(args),
+      stop: () => {
+        schedule.cancel();
+        return thinking.stop();
+      },
+    },
+    asked: () => schedule.asked(),
+  };
 }
 
 /** Transcribe one spoken answer and let the assistant decide, timing both. */
