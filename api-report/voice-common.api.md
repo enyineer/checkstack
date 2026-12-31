@@ -1535,6 +1535,11 @@ function evaluateSpeechReadiness({ entries, }: { entries: readonly SpeechLibrary
 function evaluateSpeechUninstall({ entries, entryId, activeProviderUsesPlatformSpeech, }: { entries: readonly SpeechLibraryEntryStatus[]; entryId: string; activeProviderUsesPlatformSpeech: boolean; }): UninstallDecision
 ```
 
+### extractVariables
+```ts
+function extractVariables({ template }: { template: string; }): string[]
+```
+
 ### fillerAt
 ```ts
 function fillerAt<T>({ phrases, callId, said, }: { phrases: readonly T[]; callId: string; said: number; }): T | undefined

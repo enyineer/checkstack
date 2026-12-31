@@ -679,35 +679,46 @@ export function createCallAssistant(
       };
     }
 
+    /** The tool loop: every step looks something up or hands over the answer. */
+    const loop = ({ toolChoice }: { toolChoice: "required" | "auto" }) =>
+      attempt({
+        prompt: userPrompt,
+        tools: { ...sdkTools, [ANSWER_TOOL_NAME]: answerTool },
+        stopWhen: [stepCountIs(maxSteps), hasToolCall(ANSWER_TOOL_NAME)],
+        // The last allowed step has only the answer tool and must call it.
+        // The shared final-answer prompt is for chat: a call keeps its own.
+        prepareStep: (args) => {
+          const step = activation(args);
+          return step.system === undefined
+            ? {
+                activeTools: [...step.activeTools, ANSWER_TOOL_NAME],
+                toolChoice,
+              }
+            : {
+                activeTools: [ANSWER_TOOL_NAME],
+                toolChoice: "required",
+                system: `${system}\n\n${CALL_FINAL_STEP_NOTE}`,
+              };
+        },
+      });
+
     const attempts: Attempt[] = [];
     try {
       let rejected: unknown;
-      try {
-        attempts.push(
-          await attempt({
-            prompt: userPrompt,
-            tools: { ...sdkTools, [ANSWER_TOOL_NAME]: answerTool },
-            stopWhen: [
-              stepCountIs(maxSteps),
-              hasToolCall(ANSWER_TOOL_NAME),
-            ],
-            // The last allowed step has only the answer tool and must call it.
-            // The shared final-answer prompt is for chat: a call keeps its own.
-            prepareStep: (args) => {
-              const step = activation(args);
-              return step.system === undefined
-                ? { activeTools: [...step.activeTools, ANSWER_TOOL_NAME] }
-                : {
-                    activeTools: [ANSWER_TOOL_NAME],
-                    toolChoice: "required",
-                    system: `${system}\n\n${CALL_FINAL_STEP_NOTE}`,
-                  };
-            },
-          }),
-        );
-      } catch (error) {
-        if (signal.aborted || !rejectsTheRequest(error)) throw error;
-        rejected = error;
+      // Required, because a model left the choice often writes its answer as
+      // plain text first and has to be asked again while the caller waits. A
+      // server that does not know a required tool call is asked without it.
+      for (const toolChoice of ["required", "auto"] as const) {
+        try {
+          attempts.push(await loop({ toolChoice }));
+          rejected = undefined;
+          break;
+        } catch (error) {
+          if (signal.aborted || !rejectsTheRequest(error)) throw error;
+          rejected = error;
+          // Lookups already ran: the request below goes on from them.
+          if (soFar.length > 0) break;
+        }
       }
       const first = attempts[0];
       const done =

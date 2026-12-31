@@ -309,6 +309,7 @@
       "ensurePositions": "function",
       "evaluateSpeechReadiness": "function",
       "evaluateSpeechUninstall": "function",
+      "extractVariables": "function",
       "fillerAt": "function",
       "fillerPhrases": "function",
       "fillerTexts": "function",

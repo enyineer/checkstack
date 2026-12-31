@@ -18,3 +18,6 @@ system has been degraded.
 German refusals and changes of mind are understood: "ich übernehme das nicht" or "ich übernehme das, ach nein, geben
 Sie es weiter" no longer acknowledges the alert. Only a short, plain answer is taken by its phrase alone; a longer one
 is decided by the assistant, when the flow uses it.
+
+Answers come faster with models that used to write their answer as plain text first, because the first request already
+requires a proper one. A test call no longer mixes sample data the flow never mentions into the assistant's answers.

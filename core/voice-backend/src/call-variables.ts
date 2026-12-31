@@ -2,6 +2,8 @@ import { PROBLEM_REFERENCE_KIND } from "@checkstack/problems-common";
 import {
   CallFactsSchema,
   SAMPLE_VARIABLES,
+  extractVariables,
+  type FlowGraph,
   describeSince,
 } from "@checkstack/voice-common";
 import type { CallFacts } from "@checkstack/common";
@@ -83,13 +85,25 @@ export function buildCallFacts({
     : undefined;
 }
 
-/** The variables of a test call: sample values, with the instance name real. */
+/**
+ * The variables of a test call: sample values for those the flow's own texts
+ * use, with the instance name real. The others are left out: the assistant
+ * would otherwise talk about a sample system the call never mentioned.
+ */
 export function buildTestVariables({
   instanceName,
+  graph,
 }: {
   instanceName: string;
+  graph: FlowGraph;
 }): Record<string, string> {
-  return { ...SAMPLE_VARIABLES, "instance.name": instanceName };
+  const used = new Set(extractVariables({ template: JSON.stringify(graph) }));
+  return {
+    ...Object.fromEntries(
+      Object.entries(SAMPLE_VARIABLES).filter(([name]) => used.has(name)),
+    ),
+    "instance.name": instanceName,
+  };
 }
 
 const E164 = /^\+[1-9]\d{6,14}$/;

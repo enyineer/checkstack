@@ -893,7 +893,10 @@ export function createVoiceRouter(
         language,
         graph: input.graph,
         providerId: input.providerId,
-        variables: buildTestVariables({ instanceName: deps.instanceName() }),
+        variables: buildTestVariables({
+          instanceName: deps.instanceName(),
+          graph: input.graph,
+        }),
         ...(channelTimeZone ? { context: { channelTimeZone } } : {}),
       });
     }),

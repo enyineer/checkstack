@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import {
   buildCallVariables,
+  buildTestVariables,
   describeSince,
   isDialable,
   normalizeAddress,
@@ -95,5 +96,32 @@ describe("dialable addresses", () => {
       "+49151234567",
     );
     expect(normalizeAddress({ address: "sip:a@b.c" })).toBe("sip:a@b.c");
+  });
+});
+
+describe("buildTestVariables", () => {
+  const graphSaying = (text: string) => ({
+    entryNodeId: "a",
+    nodes: [{ id: "a", type: "voice.say", source: "fixed", text: { en: text } }],
+    edges: [],
+  });
+
+  it("gives sample values only to what the flow says, so the assistant invents no other alert", () => {
+    expect(
+      buildTestVariables({
+        instanceName: "Home",
+        graph: graphSaying("This is a test: Schwifty is slow."),
+      }),
+    ).toEqual({ "instance.name": "Home" });
+    expect(
+      buildTestVariables({
+        instanceName: "Home",
+        graph: graphSaying("{{problem.title}} on {{ system.name }}"),
+      }),
+    ).toEqual({
+      "instance.name": "Home",
+      "problem.title": "High error rate",
+      "system.name": "Checkout API",
+    });
   });
 });

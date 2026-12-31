@@ -306,7 +306,9 @@ describe("the terminal answer tool", () => {
     expect(ran).toHaveLength(3);
     expect(toolNames(requests.at(-1)!)).toEqual([ANSWER_TOOL_NAME]);
     expect(requests.at(-1)!.toolChoice).toEqual({ type: "required" });
-    expect(requests[0]!.toolChoice).toEqual({ type: "auto" });
+    // Every step before it too, but there with the lookups to choose from.
+    expect(requests[0]!.toolChoice).toEqual({ type: "required" });
+    expect(toolNames(requests[0]!)).toContain("problems_listProblems");
   });
 });
 
@@ -436,6 +438,27 @@ describe("a model that does not call the answer tool", () => {
       text: ANSWER,
     });
     expect(requests.at(-1)!.toolChoice).toEqual({ type: "auto" });
+  });
+
+  it("goes on without a required tool call when the server rejects it from the start", async () => {
+    const { engine, requests } = setup({
+      script: [
+        () => {
+          throw new APICallError({
+            message: "tool_choice is not supported",
+            url: "https://example.test/v1",
+            requestBodyValues: {},
+            statusCode: 400,
+          });
+        },
+        reply({ answer: { kind: "speak", text: ANSWER } }),
+      ],
+    });
+    expect(await engine.respond(ask())).toEqual({ kind: "speak", text: ANSWER });
+    expect(requests.map(({ toolChoice }) => toolChoice)).toEqual([
+      { type: "required" },
+      { type: "auto" },
+    ]);
   });
 
   it("makes no second request for a person who has used up the spend cap meanwhile", async () => {

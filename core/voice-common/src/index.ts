@@ -31,6 +31,7 @@ export {
 export { phoneProviderProblemMessages } from "./problem-messages";
 export {
   SAMPLE_VARIABLES,
+  extractVariables,
   VOICE_TEMPLATE_VARIABLES,
   type VoiceVariableName,
   readableTemplate,
