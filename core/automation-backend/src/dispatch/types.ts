@@ -373,6 +373,17 @@ export interface RunStore {
   // Waiting runs (`queued` mode). Like the other reads, an omitted
   // `contextKey` means the whole automation.
   countQueuedRuns(automationId: string, contextKey?: string | null): Promise<number>;
+  /**
+   * Whether the queue that is full now already has its `skipped` run: one that
+   * arrived after the oldest run still waiting.
+   */
+  hasQueueFullRun(args: {
+    automationId: string;
+    contextKey?: string | null;
+    reason: string;
+  }): Promise<boolean>;
+  /** Count an event that started no run because the automation was busy. */
+  recordSkippedEvent(automationId: string): Promise<void>;
   /** The context keys that have waiting runs. */
   listQueuedContextKeys(automationId: string): Promise<Array<string | null>>;
   /** The waiting run that arrived first. */

@@ -204,7 +204,9 @@ Hooks of the plugin:
 
 A run starts when no run of its bucket is `running` or `waiting`. The decision is taken under the same advisory lock as the arrival of an event, and `pending` becomes `running` (with the run state) in one conditional update, so no instance starts a run twice. A run that ends enqueues a job on `automation-queue-drain` (`dispatch/run-queue.ts`); the stalled-run sweeper asks again for every automation with waiting runs, which covers an instance that died in between. A new event counts `pending` runs as active, so it never passes them.
 
-Limits: 100 waiting runs per bucket (`QUEUE_LIMIT`), 1000 per automation (`AUTOMATION_QUEUE_LIMIT`). Beyond them a `skipped` run records the event.
+Limits: 100 waiting runs per bucket (`QUEUE_LIMIT`), 1000 per automation (`AUTOMATION_QUEUE_LIMIT`). Beyond them the event is only counted, and one `skipped` run records each filled queue (`hasQueueFullRun`: a later one than the oldest run still waiting).
+
+Every event a mode turns away (`single`, the `parallel` limit, a full queue) increments `automations.skipped_count` and sets `last_skipped_at` in one `UPDATE`. Both are exposed as `skippedEvents` on an automation and start over when `mode`, `max_runs` or `concurrency_scope` change.
 
 Every suspend survives a process restart: the durable row is the source of truth, the queue job is just the wake signal, and one instance at a time holds the lease of a run, so no run double-fires.
 

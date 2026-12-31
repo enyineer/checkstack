@@ -66,6 +66,12 @@ export const automations = pgTable(
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
     /**
+     * Events that started no run because the mode or the queue limit turned
+     * them away. Starts over when the run settings of the definition change.
+     */
+    skippedCount: integer("skipped_count").notNull().default(0),
+    lastSkippedAt: timestamp("last_skipped_at"),
+    /**
      * True when the definition mentions a secret reference (`${{ secrets.NAME }}`
      * or a `secretEnv` mapping). Generated, so it can never drift from the
      * definition. The secret-usage contributor reads only these rows (a partial

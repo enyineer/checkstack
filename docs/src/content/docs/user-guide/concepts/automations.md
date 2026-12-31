@@ -298,6 +298,8 @@ In the editor these are under **Advanced**. **If it is already running** offers 
 
 In `single` and `parallel` mode, an event that arrives while the automation is busy starts nothing and leaves no run. Use `queued` when every event must be handled.
 
+The automation page counts these events: **Skipped 3 events while a run was active, last at ...**, with a link to the setting. The count starts over when you change **If it is already running**, **What counts as already running** or **Most runs at the same time**. The assistant reads the same count as `skippedEvents`.
+
 ### Waiting runs (`queued`)
 
 A waiting run is in the run list as **Waiting for the run before it**. You can open it and press **Cancel run**; the next one then takes its turn.
@@ -305,7 +307,7 @@ A waiting run is in the run list as **Waiting for the run before it**. You can o
 - **The event is judged when it arrives.** The trigger filter and the conditions are evaluated once, then. The run keeps the data of the event as it was at that moment. Live state, and results of earlier runs, are read when the run starts.
 - **A run that waits is in progress.** A run that sits in a delay or a wait step keeps the next one waiting until it ends.
 - **Every end counts.** The next run starts after a run succeeded, failed, was canceled or timed out. It also survives a restart of Checkstack. If starting it gets lost, a periodic check starts it within about a minute.
-- **The queue has a limit.** At most 100 runs wait per concurrency group (the whole automation, or one system or issue), and at most 1000 per automation. An event beyond that is recorded as a run with the status **Skipped** and the reason.
+- **The queue has a limit.** At most 100 runs wait per concurrency group (the whole automation, or one system or issue), and at most 1000 per automation. An event beyond that is counted like other skipped events. The run list gets one run with the status **Skipped** and the reason for each filled queue, not one per event.
 - **Turning an automation off cancels what waits.** Deleting it removes its runs.
 - **Runs you start by hand do not wait**, but events wait for them.
 

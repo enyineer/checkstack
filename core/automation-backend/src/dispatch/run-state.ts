@@ -9,7 +9,17 @@
  */
 import { automationRunsCounter } from "../usage-counter";
 import { toRecord } from "@checkstack/common";
-import { and, desc, eq, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  sql,
+  gte,
+} from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/common";
 import {
@@ -24,6 +34,7 @@ import {
   automationRuns,
   automationWaitLocks,
   automationWakeIndex,
+  automations,
 } from "../schema";
 import { DwellGoneError } from "./types";
 import type {
@@ -201,7 +212,12 @@ export function createRunStore(
             queuedEvent: input.queued ?? null,
             ...(input.skipped === undefined
               ? {}
-              : { errorMessage: input.skipped, finishedAt: new Date() }),
+              : {
+                  errorMessage: input.skipped,
+                  finishedAt: new Date(),
+                  // Compared with `queuedAt`, so from the same clock.
+                  startedAt: queuedNow,
+                }),
           })
           .returning({ id: automationRuns.id });
         if (!inserted) throw new Error("createRun: insert returned no rows");
@@ -375,6 +391,42 @@ export function createRunStore(
         .from(automationRuns)
         .where(queuedRunsPredicate(automationId, contextKey));
       return rows[0]?.count ?? 0;
+    },
+
+    async hasQueueFullRun({ automationId, contextKey, reason }): Promise<boolean> {
+      const oldestWaiting = db
+        .select({ at: sql`min(${automationRuns.queuedAt})` })
+        .from(automationRuns)
+        .where(queuedRunsPredicate(automationId, contextKey));
+      const rows = await db
+        .select({ id: automationRuns.id })
+        .from(automationRuns)
+        .where(
+          and(
+            eq(automationRuns.automationId, automationId),
+            eq(automationRuns.status, "skipped"),
+            eq(automationRuns.errorMessage, reason),
+            contextKey === undefined
+              ? undefined
+              : contextKey === null
+                ? isNull(automationRuns.contextKey)
+                : eq(automationRuns.contextKey, contextKey),
+            gte(automationRuns.startedAt, sql`(${oldestWaiting})`),
+          ),
+        )
+        .limit(1);
+      return rows.length > 0;
+    },
+
+    async recordSkippedEvent(automationId): Promise<void> {
+      // One statement, so events dropped at once on several instances all count.
+      await db
+        .update(automations)
+        .set({
+          skippedCount: sql`${automations.skippedCount} + 1`,
+          lastSkippedAt: new Date(),
+        })
+        .where(eq(automations.id, automationId));
     },
 
     async listQueuedContextKeys(automationId) {

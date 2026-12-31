@@ -873,7 +873,7 @@ export interface CheckstackClient {
      */
     explainRun: InferClient<typeof AutomationApi>["explainRun"];
     /**
-     * Get one automation with its full definition (triggers, conditions, actions).
+     * Get one automation with its full definition (triggers, conditions, actions) and skippedEvents, the events it turned away because it was busy.
      */
     getAutomation: InferClient<typeof AutomationApi>["getAutomation"];
     /**

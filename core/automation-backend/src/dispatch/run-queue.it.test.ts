@@ -145,6 +145,17 @@ describe.skipIf(!isIntegrationEnabled())("queued mode", () => {
     return { pods, drain, crash, executed };
   };
 
+  const counter = async () => {
+    const [row] = await testDb.db
+      .select({
+        count: schema.automations.skippedCount,
+        lastAt: schema.automations.lastSkippedAt,
+        updatedAt: schema.automations.updatedAt,
+      })
+      .from(schema.automations);
+    if (!row) throw new Error("the automation is stored");
+    return row;
+  };
   const rows = () =>
     testDb.db
       .select()
@@ -289,16 +300,83 @@ describe.skipIf(!isIntegrationEnabled())("queued mode", () => {
     expect(executed()).toEqual(["b1", "a1", "a2", "b2"]);
   });
 
-  it(`records what arrives behind ${QUEUE_LIMIT} waiting runs as skipped`, async () => {
-    const { pods } = await setup();
+  it(`counts what arrives behind ${QUEUE_LIMIT} waiting runs and records one run per filled queue`, async () => {
+    const { pods, drain } = await setup();
     const [a] = pods;
-    for (let i = 0; i <= QUEUE_LIMIT + 2; i++) await a.fire(String(i));
+    for (let i = 0; i <= QUEUE_LIMIT + 3; i++) await a.fire(String(i));
     expect(await inStatus("pending")).toHaveLength(QUEUE_LIMIT);
     const skipped = await inStatus("skipped");
-    expect(ids(skipped)).toEqual([String(QUEUE_LIMIT + 1), String(QUEUE_LIMIT + 2)]);
+    expect(ids(skipped)).toEqual([String(QUEUE_LIMIT + 1)]);
     expect(skipped[0]?.errorMessage).toContain(`${QUEUE_LIMIT} runs were already waiting`);
     expect(skipped[0]?.finishedAt).not.toBeNull();
+    expect((await counter()).count).toBe(3);
+
+    // One place frees and fills again: the same queue, so no second row.
+    await a.release();
+    await drain();
+    await a.fire("refill");
+    await a.fire("lost-again");
+    expect(await inStatus("skipped")).toHaveLength(1);
+    expect((await counter()).count).toBe(4);
   }, 60_000);
+
+  it("counts an event dropped in single mode without touching the edit time", async () => {
+    const { pods } = await setup({ mode: "single" });
+    const [a, b] = pods;
+    await a.fire("1");
+    const before = await counter();
+    expect(before).toMatchObject({ count: 0, lastAt: null });
+    await a.fire("2");
+    await b.fire("3");
+    const after = await counter();
+    expect(after.count).toBe(2);
+    expect(after.lastAt).not.toBeNull();
+    expect(after.updatedAt).toEqual(before.updatedAt);
+    expect(await rows()).toHaveLength(1);
+    expect((await a.automationStore.getById(AUTOMATION))?.skippedEvents).toEqual({
+      count: 2,
+      lastAt: expect.any(Date),
+    });
+  });
+
+  it("counts every event the parallel limit drops, also when two instances drop at once", async () => {
+    const { pods } = await setup({ mode: "parallel", max_runs: 2 });
+    await Promise.all(Array.from({ length: 20 }, (_, i) => pods[i % 2 ? 1 : 0].fire(String(i))));
+    expect(await rows()).toHaveLength(2);
+    expect((await counter()).count).toBe(18);
+  });
+
+  it("starts the count over when the mode or the limit changes, and only then", async () => {
+    const { pods } = await setup({ mode: "single" });
+    const [a] = pods;
+    await a.fire("1");
+    await a.fire("2");
+    const stored = await a.automationStore.getById(AUTOMATION);
+    if (!stored) throw new Error("the automation is stored");
+    expect(stored.skippedEvents?.count).toBe(1);
+
+    const renamed = await a.automationStore.update({
+      id: AUTOMATION,
+      name: "Renamed",
+      definition: { ...stored.definition, name: "Renamed" },
+    });
+    expect(renamed.skippedEvents?.count).toBe(1);
+
+    for (const change of [
+      { mode: "parallel" },
+      { max_runs: 3 },
+      { concurrency_scope: "context_key" },
+    ] as const) {
+      await testDb.db.update(schema.automations).set({ skippedCount: 5, lastSkippedAt: new Date() });
+      const current = await a.automationStore.getById(AUTOMATION);
+      if (!current) throw new Error("the automation is stored");
+      const changed = await a.automationStore.update({
+        id: AUTOMATION,
+        definition: { ...current.definition, ...change },
+      });
+      expect(changed.skippedEvents).toBeUndefined();
+    }
+  });
 
   it("cancels what waits when the automation is turned off, by any instance", async () => {
     const { pods, drain, executed } = await setup();

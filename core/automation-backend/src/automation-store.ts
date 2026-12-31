@@ -18,6 +18,7 @@ import { z } from "zod";
 import {
   AutomationDefinitionSchema,
   StoredAutomationDefinitionSchema,
+  type AutomationDefinition,
   type Automation,
   type AutomationStatus,
   type CreateAutomationInput,
@@ -121,6 +122,21 @@ export interface AutomationStore {
   listEnabled(): Promise<LoadedAutomation[]>;
 }
 
+/** Whether "If it is already running" means something else now. */
+function runSettingsChanged({
+  before,
+  after,
+}: {
+  before: AutomationDefinition;
+  after: AutomationDefinition;
+}): boolean {
+  return (
+    before.mode !== after.mode ||
+    before.max_runs !== after.max_runs ||
+    before.concurrency_scope !== after.concurrency_scope
+  );
+}
+
 function mapToAutomation(
   row: typeof automations.$inferSelect,
 ): Automation {
@@ -134,6 +150,9 @@ function mapToAutomation(
     definition,
     runAs: row.runAsApplicationId ?? null,
     managedBy: row.managedBy ?? undefined,
+    ...(row.skippedCount > 0 && row.lastSkippedAt
+      ? { skippedEvents: { count: row.skippedCount, lastAt: row.lastSkippedAt } }
+      : {}),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -241,6 +260,11 @@ export function createAutomationStore(
       if (input.definition !== undefined) {
         const parsed = AutomationDefinitionSchema.parse(input.definition);
         set.definition = parsed;
+        // The count of skipped events says something about these settings.
+        if (runSettingsChanged({ before: existing.definition, after: parsed })) {
+          set.skippedCount = 0;
+          set.lastSkippedAt = null;
+        }
       }
 
       return withHook({

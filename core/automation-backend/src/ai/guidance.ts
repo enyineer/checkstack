@@ -186,9 +186,11 @@ export const AUTOMATION_DEBUGGING_INSTRUCTION =
   "its automation is in mode queued and another run is still going (find that " +
   "one with {{tool:automation.listRuns}} and status running or waiting); " +
   "{{tool:automation.cancelRun}} drops the waiting event. A skipped run whose " +
-  "errorMessage says that runs were already waiting was lost to the queue limit. " +
-  "In mode single or parallel an event that arrives while the runs are busy " +
-  "starts nothing and leaves no run: use mode queued when every event must be " +
+  "errorMessage says that runs were already waiting marks a full queue. " +
+  "Events a busy automation turned away (mode single, the parallel limit or a " +
+  "full queue) leave no run of their own: getAutomation and listAutomations " +
+  "report them as skippedEvents (count and last time). Use mode queued when " +
+  "every event must be " +
   "handled. To answer why an automation did NOT fire, " +
   "call {{tool:automation.checkEvent}} with the automation id (it uses the " +
   "last real event, or pass a payload or run id); it shows which trigger gate " +

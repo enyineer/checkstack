@@ -63,8 +63,18 @@ export function concurrencyScopeKey({
   return definition.concurrency_scope === "context_key" ? contextKey : undefined;
 }
 
+/** A queue that takes no more runs. */
+export interface FullQueue {
+  reason: string;
+  /** The bucket that is full; absent when the whole automation is. */
+  contextKey: string | null | undefined;
+}
+
+const LATER_ARE_COUNTED =
+  "Later events are only counted on the automation page.";
+
 /** Why a queue takes no more runs, or undefined while it does. */
-export async function queueFullReason({
+export async function fullQueue({
   runStore,
   automationId,
   scopeKey,
@@ -72,15 +82,21 @@ export async function queueFullReason({
   runStore: Pick<RunStore, "countQueuedRuns">;
   automationId: string;
   scopeKey: string | null | undefined;
-}): Promise<string | undefined> {
+}): Promise<FullQueue | undefined> {
   if ((await runStore.countQueuedRuns(automationId, scopeKey)) >= QUEUE_LIMIT) {
-    return `Skipped: ${QUEUE_LIMIT} runs were already waiting${scopeKey === undefined ? "" : " for the same system or incident"}.`;
+    return {
+      reason: `Skipped: ${QUEUE_LIMIT} runs were already waiting${scopeKey === undefined ? "" : " for the same system or incident"}. ${LATER_ARE_COUNTED}`,
+      contextKey: scopeKey,
+    };
   }
   if (
     scopeKey !== undefined &&
     (await runStore.countQueuedRuns(automationId)) >= AUTOMATION_QUEUE_LIMIT
   ) {
-    return `Skipped: ${AUTOMATION_QUEUE_LIMIT} runs of this automation were already waiting.`;
+    return {
+      reason: `Skipped: ${AUTOMATION_QUEUE_LIMIT} runs of this automation were already waiting. ${LATER_ARE_COUNTED}`,
+      contextKey: undefined,
+    };
   }
   return undefined;
 }

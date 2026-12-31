@@ -140,7 +140,7 @@ export const automationContract = {
       label: "Get automation",
       effect: "read",
       description:
-        "Get one automation with its full definition (triggers, conditions, actions). Find the id with {{tool:automation.listAutomations}}.",
+        "Get one automation with its full definition (triggers, conditions, actions) and skippedEvents, the events it turned away because it was busy. Find the id with {{tool:automation.listAutomations}}.",
     },
     userType: "authenticated",
     access: [automationAccess.read],

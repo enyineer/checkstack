@@ -1176,6 +1176,16 @@ export const AutomationSchema = z.object({
     .object({ reasons: z.array(z.string()) })
     .optional()
     .describe("Why the stored automation cannot run as written, when it cannot."),
+  /**
+   * Events that started no run because the automation was busy (mode `single`,
+   * the limit of `parallel`, a full queue). Absent while nothing was skipped.
+   */
+  skippedEvents: z
+    .object({ count: z.number().int(), lastAt: z.coerce.date() })
+    .optional()
+    .describe(
+      "Events that started no run because a run was active (mode `single`, the limit of `parallel`, or a full queue of `queued`): how many and when the last one arrived. Counted since the mode, the limit or what counts as already running was last changed. Absent when none was skipped.",
+    ),
   createdAt: z.coerce.date(),
   updatedAt: z.coerce.date(),
 });

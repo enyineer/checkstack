@@ -8,7 +8,7 @@ import {
   AUTOMATION_QUEUE_LIMIT,
   createQueueDrainRequester,
   drainRunQueue,
-  queueFullReason,
+  fullQueue,
   QUEUE_DRAIN_QUEUE_NAME,
   QUEUE_LIMIT,
 } from "./run-queue";
@@ -140,25 +140,25 @@ describe("the queue limit", () => {
   });
 
   it("holds per concurrency bucket", async () => {
-    const reason = await queueFullReason({
+    const reason = await fullQueue({
       runStore: full({ bucket: QUEUE_LIMIT, automation: QUEUE_LIMIT }),
       automationId: "a",
       scopeKey: "system",
     });
-    expect(reason).toContain("same system or incident");
+    expect(reason?.reason).toContain("same system or incident");
   });
 
   it("holds over all context keys of one automation", async () => {
-    const reason = await queueFullReason({
+    const reason = await fullQueue({
       runStore: full({ bucket: 0, automation: AUTOMATION_QUEUE_LIMIT }),
       automationId: "a",
       scopeKey: "system",
     });
-    expect(reason).toContain("of this automation");
+    expect(reason?.reason).toContain("of this automation");
   });
 
   it("takes a run below both limits", async () => {
-    const reason = await queueFullReason({
+    const reason = await fullQueue({
       runStore: full({ bucket: QUEUE_LIMIT - 1, automation: 5 }),
       automationId: "a",
       scopeKey: "system",

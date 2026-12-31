@@ -112,7 +112,7 @@ type Automation = z.infer<typeof AutomationSchema>;
 
 ### AutomationApi
 ```ts
-const AutomationApi: ClientDefinition<{ getRunRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, z.core.$ ...[len=58534 sha1=6c83e5e9bc87]
+const AutomationApi: ClientDefinition<{ getRunRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, z.core.$ ...[len=59124 sha1=a45ef5a0c9dd]
 ```
 
 ### AutomationArtifact
@@ -187,7 +187,7 @@ type AutomationListItem = z.infer<typeof AutomationListItemSchema>;
 
 ### AutomationListItemSchema
 ```ts
-const AutomationListItemSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodOptional<z.ZodString>; group: z.ZodOptional<z.ZodString>; status: z.ZodEnum<{ enabled: "enabled"; disabled: "disabled"; }>; definition: z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; triggers: z.ZodArray<z.ZodObject<{ id: z.ZodOptional<z.ZodString>; event: z.ZodString; fil ...[len=3014 sha1=324d0c1b65c0]
+const AutomationListItemSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodOptional<z.ZodString>; group: z.ZodOptional<z.ZodString>; status: z.ZodEnum<{ enabled: "enabled"; disabled: "disabled"; }>; definition: z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; triggers: z.ZodArray<z.ZodObject<{ id: z.ZodOptional<z.ZodString>; event: z.ZodString; fil ...[len=3132 sha1=d367fe3d506d]
 ```
 
 ### AutomationManifestSchema
@@ -227,7 +227,7 @@ const AutomationRunStepSchema: z.ZodObject<{ id: z.ZodString; runId: z.ZodString
 
 ### AutomationSchema
 ```ts
-const AutomationSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodOptional<z.ZodString>; group: z.ZodOptional<z.ZodString>; status: z.ZodEnum<{ enabled: "enabled"; disabled: "disabled"; }>; definition: z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; triggers: z.ZodArray<z.ZodObject<{ id: z.ZodOptional<z.ZodString>; event: z.ZodString; filter: z.Z ...[len=2640 sha1=3eaed328f891]
+const AutomationSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodOptional<z.ZodString>; group: z.ZodOptional<z.ZodString>; status: z.ZodEnum<{ enabled: "enabled"; disabled: "disabled"; }>; definition: z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; triggers: z.ZodArray<z.ZodObject<{ id: z.ZodOptional<z.ZodString>; event: z.ZodString; filter: z.Z ...[len=2758 sha1=55130dd8a232]
 ```
 
 ### AutomationStatus
@@ -852,7 +852,7 @@ type SavedAutomation = z.infer<typeof SavedAutomationSchema>;
 
 ### SavedAutomationSchema
 ```ts
-const SavedAutomationSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodOptional<z.ZodString>; group: z.ZodOptional<z.ZodString>; status: z.ZodEnum<{ enabled: "enabled"; disabled: "disabled"; }>; definition: z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; triggers: z.ZodArray<z.ZodObject<{ id: z.ZodOptional<z.ZodString>; event: z.ZodString; filter ...[len=2815 sha1=2db5a9eda44e]
+const SavedAutomationSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodOptional<z.ZodString>; group: z.ZodOptional<z.ZodString>; status: z.ZodEnum<{ enabled: "enabled"; disabled: "disabled"; }>; definition: z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; triggers: z.ZodArray<z.ZodObject<{ id: z.ZodOptional<z.ZodString>; event: z.ZodString; filter ...[len=2933 sha1=2a8cca16b31f]
 ```
 
 ### ScriptTestContext
@@ -1252,7 +1252,7 @@ const automationCapabilities: Record<"view" | "edit" | "manageSettings" | "run",
 
 ### automationContract
 ```ts
-const automationContract: { getRunRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, z.core.$ZodTypeInter ...[len=58521 sha1=91ec1856776f]
+const automationContract: { getRunRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, z.core.$ZodTypeInter ...[len=59111 sha1=f691c5430819]
 ```
 
 ### automationDefinitionBrokenProblem

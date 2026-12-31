@@ -211,6 +211,13 @@
       "when": 1798691963981,
       "tag": "0029_large_magdalene",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798693659663,
+      "tag": "0030_cooing_shooting_star",
+      "breakpoints": true
     }
   ]
 }

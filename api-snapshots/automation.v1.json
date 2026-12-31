@@ -3524,6 +3524,22 @@
               "null"
             ]
           },
+          "skippedEvents": {
+            "additionalProperties": false,
+            "properties": {
+              "count": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "lastAt": {}
+            },
+            "required": [
+              "count",
+              "lastAt"
+            ],
+            "type": "object"
+          },
           "status": {
             "enum": [
               "enabled",
@@ -5276,6 +5292,22 @@
               "string",
               "null"
             ]
+          },
+          "skippedEvents": {
+            "additionalProperties": false,
+            "properties": {
+              "count": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "lastAt": {}
+            },
+            "required": [
+              "count",
+              "lastAt"
+            ],
+            "type": "object"
           },
           "status": {
             "enum": [
@@ -10847,6 +10879,22 @@
                     "null"
                   ]
                 },
+                "skippedEvents": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "count": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer"
+                    },
+                    "lastAt": {}
+                  },
+                  "required": [
+                    "count",
+                    "lastAt"
+                  ],
+                  "type": "object"
+                },
                 "status": {
                   "enum": [
                     "enabled",
@@ -13828,6 +13876,22 @@
               "null"
             ]
           },
+          "skippedEvents": {
+            "additionalProperties": false,
+            "properties": {
+              "count": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "lastAt": {}
+            },
+            "required": [
+              "count",
+              "lastAt"
+            ],
+            "type": "object"
+          },
           "status": {
             "enum": [
               "enabled",
@@ -16774,6 +16838,22 @@
               "string",
               "null"
             ]
+          },
+          "skippedEvents": {
+            "additionalProperties": false,
+            "properties": {
+              "count": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "lastAt": {}
+            },
+            "required": [
+              "count",
+              "lastAt"
+            ],
+            "type": "object"
           },
           "status": {
             "enum": [

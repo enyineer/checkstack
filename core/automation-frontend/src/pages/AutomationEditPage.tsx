@@ -106,6 +106,7 @@ import { AutomationNameField } from "../components/AutomationNameField";
 import { RunAsServiceAccountPicker } from "../components/RunAsServiceAccountPicker";
 import { AutomationTabs } from "../components/AutomationTabs";
 import { RunNowDialog } from "../components/RunNowDialog";
+import { SkippedEventsNotice } from "../components/SkippedEventsNotice";
 import {
   blockerAnchor,
   summarizeBlockingIssues,
@@ -796,6 +797,19 @@ const AutomationEditContent: React.FC = () => {
   const showRunAsError = !!runAsError && visibility.isVisible(FIELD_KEYS.runAs);
   const { openCard } = visibility;
   const [advancedOpen, setAdvancedOpen] = React.useState(false);
+  // Set to bring "If it is already running" into view once the section is open.
+  const [showingRunSettings, setShowingRunSettings] = React.useState(false);
+  const showRunSettings = () => {
+    setAdvancedOpen(true);
+    setShowingRunSettings(true);
+  };
+  React.useEffect(() => {
+    if (!showingRunSettings) return;
+    const select = document.querySelector<HTMLElement>("#mode");
+    select?.scrollIntoView({ block: "center" });
+    select?.focus();
+    setShowingRunSettings(false);
+  }, [showingRunSettings]);
 
   // What blocks the save, in page order: the save bar links to each.
   const blockers = React.useMemo(
@@ -1009,6 +1023,12 @@ const AutomationEditContent: React.FC = () => {
                     </ul>
                   </AlertDescription>
                 </Alert>
+              )}
+              {loadQuery.data?.skippedEvents && (
+                <SkippedEventsNotice
+                  skippedEvents={loadQuery.data.skippedEvents}
+                  onShowSetting={showRunSettings}
+                />
               )}
               {validationWarnings.length > 0 && (
                 <Alert tone="warning" className="mb-2">

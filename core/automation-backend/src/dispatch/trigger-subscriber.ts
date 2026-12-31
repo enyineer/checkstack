@@ -36,7 +36,8 @@ import { prepareRun, resumeRun, type PreparedRun } from "./engine";
 import {
   concurrencyLockKey,
   concurrencyScopeKey,
-  queueFullReason,
+  fullQueue,
+  type FullQueue,
 } from "./run-queue";
 import { forEachSettled } from "./for-each-settled";
 import { loadAutomation } from "./load-automation";
@@ -1185,7 +1186,6 @@ async function respectConcurrencyMode(
     await deps.requestQueueDrain?.({ automationId: automation.id });
     return;
   }
-  if (created.kind === "skipped") return;
   const { runId } = created;
   try {
     await prepared.execute({ runId });
@@ -1200,9 +1200,7 @@ async function respectConcurrencyMode(
 type CreatedRun =
   | { kind: "started"; runId: string }
   /** Waits for the run before it. */
-  | { kind: "queued" }
-  /** Recorded as skipped: too many already wait. */
-  | { kind: "skipped" };
+  | { kind: "queued" };
 
 /** Create the run unless the mode says no. Runs under the concurrency lock. */
 async function createRunIfAllowed({
@@ -1229,7 +1227,7 @@ async function createRunIfAllowed({
     return;
   }
   let queued = false;
-  let full: string | undefined;
+  let full: FullQueue | undefined;
   switch (args.problem === undefined ? definition.mode : undefined) {
     case "single": {
       const active = await args.deps.runStore.hasActiveRun(
@@ -1240,6 +1238,7 @@ async function createRunIfAllowed({
         args.deps.logger.debug(
           `Skipping trigger for ${automationId} — single mode and a run is active`,
         );
+        await args.deps.runStore.recordSkippedEvent(automationId);
         return;
       }
       break;
@@ -1253,6 +1252,7 @@ async function createRunIfAllowed({
         args.deps.logger.debug(
           `Skipping trigger for ${automationId} — parallel limit reached (${count}/${definition.max_runs})`,
         );
+        await args.deps.runStore.recordSkippedEvent(automationId);
         return;
       }
       break;
@@ -1262,7 +1262,7 @@ async function createRunIfAllowed({
       // new event cannot pass them.
       queued = await args.deps.runStore.hasActiveRun(automationId, scopeKey);
       if (queued) {
-        full = await queueFullReason({
+        full = await fullQueue({
           runStore: args.deps.runStore,
           automationId,
           scopeKey,
@@ -1287,8 +1287,14 @@ async function createRunIfAllowed({
 
   try {
     if (full !== undefined) {
-      await prepared.skip({ reason: full });
-      return { kind: "skipped" };
+      // A flapping source is counted; the run list gets one run per filled queue.
+      await args.deps.runStore.recordSkippedEvent(automationId);
+      const recorded = await args.deps.runStore.hasQueueFullRun({
+        automationId,
+        ...full,
+      });
+      if (!recorded) await prepared.skip({ reason: full.reason });
+      return;
     }
     if (queued) {
       await prepared.enqueue();

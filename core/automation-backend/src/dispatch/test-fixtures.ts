@@ -204,6 +204,19 @@ export function createInMemoryRunStore(opts?: {
       return cancelled;
     },
 
+    async hasQueueFullRun({ automationId, contextKey, reason }) {
+      const all = [...runs.values()];
+      const [oldest] = waiting(automationId, contextKey);
+      return (
+        oldest !== undefined &&
+        all
+          .slice(all.indexOf(oldest))
+          .some((r) => r.status === "skipped" && r.errorMessage === reason)
+      );
+    },
+    async recordSkippedEvent() {
+      // Counted on the automation row, which this fixture does not keep.
+    },
     async countQueuedRuns(automationId, contextKey) {
       return waiting(automationId, contextKey).length;
     },
