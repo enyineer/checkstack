@@ -33,7 +33,18 @@ Three further scopes carry the **write level** a user chose for one connection. 
 - `checkstack:write:safe` - non-destructive (create and update, never delete or revoke).
 - `checkstack:write` - everything (it doubles as the write bundle and the `all` marker).
 
-A client is granted exactly one of them (plus its rule scopes). A token with none of them is read-only. The consent endpoint refuses an approval that names no scopes, or that grants an `operate` or `manage` rule without a level that allows changes. The level is always capped at the admin ceiling. See [MCP server](/checkstack/developer-guide/ai/mcp-server/) for how the choice and the ceiling combine.
+An app that knows which rules it needs asks for those rules and for a level that stands for no rule, so its connection never holds more than it named:
+
+- `checkstack:level:safe` - may create and update with the rules it names, never delete or revoke.
+- `checkstack:level:all` - may also delete with them.
+
+```text
+openid offline_access checkstack:read checkstack:level:safe catalog.system.manage
+```
+
+Ask for both levels to let the person choose on the consent page; the weaker one is preselected. A rule scope without a level reads only. Discovery does not advertise these two, because MCP clients request everything that is advertised.
+
+A client is granted exactly one level (plus its rule scopes). A token without a level is read-only. The consent endpoint refuses an approval that names no scopes, or that grants an `operate` or `manage` rule without a level that allows changes. The level is always capped at the admin ceiling. See [MCP server](/checkstack/developer-guide/ai/mcp-server/) for how the choice and the ceiling combine.
 
 Bundles are expanded from the live access-rule catalog before any intersection, so a bundle can only ever narrow. They never drift, because they are derived from the catalog rather than a hand-maintained list.
 

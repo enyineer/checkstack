@@ -137,7 +137,7 @@ The Backstage backend registers itself once via Checkstack's Dynamic Client Regi
 | Redirect path | `/api/checkstack/oauth/callback` |
 | Scopes | `openid offline_access checkstack:read checkstack:write:none` |
 
-The write-level scope is the platform's read-only `none` scope, reused so the scope grammar stays `checkstack:*`. Viewer reads never get a write scope.
+The write-level scope is the platform's read-only `none` scope. When the Backstage administrator allows link management or scaffolder actions, `checkstack:level:safe` (and `checkstack:level:all` for the scaffolder's delete actions) replaces it, together with exactly the rules those features need. The connection never asks for `checkstack:write`, which stands for every rule.
 
 ## Import provider config
 

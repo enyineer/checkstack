@@ -1,6 +1,7 @@
 import { mcp, type McpOptions } from "@better-auth/mcp";
 import { extractErrorMessage } from "@checkstack/common";
 import {
+  MCP_WRITE_LEVEL_ONLY_SCOPES,
   MCP_WRITE_TOOLS_LEVEL_SCOPES,
   OAUTH_TOKEN_TTL_BOUNDS,
 } from "@checkstack/auth-common";
@@ -66,7 +67,13 @@ export function buildMcpProviderOptions({
     // scopes and the two bundles. MCP clients request whatever the
     // protected-resource metadata advertises, so advertising ~100 rule ids
     // made every client ask for all of them on a ~100-badge consent screen.
-    scopes: [...ADVERTISED_SCOPES, ...accessRuleIds],
+    // The bare write levels are for apps that name their rules, so they are
+    // valid but not advertised either.
+    scopes: [
+      ...ADVERTISED_SCOPES,
+      ...Object.values(MCP_WRITE_LEVEL_ONLY_SCOPES),
+      ...accessRuleIds,
+    ],
     advertisedMetadata: { scopes_supported: [...ADVERTISED_SCOPES] },
   };
 }

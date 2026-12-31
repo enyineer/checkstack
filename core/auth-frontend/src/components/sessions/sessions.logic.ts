@@ -1,4 +1,8 @@
-import { writeToolsLevelFromScopes, type AccountSession } from "@checkstack/auth-common";
+import {
+  writeToolsLevelFromScopes,
+  writeToolsLevelScope,
+  type AccountSession,
+} from "@checkstack/auth-common";
 import { formatDate, formatRelativeTime, type ConfirmActionOptions } from "@checkstack/ui";
 
 /** Split an account's sign-ins into the two groups the UI shows. */
@@ -99,10 +103,14 @@ export function endedText({
 
 /** What a connected app may do, in words. */
 export function describeScopes({ scopes }: { scopes: readonly string[] }): string {
-  if (!scopes.some((scope) => scope.startsWith("checkstack:write"))) return "Can only look";
+  const level = writeToolsLevelFromScopes(scopes);
+  // An app that named its rules changes only what those rules cover.
+  const everyRule = scopes.includes(writeToolsLevelScope(level));
   return {
     none: "Can only look",
-    "non-destructive": "Can create and change things, but not delete them",
-    all: "Can do everything you can do",
-  }[writeToolsLevelFromScopes(scopes)];
+    "non-destructive": everyRule
+      ? "Can create and change things, but not delete them"
+      : "Can create and change some things, but not delete them",
+    all: everyRule ? "Can do everything you can do" : "Can create, change and delete some things",
+  }[level];
 }

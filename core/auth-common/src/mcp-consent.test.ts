@@ -5,6 +5,8 @@ const READ = "checkstack:read";
 const NONE = "checkstack:write:none";
 const SAFE = "checkstack:write:safe";
 const ALL = "checkstack:write";
+const LEVEL_SAFE = "checkstack:level:safe";
+const LEVEL_ALL = "checkstack:level:all";
 const MANAGE = "incident.incident.manage";
 const OPERATE = "incident.incident.operate";
 const VIEW = "incident.incident.read";
@@ -20,6 +22,15 @@ describe("scopesAtWriteLevel", () => {
   });
 });
 
+describe("an app that names its rules and a level", () => {
+  const scopes = [READ, NONE, LEVEL_SAFE, LEVEL_ALL, MANAGE];
+  it("keeps its rules with the level that was chosen, and no other level", () => {
+    expect(scopesAtWriteLevel({ scopes, level: "none" })).toEqual([READ, NONE]);
+    expect(scopesAtWriteLevel({ scopes, level: "non-destructive" })).toEqual([READ, LEVEL_SAFE, MANAGE]);
+    expect(scopesAtWriteLevel({ scopes, level: "all" })).toEqual([READ, LEVEL_ALL, MANAGE]);
+  });
+});
+
 describe("consentScopeProblem", () => {
   it.each([
     [undefined],
@@ -28,10 +39,13 @@ describe("consentScopeProblem", () => {
     [`${READ} ${NONE} ${OPERATE}`],
     [`${NONE} ${ALL}`],
     [`${SAFE} ${ALL}`],
+    [`${LEVEL_SAFE} ${LEVEL_ALL} ${MANAGE}`],
+    [`${LEVEL_SAFE} ${ALL}`],
+    [`${NONE} ${LEVEL_ALL} ${MANAGE}`],
   ])("refuses %p", (scope) => {
     expect(consentScopeProblem({ scope })).toBeString();
   });
-  it.each([[READ], [`openid ${READ} ${NONE}`], [`${READ} ${SAFE} ${MANAGE}`], [ALL]])(
+  it.each([[READ], [`openid ${READ} ${NONE}`], [`${READ} ${SAFE} ${MANAGE}`], [ALL], [`${READ} ${LEVEL_SAFE} ${MANAGE}`], [`${LEVEL_ALL} ${MANAGE}`]])(
     "accepts %p",
     (scope) => {
       expect(consentScopeProblem({ scope })).toBeUndefined();

@@ -79,9 +79,50 @@ export const MCP_WRITE_TOOLS_LEVEL_SCOPES: readonly string[] = [
   MCP_WRITE_TOOLS_SCOPES.all,
 ];
 
-/** The scope that encodes one write level. */
+/** The advertised scope of a level: with every rule to change something. */
 export function writeToolsLevelScope(level: McpWriteToolsPolicy): string {
   return MCP_WRITE_TOOLS_SCOPES[level];
+}
+
+/**
+ * Write levels for an app that names the rules it needs. They set how much the
+ * connection may change and stand for no rule, where `checkstack:write` and
+ * `checkstack:write:safe` stand for every rule to change something. An app asks
+ * for one of them together with its rules (`catalog.system.manage`), so its
+ * connection holds those rules and no others.
+ *
+ * Read-only needs none: `checkstack:write:none` stands for no rule already. They
+ * are not advertised in discovery, because an MCP client asks for everything
+ * that is.
+ */
+export const MCP_WRITE_LEVEL_ONLY_SCOPES = {
+  "non-destructive": "checkstack:level:safe",
+  all: "checkstack:level:all",
+} as const satisfies Record<Exclude<McpWriteToolsPolicy, "none">, string>;
+
+/** Every scope that names `level`: with every rule to change something, or alone. */
+export function writeToolsLevelScopes(
+  level: McpWriteToolsPolicy,
+): readonly string[] {
+  return level === "none"
+    ? [MCP_WRITE_TOOLS_SCOPES.none]
+    : [MCP_WRITE_TOOLS_SCOPES[level], MCP_WRITE_LEVEL_ONLY_SCOPES[level]];
+}
+
+/** Whether a scope names a write level, not a rule or an identity claim. */
+export function isWriteToolsLevelScope(scope: string): boolean {
+  return MCP_WRITE_TOOLS_POLICIES.some((level) =>
+    writeToolsLevelScopes(level).includes(scope),
+  );
+}
+
+/** The weakest write level that `scopes` name, if they name one. */
+export function namedWriteToolsLevel(
+  scopes: readonly string[],
+): McpWriteToolsPolicy | undefined {
+  return MCP_WRITE_TOOLS_POLICIES.find((level) =>
+    writeToolsLevelScopes(level).some((scope) => scopes.includes(scope)),
+  );
 }
 
 /**
@@ -94,11 +135,7 @@ export function writeToolsLevelScope(level: McpWriteToolsPolicy): string {
 export function writeToolsLevelFromScopes(
   scopes: readonly string[],
 ): McpWriteToolsPolicy {
-  if (scopes.includes(MCP_WRITE_TOOLS_SCOPES.none)) return "none";
-  if (scopes.includes(MCP_WRITE_TOOLS_SCOPES["non-destructive"])) {
-    return "non-destructive";
-  }
-  return scopes.includes(MCP_WRITE_TOOLS_SCOPES.all) ? "all" : "none";
+  return namedWriteToolsLevel(scopes) ?? "none";
 }
 
 /**

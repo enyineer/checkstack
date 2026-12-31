@@ -2,6 +2,7 @@ import { describe, expect, it, test } from "bun:test";
 import { toJsonSchema } from "@checkstack/common";
 import {
   DEFAULT_MCP_OAUTH_SETTINGS,
+  MCP_WRITE_LEVEL_ONLY_SCOPES,
   MCP_WRITE_TOOLS_LEVEL_SCOPES,
   MCP_WRITE_TOOLS_POLICIES,
   MCP_WRITE_TOOLS_SCOPES,
@@ -73,6 +74,11 @@ describe("write-tools level scopes", () => {
     ["none", [MCP_WRITE_TOOLS_SCOPES.none, "checkstack:read"]],
     ["non-destructive", [MCP_WRITE_TOOLS_SCOPES["non-destructive"]]],
     ["all", [MCP_WRITE_TOOLS_SCOPES.all]],
+    ["non-destructive", [MCP_WRITE_LEVEL_ONLY_SCOPES["non-destructive"], "catalog.system.manage"]],
+    ["all", [MCP_WRITE_LEVEL_ONLY_SCOPES.all, "catalog.system.manage"]],
+    // The weakest level that is named counts.
+    ["none", [MCP_WRITE_TOOLS_SCOPES.none, MCP_WRITE_LEVEL_ONLY_SCOPES.all]],
+    ["non-destructive", [MCP_WRITE_LEVEL_ONLY_SCOPES["non-destructive"], MCP_WRITE_TOOLS_SCOPES.all]],
   ] as const)("reads %s back from its granted scopes", (level, scopes) => {
     expect(writeToolsLevelFromScopes(scopes)).toBe(level);
   });

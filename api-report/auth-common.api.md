@@ -410,6 +410,11 @@ const MCP_TOOLSETS: readonly ["full", "compact"]
 const MCP_TOOLSET_PARAM: "toolset"
 ```
 
+### MCP_WRITE_LEVEL_ONLY_SCOPES
+```ts
+const MCP_WRITE_LEVEL_ONLY_SCOPES: { readonly "non-destructive": "checkstack:level:safe"; readonly all: "checkstack:level:all"; }
+```
+
 ### MCP_WRITE_TOOLS_LABELS
 ```ts
 const MCP_WRITE_TOOLS_LABELS: { readonly none: { readonly label: "Nothing"; readonly description: "AI tools can only look."; }; readonly "non-destructive": { readonly label: "Create and change"; readonly description: "AI tools can create and change things, but never delete or revoke them."; }; readonly all: { readonly label: "Everything, also delete"; readonly description: "AI tools can do everything the person who connected them can do."; }; }
@@ -870,6 +875,11 @@ function isPlaceholderEmail({ email }: { email: string; }): boolean
 function isPresetRoleId({ roleId }: { roleId: string; }): boolean
 ```
 
+### isWriteToolsLevelScope
+```ts
+function isWriteToolsLevelScope(scope: string): boolean
+```
+
 ### mcpOAuthSettings
 ```ts
 const mcpOAuthSettings: SettingsDefinition<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; writeTools: z.ZodDefault<z.ZodEnum<{ all: "all"; none: "none"; "non-destructive": "non-destructive"; }>>; allowDynamicClientRegistration: z.ZodDefault<z.ZodBoolean>; dcrRateLimitMax: z.ZodDefault<z.ZodNumber>; dcrRateLimitWindowSeconds: z.ZodDefault<z.ZodNumber>; accessTokenTtlSeconds: z.ZodDefault<z.ZodNumber>; refreshTokenTtlSeconds: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>, "getMcpOAuthSettings", "setMcpOAuthSettings">
@@ -1038,6 +1048,11 @@ function writeToolsLevelFromScopes(scopes: readonly string[]): McpWriteToolsPoli
 ### writeToolsLevelScope
 ```ts
 function writeToolsLevelScope(level: McpWriteToolsPolicy): string
+```
+
+### writeToolsLevelScopes
+```ts
+function writeToolsLevelScopes(level: McpWriteToolsPolicy): readonly string[]
 ```
 
 ### writeToolsLevelsUpTo

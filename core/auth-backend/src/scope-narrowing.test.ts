@@ -66,6 +66,19 @@ describe("expandBundles", () => {
     );
   });
 
+  test.each(["checkstack:level:safe", "checkstack:level:all"])(
+    "%s stands for no rule: the token holds only the rules it names",
+    (level) => {
+      expect(
+        narrowScopes({
+          requested: [level, "incident.incident.manage"],
+          principalRules: ["*"],
+          catalog: CATALOG,
+        }),
+      ).toEqual(["incident.incident.manage"]);
+    },
+  );
+
   test("raw rule IDs pass through unchanged", () => {
     expect(
       expandBundles({

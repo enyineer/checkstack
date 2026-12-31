@@ -117,6 +117,21 @@ describe("consentWriteLevelOptions", () => {
     );
   });
 
+  test("an app that names its rules is offered its levels, worded for those rules", () => {
+    const options = consentWriteLevelOptions({
+      ceiling: "all",
+      requestedScopes: ["checkstack:read", "checkstack:level:safe", "checkstack:level:all", "catalog.system.manage"],
+    });
+    expect(options.map((option) => option.level)).toEqual(["non-destructive", "all"]);
+    for (const { description } of options) expect(description).toContain("the list above");
+    expect(
+      consentWriteLevelOptions({
+        ceiling: "none",
+        requestedScopes: ["checkstack:level:safe", "catalog.system.manage"],
+      }),
+    ).toEqual([]);
+  });
+
   test("drops a level the client did not request (it cannot be granted)", () => {
     expect(
       consentWriteLevelOptions({

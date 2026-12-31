@@ -79,7 +79,9 @@ The connection asks for these scopes:
 | --- | --- |
 | `openid`, `offline_access` | Identify the person and keep the connection alive. |
 | `checkstack:read` | Read widgets as the person. |
-| `checkstack:write:none` | An explicit read-only write level. The plugin never asks for a write level. |
+| `checkstack:write:none` | The read-only level, while neither option below is on. |
+| `checkstack:level:safe` | Only with one of the two options below: the connection may create and change things, limited to the rules listed here. |
+| `checkstack:level:all` | Only when you set `checkstack.allowScaffolderActions`: lets the person also allow the delete actions. |
 | `catalog.system.manage` | Only when you set `checkstack.allowLinkManagement` (see [Link review](#link-review)) or `checkstack.allowScaffolderActions`. |
 | `catalog.environment.manage`, `healthcheck.healthcheck.manage` | Only when you set `checkstack.allowScaffolderActions` (see [Scaffolder actions](#scaffolder-actions)). |
 

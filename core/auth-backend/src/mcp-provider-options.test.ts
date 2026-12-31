@@ -42,6 +42,8 @@ describe("buildMcpProviderOptions", () => {
       "checkstack:write:none",
       "checkstack:write:safe",
       "checkstack:write",
+      "checkstack:level:safe",
+      "checkstack:level:all",
       "incident.incident.read",
     ]);
   });

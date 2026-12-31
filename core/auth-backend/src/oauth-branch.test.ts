@@ -108,9 +108,18 @@ describe("narrowedPrincipalFromSession (§6.3)", () => {
     expect(effectOf("checkstack:read checkstack:write:safe")).toBe("mutate");
     expect(effectOf("checkstack:read checkstack:write:none")).toBe("read");
     expect(effectOf("checkstack:read")).toBe("read");
+    expect(effectOf("checkstack:level:safe incident.incident.manage")).toBe("mutate");
+    expect(effectOf("checkstack:level:all incident.incident.manage")).toBe("destructive");
+    expect(effectOf("checkstack:level:all incident.incident.manage", "none")).toBe("read");
+    expect(effectOf("incident.incident.manage")).toBe("read");
     expect(effectOf("checkstack:read checkstack:write", "non-destructive")).toBe("mutate");
     expect(effectOf("checkstack:read checkstack:write", "none")).toBe("read");
     expect(effectOf("checkstack:read checkstack:write:none", "all")).toBe("read");
+  });
+
+  test("a level without a rule set leaves only the rules the app named", () => {
+    const { grantedRules } = credentialOf({ scopes: "checkstack:level:all incident.incident.read" });
+    expect(grantedRules.filter((rule) => !rule.startsWith("checkstack:"))).toEqual(["incident.incident.read"]);
   });
 
   test("carries every rule the scopes stand for, held or not, but never the wildcard", () => {

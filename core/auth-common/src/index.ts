@@ -19,6 +19,7 @@ export {
   MCP_OAUTH_SETTING_DESCRIPTIONS,
   MCP_TOOLSETS,
   MCP_TOOLSET_PARAM,
+  MCP_WRITE_LEVEL_ONLY_SCOPES,
   MCP_WRITE_TOOLS_LABELS,
   MCP_WRITE_TOOLS_LEVEL_SCOPES,
   MCP_WRITE_TOOLS_POLICIES,
@@ -35,7 +36,9 @@ export {
   refreshTokenTtlSecondsSchema,
   resolveEffectiveWriteTools,
   writeToolsLevelFromScopes,
+  isWriteToolsLevelScope,
   writeToolsLevelScope,
+  writeToolsLevelScopes,
   writeToolsLevelsUpTo,
 } from "./mcp-oauth-settings";
 export * from "./registration-settings";

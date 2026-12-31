@@ -1,7 +1,7 @@
 import {
-  MCP_WRITE_TOOLS_LEVEL_SCOPES,
-  MCP_WRITE_TOOLS_POLICIES,
-  writeToolsLevelScope,
+  isWriteToolsLevelScope,
+  namedWriteToolsLevel,
+  writeToolsLevelScopes,
   type McpWriteToolsPolicy,
 } from "./mcp-oauth-settings";
 
@@ -10,8 +10,8 @@ const isWriteRuleScope = (scope: string): boolean =>
   scope.endsWith(".operate") || scope.endsWith(".manage");
 
 /**
- * The scopes of `scopes` that a connection at `level` holds: exactly the marker
- * of its level (when the client asked for it), and rules that change things only
+ * The scopes of `scopes` that a connection at `level` holds: only the markers
+ * of its level (those the client asked for), and rules that change things only
  * when the level allows changes. What the consent page says and what the token
  * can do agree because both the page and the server apply this.
  */
@@ -22,10 +22,10 @@ export function scopesAtWriteLevel({
   scopes: readonly string[];
   level: McpWriteToolsPolicy;
 }): string[] {
-  const marker = writeToolsLevelScope(level);
+  const markers = writeToolsLevelScopes(level);
   return scopes.filter((scope) =>
-    MCP_WRITE_TOOLS_LEVEL_SCOPES.includes(scope)
-      ? scope === marker
+    isWriteToolsLevelScope(scope)
+      ? markers.includes(scope)
       : level !== "none" || !isWriteRuleScope(scope),
   );
 }
@@ -44,10 +44,7 @@ export function consentScopeProblem({
 }): string | undefined {
   const scopes = (scope ?? "").split(" ").filter(Boolean);
   if (scopes.length === 0) return "The approval does not say what it allows.";
-  const level =
-    MCP_WRITE_TOOLS_POLICIES.find((candidate) =>
-      scopes.includes(writeToolsLevelScope(candidate)),
-    ) ?? "none";
+  const level = namedWriteToolsLevel(scopes) ?? "none";
   return scopesAtWriteLevel({ scopes, level }).length === scopes.length
     ? undefined
     : "The approval allows changes but does not name one level for them.";

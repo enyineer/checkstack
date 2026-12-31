@@ -748,6 +748,21 @@ describe("connecting an app", () => {
     expect(sentBodies).toEqual([{ accept: true, scope: "checkstack:read" }]);
   });
 
+  it("an app that names its rules gets them with the chosen level", async () => {
+    const view = await connect({
+      scope: "checkstack:read checkstack:level:safe checkstack:level:all catalog.system.manage",
+      writeTools: async () => "all",
+    });
+    expect(await view.findByText(/never delete or revoke anything/)).toBeTruthy();
+    expect(view.getByText("catalog.system.manage")).toBeTruthy();
+    expect(view.queryByText(/checkstack:level/)).toBeNull();
+    fireEvent.click(allow(view));
+    await waitFor(() => expect(granted()).toHaveLength(1));
+    expect(sentBodies).toEqual([
+      { accept: true, scope: "checkstack:read checkstack:level:safe catalog.system.manage" },
+    ]);
+  });
+
   it("offers nothing to allow when nothing is left", async () => {
     const view = await connect({
       scope: "incident.incident.manage",

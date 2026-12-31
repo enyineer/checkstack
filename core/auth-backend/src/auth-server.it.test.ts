@@ -296,6 +296,22 @@ describe.skipIf(!isIntegrationEnabled())("connecting an AI tool", () => {
     expect(await stored()).toEqual([{ scopes: ["checkstack:read", "checkstack:write:none"] }]);
   });
 
+  it("an app that names its rules gets those and the level that was chosen", async () => {
+    const { clientId, oauth_query } = await askFor(
+      "checkstack:read checkstack:level:safe checkstack:level:all demo.thing.manage",
+    );
+    const decide = (scope: string) =>
+      server.request({ path: "/oauth2/consent", cookie, body: { accept: true, oauth_query, scope } });
+    expect((await decide("checkstack:level:safe checkstack:level:all demo.thing.manage")).status).toBe(400);
+    expect((await decide("checkstack:read checkstack:level:safe demo.thing.manage")).status).toBeLessThan(400);
+    expect(
+      await server.db
+        .select({ scopes: schema.oauthConsent.scopes })
+        .from(schema.oauthConsent)
+        .where(eq(schema.oauthConsent.clientId, clientId)),
+    ).toEqual([{ scopes: ["checkstack:read", "checkstack:level:safe", "demo.thing.manage"] }]);
+  });
+
   it("a signed-in user cannot add or change apps past the administrator's setting", async () => {
     for (const path of [
       "/oauth2/create-client",

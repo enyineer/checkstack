@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { formatDate } from "@checkstack/ui";
 import type { AccountSession } from "@checkstack/auth-common";
 import {
+  describeScopes,
   describeSessionExpiry,
   groupAccountSessions,
   endSessionQuestion,
@@ -103,5 +104,19 @@ describe("visibleSessions", () => {
     expect(shown[0]?.current).toBe(true);
     expect(hiddenCount).toBe(65);
     expect(visibleSessions({ sessions, expanded: true }).shown).toHaveLength(70);
+  });
+});
+
+describe("describeScopes", () => {
+  it.each([
+    ["Can only look", ["checkstack:read", "catalog.system.manage"]],
+    ["Can only look", ["checkstack:read", "checkstack:write:none"]],
+    ["Can create and change things, but not delete them", ["checkstack:write:safe"]],
+    ["Can do everything you can do", ["checkstack:write"]],
+    // An app that named its rules never reads as one that can do everything.
+    ["Can create and change some things, but not delete them", ["checkstack:level:safe", "catalog.system.manage"]],
+    ["Can create, change and delete some things", ["checkstack:level:all", "catalog.system.manage"]],
+  ])("%s", (text, scopes) => {
+    expect(describeScopes({ scopes })).toBe(text);
   });
 });

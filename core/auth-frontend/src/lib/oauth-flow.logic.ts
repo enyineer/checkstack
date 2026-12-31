@@ -1,8 +1,9 @@
 import { z } from "zod";
 import {
   MCP_WRITE_TOOLS_LABELS,
-  MCP_WRITE_TOOLS_LEVEL_SCOPES,
+  isWriteToolsLevelScope,
   writeToolsLevelScope,
+  writeToolsLevelScopes,
   writeToolsLevelsUpTo,
   type McpWriteToolsPolicy,
 } from "@checkstack/auth-common";
@@ -79,18 +80,33 @@ export function consentWriteLevelOptions({
   requestedScopes: readonly string[];
 }): ConsentWriteLevelOption[] {
   return writeToolsLevelsUpTo(ceiling)
-    .filter((level) => requestedScopes.includes(writeToolsLevelScope(level)))
+    .filter((level) =>
+      writeToolsLevelScopes(level).some((scope) => requestedScopes.includes(scope)),
+    )
     .map((level) => ({
       level,
       label: MCP_WRITE_TOOLS_LABELS[level].label,
-      description: MCP_WRITE_TOOLS_LABELS[level].description,
+      description: requestedScopes.includes(writeToolsLevelScope(level))
+        ? MCP_WRITE_TOOLS_LABELS[level].description
+        : LISTED_ONLY[level],
     }));
 }
+
+/**
+ * What a level means for an app that asked for it without every rule to change
+ * something: it only gets the rules the page lists.
+ */
+const LISTED_ONLY: Record<McpWriteToolsPolicy, string> = {
+  none: MCP_WRITE_TOOLS_LABELS.none.description,
+  "non-destructive":
+    "It can create and change what the list above names, but never delete or revoke anything.",
+  all: "It can create, change and delete what the list above names, and nothing else.",
+};
 
 /** The scopes the consent screen shows: the ones it grants without the marker. */
 export function displayScopes(scopes: readonly string[]): string[] {
   return scopes.filter(
-    (scope) => !MCP_WRITE_TOOLS_LEVEL_SCOPES.includes(scope),
+    (scope) => !isWriteToolsLevelScope(scope),
   );
 }
 
