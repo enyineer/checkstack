@@ -125,6 +125,17 @@ describe.skipIf(!isIntegrationEnabled())("check-level assignment defaults (real 
       if (partialFolder) rmSync(partialFolder, { recursive: true, force: true });
     });
 
+    /** 0032 stores thresholds in the form the previous release reads: same rules, version 1. */
+    function storedAsV1(row: Record<string, unknown>): Record<string, unknown> {
+      const stored = z
+        .object({ version: z.literal(2), data: z.looseObject({ mode: z.string() }) })
+        .safeParse(row.state_thresholds);
+      if (!stored.success) return row;
+      const { data } = stored.data;
+      const healthy = data.mode === "consecutive" ? { healthy: { minSuccessCount: 1 } } : {};
+      return { ...row, state_thresholds: { version: 1, data: { ...data, ...healthy } } };
+    }
+
     async function inherited(systemId: string): Promise<unknown> {
       const { rows } = await current.pool.query<{ inherited_fields: unknown }>(
         `SELECT inherited_fields FROM system_health_checks WHERE system_id = $1`,
@@ -162,7 +173,7 @@ describe.skipIf(!isIntegrationEnabled())("check-level assignment defaults (real 
       );
       for (const row of rows) {
         const { inherited_fields: _added, ...rest } = row;
-        expect(rest).toEqual(before.get(String(row.system_id)) ?? {});
+        expect(rest).toEqual(storedAsV1(before.get(String(row.system_id)) ?? {}));
       }
       const config = await current.pool.query<{ assignment_defaults: unknown }>(
         `SELECT assignment_defaults FROM health_check_configurations WHERE id = $1`,

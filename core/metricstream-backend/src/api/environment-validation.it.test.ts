@@ -44,7 +44,7 @@ describe.skipIf(!isIntegrationEnabled())(
       expect(ok.environmentId).toBe("env-prod");
       await expect(
         service.createStream({ name: "B", environmentId: "gone" }, { emitHook: async () => {} }),
-      ).rejects.toThrow(/Unknown environment "gone"/);
+      ).rejects.toThrow(/This environment does not exist/);
       const rows = await test.db.select().from(schema.metricStreams);
       expect(rows).toHaveLength(1);
     });
@@ -53,7 +53,7 @@ describe.skipIf(!isIntegrationEnabled())(
       const stream = await service.createStream({ name: "A" }, { emitHook: async () => {} });
       await expect(
         service.updateStream({ id: stream.id, body: { environmentId: "gone" } }, { emitHook: async () => {} }),
-      ).rejects.toThrow(/Unknown environment/);
+      ).rejects.toThrow(/This environment does not exist/);
       const renamed = await service.updateStream({ id: stream.id, body: { name: "A2" } }, { emitHook: async () => {} });
       expect(renamed.environmentId).toBeNull();
       const moved = await service.updateStream({

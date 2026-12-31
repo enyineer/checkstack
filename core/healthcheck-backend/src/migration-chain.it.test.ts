@@ -164,13 +164,14 @@ describe.skipIf(!isIntegrationEnabled())("healthcheck migration chain (real Post
       ]);
     });
 
-    it("keeps 0025's data (recovery time, v2 thresholds) and the runs", async () => {
+    it("keeps 0025's data (recovery time, thresholds) and the runs", async () => {
       const { rows } = await current.pool.query<{ recovery_seconds: number; version: number }>(
         `SELECT recovery_seconds, (state_thresholds->>'version')::int AS version
            FROM system_health_checks WHERE configuration_id = $1`,
         [CONFIG_ID],
       );
-      expect(rows[0]).toEqual({ recovery_seconds: 900, version: 2 });
+      // 0032 stores the thresholds in the form the previous release reads.
+      expect(rows[0]).toEqual({ recovery_seconds: 900, version: 1 });
       const runs = await current.pool.query(`SELECT id FROM health_check_runs WHERE id = $1`, [RUN_ID]);
       expect(runs.rowCount).toBe(1);
     });

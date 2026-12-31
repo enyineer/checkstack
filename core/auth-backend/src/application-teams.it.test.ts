@@ -83,8 +83,8 @@ describe.skipIf(!isIntegrationEnabled())("applications in teams (Postgres)", () 
     const add = (input: { teamId: string; applicationId: string }, caller = manager) =>
       call(router.addApplicationToTeam, input, caller);
     await expect(add({ teamId: "t2", applicationId: appId })).rejects.toThrow("permission to manage");
-    await expect(add({ teamId: "gone", applicationId: appId }, admin)).rejects.toThrow("not found");
-    await expect(add({ teamId: "t1", applicationId: "gone" }, admin)).rejects.toThrow("not found");
+    await expect(add({ teamId: "gone", applicationId: appId }, admin)).rejects.toThrow("no longer exists");
+    await expect(add({ teamId: "t1", applicationId: "gone" }, admin)).rejects.toThrow("no longer exists");
     expect(await teamsOf()).toEqual([]);
   });
 

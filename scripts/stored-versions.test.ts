@@ -40,7 +40,9 @@ describe("stored versions", () => {
     const found: Record<string, number[]> = {};
     for (const file of filesOf("{core,plugins}/*/src/**/*.{ts,tsx}")) {
       const versions = storedVersionsOf({ source: read(file) });
-      if (versions.length > 0) found[file] = versions;
+      // A first version of something new is read by no older pod: nothing to say.
+      const isNew = !(file in fixture.versions) && versions.every((version) => version === 1);
+      if (versions.length > 0 && !isNew) found[file] = versions;
     }
     const named = Object.fromEntries(Object.entries(fixture.versions).map(([file, { current }]) => [file, current]));
     expect(found).toEqual(named);

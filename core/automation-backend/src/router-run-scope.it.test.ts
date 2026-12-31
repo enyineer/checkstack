@@ -201,7 +201,7 @@ describe.skipIf(!isIntegrationEnabled())(
           { id: "run-1", automationId: AUTOMATION_B },
           { context },
         ),
-      ).rejects.toThrow(/not found/i);
+      ).rejects.toThrow(/no longer exists/i);
     });
 
     // ─── cancelRun ───────────────────────────────────────────────────────
@@ -235,7 +235,7 @@ describe.skipIf(!isIntegrationEnabled())(
           { id: "run-1", automationId: AUTOMATION_B },
           { context },
         ),
-      ).rejects.toThrow(/not found/i);
+      ).rejects.toThrow(/no longer exists/i);
       // The run was NOT cancelled by the spoofed call.
       expect(await runStatus("run-1")).toBe("running");
     });
@@ -264,7 +264,7 @@ describe.skipIf(!isIntegrationEnabled())(
           { runId: "run-1", automationId: AUTOMATION_B },
           { context },
         ),
-      ).rejects.toThrow(/not found/i);
+      ).rejects.toThrow(/no longer exists/i);
     });
 
     // ─── listRuns ────────────────────────────────────────────────────────
