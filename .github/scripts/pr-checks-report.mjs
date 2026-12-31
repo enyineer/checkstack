@@ -197,9 +197,9 @@ function readOutput({ root, prefix, maxLength }) {
  */
 export function buildReport({ needs, artifactsDir, previousStreak }) {
   const reused = new Set((needs.scope?.outputs?.reused ?? "").split(" "));
+  const resultOf = (/** @type {string} */ job) =>
+    needs[job]?.result ?? "skipped";
   const rows = CHECKS.map((check) => {
-    const resultOf = (/** @type {string} */ job) =>
-      needs[job]?.result ?? "skipped";
     const status = rowStatus({
       results: check.jobs.map((job) => resultOf(job)),
       lane: check.lane && resultOf(check.lane),

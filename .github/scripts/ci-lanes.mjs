@@ -77,9 +77,11 @@ export function weekOf({ now }) {
   return day.toISOString().slice(0, 10);
 }
 
+/** @param {string[]} args */
+const git = (...args) =>
+  execFileSync("git", args, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 }).trim();
+
 function main() {
-  const git = (...args) =>
-    execFileSync("git", args, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 }).trim();
   // `core.quotePath=false`: paths are compared as they are.
   const tree = git("-c", "core.quotePath=false", "ls-tree", "-r", "HEAD").split("\n");
   const base = git("rev-parse", "HEAD^1");
@@ -87,7 +89,7 @@ function main() {
   const lines = Object.keys(LANES).map(
     (lane) => `${lane}=green-${lane}-${fingerprint({ lane, tree, base, week })}`,
   );
-  console.log(lines.join("\n"));
+  process.stdout.write(`${lines.join("\n")}\n`);
   if (process.env.GITHUB_OUTPUT)
     appendFileSync(process.env.GITHUB_OUTPUT, `${lines.join("\n")}\n`);
 }
