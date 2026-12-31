@@ -15,6 +15,7 @@ import {
   Alert,
   AlertDescription,
   Button,
+  FormGrid,
   FormRow,
   Input,
   Panel,
@@ -124,7 +125,7 @@ export function TryConversationView({
           nothing is called or changed. It uses AI tokens like a real call.
         </p>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <FormGrid>
         {steps.length > 1 && (
           <FormRow label="Step" htmlFor="vc-try-step">
             <Select value={stepId} onValueChange={onStep}>
@@ -156,7 +157,7 @@ export function TryConversationView({
             </SelectContent>
           </Select>
         </FormRow>
-      </div>
+      </FormGrid>
       {blocked && (
         <p className="text-xs text-muted-foreground">{blocked}</p>
       )}
@@ -206,6 +207,7 @@ export function TryConversationView({
             </p>
           ) : (
             <form
+              noValidate
               className="flex flex-wrap items-end gap-2"
               onSubmit={(event) => {
                 event.preventDefault();
@@ -263,7 +265,8 @@ export function assistantSteps({
   language: FlowLanguage;
 }): Array<{ id: string; label: string }> {
   return graph.nodes.flatMap((node) => {
-    if (node.type !== "voice.listen" || node.mode !== "assistant") return [];
+    // Only a listening step has a mode, so no step type is named here.
+    if (!("mode" in node) || node.mode !== "assistant") return [];
     const prompt = node.prompt;
     const text =
       typeof prompt === "object" && prompt !== null

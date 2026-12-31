@@ -1,6 +1,6 @@
 import React from "react";
 import type { AssistantDetails } from "@checkstack/voice-common";
-import { CopyButton, Disclosure, Panel } from "@checkstack/ui";
+import { CopyButton, Disclosure, FactList, Panel } from "@checkstack/ui";
 import { detailRows, detailsText } from "../assistant-details.logic";
 
 /**
@@ -23,16 +23,19 @@ export function AssistantDetailsView({
             text="Copy details"
           />
         </div>
-        <dl className="space-y-1.5">
-          {detailRows({ details }).map(({ label, value }, index) => (
-            <div key={index}>
-              <dt className="font-medium text-foreground">{label}</dt>
-              <dd className="whitespace-pre-wrap break-words text-muted-foreground [overflow-wrap:anywhere]">
+        <FactList
+          size="sm"
+          layout="stacked"
+          facts={detailRows({ details }).map(({ label, value }, index) => ({
+            key: String(index),
+            label: <span className="font-medium text-foreground">{label}</span>,
+            value: (
+              <span className="whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">
                 {value}
-              </dd>
-            </div>
-          ))}
-        </dl>
+              </span>
+            ),
+          }))}
+        />
       </Panel>
     </Disclosure>
   );

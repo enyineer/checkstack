@@ -9,6 +9,7 @@
 "@checkstack/catalog-common": patch
 "@checkstack/problems-common": patch
 "@checkstack/oncall-common": patch
+"@checkstack/scripts": patch
 ---
 
 The phone assistant answers reliably with models that think before they answer, and sounds more natural.

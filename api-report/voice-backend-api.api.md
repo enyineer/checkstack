@@ -10,34 +10,14 @@
 const ANSWER_NOT_RECORDED_TEXT: "Your answer could not be recorded. The alert is still open. Please acknowledge it in Checkstack."
 ```
 
-### AssistantDetails
-```ts
-type AssistantDetails = z.infer<typeof AssistantDetailsSchema>;
-```
-
-### AssistantDropDetail
-```ts
-type AssistantDropDetail = z.infer<typeof AssistantDropDetailSchema>;
-```
-
-### AssistantProblem
-```ts
-type AssistantProblem = z.infer<typeof AssistantProblemSchema>;
-```
-
-### AssistantRequestDetail
-```ts
-type AssistantRequestDetail = z.infer<typeof AssistantRequestDetailSchema>;
-```
-
-### AssistantToolDetail
-```ts
-type AssistantToolDetail = z.infer<typeof AssistantToolDetailSchema>;
-```
-
 ### AudioFormat
 ```ts
 type AudioFormat = KnownAudioFormat | (string & {});
+```
+
+### CALL_DETAIL_LIMITS
+```ts
+const CALL_DETAIL_LIMITS: { readonly textChars: 1500; readonly errorChars: 500; readonly requests: 8; readonly tools: 12; readonly drops: 6; }
 ```
 
 ### CALL_NOT_NEEDED
@@ -62,7 +42,7 @@ interface CallConversationConnection { id: string; label: Text; }
 
 ### CallConversationContext
 ```ts
-interface CallConversationContext { connectionId: string | undefined; variables: Record<string, string>; locale: string; maxWords: number; calleeUserId: string; signal: AbortSignal; observe?: (read: () => AssistantDetails) => void; }
+interface CallConversationContext { connectionId: string | undefined; variables: Record<string, string>; locale: string; maxWords: number; calleeUserId: string; signal: AbortSignal; observe?: (read: () => CallTurnDetails) => void; }
 ```
 
 ### CallConversationDiagnostics
@@ -103,6 +83,31 @@ interface CallResponder { respond(args: { stepId: string; transcript: string; })
 ### CallSpeech
 ```ts
 interface CallSpeech extends TtsSynthesizer { prepared(args?: { maxMs?: number; }): Promise<boolean>; }
+```
+
+### CallTurnDetails
+```ts
+type CallTurnDetails = AssistantDetails;
+```
+
+### CallTurnDrop
+```ts
+type CallTurnDrop = AssistantDetails["dropped"][number];
+```
+
+### CallTurnProblem
+```ts
+type CallTurnProblem = NonNullable<AssistantDetails["problem"]>;
+```
+
+### CallTurnRequest
+```ts
+type CallTurnRequest = AssistantDetails["requests"][number];
+```
+
+### CallTurnTool
+```ts
+type CallTurnTool = AssistantDetails["tools"][number];
 ```
 
 ### DEFAULT_AUDIO_FORMAT
@@ -203,31 +208,6 @@ type KnownAudioFormat = (typeof KNOWN_AUDIO_FORMATS)[number];
 ### ListenStepView
 ```ts
 interface ListenStepView { id: string; mode?: string; speech: Parameters<typeof matchSpeech>[0]["rules"]; }
-```
-
-### MAX_DETAIL_DROPS
-```ts
-const MAX_DETAIL_DROPS: 6
-```
-
-### MAX_DETAIL_ERROR_CHARS
-```ts
-const MAX_DETAIL_ERROR_CHARS: 500
-```
-
-### MAX_DETAIL_REQUESTS
-```ts
-const MAX_DETAIL_REQUESTS: 8
-```
-
-### MAX_DETAIL_TEXT_CHARS
-```ts
-const MAX_DETAIL_TEXT_CHARS: 1500
-```
-
-### MAX_DETAIL_TOOLS
-```ts
-const MAX_DETAIL_TOOLS: 12
 ```
 
 ### MAX_HISTORY_CALLER_CHARS
@@ -530,9 +510,9 @@ function bytesToPcm16({ bytes }: { bytes: Uint8Array; }): Int16Array
 const callConversationEngineExtensionPoint: ExtensionPoint<CallConversationEngineExtensionPoint>
 ```
 
-### clipText
+### clipDetailText
 ```ts
-function clipText({ text, max }: { text: string; max: number; }): string
+function clipDetailText({ text, max, }: { text: string; max: number; }): string
 ```
 
 ### compileCallFlow

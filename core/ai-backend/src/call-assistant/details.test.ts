@@ -11,10 +11,8 @@ import type { AuthUser, RpcClient } from "@checkstack/backend-api";
 import type { OpenAiCompatibleConnection } from "@checkstack/ai-common";
 import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import {
-  MAX_DETAIL_ERROR_CHARS,
-  MAX_DETAIL_TEXT_CHARS,
-  MAX_DETAIL_TOOLS,
-  type AssistantDetails,
+  CALL_DETAIL_LIMITS,
+  type CallTurnDetails,
 } from "@checkstack/voice-backend-api";
 import { createMockRpcClient } from "@checkstack/test-utils-backend";
 import { createAiToolRegistry } from "../tool-registry";
@@ -153,7 +151,7 @@ function setup({
         } as Parameters<typeof generateText>[0])) as typeof generateText,
     },
   });
-  let read: (() => AssistantDetails) | undefined;
+  let read: (() => CallTurnDetails) | undefined;
   const respond = (signal = new AbortController().signal) =>
     engine.respond({
       connectionId: "c",
@@ -393,9 +391,9 @@ describe("what a turn reports", () => {
       },
     });
     const details = await many.run();
-    expect(details.tools).toHaveLength(MAX_DETAIL_TOOLS);
-    expect(details.tools[0]!.error!.length).toBe(MAX_DETAIL_ERROR_CHARS);
-    expect(details.requests[0]!.text!.length).toBe(MAX_DETAIL_TEXT_CHARS);
-    expect(details.requests[1]!.answer!.length).toBe(MAX_DETAIL_TEXT_CHARS);
+    expect(details.tools).toHaveLength(CALL_DETAIL_LIMITS.tools);
+    expect(details.tools[0]!.error!.length).toBe(CALL_DETAIL_LIMITS.errorChars);
+    expect(details.requests[0]!.text!.length).toBe(CALL_DETAIL_LIMITS.textChars);
+    expect(details.requests[1]!.answer!.length).toBe(CALL_DETAIL_LIMITS.textChars);
   });
 });

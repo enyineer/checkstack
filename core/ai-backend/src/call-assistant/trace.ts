@@ -1,18 +1,14 @@
 import { APICallError, RetryError } from "ai";
 import { extractErrorMessage } from "@checkstack/common";
 import {
+  CALL_DETAIL_LIMITS,
   redactCredentials,
-  clipText,
-  MAX_DETAIL_DROPS,
-  MAX_DETAIL_ERROR_CHARS,
-  MAX_DETAIL_REQUESTS,
-  MAX_DETAIL_TEXT_CHARS,
-  MAX_DETAIL_TOOLS,
-  type AssistantDetails,
-  type AssistantDropDetail,
-  type AssistantProblem,
-  type AssistantRequestDetail,
-  type AssistantToolDetail,
+  clipDetailText,
+  type CallTurnDetails,
+  type CallTurnDrop,
+  type CallTurnProblem,
+  type CallTurnRequest,
+  type CallTurnTool,
 } from "@checkstack/voice-backend-api";
 import { scrubContent } from "../chat/scrub-content";
 import { SpendCapExceededError } from "../rate-limit/spend-ledger";
@@ -39,14 +35,14 @@ export interface CallTrace {
   requestFailed(error: unknown): void;
   toolStarted(args: { id: string; name: string }): void;
   toolFinished(args: { id: string; name: string; error?: unknown }): void;
-  dropped(drop: AssistantDropDetail): void;
+  dropped(drop: CallTurnDrop): void;
   /** The run failed as a whole: keep why. The first cause stands. */
   failed(error: unknown): void;
-  read(): AssistantDetails;
+  read(): CallTurnDetails;
 }
 
 /** What kind of failure an error is, with its HTTP status when it has one. */
-export function describeError(error: unknown): AssistantProblem {
+export function describeError(error: unknown): CallTurnProblem {
   if (error instanceof SpendCapExceededError)
     return { kind: "spend-cap", message: error.message };
   if (error instanceof ToolBudgetExceededError)
@@ -94,28 +90,28 @@ export function createCallTrace({
 }: { now?: () => number } = {}): CallTrace {
   const startedAt = now();
   const secrets: string[] = [];
-  let connection: AssistantDetails["connection"];
-  const requests: AssistantRequestDetail[] = [];
-  const tools: AssistantToolDetail[] = [];
-  const dropped: AssistantDropDetail[] = [];
-  let problem: AssistantProblem | undefined;
+  let connection: CallTurnDetails["connection"];
+  const requests: CallTurnRequest[] = [];
+  const tools: CallTurnTool[] = [];
+  const dropped: CallTurnDrop[] = [];
+  let problem: CallTurnProblem | undefined;
   /** When the running request started, and the time its tools took. */
   let request: { since: number; toolMs: number } | undefined;
   const running = new Map<string, { name: string; since: number }>();
 
   const clean = (text: string, max: number) =>
-    clipText({ text: redactCredentials({ text, secrets }), max });
+    clipDetailText({ text: redactCredentials({ text, secrets }), max });
   const elapsed = () =>
     request ? Math.max(0, now() - request.since - request.toolMs) : 0;
-  const addRequest = (detail: AssistantRequestDetail) => {
-    if (requests.length < MAX_DETAIL_REQUESTS) requests.push(detail);
+  const addRequest = (detail: CallTurnRequest) => {
+    if (requests.length < CALL_DETAIL_LIMITS.requests) requests.push(detail);
   };
-  const addTool = (detail: AssistantToolDetail) => {
-    if (tools.length < MAX_DETAIL_TOOLS) tools.push(detail);
+  const addTool = (detail: CallTurnTool) => {
+    if (tools.length < CALL_DETAIL_LIMITS.tools) tools.push(detail);
   };
-  const cleanProblem = (found: AssistantProblem): AssistantProblem => ({
+  const cleanProblem = (found: CallTurnProblem): CallTurnProblem => ({
     ...found,
-    message: clean(found.message, MAX_DETAIL_ERROR_CHARS),
+    message: clean(found.message, CALL_DETAIL_LIMITS.errorChars),
   });
 
   return {
@@ -152,10 +148,10 @@ export function createCallTrace({
         ...(finishReason ? { finishReason } : {}),
         ...(inputTokens === undefined ? {} : { inputTokens }),
         ...(outputTokens === undefined ? {} : { outputTokens }),
-        ...(text?.trim() ? { text: clean(text, MAX_DETAIL_TEXT_CHARS) } : {}),
+        ...(text?.trim() ? { text: clean(text, CALL_DETAIL_LIMITS.textChars) } : {}),
         ...(written === undefined
           ? {}
-          : { answer: clean(written, MAX_DETAIL_TEXT_CHARS) }),
+          : { answer: clean(written, CALL_DETAIL_LIMITS.textChars) }),
       });
       request = undefined;
     },
@@ -185,13 +181,13 @@ export function createCallTrace({
           : {
               error: clean(
                 extractErrorMessage(error, String(error)),
-                MAX_DETAIL_ERROR_CHARS,
+                CALL_DETAIL_LIMITS.errorChars,
               ),
             }),
       });
     },
     dropped({ rule, match }) {
-      if (dropped.length >= MAX_DETAIL_DROPS) return;
+      if (dropped.length >= CALL_DETAIL_LIMITS.drops) return;
       dropped.push({
         rule,
         ...(match ? { match: clean(match, 200) } : {}),
@@ -213,8 +209,8 @@ export function createCallTrace({
           ...(request && stillRunning.length === 0
             ? [{ ms: elapsed(), running: true }]
             : []),
-        ].slice(0, MAX_DETAIL_REQUESTS),
-        tools: [...tools, ...stillRunning].slice(0, MAX_DETAIL_TOOLS),
+        ].slice(0, CALL_DETAIL_LIMITS.requests),
+        tools: [...tools, ...stillRunning].slice(0, CALL_DETAIL_LIMITS.tools),
         dropped: [...dropped],
         ...(problem ? { problem } : {}),
       };

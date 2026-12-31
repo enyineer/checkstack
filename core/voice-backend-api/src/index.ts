@@ -17,8 +17,8 @@ import type {
   PlaceCallRequest,
   SpeechReply,
   AssistantNoneReason,
-  AssistantDetails,
 } from "@checkstack/voice-common";
+import type { CallTurnDetails } from "./turn-details";
 import { z as zod } from "zod";
 import type { FlowNodeRegistry } from "./flow-node";
 
@@ -43,22 +43,15 @@ export {
 export { interpretCall } from "./flow-interpreter";
 export { MAX_HISTORY_CALLER_CHARS } from "./call-history";
 export { redactCredentials } from "./redact";
-/** What an assistant engine needs to report a turn (it depends on this package only). */
 export {
-  clipText,
-  MAX_DETAIL_DROPS,
-  MAX_DETAIL_ERROR_CHARS,
-  MAX_DETAIL_REQUESTS,
-  MAX_DETAIL_TEXT_CHARS,
-  MAX_DETAIL_TOOLS,
-} from "@checkstack/voice-common";
-export type {
-  AssistantDetails,
-  AssistantDropDetail,
-  AssistantProblem,
-  AssistantRequestDetail,
-  AssistantToolDetail,
-} from "@checkstack/voice-common";
+  CALL_DETAIL_LIMITS,
+  clipDetailText,
+  type CallTurnDetails,
+  type CallTurnDrop,
+  type CallTurnProblem,
+  type CallTurnRequest,
+  type CallTurnTool,
+} from "./turn-details";
 export {
   createCallSpeech,
   createPreparationQueue,
@@ -602,7 +595,7 @@ export interface CallConversationContext {
    * can show it, also for a run it gave up on. What it returns must hold no
    * credentials.
    */
-  observe?: (read: () => AssistantDetails) => void;
+  observe?: (read: () => CallTurnDetails) => void;
 }
 
 export type CallConversationComposeArgs = CallConversationContext & {

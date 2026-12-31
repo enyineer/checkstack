@@ -1,6 +1,6 @@
 import { tool as aiTool, type Tool } from "ai";
 import { z } from "zod";
-import type { AssistantDropDetail } from "@checkstack/voice-backend-api";
+import type { CallTurnDrop } from "@checkstack/voice-backend-api";
 import { REDACTED, scrubContent } from "../chat/scrub-content";
 import type {
   CallConversationReply,
@@ -139,7 +139,7 @@ export function whyDropped({
   reason: CallNoAnswerReason;
   prose: boolean;
   locale: string;
-}): AssistantDropDetail {
+}): CallTurnDrop {
   switch (reason) {
     case "claimed-change": {
       return { rule: "claims a change", match: findClaim(text) };
@@ -184,7 +184,7 @@ export function whyDropped({
   }
 }
 
-type OnDrop = (drop: AssistantDropDetail) => void;
+type OnDrop = (drop: CallTurnDrop) => void;
 
 /** A text that passed the checks, made speakable, or why it is not said. */
 function speakable({
