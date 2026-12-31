@@ -1,10 +1,8 @@
 {
   "extends": "astro/tsconfigs/strict",
-  "include": [
-    ".astro/types.d.ts",
-    "**/*"
-  ],
-  "exclude": [
-    "dist"
-  ]
+  // `index.html` names the importer Vite uses to load the Astro config. Without
+  // it here, Vite looks for a tsconfig in the folders above, and a checkout
+  // nested in another one (a git worktree) then reads that one's references.
+  "include": [".astro/types.d.ts", "**/*", "index.html"],
+  "exclude": ["dist"]
 }
