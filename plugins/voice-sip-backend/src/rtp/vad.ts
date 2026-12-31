@@ -33,6 +33,11 @@ export interface EndpointDetectorOptions {
   minThresholdRms?: number;
   /** A frame is loud above `noiseFloor * noiseMultiplier`. */
   noiseMultiplier?: number;
+  /**
+   * How loud this caller speaks on this call ({@link SpeechEndpointDetector.speechLevel}
+   * of an earlier answer). Without it the answer being recorded sets it.
+   */
+  callerLevel?: number;
 }
 
 export const DEFAULT_HANGOVER_MS = 900;
@@ -45,6 +50,28 @@ export const EARLY_HANGOVER_MS = 500;
 export const DEFAULT_START_FRAMES = 3;
 export const DEFAULT_MIN_THRESHOLD_RMS = 300;
 export const DEFAULT_NOISE_MULTIPLIER = 3;
+/**
+ * How far below the caller's own voice a sound still counts as theirs. People
+ * talking nearby arrive 10-20 dB below a voice at the handset.
+ */
+export const CALLER_LEVEL_DROP_DB = 8;
+const CALLER_LEVEL_SHARE = 10 ** (-CALLER_LEVEL_DROP_DB / 20);
+/**
+ * Within a sentence people get much quieter than their loudest syllables,
+ * above all towards its end. In 100 recordings of German and English speakers
+ * nearly everything said stays within 18 dB, and 99 % of the stretches below
+ * {@link CALLER_LEVEL_DROP_DB} last under 1.5 seconds. So shortly after the
+ * caller's full voice, a softer one is still theirs; later it is not.
+ */
+export const SOFT_VOICE_DROP_DB = 18;
+export const SOFT_VOICE_MS = 2000;
+const SOFT_VOICE_SHARE = 10 ** (-SOFT_VOICE_DROP_DB / 20);
+/**
+ * The level of an answer is that of its Nth loudest 20 ms: a click cannot set
+ * it, and however long others talk before or after, the caller still does.
+ */
+const LEVEL_FRAMES = 10;
+const FRAME_SAMPLES = SAMPLE_RATE / 50;
 
 export type EndpointDecision =
   /** The caller said something; `reason` is how it ended. */
@@ -60,6 +87,85 @@ export function rmsOf({ samples }: { samples: Int16Array }): number {
   return Math.sqrt(sum / samples.length);
 }
 
+/** The quietest level that still counts as this caller speaking. */
+export function callerGate({ level }: { level: number }): number {
+  return level * CALLER_LEVEL_SHARE;
+}
+
+/** Keeps the loudest levels, loudest first. */
+function addLevel({ loudest, level }: { loudest: number[]; level: number }) {
+  if (loudest.length === LEVEL_FRAMES && level <= loudest.at(-1)!) return;
+  const at = loudest.findIndex((other) => other < level);
+  loudest.splice(at === -1 ? loudest.length : at, 0, level);
+  if (loudest.length > LEVEL_FRAMES) loudest.pop();
+}
+
+const SOFT_VOICE_FRAMES = SOFT_VOICE_MS / 20;
+/** This many frames in a row are a voice, not a click. */
+const VOICE_FRAMES = 3;
+
+/** Marks every frame of the runs of at least {@link VOICE_FRAMES} that pass. */
+function voiced(passes: readonly boolean[]): boolean[] {
+  const marked = passes.map(() => false);
+  for (let index = VOICE_FRAMES - 1; index < passes.length; index++) {
+    const from = index - VOICE_FRAMES + 1;
+    if (passes.slice(from, index + 1).every(Boolean))
+      marked.fill(true, from, index + 1);
+  }
+  return marked;
+}
+
+/** Audio kept around the caller's voice, so soft edges of words survive. */
+const KEEP_BEFORE_FRAMES = 10;
+const KEEP_AFTER_FRAMES = 15;
+/** Removing less audible sound than this is not worth a second recognition. */
+const DROPPED_FRAMES = 25;
+
+/**
+ * The answer with everything much quieter than the caller silenced, so that
+ * what others said around it is not recognized as theirs. Undefined when there
+ * was nothing worth removing.
+ */
+export function callerOnly({
+  pcm,
+  callerLevel,
+}: {
+  pcm: Uint8Array;
+  callerLevel?: number;
+}): Uint8Array | undefined {
+  const samples = new Int16Array(new Uint8Array(pcm).buffer);
+  const levels: number[] = [];
+  for (let at = 0; at < samples.length; at += FRAME_SAMPLES) {
+    levels.push(rmsOf({ samples: samples.subarray(at, at + FRAME_SAMPLES) }));
+  }
+  const loudest: number[] = [];
+  for (const level of levels) addLevel({ loudest, level });
+  const caller = Math.max(callerLevel ?? 0, loudest.at(-1) ?? 0);
+  const full = voiced(levels.map((level) => level >= callerGate({ level: caller })));
+  const soft = voiced(levels.map((level) => level >= caller * SOFT_VOICE_SHARE));
+  const keep = levels.map(() => false);
+  for (const [index, isFull] of full.entries()) {
+    if (!isFull) continue;
+    // The caller's full voice, and what they say more softly next to it.
+    let from = index;
+    let to = index;
+    while (from > 0 && index - from < SOFT_VOICE_FRAMES && !full[from - 1]) from--;
+    while (to < keep.length - 1 && to - index < SOFT_VOICE_FRAMES && !full[to + 1]) to++;
+    for (let at = from; at <= to; at++) {
+      if (!full[at] && !soft[at]) continue;
+      const until = Math.min(keep.length, at + 1 + KEEP_AFTER_FRAMES);
+      keep.fill(true, Math.max(0, at - KEEP_BEFORE_FRAMES), until);
+    }
+  }
+  let dropped = 0;
+  for (const [index, level] of levels.entries()) {
+    if (keep[index]) continue;
+    if (level > DEFAULT_MIN_THRESHOLD_RMS) dropped++;
+    samples.fill(0, index * FRAME_SAMPLES, (index + 1) * FRAME_SAMPLES);
+  }
+  return dropped < DROPPED_FRAMES ? undefined : new Uint8Array(samples.buffer);
+}
+
 export class SpeechEndpointDetector {
   private readonly hangoverMs: number;
   private readonly earlyHangoverMs: number;
@@ -70,9 +176,13 @@ export class SpeechEndpointDetector {
   private readonly minThreshold: number;
   private readonly multiplier: number;
   private noiseFloor: number | undefined;
+  private readonly loudest: number[] = [];
   private loudRun = 0;
   private speechStartedAt: number | undefined;
   private lastLoudAt = 0;
+  /** When the caller's full voice was last heard. */
+  private lastFullAt: number | undefined;
+  private fullRun = 0;
   private result: EndpointDecision | undefined;
 
   constructor(
@@ -92,6 +202,17 @@ export class SpeechEndpointDetector {
   /** When the caller was last heard. */
   get lastHeardAt(): number {
     return this.lastLoudAt;
+  }
+
+  /** How loud the answer is, for the frames heard so far. */
+  get speechLevel(): number {
+    return this.loudest.at(-1) ?? 0;
+  }
+
+  /** How loud the caller speaks; 0 while that is unknown. */
+  private get caller(): number {
+    const own = this.loudest.length < LEVEL_FRAMES ? 0 : this.speechLevel;
+    return Math.max(this.options.callerLevel ?? 0, own);
   }
 
   /** Whether the frame pushed last was loud. */
@@ -143,8 +264,19 @@ export class SpeechEndpointDetector {
   }): EndpointDecision | undefined {
     if (this.result) return this.result;
     const level = rmsOf({ samples });
-    const loud = level > this.threshold;
-    if (!loud) {
+    const audible = level > this.threshold;
+    if (audible) addLevel({ loudest: this.loudest, level });
+    const caller = this.caller;
+    const full = audible && level >= callerGate({ level: caller });
+    this.fullRun = full ? this.fullRun + 1 : 0;
+    if (this.fullRun >= this.startFrames) this.lastFullAt = nowMs;
+    // A softer voice goes on with the caller's sentence, but starts none.
+    const inSentence =
+      this.lastFullAt !== undefined && nowMs - this.lastFullAt <= SOFT_VOICE_MS;
+    const loud =
+      full ||
+      (audible && inSentence && level >= caller * SOFT_VOICE_SHARE);
+    if (!audible) {
       // Learn the floor from quiet frames only (a slow average, so speech never raises it).
       this.noiseFloor =
         this.noiseFloor === undefined
@@ -155,7 +287,8 @@ export class SpeechEndpointDetector {
     if (loud) {
       this.finished = false;
       this.loudRun += 1;
-      this.lastLoudAt = nowMs;
+      // Later on, a single peak of somebody else keeps nothing open.
+      if (caller === 0 || inSentence || this.loudRun >= this.startFrames) this.lastLoudAt = nowMs;
       if (
         this.speechStartedAt === undefined &&
         this.loudRun >= this.startFrames

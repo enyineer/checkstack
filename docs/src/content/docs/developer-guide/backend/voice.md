@@ -195,7 +195,7 @@ Problems come from `validateCallFlow` (structure, instantly) and the backend's `
 
 ## Assistant decisions
 
-In an assistant-mode `listen` node the `speech` event may carry `reply: { kind: "intent", intent }` (one of the node's spoken answer ids) or `{ kind: "speak", text }`, or `{ kind: "unanswered", reason }`. The reason is `budget`, `connection` or why the assistant's reply could not be used (`ASSISTANT_NONE_REASONS` in `@checkstack/voice-common`: `not-understood`, `empty`, `unusable`, `claimed-change`, `refused`, `action-not-offered`, `cut-off`; `nothing-usable` when it says no more, as on older call records). The interpreter follows the intent's output only if the node lists it. A `speak` reply is spoken. The short follow-up sentence follows only the first answer of a call (`InterpreterState.followedUp`); later turns listen with an empty prompt. Up to `MAX_SPOKEN_ANSWERS` (30) answers per node do not count as retries, and `CALL_DEADLINE_MS` (15 minutes) bounds the whole call. `unanswered` says "did not understand" for `not-understood` and "something went wrong" for everything else, alternating the sentence with the number of failures in a row (`InterpreterState.unanswered`), and leaves through `not-understood` only when the retries are used up. All sentences are per language in `flow-compile.ts`.
+In an assistant-mode `listen` node the `speech` event may carry `reply: { kind: "intent", intent }` (one of the node's spoken answer ids) or `{ kind: "speak", text, notUnderstood? }`, `{ kind: "end", text? }` (hang up, see [The call assistant](#the-call-assistant)) or `{ kind: "unanswered", reason }`. The reason is `budget`, `connection` or why the assistant's reply could not be used (`ASSISTANT_NONE_REASONS` in `@checkstack/voice-common`: `not-understood`, `empty`, `unusable`, `claimed-change`, `refused`, `action-not-offered`, `cut-off`; `nothing-usable` when it says no more, as on older call records). The interpreter follows the intent's output only if the node lists it. A `speak` reply is spoken. The short follow-up sentence follows only the first answer of a call (`InterpreterState.followedUp`); later turns listen with an empty prompt. Up to `MAX_SPOKEN_ANSWERS` (30) answers per node do not count as retries, and `CALL_DEADLINE_MS` (15 minutes) bounds the whole call. `unanswered` says "did not understand" for `not-understood` and "something went wrong" for everything else, alternating the sentence with the number of failures in a row (`InterpreterState.unanswered`), and leaves through `not-understood` only when the retries are used up. All sentences are per language in `flow-compile.ts`.
 
 A flow node type gets the same behavior from its `onEvent` result `ask-again`: `prompt` replaces the node's prompt for this repeat, `answered: true` does not count it, and `exhausted: { port, commands }` leaves through a port instead of ending the call as a timeout.
 
@@ -349,7 +349,12 @@ export interface CallConversationEngine {
       prompt: string; // the question the caller was asked
       history: readonly CallHistoryEntry[]; // what was said on this call, from the call record
     },
-  ): Promise<{ kind: "action"; action: string } | { kind: "speak"; text: string } | { kind: "none" }>;
+  ): Promise<
+    | { kind: "action"; action: string }
+    | { kind: "speak"; text: string; notUnderstood?: boolean }
+    | { kind: "end"; text?: string } // hang up; acknowledges nothing
+    | { kind: "none"; reason?: CallNoAnswerReason }
+  >;
 }
 
 export interface CallConversationContext {
@@ -380,17 +385,29 @@ export interface CallConversationContext {
 - the engine gets `history`: the spoken texts, earlier questions and answers of this call (`InterpreterState.history`, kept on the call record so any pod reads the same), bounded and untrusted;
 - the transcript is cut to 500 characters and is untrusted input.
 
-The result goes into the `speech` event as `reply` (`{ kind: "intent", intent }` or `{ kind: "speak", text }`). The interpreter applies it only if the node offers the intent (where it leads comes from the node's edges, not from the reply), and a `speak` reply is spoken before the node asks its follow-up. The platform replays the event through the same interpreter, so it reaches the same outcome as the provider. A provider that reports from webhooks calls `voiceProviderHostRef`'s `respond` and puts the reply in its event.
+The result goes into the `speech` event as `reply` (`{ kind: "intent", intent }`, `{ kind: "speak", text }` or `{ kind: "end", text? }`). The interpreter applies it only if the node offers the intent (where it leads comes from the node's edges, not from the reply), and a `speak` reply is spoken before the node asks its follow-up. The platform replays the event through the same interpreter, so it reaches the same outcome as the provider. A provider that reports from webhooks calls `voiceProviderHostRef`'s `respond` and puts the reply in its event.
 
 **What the AI side may do** (`core/ai-backend/src/call-assistant/`). It acts as the callee: the principal is built from the callee's live roles, access rules and teams, and every tool call goes through an RPC client bound to that user, so handler-side authorization applies. Only `read` tools whose author opted in are offered: a projected tool declares `callAssistant: true` in its contract `ai` block (read effect only, a type error on a write tool), and a hand-authored read tool sets `callAssistant: true` on the tool. The platform keeps no list of plugin namespaces and no name heuristic, so a third-party plugin's operational read tool can take part the same way; `ai.findTools` opts in too. Mutate and destructive tools never appear, whatever they declare, and the selection is re-checked at execution. The only writes a call can make (acknowledge, decline) are the flow's own action nodes, taken by the interpreter, not by a tool. Tool results reach the model as untrusted data with the platform's usual result shaping and redaction; the spoken text drops credential-shaped strings, links and ids. The last step has only the answer tool and must call it, so a run ends in an answer. It uses the AI connection chosen for calls, 4 tool rounds at most, and at most 1500 output tokens per model step (a model that thinks first spends its thinking from the same budget).
 
-**How the model answers.** It calls a terminal tool, `give_answer`, with a zod schema: for `respond` a `kind` (`action`, `speak` or `unclear`), the `action` (an enum of the step's own actions) and the `text`; for `compose` the `text`. The tool has no `execute`, so it is not a Checkstack tool, costs no tool budget, is in no registry (chat and MCP never see it) and ends the loop. Text written beside it, such as the model's thinking, is never spoken or read as a decision. For servers and models that do not do this:
+**How the model answers.** It calls a terminal tool, `give_answer`, with a zod schema: for `respond` a `kind` (`action`, `speak`, `end` or `unclear`), the `action` (an enum of the step's own actions) and the `text`; for `compose` the `text`. The tool has no `execute`, so it is not a Checkstack tool, costs no tool budget, is in no registry (chat and MCP never see it) and ends the loop. Text written beside it, such as the model's thinking, is never spoken or read as a decision. For servers and models that do not do this:
 
 1. A run that ends without the tool but with a strict `ACTION <id>` or `SAY <words>` line is read from that line.
 2. Otherwise ONE more request is made with only the answer tool and a required tool choice, under the same abort signal and spend cap, and its tokens are recorded too. When the server rejects the last step of the first run (HTTP 400 or 422), this request leaves the tool choice to the model.
 3. If that gives nothing either, plain prose is spoken only when it is not narration (talk about "the person", "the caller", the call data) and not clearly in another language. A composed text that fails this is empty, so the author's fallback is spoken.
 
 A reply that is filtered by the provider or cut off at the token limit is never read out as prose. Each way of giving nothing has its own reason, written to the call's timeline; the log adds the finish reason, the number of model steps and the lookup tools used, never what the model wrote.
+
+**No hidden reasoning.** A person is waiting, so every request of a call (`respond`, `compose` and the extra request) sends `reasoning_effort: "none"`. The chat assistant is not affected. A server that rejects a request (HTTP 400 or 422) is asked with less, at most four requests in all:
+
+- a message naming the tool choice leaves the tool choice to the model (`tool_choice: "auto"`);
+- a message naming reasoning or effort asks for `"minimal"`, then leaves the field out;
+- any other message leaves the field out, then the required tool choice.
+
+What the server accepted is kept for 24 hours per connection and model in the shared platform cache, so a rejection costs one call and not every turn. When the server reports reasoning tokens, the turn details show them.
+
+**Ending the call.** `end` says the goodbye (or the built-in "Goodbye.") and hangs up with the outcome `hangup`, exactly as if the person had hung up: nothing is acknowledged, the escalation goes on, and the call says that the alert stays open. A plain goodbye ("hang up", "leg auf", "tschüss") is handled without a model request, unless it is negated or said together with a phrase of the step. A `speak` reply that takes leave ends the call only when the person's words asked for that; otherwise the goodbye sentence is left out.
+
+**Unclear words.** An `unclear` answer with a usable `text` is said (`notUnderstood` on the reply) and still counts as not understood towards the step's retries.
 
 **Follow-up question.** A spoken answer that ends with a question already asks the person to speak, so the platform adds no "Anything else?" to that turn, and it does not count as given.
 
@@ -458,6 +475,8 @@ env.getExtensionPoint(callConversationEngineExtensionPoint).register(createCallA
 Recognition hints: `recognitionHints({ phrases, variables, spoken })` (`@checkstack/voice-backend-api`) puts the call's names first, then the step's phrases, then distinctive words of what was just spoken.
 
 ## The short phrases
+
+A provider that hears the audio itself keeps a turn from staying open: from the end of the person's first words, holding, joining and asking again take at most `TURN_LIMIT_MS`, a recording made while the answer is worked out at most `CONTINUATION_MAX_MS`, and voice much quieter than the person's own (`CALLER_LEVEL_DROP_DB` in the SIP provider) neither ends up in the answer nor interrupts. `noisyLineText({ locale, keys, unanswered })` is what the interpreter says instead of asking openly after the second answer in a row that was not understood, when the step offers keys whose steps end the call with a known outcome; a node type marks such a failure with `misheard: true` on its `ask-again` result. Report `ringing` and `answered` as they happen and in that order, without making the call wait for them.
 
 `PlaceCallArgs.fillers` holds the phrases of the call's language (`first` and `longer`), or is absent when the setting is off or the language has none. Where the platform speaks, each phrase carries its complete `audio` and only those that were ready when the call was dialed are listed. A provider that speaks itself gets the `text`; one that reports from webhooks asks `voiceProviderHostRef.fillerPhrases()`. Say one only when the assistant was asked and no reply is there `FILLER_AFTER_MS` after the caller stopped talking, never cut it off for the reply, and say at most one more `LONGER_FILLER_AFTER_MS` later. `fillerAt({ phrases, callId, said })` picks without repeating and the same on every pod. Ignoring the field is fine.
 

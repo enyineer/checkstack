@@ -57,7 +57,7 @@ type AssistantDetails = z.infer<typeof AssistantDetailsSchema>;
 
 ### AssistantDetailsSchema
 ```ts
-const AssistantDetailsSchema: z.ZodObject<{ connection: z.ZodOptional<z.ZodObject<{ name: z.ZodOptional<z.ZodString>; model: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; totalMs: z.ZodNumber; requests: z.ZodArray<z.ZodObject<{ ms: z.ZodNumber; running: z.ZodOptional<z.ZodBoolean>; finishReason: z.ZodOptional<z.ZodString>; inputTokens: z.ZodOptional<z.ZodNumber>; outputTokens: z.ZodOptional<z.Zo ...[len=1280 sha1=7cb82fa25502]
+const AssistantDetailsSchema: z.ZodObject<{ connection: z.ZodOptional<z.ZodObject<{ name: z.ZodOptional<z.ZodString>; model: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; totalMs: z.ZodNumber; requests: z.ZodArray<z.ZodObject<{ ms: z.ZodNumber; running: z.ZodOptional<z.ZodBoolean>; finishReason: z.ZodOptional<z.ZodString>; inputTokens: z.ZodOptional<z.ZodNumber>; outputTokens: z.ZodOptional<z.Zo ...[len=1325 sha1=2849da57f32e]
 ```
 
 ### AssistantDropDetail
@@ -92,7 +92,7 @@ type AssistantRequestDetail = z.infer<typeof AssistantRequestDetailSchema>;
 
 ### AssistantRequestDetailSchema
 ```ts
-const AssistantRequestDetailSchema: z.ZodObject<{ ms: z.ZodNumber; running: z.ZodOptional<z.ZodBoolean>; finishReason: z.ZodOptional<z.ZodString>; inputTokens: z.ZodOptional<z.ZodNumber>; outputTokens: z.ZodOptional<z.ZodNumber>; error: z.ZodOptional<z.ZodObject<{ message: z.ZodString; status: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>>; text: z.ZodOptional<z.ZodString>; answer: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+const AssistantRequestDetailSchema: z.ZodObject<{ ms: z.ZodNumber; running: z.ZodOptional<z.ZodBoolean>; finishReason: z.ZodOptional<z.ZodString>; inputTokens: z.ZodOptional<z.ZodNumber>; outputTokens: z.ZodOptional<z.ZodNumber>; reasoningTokens: z.ZodOptional<z.ZodNumber>; error: z.ZodOptional<z.ZodObject<{ message: z.ZodString; status: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>>; text: z.ZodOptional<z.ZodString>; answer: z.ZodOptional<z.ZodString>; }, z.core.$strip>
 ```
 
 ### AssistantSettings
@@ -140,6 +140,11 @@ const CALL_OUTCOMES: readonly ["acknowledge", "escalate", "decline", "timeout", 
 const CALL_STATUSES: readonly ["queued", "placing", "ringing", "answered", "completed", "no_answer", "busy", "failed"]
 ```
 
+### CONTINUATION_MAX_MS
+```ts
+const CONTINUATION_MAX_MS: 5000
+```
+
 ### CallCommand
 ```ts
 type CallCommand = { type: "say"; text: string; } | { type: "gather"; stepId: string; prompt: string; timeoutSeconds: number; maxDigits: 1; } | { type: "listen"; stepId: string; prompt: string; timeoutSeconds: number; maxSeconds: number; } | { type: "pause"; seconds: number; } | { type: "hangup"; } | { type: "outcome"; outcome: CallOutcome; };
@@ -152,7 +157,7 @@ type CallEvent = z.infer<typeof CallEventSchema>;
 
 ### CallEventSchema
 ```ts
-const CallEventSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ type: z.ZodEnum<{ completed: "completed"; answered: "answered"; ringing: "ringing"; no_answer: "no_answer"; busy: "busy"; }>; callId: z.ZodString; at: z.ZodString; detail: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodObject<{ type: z.ZodLiteral<"failed">; callId: z.ZodString; at: z.ZodString; failure: z.ZodDiscriminatedUnion<[z.Z ...[len=6173 sha1=4d3703f03d95]
+const CallEventSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ type: z.ZodEnum<{ completed: "completed"; answered: "answered"; ringing: "ringing"; no_answer: "no_answer"; busy: "busy"; }>; callId: z.ZodString; at: z.ZodString; detail: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodObject<{ type: z.ZodLiteral<"failed">; callId: z.ZodString; at: z.ZodString; failure: z.ZodDiscriminatedUnion<[z.Z ...[len=7767 sha1=32da12f4affd]
 ```
 
 ### CallFactsSchema
@@ -227,12 +232,17 @@ type CallRecord = z.infer<typeof CallRecordSchema>;
 
 ### CallRecordSchema
 ```ts
-const CallRecordSchema: z.ZodObject<{ callId: z.ZodString; notificationId: z.ZodNullable<z.ZodString>; providerId: z.ZodString; to: z.ZodString; status: z.ZodEnum<{ failed: "failed"; queued: "queued"; completed: "completed"; answered: "answered"; placing: "placing"; ringing: "ringing"; no_answer: "no_answer"; busy: "busy"; }>; outcome: z.ZodNullable<z.ZodEnum<{ timeout: "timeout"; acknowledge: "ac ...[len=1956 sha1=e5ba7415a035]
+const CallRecordSchema: z.ZodObject<{ callId: z.ZodString; notificationId: z.ZodNullable<z.ZodString>; providerId: z.ZodString; to: z.ZodString; status: z.ZodEnum<{ failed: "failed"; queued: "queued"; completed: "completed"; answered: "answered"; placing: "placing"; ringing: "ringing"; no_answer: "no_answer"; busy: "busy"; }>; outcome: z.ZodNullable<z.ZodEnum<{ timeout: "timeout"; acknowledge: "ac ...[len=2001 sha1=25dfe25ed8e1]
 ```
 
 ### CallRetentionSettingsSchema
 ```ts
 const CallRetentionSettingsSchema: z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>
+```
+
+### CallSampleFields
+```ts
+const CallSampleFields: { variables: z.ZodRecord<z.ZodString, z.ZodString>; facts: z.ZodOptional<z.ZodObject<{ system: z.ZodOptional<z.ZodString>; problem: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; }
 ```
 
 ### CallSoundSettingsSchema
@@ -267,7 +277,7 @@ type CompiledCallFlow = z.infer<typeof CompiledCallFlowSchema>;
 
 ### CompiledCallFlowSchema
 ```ts
-const CompiledCallFlowSchema: z.ZodObject<{ flowId: z.ZodString; locale: z.ZodString; messages: z.ZodObject<{ invalidKey: z.ZodString; notUnderstood: z.ZodString; notUnderstoodAgain: z.ZodDefault<z.ZodString>; technicalFailure: z.ZodDefault<z.ZodString>; technicalFailureAgain: z.ZodDefault<z.ZodString>; keysHint: z.ZodDefault<z.ZodString>; followUp: z.ZodDefault<z.ZodString>; followUpWithKeys: z.ZodDefault<z.ZodString>; }, z.core.$strip>; entryNodeId: z.ZodString; nodes: z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; routes: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodString>>; compose: z.ZodOptional<z.ZodObject<{ instruction: z.ZodString; maxWords: z.ZodNumber; budgetSeconds: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>; }, z.core.$loose>>; }, z.core.$strip>
+const CompiledCallFlowSchema: z.ZodObject<{ flowId: z.ZodString; locale: z.ZodString; messages: z.ZodObject<{ invalidKey: z.ZodString; notUnderstood: z.ZodString; notUnderstoodAgain: z.ZodDefault<z.ZodString>; technicalFailure: z.ZodDefault<z.ZodString>; technicalFailureAgain: z.ZodDefault<z.ZodString>; keysHint: z.ZodDefault<z.ZodString>; followUp: z.ZodDefault<z.ZodString>; followUpWithKeys: z.ZodDefault<z.ZodString>; goodbye: z.ZodDefault<z.ZodString>; stillOpen: z.ZodDefault<z.ZodString>; }, z.core.$strip>; entryNodeId: z.ZodString; nodes: z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; routes: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodString>>; compose: z.ZodOptional<z.ZodObject<{ instruction: z.ZodString; maxWords: z.ZodNumber; budgetSeconds: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>; }, z.core.$loose>>; }, z.core.$strip>
 ```
 
 ### CompiledFlowNode
@@ -427,7 +437,7 @@ const FALLBACK_LOCALE: "en"
 
 ### FILLER_AFTER_MS
 ```ts
-const FILLER_AFTER_MS: 1000
+const FILLER_AFTER_MS: 1800
 ```
 
 ### FILLER_PAUSE_MS
@@ -892,7 +902,7 @@ type PlaceCallRequest = z.infer<typeof PlaceCallRequestSchema>;
 
 ### PlaceCallRequestSchema
 ```ts
-const PlaceCallRequestSchema: z.ZodObject<{ callId: z.ZodString; to: z.ZodString; locale: z.ZodString; flow: z.ZodObject<{ flowId: z.ZodString; locale: z.ZodString; messages: z.ZodObject<{ invalidKey: z.ZodString; notUnderstood: z.ZodString; notUnderstoodAgain: z.ZodDefault<z.ZodString>; technicalFailure: z.ZodDefault<z.ZodString>; technicalFailureAgain: z.ZodDefault<z.ZodString>; keysHint: z.ZodDefault<z.ZodString>; followUp: z.ZodDefault<z.ZodString>; followUpWithKeys: z.ZodDefault<z.ZodString>; }, z.core.$strip>; entryNodeId: z.ZodString; nodes: z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; routes: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodString>>; compose: z.ZodOptional<z.ZodObject<{ instruction: z.ZodString; maxWords: z.ZodNumber; budgetSeconds: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>; }, z.core.$loose>>; }, z.core.$strip>; variables: z.ZodRecord<z.ZodString, z.ZodString>; }, z.core.$strip>
+const PlaceCallRequestSchema: z.ZodObject<{ callId: z.ZodString; to: z.ZodString; locale: z.ZodString; flow: z.ZodObject<{ flowId: z.ZodString; locale: z.ZodString; messages: z.ZodObject<{ invalidKey: z.ZodString; notUnderstood: z.ZodString; notUnderstoodAgain: z.ZodDefault<z.ZodString>; technicalFailure: z.ZodDefault<z.ZodString>; technicalFailureAgain: z.ZodDefault<z.ZodString>; keysHint: z.ZodDefault<z.ZodString>; followUp: z.ZodDefault<z.ZodString>; followUpWithKeys: z.ZodDefault<z.ZodString>; goodbye: z.ZodDefault<z.ZodString>; stillOpen: z.ZodDefault<z.ZodString>; }, z.core.$strip>; entryNodeId: z.ZodString; nodes: z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; routes: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodString>>; compose: z.ZodOptional<z.ZodObject<{ instruction: z.ZodString; maxWords: z.ZodNumber; budgetSeconds: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>; }, z.core.$loose>>; }, z.core.$strip>; variables: z.ZodRecord<z.ZodString, z.ZodString>; }, z.core.$strip>
 ```
 
 ### PortDeclaration
@@ -917,7 +927,7 @@ const PreviewAssistantTextInputSchema: z.ZodObject<{ language: z.ZodOptional<z.Z
 
 ### PreviewAssistantTextOutputSchema
 ```ts
-const PreviewAssistantTextOutputSchema: z.ZodObject<{ text: z.ZodString; usedFallback: z.ZodBoolean; reason: z.ZodOptional<z.ZodString>; details: z.ZodOptional<z.ZodObject<{ connection: z.ZodOptional<z.ZodObject<{ name: z.ZodOptional<z.ZodString>; model: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; totalMs: z.ZodNumber; requests: z.ZodArray<z.ZodObject<{ ms: z.ZodNumber; running: z.ZodOptional< ...[len=1430 sha1=45d3b6e59f42]
+const PreviewAssistantTextOutputSchema: z.ZodObject<{ text: z.ZodString; usedFallback: z.ZodBoolean; reason: z.ZodOptional<z.ZodString>; details: z.ZodOptional<z.ZodObject<{ connection: z.ZodOptional<z.ZodObject<{ name: z.ZodOptional<z.ZodString>; model: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; totalMs: z.ZodNumber; requests: z.ZodArray<z.ZodObject<{ ms: z.ZodNumber; running: z.ZodOptional< ...[len=1475 sha1=ecaf750df99f]
 ```
 
 ### PreviewFillerPhrasesResult
@@ -1222,7 +1232,7 @@ type SpeechReply = z.infer<typeof SpeechReplySchema>;
 
 ### SpeechReplySchema
 ```ts
-const SpeechReplySchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ details: z.ZodOptional<z.ZodObject<{ connection: z.ZodOptional<z.ZodObject<{ name: z.ZodOptional<z.ZodString>; model: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; totalMs: z.ZodNumber; requests: z.ZodArray<z.ZodObject<{ ms: z.ZodNumber; running: z.ZodOptional<z.ZodBoolean>; finishReason: z.ZodOptional<z.ZodString>; inputTokens: z.Z ...[len=4418 sha1=5c83bbb7863d]
+const SpeechReplySchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ details: z.ZodOptional<z.ZodObject<{ connection: z.ZodOptional<z.ZodObject<{ name: z.ZodOptional<z.ZodString>; model: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; totalMs: z.ZodNumber; requests: z.ZodArray<z.ZodObject<{ ms: z.ZodNumber; running: z.ZodOptional<z.ZodBoolean>; finishReason: z.ZodOptional<z.ZodString>; inputTokens: z.Z ...[len=6012 sha1=95c399d2bf06]
 ```
 
 ### SpeechRequirements
@@ -1270,9 +1280,14 @@ const THINKING_CYCLE_MS: 3000
 const THINKING_DELAY_MS: 500
 ```
 
+### TURN_LIMIT_MS
+```ts
+const TURN_LIMIT_MS: 6000
+```
+
 ### TestCallInputSchema
 ```ts
-const TestCallInputSchema: z.ZodObject<{ graph: z.ZodObject<{ nodes: z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; position: z.ZodOptional<z.ZodObject<{ x: z.ZodNumber; y: z.ZodNumber; }, z.core.$strip>>; configVersion: z.ZodOptional<z.ZodNumber>; }, z.core.$loose>>; edges: z.ZodArray<z.ZodObject<{ from: z.ZodObject<{ nodeId: z.ZodString; port: z.ZodString; }, z.core.$strip>; to: z.ZodString; }, z.core.$strip>>; entryNodeId: z.ZodString; }, z.core.$strip>; providerId: z.ZodOptional<z.ZodString>; language: z.ZodOptional<z.ZodEnum<{ en: "en"; de: "de"; }>>; }, z.core.$strip>
+const TestCallInputSchema: z.ZodObject<{ graph: z.ZodObject<{ nodes: z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; position: z.ZodOptional<z.ZodObject<{ x: z.ZodNumber; y: z.ZodNumber; }, z.core.$strip>>; configVersion: z.ZodOptional<z.ZodNumber>; }, z.core.$loose>>; edges: z.ZodArray<z.ZodObject<{ from: z.ZodObject<{ nodeId: z.ZodString; port: z.ZodString; }, z.core.$strip>; to: z.ZodString; }, z.core.$strip>>; entryNodeId: z.ZodString; }, z.core.$strip>; providerId: z.ZodOptional<z.ZodString>; language: z.ZodOptional<z.ZodEnum<{ en: "en"; de: "de"; }>>; variables: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; facts: z.ZodOptional<z.ZodObject<{ system: z.ZodOptional<z.ZodString>; problem: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### TryConversationInput
@@ -1292,7 +1307,7 @@ type TryConversationOutput = z.infer<typeof TryConversationOutputSchema>;
 
 ### TryConversationOutputSchema
 ```ts
-const TryConversationOutputSchema: z.ZodObject<{ state: z.ZodObject<{ status: z.ZodEnum<{ waiting: "waiting"; done: "done"; idle: "idle"; }>; stepId: z.ZodOptional<z.ZodString>; visits: z.ZodRecord<z.ZodString, z.ZodNumber>; answers: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodNumber>>; followedUp: z.ZodOptional<z.ZodBoolean>; unanswered: z.ZodOptional<z.ZodNumber>; history: z.ZodOptional<z.ZodArr ...[len=2333 sha1=a81f0f54660d]
+const TryConversationOutputSchema: z.ZodObject<{ state: z.ZodObject<{ status: z.ZodEnum<{ waiting: "waiting"; done: "done"; idle: "idle"; }>; stepId: z.ZodOptional<z.ZodString>; visits: z.ZodRecord<z.ZodString, z.ZodNumber>; answers: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodNumber>>; followedUp: z.ZodOptional<z.ZodBoolean>; unanswered: z.ZodOptional<z.ZodNumber>; history: z.ZodOptional<z.ZodArr ...[len=2415 sha1=d2d720e86f22]
 ```
 
 ### TryConversationState
@@ -1377,7 +1392,7 @@ interface VariantLanguages { id: string; label: string; languages: SpeechLanguag
 
 ### VoiceApi
 ```ts
-const VoiceApi: ClientDefinition<{ getCallSoundSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ bargeIn: z.ZodDefault<z.ZodBoolean>; thinkingSound: z.ZodDefault<z.ZodBoolean>; fillerPhrases: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ bargeIn: z.ZodDefault<z.ZodBoolean>; thinkingSound: z.ZodDefault<z.ZodB ...[len=44995 sha1=9f830ddf016c]
+const VoiceApi: ClientDefinition<{ getCallSoundSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ bargeIn: z.ZodDefault<z.ZodBoolean>; thinkingSound: z.ZodDefault<z.ZodBoolean>; fillerPhrases: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ bargeIn: z.ZodDefault<z.ZodBoolean>; thinkingSound: z.ZodDefault<z.ZodB ...[len=45360 sha1=5bb7fc9be4bc]
 ```
 
 ### VoiceContract
@@ -1650,6 +1665,11 @@ function newFlowNode({ type, variantKey, graph, catalog, }: { type: string; vari
 function nodeTitle({ node, catalog, }: { node: Readonly<Record<string, unknown>> & { type: string; }; catalog: FlowNodeCatalog; }): string
 ```
 
+### noisyLineText
+```ts
+function noisyLineText({ locale, keys, unanswered, }: { locale: string; keys: ReadonlyArray<{ key: string; outcome: string | undefined; }>; unanswered: number; }): string | undefined
+```
+
 ### normalizeSpeech
 ```ts
 function normalizeSpeech({ text }: { text: string; }): string
@@ -1802,7 +1822,7 @@ const voiceCapabilities: Record<"view" | "manage" | "provider" | "testCall", Cap
 
 ### voiceContract
 ```ts
-const voiceContract: { getCallSoundSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ bargeIn: z.ZodDefault<z.ZodBoolean>; thinkingSound: z.ZodDefault<z.ZodBoolean>; fillerPhrases: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ bargeIn: z.ZodDefault<z.ZodBoolean>; thinkingSound: z.ZodDefault<z.ZodBoolean>; fil ...[len=44982 sha1=3caa343e7f81]
+const voiceContract: { getCallSoundSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ bargeIn: z.ZodDefault<z.ZodBoolean>; thinkingSound: z.ZodDefault<z.ZodBoolean>; fillerPhrases: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ bargeIn: z.ZodDefault<z.ZodBoolean>; thinkingSound: z.ZodDefault<z.ZodBoolean>; fil ...[len=45347 sha1=8ea3be70c6a7]
 ```
 
 ### voiceProviderManageRule

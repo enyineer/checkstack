@@ -3713,7 +3713,7 @@ export interface CheckstackClient {
      */
     getCallRetentionSettings: InferClient<typeof VoiceApi>["getCallRetentionSettings"];
     /**
-     * Get whether phone calls play the quiet thinking sound and say a short filler phrase (one moment, let me check) while an answer is being worked out, and whether callers may interrupt by speaking….
+     * Get whether phone calls play the quiet thinking sound and say a short filler phrase (one moment) while an answer is being worked out, and whether callers may interrupt by speaking (barge-in).
      */
     getCallSoundSettings: InferClient<typeof VoiceApi>["getCallSoundSettings"];
     /**

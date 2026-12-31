@@ -25,7 +25,7 @@ export const CallSoundSettingsSchema = z.object({
     .boolean({
       label: "Say a short phrase first",
       description:
-        "When the assistant needs more than a moment, callers hear a short phrase such as \"One moment, let me check.\" before the answer.",
+        "When the assistant needs more than a moment, callers hear a short phrase such as \"One moment.\" before the answer.",
     })
     .default(true),
 });
@@ -41,7 +41,7 @@ export const callSoundSettings = defineSettings({
     get: {
       title: "Get call sound settings",
       description:
-        "Get whether phone calls play the quiet thinking sound and say a short filler phrase (one moment, let me check) while an answer is being worked out, and whether callers may interrupt by speaking (barge-in).",
+        "Get whether phone calls play the quiet thinking sound and say a short filler phrase (one moment) while an answer is being worked out, and whether callers may interrupt by speaking (barge-in).",
     },
     update: {
       title: "Update call sound settings",

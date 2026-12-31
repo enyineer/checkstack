@@ -118,7 +118,7 @@ function turnNotes({ event }: { event: SpeechCallEvent }): string {
         })
       : "",
     turn.bargeInOff
-      ? "voice no longer interrupts this call (it kept hearing itself)"
+      ? "voice no longer interrupts this call (too much noise or echo on the line)"
       : "",
   ].filter(Boolean);
   return notes.length === 0 ? "" : `; ${notes.join(", ")}`;
@@ -151,7 +151,16 @@ function assistantDetail({
   const listen = isCompiledListenNode(step) ? step : undefined;
   switch (reply.kind) {
     case "speak": {
-      return clipText({ text: `answered${after}: "${reply.text}"`, max: 500 });
+      const how = reply.notUnderstood
+        ? "did not understand the words and said"
+        : "answered";
+      return clipText({ text: `${how}${after}: "${reply.text}"`, max: 500 });
+    }
+    case "end": {
+      return clipText({
+        text: `ended the call${after}, as the caller asked${reply.text ? `: "${reply.text}"` : ""}`,
+        max: 500,
+      });
     }
     case "intent": {
       const label = listen?.speech.find(
@@ -237,7 +246,8 @@ export function applyCallEvent({
 
   switch (event.type) {
     case "ringing": {
-      status = "ringing";
+      // Reported late, it must not take an answered call back.
+      if (status !== "answered") status = "ringing";
       break;
     }
     case "answered": {

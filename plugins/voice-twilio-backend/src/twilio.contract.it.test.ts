@@ -251,12 +251,14 @@ async function playTwilio({ form }: { form: URLSearchParams }): Promise<void> {
       ? behavior.say.map((text) => ({ SpeechResult: text, Confidence: "0.9" }))
       : behavior.press.map((key) => ({ Digits: key }));
   for (let guard = 0; guard < 20; guard++) {
-    // The thinking sound: play it, then follow its Redirect like Twilio does.
-    if (twiml.includes("<Play>")) {
-      const redirect = /<Redirect method="POST">([^<]+)</.exec(twiml)![1]!;
+    // A wait (with a sound, a phrase or silent) ends in a Redirect to the next
+    // look for the answer, which Twilio follows when no key is pressed.
+    const redirect = /<Redirect method="POST">([^<]+)</.exec(twiml)?.[1];
+    const next = redirect && new URL(redirect.replaceAll("&amp;", "&"));
+    if (next && next.pathname.endsWith("/wait")) {
       await Bun.sleep(300);
       twiml = await post({
-        url: new URL(redirect.replaceAll("&amp;", "&")),
+        url: next,
         params: {},
       });
       continue;

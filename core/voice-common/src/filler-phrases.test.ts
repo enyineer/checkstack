@@ -10,6 +10,12 @@ describe("filler phrases", () => {
     }
   });
 
+  it("only asks for time, so it fits a remark and 'please hang up' too", () => {
+    for (const { text } of fillerTexts()) {
+      expect(text).not.toMatch(/check|look|see|schau|sehe|nachsehen/iu);
+    }
+  });
+
   it("has none for a language without a translation", () => {
     expect(fillerPhrases({ locale: "fr" })).toBeUndefined();
   });

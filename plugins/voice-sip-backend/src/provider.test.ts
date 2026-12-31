@@ -326,6 +326,35 @@ describe("sip VoiceProvider", () => {
     expect(calls).toBeGreaterThanOrEqual(3);
   });
 
+  it("reports the progress in order, without making the call wait for a slow store", async () => {
+    let active!: FakeTrunk;
+    active = await trunk(answering(() => active));
+    const stored: string[] = [];
+    let release!: () => void;
+    const slow = new Promise<void>((resolve) => (release = resolve));
+    const placing = newProvider().placeCall({
+      config: testConfig({ port: active.sipPort }),
+      request: request({ callId: "call-slow-store" }),
+      onEvent: async (event) => {
+        if (event.type === "ringing") await slow;
+        stored.push(event.type);
+      },
+      tts: wholeSynthesizer({
+        synthesize: async (args) => {
+          // The greeting is being produced: the call did not wait.
+          release();
+          return tts.synthesize(args);
+        },
+      }),
+      stt: noSpeechTranscriber,
+      assistant: noCallResponder,
+      flowNodes: nodes,
+    });
+    await placing;
+    expect(stored.slice(0, 2)).toEqual(["ringing", "answered"]);
+    expect(stored.at(-1)).toBe("completed");
+  });
+
   it("cancels a ringing call when the platform aborts it", async () => {
     const active = await trunk(({ request: req, reply }) => {
       if (req.method === "INVITE") reply({ status: 180 });

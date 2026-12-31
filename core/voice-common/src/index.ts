@@ -11,6 +11,7 @@ export * from "./retention-settings";
 export * from "./call-sound-settings";
 export * from "./thinking-sound";
 export * from "./filler-phrases";
+export * from "./noisy-line";
 export * from "./schemas";
 export * from "./flow-schemas";
 export * from "./call-flow";
@@ -233,6 +234,8 @@ export { localizeNodeConfig } from "./default-texts";
 export {
   ACTION_QUIET_MS,
   BARGE_IN_VOICE_MS,
+  CONTINUATION_MAX_MS,
+  TURN_LIMIT_MS,
   ECHO_TAIL_MS,
   endsUnfinished,
   type HeardKind,

@@ -129,7 +129,7 @@ describe("scheduleFillers", () => {
     for (let turn = 0; turn < 6; turn++) {
       const filling = schedule();
       filling.asked();
-      await advance(1000);
+      await advance(FILLER_AFTER_MS);
       filling.cancel();
     }
     expect(said).toHaveLength(6);

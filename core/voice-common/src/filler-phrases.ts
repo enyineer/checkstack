@@ -1,11 +1,12 @@
 /**
- * The short phrases a call says while the assistant takes a moment, as a
- * colleague would. They promise nothing and judge nothing: whatever the answer
- * turns out to be, it follows them naturally. About 1 to 1.8 seconds each.
+ * The short phrases a call says while the assistant takes a moment. They only
+ * ask for time, so they fit a question, a remark, a joke and "please hang up"
+ * alike: none says that something is being looked up. About 1 to 1.8 seconds
+ * each.
  */
 
 /** A reply not there this long after the caller stopped talking gets a phrase. */
-export const FILLER_AFTER_MS = 1000;
+export const FILLER_AFTER_MS = 1800;
 /** After the first phrase ended, a reply still missing this long gets one more. */
 export const LONGER_FILLER_AFTER_MS = 6000;
 /** The pause between a phrase and what follows it. */
@@ -20,28 +21,17 @@ export interface FillerPhrases<T = string> {
 
 const PHRASES: Record<string, FillerPhrases> = {
   en: {
-    first: [
-      "One moment, let me check.",
-      "Let me take a look.",
-      "Just a second, I'm looking that up.",
-      "Okay, let me see.",
-    ],
-    longer: [
-      "Still with you, one more moment.",
-      "I'm still looking, just a moment.",
-    ],
+    first: ["One moment.", "Just a second.", "Hm, one moment.", "Okay, one moment."],
+    longer: ["One more moment, please.", "Just a little longer."],
   },
   de: {
     first: [
-      "Einen Moment, ich schaue nach.",
-      "Ich sehe kurz nach.",
-      "Kleinen Moment bitte.",
-      "Okay, ich schaue mal.",
+      "Einen Moment.",
+      "Moment, bitte.",
+      "Mhm, einen Augenblick.",
+      "Okay, einen Moment.",
     ],
-    longer: [
-      "Ich bin noch dran, einen kleinen Moment.",
-      "Einen Augenblick noch, bitte.",
-    ],
+    longer: ["Einen Moment noch, bitte.", "Noch einen kleinen Augenblick."],
   },
 };
 

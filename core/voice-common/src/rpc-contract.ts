@@ -573,7 +573,7 @@ export const voiceContract = {
       label: "Preview filler phrases",
       effect: "read",
       description:
-        "List and speak the short filler phrases (one moment, let me check) that phone calls say while the assistant takes a moment, in English or German. Persists nothing. Turn them on or off with {{tool:voice.setCallSoundSettings}}.",
+        "List and speak the short filler phrases (one moment) that phone calls say while the assistant takes a moment, in English or German. Persists nothing. Turn them on or off with {{tool:voice.setCallSoundSettings}}.",
       projectResult: projectFillerPreviewForModel,
     },
   })
@@ -806,7 +806,7 @@ export const voiceContract = {
       label: "Place a test call",
       effect: "mutate",
       description:
-        "Place a test phone call of a flow to the caller's own saved number. Never calls anyone else.",
+        "Place a test phone call of a flow to the caller's own saved number, with sample data or about a real problem (variables and facts, as for trying a conversation). Never calls anyone else.",
     },
     accessNote: {
       summary:

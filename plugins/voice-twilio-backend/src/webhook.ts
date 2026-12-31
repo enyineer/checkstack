@@ -572,19 +572,20 @@ export function createWebhookHandler({
         step: isCompiledListenNode(step) ? step : undefined,
       });
       if (settled) return { kind: "apply", ...settled };
-      // Still missing long after the first phrase ended: one more.
+      // The first phrase once the answer is still missing after the first
+      // round, and one more long after that one ended.
       const late =
-        turn.kind === "wait" &&
         pending.filler?.longer === false &&
         now().getTime() - Date.parse(pending.filler.saidAt) >=
           PHRASE_SPOKEN_MS + LONGER_FILLER_AFTER_MS;
-      const phrase = late
-        ? await claimPhrase({
-            callId: turn.callId,
-            turn: turn.turn,
-            longer: true,
-          })
-        : undefined;
+      const phrase =
+        turn.kind === "wait" && (!pending.filler || late)
+          ? await claimPhrase({
+              callId: turn.callId,
+              turn: turn.turn,
+              longer: late,
+            })
+          : undefined;
       return {
         kind: "respond",
         result: waiting({
@@ -654,15 +655,16 @@ export function createWebhookHandler({
               },
             },
     });
-    const wait = (said?: string) => ({
+    // With phrases, the first round is a second of silence: an answer that is
+    // there by then needs no phrase, and the next round says one.
+    const wait = () => ({
       kind: "respond" as const,
       result: waiting({
         config,
         callId: turn.callId,
         turn: turn.turn,
         stepId: asked.step.id,
-        sound,
-        ...(said ? { phrase: { text: said, locale: flow.locale } } : {}),
+        sound: sound && !fillers,
       }),
     });
     // A repeated request: the first one is already working on it.
@@ -676,21 +678,12 @@ export function createWebhookHandler({
         `[voice-twilio] Call ${turn.callId}: storing the answer failed: ${extractErrorMessage(error)}`,
       ),
     );
-    const delayed = async () =>
-      wait(
-        await claimPhrase({
-          callId: turn.callId,
-          turn: turn.turn,
-          longer: false,
-        }),
-      );
-    if (!(await withinLimit({ work, limitMs: quickAnswerMs })))
-      return delayed();
+    if (!(await withinLimit({ work, limitMs: quickAnswerMs }))) return wait();
     const stored = await store.find({ callId: turn.callId });
     const settled =
       stored?.pending?.answer &&
       settledTurn({ turn, pending: stored.pending, step: asked.step });
-    return settled ? { kind: "apply", ...settled } : delayed();
+    return settled ? { kind: "apply", ...settled } : wait();
   }
 
   async function handleTurn({

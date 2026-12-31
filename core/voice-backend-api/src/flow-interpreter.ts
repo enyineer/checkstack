@@ -1,6 +1,8 @@
 import {
   MAX_SPOKEN_ANSWERS,
+  noisyLineText,
   PORT_NO_ANSWER,
+  PORT_NOT_UNDERSTOOD,
   type CallCommand,
   type CompiledCallFlow,
   type CompiledFlowNode,
@@ -63,6 +65,7 @@ function runContext({
 }): FlowNodeRunContext {
   return {
     composed: state.composed[node.id],
+    ...(state.outcome === undefined ? {} : { outcome: state.outcome }),
     conversation: {
       followedUp: state.followedUp ?? false,
       unanswered: state.unanswered ?? 0,
@@ -228,6 +231,60 @@ function waitingNode({
 }
 
 /**
+ * The keys of a node, each with the outcome the call ends with there. What a
+ * step does is its node type's to say, so steps of plugins are named as well.
+ */
+function keyOutcomes({
+  flow,
+  state,
+  node,
+  nodes,
+}: {
+  flow: CompiledCallFlow;
+  state: InterpreterState;
+  node: CompiledFlowNode;
+  nodes: FlowNodeRegistry;
+}) {
+  const keys = "keys" in node && Array.isArray(node.keys) ? node.keys : [];
+  return keys.flatMap((key: unknown) => {
+    if (typeof key !== "string") return [];
+    const target = flow.nodes.find((other) => other.id === node.routes[key]);
+    const step =
+      target &&
+      nodes.get(target.type)?.enter({
+        node: target,
+        ctx: runContext({ flow, state, node: target }),
+      });
+    return [{ key, outcome: step?.kind === "end" ? step.outcome : undefined }];
+  });
+}
+
+/**
+ * What a re-ask after words that were not understood says: the second time in a
+ * row, that the line is noisy and which keys answer.
+ */
+function afterMishearing({
+  flow,
+  state,
+  node,
+  commands,
+  nodes,
+}: {
+  flow: CompiledCallFlow;
+  state: InterpreterState;
+  node: CompiledFlowNode;
+  commands: CallCommand[];
+  nodes: FlowNodeRegistry;
+}): CallCommand[] {
+  const noisy = noisyLineText({
+    locale: flow.locale,
+    keys: keyOutcomes({ flow, state, node, nodes }),
+    unanswered: state.unanswered ?? 0,
+  });
+  return noisy === undefined ? commands : [{ type: "say", text: noisy }];
+}
+
+/**
  * Ask the waiting node again. An answered question does not use up a retry (up
  * to `MAX_SPOKEN_ANSWERS` of them); a node out of retries leaves through the
  * port the step names for that, when it names one.
@@ -282,7 +339,15 @@ function askAgain({
     flow,
     state: counted,
     nodeId: node.id,
-    commands: step.commands ?? [],
+    commands: step.misheard
+      ? afterMishearing({
+          flow,
+          state,
+          node,
+          commands: step.commands ?? [],
+          nodes,
+        })
+      : (step.commands ?? []),
     nodes,
     again: { free, prompt: step.prompt },
   });
@@ -376,13 +441,39 @@ function turn({
     case "ask-again": {
       return askAgain({ flow, state, node, step, nodes });
     }
+    case "end": {
+      return finish({
+        state,
+        commands: step.commands ?? [],
+        outcome: "hangup",
+      });
+    }
     case "leave": {
+      let next = state;
+      let commands = step.commands ?? [];
+      if (event.type === "speech" && step.port === PORT_NOT_UNDERSTOOD) {
+        next = { ...state, unanswered: (state.unanswered ?? 0) + 1 };
+        // Only where the step is asked again: keys cannot be pressed elsewhere.
+        const entered = definition.enter({
+          node,
+          ctx: runContext({ flow, state, node }),
+        });
+        if (
+          node.routes[step.port] === node.id &&
+          entered.kind === "wait" &&
+          (state.visits[node.id] ?? 0) < entered.maxVisits
+        ) {
+          commands = afterMishearing({ flow, state, node, commands, nodes });
+        }
+      } else if (state.unanswered) {
+        next = { ...state, unanswered: 0 };
+      }
       return leave({
         flow,
-        state,
+        state: next,
         node,
         port: step.port,
-        commands: step.commands ?? [],
+        commands,
         nodes,
       });
     }

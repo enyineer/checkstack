@@ -31,6 +31,7 @@ import {
 import {
   ECHO_TAIL_MS,
   endsUnfinished,
+  FILLER_AFTER_MS,
   initialInterpreterState,
   isCompiledListenNode,
   judgeHeard,
@@ -45,6 +46,7 @@ import {
   type SpeechReply,
 } from "@checkstack/voice-common";
 import { decodeToLinear } from "./rtp/g711";
+import { callerOnly } from "./rtp/vad";
 import type {
   GatherArgs,
   GatherResult,
@@ -165,7 +167,7 @@ export const THINKING_GRACE_MS = 600;
  * With phrases to say, the sound of an assistant step waits this long after the
  * caller stopped talking, so the usual order is silence, phrase, sound.
  */
-export const FILLER_SOUND_HOLD_MS = 1500;
+export const FILLER_SOUND_HOLD_MS = FILLER_AFTER_MS + 500;
 
 /** The phrases of the call as audio, and how many of them were said. */
 interface Fillers {
@@ -216,6 +218,28 @@ interface Voice {
   switchedOff: boolean;
   /** The level this line's echo has, once it was heard. */
   minLevel?: number;
+  /** How loud the caller speaks, once they said something. */
+  callerLevel?: number;
+  /** Voice is ignored while the call thinks or talks: keys only there. */
+  deaf: boolean;
+}
+
+/** After a listen nobody was heard in, the caller may be quieter than before. */
+const SOFTER_AFTER_SILENCE = 0.7;
+
+/** Too noisy a line, or one that keeps hearing itself. */
+function stopReacting({ voice }: { voice: Voice }) {
+  if (voice.deaf) return;
+  voice.deaf = true;
+  voice.interrupts = false;
+  voice.switchedOff = true;
+}
+
+/** The caller's own speech sets (and follows) how loud they are. */
+function hearCaller({ voice, level }: { voice: Voice; level?: number }) {
+  if (!level) return;
+  voice.callerLevel =
+    voice.callerLevel === undefined ? level : (voice.callerLevel + level) / 2;
 }
 
 function falseInterruption({
@@ -232,9 +256,8 @@ function falseInterruption({
   if (kind === "echo" && level > 0) {
     voice.minLevel = Math.max(voice.minLevel ?? 0, level * 1.2);
   }
-  if (voice.interrupts && voice.falseInterruptions >= MAX_FALSE_INTERRUPTIONS) {
-    voice.interrupts = false;
-    voice.switchedOff = true;
+  if (voice.falseInterruptions >= MAX_FALSE_INTERRUPTIONS) {
+    stopReacting({ voice });
   }
 }
 
@@ -324,6 +347,7 @@ export async function runFlow({
     falseInterruptions: 0,
     unreported: 0,
     switchedOff: false,
+    deaf: false,
   };
   const phrases = fillersOf(fillers);
   // The speech engine of this language is made ready before the first question.
@@ -695,12 +719,17 @@ async function listenForSpeech({
         }
       : {};
   const transcribe = async ({
-    audio,
-    stream,
+    audio: recorded,
+    stream: listened,
   }: {
     audio: Uint8Array;
     stream: TranscriberStream | undefined;
   }) => {
+    // What others said around the caller is not recognized as theirs.
+    const own = callerOnly({ pcm: recorded, callerLevel: voice.callerLevel });
+    if (own) listened?.abort();
+    const audio = own ?? recorded;
+    const stream = own ? undefined : listened;
     const timeoutMs = (listening?.transcribeSeconds ?? 10) * 1000;
     const transcript = stream
       ? await stream.finish({ timeoutMs })
@@ -758,13 +787,22 @@ async function listenForSpeech({
           stream: utterance.stream,
         }),
       });
-  const judge = judgeAgainst(justSaid);
+  const judge = async (utterance: Utterance) => {
+    const judged = await judgeAgainst(justSaid)(utterance);
+    if (judged.kind === "speech") {
+      hearCaller({ voice, level: utterance.speechLevel });
+    }
+    return judged;
+  };
   const onFalse = ({ kind, level }: { kind: string; level: number }) =>
     falseInterruption({ voice, kind, level });
   const listenOptions = () => ({
     ...streaming,
     maxMs: command.maxSeconds * 1000,
     ...(voice.minLevel === undefined ? {} : { minLevel: voice.minLevel }),
+    ...(voice.callerLevel === undefined
+      ? {}
+      : { callerLevel: voice.callerLevel }),
   });
   const pressKey = async (digits: string): Promise<InterpreterEvent> => {
     const stored = await onInput({ stepId: command.stepId, digits });
@@ -844,11 +882,17 @@ async function listenForSpeech({
       timeoutMs: command.timeoutSeconds * 1000,
       maxMs: command.maxSeconds * 1000,
       ...(listening ? streaming : {}),
+      ...(voice.callerLevel === undefined
+        ? {}
+        : { callerLevel: voice.callerLevel }),
     });
     promptPcm = undefined;
     if (result.reason === "hangup") return { type: "hangup" };
     if (result.reason === "digits") return pressKey(result.digits);
     if (result.reason === "timeout") {
+      if (voice.callerLevel !== undefined) {
+        voice.callerLevel *= SOFTER_AFTER_SILENCE;
+      }
       await onInput({ stepId: command.stepId, digits: "" });
       return { type: "timeout", stepId: command.stepId };
     }
@@ -877,6 +921,13 @@ async function listenForSpeech({
     } else {
       heard = { ...recorded, part: part() };
     }
+    const level = result.speechLevel;
+    void heard.part.then(
+      ({ text }) => {
+        if (text.trim() !== "") hearCaller({ voice, level });
+      },
+      () => {},
+    );
   }
 
   const answered = heard;
@@ -909,7 +960,8 @@ async function listenForSpeech({
     firstMs: answered.spokenMs,
     maxMs: command.maxSeconds * 1000,
     lastHeardAt: started - answered.quietMs,
-    overhear: call.overhear?.bind(call),
+    overhear: voice.deaf ? undefined : call.overhear?.bind(call),
+    stillHearing: () => !voice.deaf,
     listen: () => {
       const { maxMs: _maxMs, ...rest } = listenOptions();
       return rest;
@@ -969,6 +1021,7 @@ async function listenForSpeech({
       : pressKey(outcome.digits);
   }
   const { text, confidence, matchText, result } = outcome;
+  if (outcome.limited) stopReacting({ voice });
   const { reply } = result;
   const notes = {
     ...(outcome.continued > 0 ? { continued: outcome.continued } : {}),

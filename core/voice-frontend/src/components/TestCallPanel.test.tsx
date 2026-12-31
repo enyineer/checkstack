@@ -1,4 +1,5 @@
 import "@checkstack/test-utils-frontend/setup";
+import type React from "react";
 import { mockApi, renderPlugin, userPersona } from "@checkstack/test-utils-frontend";
 import { afterEach, describe, expect, it } from "bun:test";
 import { cleanup, waitFor } from "@testing-library/react";
@@ -8,12 +9,14 @@ import { TestCallPanel } from "./TestCallPanel";
 const renderPanel = (
   change: Partial<VoiceStatus>,
   language?: "en" | "de",
+  sample?: React.ComponentProps<typeof TestCallPanel>["sample"],
 ) =>
   renderPlugin({
     ui: <TestCallPanel
         graph={defaultCallFlowGraph()}
         blocked={undefined}
         language={language ?? "en"}
+        sample={sample}
       />,
     as: userPersona({ rules: [voiceAccess.callFlow.operate.qualifiedId] }),
     apis: [
@@ -68,5 +71,17 @@ describe("TestCallPanel for a flow in another language", () => {
       ),
     );
     expect(view.getByText(/German/)).toBeTruthy();
+  });
+});
+
+describe("TestCallPanel with a chosen problem", () => {
+  afterEach(cleanup);
+
+  it("says which problem the test call is about", async () => {
+    const view = await renderPanel({}, "en", {
+      variables: { "problem.title": "Disk full" },
+      facts: { problem: "p-1" },
+    });
+    expect(await view.findByText(/about "Disk full"/)).toBeTruthy();
   });
 });

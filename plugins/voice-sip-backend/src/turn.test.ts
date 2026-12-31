@@ -1,5 +1,9 @@
 import { describe, expect, it } from "bun:test";
-import type { HeardKind, SpeechReply } from "@checkstack/voice-common";
+import {
+  CONTINUATION_MAX_MS,
+  type HeardKind,
+  type SpeechReply,
+} from "@checkstack/voice-common";
 import type { OverhearArgs, Overhearing, Utterance } from "./ear";
 import type { Thinking } from "./outbound-call";
 import { awaitReply, type Part } from "./turn";
@@ -88,7 +92,16 @@ function harness() {
     first = "what is wrong",
     maxMs = 30_000,
     actionQuietMs = 0,
-  }: { streams?: boolean; first?: string; maxMs?: number; actionQuietMs?: number } = {}) =>
+    turnLimitMs,
+    stillHearing,
+  }: {
+    streams?: boolean;
+    first?: string;
+    maxMs?: number;
+    actionQuietMs?: number;
+    turnLimitMs?: number;
+    stillHearing?: () => boolean;
+  } = {}) =>
     awaitReply({
       thinking,
       first: Promise.resolve({ text: first, confidence: 0.9 }),
@@ -115,6 +128,8 @@ function harness() {
       mayHold: () => true,
       work,
       actionQuietMs,
+      turnLimitMs,
+      stillHearing,
     });
   return { log, ears, asked, falses, utter, run, interrupt: () => interrupt };
 }
@@ -220,6 +235,16 @@ describe("actions", () => {
     expect(performance.now() - started).toBeGreaterThanOrEqual(195);
   });
 
+  it("waits the same way before it hangs up", async () => {
+    const h = harness();
+    const started = performance.now();
+    const turn = h.run({ first: "bye", actionQuietMs: 200 });
+    await wait(5);
+    h.asked[0]!.answer({ kind: "end", text: "Goodbye." });
+    await turn;
+    expect(performance.now() - started).toBeGreaterThanOrEqual(195);
+  });
+
   it("can be taken back while it waits", async () => {
     const h = harness();
     const turn = h.run({ first: "i take it", actionQuietMs: 200 });
@@ -290,5 +315,51 @@ describe("keys and the hang-up", () => {
       expect(h.asked[0]!.signal.aborted).toBe(true);
       expect(h.ears[0]!.cancelled).toBe(true);
     }
+  });
+});
+
+describe("a turn that something keeps holding open", () => {
+  it("answers with the best text when its time is up, and says so", async () => {
+    const h = harness();
+    const turn = h.run({ turnLimitMs: 60 });
+    await wait(5);
+    // Somebody talks on and on: the recording never ends by itself.
+    h.ears[0]!.active = true;
+    h.ears[0]!.args.onVoice?.();
+    h.asked[0]!.answer(answer);
+    expect(await turn).toMatchObject({
+      text: "what is wrong",
+      limited: true,
+      result: { reply: answer },
+    });
+    expect(h.ears[0]!.cancelled).toBe(true);
+    expect(h.log).toEqual(["hold", "resume"]);
+  });
+
+  it("does not call a slow answer alone a noisy line", async () => {
+    const h = harness();
+    const turn = h.run({ turnLimitMs: 20 });
+    await wait(40);
+    h.asked[0]!.answer(answer);
+    expect(await turn).toMatchObject({ limited: false });
+    expect(h.ears).toHaveLength(1);
+  });
+
+  it("records a continuation for a few seconds only", async () => {
+    const h = harness();
+    const turn = h.run();
+    await wait(5);
+    expect(h.ears[0]!.args.maxMs).toBe(CONTINUATION_MAX_MS);
+    h.asked[0]!.answer(answer);
+    await turn;
+  });
+
+  it("listens no more once voice is ignored", async () => {
+    const h = harness();
+    const turn = h.run({ stillHearing: () => false });
+    await wait(5);
+    expect(h.ears).toHaveLength(0);
+    h.asked[0]!.answer(answer);
+    await turn;
   });
 });

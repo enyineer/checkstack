@@ -2,12 +2,12 @@
   "$comment": "Registry of ALL package.json `overrides`/`resolutions`, split by intent. `security` = transitive pins added to remediate a vulnerability; the daily security-maintenance workflow re-resolves each and auto-prunes any the graph no longer needs (so they MUST carry a safeFloor). `intentional` = deliberate, permanent pins (version alignment, singletons) that are documented but NEVER auto-removed. The pinned VERSION is not stored here - package.json is the single source of truth; this file only records intent. `audit:overrides:check` (PR CI) requires every package.json override to appear in exactly one bucket, that security floors are >= safeFloor, and that overrides==resolutions. See scripts/audit-overrides.ts.",
   "security": {
     "ws": {
-      "safeFloor": "8.23.0",
+      "safeFloor": "8.23.4",
       "severity": "HIGH",
-      "advisory": "Trivy fs scan 2026-12: ws 8.22.0 (HIGH, CVE-2026-140009); earlier 2026-06 image finding below 8.21.0",
-      "reason": "Transitive consumers (happy-dom, storybook, module-federation) resolve ws below the fixed 8.23.0 release.",
+      "advisory": "GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525 (HIGH, fixed in 8.23.4); earlier 2026-12 finding on 8.22.0 (CVE-2026-140009)",
+      "reason": "Transitive consumers (happy-dom, storybook, module-federation, mqtt) resolve ws below the fixed 8.23.4 release.",
       "addedAt": "2026-06-15",
-      "removeWhen": "No dependency resolves ws below 8.23.0 without this override."
+      "removeWhen": "No dependency resolves ws below 8.23.4 without this override."
     },
     "minimatch": {
       "safeFloor": "11.0.25",
@@ -74,12 +74,12 @@
       "removeWhen": "No dependency resolves cross-spawn below 7.1.0 without this override."
     },
     "glob": {
-      "safeFloor": "14.0.6",
+      "safeFloor": "15.0.14",
       "severity": "MEDIUM",
-      "advisory": "Trivy fs scan 2026-12: glob 13.0.6 / 10.5.0 (MEDIUM, fixed in 14.0.2 / 14.0.6)",
-      "reason": "archiver-utils (^10) and vite-plugin-react-docgen-typescript (^13) pull vulnerable glob lines; the glob()/globSync API they use is unchanged in 14.x.",
+      "advisory": "GHSA-w4g8-mp59-hhc3 (LOW, fixed in 15.0.14), GHSA-ph72-6qx5-m2gq (MEDIUM); earlier 2026-12 finding on 13.0.6 / 10.5.0",
+      "reason": "archiver-utils (^10) and vite-plugin-react-docgen-typescript (^13) pull vulnerable glob lines; the glob()/globSync API they use is unchanged in 15.x. Test and build tooling only.",
       "addedAt": "2026-12-03",
-      "removeWhen": "No dependency resolves glob below 14.0.6 without this override."
+      "removeWhen": "No dependency resolves glob below 15.0.14 without this override."
     },
     "css-what": {
       "safeFloor": "8.1.0",
@@ -112,6 +112,14 @@
       "reason": "mermaid (docs) resolves a version below the fixed release.",
       "addedAt": "2026-12-24",
       "removeWhen": "No dependency resolves es-toolkit below 1.53.1 without this override."
+    },
+    "katex": {
+      "safeFloor": "0.18.2",
+      "severity": "LOW",
+      "advisory": "GHSA-238p-pmpm-9mq7 (LOW, fixed in 0.18.2)",
+      "reason": "mermaid 11 asks for katex ^0.16; it only calls renderToString. Docs site only.",
+      "addedAt": "2026-12-31",
+      "removeWhen": "No dependency resolves katex below 0.18.2 without this override."
     }
   },
   "intentional": {

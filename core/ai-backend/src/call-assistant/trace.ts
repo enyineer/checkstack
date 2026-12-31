@@ -29,6 +29,8 @@ export interface CallTrace {
     finishReason?: string;
     inputTokens?: number;
     outputTokens?: number;
+    /** The output tokens spent on hidden reasoning, when the server says. */
+    reasoningTokens?: number;
     text?: string;
     answer?: unknown;
   }): void;
@@ -136,6 +138,7 @@ export function createCallTrace({
       finishReason,
       inputTokens,
       outputTokens,
+      reasoningTokens,
       text,
       answer,
     }) {
@@ -156,6 +159,8 @@ export function createCallTrace({
         ...(finishReason ? { finishReason } : {}),
         ...(inputTokens === undefined ? {} : { inputTokens }),
         ...(outputTokens === undefined ? {} : { outputTokens }),
+        // Zero is what the SDK reports for a server that says nothing.
+        ...(reasoningTokens ? { reasoningTokens } : {}),
         ...(text?.trim() ? { text: clean(text, CALL_DETAIL_LIMITS.textChars) } : {}),
         ...(written === undefined
           ? {}

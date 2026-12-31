@@ -57,6 +57,16 @@ export const CALL_LANGUAGES = {
         bad: "As an AI I have no feelings.",
       },
       {
+        heard: "Get me a beer, will you?",
+        good: "I'd love to, but I can't reach the fridge from here.",
+        bad: "What a great question. As an automated system, I am unable to bring you drinks.",
+      },
+      {
+        heard: "How high are the response times?",
+        good: "I don't have response times for this one.",
+        bad: "I don't have them, but there are several other anomalies on the system.",
+      },
+      {
         heard: "Which error code is it?",
         good: "It's a five oh three, so the service is unavailable.",
         bad: "Error code: HTTP 503 Service Unavailable.",
@@ -110,6 +120,16 @@ export const CALL_LANGUAGES = {
         heard: "Was kannst du denn beantworten?",
         good: "Fragen Sie mich gern alles dazu, zum Beispiel was betroffen ist.",
         bad: "Ich kann Ihnen sagen, was der Alarm meldet. Oder Sie sagen mir, ob Sie es übernehmen oder weiterleiten.",
+      },
+      {
+        heard: "Hol mir mal bitte ein Bier.",
+        good: "Würde ich gern, aber an den Kühlschrank komme ich nicht ran.",
+        bad: "Eine sehr gute Frage. Als automatisches System kann ich Ihnen leider kein Bier holen.",
+      },
+      {
+        heard: "Wie hoch sind denn die Antwortzeiten?",
+        good: "Antwortzeiten habe ich dazu leider keine.",
+        bad: "Die habe ich nicht, aber es gibt noch mehrere andere Auffälligkeiten am System.",
       },
       {
         heard: "Welcher Fehlercode ist das?",

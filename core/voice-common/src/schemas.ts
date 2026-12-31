@@ -1,3 +1,4 @@
+import { CallSampleFields } from "./call-facts";
 import { AssistantDetailsSchema } from "./assistant-details";
 import { z } from "zod";
 import { PhoneCheckStageSchema } from "./call-failure";
@@ -148,6 +149,12 @@ export const TestCallInputSchema = z.object({
   language: FlowLanguageSchema.optional().describe(
     "The language of the draft flow (default en).",
   ),
+  variables: CallSampleFields.variables
+    .optional()
+    .describe(
+      "Call variables of a real problem, as for trying a conversation. Without them the call speaks sample data.",
+    ),
+  facts: CallSampleFields.facts,
 });
 
 /** Whether spoken answers and the call assistant can run right now. */

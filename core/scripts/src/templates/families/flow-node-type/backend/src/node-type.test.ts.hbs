@@ -1,5 +1,8 @@
 import { describe, expect, it } from "bun:test";
-import { flowNodeTypeExtensionPoint } from "@checkstack/voice-backend-api";
+import {
+  builtInMessages,
+  flowNodeTypeExtensionPoint,
+} from "@checkstack/voice-backend-api";
 import { createTestPlugin } from "@checkstack/test-utils-backend";
 import plugin from "./index";
 import { {{localNameCamel}}NodeType } from "./node-type";
@@ -13,16 +16,7 @@ const ctx = {
 
 const runContext = {
   composed: undefined,
-  messages: {
-    invalidKey: "That key is not valid.",
-    notUnderstood: "Sorry?",
-    notUnderstoodAgain: "I still did not understand that.",
-    technicalFailure: "Sorry, something went wrong. Please ask again.",
-    technicalFailureAgain: "It is still not working.",
-    keysHint: "You can also use the keys.",
-    followUp: "Anything else?",
-    followUpWithKeys: "Anything else? You can still use the keys.",
-  },
+  messages: builtInMessages({ locale: "en" }),
 };
 
 /** The node as the interpreter receives it: the envelope plus the compiled fields. */
