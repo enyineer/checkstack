@@ -181,12 +181,14 @@ export async function seedRedisQueue({
     pluginId: "bullmq",
     config: { host: "host.docker.internal", port: stack.redisPort, keyPrefix: QUEUE_PREFIX, concurrency: 10 },
   });
+  // Parallel: other checks create incidents at the same time, and the default
+  // mode skips an event while a run is active.
   const automation = async ({ name, event, actions }: { name: string; event: string; actions: unknown[] }): Promise<string> =>
     idSchema.parse(
       await call("automation/createAutomation", {
         name,
         runAs,
-        definition: { name, triggers: [{ id: "start", event }], actions },
+        definition: { name, mode: "parallel", max_runs: 10, triggers: [{ id: "start", event }], actions },
       }),
     ).id;
   const send = ({ path, body }: { path: string; body: string }): unknown => ({
