@@ -53,6 +53,7 @@ import type { TtsService, TtsStatus } from "./tts-service";
 import type { PronunciationService } from "./tts/pronunciation-service";
 import { wavFromPcm16 } from "./tts/wav";
 import { createGate } from "./speech-service";
+import { tryConversationTurn } from "./try-conversation";
 import { VOICE_STRATEGY_QUALIFIED_ID } from "./strategy";
 import type { SpeechLibraryService } from "./library/library-service";
 
@@ -263,6 +264,8 @@ export function createVoiceRouter(
     providers.get(providerId)?.capabilities?.usesPlatformSpeech === true;
   const clock = deps.now ?? (() => new Date());
   // A preview costs CPU seconds on this server: one at a time, a couple may wait.
+  /** Who has a conversation turn running on this pod. */
+  const trying = new Set<string>();
   const previewGate = createGate({ limit: 1, queue: 2 });
 
   return os.router({
@@ -765,6 +768,29 @@ export function createVoiceRouter(
           calleeUserId: callerId({ context }),
         }),
     ),
+
+    tryConversation: os.tryConversation.handler(async ({ input, context }) => {
+      const userId = callerId({ context });
+      // One turn per person at a time on this pod; cost is bounded by the
+      // connection's spend cap and the tool budget, which all pods share.
+      if (trying.has(userId)) {
+        throw new ORPCError("TOO_MANY_REQUESTS", {
+          message: "Your previous turn is still being answered.",
+        });
+      }
+      trying.add(userId);
+      try {
+        return await tryConversationTurn({
+          input,
+          nodes: deps.flowNodes,
+          engine: () => deps.speech.conversationEngine(),
+          connectionId: () => deps.assistantSettings.connectionId(),
+          userId,
+        });
+      } finally {
+        trying.delete(userId);
+      }
+    }),
 
     testCall: os.testCall.handler(async ({ input, context }) => {
       const userId = callerId({ context });

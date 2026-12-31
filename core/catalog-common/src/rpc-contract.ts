@@ -195,6 +195,7 @@ export const catalogContract = {
       label: "List systems",
       effect: "read",
       callAssistant: true,
+      callAssistantFirst: true,
       id: "catalog.listSystems",
       description:
         "List the systems (services and resources) with their ids and names. Pass query (a case-insensitive name substring) to resolve a system name to the id that other tools require, and limit to cap the rows. For one system's environments, links, contacts and groups use {{tool:catalog.getSystem}} and the related reads it names.",
@@ -282,6 +283,7 @@ export const catalogContract = {
       label: "Get system situation",
       effect: "read",
       callAssistant: true,
+      callAssistantFirst: true,
       description:
         "Get the current situation of one system in one call: its status and since when, the status per environment, which health checks, SLOs or anomalies are failing (from which locations, with the last result), the linked open incidents and maintenance windows, and how many dependent systems and status page components are affected. Resolve the system id with {{tool:catalog.listSystems}}. For problems across all systems use {{tool:system.issues}}; for what changed recently use {{tool:catalog.getSystemActivity}}.",
     },
@@ -301,6 +303,7 @@ export const catalogContract = {
       label: "Get system activity",
       effect: "read",
       callAssistant: true,
+      callAssistantFirst: true,
       description:
         "List the recent changes and events of one system, newest first: status changes, incidents opened or resolved, maintenance windows, automation runs, GitOps syncs, health check configuration edits and dependency changes. Use it to answer what changed before a system broke. Page backwards with before. Resolve the system id with {{tool:catalog.listSystems}}.",
     },

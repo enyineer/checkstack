@@ -68,14 +68,16 @@ const ANSWERS: Record<string, Answer> = {
 async function converse({
   answers,
   questions,
+  variables = {},
 }: {
   answers: Answer[];
   questions: string[];
+  variables?: Record<string, string>;
 }) {
   const flow = await compileCallFlow({
     flow: { id: "f", graph },
     locale: "en",
-    variables: {},
+    variables,
     nodes,
   });
   const histories: string[][] = [];
@@ -174,7 +176,9 @@ describe("a spoken conversation", () => {
         answers: [ANSWERS[kind]!, ANSWERS[kind]!],
         questions: QUESTIONS,
       });
-      expect(call.said).toContain("Sorry, I don't have an answer to that right now.");
+      expect(call.said).toContain(
+        "Sorry, something went wrong on my side. Please ask me again.",
+      );
       expect(call.said).not.toContain("Sorry, I didn't catch that.");
       expect(call.state.status).toBe("waiting");
       expect(call.record.interpreterState).toEqual(call.state);
@@ -194,7 +198,85 @@ describe("a spoken conversation", () => {
       `heard "${QUESTIONS[0]}" (speech recognition took 0.8 s)`,
       'answered after 2.5 s: "It answers with status 503."',
       `heard "${QUESTIONS[1]}" (speech recognition took 0.8 s)`,
-      "no answer after 2.5 s: it took longer than the 1 second it has",
+      "no answer after 2.5 s: it took longer than the 1 second this step allows.",
     ]);
+  });
+});
+
+describe("a conversation that goes on", () => {
+  const speak = (text: string): Answer => async () => ({ kind: "speak", text });
+  const FOLLOW_UP = "Anything else? Just say it, or press a key.";
+
+  it("lasts through ten questions and asks 'anything else' only once", async () => {
+    const questions = Array.from({ length: 10 }, (_, i) => `Question ${i}?`);
+    const call = await converse({
+      answers: questions.map((_, i) => speak(`Answer number ${i}.`)),
+      questions,
+    });
+    expect(call.state.status).toBe("waiting");
+    expect(call.histories).toHaveLength(10);
+    expect(call.said.filter((text) => text.startsWith("Answer"))).toHaveLength(10);
+    expect(
+      call.state.history!.filter((entry) => entry.text === FOLLOW_UP),
+    ).toHaveLength(1);
+    expect(call.record.interpreterState).toEqual(call.state);
+  });
+
+  it("does not let answered questions add up to the retry limit with failures between them", async () => {
+    const answers: Answer[] = [];
+    for (let i = 0; i < 6; i++) answers.push(ANSWERS.error!, speak(`Fine ${i}.`));
+    const call = await converse({
+      answers,
+      questions: answers.map((_, i) => `Question ${i}?`),
+    });
+    expect(call.state.status).toBe("waiting");
+    expect(call.histories).toHaveLength(12);
+  });
+
+  it("says something else when it fails twice in a row, with what the call is about and the keys", async () => {
+    const call = await converse({
+      answers: [ANSWERS.error!, ANSWERS.error!, ANSWERS.error!],
+      questions: ["One?", "Two?", "Three?"],
+      variables: { "problem.title": "Jellyfin is down." },
+    });
+    expect(call.said.slice(1)).toEqual([
+      "Sorry, something went wrong on my side. Please ask me again.",
+      "Something went wrong again, sorry. This call is about: Jellyfin is down.",
+      "You can also use the keys.",
+      "Sorry, something went wrong on my side. Please ask me again.",
+    ]);
+    expect(call.state.status).toBe("waiting");
+  });
+
+  it("says that it did not understand, not that something broke, and never the same twice", async () => {
+    const unclear: Answer = async () => ({
+      kind: "none",
+      reason: "not-understood",
+    });
+    const call = await converse({
+      answers: [unclear, unclear],
+      questions: ["Blub?", "Blub blub?"],
+    });
+    expect(call.said).toContain("Sorry, I didn't catch that.");
+    expect(call.said).toContain(
+      "Sorry, I still didn't catch that. Could you say it in other words?",
+    );
+    expect(call.said).not.toContain(
+      "Sorry, something went wrong on my side. Please ask me again.",
+    );
+  });
+
+  it("keeps the keys working after the follow-up was said", async () => {
+    const call = await converse({
+      answers: [speak("It is down."), speak("Since noon.")],
+      questions: ["What?", "Since when?"],
+    });
+    const next = interpretCall({
+      flow: call.record.compiledFlow,
+      state: call.state,
+      event: { type: "digits", stepId: "ask", digits: "1" },
+      nodes,
+    });
+    expect(next.state.status).toBe("done");
   });
 });

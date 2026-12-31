@@ -1,5 +1,7 @@
 import { tool as aiTool, type Tool } from "ai";
 import { z } from "zod";
+import type { AssistantDropDetail } from "@checkstack/voice-backend-api";
+import { REDACTED, scrubContent } from "../chat/scrub-content";
 import type {
   CallConversationReply,
   CallNoAnswerReason,
@@ -7,7 +9,12 @@ import type {
 import { isWrongLanguage } from "./languages";
 import {
   checkSpeech,
+  findClaim,
+  findNarration,
+  findRefusal,
+  isMarkup,
   isNarration,
+  mentionsProtocol,
   isWrittenReport,
   readReply,
   toSpokenText,
@@ -121,8 +128,83 @@ interface Speech {
   locale: string;
 }
 
+/** Which rule dropped a reply, and the part of it that matched. */
+export function whyDropped({
+  text,
+  reason,
+  prose,
+  locale,
+}: {
+  text: string;
+  reason: CallNoAnswerReason;
+  prose: boolean;
+  locale: string;
+}): AssistantDropDetail {
+  switch (reason) {
+    case "claimed-change": {
+      return { rule: "claims a change", match: findClaim(text) };
+    }
+    case "refused": {
+      return { rule: "refuses to answer", match: findRefusal(text) };
+    }
+    case "not-understood": {
+      return { rule: "the model said it did not understand the words" };
+    }
+    case "empty": {
+      return { rule: "the reply was empty" };
+    }
+    case "cut-off": {
+      return { rule: "cut off at the output limit" };
+    }
+    case "action-not-offered": {
+      return { rule: "chose an action this step does not offer" };
+    }
+    case "unusable": {
+      const narration = findNarration({ text, prose });
+      if (narration !== undefined)
+        return {
+          rule: "talks about the call instead of answering",
+          match: narration,
+        };
+      if (scrubContent({ text }).text === REDACTED)
+        return { rule: "looks like it holds a credential" };
+      if (isMarkup(text))
+        return { rule: "tool-call markup or data instead of words", match: text };
+      if (isWrongLanguage({ text, locale }))
+        return { rule: "written in another language", match: text };
+      if (isWrittenReport({ text }))
+        return { rule: "a written report, not a spoken text", match: text };
+      if (mentionsProtocol(text))
+        return { rule: "mentions the answer protocol", match: text };
+      return {
+        rule: "no sentence that can be said (one bare word, or only links, ids and markup)",
+        match: text,
+      };
+    }
+  }
+}
+
+type OnDrop = (drop: AssistantDropDetail) => void;
+
 /** A text that passed the checks, made speakable, or why it is not said. */
 function speakable({
+  text,
+  prose,
+  maxWords,
+  locale,
+  onDrop,
+}: Speech & {
+  text: string;
+  prose: boolean;
+  onDrop?: OnDrop;
+}): ParsedDecision {
+  const result = judged({ text, prose, maxWords, locale });
+  if (result.kind === "none")
+    onDrop?.(whyDropped({ text, reason: result.reason, prose, locale }));
+  return result;
+}
+
+function judged({
   text,
   prose,
   maxWords,
@@ -169,51 +251,73 @@ export function readRespondAnswer({
   allowedActions,
   maxWords,
   locale,
+  onDrop,
 }: Speech & {
   attempts: readonly Attempt[];
   allowedActions: readonly string[];
+  /** Told about every reply that was not said, and why. */
+  onDrop?: OnDrop;
 }): CallConversationReply {
   const action = (name: string): CallConversationReply => {
     const offered = allowedActions.find((candidate) => candidate === name);
-    return offered
-      ? { kind: "action", action: offered }
-      : { kind: "none", reason: "action-not-offered" };
+    if (offered) return { kind: "action", action: offered };
+    onDrop?.({
+      rule: "chose an action this step does not offer",
+      match: name,
+    });
+    return { kind: "none", reason: "action-not-offered" };
   };
   let nothing: CallConversationReply | undefined;
   for (const attempt of attempts) {
     const parsed = RespondAnswerSchema.safeParse(attempt.answer);
     if (!parsed.success) continue;
-    if (parsed.data.kind === "unclear")
+    if (parsed.data.kind === "unclear") {
+      onDrop?.({ rule: "the model said it did not understand the words" });
       return { kind: "none", reason: "not-understood" };
+    }
     if (parsed.data.kind === "action") return action(parsed.data.action ?? "");
     const said = speakable({
       text: parsed.data.text ?? "",
       prose: false,
       maxWords,
       locale,
+      onDrop,
     });
     if (said.kind !== "none" || !isWorthAnother(said.reason)) return said;
     nothing = said;
   }
   if (nothing) return nothing;
-  const replies = readable(attempts).map((attempt) => readReply(attempt));
+  const replies = readable(attempts).map((attempt) => ({
+    ...readReply(attempt),
+    written: attempt.text,
+  }));
   const chosen =
     replies.find((reply) => reply.protocol) ??
     replies.find((reply) => reply.decision.kind === "speak") ??
     replies.find((reply) => reply.decision.kind === "none" && reply.decision.reason !== "empty");
   const silent = silentReason({ attempts });
   if (!chosen) return { kind: "none", reason: silent ?? "empty" };
-  const { decision, protocol } = chosen;
+  const { decision, protocol, written } = chosen;
   if (decision.kind === "action") return action(decision.action);
-  if (decision.kind === "none")
+  if (decision.kind === "none") {
+    onDrop?.(
+      whyDropped({
+        text: written,
+        reason: decision.reason,
+        prose: !protocol,
+        locale,
+      }),
+    );
     return decision.reason === "not-understood"
       ? decision
       : { kind: "none", reason: silent ?? decision.reason };
+  }
   return speakable({
     text: decision.text,
     prose: !protocol,
     maxWords,
     locale,
+    onDrop,
   });
 }
 
@@ -226,14 +330,17 @@ export function readComposeAnswer({
   attempts,
   maxWords,
   locale,
-}: Speech & { attempts: readonly Attempt[] }): {
+  onDrop,
+}: Speech & { attempts: readonly Attempt[]; onDrop?: OnDrop }): {
   text: string;
   reason?: CallNoAnswerReason;
 } {
   const finish = ({ text, prose }: { text: string; prose: boolean }) => {
     const result = isWrittenReport({ text })
       ? ({ kind: "none", reason: "unusable" } as const)
-      : speakable({ text, prose, maxWords, locale });
+      : speakable({ text, prose, maxWords, locale, onDrop });
+    if (isWrittenReport({ text }))
+      onDrop?.({ rule: "a written report, not a spoken text", match: text });
     return result.kind === "speak"
       ? { text: result.text }
       : {

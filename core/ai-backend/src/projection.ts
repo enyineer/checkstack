@@ -123,6 +123,7 @@ export const AiExposureSchema = z.union([
     transports: AiTransportsSchema.optional(),
     core: z.boolean().optional(),
     callAssistant: z.literal(true).optional(),
+    callAssistantFirst: z.literal(true).optional(),
     projectResult: ProjectResultSchema.optional(),
     preview: PreviewSchema.optional(),
     names: z.record(z.string(), NameSpecSchema).optional(),
@@ -567,6 +568,8 @@ export function buildProjectedTool({
     transports: exposure.transports,
     core: exposure.core,
     callAssistant: exposure.effect === "read" ? exposure.callAssistant : undefined,
+    callAssistantFirst:
+      exposure.effect === "read" ? exposure.callAssistantFirst : undefined,
     projectResult: exposure.projectResult,
     execute: ({ input: toolInput, rpcClient }) =>
       callPluginProcedure({

@@ -61,7 +61,10 @@ function tool({
 }
 
 interface Captured {
-  tools: Record<string, { execute: (input: unknown) => Promise<unknown> }>;
+  tools: Record<
+    string,
+    { execute: (input: unknown, options: { toolCallId: string }) => Promise<unknown> }
+  >;
   system: string;
   prompt: string;
   abortSignal?: AbortSignal;
@@ -204,7 +207,7 @@ describe("call assistant: read-only by construction", () => {
         }),
       ],
       reply: async (captured) => {
-        await captured.tools.problems_listProblems!.execute({});
+        await captured.tools.problems_listProblems!.execute({}, { toolCallId: "t1" });
         return "No open problems.";
       },
     });
@@ -581,7 +584,7 @@ describe("call assistant: spend caps and tool budgets", () => {
       ],
       reply: async (c) => {
         try {
-          await c.tools.problems_listProblems!.execute({});
+          await c.tools.problems_listProblems!.execute({}, { toolCallId: "t1" });
         } catch {
           // The model sees a tool error and carries on talking...
         }

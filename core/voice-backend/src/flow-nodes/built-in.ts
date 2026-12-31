@@ -264,27 +264,44 @@ const listenNodeType = defineFlowNodeType({
     // The assistant's decision (assistant mode). It can only pick an intent the
     // node itself offers; anything else is treated like an answer not understood.
     if (node.mode === "assistant" && event.reply !== undefined) {
-      // After a question the whole prompt is not read again.
-      const followUp =
-        node.keys.length > 0
-          ? ctx.messages.followUpWithKeys
-          : ctx.messages.followUp;
       if (event.reply.kind === "speak") {
-        // Speak the short answer, then ask again. An answered question does not use up a retry.
+        // Speak the short answer, then listen. The follow-up question is asked
+        // once per call: repeated after every answer it sounds like a phone menu.
+        // An answered question does not use up a retry.
+        const followUp =
+          node.keys.length > 0
+            ? ctx.messages.followUpWithKeys
+            : ctx.messages.followUp;
         return {
           kind: "ask-again",
           commands: sayCommand({ text: event.reply.text }),
-          prompt: followUp,
+          prompt: ctx.conversation?.followedUp ? "" : followUp,
           answered: true,
         };
       }
       if (event.reply.kind === "unanswered") {
-        // Something was said and heard: say so honestly, and only give up after the retries.
-        const sorry = sayCommand({ text: ctx.messages.cannotAnswer });
+        // Something was said and heard: say honestly what happened, never the
+        // same sentence twice in a row, and only give up after the retries.
+        const again = (ctx.conversation?.unanswered ?? 0) % 2 === 1;
+        const { messages } = ctx;
+        let text: string;
+        if (event.reply.reason === "not-understood")
+          text = again ? messages.notUnderstoodAgain : messages.notUnderstood;
+        else
+          text = again
+            ? messages.technicalFailureAgain
+            : messages.technicalFailure;
+        const sorry = [
+          ...sayCommand({ text }),
+          ...(again && node.keys.length > 0
+            ? sayCommand({ text: messages.keysHint })
+            : []),
+        ];
         return {
           kind: "ask-again",
           commands: sorry,
-          prompt: followUp,
+          prompt: "",
+          failed: true,
           exhausted: { port: PORT_NOT_UNDERSTOOD, commands: sorry },
         };
       }

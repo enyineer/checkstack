@@ -1,4 +1,5 @@
-import type { FlowLanguage } from "@checkstack/voice-common";
+import type {
+  CallRecord, FlowLanguage } from "@checkstack/voice-common";
 import {
   index,
   integer,
@@ -52,11 +53,8 @@ export const callFlows = pgTable(
 
 export type CallFlowRow = typeof callFlows.$inferSelect;
 
-export interface CallTimelineEntry {
-  status: string;
-  at: string;
-  detail?: string;
-}
+/** One line of a call's timeline, as `getCall` returns it. */
+export type CallTimelineEntry = CallRecord["timeline"][number];
 
 /**
  * One placed call. Everything needed to continue after any event lives here,

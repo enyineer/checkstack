@@ -63,6 +63,10 @@ function runContext({
 }): FlowNodeRunContext {
   return {
     composed: state.composed[node.id],
+    conversation: {
+      followedUp: state.followedUp ?? false,
+      unanswered: state.unanswered ?? 0,
+    },
     // A call compiled before a message existed still has one to speak.
     messages: {
       ...builtInMessages({ locale: flow.locale }),
@@ -201,8 +205,9 @@ export function textsFrom({
   return advance({ flow, state, nodeId, commands: [], nodes }).commands.flatMap(
     (command) => {
       if (command.type === "say") return [command.text];
+      // An empty prompt just listens: there is nothing to prepare.
       if (command.type === "gather" || command.type === "listen")
-        return [command.prompt];
+        return command.prompt === "" ? [] : [command.prompt];
       return [];
     },
   );
@@ -242,9 +247,19 @@ function askAgain({
 }): InterpreterResult {
   const given = state.answers?.[node.id] ?? 0;
   const free = step.answered === true && given < MAX_SPOKEN_ANSWERS;
-  const counted = step.answered
-    ? { ...state, answers: { ...state.answers, [node.id]: given + 1 } }
-    : state;
+  let counted = state;
+  if (step.answered) {
+    counted = {
+      ...state,
+      answers: { ...state.answers, [node.id]: given + 1 },
+      unanswered: 0,
+      // An answered question also forgives the retries used before it.
+      visits: free ? { ...state.visits, [node.id]: 1 } : state.visits,
+    };
+  } else if (step.failed) {
+    counted = { ...state, unanswered: (state.unanswered ?? 0) + 1 };
+  }
+  if (step.prompt) counted = { ...counted, followedUp: true };
   if (step.exhausted) {
     const entered = nodes
       .get(node.type)

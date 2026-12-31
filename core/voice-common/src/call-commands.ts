@@ -59,6 +59,10 @@ export interface InterpreterState {
   visits: Record<string, number>;
   /** How many spoken answers each node has given (they do not use up its retries). */
   answers?: Record<string, number>;
+  /** The short "anything else?" was said: later turns just listen. */
+  followedUp?: boolean;
+  /** Spoken turns in a row that ended without an answer. */
+  unanswered?: number;
   /** What was said so far, oldest first and bounded. Absent until something was said. */
   history?: CallHistoryEntry[];
   /** Texts composed for nodes that asked for them, by node id. */

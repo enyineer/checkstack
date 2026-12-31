@@ -288,7 +288,14 @@ function followUpsOf({
     if (!isCompiledListenNode(node) || node.mode !== "assistant") continue;
     const followUp =
       node.keys.length > 0 ? messages.followUpWithKeys : messages.followUp;
-    const spoken = [messages.cannotAnswer, followUp, ...texts];
+    const spoken = [
+      messages.notUnderstood,
+      messages.technicalFailure,
+      messages.technicalFailureAgain,
+      messages.keysHint,
+      followUp,
+      ...texts,
+    ];
     add(command.prompt, spoken);
     add(followUp, spoken);
   }

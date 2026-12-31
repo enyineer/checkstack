@@ -535,10 +535,14 @@ describe("the call assistant's rules", () => {
     "tells a %s call to answer from the opening, help with the call itself and sound like a colleague",
     async (locale) => {
       const rules = await system({ locale });
-      expect(rules).toContain("calm colleague");
-      expect(rules).toContain("without looking anything up");
-      expect(rules).toContain("about the call itself");
-      expect(rules).toContain("only for words that make no sense");
+      expect(rules).toContain("calm, competent colleague");
+      expect(rules).toContain("answer straight away");
+      expect(rules).toContain("remarks about the call");
+      expect(rules).toContain("only for noise or words that make no sense");
+      expect(rules).toContain("who else is on call");
+      expect(rules).toContain('Never answer with only "I do not know"');
+      expect(rules).toContain("never as a fact about this system");
+      expect(rules).toContain("ask back");
       expect(rules).toContain("Good:");
       expect(rules).toContain("Bad:");
     },

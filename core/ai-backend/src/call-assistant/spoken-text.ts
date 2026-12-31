@@ -122,8 +122,24 @@ const CLAIMS_A_CHANGE: readonly RegExp[] = [
   /(?<!\p{L})ich (?:leite [^.!?:;,]*?weiter|starte [^.!?:;,]*?neu|lehne [^.!?:;,]*?ab)(?!\p{L})/iu,
 ];
 
-const claimsAChange = (text: string) =>
-  CLAIMS_A_CHANGE.some((claim) => claim.test(text));
+/** The first part of `text` one of the patterns matches. */
+function firstMatch({
+  text,
+  patterns,
+}: {
+  text: string;
+  patterns: readonly RegExp[];
+}): string | undefined {
+  for (const pattern of patterns) {
+    const found = pattern.exec(text)?.[0];
+    if (found !== undefined) return found.trim();
+  }
+  return undefined;
+}
+
+/** The words that claim a change, when a text does. */
+export const findClaim = (text: string) =>
+  firstMatch({ text, patterns: CLAIMS_A_CHANGE });
 
 /** A model declining the request altogether, from the first word on. */
 const REFUSALS: readonly RegExp[] = [
@@ -174,7 +190,7 @@ function readLine(raw: string): Line {
  */
 export function checkSpeech({ text }: { text: string }): ParsedDecision {
   if (text.trim() === "") return none("empty");
-  if (claimsAChange(text)) return none("claimed-change");
+  if (findClaim(text) !== undefined) return none("claimed-change");
   if (REFUSALS.some((refusal) => refusal.test(text))) return none("refused");
   return { kind: "speak", text: text.trim() };
 }
@@ -207,10 +223,33 @@ export function isNarration({
   /** Plain prose is held to the wider list. */
   prose?: boolean;
 }): boolean {
-  return (prose ? NARRATION_IN_PROSE : NARRATION).some((phrase) =>
-    phrase.test(text),
-  );
+  return findNarration({ text, prose }) !== undefined;
 }
+
+/** The words that show a text talks about the call, when it does. */
+export function findNarration({
+  text,
+  prose = false,
+}: {
+  text: string;
+  prose?: boolean;
+}): string | undefined {
+  return firstMatch({
+    text,
+    patterns: prose ? NARRATION_IN_PROSE : NARRATION,
+  });
+}
+
+/** The words of a flat refusal, when a text is one. */
+export const findRefusal = (text: string) =>
+  firstMatch({ text: text.trim(), patterns: REFUSALS });
+
+/** True when a reply is tool-call markup or data instead of words. */
+export const isMarkup = (text: string) =>
+  NOT_WORDS.test(withoutWrapping(text).trim());
+
+/** True when plain prose mentions the answer protocol inside it. */
+export const mentionsProtocol = (text: string) => /\b(?:ACTION|NONE)\b/.test(text);
 
 function spoken(parts: string[]): ParsedDecision {
   const lines = parts.filter((part) => part !== "");

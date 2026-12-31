@@ -194,6 +194,8 @@ export interface AiTool<
    * projected tools, by the author for hand-authored ones.
    */
   callAssistant?: boolean;
+  /** A call assistant tool that is offered without discovery first. */
+  callAssistantFirst?: boolean;
   /**
    * REQUIRED short, sentence-case human name of the tool ("List systems").
    * Shown in the chat status line, the approval / propose UI and tool pickers.

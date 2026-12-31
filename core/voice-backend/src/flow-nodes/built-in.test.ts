@@ -7,6 +7,7 @@ import {
   flowNodeTypeInfoOf,
 } from "@checkstack/voice-backend-api";
 import {
+  MAX_SPOKEN_ANSWERS,
   defaultCallFlowGraph,
   initialInterpreterState,
   type CallCommand,
@@ -530,7 +531,7 @@ describe("the built-in node types, run through the node type registry", () => {
       });
     });
 
-    it("counts answered questions as retries after eight of them, so a call always ends", async () => {
+    it("counts answered questions as retries after many of them, so a call always ends", async () => {
       const assistant = await flow({ mode: "assistant", maxRetries: 1 });
       const question = speech("why", {
         reply: { kind: "speak", text: "Because." },
@@ -540,8 +541,9 @@ describe("the built-in node types, run through the node type registry", () => {
           flow: assistant,
           events: [start, ...Array.from({ length: answers }, () => question)],
         });
-      expect(asked(9).state.status).toBe("waiting");
-      expect(asked(10).state.status).toBe("done");
+      expect(asked(10).state.status).toBe("waiting");
+      expect(asked(MAX_SPOKEN_ANSWERS + 1).state.status).toBe("waiting");
+      expect(asked(MAX_SPOKEN_ANSWERS + 2).state.status).toBe("done");
     });
 
     it("says it cannot answer and asks again, and leaves through not understood only after the retries", async () => {
@@ -553,15 +555,14 @@ describe("the built-in node types, run through the node type registry", () => {
       expect(once.state.status).toBe("waiting");
       expect(once.commands).toContainEqual({
         type: "say",
-        text: "Sorry, I don't have an answer to that right now.",
+        text: "Sorry, something went wrong on my side. Please ask me again.",
       });
-      expect(once.commands.at(-1)).toMatchObject({
-        prompt: "Anything else? Just say it, or press a key.",
-      });
+      // The sentence already invites them to ask: nothing is appended.
+      expect(once.commands.at(-1)).toMatchObject({ prompt: "" });
       const twice = run({ flow: assistant, events: [start, failed, failed] });
       expect(twice.commands).toContainEqual({
         type: "say",
-        text: "Sorry, I don't have an answer to that right now.",
+        text: "Something went wrong again, sorry.",
       });
       // Out of retries: it leaves as "Not understood", never as silence.
       expect(twice.state.stepId).not.toBe("hear");

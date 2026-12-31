@@ -181,7 +181,7 @@ export const MAX_RETRIES = 5;
  * Spoken answers one Listen step gives without using up its retries. Past this
  * a further answered question counts as a retry, so a conversation always ends.
  */
-export const MAX_SPOKEN_ANSWERS = 8;
+export const MAX_SPOKEN_ANSWERS = 30;
 
 /**
  * Ask for a key press. One output per offered key, plus `no-answer` (nothing

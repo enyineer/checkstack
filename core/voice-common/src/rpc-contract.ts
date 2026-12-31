@@ -1,3 +1,7 @@
+import {
+  TryConversationInputSchema,
+  TryConversationOutputSchema,
+} from "./try-conversation";
 import { z } from "zod";
 import {
   ConfigureSpeechServerInputSchema,
@@ -686,6 +690,44 @@ export const voiceContract = {
   })
     .input(PreviewAssistantTextInputSchema)
     .output(PreviewAssistantTextOutputSchema),
+
+  tryConversation: proc({
+    userType: "user",
+    // A read, but a POST the author triggers: it spends AI tokens.
+    operationType: "mutation",
+    access: [voiceAccess.callFlow.operate],
+    // Nothing is stored or placed: reached by anyone who may operate a flow
+    // (a type grant), with the caller's own permissions.
+    instanceAccess: { by: "type" },
+    docs: {
+      summary:
+        "Try the spoken conversation of a listen step without a phone call.",
+      description:
+        "Runs one turn the way a call does: phrase matching, then the same assistant with the step's answers, prompt and time limit, with the caller's own permissions, read-only tools, spend cap and tool budget. Returns what the call would say, the details of the turn and the state to send with the next turn. Nothing is called, stored or acknowledged.",
+      errors: [
+        {
+          code: "BAD_REQUEST",
+          when: "The flow cannot run, or the step is not a listen step in assistant mode.",
+        },
+        {
+          code: "TOO_MANY_REQUESTS",
+          when: "Your previous turn is still being answered.",
+        },
+      ],
+    },
+    ai: {
+      label: "Try a call conversation",
+      effect: "read",
+      description:
+        "Talk to the phone assistant of a listen step without being called: send what the person would say (for example \"What else is affected?\") and get what the call would answer, with model, tools, tokens and the reason when there is no answer. Pass the returned state back for the next turn. Get the flow graph with {{tool:voice.getCallFlow}}.",
+    },
+    accessNote: {
+      summary:
+        "the assistant runs as the caller with read-only tools, so it reads only what the caller may read; nothing is written, acknowledged or called.",
+    },
+  })
+    .input(TryConversationInputSchema)
+    .output(TryConversationOutputSchema),
 
   getVoiceStatus: proc({
     userType: "user",
