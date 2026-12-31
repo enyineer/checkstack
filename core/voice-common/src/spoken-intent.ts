@@ -36,7 +36,7 @@ const clausesOf = (text: string) =>
 /** A clause with one of these is about hanging up, not a request to do it. */
 const NOT_A_REQUEST = union({
   en: words("not never don't dont won't wont can't cant before why when if"),
-  de: words("nicht nie niemals bevor warum wieso wann falls"),
+  de: words("nicht nie niemals bevor warum wieso wann falls wie"),
 });
 
 /** "leg ... auf": the two halves of the German verb, with words in between. */
@@ -163,7 +163,7 @@ const QUESTION_STARTS = union({
 /** Saying that they take it, in the words people use. */
 const COMMITMENTS: PerLanguage<RegExp> = {
   en: / (i'?m on it|i am on it|i will take (it|this|that|care of it|a look)|i'?ll take (it|this|that|care of it|a look|over)|(i'?ll|i will|let me) (look (at|into) (it|this|that)|have a look|take a look|handle (it|this|that)|check (it|this|that|on it))|i'?ve got (it|this)|i have got (it|this)|acknowledged|acknowledge) /g,
-  de: / (ich übernehme?|übernehme? ich|ich kümmere? mich( drum| darum| um (das|den alarm|das problem))?|ich (schaue?|gucke?|sehe?)('s)? (mir )?((das|es|die sache) )?(mir )?(mal )?((gleich|sofort|jetzt) )?an|ich bin dran|ich (mach|mache) das) /g,
+  de: / (ich übernehme?|übernehme? ich|ich kümmere? mich( drum| darum| um (das|den alarm|das problem))?|ich (schaue?|gucke?|sehe?)('?s)? (mir )?((das|es|die sache) )?(mir )?(mal )?((gleich|sofort|jetzt) )?an|ich nehme? (das|es|ihn|den alarm)( jetzt| dann)?( an)?|nehme? ich (das|es|ihn|den alarm)( jetzt| dann)? an|ich (mach|mache) das) /g,
 };
 
 /** Words that may stand beside a commitment without changing what it means. */
@@ -292,5 +292,7 @@ export function judgeTaking({
   const yes =
     known.some((phrase) => plain.includes(` ${phrase} `)) &&
     isPlainYes({ text: plain });
-  return yes ? "supported" : unclear;
+  // "Yes, hang up": the yes may belong to the hanging up, so ask.
+  if (yes) return hangUp ? "unclear" : "supported";
+  return unclear;
 }

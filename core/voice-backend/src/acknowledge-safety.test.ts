@@ -214,7 +214,15 @@ const GERMAN: Array<[string, Expected]> = [
   ["Ich schau mir das an.", "ack"],
   ["Ich schaue mir das mal an.", "ack"],
   ["Ich guck mir das gleich an.", "ack"],
-  ["Ich bin dran.", "ack"],
+  // Also said on the phone to people in the room, so it is asked back.
+  ["Ich bin dran.", "ask"],
+  ["Leute, seid mal ruhig, ich bin dran.", "ask"],
+  ["Ja, leg auf.", "ask"],
+  ["Wie lege ich auf?", "ask"],
+  ["Okay, ja, dann nehme ich das an.", "ack"],
+  ["Ich nehme den Alarm an.", "ack"],
+  ["Ich nehme an, dass das schon wieder läuft.", "ask"],
+  ["Ich gucks mir an.", "ack"],
   ["Ich schau's mir an.", "ack"],
   ["Alles klar, ich übernehm das.", "ack"],
   ["Ich mach das.", "ack"],
@@ -269,6 +277,7 @@ const ENGLISH: Array<[string, Expected]> = [
   ["Let me take a look.", "ack"],
   ["No problem, I'm on it.", "ack"],
   ["I'm on it, you can hang up.", "ack"],
+  ["Yes, hang up.", "ask"],
 ];
 
 const expected = (
