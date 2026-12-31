@@ -299,6 +299,20 @@ export function applyCallEvent({
     }
   }
 
+  if (
+    state.confirming &&
+    state.confirmations !== call.interpreterState.confirmations
+  ) {
+    timeline = appendTimeline({
+      timeline,
+      entry: {
+        status: "assistant",
+        at: event.at,
+        detail: "asked whether to take the alert before taking it",
+      },
+    });
+  }
+
   const outcome = state.outcome ?? call.outcome;
   const acknowledged =
     outcome === "acknowledge" && call.outcome !== "acknowledge";

@@ -20,6 +20,10 @@ export const TryConversationStateSchema = z.object({
   answers: z.record(z.string().max(64), Count).optional(),
   followedUp: z.boolean().optional(),
   unanswered: Count.optional(),
+  confirming: z
+    .object({ stepId: z.string().max(64), port: z.string().max(64) })
+    .optional(),
+  confirmations: Count.optional(),
   history: z
     .array(
       z.object({

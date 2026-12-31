@@ -52,12 +52,17 @@ interface CallConversationDiagnostics { finishReason?: string; steps: number; to
 
 ### CallConversationEngine
 ```ts
-interface CallConversationEngine { id: string; label: Text; isAvailable(args: { connectionId: string | undefined; }): Promise<boolean>; listConnections(): Promise<ReadonlyArray<CallConversationConnection>>; compose(args: CallConversationComposeArgs): Promise<CallConversationComposed>; respond(args: CallConversationRespondArgs): Promise<CallConversationReply>; }
+interface CallConversationEngine { id: string; label: Text; isAvailable(args: { connectionId: string | undefined; }): Promise<boolean>; listConnections(): Promise<ReadonlyArray<CallConversationConnection>>; compose(args: CallConversationComposeArgs): Promise<CallConversationComposed>; respond(args: CallConversationRespondArgs): Promise<CallConversationReply>; prepare?(args: CallConversationPrepareArgs): Promise<void>; }
 ```
 
 ### CallConversationEngineExtensionPoint
 ```ts
 interface CallConversationEngineExtensionPoint { register(engine: CallConversationEngine): void; }
+```
+
+### CallConversationPrepareArgs
+```ts
+type CallConversationPrepareArgs = Pick<CallConversationContext, "variables" | "calleeUserId" | "facts" | "signal"> & { callId: string; };
 ```
 
 ### CallConversationReply

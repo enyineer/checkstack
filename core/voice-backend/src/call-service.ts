@@ -26,6 +26,7 @@ import {
   type CompiledCallFlow,
   type SpeechReply,
 } from "@checkstack/voice-common";
+import { readAheadForCall } from "./read-ahead";
 import { createCallResponder } from "./assistant-responder";
 import { callFillers } from "./call-fillers";
 import {
@@ -289,6 +290,17 @@ export function createCallService(deps: CallServiceDeps) {
     }
   }
 
+  /** Beside the call, never awaited by it (see `read-ahead.ts`). */
+  function readAhead({ call }: { call: CallRecordRow }): void {
+    void readAheadForCall({
+      call,
+      engine: deps.conversationEngine(),
+      connectionId: deps.assistantConnectionId,
+      log: (message) =>
+        logger.debug(`[voice] Call ${call.callId}: ${message}`),
+    });
+  }
+
   async function handleEvent({
     event,
     fromProvider = false,
@@ -366,6 +378,9 @@ export function createCallService(deps: CallServiceDeps) {
     if (result.settled)
       await afterCall({ call: result.row, settled: result.settled });
     if (result.needsAck) await resolveAcknowledge({ row: result.row });
+    // Again on answering: a long ring outlives what was read when dialing.
+    if (event.type === "answered" && result.wasOpen)
+      readAhead({ call: result.row });
   }
 
   /**
@@ -872,6 +887,7 @@ export function createCallService(deps: CallServiceDeps) {
           return;
         }
         await markDialing({ callId });
+        readAhead({ call: claimed });
         placing = true;
         await provider.placeCall({
           config,

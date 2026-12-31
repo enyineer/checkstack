@@ -85,7 +85,8 @@ export const CALL_LANGUAGES = {
       'Say statuses in natural German: "healthy" is "läuft normal", "degraded" is "beeinträchtigt" or ' +
       '"läuft nur eingeschränkt" (never "gedrosselt"), "unhealthy" is "gestört", "down" is ' +
       '"ausgefallen", "critical" is "kritisch", "warning" is "eine Warnung", "acknowledged" is ' +
-      '"jemand kümmert sich darum", "resolved" is "behoben". Never say "laut den Daten".',
+      '"jemand kümmert sich darum", "resolved" is "behoben", "flapping" is "kommt und geht". ' +
+      'Never say "laut den Daten".',
     actionPhrases: {
       acknowledge: '"ja", "ich übernehme", "ich kümmere mich darum"',
       decline: '"nein", "ich kann nicht"',
