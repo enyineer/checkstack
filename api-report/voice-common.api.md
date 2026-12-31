@@ -1192,7 +1192,7 @@ const StoredCallFlowSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; sc
 
 ### THINKING_CYCLE_MS
 ```ts
-const THINKING_CYCLE_MS: 4000
+const THINKING_CYCLE_MS: 3000
 ```
 
 ### THINKING_DELAY_MS
