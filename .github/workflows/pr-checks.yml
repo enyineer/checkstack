@@ -1534,9 +1534,10 @@ jobs:
           ONLINE: ${{ steps.scope.outputs.online }}
           GH_TOKEN: ${{ steps.scope.outputs.online == 'true' && github.token || '' }}
         run: |
-          mode=(--offline)
-          if [ "$ONLINE" = "true" ]; then mode=(); fi
-          docker run --rm -e GH_TOKEN -v "$PWD:/repo" -w /repo "$ZIZMOR_IMAGE" \
+          # Offline the token stays out: zizmor refuses to start with an empty one.
+          token=() mode=(--offline)
+          if [ "$ONLINE" = "true" ]; then token=(-e GH_TOKEN) mode=(); fi
+          docker run --rm "${token[@]}" -v "$PWD:/repo" -w /repo "$ZIZMOR_IMAGE" \
             "${mode[@]}" --min-severity low --format plain .github 2>&1 | tee -a "$OUT"
 
       - name: Upload output
