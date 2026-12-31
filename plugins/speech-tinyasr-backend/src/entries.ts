@@ -101,7 +101,7 @@ export const tinyasrEntry: SpeechLibraryEntry = {
     label: "TinyASR",
     kind: "stt",
     setup: "install",
-    quality: "Fast, many languages",
+    quality: "Very fast",
     summary:
       "Understands spoken answers while the person is still speaking. Runs on your own servers.",
     requirements: {

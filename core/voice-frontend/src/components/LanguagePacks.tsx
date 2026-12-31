@@ -23,7 +23,7 @@ export function packState({
   pack,
 }: {
   pack: SpeechLibraryPack;
-}): { text: string; failed: boolean } | undefined {
+}): { text: string; failed: boolean; ready?: boolean } | undefined {
   if (!pack.installed) return undefined;
   const failed = pack.servers.find((server) => server.state === "failed");
   if (failed) {
@@ -41,7 +41,7 @@ export function packState({
   }
   return pack.servers.length > 0 &&
     pack.servers.every((server) => server.state === "ready")
-    ? { text: "Ready", failed: false }
+    ? { text: "Ready", failed: false, ready: true }
     : { text: "Waiting for a server", failed: false };
 }
 
@@ -149,6 +149,7 @@ export function LanguagePacks({
                     {downloadSize({ bytes: pack.sizeBytes })}
                   </p>
                   {state &&
+                    !state.ready &&
                     (state.failed ? (
                       <FormError className="text-xs [overflow-wrap:anywhere]">
                         {state.text}
@@ -162,7 +163,7 @@ export function LanguagePacks({
                       </p>
                     ))}
                 </div>
-                {pack.installed && <Badge variant="outline">Installed</Badge>}
+                {state?.ready && <Badge variant="outline">Installed</Badge>}
                 {pack.installed ? (
                   <Button
                     variant="secondary"

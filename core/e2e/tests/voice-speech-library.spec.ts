@@ -851,7 +851,7 @@ test.describe("install without internet access (upload the pinned files)", () =>
       await route.fulfill({ response, json: body });
     });
     await page.reload({ waitUntil: "domcontentloaded" });
-    await expect(packs.getByTestId("pack-fr-de")).toContainText("Ready", {
+    await expect(packs.getByTestId("pack-fr-de")).toContainText("Installed", {
       timeout: NAV,
     });
     await expect(packs).toContainText("Downloading, 40%");
