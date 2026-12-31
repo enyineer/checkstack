@@ -347,7 +347,7 @@ const OnCallUserSchema: z.ZodObject<{ userId: z.ZodNullable<z.ZodString>; name: 
 
 ### OncallApi
 ```ts
-const OncallApi: ClientDefinition<{ listSchedules: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; timeZone: z.ZodString; providerId: z.ZodString; providerConfigRef: z.ZodNullable<z.ZodString>; externalScheduleId: z.ZodNullable<z.ZodString>; createdAt: z.ZodD ...[len=44288 sha1=fb161b6530d1]
+const OncallApi: ClientDefinition<{ listSchedules: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; timeZone: z.ZodString; providerId: z.ZodString; providerConfigRef: z.ZodNullable<z.ZodString>; externalScheduleId: z.ZodNullable<z.ZodString>; createdAt: z.ZodD ...[len=44314 sha1=257e534a1d80]
 ```
 
 ### OncallContract
@@ -902,7 +902,7 @@ const oncallCapabilities: Record<"view" | "manage" | "respond", CapabilityDefini
 
 ### oncallContract
 ```ts
-const oncallContract: { listSchedules: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; timeZone: z.ZodString; providerId: z.ZodString; providerConfigRef: z.ZodNullable<z.ZodString>; externalScheduleId: z.ZodNullable<z.ZodString>; createdAt: z.ZodDate; updated ...[len=44275 sha1=52af0a580c8c]
+const oncallContract: { listSchedules: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; timeZone: z.ZodString; providerId: z.ZodString; providerConfigRef: z.ZodNullable<z.ZodString>; externalScheduleId: z.ZodNullable<z.ZodString>; createdAt: z.ZodDate; updated ...[len=44301 sha1=0f7b8c81bed6]
 ```
 
 ### oncallPagingSyncProcedures

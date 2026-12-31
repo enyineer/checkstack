@@ -7,7 +7,11 @@ import {
   problemStateLabel,
   type ProblemSummary,
 } from "@checkstack/problems-common";
-import { VoiceApi, type FlowLanguage } from "@checkstack/voice-common";
+import {
+  VoiceApi,
+  type AssistantDetails,
+  type FlowLanguage,
+} from "@checkstack/voice-common";
 import {
   Alert,
   AlertDescription,
@@ -24,6 +28,7 @@ import {
   Subheading,
 } from "@checkstack/ui";
 import { variablesFromProblem } from "../builder.logic";
+import { AssistantDetailsView } from "./AssistantDetailsView";
 
 const RECENT_DAYS = 7;
 const HOUR_MS = 3_600_000;
@@ -32,6 +37,7 @@ export interface PreviewResult {
   text: string;
   usedFallback: boolean;
   reason?: string;
+  details?: AssistantDetails;
 }
 
 /** The sample problems a preview offers: id, title and severity. */
@@ -139,6 +145,9 @@ export function AssistantPreviewView({
             <Alert tone="warning">
               <AlertDescription>{result.reason}</AlertDescription>
             </Alert>
+          )}
+          {result.details && (
+            <AssistantDetailsView details={result.details} />
           )}
         </div>
       )}

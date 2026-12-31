@@ -147,7 +147,7 @@ interface AiSpendCap { tokenBudget: number; windowMinutes: number; }
 
 ### AiTool
 ```ts
-interface AiTool<TInput = unknown, TOutput = unknown, TPrincipal = unknown, TRpc = unknown> { id: string; description: ModelText; input: z.ZodType<TInput>; output?: z.ZodType<TOutput>; effect: AiToolEffect; destructiveWhen?: (input: unknown) => boolean; requiredAccessRules: string[]; teamGate?: AiToolTeamGate; interactiveOnly?: true; transports?: AiTransport[]; core?: boolean; callAssistant?: boolean; label: Text; category?: Text; icon?: PluginIcon; projectResult?: (output: unknown) => unknown; dryRun?(args: { input: TInput; principal: TPrincipal; rpcClient: TRpc; transport?: AiTransport; }): Promise<AiProposalPreview>; execute(args: { input: TInput; principal: TPrincipal; rpcClient: TRpc; transport?: AiTransport; }): Promise<TOutput>; }
+interface AiTool<TInput = unknown, TOutput = unknown, TPrincipal = unknown, TRpc = unknown> { id: string; description: ModelText; input: z.ZodType<TInput>; output?: z.ZodType<TOutput>; effect: AiToolEffect; destructiveWhen?: (input: unknown) => boolean; requiredAccessRules: string[]; teamGate?: AiToolTeamGate; interactiveOnly?: true; transports?: AiTransport[]; core?: boolean; callAssistant?: boolean; callAssistantFirst?: boolean; label: Text; category?: Text; icon?: PluginIcon; projectResult?: (output: unknown) => unknown; dryRun?(args: { input: TInput; principal: TPrincipal; rpcClient: TRpc; transport?: AiTransport; }): Promise<AiProposalPreview>; execute(args: { input: TInput; principal: TPrincipal; rpcClient: TRpc; transport?: AiTransport; }): Promise<TOutput>; }
 ```
 
 ### AiToolDescriptor

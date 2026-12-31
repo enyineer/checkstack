@@ -100,7 +100,7 @@ export const VOICE_NODE_PORTS = {
       port: PORT_NOT_UNDERSTOOD,
       label: "Not understood",
       kind: "not-understood",
-      // Assistant mode says it cannot answer and asks again first.
+      // Assistant mode says what happened and asks again first.
       endWarning: {
         consequence: "so one misheard answer ends the call",
         unless: { field: "mode", equals: "assistant" },
@@ -181,7 +181,7 @@ export const MAX_RETRIES = 5;
  * Spoken answers one Listen step gives without using up its retries. Past this
  * a further answered question counts as a retry, so a conversation always ends.
  */
-export const MAX_SPOKEN_ANSWERS = 8;
+export const MAX_SPOKEN_ANSWERS = 30;
 
 /**
  * Ask for a key press. One output per offered key, plus `no-answer` (nothing
@@ -263,7 +263,7 @@ export const ListenConfigSchema = z.object({
     .min(1)
     .max(MAX_TRANSCRIBE_BUDGET_SECONDS)
     .optional(),
-  /** Seconds the assistant gets to decide about the transcript (default 12): past it the call says it cannot answer and asks again. */
+  /** Seconds the assistant gets to decide about the transcript (default 12): past it the call says something went wrong and invites asking again. */
   assistantSeconds: z
     .number()
     .int()

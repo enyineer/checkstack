@@ -13,7 +13,9 @@ export * from "./thinking-sound";
 export * from "./schemas";
 export * from "./flow-schemas";
 export * from "./call-flow";
+export * from "./assistant-details";
 export * from "./call-events";
+export * from "./try-conversation";
 export * from "./call-failure";
 export {
   PHONE_PROVIDER_PROBLEM_RECOVERY_MS,

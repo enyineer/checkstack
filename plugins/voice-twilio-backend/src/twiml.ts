@@ -74,6 +74,7 @@ export interface RenderTwimlArgs {
  */
 const PICK_UP_PAUSE = '<Pause length="1"/>';
 
+/** Nothing for an empty text: a follow-up question only listens. */
 function sayTag({
   text,
   language,
@@ -83,6 +84,7 @@ function sayTag({
   language: string;
   voice: string | undefined;
 }): string {
+  if (text.trim() === "") return "";
   const chosen = voice ?? DEFAULT_VOICES[language];
   const voiceAttribute = chosen
     ? ` voice="${escapeXml({ text: chosen })}"`

@@ -801,7 +801,7 @@ describe("Twilio webhooks with the thinking sound", () => {
     await call.handle(call.question());
     call.pass(60_000);
     const twiml = await (await call.wait()).text();
-    expect(twiml).toContain("Sorry, I don&apos;t have an answer to that right now.");
+    expect(twiml).toContain("Sorry, something went wrong on my side. Please ask me again.");
     expect(call.fake.events[1]).toMatchObject({
       reply: { kind: "unanswered", reason: "budget" },
     });

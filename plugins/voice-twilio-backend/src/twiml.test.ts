@@ -273,6 +273,19 @@ describe("TwiML translation", () => {
     );
   });
 
+  it("only listens when a further question has no words", async () => {
+    const flow = await compile();
+    const xml = renderTwiml({
+      flow,
+      commands: [
+        { type: "listen", stepId: "say-it", prompt: "", timeoutSeconds: 10, maxSeconds: 6 },
+      ],
+      actionUrl: action,
+    });
+    expect(xml).toMatch(/<Gather input="speech dtmf"[^>]*><\/Gather>/);
+    expect(xml).not.toContain("<Say");
+  });
+
   it("pauses first on the document of an answered call, before anything listens", async () => {
     const flow = await compile();
     const { commands } = interpretCall({

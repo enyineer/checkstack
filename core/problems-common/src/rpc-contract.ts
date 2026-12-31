@@ -39,6 +39,7 @@ export const problemsContract = {
       label: "List problems",
       effect: "read",
       callAssistant: true,
+      callAssistantFirst: true,
       description:
         "List problems (things going wrong right now or recently): failing health checks, anomalies, missed (breached) SLOs, disconnected satellites and more. Default: open, recovering and flapping problems. Filter by state, kind (ids from {{tool:problems.listProblemKinds}}), systems (ids from {{tool:catalog.listSystems}}), environment, a since time for closed ones, withoutSystem for problems not tied to a system, and changedSince for problems that opened, recovered, escalated or started flapping since a time. Each row has the permalink href. A row with backfilled true already existed when Checkstack first saw it: call its openedAt \"first seen\", not when it started.",
     },
@@ -83,6 +84,7 @@ export const problemsContract = {
       label: "Get problem",
       effect: "read",
       callAssistant: true,
+      callAssistantFirst: true,
       description:
         "Get one problem by id: evidence at open and close, the timeline, how often it flapped, earlier occurrences and linked incidents. When backfilled is true, openedAt is when it was first seen (it started earlier). Find ids with {{tool:problems.listProblems}}.",
     },

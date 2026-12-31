@@ -195,7 +195,7 @@ Problems come from `validateCallFlow` (structure, instantly) and the backend's `
 
 ## Assistant decisions
 
-In an assistant-mode `listen` node the `speech` event may carry `reply: { kind: "intent", intent }` (one of the node's spoken answer ids) or `{ kind: "speak", text }`, or `{ kind: "unanswered", reason }`. The reason is `budget`, `connection` or why the assistant's reply could not be used (`ASSISTANT_NONE_REASONS` in `@checkstack/voice-common`: `not-understood`, `empty`, `unusable`, `claimed-change`, `refused`, `action-not-offered`, `cut-off`; `nothing-usable` when it says no more, as on older call records). The interpreter follows the intent's output only if the node lists it. A `speak` reply is spoken and the node asks the short follow-up; up to `MAX_SPOKEN_ANSWERS` (8) of them per node do not count as retries. `unanswered` speaks the "cannot answer" message and asks the follow-up, and leaves through `not-understood` only when the retries are used up.
+In an assistant-mode `listen` node the `speech` event may carry `reply: { kind: "intent", intent }` (one of the node's spoken answer ids) or `{ kind: "speak", text }`, or `{ kind: "unanswered", reason }`. The reason is `budget`, `connection` or why the assistant's reply could not be used (`ASSISTANT_NONE_REASONS` in `@checkstack/voice-common`: `not-understood`, `empty`, `unusable`, `claimed-change`, `refused`, `action-not-offered`, `cut-off`; `nothing-usable` when it says no more, as on older call records). The interpreter follows the intent's output only if the node lists it. A `speak` reply is spoken. The short follow-up sentence follows only the first answer of a call (`InterpreterState.followedUp`); later turns listen with an empty prompt. Up to `MAX_SPOKEN_ANSWERS` (30) answers per node do not count as retries, and `CALL_DEADLINE_MS` (15 minutes) bounds the whole call. `unanswered` says "did not understand" for `not-understood` and "something went wrong" for everything else, alternating the sentence with the number of failures in a row (`InterpreterState.unanswered`), and leaves through `not-understood` only when the retries are used up. All sentences are per language in `flow-compile.ts`.
 
 A flow node type gets the same behavior from its `onEvent` result `ask-again`: `prompt` replaces the node's prompt for this repeat, `answered: true` does not count it, and `exhausted: { port, commands }` leaves through a port instead of ending the call as a timeout.
 
@@ -359,6 +359,7 @@ export interface CallConversationContext {
   maxWords: number;
   calleeUserId: string;
   signal: AbortSignal;
+  observe?: (read: () => AssistantDetails) => void; // what the turn did so far
 }
 ```
 
@@ -371,7 +372,7 @@ export interface CallConversationContext {
 **Responding.** In an assistant-mode `listen` node the provider records, transcribes, and calls `understandSpeech({ step, text, confidence, responder })`. The cheap phrase matcher runs first; only when it finds nothing, and only in `assistant` mode, the platform's `createCallResponder` asks the engine, under hard limits:
 
 - only an intent the node **offers** (its spoken answers, `offeredIntents`) can be chosen; anything else is dropped. The engine receives the intent ids as its `allowedActions` and answers `{ kind: "action", action }`, which the platform turns into `{ kind: "intent", intent }`;
-- a spoken answer is sanitized and cut to 30 words;
+- a spoken answer is sanitized and cut to 45 words;
 - the engine has the node's `assistantSeconds` (default 12); past it, on an error or without a usable answer the reply is `unanswered` with the reason. It never throws;
 - the engine gets `history`: the spoken texts, earlier questions and answers of this call (`InterpreterState.history`, kept on the call record so any pod reads the same), bounded and untrusted;
 - the transcript is cut to 500 characters and is untrusted input.
@@ -387,6 +388,12 @@ The result goes into the `speech` event as `reply` (`{ kind: "intent", intent }`
 3. If that gives nothing either, plain prose is spoken only when it is not narration (talk about "the person", "the caller", the call data) and not clearly in another language. A composed text that fails this is empty, so the author's fallback is spoken.
 
 A reply that is filtered by the provider or cut off at the token limit is never read out as prose. Each way of giving nothing has its own reason, written to the call's timeline; the log adds the finish reason, the number of model steps and the lookup tools used, never what the model wrote.
+
+**Turn details.** The engine hands `observe` a reader of `AssistantDetails` (`@checkstack/voice-common`): connection and model, each request (time, tokens, finish reason, error with HTTP status, text and answer arguments), each tool call, the dropping rules with the matched words and a `problem`. The platform reads it also when the time limit cuts the turn off, so it shows what was still running. Fields and lists are capped, credentials are redacted (`redactCredentials`, plus the connection's own key), and a call record keeps at most 120,000 characters of details, dropping the oldest model texts first. It is stored in the record's `timeline` JSON (optional field, no migration), returned by `getCall` to the person called only, and pruned with the record. The server log gets codes and the redacted provider message, never the transcript or model text. The strings are untrusted model and provider output: render them as plain text.
+
+**Core tools on a call.** A read tool with `callAssistantFirst: true` next to `callAssistant: true` is loaded from the first step, without `ai.findTools`. The catalog, problems and on-call reads that answer the usual questions of a call set it.
+
+**Trying it without a call.** `voice.tryConversation` runs one turn of a `listen` step over a state the request carries: phrase matcher, responder and interpreter as on a call, as the caller. It stores nothing. It needs `voice.call-flow.operate`, and one turn per person runs at a time on a pod.
 
 **Rules for a language.** The rules, the good and bad examples and the words that tell a language apart are one entry per language in `call-assistant/languages.ts`.
 

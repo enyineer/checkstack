@@ -1,3 +1,4 @@
+import { AssistantDetailsSchema } from "./assistant-details";
 import { z } from "zod";
 import { PhoneCheckStageSchema } from "./call-failure";
 import {
@@ -130,6 +131,8 @@ export const CallRecordSchema = z.object({
         status: z.string().max(32),
         at: z.string().max(40),
         detail: z.string().max(500).optional(),
+        /** What the call assistant did, behind the one-line `detail`. */
+        details: AssistantDetailsSchema.optional(),
       }),
     )
     .max(100),
@@ -234,6 +237,9 @@ export const PreviewAssistantTextOutputSchema = z.object({
   /** True when the fallback text is what a call would speak. */
   usedFallback: z.boolean(),
   reason: z.string().max(500).optional(),
+  details: AssistantDetailsSchema.optional().describe(
+    "What the assistant did: requests, tools, what it wrote and why it was not used.",
+  ),
 });
 
 export const VoiceStatusSchema = z.object({

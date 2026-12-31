@@ -71,6 +71,7 @@ import {
 import { FlowLanguageNotice } from "../components/FlowLanguageNotice";
 import { ScriptPreview } from "../components/ScriptPreview";
 import { TestCallPanel } from "../components/TestCallPanel";
+import { TryConversation } from "../components/TryConversation";
 import { FlowEditor } from "../flow-editor/FlowEditor";
 import type { FlowNodeTypes } from "../flow-editor/node-types";
 import { useFlowNodeTypesRead } from "../flow-editor/use-flow-node-types";
@@ -501,6 +502,15 @@ function CallBuilderForm({
           summary={countLabel({ count: script.length, singular: "line" })}
         >
           <ScriptPreview lines={script} />
+          <TryConversation
+            graph={draft.graph}
+            language={draft.language}
+            blocked={
+              validation.valid
+                ? undefined
+                : "Fix the problems in the call flow first."
+            }
+          />
           <TestCallPanel
             graph={draft.graph}
             language={draft.language}

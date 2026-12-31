@@ -224,11 +224,26 @@ export const CompiledCallFlowSchema = z.object({
   messages: z.object({
     invalidKey: z.string().max(MAX_TEXT_LENGTH),
     notUnderstood: z.string().max(MAX_TEXT_LENGTH),
-    /** The assistant was asked and has nothing to say. */
-    cannotAnswer: z
+    /** Spoken answers in a row that the assistant did not understand: the second one. */
+    notUnderstoodAgain: z
       .string()
       .max(MAX_TEXT_LENGTH)
-      .default("Sorry, I can't answer that."),
+      .default("Sorry, I still didn't catch that."),
+    /** The assistant failed technically (error, too slow, no usable reply). */
+    technicalFailure: z
+      .string()
+      .max(MAX_TEXT_LENGTH)
+      .default("Sorry, something went wrong on my side. Please ask me again."),
+    /** The same, twice in a row: says what the call is about. */
+    technicalFailureAgain: z
+      .string()
+      .max(MAX_TEXT_LENGTH)
+      .default("Something went wrong again."),
+    /** Added to the "again" texts when the step offers keys. */
+    keysHint: z
+      .string()
+      .max(MAX_TEXT_LENGTH)
+      .default("You can also use the keys."),
     /** Asked instead of the whole prompt again, after a spoken question. */
     followUp: z.string().max(MAX_TEXT_LENGTH).default("Anything else?"),
     /** The same for a step that also offers keys. */

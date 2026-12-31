@@ -57,6 +57,13 @@ export interface FlowNodeRunContext {
   composed: string | undefined;
   /** The prompts the interpreter itself speaks (an invalid key, an answer not understood, ...). */
   messages: CompiledCallFlow["messages"];
+  /** How the spoken conversation of this call has gone so far. */
+  conversation?: {
+    /** A short follow-up question was already asked on this call. */
+    followedUp: boolean;
+    /** Spoken turns in a row that ended without an answer. */
+    unanswered: number;
+  };
 }
 
 /** What a node does when the call reaches it. */
@@ -99,6 +106,8 @@ export type FlowNodeEventStep =
       commands?: CallCommand[];
       prompt?: string;
       answered?: boolean;
+      /** A spoken turn that ended without an answer: `ctx.conversation` counts them in a row. */
+      failed?: boolean;
       exhausted?: { port: string; commands?: CallCommand[] };
     }
   /** Not an answer this node understands: nothing happens. */

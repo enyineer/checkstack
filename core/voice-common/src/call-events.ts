@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { CompiledCallFlowSchema } from "./call-flow";
 import { CallFailureSchema } from "./call-failure";
+import { AssistantDetailsSchema } from "./assistant-details";
 
 /** What a provider is asked to call. `callId` is Checkstack's idempotency key. */
 export const PlaceCallRequestSchema = z.object({
@@ -62,12 +63,25 @@ export type UnansweredReason = (typeof UNANSWERED_REASONS)[number];
  * again, or `unanswered`: it was asked and has nothing, so the call says so
  * and asks again.
  */
+const replyDetails = {
+  /** What happened while the assistant decided, for the call's timeline. */
+  details: AssistantDetailsSchema.optional(),
+};
 export const SpeechReplySchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("intent"), intent: z.string().min(1).max(40) }),
-  z.object({ kind: z.literal("speak"), text: z.string().min(1).max(600) }),
+  z.object({
+    kind: z.literal("intent"),
+    intent: z.string().min(1).max(40),
+    ...replyDetails,
+  }),
+  z.object({
+    kind: z.literal("speak"),
+    text: z.string().min(1).max(600),
+    ...replyDetails,
+  }),
   z.object({
     kind: z.literal("unanswered"),
     reason: z.enum(UNANSWERED_REASONS),
+    ...replyDetails,
   }),
 ]);
 export type SpeechReply = z.infer<typeof SpeechReplySchema>;

@@ -18,6 +18,7 @@ import type {
   SpeechReply,
   AssistantNoneReason,
 } from "@checkstack/voice-common";
+import type { CallTurnDetails } from "./turn-details";
 import { z as zod } from "zod";
 import type { FlowNodeRegistry } from "./flow-node";
 
@@ -41,6 +42,16 @@ export {
 } from "./flow-config";
 export { interpretCall } from "./flow-interpreter";
 export { MAX_HISTORY_CALLER_CHARS } from "./call-history";
+export { redactCredentials } from "./redact";
+export {
+  CALL_DETAIL_LIMITS,
+  clipDetailText,
+  type CallTurnDetails,
+  type CallTurnDrop,
+  type CallTurnProblem,
+  type CallTurnRequest,
+  type CallTurnTool,
+} from "./turn-details";
 export {
   createCallSpeech,
   createPreparationQueue,
@@ -579,6 +590,12 @@ export interface CallConversationContext {
   maxWords: number;
   calleeUserId: string;
   signal: AbortSignal;
+  /**
+   * The engine hands over a reader of what it has done so far, so the platform
+   * can show it, also for a run it gave up on. What it returns must hold no
+   * credentials.
+   */
+  observe?: (read: () => CallTurnDetails) => void;
 }
 
 export type CallConversationComposeArgs = CallConversationContext & {

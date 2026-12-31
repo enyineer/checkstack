@@ -15,6 +15,11 @@ const ANSWER_NOT_RECORDED_TEXT: "Your answer could not be recorded. The alert is
 type AudioFormat = KnownAudioFormat | (string & {});
 ```
 
+### CALL_DETAIL_LIMITS
+```ts
+const CALL_DETAIL_LIMITS: { readonly textChars: 1500; readonly errorChars: 500; readonly requests: 8; readonly tools: 12; readonly drops: 6; }
+```
+
 ### CALL_NOT_NEEDED
 ```ts
 const CALL_NOT_NEEDED: "not_needed"
@@ -37,7 +42,7 @@ interface CallConversationConnection { id: string; label: Text; }
 
 ### CallConversationContext
 ```ts
-interface CallConversationContext { connectionId: string | undefined; variables: Record<string, string>; locale: string; maxWords: number; calleeUserId: string; signal: AbortSignal; }
+interface CallConversationContext { connectionId: string | undefined; variables: Record<string, string>; locale: string; maxWords: number; calleeUserId: string; signal: AbortSignal; observe?: (read: () => CallTurnDetails) => void; }
 ```
 
 ### CallConversationDiagnostics
@@ -80,6 +85,31 @@ interface CallResponder { respond(args: { stepId: string; transcript: string; })
 interface CallSpeech extends TtsSynthesizer { prepared(args?: { maxMs?: number; }): Promise<boolean>; }
 ```
 
+### CallTurnDetails
+```ts
+type CallTurnDetails = AssistantDetails;
+```
+
+### CallTurnDrop
+```ts
+type CallTurnDrop = AssistantDetails["dropped"][number];
+```
+
+### CallTurnProblem
+```ts
+type CallTurnProblem = NonNullable<AssistantDetails["problem"]>;
+```
+
+### CallTurnRequest
+```ts
+type CallTurnRequest = AssistantDetails["requests"][number];
+```
+
+### CallTurnTool
+```ts
+type CallTurnTool = AssistantDetails["tools"][number];
+```
+
 ### DEFAULT_AUDIO_FORMAT
 ```ts
 const DEFAULT_AUDIO_FORMAT: AudioFormat
@@ -112,7 +142,7 @@ interface FlowNodeConfigIssue { path?: ReadonlyArray<string | number>; message: 
 
 ### FlowNodeEventStep
 ```ts
-type FlowNodeEventStep = { kind: "leave"; port: string; commands?: CallCommand[]; } | { kind: "ask-again"; commands?: CallCommand[]; prompt?: string; answered?: boolean; exhausted?: { port: string; commands?: CallCommand[]; }; } | { kind: "ignore"; };
+type FlowNodeEventStep = { kind: "leave"; port: string; commands?: CallCommand[]; } | { kind: "ask-again"; commands?: CallCommand[]; prompt?: string; answered?: boolean; failed?: boolean; exhausted?: { port: string; commands?: CallCommand[]; }; } | { kind: "ignore"; };
 ```
 
 ### FlowNodePreviewLine
@@ -127,7 +157,7 @@ type FlowNodeRegistry = Pick<OwnedRegistry<FlowNodeTypeDefinition>, "get" | "ent
 
 ### FlowNodeRunContext
 ```ts
-interface FlowNodeRunContext { composed: string | undefined; messages: CompiledCallFlow["messages"]; }
+interface FlowNodeRunContext { composed: string | undefined; messages: CompiledCallFlow["messages"]; conversation?: { followedUp: boolean; unanswered: number; }; }
 ```
 
 ### FlowNodeStep
@@ -467,7 +497,7 @@ interface VoiceProviderHost { readonly flowNodes: FlowNodeRegistry; reportEvent(
 
 ### builtInMessages
 ```ts
-function builtInMessages({ locale }: { locale: string; }): { invalidKey: string; notUnderstood: string; cannotAnswer: string; followUp: string; followUpWithKeys: string; }
+function builtInMessages({ locale, about, }: { locale: string; about?: string; }): CompiledCallFlow["messages"]
 ```
 
 ### bytesToPcm16
@@ -478,6 +508,11 @@ function bytesToPcm16({ bytes }: { bytes: Uint8Array; }): Int16Array
 ### callConversationEngineExtensionPoint
 ```ts
 const callConversationEngineExtensionPoint: ExtensionPoint<CallConversationEngineExtensionPoint>
+```
+
+### clipDetailText
+```ts
+function clipDetailText({ text, max, }: { text: string; max: number; }): string
 ```
 
 ### compileCallFlow
@@ -595,6 +630,11 @@ function previewCallScript({ flow, locale, variables, nodes, }: { flow: Pick<Cal
 function recognitionHints({ phrases, variables, spoken, }: { phrases: readonly string[]; variables?: Record<string, string>; spoken?: readonly string[]; }): string[]
 ```
 
+### redactCredentials
+```ts
+function redactCredentials({ text, secrets, }: { text: string; secrets?: ReadonlyArray<string | undefined>; }): string
+```
+
 ### reportAnswer
 ```ts
 function reportAnswer({ report, onFailure, delaysMs, }: { report: () => Promise<void>; onFailure?: (error: unknown) => void; delaysMs?: readonly number[]; }): Promise<boolean>
@@ -637,7 +677,7 @@ function validateFlowGraph({ graph, nodes, language, }: { graph: FlowGraph; node
 
 ### voiceHooks
 ```ts
-const voiceHooks: { readonly callFinished: Hook<{ callId: string; notificationId: string | null; providerId: string; outcome: string | null; status: "failed" | (string & {}) | "queued" | "completed" | "placing" | "ringing" | "answered" | "no_answer" | "busy"; detail?: string | undefined; willRetry?: boolean | undefined; answered?: boolean | undefined; }>; readonly speechLibraryChanged: Hook<{ originPodId: string; }>; }
+const voiceHooks: { readonly callFinished: Hook<{ callId: string; notificationId: string | null; providerId: string; outcome: string | null; status: "failed" | (string & {}) | "queued" | "completed" | "answered" | "placing" | "ringing" | "no_answer" | "busy"; detail?: string | undefined; willRetry?: boolean | undefined; answered?: boolean | undefined; }>; readonly speechLibraryChanged: Hook<{ originPodId: string; }>; }
 ```
 
 ### voiceProviderExtensionPoint

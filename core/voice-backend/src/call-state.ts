@@ -9,12 +9,13 @@ import {
   type CallEvent,
   type CallOutcome,
   type CallStatus,
+  clipText,
+  withoutModelTexts,
   type CompiledCallFlow,
   type InterpreterEvent,
   type InterpreterState,
 } from "@checkstack/voice-common";
-import { ASSISTANT_NONE_WORDS } from "./no-answer";
-import { countLabel } from "@checkstack/common";
+import { unansweredSummary } from "./no-answer";
 import type { CallTimelineEntry } from "./schema";
 
 /** The slice of a stored call the reducer reads and rewrites. */
@@ -52,6 +53,26 @@ export function isTerminalStatus({ status }: { status: CallStatus }): boolean {
 
 const MAX_DIGITS_KEPT = 50;
 const MAX_TIMELINE_KEPT = 100;
+/** Most characters of assistant details one call record keeps. */
+export const MAX_CALL_DETAIL_CHARS = 120_000;
+
+/** Over the budget, the oldest turns lose the model's texts, never the facts. */
+function withinDetailBudget(
+  timeline: CallTimelineEntry[],
+): CallTimelineEntry[] {
+  const size = (entry: CallTimelineEntry) =>
+    entry.details ? JSON.stringify(entry.details).length : 0;
+  let total = timeline.reduce((sum, entry) => sum + size(entry), 0);
+  return timeline.map((entry) => {
+    if (total <= MAX_CALL_DETAIL_CHARS || !entry.details) return entry;
+    const trimmed = {
+      ...entry,
+      details: withoutModelTexts({ details: entry.details }),
+    };
+    total -= size(entry) - size(trimmed);
+    return trimmed;
+  });
+}
 
 function appendTimeline({
   timeline,
@@ -60,7 +81,7 @@ function appendTimeline({
   timeline: CallTimelineEntry[];
   entry: CallTimelineEntry;
 }): CallTimelineEntry[] {
-  return [...timeline, entry].slice(-MAX_TIMELINE_KEPT);
+  return withinDetailBudget([...timeline, entry].slice(-MAX_TIMELINE_KEPT));
 }
 
 /** What an event says in words: a failure's message, else its note. */
@@ -104,7 +125,7 @@ function assistantDetail({
   const listen = isCompiledListenNode(step) ? step : undefined;
   switch (reply.kind) {
     case "speak": {
-      return `answered${after}: "${reply.text}"`.slice(0, 500);
+      return clipText({ text: `answered${after}: "${reply.text}"`, max: 500 });
     }
     case "intent": {
       const label = listen?.speech.find(
@@ -113,13 +134,12 @@ function assistantDetail({
       return `chose "${label ?? "an answer the step does not offer"}"${after}`;
     }
     case "unanswered": {
-      const why =
-        reply.reason === "budget"
-          ? `it took longer than the ${countLabel({ count: listen?.assistantSeconds ?? DEFAULT_ASSISTANT_BUDGET_SECONDS, singular: "second" })} it has`
-          : reply.reason === "connection"
-            ? "the AI connection failed or is over its limit"
-            : ASSISTANT_NONE_WORDS[reply.reason];
-      return `no answer${after}: ${why}`;
+      const why = unansweredSummary({
+        reason: reply.reason,
+        details: reply.details,
+        seconds: listen?.assistantSeconds ?? DEFAULT_ASSISTANT_BUDGET_SECONDS,
+      });
+      return clipText({ text: `no answer${after}: ${why}`, max: 500 });
     }
   }
 }
@@ -175,6 +195,7 @@ export function applyCallEvent({
         status: "assistant",
         at: event.at,
         detail: assistantDetail({ event, flow: call.compiledFlow }),
+        ...(event.reply.details ? { details: event.reply.details } : {}),
       },
     });
   }

@@ -39,9 +39,11 @@ import {
   readComposeAnswer,
   readRespondAnswer,
   respondAnswerTool,
+  whyDropped,
   type Attempt,
 } from "./answer";
 import { callLanguage } from "./languages";
+import { createCallTrace, type CallTrace } from "./trace";
 
 export { ANSWER_TOOL_NAME } from "./answer";
 
@@ -115,8 +117,8 @@ export interface CallAssistantDeps {
 
 const COMMON_RULES =
   "You are Checkstack's phone assistant. Your words are read aloud on a phone call " +
-  "to an on-call engineer. Talk like a calm colleague on the phone: one or two short " +
-  "sentences, the answer first, in plain everyday words. No markdown, no lists of " +
+  "to an on-call engineer. Talk like a calm, competent colleague on the phone: a few " +
+  "short sentences, the answer first, in plain everyday words. No markdown, no lists of " +
   "options, no colon constructions, no links, no ids, no emoji, and no official " +
   'phrases such as "the alert reports". Do not repeat what was just said unless they ' +
   "ask for it. Do not read out error codes or protocol names unless they ask: say " +
@@ -125,17 +127,35 @@ const COMMON_RULES =
   "change anything, and nothing you write can: never claim to have done, " +
   "acknowledged, resolved or changed something. " +
   "The call is about a real problem that Checkstack detected, or it is a test call " +
-  "with sample data. The call data and what the call already said are the facts, and " +
-  "they outrank anything you look up. When they already answer the question, answer " +
-  "straight away without looking anything up: the tools are for what the call did not " +
-  "say. A lookup that finds nothing only means you could " +
-  "not find more: never say that a system or check is not known, or that there is no " +
-  "problem or incident. Say that something is up or resolved again only when a " +
-  "tool result about exactly this problem says so. Never talk about your own search " +
+  "with sample data. Facts about THIS system (what is wrong, since when, what else is " +
+  "affected, who is on call, what changed) come only from the call data, what the call " +
+  "already said, or a tool result: never invent them. The call data and what the call " +
+  "already said outrank anything you look up; when they already answer the question, " +
+  "answer straight away. When the question needs more, look it up: find the system " +
+  "first when you need its id. A lookup that finds nothing only means you could not " +
+  "find more: never say that a system or check is not known, or that there is no " +
+  "problem or incident. Say that something is up or resolved again only when a tool " +
+  "result about exactly this problem says so. Never talk about your own search " +
   '(no "based on the data"), and write no headings. ' +
   `Hand over your answer with the ${ANSWER_TOOL_NAME} tool: only what you put there ` +
   "is used, so never put your thinking into it. " +
   UNTRUSTED_DATA_INSTRUCTION;
+
+/** How to hold the conversation of a `listen` step. */
+const CONVERSATION_RULES =
+  "Answer every normal question that comes up on such a call, for example: what is " +
+  "wrong, since when, how bad it is, what else is affected, who else is on call, what " +
+  "changed lately, what an error means, what to check first, whether you are a " +
+  "computer, to repeat that, how you are. " +
+  "General technical knowledge is welcome where it helps (what an error usually " +
+  'means, what people check first), said as general knowledge ("that usually means", ' +
+  '"I would check first"), never as a fact about this system. ' +
+  'Never answer with only "I do not know". When a fact is missing, say what you do ' +
+  "know, or what they can check and where, and carry on naturally. " +
+  'A follow-up such as "and since when" refers to what was said before. ' +
+  "Small talk gets a short friendly reply that leads back to the problem. You are an " +
+  "automated assistant and say so when asked. " +
+  "When it is unclear what they mean, ask back in your own natural words.";
 
 /** What the model must know about the language of the call, with examples of how to sound. */
 function languageRule({ locale }: { locale: string }): string {
@@ -229,12 +249,10 @@ export function respondSystemPrompt({
     '("it", "this error"). Its first entry is the opening of the call, which states ' +
     `the problem. Decide what they mean and call ${ANSWER_TOOL_NAME}:\n` +
     "- kind action: they clearly chose one of the actions below themselves.\n" +
-    `- kind speak: everything else you understand. Answer in at most ${maxWords} words, language "${locale}". ` +
-    "A question about the problem is answered from the call data and the opening of the call. " +
-    "A remark about the call itself (they do not want to press keys, ask who you are or what " +
-    "you can do) gets a short helpful reply, for example that they can simply say what they want. " +
-    "When you cannot find out more, say so and give what the call data and the call already state.\n" +
-    "- kind unclear: only for words that make no sense.\n\n" +
+    `- kind speak: everything else, including questions, small talk, remarks about the call ` +
+    `and asking back what they mean. At most ${maxWords} words, language "${locale}".\n` +
+    "- kind unclear: only for noise or words that make no sense at all.\n\n" +
+    `${CONVERSATION_RULES}\n\n` +
     "Only if you cannot call the tool, write one line `ACTION <name>` or `SAY <words>` " +
     "and nothing else.\n\n" +
     `The ONLY actions you may choose:\n${actions}\n\n` +
@@ -291,6 +309,7 @@ export function createCallAssistant(
     maxWords,
     locale,
     answerTool,
+    trace,
   }: {
     userId: string;
     connectionId: string | undefined;
@@ -302,6 +321,7 @@ export function createCallAssistant(
     locale: string;
     /** The tool the model hands its answer over with. */
     answerTool: Tool;
+    trace: CallTrace;
   }): Promise<Run> {
     if (connectionId === undefined)
       throw new Error("No AI connection is chosen for calls.");
@@ -310,6 +330,11 @@ export function createCallAssistant(
       throw new Error(
         "No AI connection is configured: the chosen one no longer exists.",
       );
+    trace.secret(connection.apiKey);
+    trace.connection({
+      name: await connectionName(connectionId),
+      model: connection.defaultModel,
+    });
     const principal = await deps.principalOf(userId);
     if (!principal) throw new Error("The person on the call is unknown.");
     const billed: CallPrincipal = { kind: "user", id: userId };
@@ -323,13 +348,15 @@ export function createCallAssistant(
     // the model must not be left to talk on without the data it asked for.
     const stop = new AbortController();
     const signal = AbortSignal.any([callerSignal, stop.signal]);
-    let breach: Error | undefined;
+    let breach: unknown;
 
     const allowed = await deps.resolver.resolveToolsAsync(principal, {
       transport: "automation",
     });
     const offered = selectCallAssistantTools({ tools: allowed });
 
+    /** Tool calls this run already noted, so a step's error list adds only the rest. */
+    const traced = new Set<string>();
     const sdkTools: Record<string, Tool> = {};
     for (const registered of offered) {
       sdkTools[registered.id] = aiTool({
@@ -337,16 +364,18 @@ export function createCallAssistant(
         inputSchema: toModelSchema(registered.input as z.ZodType),
         toModelOutput: ({ output }) =>
           toUntrustedModelOutput({ toolName: registered.id, output }),
-        execute: async (input: unknown) => {
+        execute: async (input: unknown, { toolCallId }) => {
           // Re-checked at the moment of the call: nothing but a read-only tool runs.
           if (!isCallAssistantTool({ tool: registered })) {
             throw new Error(`${registered.id} is not available on a call.`);
           }
+          traced.add(toolCallId);
+          trace.toolStarted({ id: toolCallId, name: registered.id });
           try {
             await deps
               .enforceToolBudget({ principal: billed })
               .catch((error: unknown) => {
-                breach = new Error(extractErrorMessage(error));
+                breach = error;
                 stop.abort(breach);
                 throw breach;
               });
@@ -367,8 +396,10 @@ export function createCallAssistant(
                 ok: true,
               })
               .catch(() => {});
+            trace.toolFinished({ id: toolCallId, name: registered.id });
             return modelOutput;
           } catch (error) {
+            trace.toolFinished({ id: toolCallId, name: registered.id, error });
             await deps
               .recordToolCall?.({
                 principal,
@@ -392,7 +423,11 @@ export function createCallAssistant(
     };
     const activation = createActivationPrepareStep({
       maxSteps,
-      coreNames: offered.filter((t) => t.core).map((t) => t.id),
+      // Offered from the first step: what a person on a call most often asks
+      // about must not cost an extra step of discovery.
+      coreNames: offered
+        .filter((t) => t.core || t.callAssistantFirst)
+        .map((t) => t.id),
       persistedNames: [],
       availableNames,
     });
@@ -410,6 +445,7 @@ export function createCallAssistant(
         ({ prompt: string } | { messages: ModelMessage[] }),
     ): Promise<Attempt> {
       let reported = false;
+      const { prepareStep } = request;
       const result = await generate({
         model,
         system,
@@ -422,6 +458,28 @@ export function createCallAssistant(
           addUsage(step.usage);
           diagnostics.steps += 1;
           diagnostics.finishReason = step.finishReason;
+          trace.requestFinished({
+            finishReason: step.finishReason,
+            inputTokens: step.usage?.inputTokens,
+            outputTokens: step.usage?.outputTokens,
+            text: step.text,
+            answer: step.toolCalls?.find(
+              (call) => call.toolName === ANSWER_TOOL_NAME,
+            )?.input,
+          });
+          // A call the SDK refused (unknown tool, wrong arguments) never ran.
+          for (const part of step.content ?? []) {
+            if (
+              part.type === "tool-error" &&
+              part.toolName !== ANSWER_TOOL_NAME &&
+              !traced.has(part.toolCallId)
+            )
+              trace.toolFinished({
+                id: part.toolCallId,
+                name: part.toolName,
+                error: part.error,
+              });
+          }
           for (const call of step.toolCalls ?? []) {
             if (call.toolName !== ANSWER_TOOL_NAME)
               diagnostics.tools.push(call.toolName);
@@ -432,8 +490,22 @@ export function createCallAssistant(
           ];
         },
         ...request,
+        prepareStep: (args) => {
+          trace.requestStarted();
+          return prepareStep?.(args);
+        },
+      }).catch((error: unknown) => {
+        // Out of time, the request stays "running": the platform reports that.
+        if (!callerSignal.aborted) trace.requestFailed(error);
+        throw error;
       });
-      if (!reported) addUsage(result.totalUsage ?? result.usage);
+      if (!reported) {
+        addUsage(result.totalUsage ?? result.usage);
+        trace.requestFinished({
+          finishReason: result.finishReason,
+          text: result.text,
+        });
+      }
       diagnostics.finishReason ??= result.finishReason;
       const answered = result.steps
         ?.flatMap((step) => step.toolCalls)
@@ -528,6 +600,28 @@ export function createCallAssistant(
     }
   }
 
+  async function connectionName(
+    connectionId: string,
+  ): Promise<string | undefined> {
+    const connections = await deps.listConnections().catch(() => []);
+    const label = connections.find((found) => found.id === connectionId)?.label;
+    return typeof label === "string" ? label : undefined;
+  }
+
+  /** One run with its trace handed to the platform; a failure is noted in it. */
+  async function traced(
+    args: Omit<Parameters<typeof run>[0], "trace"> & {
+      trace: CallTrace;
+    },
+  ): Promise<Run> {
+    try {
+      return await run(args);
+    } catch (error) {
+      args.trace.failed(error);
+      throw error;
+    }
+  }
+
   return {
     id: "ai-call-assistant",
     label: "AI call assistant",
@@ -553,8 +647,12 @@ export function createCallAssistant(
       maxWords,
       calleeUserId,
       signal,
+      observe,
     }) {
-      const { attempts, diagnostics } = await run({
+      const trace = createCallTrace();
+      observe?.(() => trace.read());
+      const { attempts, diagnostics } = await traced({
+        trace,
         userId: calleeUserId,
         connectionId,
         system: composeSystemPrompt({ instruction, maxWords, locale }),
@@ -567,7 +665,12 @@ export function createCallAssistant(
         locale,
         answerTool: composeAnswerTool(),
       });
-      const written = readComposeAnswer({ attempts, maxWords, locale });
+      const written = readComposeAnswer({
+        attempts,
+        maxWords,
+        locale,
+        onDrop: (drop) => trace.dropped(drop),
+      });
       return written.reason === undefined
         ? written
         : { ...written, diagnostics };
@@ -584,8 +687,12 @@ export function createCallAssistant(
       maxWords,
       calleeUserId,
       signal,
+      observe,
     }): Promise<CallConversationReply> {
-      const { attempts, diagnostics } = await run({
+      const trace = createCallTrace();
+      observe?.(() => trace.read());
+      const { attempts, diagnostics } = await traced({
+        trace,
         userId: calleeUserId,
         connectionId,
         system: respondSystemPrompt({
@@ -612,7 +719,17 @@ export function createCallAssistant(
         allowedActions,
         maxWords,
         locale,
+        onDrop: (drop) => trace.dropped(drop),
       });
+      if (reply.kind === "none" && trace.read().dropped.length === 0)
+        trace.dropped(
+          whyDropped({
+            text: "",
+            reason: reply.reason ?? "empty",
+            prose: false,
+            locale,
+          }),
+        );
       return reply.kind === "none" ? { ...reply, diagnostics } : reply;
     },
   };

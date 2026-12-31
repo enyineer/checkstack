@@ -653,6 +653,183 @@
                       "maxLength": 500,
                       "type": "string"
                     },
+                    "details": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "connection": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "model": {
+                              "maxLength": 200,
+                              "type": "string"
+                            },
+                            "name": {
+                              "maxLength": 200,
+                              "type": "string"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        "dropped": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "match": {
+                                "maxLength": 200,
+                                "type": "string"
+                              },
+                              "rule": {
+                                "maxLength": 100,
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "rule"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 6,
+                          "type": "array"
+                        },
+                        "problem": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "kind": {
+                              "enum": [
+                                "request",
+                                "timeout",
+                                "connection",
+                                "spend-cap",
+                                "tool-budget",
+                                "setup",
+                                "time-limit"
+                              ],
+                              "type": "string"
+                            },
+                            "message": {
+                              "maxLength": 500,
+                              "type": "string"
+                            },
+                            "status": {
+                              "maximum": 9007199254740991,
+                              "minimum": -9007199254740991,
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "message"
+                          ],
+                          "type": "object"
+                        },
+                        "requests": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "answer": {
+                                "maxLength": 1500,
+                                "type": "string"
+                              },
+                              "error": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "message": {
+                                    "maxLength": 500,
+                                    "type": "string"
+                                  },
+                                  "status": {
+                                    "maximum": 9007199254740991,
+                                    "minimum": -9007199254740991,
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "message"
+                                ],
+                                "type": "object"
+                              },
+                              "finishReason": {
+                                "maxLength": 40,
+                                "type": "string"
+                              },
+                              "inputTokens": {
+                                "maximum": 9007199254740991,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "ms": {
+                                "maximum": 9007199254740991,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "outputTokens": {
+                                "maximum": 9007199254740991,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "running": {
+                                "type": "boolean"
+                              },
+                              "text": {
+                                "maxLength": 1500,
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "ms"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 8,
+                          "type": "array"
+                        },
+                        "tools": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "error": {
+                                "maxLength": 500,
+                                "type": "string"
+                              },
+                              "ms": {
+                                "maximum": 9007199254740991,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "name": {
+                                "maxLength": 100,
+                                "type": "string"
+                              },
+                              "ok": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "ms"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 12,
+                          "type": "array"
+                        },
+                        "totalMs": {
+                          "maximum": 9007199254740991,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "truncated": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "totalMs",
+                        "requests",
+                        "tools",
+                        "dropped"
+                      ],
+                      "type": "object"
+                    },
                     "status": {
                       "maxLength": 32,
                       "type": "string"
@@ -2821,6 +2998,183 @@
       "output": {
         "additionalProperties": false,
         "properties": {
+          "details": {
+            "additionalProperties": false,
+            "properties": {
+              "connection": {
+                "additionalProperties": false,
+                "properties": {
+                  "model": {
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "name": {
+                    "maxLength": 200,
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "dropped": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "match": {
+                      "maxLength": 200,
+                      "type": "string"
+                    },
+                    "rule": {
+                      "maxLength": 100,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "rule"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 6,
+                "type": "array"
+              },
+              "problem": {
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "request",
+                      "timeout",
+                      "connection",
+                      "spend-cap",
+                      "tool-budget",
+                      "setup",
+                      "time-limit"
+                    ],
+                    "type": "string"
+                  },
+                  "message": {
+                    "maxLength": 500,
+                    "type": "string"
+                  },
+                  "status": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "message"
+                ],
+                "type": "object"
+              },
+              "requests": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "answer": {
+                      "maxLength": 1500,
+                      "type": "string"
+                    },
+                    "error": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "message": {
+                          "maxLength": 500,
+                          "type": "string"
+                        },
+                        "status": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "message"
+                      ],
+                      "type": "object"
+                    },
+                    "finishReason": {
+                      "maxLength": 40,
+                      "type": "string"
+                    },
+                    "inputTokens": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "ms": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "outputTokens": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "running": {
+                      "type": "boolean"
+                    },
+                    "text": {
+                      "maxLength": 1500,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ms"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 8,
+                "type": "array"
+              },
+              "tools": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "maxLength": 500,
+                      "type": "string"
+                    },
+                    "ms": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "name": {
+                      "maxLength": 100,
+                      "type": "string"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "ms"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 12,
+                "type": "array"
+              },
+              "totalMs": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "truncated": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "totalMs",
+              "requests",
+              "tools",
+              "dropped"
+            ],
+            "type": "object"
+          },
           "reason": {
             "maxLength": 500,
             "type": "string"
@@ -3691,6 +4045,568 @@
         "required": [
           "ok",
           "message"
+        ],
+        "type": "object"
+      }
+    },
+    "tryConversation": {
+      "input": {
+        "properties": {
+          "graph": {
+            "properties": {
+              "edges": {
+                "items": {
+                  "properties": {
+                    "from": {
+                      "properties": {
+                        "nodeId": {
+                          "maxLength": 64,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "port": {
+                          "maxLength": 80,
+                          "minLength": 1,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "nodeId",
+                        "port"
+                      ],
+                      "type": "object"
+                    },
+                    "to": {
+                      "maxLength": 64,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "from",
+                    "to"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 400,
+                "type": "array"
+              },
+              "entryNodeId": {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              "nodes": {
+                "items": {
+                  "additionalProperties": {},
+                  "properties": {
+                    "configVersion": {
+                      "maximum": 1000,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "id": {
+                      "maxLength": 64,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "position": {
+                      "properties": {
+                        "x": {
+                          "maximum": 100000,
+                          "minimum": -100000,
+                          "type": "number"
+                        },
+                        "y": {
+                          "maximum": 100000,
+                          "minimum": -100000,
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "x",
+                        "y"
+                      ],
+                      "type": "object"
+                    },
+                    "type": {
+                      "maxLength": 200,
+                      "minLength": 3,
+                      "pattern": "^[^.\\s]+\\.\\S+$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "type"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 60,
+                "minItems": 1,
+                "type": "array"
+              }
+            },
+            "required": [
+              "nodes",
+              "edges",
+              "entryNodeId"
+            ],
+            "type": "object"
+          },
+          "language": {
+            "enum": [
+              "en",
+              "de"
+            ],
+            "type": "string"
+          },
+          "state": {
+            "properties": {
+              "answers": {
+                "additionalProperties": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "propertyNames": {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "composed": {
+                "additionalProperties": {
+                  "maxLength": 1000,
+                  "type": "string"
+                },
+                "propertyNames": {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "followedUp": {
+                "type": "boolean"
+              },
+              "history": {
+                "items": {
+                  "properties": {
+                    "speaker": {
+                      "enum": [
+                        "call",
+                        "caller",
+                        "assistant"
+                      ],
+                      "type": "string"
+                    },
+                    "text": {
+                      "maxLength": 600,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "speaker",
+                    "text"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 30,
+                "type": "array"
+              },
+              "outcome": {
+                "enum": [
+                  "acknowledge",
+                  "escalate",
+                  "decline",
+                  "timeout",
+                  "hangup"
+                ],
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "idle",
+                  "waiting",
+                  "done"
+                ],
+                "type": "string"
+              },
+              "stepId": {
+                "maxLength": 64,
+                "type": "string"
+              },
+              "unanswered": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "visits": {
+                "additionalProperties": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "propertyNames": {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                "type": "object"
+              }
+            },
+            "required": [
+              "status",
+              "visits",
+              "composed"
+            ],
+            "type": "object"
+          },
+          "stepId": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "transcript": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "variables": {
+            "additionalProperties": {
+              "maxLength": 500,
+              "type": "string"
+            },
+            "propertyNames": {
+              "maxLength": 100,
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "graph",
+          "stepId",
+          "variables"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "chosen": {
+            "maxLength": 60,
+            "type": "string"
+          },
+          "details": {
+            "additionalProperties": false,
+            "properties": {
+              "connection": {
+                "additionalProperties": false,
+                "properties": {
+                  "model": {
+                    "maxLength": 200,
+                    "type": "string"
+                  },
+                  "name": {
+                    "maxLength": 200,
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "dropped": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "match": {
+                      "maxLength": 200,
+                      "type": "string"
+                    },
+                    "rule": {
+                      "maxLength": 100,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "rule"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 6,
+                "type": "array"
+              },
+              "problem": {
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "request",
+                      "timeout",
+                      "connection",
+                      "spend-cap",
+                      "tool-budget",
+                      "setup",
+                      "time-limit"
+                    ],
+                    "type": "string"
+                  },
+                  "message": {
+                    "maxLength": 500,
+                    "type": "string"
+                  },
+                  "status": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "message"
+                ],
+                "type": "object"
+              },
+              "requests": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "answer": {
+                      "maxLength": 1500,
+                      "type": "string"
+                    },
+                    "error": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "message": {
+                          "maxLength": 500,
+                          "type": "string"
+                        },
+                        "status": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "message"
+                      ],
+                      "type": "object"
+                    },
+                    "finishReason": {
+                      "maxLength": 40,
+                      "type": "string"
+                    },
+                    "inputTokens": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "ms": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "outputTokens": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "running": {
+                      "type": "boolean"
+                    },
+                    "text": {
+                      "maxLength": 1500,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ms"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 8,
+                "type": "array"
+              },
+              "tools": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "error": {
+                      "maxLength": 500,
+                      "type": "string"
+                    },
+                    "ms": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "name": {
+                      "maxLength": 100,
+                      "type": "string"
+                    },
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "ms"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 12,
+                "type": "array"
+              },
+              "totalMs": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "truncated": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "totalMs",
+              "requests",
+              "tools",
+              "dropped"
+            ],
+            "type": "object"
+          },
+          "ended": {
+            "type": "boolean"
+          },
+          "handled": {
+            "enum": [
+              "answered",
+              "chose",
+              "no-answer",
+              "phrase-match",
+              "not-heard"
+            ],
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 600,
+            "type": "string"
+          },
+          "said": {
+            "items": {
+              "maxLength": 2000,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "state": {
+            "additionalProperties": false,
+            "properties": {
+              "answers": {
+                "additionalProperties": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "propertyNames": {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "composed": {
+                "additionalProperties": {
+                  "maxLength": 1000,
+                  "type": "string"
+                },
+                "propertyNames": {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "followedUp": {
+                "type": "boolean"
+              },
+              "history": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "speaker": {
+                      "enum": [
+                        "call",
+                        "caller",
+                        "assistant"
+                      ],
+                      "type": "string"
+                    },
+                    "text": {
+                      "maxLength": 600,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "speaker",
+                    "text"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 30,
+                "type": "array"
+              },
+              "outcome": {
+                "enum": [
+                  "acknowledge",
+                  "escalate",
+                  "decline",
+                  "timeout",
+                  "hangup"
+                ],
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "idle",
+                  "waiting",
+                  "done"
+                ],
+                "type": "string"
+              },
+              "stepId": {
+                "maxLength": 64,
+                "type": "string"
+              },
+              "unanswered": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "visits": {
+                "additionalProperties": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "propertyNames": {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                "type": "object"
+              }
+            },
+            "required": [
+              "status",
+              "visits",
+              "composed"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "state",
+          "said",
+          "ended"
         ],
         "type": "object"
       }

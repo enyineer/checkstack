@@ -227,6 +227,11 @@ export interface AiReadTool extends AiExposedToolBase {
    * aloud; the platform keeps no list of plugin namespaces.
    */
   callAssistant?: true;
+  /**
+   * Offer a call assistant tool from its first step, without discovery first.
+   * Only for what a person on a call asks about most: every one costs tokens.
+   */
+  callAssistantFirst?: true;
   /** Optional pure, defensive model-facing lean projection of the output (return input unchanged on unexpected shape). */
   projectResult?: (output: unknown) => unknown;
 }

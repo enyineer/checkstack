@@ -2,20 +2,23 @@ import type {
   CallConversationEngine,
   CallResponder,
 } from "@checkstack/voice-backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import { countLabel, extractErrorMessage } from "@checkstack/common";
+import { redactCredentials } from "@checkstack/voice-backend-api";
 import {
   isCompiledListenNode,
   offeredIntents,
+  type AssistantDetails,
   type CallHistoryEntry,
   type CompiledCallFlow,
   type SpeechReply,
   type UnansweredReason,
 } from "@checkstack/voice-common";
 import { sanitizeComposedText } from "./compose";
+import { sanitizeDetails } from "./assistant-details";
 import { noAnswerLog, noneReason } from "./no-answer";
 
 /** A spoken answer is short: it is read over a phone line. */
-export const RESPOND_MAX_WORDS = 30;
+export const RESPOND_MAX_WORDS = 45;
 /** Longest transcript handed to the assistant (it is untrusted input). */
 export const MAX_TRANSCRIPT_CHARS = 500;
 /** Most text of the call so far handed to the assistant. */
@@ -39,9 +42,38 @@ export function boundedHistory({
   return [opening, ...newest.toReversed()];
 }
 
-function unanswered(reason: UnansweredReason): SpeechReply {
-  return { kind: "unanswered", reason };
+const took = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+
+/** What was going on when the step's time ran out. */
+function atTimeLimit({
+  details,
+  seconds,
+}: {
+  details: AssistantDetails;
+  seconds: number;
+}): AssistantDetails {
+  const tool = details.tools.find((call) => call.ok === undefined);
+  const request = details.requests.findIndex((made) => made.running);
+  const running = tool
+    ? ` The tool "${tool.name}" was still running after ${took(tool.ms)}.`
+    : request === -1
+      ? ""
+      : ` Model request ${request + 1} was still running after ${took(details.requests[request]!.ms)}.`;
+  return {
+    ...details,
+    problem: {
+      kind: "time-limit",
+      message: `It took longer than the ${countLabel({ count: seconds, singular: "second" })} this step allows.${running}`,
+    },
+  };
 }
+
+const noDetails = (totalMs: number): AssistantDetails => ({
+  totalMs,
+  requests: [],
+  tools: [],
+  dropped: [],
+});
 
 /**
  * The platform side of `listen` nodes in assistant mode: hands a transcript to
@@ -88,43 +120,80 @@ export function createCallResponder({
       if (heard === "") return undefined;
       const allowed = offeredIntents({ node: step }).map((intent) => intent.id);
       const signal = AbortSignal.timeout(step.assistantSeconds * 1000);
+      const started = Date.now();
+      let read: (() => AssistantDetails) | undefined;
+      /** Taken the moment the time ran out: afterwards everything has "failed". */
+      let atAbort: AssistantDetails | undefined;
+      /** What the engine did, safe to store; `problem` fills in one it did not report. */
+      const details = (
+        problem?: AssistantDetails["problem"],
+      ): AssistantDetails | undefined => {
+        const reported =
+          atAbort ?? read?.() ?? noDetails(Math.max(0, Date.now() - started));
+        const found =
+          signal.aborted
+            ? atTimeLimit({
+                details: reported,
+                seconds: step.assistantSeconds,
+              })
+            : { ...reported, problem: reported.problem ?? problem };
+        return sanitizeDetails(found);
+      };
+      const unanswered = ({
+        reason,
+        found,
+      }: {
+        reason: UnansweredReason;
+        found: AssistantDetails | undefined;
+      }): SpeechReply => ({
+        kind: "unanswered",
+        reason,
+        ...(found ? { details: found } : {}),
+      });
       try {
         const chosen = await connectionId();
         if (chosen === undefined) return undefined;
-        if (!(await assistant.isAvailable({ connectionId: chosen })))
-          return unanswered("connection");
+        const calls = assistant.respond({
+          connectionId: chosen,
+          transcript: heard,
+          history: boundedHistory({ history: await history() }),
+          variables,
+          locale,
+          allowedActions: allowed,
+          prompt: step.prompt,
+          maxWords: RESPOND_MAX_WORDS,
+          calleeUserId,
+          signal,
+          observe: (reader) => {
+            read = reader;
+          },
+        });
         const reply = await Promise.race([
-          assistant.respond({
-            connectionId: chosen,
-            transcript: heard,
-            history: boundedHistory({ history: await history() }),
-            variables,
-            locale,
-            allowedActions: allowed,
-            prompt: step.prompt,
-            maxWords: RESPOND_MAX_WORDS,
-            calleeUserId,
-            signal,
-          }),
+          calls,
           new Promise<never>((_resolve, reject) => {
             signal.addEventListener(
               "abort",
-              () => reject(new Error("assistant budget exceeded")),
+              () => {
+                atAbort = read?.();
+                reject(new Error("assistant budget exceeded"));
+              },
               {
                 once: true,
               },
             );
           }),
         ]);
+        const found = details();
+        const extra = found ? { details: found } : {};
         const nothing = (reason: UnansweredReason): SpeechReply => {
           log?.(
-            `The call assistant had no answer (${noAnswerLog({ reason, diagnostics: reply.kind === "none" ? reply.diagnostics : undefined })})`,
+            `The call assistant had no answer (${noAnswerLog({ reason, diagnostics: reply.kind === "none" ? reply.diagnostics : undefined, details: found })})`,
           );
-          return unanswered(reason);
+          return unanswered({ reason, found });
         };
         if (reply.kind === "action") {
           return allowed.includes(reply.action)
-            ? { kind: "intent", intent: reply.action }
+            ? { kind: "intent", intent: reply.action, ...extra }
             : nothing("action-not-offered");
         }
         if (reply.kind === "speak") {
@@ -132,7 +201,7 @@ export function createCallResponder({
             text: reply.text,
             maxWords: RESPOND_MAX_WORDS,
           });
-          return text ? { kind: "speak", text } : nothing("empty");
+          return text ? { kind: "speak", text, ...extra } : nothing("empty");
         }
         return nothing(
           noneReason({
@@ -140,10 +209,15 @@ export function createCallResponder({
           }),
         );
       } catch (error) {
-        if (signal.aborted) return unanswered("budget");
-        // The reason may name a server or carry a key: it goes to the log only.
-        log?.(`The call assistant failed: ${extractErrorMessage(error)}`);
-        return unanswered("connection");
+        const reason = signal.aborted ? "budget" : "connection";
+        const found = details({
+          kind: "setup",
+          message: redactCredentials({ text: extractErrorMessage(error) }),
+        });
+        log?.(
+          `The call assistant failed (${noAnswerLog({ reason, details: found })})`,
+        );
+        return unanswered({ reason, found });
       }
     },
   };

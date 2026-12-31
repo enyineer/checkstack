@@ -1,9 +1,17 @@
 import { extractErrorMessage } from "@checkstack/common";
-import type { CallConversationEngine } from "@checkstack/voice-backend-api";
+import {
+  redactCredentials,
+  type CallConversationEngine,
+} from "@checkstack/voice-backend-api";
 import type { CompiledCallFlow } from "@checkstack/voice-common";
 
 import { DEFAULT_COMPOSE_BUDGET_SECONDS } from "@checkstack/voice-common";
-import { ASSISTANT_NONE_WORDS, noAnswerLog, noneReason } from "./no-answer";
+import {
+  clipText,
+  type AssistantDetails,
+} from "@checkstack/voice-common";
+import { sanitizeDetails } from "./assistant-details";
+import { noAnswerLog, noneReason, unansweredSummary } from "./no-answer";
 
 /** Time the assistant gets to write a text when its step sets no budget. */
 export const COMPOSE_BUDGET_MS = DEFAULT_COMPOSE_BUDGET_SECONDS * 1000;
@@ -67,6 +75,7 @@ export async function composeAssistantTexts({
   const entries = await Promise.all(
     nodes.map(async ({ id, compose }) => {
       const signal = AbortSignal.timeout(compose.budgetSeconds * 1000);
+      let read: (() => AssistantDetails) | undefined;
       try {
         const result = await Promise.race([
           engine.compose({
@@ -77,6 +86,9 @@ export async function composeAssistantTexts({
             maxWords: compose.maxWords,
             calleeUserId,
             signal,
+            observe: (reader) => {
+              read = reader;
+            },
           }),
           new Promise<never>((_resolve, reject) => {
             signal.addEventListener(
@@ -94,10 +106,15 @@ export async function composeAssistantTexts({
         });
         if (!text)
           log?.(
-            `The assistant wrote nothing for step ${id} (${noAnswerLog({ reason: noneReason(result), diagnostics: result.diagnostics })})`,
+            `The assistant wrote nothing for step ${id} (${noAnswerLog({ reason: noneReason(result), diagnostics: result.diagnostics, details: read?.() })})`,
           );
         return text ? ([id, text] as const) : undefined;
-      } catch {
+      } catch (error) {
+        const reason = signal.aborted ? "budget" : "connection";
+        const details = read?.();
+        log?.(
+          `The assistant failed for step ${id} (${noAnswerLog({ reason, details: details && sanitizeDetails(details) })}${details?.problem ? "" : `; ${redactCredentials({ text: extractErrorMessage(error) })}`})`,
+        );
         return;
       }
     }),
@@ -154,6 +171,8 @@ export interface ComposePreview {
   usedFallback: boolean;
   /** Why the fallback was used (no assistant, too slow, an error). */
   reason?: string;
+  /** What the assistant did; absent when it was not asked. */
+  details?: AssistantDetails;
 }
 
 /**
@@ -199,6 +218,11 @@ export async function previewComposedText({
     };
   }
   const signal = AbortSignal.timeout(budgetMs);
+  let read: (() => AssistantDetails) | undefined;
+  const details = () => {
+    const reported = read?.();
+    return reported && sanitizeDetails(reported);
+  };
   try {
     const result = await Promise.race([
       engine.compose({
@@ -209,6 +233,9 @@ export async function previewComposedText({
         maxWords,
         calleeUserId,
         signal,
+        observe: (reader) => {
+          read = reader;
+        },
       }),
       new Promise<never>((_resolve, reject) => {
         signal.addEventListener(
@@ -221,18 +248,29 @@ export async function previewComposedText({
       }),
     ]);
     const text = sanitizeComposedText({ text: result.text, maxWords });
+    const found = details();
+    const extra = found ? { details: found } : {};
     return text
-      ? { text, usedFallback: false }
+      ? { text, usedFallback: false, ...extra }
       : {
           text: fallback,
           usedFallback: true,
-          reason: `The assistant wrote nothing usable: ${ASSISTANT_NONE_WORDS[noneReason(result)]}.`,
+          reason: clipText({
+            text: `The assistant wrote nothing usable: ${unansweredSummary({ reason: noneReason(result), details: found, seconds: Math.round(budgetMs / 1000) })}.`,
+            max: 500,
+          }),
+          ...extra,
         };
   } catch (error) {
+    const found = details();
     return {
       text: fallback,
       usedFallback: true,
-      reason: extractErrorMessage(error),
+      reason: clipText({
+        text: redactCredentials({ text: extractErrorMessage(error) }),
+        max: 500,
+      }),
+      ...(found ? { details: found } : {}),
     };
   }
 }

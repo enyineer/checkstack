@@ -36,7 +36,10 @@ describe.skipIf(!isIntegrationEnabled())("pruneCallRecords (Postgres)", () => {
         messages: {
           invalidKey: "Invalid key.",
           notUnderstood: "Sorry?",
-          cannotAnswer: "No idea.",
+          technicalFailure: "No idea.",
+          technicalFailureAgain: "Still no idea.",
+          notUnderstoodAgain: "Sorry??",
+          keysHint: "Keys work too.",
           followUp: "More?",
           followUpWithKeys: "More, or a key?",
         },

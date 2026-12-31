@@ -16,25 +16,54 @@ const BUILT_IN_MESSAGES: Record<string, CompiledCallFlow["messages"]> = {
   en: {
     invalidKey: "Sorry, that key is not valid.",
     notUnderstood: "Sorry, I didn't catch that.",
-    cannotAnswer: "Sorry, I don't have an answer to that right now.",
+    notUnderstoodAgain: "Sorry, I still didn't catch that. Could you say it in other words?",
+    technicalFailure: "Sorry, something went wrong on my side. Please ask me again.",
+    technicalFailureAgain: "Something went wrong again, sorry.",
+    keysHint: "You can also use the keys.",
     followUp: "Anything else?",
     followUpWithKeys: "Anything else? Just say it, or press a key.",
   },
   de: {
     invalidKey: "Entschuldigung, diese Taste ist nicht gültig.",
     notUnderstood: "Entschuldigung, das habe ich nicht verstanden.",
-    cannotAnswer: "Das weiß ich gerade leider nicht.",
+    notUnderstoodAgain: "Leider habe ich das wieder nicht verstanden. Sagen Sie es gern mit anderen Worten.",
+    technicalFailure: "Entschuldigung, da ist bei mir etwas schiefgegangen. Fragen Sie bitte noch einmal.",
+    technicalFailureAgain: "Es klappt gerade leider wieder nicht.",
+    keysHint: "Sie können auch die Tasten benutzen.",
     followUp: "Noch etwas?",
     followUpWithKeys: "Noch etwas? Sagen Sie es einfach, oder drücken Sie eine Taste.",
   },
 };
 
-export function builtInMessages({ locale }: { locale: string }) {
-  return (
-    BUILT_IN_MESSAGES[locale] ??
-    BUILT_IN_MESSAGES[locale.split("-")[0] ?? ""] ??
-    BUILT_IN_MESSAGES[FALLBACK_LOCALE]!
-  );
+const ABOUT_TEXT: Record<string, string> = {
+  en: "This call is about: {about}.",
+  de: "Es geht um: {about}.",
+};
+
+export function builtInMessages({
+  locale,
+  about,
+}: {
+  locale: string;
+  /** What the call is about (the problem's title), for the second failure in a row. */
+  about?: string;
+}): CompiledCallFlow["messages"] {
+  const language = BUILT_IN_MESSAGES[locale]
+    ? locale
+    : (locale.split("-")[0] ?? "");
+  const messages =
+    BUILT_IN_MESSAGES[language] ?? BUILT_IN_MESSAGES[FALLBACK_LOCALE]!;
+  // The sentence brings its own full stop.
+  let subject = about?.trim() ?? "";
+  while (/[.!?]$/.test(subject)) subject = subject.slice(0, -1);
+  if (!subject) return messages;
+  const sentence = (
+    ABOUT_TEXT[language] ?? ABOUT_TEXT[FALLBACK_LOCALE]!
+  ).replace("{about}", () => subject);
+  return {
+    ...messages,
+    technicalFailureAgain: `${messages.technicalFailureAgain} ${sentence}`,
+  };
 }
 
 const FLOW_COMPILE_ERROR_BRAND = Symbol.for("checkstack.voice-backend-api.FlowCompileError");
@@ -153,7 +182,10 @@ export async function compileCallFlow({
   return {
     flowId: flow.id,
     locale,
-    messages: builtInMessages({ locale }),
+    messages: builtInMessages({
+      locale,
+      about: variables["problem.title"],
+    }),
     entryNodeId: flow.graph.entryNodeId,
     nodes: compiled,
   };

@@ -35,8 +35,23 @@ export const CALL_LANGUAGES = {
       },
       {
         heard: "What can you answer?",
-        good: "Just ask me what's wrong or since when.",
+        good: "Just ask me anything about it, like what's affected or what to check.",
         bad: "I can tell you: the status, the system, or the time. Or you say whether you take it or pass it on.",
+      },
+      {
+        heard: "Is anything else affected?",
+        good: "Yeah, the checkout depends on it and it's failing too. Payments still look fine.",
+        bad: "I don't know.",
+      },
+      {
+        heard: "What should I check first?",
+        good: "I'd start with the logs of the service and whether anything was deployed just before.",
+        bad: "I cannot give recommendations.",
+      },
+      {
+        heard: "How are you?",
+        good: "All good, thanks. Shall we look at the problem?",
+        bad: "As an AI I have no feelings.",
       },
       {
         heard: "Which error code is it?",
@@ -70,8 +85,23 @@ export const CALL_LANGUAGES = {
         bad: "Sie können die 1 zum Bestätigen oder die 2 zum Weiterleiten drücken.",
       },
       {
+        heard: "Ist noch etwas anderes betroffen?",
+        good: "Ja, der Checkout hängt daran und ist auch gestört. Die Zahlungen laufen noch.",
+        bad: "Das weiß ich nicht.",
+      },
+      {
+        heard: "Was soll ich zuerst prüfen?",
+        good: "Ich würde zuerst in die Logs schauen und ob kurz vorher etwas ausgerollt wurde.",
+        bad: "Dazu kann ich keine Empfehlung geben.",
+      },
+      {
+        heard: "Wie geht's?",
+        good: "Danke, gut. Wollen wir uns das Problem ansehen?",
+        bad: "Als KI habe ich keine Gefühle.",
+      },
+      {
         heard: "Was kannst du denn beantworten?",
-        good: "Fragen Sie mich gern, was los ist oder seit wann.",
+        good: "Fragen Sie mich gern alles dazu, zum Beispiel was betroffen ist.",
         bad: "Ich kann Ihnen sagen, was der Alarm meldet. Oder Sie sagen mir, ob Sie es übernehmen oder weiterleiten.",
       },
       {
