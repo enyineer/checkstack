@@ -173,6 +173,7 @@
 "@checkstack/slo-common": major
 "@checkstack/slo-frontend": major
 "@checkstack/speech-neural-backend": major
+"@checkstack/speech-tinyasr-backend": major
 "@checkstack/status-page-backend": major
 "@checkstack/status-page-common": major
 "@checkstack/status-page-frontend": major
