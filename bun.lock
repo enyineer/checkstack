@@ -647,6 +647,8 @@
         "zod": "^4.2.1",
       },
       "devDependencies": {
+        "@checkstack/queue-bullmq-backend": "workspace:*",
+        "@checkstack/queue-memory-backend": "workspace:*",
         "@checkstack/scripts": "workspace:*",
         "@checkstack/test-utils-backend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",

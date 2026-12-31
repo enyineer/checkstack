@@ -5,6 +5,12 @@
   ],
   "references": [
     {
+      "path": "../../plugins/queue-bullmq-backend"
+    },
+    {
+      "path": "../../plugins/queue-memory-backend"
+    },
+    {
       "path": "../api-docs-common"
     },
     {

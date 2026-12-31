@@ -58,6 +58,8 @@
     "@checkstack/tsconfig": "workspace:*",
     "@checkstack/scripts": "workspace:*",
     "@checkstack/test-utils-backend": "workspace:*",
-    "drizzle-kit": "^0.31.10"
+    "drizzle-kit": "^0.31.10",
+    "@checkstack/queue-memory-backend": "workspace:*",
+    "@checkstack/queue-bullmq-backend": "workspace:*"
   }
 }
