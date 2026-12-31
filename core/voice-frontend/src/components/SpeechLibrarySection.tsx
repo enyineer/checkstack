@@ -70,6 +70,8 @@ import {
 } from "@checkstack/ui";
 
 import { useSpeechUpload } from "./speech-upload";
+import { downloadSize } from "./speech-format";
+import { LanguagePacks } from "./LanguagePacks";
 import {
   languageSpeedHint,
   SpeedControl,
@@ -93,10 +95,7 @@ export const SETUP_LABEL: Record<
   "provider-native": "Comes with the phone provider",
 };
 
-/** A download size, or nothing while the size is not known (never a made-up "0 B"). */
-export function downloadSize({ bytes }: { bytes: number }): string | undefined {
-  return Number.isFinite(bytes) && bytes > 0 ? formatBytes(bytes) : undefined;
-}
+export { downloadSize } from "./speech-format";
 
 /** Memory or disk space given in megabytes. */
 export function megabytes({ mb }: { mb: number }): string {
@@ -992,6 +991,8 @@ export interface LibraryHandlers {
     entryId: string;
     acknowledgeLicense: boolean;
     variantId?: string;
+    /** An entry with language packs: the ones to add. */
+    packIds?: string[];
   }) => void;
   /** Upload one pinned file (an install without internet access). Resolves with a message when it was refused. */
   onUpload: (args: {
@@ -999,7 +1000,8 @@ export interface LibraryHandlers {
     file: SpeechLibraryFile;
     data: File;
   }) => Promise<{ ok: true } | { ok: false; message: string }>;
-  onUninstall: (args: { entryId: string }) => void;
+  /** With `packIds`: remove only those language packs. */
+  onUninstall: (args: { entryId: string; packIds?: string[] }) => void;
   /** Choose the voice a model speaks with. */
   onChooseVoice: (args: { entryId: string; voiceId: string }) => void;
   /** Speak the sample sentence with a voice on the server; resolves with the audio. */
@@ -1152,9 +1154,26 @@ export function EntryCard({
         ) : (
           variantPicker
         ))}
+      {local && entry.packs.length > 0 && (
+        <LanguagePacks
+          entry={entry}
+          canManage={handlers.canManage}
+          busy={handlers.busy}
+          onAdd={({ packIds, acknowledgeLicense }) =>
+            handlers.onInstall({
+              entryId: meta.id,
+              acknowledgeLicense,
+              packIds,
+            })
+          }
+          onRemove={({ pack }) =>
+            handlers.onUninstall({ entryId: meta.id, packIds: [pack.id] })
+          }
+        />
+      )}
       {local && (
         <div className="flex flex-wrap items-center gap-2">
-          {!entry.installed && (
+          {!entry.installed && entry.packs.length === 0 && (
             <InstallControl
               entry={entry}
               variant={chosenVariant}
@@ -1695,11 +1714,12 @@ export function SpeechLibrarySection(): React.ReactElement {
         secretNames,
         testResults,
         testing,
-        onInstall: ({ entryId, acknowledgeLicense, variantId }) =>
+        onInstall: ({ entryId, acknowledgeLicense, variantId, packIds }) =>
           install.mutate({
             entryId,
             acknowledgeLicense,
             ...(variantId === undefined ? {} : { variantId }),
+            ...(packIds === undefined ? {} : { packIds }),
           }),
         onChooseVoice: ({ entryId, voiceId }) =>
           chooseVoice.mutate({ entryId, voiceId }),
@@ -1720,9 +1740,27 @@ export function SpeechLibrarySection(): React.ReactElement {
           if (outcome.ok) void status.refetch();
           return outcome;
         },
-        onUninstall: async ({ entryId }) => {
-          const meta = status.data.entries.find((entry) => entry.meta.id === entryId)?.meta;
+        onUninstall: async ({ entryId, packIds }) => {
+          const entry = status.data.entries.find(
+            (candidate) => candidate.meta.id === entryId,
+          );
+          const meta = entry?.meta;
           const name = meta?.name ?? "Unknown speech engine";
+          if (packIds) {
+            const labels = entry?.packs
+              .filter((pack) => packIds.includes(pack.id))
+              .map((pack) => pack.label)
+              .join("; ");
+            const removed = await confirm.confirmAction({
+              action: "uninstall",
+              type: "language pack",
+              name: labels || "Unknown language pack",
+              effect:
+                "Every server deletes its own copy. Calls in these languages switch to another speech engine.",
+            });
+            if (removed) uninstall.mutate({ entryId, packIds });
+            return;
+          }
           const ok =
             meta?.setup === "install"
               ? await confirm.confirmAction({

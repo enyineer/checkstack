@@ -6,10 +6,20 @@ import {
   voiceSettingsPage,
   type FlowGraph,
   type FlowLanguage,
+  type SpeechLibrary,
   type SpeechLibraryEntryStatus,
+  type SpeechLibraryPack,
   type VoiceStatus,
 } from "@checkstack/voice-common";
-import { Alert, AlertDescription, AlertTitle, SettingsLink } from "@checkstack/ui";
+import { Download } from "lucide-react";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Button,
+  SettingsLink,
+} from "@checkstack/ui";
+import { downloadSize } from "./speech-format";
 import { anyInstalling, InstallControl, PodLine } from "./SpeechLibrarySection";
 
 /**
@@ -37,6 +47,29 @@ export function voiceEntryFor({
     .toSorted(
       (a, b) => (b.meta.recommendedRank ?? 0) - (a.meta.recommendedRank ?? 0),
     )[0];
+}
+
+/**
+ * The language pack the notice offers for a language: of the recommended
+ * speech recognition, the smallest set of languages that has it (the dedicated
+ * pack when there is one).
+ */
+export function recognitionPackFor({
+  library,
+  language,
+}: {
+  library: Pick<SpeechLibrary, "entries" | "recommendedRecognitionId">;
+  language: FlowLanguage;
+}): { entry: SpeechLibraryEntryStatus; pack: SpeechLibraryPack } | undefined {
+  const entry = library.entries.find(
+    (candidate) => candidate.meta.id === library.recommendedRecognitionId,
+  );
+  const pack = entry?.packs
+    .filter((candidate) =>
+      candidate.languages.some((tag) => tag.split("-")[0] === language),
+    )
+    .toSorted((a, b) => a.languages.length - b.languages.length)[0];
+  return entry && pack ? { entry, pack } : undefined;
 }
 
 /** What is missing for calls in the flow's language (nothing for a language that is covered). */
@@ -91,7 +124,7 @@ export function FlowLanguageNotice({
   const install = client.installSpeechEntry.useGatedMutation({
     toast: {
       ok: "Install started on every server.",
-      fail: "Could not install the voice",
+      fail: "Could not install it",
     },
   });
   if (!wanted || status.state !== "ready") return null;
@@ -107,6 +140,13 @@ export function FlowLanguageNotice({
     library.state === "ready"
       ? voiceEntryFor({ entries: library.data.entries, language })
       : undefined;
+  const recognition =
+    library.state === "ready"
+      ? recognitionPackFor({ library: library.data, language })
+      : undefined;
+  const size = recognition
+    ? downloadSize({ bytes: recognition.pack.sizeBytes })
+    : undefined;
   return (
     <>
       {missing.voice && (
@@ -145,12 +185,36 @@ export function FlowLanguageNotice({
       )}
       {missing.recognition && (
         <Alert tone="warning" data-testid="language-recognition-missing">
-          <AlertTitle>Spoken {name} needs another speech model</AlertTitle>
-          <AlertDescription>
-            This flow listens to spoken answers. Choose a speech model for many
-            languages under{" "}
-            <SettingsLink page={voiceSettingsPage} section="speech" />. Keys work
-            without it.
+          <AlertTitle>Spoken {name} needs speech recognition</AlertTitle>
+          <AlertDescription className="space-y-2">
+            <p>
+              This flow listens to spoken answers. Keys work without it.{" "}
+              {recognition ? (
+                `The language pack "${recognition.pack.label}" understands ${name}.`
+              ) : (
+                <>
+                  Choose a speech model for many languages under{" "}
+                  <SettingsLink page={voiceSettingsPage} section="speech" />.
+                </>
+              )}
+            </p>
+            {recognition && !recognition.pack.installed && (
+              <Button
+                disabled={!install.allowed || install.isPending}
+                onClick={() =>
+                  install.mutate({
+                    entryId: recognition.entry.meta.id,
+                    packIds: [recognition.pack.id],
+                  })
+                }
+              >
+                <Download className="mr-1.5 size-4" aria-hidden />
+                {`Install ${recognition.pack.label}${size === undefined ? "" : ` (${size})`}`}
+              </Button>
+            )}
+            {recognition?.pack.installed && (
+              <p className="text-xs">It is being installed.</p>
+            )}
           </AlertDescription>
         </Alert>
       )}

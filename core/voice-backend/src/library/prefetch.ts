@@ -74,10 +74,13 @@ export function desiredFromCatalog({
   entries,
   entryIds,
   variantId,
+  packIds: chosenPacks,
 }: {
   entries: readonly SpeechLibraryEntry[];
   entryIds: readonly string[];
   variantId?: string;
+  /** For an entry with packs; else its first pack. */
+  packIds?: readonly string[];
 }): DesiredEntry[] {
   return entryIds.map((entryId) => {
     const entry = entries.find((candidate) => candidate.meta.id === entryId);
@@ -93,8 +96,9 @@ export function desiredFromCatalog({
     const chosen = entry.variants
       ? (variantId ?? entry.variants[0]?.artifactId)
       : undefined;
-    // Packs: the first pack of the entry.
-    const packIds = entry.packs?.slice(0, 1).map((pack) => pack.id);
+    const packIds = entry.packs
+      ? [...(chosenPacks ?? entry.packs.slice(0, 1).map((pack) => pack.id))]
+      : undefined;
     const pins = pinsOf({ entry, variantId: chosen, packIds });
     return {
       entryId,
