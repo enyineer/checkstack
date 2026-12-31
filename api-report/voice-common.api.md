@@ -10,6 +10,11 @@
 const ACTION_KINDS: readonly ["acknowledge", "escalate", "decline"]
 ```
 
+### ASSISTANT_NONE_REASONS
+```ts
+const ASSISTANT_NONE_REASONS: readonly ["not-understood", "empty", "unusable", "claimed-change", "refused", "action-not-offered", "cut-off"]
+```
+
 ### ActionConfig
 ```ts
 type ActionConfig = z.infer<typeof ActionConfigSchema>;
@@ -33,6 +38,11 @@ const ActionKindSchema: z.ZodEnum<{ acknowledge: "acknowledge"; escalate: "escal
 ### AssistantConnectionSchema
 ```ts
 const AssistantConnectionSchema: z.ZodObject<{ id: z.ZodString; label: z.ZodString; }, z.core.$strip>
+```
+
+### AssistantNoneReason
+```ts
+type AssistantNoneReason = (typeof ASSISTANT_NONE_REASONS)[number];
 ```
 
 ### AssistantSettings
@@ -77,7 +87,7 @@ type CallEvent = z.infer<typeof CallEventSchema>;
 
 ### CallEventSchema
 ```ts
-const CallEventSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ type: z.ZodEnum<{ completed: "completed"; ringing: "ringing"; answered: "answered"; no_answer: "no_answer"; busy: "busy"; }>; callId: z.ZodString; at: z.ZodString; detail: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodObject<{ type: z.ZodLiteral<"failed">; callId: z.ZodString; at: z.ZodString; failure: z.ZodDiscriminatedUnion<[z.Z ...[len=1788 sha1=bdaaf30e0149]
+const CallEventSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ type: z.ZodEnum<{ completed: "completed"; ringing: "ringing"; answered: "answered"; no_answer: "no_answer"; busy: "busy"; }>; callId: z.ZodString; at: z.ZodString; detail: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodObject<{ type: z.ZodLiteral<"failed">; callId: z.ZodString; at: z.ZodString; failure: z.ZodDiscriminatedUnion<[z.Z ...[len=1984 sha1=f8e222e0e1f3]
 ```
 
 ### CallFailure
@@ -1062,7 +1072,7 @@ type SpeechReply = z.infer<typeof SpeechReplySchema>;
 
 ### SpeechReplySchema
 ```ts
-const SpeechReplySchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"intent">; intent: z.ZodString; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"speak">; text: z.ZodString; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"unanswered">; reason: z.ZodEnum<{ connection: "connection"; budget: "budget"; "nothing-usable": "nothing-usable"; }>; }, z.core.$strip>], "kind">
+const SpeechReplySchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"intent">; intent: z.ZodString; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"speak">; text: z.ZodString; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"unanswered">; reason: z.ZodEnum<{ refused: "refused"; connection: "connection"; empty: "empty"; budget: "budget"; "nothing-usable": "nothing-usable"; "not-understood": "not-understood"; unusable: "unusable"; "claimed-change": "claimed-change"; "action-not-offered": "action-not-offered"; "cut-off": "cut-off"; }>; }, z.core.$strip>], "kind">
 ```
 
 ### SpeechRequirements
@@ -1117,7 +1127,7 @@ const TestCallInputSchema: z.ZodObject<{ graph: z.ZodObject<{ nodes: z.ZodArray<
 
 ### UNANSWERED_REASONS
 ```ts
-const UNANSWERED_REASONS: readonly ["budget", "nothing-usable", "connection"]
+const UNANSWERED_REASONS: readonly ["budget", "nothing-usable", "connection", "not-understood", "empty", "unusable", "claimed-change", "refused", "action-not-offered", "cut-off"]
 ```
 
 ### UnansweredReason

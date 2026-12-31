@@ -6,6 +6,7 @@ import type { AuthUser, RpcClient } from "@checkstack/backend-api";
 import type { OpenAiCompatibleConnection } from "@checkstack/ai-common";
 import { createMockRpcClient } from "@checkstack/test-utils-backend";
 import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
+import type { CallConversationReply } from "@checkstack/voice-backend-api";
 import { createAiToolRegistry } from "../tool-registry";
 import { createAiToolResolver } from "../resolver";
 import {
@@ -245,8 +246,15 @@ describe("the terminal answer tool", () => {
     });
     const schema = requests[0]!.tools!.find(
       (tool) => tool.name === ANSWER_TOOL_NAME,
-    ) as { inputSchema: { properties: { action: { enum: string[] } } } };
-    expect(schema.inputSchema.properties.action.enum).toEqual([
+    );
+    const { inputSchema } = z
+      .object({
+        inputSchema: z.object({
+          properties: z.object({ action: z.object({ enum: z.array(z.string()) }) }),
+        }),
+      })
+      .parse(schema);
+    expect(inputSchema.properties.action.enum).toEqual([
       "acknowledge",
       "decline",
     ]);
@@ -329,7 +337,7 @@ describe("a model that does not call the answer tool", () => {
     );
   });
 
-  it.each([
+  it.each<[string, CallConversationReply]>([
     ["ACTION acknowledge", { kind: "action", action: "acknowledge" }],
     [`SAY ${ANSWER}`, { kind: "speak", text: ANSWER }],
   ])("is not asked again after a strict line (%s)", async (text, expected) => {

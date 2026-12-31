@@ -25,6 +25,11 @@ const CALL_NOT_NEEDED: "not_needed"
 type CallConversationComposeArgs = CallConversationContext & { instruction: string; };
 ```
 
+### CallConversationComposed
+```ts
+interface CallConversationComposed { text: string; reason?: CallNoAnswerReason; diagnostics?: CallConversationDiagnostics; }
+```
+
 ### CallConversationConnection
 ```ts
 interface CallConversationConnection { id: string; label: Text; }
@@ -35,9 +40,14 @@ interface CallConversationConnection { id: string; label: Text; }
 interface CallConversationContext { connectionId: string | undefined; variables: Record<string, string>; locale: string; maxWords: number; calleeUserId: string; signal: AbortSignal; }
 ```
 
+### CallConversationDiagnostics
+```ts
+interface CallConversationDiagnostics { finishReason?: string; steps: number; tools: string[]; }
+```
+
 ### CallConversationEngine
 ```ts
-interface CallConversationEngine { id: string; label: Text; isAvailable(args: { connectionId: string | undefined; }): Promise<boolean>; listConnections(): Promise<ReadonlyArray<CallConversationConnection>>; compose(args: CallConversationComposeArgs): Promise<{ text: string; }>; respond(args: CallConversationRespondArgs): Promise<CallConversationReply>; }
+interface CallConversationEngine { id: string; label: Text; isAvailable(args: { connectionId: string | undefined; }): Promise<boolean>; listConnections(): Promise<ReadonlyArray<CallConversationConnection>>; compose(args: CallConversationComposeArgs): Promise<CallConversationComposed>; respond(args: CallConversationRespondArgs): Promise<CallConversationReply>; }
 ```
 
 ### CallConversationEngineExtensionPoint
@@ -47,12 +57,17 @@ interface CallConversationEngineExtensionPoint { register(engine: CallConversati
 
 ### CallConversationReply
 ```ts
-type CallConversationReply = { kind: "action"; action: string; } | { kind: "speak"; text: string; } | { kind: "none"; };
+type CallConversationReply = { kind: "action"; action: string; } | { kind: "speak"; text: string; } | { kind: "none"; reason?: CallNoAnswerReason; diagnostics?: CallConversationDiagnostics; };
 ```
 
 ### CallConversationRespondArgs
 ```ts
 type CallConversationRespondArgs = CallConversationContext & { transcript: string; history: readonly CallHistoryEntry[]; allowedActions: readonly string[]; prompt: string; };
+```
+
+### CallNoAnswerReason
+```ts
+type CallNoAnswerReason = AssistantNoneReason;
 ```
 
 ### CallResponder

@@ -2,7 +2,6 @@ import { pluginMetadata } from "@checkstack/voice-common";
 import { createExtensionPoint } from "@checkstack/backend-api";
 import { defineHook } from "@checkstack/common";
 import type {
-  AssistantNoneReason,
   ConnectionTestOutcome,
   RegistryCapabilities,
   RegistryDefinition,
@@ -17,6 +16,7 @@ import type {
   PhoneCheckStage,
   PlaceCallRequest,
   SpeechReply,
+  AssistantNoneReason,
 } from "@checkstack/voice-common";
 import { z as zod } from "zod";
 import type { FlowNodeRegistry } from "./flow-node";

@@ -4,11 +4,13 @@
   "entryPoints": {
     ".": {
       "ACTION_KINDS": "const",
+      "ASSISTANT_NONE_REASONS": "const",
       "ActionConfig": "type",
       "ActionConfigSchema": "const",
       "ActionKind": "type",
       "ActionKindSchema": "const",
       "AssistantConnectionSchema": "const",
+      "AssistantNoneReason": "type",
       "AssistantSettings": "type",
       "AssistantSettingsSchema": "const",
       "BuiltInPronunciation": "type",
