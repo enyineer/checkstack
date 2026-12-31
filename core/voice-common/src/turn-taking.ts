@@ -19,6 +19,14 @@ export const UNFINISHED_HANGOVER_MS = 1500;
 export const ACTION_QUIET_MS = 1500;
 /** After this many false interruptions, voice no longer stops the call's talking. */
 export const MAX_FALSE_INTERRUPTIONS = 2;
+/**
+ * From the end of the caller's first words, a turn is held open, joined and
+ * asked again for at most this long. Whatever is heard after that, the best
+ * text so far is answered.
+ */
+export const TURN_LIMIT_MS = 6000;
+/** Longest recording of what a caller adds while the answer is worked out. */
+export const CONTINUATION_MAX_MS = 5000;
 
 /** From this share of the call's own words on, what was heard is its echo. */
 const ECHO_SHARE = 0.6;

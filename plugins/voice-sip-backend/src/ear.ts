@@ -34,6 +34,8 @@ export interface Utterance {
   level: number;
   /** How long it lasted. */
   ms: number;
+  /** How loud the voice in it was (see the endpoint detector). */
+  speechLevel?: number;
 }
 
 export interface OverhearArgs {
@@ -43,6 +45,8 @@ export interface OverhearArgs {
   maxMs: number;
   /** Quieter than this is not the caller (the level of this line's echo). */
   minLevel?: number;
+  /** How loud the caller speaks: much quieter voices are not listened to. */
+  callerLevel?: number;
   /** Called once per utterance, as soon as the voice is long enough. */
   onVoice?: () => void;
   openStream?: (listeners: SpeechStreamListeners) => TranscriberStream;
@@ -71,6 +75,7 @@ export function createEar({
   voiceMs,
   maxMs,
   minLevel,
+  callerLevel,
   onVoice,
   openStream,
   isUnfinished,
@@ -105,6 +110,7 @@ export function createEar({
         noSpeechTimeoutMs: Number.POSITIVE_INFINITY,
         maxSpeechMs: maxMs,
         ...(minLevel === undefined ? {} : { minThresholdRms: minLevel }),
+        ...(callerLevel === undefined ? {} : { callerLevel }),
         ...tuning,
       },
       now(),
@@ -153,6 +159,7 @@ export function createEar({
       pcm: new Uint8Array(joined.buffer, joined.byteOffset, joined.byteLength),
       ...(stream ? { stream } : {}),
       level,
+      speechLevel: detector.speechLevel,
       ms: (samplesHeard * 1000) / SAMPLE_RATE,
     });
   };

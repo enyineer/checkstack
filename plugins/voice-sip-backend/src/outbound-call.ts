@@ -105,6 +105,8 @@ export type ListenResult =
       quietMs: number;
       /** How long after listening began (the prompt was over) they started. */
       startedAfterMs?: number;
+      /** How loud the voice in it was (see the endpoint detector). */
+      speechLevel?: number;
       /** The recognition that listened along; the caller of `listen` finishes or aborts it. */
       stream?: TranscriberStream;
     }
@@ -120,6 +122,8 @@ export interface ListenArgs {
   maxMs: number;
   /** Recognize while the caller speaks: called once, when they start. */
   openStream?: (listeners: SpeechStreamListeners) => TranscriberStream;
+  /** How loud the caller speaks: much quieter voices are not listened to. */
+  callerLevel?: number;
   /** The words so far leave the sentence open: wait longer for the rest. */
   isUnfinished?: (args: { text: string }) => boolean;
   /** Tuning of the end-of-speech detection (tests). */
@@ -575,6 +579,7 @@ export class ActiveSipCall {
     maxMs,
     openStream,
     isUnfinished,
+    callerLevel,
     detector: detectorOptions,
     now = () => performance.now(),
   }: ListenArgs): Promise<ListenResult> {
@@ -670,6 +675,7 @@ export class ActiveSipCall {
             joined.byteLength,
           ),
           endedBy: decision.reason,
+          speechLevel: detector?.speechLevel,
           quietMs: Math.max(0, now() - (detector?.lastHeardAt ?? now())),
           ...(startedAfterMs === undefined ? {} : { startedAfterMs }),
           ...(stream === undefined ? {} : { stream }),
@@ -684,6 +690,7 @@ export class ActiveSipCall {
           {
             noSpeechTimeoutMs: timeoutMs,
             maxSpeechMs: maxMs,
+            ...(callerLevel === undefined ? {} : { callerLevel }),
             ...detectorOptions,
           },
           now(),

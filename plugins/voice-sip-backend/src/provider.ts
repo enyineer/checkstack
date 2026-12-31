@@ -177,16 +177,27 @@ async function runCall({
   logger: DialLogger;
   answerPauseMs?: number;
 }): Promise<void> {
+  /**
+   * Events are reported one after the other, each with the time it happened:
+   * reported side by side, "ringing" could be stored after "answered".
+   */
+  let reported: Promise<unknown> = Promise.resolve();
   const emit = (event: EventInput): Promise<boolean> => {
     const at = new Date().toISOString();
-    return reportAnswer({
-      report: () => onEvent({ ...event, callId: request.callId, at }),
-      onFailure: (error) =>
-        logger.warn(
-          `Reporting ${event.type} for call ${request.callId} failed: ${extractErrorMessage(error)}`,
-        ),
-    });
+    const report = reported.then(() =>
+      reportAnswer({
+        report: () => onEvent({ ...event, callId: request.callId, at }),
+        onFailure: (error) =>
+          logger.warn(
+            `Reporting ${event.type} for call ${request.callId} failed: ${extractErrorMessage(error)}`,
+          ),
+      }),
+    );
+    reported = report;
+    return report;
   };
+  /** Nothing on the line waits for these: a slow store never delays the greeting. */
+  const progress = (type: "ringing" | "answered") => void emit({ type });
   const lifecycle = async (type: LifecycleType, detail?: string) => {
     await emit({ type, ...(detail === undefined ? {} : { detail }) });
   };
@@ -215,7 +226,7 @@ async function runCall({
       pool,
       logger,
       signal,
-      onRinging: () => void lifecycle("ringing"),
+      onRinging: () => progress("ringing"),
     });
   } catch (error) {
     await failed(unexplained(extractErrorMessage(error)));
@@ -232,7 +243,7 @@ async function runCall({
   const onAbort = () => void call.hangup();
   signal?.addEventListener("abort", onAbort, { once: true });
   try {
-    await lifecycle("answered");
+    progress("answered");
     const run = await runFlow({
       call,
       flow: request.flow,

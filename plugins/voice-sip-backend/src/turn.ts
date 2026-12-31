@@ -8,8 +8,10 @@
  */
 import {
   ACTION_QUIET_MS,
+  CONTINUATION_MAX_MS,
   HOLD_AFTER_VOICE_MS,
   MAX_TURN_JOINS,
+  TURN_LIMIT_MS,
   type HeardKind,
   type SpeechReply,
 } from "@checkstack/voice-common";
@@ -34,6 +36,8 @@ export interface TurnResult<R extends Reply> {
   matchText: string;
   continued: number;
   stoppedRequests: number;
+  /** Something still held the turn open when its time was up. */
+  limited: boolean;
   result: R;
 }
 
@@ -82,6 +86,8 @@ export async function awaitReply<R extends Reply>({
   work,
   actionQuietMs = ACTION_QUIET_MS,
   soundWithoutWordsMs = SOUND_WITHOUT_WORDS_MS,
+  turnLimitMs = TURN_LIMIT_MS,
+  stillHearing = () => true,
   now = () => performance.now(),
 }: {
   thinking: Thinking;
@@ -110,6 +116,9 @@ export async function awaitReply<R extends Reply>({
   actionQuietMs?: number;
   /** Tuning (tests). */
   soundWithoutWordsMs?: number;
+  turnLimitMs?: number;
+  /** False once voice is ignored for the rest of the call. */
+  stillHearing?: () => boolean;
   now?: () => number;
 }): Promise<TurnEnd<R>> {
   const parts: Part[] = [];
@@ -122,17 +131,43 @@ export async function awaitReply<R extends Reply>({
   });
   let hearing: Overhearing | undefined;
   const streams = listen().openStream !== undefined;
+  /** Somebody's voice is holding the answer back. */
+  let held = false;
+  let limited = false;
+  let timeUp = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<{ kind: "limit" }>((resolve) => {
+    timer = setTimeout(
+      () => resolve({ kind: "limit" }),
+      Math.max(0, lastHeardAt + turnLimitMs - now()),
+    );
+  });
+  const resume = () => {
+    held = false;
+    thinking.resume();
+  };
   const hear = () => {
     hearing = undefined;
-    if (!overhear || continued >= MAX_TURN_JOINS || spokenMs >= maxMs) return;
+    if (!overhear || timeUp || !stillHearing()) return;
+    if (continued >= MAX_TURN_JOINS || spokenMs >= maxMs) return;
     hearing = overhear({
       ...listen(),
       voiceMs: HOLD_AFTER_VOICE_MS,
-      maxMs: maxMs - spokenMs,
+      maxMs: Math.min(maxMs - spokenMs, CONTINUATION_MAX_MS),
       onVoice: () => {
-        if (mayHold()) thinking.hold();
+        if (timeUp || !mayHold()) return;
+        held = true;
+        thinking.hold();
       },
     });
+  };
+  /** The turn's time is up: nothing heard from here on holds or changes it. */
+  const close = () => {
+    timeUp = true;
+    limited = held || hearing?.active === true;
+    hearing?.cancel();
+    hearing = undefined;
+    resume();
   };
 
   const start = () => {
@@ -172,12 +207,27 @@ export async function awaitReply<R extends Reply>({
     kind: "interrupted" as const,
     by,
   }));
+  const answered = ({
+    joined,
+    result,
+  }: {
+    joined: ReturnType<typeof join>;
+    result: R;
+  }): TurnEnd<R> => ({
+    kind: "answer",
+    ...joined,
+    continued,
+    stoppedRequests,
+    limited,
+    result,
+  });
   try {
     for (;;) {
       const current: Overhearing | undefined = hearing;
       const next = await Promise.race([
         running.done,
         interrupted,
+        ...(timeUp ? [] : [limit]),
         ...(current
           ? [
               current.done.then((utterance) => ({
@@ -191,21 +241,18 @@ export async function awaitReply<R extends Reply>({
         running.stop();
         return endedBy(next.by);
       }
+      if (next.kind === "limit") {
+        close();
+        continue;
+      }
       let utterance = next.kind === "heard" ? next.utterance : undefined;
       if (next.kind === "done") {
         // Somebody is making a sound: the answer waits until it is known.
-        if (!current?.active) {
-          return {
-            kind: "answer",
-            ...next.joined,
-            continued,
-            stoppedRequests,
-            result: next.result,
-          };
-        }
+        if (!current?.active) return answered(next);
         const wordless = await Promise.race([
           current.done.then(() => false),
           interrupted.then(() => false),
+          limit.then(() => false),
           // Only an engine that streams can tell this early there are no words.
           ...(streams
             ? [
@@ -219,11 +266,15 @@ export async function awaitReply<R extends Reply>({
           current.cancel();
           hearing = undefined;
           onFalse({ kind: "nothing", level: 0 });
-          thinking.resume();
+          resume();
           continue;
         }
-        const finished = await Promise.race([current.done, interrupted]);
+        const finished = await Promise.race([current.done, interrupted, limit]);
         if (finished && "by" in finished) return endedBy(finished.by);
+        if (finished && "kind" in finished) {
+          close();
+          continue;
+        }
         utterance = finished;
         if (!utterance) {
           hearing = undefined;
@@ -234,24 +285,34 @@ export async function awaitReply<R extends Reply>({
         hearing = undefined;
         continue;
       }
-      const judged = await judge(utterance);
+      const judged = await (timeUp
+        ? judge(utterance)
+        : Promise.race([judge(utterance), limit]));
+      if (judged.kind === "limit") {
+        // What was still being recognized comes too late.
+        held = true;
+        close();
+        continue;
+      }
+      if (timeUp) continue;
       if (judged.kind === "speech") {
         running.stop();
         continued++;
         spokenMs += utterance.ms;
         heardAt = now() - 1000;
         parts.push({ text: judged.text, confidence: judged.confidence });
-        thinking.resume();
+        resume();
         hear();
         running = start();
         continue;
       }
       if (judged.kind !== "backchannel")
         onFalse({ kind: judged.kind, level: utterance.level });
-      thinking.resume();
+      resume();
       hear();
     }
   } finally {
+    clearTimeout(timer);
     hearing?.cancel();
   }
 }

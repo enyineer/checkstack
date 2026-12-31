@@ -819,11 +819,15 @@ describe("Twilio webhooks with the thinking sound", () => {
       twiml.includes(`>${escapeXml({ text: phrase })}</Say>`),
     );
 
-  it("says a short phrase before the first round of the sound, only once", async () => {
+  it("says a short phrase only once the answer misses the first round, and only once", async () => {
     const call = await asking({ fillers: true });
+    // A second of silence: an answer that is there by then needs no phrase.
     const first = await (await call.handle(call.question())).text();
-    expect(saidIn(first, PHRASES.first)).toHaveLength(1);
-    expect(first.indexOf("<Say")).toBeLessThan(first.indexOf("<Play>"));
+    expect(first).not.toContain("<Say");
+    expect(first).not.toContain("<Play>");
+    const second = await (await call.wait()).text();
+    expect(saidIn(second, PHRASES.first)).toHaveLength(1);
+    expect(second.indexOf("<Say")).toBeLessThan(second.indexOf("<Play>"));
     const again = await (await call.wait()).text();
     expect(again).not.toContain("<Say");
     expect(again).toContain("<Play>");
@@ -832,9 +836,11 @@ describe("Twilio webhooks with the thinking sound", () => {
   it("says a phrase with the sound off, and waits in silence after it", async () => {
     const call = await asking({ fillers: true, sound: false });
     const first = await (await call.handle(call.question())).text();
-    expect(saidIn(first, PHRASES.first)).toHaveLength(1);
-    expect(first).not.toContain("<Play>");
-    expect(first).toContain("/wait?");
+    expect(first).not.toContain("<Say");
+    const second = await (await call.wait()).text();
+    expect(saidIn(second, PHRASES.first)).toHaveLength(1);
+    expect(second).not.toContain("<Play>");
+    expect(second).toContain("/wait?");
     const again = await (await call.wait()).text();
     expect(again).not.toContain("<Say");
     expect(again).toContain('timeout="1"');
@@ -854,6 +860,7 @@ describe("Twilio webhooks with the thinking sound", () => {
   it("says one longer phrase for a very long wait, and no third", async () => {
     const call = await asking({ fillers: true });
     await call.handle(call.question());
+    await call.wait();
     call.pass(7000);
     expect(saidIn(await (await call.wait()).text(), PHRASES.longer)).toEqual([]);
     call.pass(1000);
@@ -869,7 +876,8 @@ describe("Twilio webhooks with the thinking sound", () => {
       const call = await asking({ fillers: true });
       const row = call.store.rows.get("c1")!;
       call.store.rows.set("c1", { ...row, fillers: { first, longer: 0 } });
-      const twiml = await (await call.handle(call.question())).text();
+      await call.handle(call.question());
+      const twiml = await (await call.wait()).text();
       return saidIn(twiml, PHRASES.first)[0];
     };
     expect(await said(1)).not.toBe(await said(0));

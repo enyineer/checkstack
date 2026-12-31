@@ -487,16 +487,16 @@ describe("runFlow while it thinks", () => {
     expect(phrases).toEqual([]);
   });
 
-  it("says one phrase a second after the caller stopped, then sounds until the answer", async () => {
+  it("says one phrase 1.8 s after the caller stopped, then sounds until the answer", async () => {
     const { phrases, frames, at, spoken } = await run({
-      answerAfterMs: 2800,
+      answerAfterMs: 3600,
       fillers: true,
     });
     expect(phrases).toHaveLength(1);
     expect(phrases[0]!.frames).toBe(800 / 20);
     // The recording ended 300 ms after the last word.
-    expect(phrases[0]!.atMs - at.heard).toBeGreaterThan(600);
-    expect(phrases[0]!.atMs - at.heard).toBeLessThan(1000);
+    expect(phrases[0]!.atMs - at.heard).toBeGreaterThan(1300);
+    expect(phrases[0]!.atMs - at.heard).toBeLessThan(1900);
     const soundAfter = frames.filter(
       (frame) =>
         frame.atMs > phrases[0]!.atMs + 800 &&
@@ -510,7 +510,7 @@ describe("runFlow while it thinks", () => {
 
   it("finishes the phrase when the reply arrives during it", async () => {
     const { phrases, spoken } = await run({
-      answerAfterMs: 1100,
+      answerAfterMs: 1900,
       fillers: true,
     });
     expect(phrases).toEqual([expect.objectContaining({ frames: 800 / 20 })]);
@@ -548,7 +548,7 @@ describe("runFlow while it thinks", () => {
     const { events, spoken, phrases } = await run({
       answerAfterMs: 5000,
       fillers: true,
-      during: (call) => setTimeout(() => call.pushDigit({ digit: "1" }), 900),
+      during: (call) => setTimeout(() => call.pushDigit({ digit: "1" }), 1700),
     });
     expect(events).toEqual(["digits 1"]);
     expect(spoken).not.toContain("The check returns 503.");
@@ -559,7 +559,7 @@ describe("runFlow while it thinks", () => {
     const { events, result } = await run({
       answerAfterMs: 5000,
       fillers: true,
-      during: (call) => setTimeout(() => call.remoteHangup(), 900),
+      during: (call) => setTimeout(() => call.remoteHangup(), 1700),
     });
     expect(events).toEqual([]);
     expect(result.stoppedBy).toBe("callee_hung_up");
