@@ -1,6 +1,7 @@
-import type {
-  CallConversationEngine,
-  CallResponder,
+import {
+  callReplyWordLimit,
+  type CallConversationEngine,
+  type CallResponder,
 } from "@checkstack/voice-backend-api";
 import { countLabel, extractErrorMessage } from "@checkstack/common";
 import { redactCredentials } from "@checkstack/voice-backend-api";
@@ -18,7 +19,7 @@ import { sanitizeComposedText } from "./compose";
 import { sanitizeDetails } from "./assistant-details";
 import { noAnswerLog, noneReason } from "./no-answer";
 
-/** A spoken answer is short: it is read over a phone line. */
+/** The words a spoken answer aims for: it is read over a phone line. */
 export const RESPOND_MAX_WORDS = 45;
 /** Longest transcript handed to the assistant (it is untrusted input). */
 export const MAX_TRANSCRIPT_CHARS = 500;
@@ -219,7 +220,7 @@ export function createCallResponder({
         if (reply.kind === "speak") {
           const text = sanitizeComposedText({
             text: reply.text,
-            maxWords: RESPOND_MAX_WORDS,
+            maxWords: callReplyWordLimit({ maxWords: RESPOND_MAX_WORDS }),
           });
           return text ? { kind: "speak", text, ...extra } : nothing("empty");
         }

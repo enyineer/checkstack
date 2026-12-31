@@ -1,5 +1,9 @@
 import { describe, expect, it } from "bun:test";
-import { annotateInstants, currentTimeLine } from "./instants";
+import {
+  annotateInstants,
+  currentTimeLine,
+  findUnfoundedClockTime,
+} from "./instants";
 
 const now = new Date("2026-12-31T12:51:38Z"); // a Thursday
 
@@ -91,5 +95,38 @@ describe("currentTimeLine", () => {
     const line = currentTimeLine({ now });
     expect(line).toContain("2026-12-31T12:51:38Z (UTC)");
     expect(line).toContain("not known");
+  });
+});
+
+describe("findUnfoundedClockTime", () => {
+  const find = (text: string, given = "") => findUnfoundedClockTime({ text, given });
+
+  it.each([
+    ["Es hat etwa gegen 19 Uhr gestern angefangen.", "19 Uhr"],
+    ["Das war um 19:20 Uhr.", "19:20"],
+    ["Das war gegen neunzehn Uhr.", "neunzehn Uhr"],
+    ["Seit Viertel vor eins.", "Viertel vor eins"],
+    ["Es begann um halb drei.", "halb drei"],
+    ["It started at 7 pm.", "7 pm"],
+    ["It started around seven o'clock.", "seven o'clock"],
+    ["It started at half past two.", "half past two"],
+  ])("finds the time in %p", (text, found) => {
+    expect(find(text)).toBe(found);
+  });
+
+  it.each([
+    ["Seit etwa fünf Stunden, bei 140 Millisekunden statt 8."],
+    ["Das System läuft rund um die Uhr."],
+    ["Um wie viel Uhr, weiß ich leider nicht."],
+    ["In UTC ist es 16:20 Uhr."],
+    ["It has been failing for about 21 hours, am I clear?"],
+    ["Two of three checks fail with status 503."],
+  ])("leaves %p alone", (text) => {
+    expect(find(text)).toBeUndefined();
+  });
+
+  it("lets a time be repeated that the call itself said", () => {
+    expect(find("Das Backup um 02:00 ist fehlgeschlagen.", "Backup 02:00 failed")).toBeUndefined();
+    expect(find("Das Backup um 03:00 ist fehlgeschlagen.", "Backup 02:00 failed")).toBe("03:00");
   });
 });

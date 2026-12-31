@@ -1627,7 +1627,7 @@ function localizeNodeConfig({ config, language, }: { config: Record<string, unkn
 
 ### matchSpeech
 ```ts
-function matchSpeech({ text, confidence, rules, minConfidence, }: { text: string; confidence: number; rules: readonly CompiledIntent[]; minConfidence?: number; }): CompiledIntent | undefined
+function matchSpeech({ text, confidence, rules, minConfidence, maxOtherWords, }: { text: string; confidence: number; rules: readonly CompiledIntent[]; minConfidence?: number; maxOtherWords?: number; }): CompiledIntent | undefined
 ```
 
 ### needsLicenseAcknowledgement

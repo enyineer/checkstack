@@ -3,6 +3,7 @@ import {
   ANSWER_NOT_RECORDED_TEXT,
   interpretCall,
   reportAnswer,
+  plainAnswer,
   understandSpeech,
   type VoiceProviderHost,
 } from "@checkstack/voice-backend-api";
@@ -11,7 +12,6 @@ import {
   fillerAt,
   isCompiledListenNode,
   LONGER_FILLER_AFTER_MS,
-  matchSpeech,
   phoneWav,
   shortenedPcm,
   thinkingSoundPcm,
@@ -608,10 +608,10 @@ export function createWebhookHandler({
 
     const asked = assistantStep({ turn, flow });
     if (!asked) return { kind: "apply", turn };
-    const phrase = matchSpeech({
+    const phrase = plainAnswer({
       text: asked.heard,
       confidence: asked.confidence,
-      rules: asked.step.speech,
+      step: asked.step,
     });
     const sound = !phrase && (await host.thinkingSound());
     const fillers =

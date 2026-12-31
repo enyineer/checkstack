@@ -6,7 +6,10 @@ import type { AuthUser, RpcClient } from "@checkstack/backend-api";
 import type { OpenAiCompatibleConnection } from "@checkstack/ai-common";
 import { createMockRpcClient } from "@checkstack/test-utils-backend";
 import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
-import type { CallConversationReply } from "@checkstack/voice-backend-api";
+import type {
+  CallConversationReply,
+  CallTurnDetails,
+} from "@checkstack/voice-backend-api";
 import { createAiToolRegistry } from "../tool-registry";
 import { createAiToolResolver } from "../resolver";
 import {
@@ -575,5 +578,63 @@ describe("a request the caller talked past", () => {
     ).rejects.toThrow();
     expect(requests).toHaveLength(1);
     expect(ran).toEqual([]);
+  });
+});
+
+describe("times and length of an answer", () => {
+  const speak = (text: string) => reply({ answer: { kind: "speak", text } });
+  const MADE_UP = "Es hat etwa gegen 19 Uhr angefangen.";
+  const HOW_LONG_AGO = "Es hat vor etwa fünf Stunden angefangen.";
+
+  it("asks again, saying why, when a clock time is made up", async () => {
+    const { engine, requests } = setup({ script: [speak(MADE_UP), speak(HOW_LONG_AGO)] });
+    expect(await engine.respond(ask())).toEqual({ kind: "speak", text: HOW_LONG_AGO });
+    expect(requests).toHaveLength(2);
+    expect(JSON.stringify(requests[1]!.prompt)).toContain("how long ago it was instead");
+  });
+
+  it("never says a made-up clock time, and the details name it", async () => {
+    const { engine } = setup({ script: [speak(MADE_UP)] });
+    let read: (() => CallTurnDetails) | undefined;
+    const said = await engine.respond({ ...ask(), observe: (reader) => (read = reader) });
+    expect(said.kind).toBe("none");
+    expect(read?.().dropped[0]).toMatchObject({
+      rule: expect.stringContaining("clock time"),
+      match: "19 Uhr",
+    });
+  });
+
+  it("says a clock time when the zone is known, or when the call itself said it", async () => {
+    const known = setup({ script: [speak(MADE_UP)] });
+    expect(await known.engine.respond({ ...ask(), timeZone: "Europe/Berlin" })).toEqual({
+      kind: "speak",
+      text: MADE_UP,
+    });
+    const repeated = setup({ script: [speak(MADE_UP)] });
+    expect(
+      await repeated.engine.respond(ask({ transcript: "Ist das der Job von 19 Uhr?" })),
+    ).toEqual({ kind: "speak", text: MADE_UP });
+    // What the assistant said earlier proves nothing.
+    const own = setup({ script: [speak(MADE_UP)] });
+    const again = await own.engine.respond({
+      ...ask(),
+      history: [{ speaker: "assistant", text: MADE_UP }],
+    });
+    expect(again.kind).toBe("none");
+  });
+
+  it("says a somewhat long answer to its end, and notes what a longer one lost", async () => {
+    const sentence = "Der Webshop ist gerade nicht erreichbar und antwortet auf keine Anfrage. ";
+    const long = sentence.repeat(4).trim();
+    const whole = setup({ script: [speak(long)] });
+    expect(await whole.engine.respond(ask())).toEqual({ kind: "speak", text: long });
+
+    const { engine } = setup({ script: [speak(sentence.repeat(9).trim())] });
+    let read: (() => CallTurnDetails) | undefined;
+    const said = await engine.respond({ ...ask(), observe: (reader) => (read = reader) });
+    expect(said).toEqual({ kind: "speak", text: long });
+    expect(read?.().dropped).toEqual([
+      { rule: expect.stringContaining("longer than"), match: expect.stringContaining("Webshop") },
+    ]);
   });
 });

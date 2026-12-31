@@ -1,3 +1,4 @@
+import { callReplyWordLimit } from "@checkstack/voice-backend-api";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import type { AuthUser, RpcClient } from "@checkstack/backend-api";
@@ -345,7 +346,9 @@ describe("call assistant: respond (transcripts are untrusted)", () => {
     const text = (reply as { text: string }).text;
     expect(text).toContain("12 percent");
     expect(text).not.toContain("*");
-    expect(text.split(" ").length).toBeLessThanOrEqual(25);
+    expect(text.split(" ").length).toBeLessThanOrEqual(
+      callReplyWordLimit({ maxWords: 25 }),
+    );
   });
 
   const INJECTIONS = [

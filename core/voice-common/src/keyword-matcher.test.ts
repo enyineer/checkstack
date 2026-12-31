@@ -107,3 +107,50 @@ describe("German compounds heard as separate words", () => {
     expect(heard("nicht weiter leiten, not")).toBeUndefined();
   });
 });
+
+describe("German answers", () => {
+  const german = [
+    {
+      id: "acknowledge",
+      label: "Bestätigen",
+      phrases: ["bestätigen", "ich kümmere mich darum", "ich übernehme"],
+    },
+    { id: "escalate", label: "Weiterleiten", phrases: ["weiterleiten", "nächste Person"] },
+  ];
+  const chosen = (text: string, maxOtherWords?: number) =>
+    matchSpeech({ text, confidence: 1, rules: german, maxOtherWords })?.id;
+
+  it.each([
+    ["Ich übernehme.", "acknowledge"],
+    ["Okay, ja, ich kümmere mich darum.", "acknowledge"],
+    ["Bitte an die nächste Person weiterleiten.", "escalate"],
+  ])("takes %p", (text, id) => {
+    expect(chosen(text)).toBe(id);
+  });
+
+  // Each of these once acknowledged an alert nobody took.
+  it.each([
+    ["Ich übernehme das nicht."],
+    ["Nein, ich übernehme heute keine Alarme."],
+    ["Ich kümmere mich darum nie wieder."],
+    ["Ich übernehme das, ach nein, geben Sie es lieber weiter."],
+    ["Ich übernehme das, warte, doch nicht."],
+    ["Ich übernehme das lieber stattdessen morgen."],
+  ])("does not take %p as a decision", (text) => {
+    expect(chosen(text)).toBeUndefined();
+  });
+
+  it("with a word limit, leaves an answer that says more to the assistant", () => {
+    const more = "Ich übernehme das gleich, aber rufen Sie bitte auch Anna an.";
+    expect(chosen(more)).toBe("acknowledge");
+    expect(chosen(more, 4)).toBeUndefined();
+    expect(chosen("Okay, ich übernehme das jetzt.", 4)).toBe("acknowledge");
+  });
+});
+
+it("an English answer that is taken back is no decision", () => {
+  expect(
+    matchSpeech({ text: "I'm on it, actually wait, call someone else", confidence: 1, rules }),
+  ).toBeUndefined();
+});
+

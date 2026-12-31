@@ -6,6 +6,7 @@ import type {
   CallConversationReply,
   CallNoAnswerReason,
 } from "@checkstack/voice-backend-api";
+import { findUnfoundedClockTime } from "./instants";
 import { isWrongLanguage } from "./languages";
 import {
   checkSpeech,
@@ -101,6 +102,7 @@ export function isUsableAnswer({
   answer,
   maxWords,
   locale,
+  clockTimesFrom,
 }: Speech & {
   kind: "respond" | "compose";
   answer: unknown;
@@ -114,6 +116,7 @@ export function isUsableAnswer({
     prose: false,
     maxWords,
     locale,
+    clockTimesFrom,
   });
   return said.kind !== "none" || !isWorthAnother(said.reason);
 }
@@ -126,6 +129,29 @@ export function hasStrictLine({ attempt }: { attempt: Attempt }): boolean {
 interface Speech {
   maxWords: number;
   locale: string;
+  /**
+   * Set while the person's time zone is not known: the call's own words, the
+   * only source a clock time may then come from. Absent, clock times are fine.
+   */
+  clockTimesFrom?: string;
+}
+
+/** The clock time in `text` that nothing the call knows supports. */
+const unfoundedClockTime = ({
+  text,
+  clockTimesFrom,
+}: Pick<Speech, "clockTimesFrom"> & { text: string }): string | undefined =>
+  clockTimesFrom === undefined
+    ? undefined
+    : findUnfoundedClockTime({ text, given: clockTimesFrom });
+
+/** Whether an answer was good except for a clock time the model made up. */
+export function namesUnfoundedClockTime({
+  answer,
+  clockTimesFrom,
+}: Pick<Speech, "clockTimesFrom"> & { answer: unknown }): boolean {
+  const text = ComposeAnswerSchema.safeParse(answer).data?.text ?? "";
+  return unfoundedClockTime({ text, clockTimesFrom }) !== undefined;
 }
 
 /** Which rule dropped a reply, and the part of it that matched. */
@@ -134,11 +160,11 @@ export function whyDropped({
   reason,
   prose,
   locale,
-}: {
+  clockTimesFrom,
+}: Omit<Speech, "maxWords"> & {
   text: string;
   reason: CallNoAnswerReason;
   prose: boolean;
-  locale: string;
 }): CallTurnDrop {
   switch (reason) {
     case "claimed-change": {
@@ -168,6 +194,12 @@ export function whyDropped({
         };
       if (scrubContent({ text }).text === REDACTED)
         return { rule: "looks like it holds a credential" };
+      const clockTime = unfoundedClockTime({ text, clockTimesFrom });
+      if (clockTime !== undefined)
+        return {
+          rule: "names a clock time although the time zone of the person is not known",
+          match: clockTime,
+        };
       if (isMarkup(text))
         return { rule: "tool-call markup or data instead of words", match: text };
       if (isWrongLanguage({ text, locale }))
@@ -192,15 +224,25 @@ function speakable({
   prose,
   maxWords,
   locale,
+  clockTimesFrom,
   onDrop,
 }: Speech & {
   text: string;
   prose: boolean;
   onDrop?: OnDrop;
 }): ParsedDecision {
-  const result = judged({ text, prose, maxWords, locale });
+  const speech = { text, prose, locale, clockTimesFrom };
+  const result = judged({ ...speech, maxWords });
   if (result.kind === "none")
-    onDrop?.(whyDropped({ text, reason: result.reason, prose, locale }));
+    onDrop?.(whyDropped({ ...speech, reason: result.reason }));
+  if (result.kind === "speak" && onDrop) {
+    const whole = judged({ ...speech, maxWords: Number.POSITIVE_INFINITY });
+    if (whole.kind === "speak" && whole.text.length > result.text.length)
+      onDrop({
+        rule: `longer than ${maxWords} words, so the end was not said`,
+        match: whole.text.slice(result.text.length).trim(),
+      });
+  }
   return result;
 }
 
@@ -209,10 +251,15 @@ function judged({
   prose,
   maxWords,
   locale,
+  clockTimesFrom,
 }: Speech & { text: string; prose: boolean }): ParsedDecision {
   const checked = checkSpeech({ text });
   if (checked.kind !== "speak") return checked;
-  if (isNarration({ text, prose }) || isWrongLanguage({ text, locale }))
+  if (
+    isNarration({ text, prose }) ||
+    isWrongLanguage({ text, locale }) ||
+    unfoundedClockTime({ text, clockTimesFrom }) !== undefined
+  )
     return { kind: "none", reason: "unusable" };
   const spoken = toSpokenText({ text: checked.text, maxWords, locale });
   return spoken === ""
@@ -251,6 +298,7 @@ export function readRespondAnswer({
   allowedActions,
   maxWords,
   locale,
+  clockTimesFrom,
   onDrop,
 }: Speech & {
   attempts: readonly Attempt[];
@@ -281,6 +329,7 @@ export function readRespondAnswer({
       prose: false,
       maxWords,
       locale,
+      clockTimesFrom,
       onDrop,
     });
     if (said.kind !== "none" || !isWorthAnother(said.reason)) return said;
@@ -306,6 +355,7 @@ export function readRespondAnswer({
         reason: decision.reason,
         prose: !protocol,
         locale,
+        clockTimesFrom,
       }),
     );
     return decision.reason === "not-understood"
@@ -317,6 +367,7 @@ export function readRespondAnswer({
     prose: !protocol,
     maxWords,
     locale,
+    clockTimesFrom,
     onDrop,
   });
 }
@@ -330,6 +381,7 @@ export function readComposeAnswer({
   attempts,
   maxWords,
   locale,
+  clockTimesFrom,
   onDrop,
 }: Speech & { attempts: readonly Attempt[]; onDrop?: OnDrop }): {
   text: string;
@@ -338,7 +390,7 @@ export function readComposeAnswer({
   const finish = ({ text, prose }: { text: string; prose: boolean }) => {
     const result = isWrittenReport({ text })
       ? ({ kind: "none", reason: "unusable" } as const)
-      : speakable({ text, prose, maxWords, locale, onDrop });
+      : speakable({ text, prose, maxWords, locale, clockTimesFrom, onDrop });
     if (isWrittenReport({ text }))
       onDrop?.({ rule: "a written report, not a spoken text", match: text });
     return result.kind === "speak"

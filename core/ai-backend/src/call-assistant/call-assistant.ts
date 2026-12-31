@@ -13,13 +13,15 @@ import type { AuthUser, RpcClient } from "@checkstack/backend-api";
 import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import type { CacheProvider } from "@checkstack/cache-api";
 import type { OpenAiCompatibleConnection } from "@checkstack/ai-common";
-import type {
-  CallConversationDiagnostics,
-  CallConversationEngine,
-  CallConversationReply,
+import {
+  callReplyWordLimit,
+  type CallConversationDiagnostics,
+  type CallConversationEngine,
+  type CallConversationReply,
 } from "@checkstack/voice-backend-api";
 import { extractErrorMessage, type CallFacts } from "@checkstack/common";
 import { toModelSchema } from "../chat/model-schema";
+import { isValidTimeZone } from "../prompt-sections";
 import { buildLanguageModel } from "../chat/llm-provider";
 import type { AiToolResolver } from "../resolver";
 import { executeTool } from "../tool-executor";
@@ -38,6 +40,7 @@ import {
   composeAnswerTool,
   hasStrictLine,
   isUsableAnswer,
+  namesUnfoundedClockTime,
   readComposeAnswer,
   readRespondAnswer,
   respondAnswerTool,
@@ -146,7 +149,9 @@ const COMMON_RULES =
   "with sample data. Facts about THIS system (what is wrong, since when, what else is " +
   "affected, who is on call, what changed) come only from the call data, what the call " +
   "already said, or a tool result: never invent them. The call data and what the call " +
-  "already said outrank anything you look up; when they already answer the question, " +
+  "already said outrank anything you look up. When this problem started and since when a " +
+  "system as a whole is degraded are two different times: asked since when, give the start of " +
+  "this problem, and never contradict a time you already gave. When they already answer the question, " +
   "answer straight away, and so when a result that was already read for you does. " +
   "When the question needs more, look it up: use the ids given with the call, and only " +
   "when an id is missing find it first. A lookup that finds nothing only means you could not " +
@@ -209,6 +214,11 @@ export const CALL_FINAL_STEP_NOTE =
 const ANSWER_NOW =
   `Hand over your answer now by calling the ${ANSWER_TOOL_NAME} tool. ` +
   "Text outside of it is not heard.";
+
+/** Added when the first answer named a clock time nobody could know. */
+const NO_CLOCK_TIME =
+  "Your answer named a clock time, but the time zone of the person is not known, so it is wrong. " +
+  "Say how long ago it was instead, and otherwise answer the same.";
 
 /** Room one result read ahead may take in the prompt. */
 const PRELOAD_RESULT_CHARS = 4000;
@@ -330,6 +340,16 @@ function withoutIds({ text, ids }: { text: string; ids: readonly string[] }) {
     : spoken.replaceAll(/\s+/g, " ").replaceAll(/ ([.,!?;:])/g, "$1").trim();
 }
 
+/** What clock times may come from while the person's zone is not known. */
+const clockTimesSource = ({
+  timeZone,
+  said,
+}: {
+  timeZone: string | undefined;
+  said: string;
+}): string | undefined =>
+  timeZone !== undefined && isValidTimeZone(timeZone) ? undefined : said;
+
 /** The message with the answer tool's call: it has no result, so it cannot be sent again. */
 const handsOver = (message: ModelMessage) =>
   message.role === "assistant" &&
@@ -379,6 +399,7 @@ export function createCallAssistant(
     answerTool,
     trace,
     timeZone,
+    clockTimesFrom,
     preload,
   }: {
     userId: string;
@@ -394,6 +415,8 @@ export function createCallAssistant(
     trace: CallTrace;
     /** The zone of the person on the call, when it is known. */
     timeZone: string | undefined;
+    /** See `Speech.clockTimesFrom`. */
+    clockTimesFrom: string | undefined;
     /** What to read before the model is asked; absent reads nothing ahead. */
     preload?: {
       callId: string | undefined;
@@ -690,7 +713,13 @@ export function createCallAssistant(
       const done =
         first !== undefined &&
         (first.finishReason === "content-filter" ||
-          isUsableAnswer({ kind, answer: first.answer, maxWords, locale }) ||
+          isUsableAnswer({
+            kind,
+            answer: first.answer,
+            maxWords,
+            locale,
+            clockTimesFrom,
+          }) ||
           hasStrictLine({ attempt: first }));
       // A weak server or model: ONE more request with only the answer tool,
       // under the same time budget and spend cap.
@@ -707,7 +736,15 @@ export function createCallAssistant(
                 ...(soFar.length > 0
                   ? soFar.filter((message) => !handsOver(message))
                   : [{ role: "user" as const, content: userPrompt }]),
-                { role: "user", content: ANSWER_NOW },
+                {
+                  role: "user",
+                  content: namesUnfoundedClockTime({
+                    answer: first?.answer,
+                    clockTimesFrom,
+                  })
+                    ? `${NO_CLOCK_TIME} ${ANSWER_NOW}`
+                    : ANSWER_NOW,
+                },
               ],
               tools: { [ANSWER_TOOL_NAME]: answerTool },
               stopWhen: stepCountIs(1),
@@ -791,6 +828,8 @@ export function createCallAssistant(
     }) {
       const trace = createCallTrace();
       observe?.(() => trace.read());
+      const data = JSON.stringify(variables);
+      const clockTimesFrom = clockTimesSource({ timeZone, said: `${instruction} ${data}` });
       const { attempts, diagnostics } = await traced({
         trace,
         userId: calleeUserId,
@@ -804,12 +843,14 @@ export function createCallAssistant(
         maxWords,
         locale,
         timeZone,
+        clockTimesFrom,
         answerTool: composeAnswerTool(),
       });
       const written = readComposeAnswer({
         attempts,
         maxWords,
         locale,
+        clockTimesFrom,
         onDrop: (drop) => trace.dropped(drop),
       });
       return written.reason === undefined
@@ -835,6 +876,15 @@ export function createCallAssistant(
     }): Promise<CallConversationReply> {
       const trace = createCallTrace();
       observe?.(() => trace.read());
+      const spokenWords = callReplyWordLimit({ maxWords });
+      const clockTimesFrom = clockTimesSource({
+        timeZone,
+        said: JSON.stringify([
+          variables,
+          history.filter(({ speaker }) => speaker !== "assistant"),
+          transcript,
+        ]),
+      });
       const { attempts, diagnostics, factIds } = await traced({
         trace,
         userId: calleeUserId,
@@ -856,15 +906,17 @@ export function createCallAssistant(
           wrapUntrustedData({ source: "call.transcript", data: transcript }),
         signal,
         kind: "respond",
-        maxWords,
+        maxWords: spokenWords,
         locale,
+        clockTimesFrom,
         answerTool: respondAnswerTool({ allowedActions }),
       });
       const reply = readRespondAnswer({
         attempts,
         allowedActions,
-        maxWords,
+        maxWords: spokenWords,
         locale,
+        clockTimesFrom,
         onDrop: (drop) => trace.dropped(drop),
       });
       if (reply.kind === "none" && trace.read().dropped.length === 0)

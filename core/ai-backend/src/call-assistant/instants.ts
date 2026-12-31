@@ -149,3 +149,38 @@ export function currentTimeLine({
   const clock = wallClock({ at: now, timeZone: zone });
   return `${utc} The person on the call is in ${zone}, where it is ${clock.time} on ${clock.weekday} ${clock.dayAndMonth}.`;
 }
+
+const HOUR_WORD =
+  "(?:eins?|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)";
+/** Clock times as people say them in English and German. */
+const CLOCK_TIMES = [
+  /\b\d{1,2}:\d{2}\b/giu,
+  /\b\d{1,2}(?::\d{2})? ?(?:Uhr\b|o'clock\b|a\.?m\b|p\.?m\b)/giu,
+  /(?<![\p{L}\d:])(?!(?:viel|die|der|welche|welcher) )[\p{L}\d:]+ Uhr\b/giu,
+  new RegExp(String.raw`\b${HOUR_WORD} (?:o'clock|a\.?m|p\.?m)\b`, "giu"),
+  new RegExp(
+    String.raw`\b(?:(?:viertel|quarter|half) (?:vor|nach|to|past)|halb) ${HOUR_WORD}\b`,
+    "giu",
+  ),
+];
+
+/**
+ * The first clock time a spoken text names although the person's time zone is
+ * not known: the model can only have worked it out itself, in UTC or wrongly.
+ * A time that `given` holds (what the call itself says, such as "the backup of
+ * 02:00") may be repeated, and one that is said to be UTC is right.
+ */
+export function findUnfoundedClockTime({
+  text,
+  given,
+}: {
+  text: string;
+  given: string;
+}): string | undefined {
+  if (/\bUTC\b/.test(text)) return undefined;
+  const known = given.toLowerCase();
+  for (const pattern of CLOCK_TIMES)
+    for (const [found] of text.matchAll(pattern))
+      if (!known.includes(found.toLowerCase())) return found;
+  return undefined;
+}

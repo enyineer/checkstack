@@ -520,6 +520,11 @@ function bytesToPcm16({ bytes }: { bytes: Uint8Array; }): Int16Array
 const callConversationEngineExtensionPoint: ExtensionPoint<CallConversationEngineExtensionPoint>
 ```
 
+### callReplyWordLimit
+```ts
+function callReplyWordLimit({ maxWords }: { maxWords: number; }): number
+```
+
 ### clipDetailText
 ```ts
 function clipDetailText({ text, max, }: { text: string; max: number; }): string
@@ -623,6 +628,11 @@ function parseWavPcm16({ wav }: { wav: Uint8Array; }): Pcm16
 ### pcm16ToBytes
 ```ts
 function pcm16ToBytes({ samples }: { samples: Int16Array; }): Uint8Array
+```
+
+### plainAnswer
+```ts
+function plainAnswer({ text, confidence, step, }: { text: string; confidence: number; step: ListenStepView; }): ReturnType<typeof matchSpeech>
 ```
 
 ### prepareSpeechText

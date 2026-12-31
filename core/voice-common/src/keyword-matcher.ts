@@ -1,3 +1,4 @@
+import type { FLOW_LANGUAGES } from "./call-flow";
 import type { CompiledIntent } from "./voice-nodes";
 
 /** Lowercase, strip punctuation and collapse whitespace so phrases compare fairly. */
@@ -13,9 +14,26 @@ export function normalizeSpeech({ text }: { text: string }): string {
 
 export const MIN_SPEECH_CONFIDENCE = 0.3;
 
-/** Words that turn a phrase around ("I can't acknowledge this"). */
-const NEGATION =
-  /^(?:no|nope|nah|not|never|cannot|cant|dont|wont|couldnt|wouldnt|without|.+n't)$/u;
+/**
+ * Words that turn a phrase around ("I can't acknowledge this", "ich übernehme
+ * das nicht") or take it back ("I'm on it, wait, call someone else"). Those of
+ * every language calls are spoken in, because one list for the wrong language
+ * would read a refusal as an acknowledgement. A new call language does not
+ * compile without its words here.
+ */
+export const DOUBT_WORDS: Readonly<Record<(typeof FLOW_LANGUAGES)[number], readonly string[]>> = {
+  en: [
+    "no", "nope", "nah", "not", "never", "cannot", "cant", "dont", "wont",
+    "couldnt", "wouldnt", "without", "wait", "actually", "instead", "rather",
+  ],
+  de: [
+    "nein", "nee", "nö", "ne", "nicht", "nichts", "nie", "niemals", "kein",
+    "keine", "keinen", "keinem", "keiner", "keinesfalls", "ohne", "doch",
+    "lieber", "stattdessen", "warte", "warten", "stopp", "stop",
+  ],
+};
+const DOUBT = new Set(Object.values(DOUBT_WORDS).flat());
+const turnsAround = (word: string) => DOUBT.has(word) || word.endsWith("n't");
 
 /** Marks heard words a phrase already accounts for; never part of normalized speech. */
 const TAKEN = "|";
@@ -74,19 +92,24 @@ function joinCompounds({
  * Nothing is matched when the answer is not clear, because a wrong match can
  * acknowledge an alert nobody takes care of: a low-confidence transcript, one
  * with phrases of two intents ("No, I can't acknowledge this"), and one that
- * negates the phrase ("do not acknowledge"). The step then asks again, or the
- * assistant decides.
+ * negates the phrase or takes it back ("do not acknowledge"). The step then
+ * asks again, or the assistant decides.
+ *
+ * With `maxOtherWords`, an answer that says much more than the phrase is not
+ * matched either: what else was said may change its meaning.
  */
 export function matchSpeech({
   text,
   confidence,
   rules,
   minConfidence = MIN_SPEECH_CONFIDENCE,
+  maxOtherWords,
 }: {
   text: string;
   confidence: number;
   rules: readonly CompiledIntent[];
   minConfidence?: number;
+  maxOtherWords?: number;
 }): CompiledIntent | undefined {
   if (confidence < minConfidence) return undefined;
   const phrases = rules
@@ -113,6 +136,9 @@ export function matchSpeech({
   }
   const [only] = matched;
   if (only === undefined || matched.size > 1) return undefined;
-  const negated = heard.split(/\s+/).some((word) => NEGATION.test(word));
-  return negated ? undefined : only;
+  const others = heard.split(/\s+/).filter((word) => word !== "" && word !== TAKEN);
+  if (others.some((word) => turnsAround(word))) return undefined;
+  return maxOtherWords !== undefined && others.length > maxOtherWords
+    ? undefined
+    : only;
 }

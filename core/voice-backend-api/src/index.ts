@@ -91,6 +91,7 @@ export {
   noCallResponder,
   noSpeechTranscriber,
   recognitionHints,
+  plainAnswer,
   understandSpeech,
   type ListenStepView,
 } from "./speech";
@@ -615,12 +616,23 @@ export interface CallConversationComposed {
   diagnostics?: CallConversationDiagnostics;
 }
 
+/**
+ * The most words of a reply (`respond`) that a call says. A reply aims for
+ * `maxWords`; a somewhat longer one is said to its end, because the last
+ * sentence is often the answer to the second half of a question. The person can
+ * interrupt it at any time.
+ */
+export function callReplyWordLimit({ maxWords }: { maxWords: number }): number {
+  return Math.round(maxWords * 1.7);
+}
+
 /** Shared by `compose` and `respond`: who the call is for and the limits that apply. */
 export interface CallConversationContext {
   /** The AI connection to speak through (the voice setting). */
   connectionId: string | undefined;
   variables: Record<string, string>;
   locale: string;
+  /** The words to aim for; how many of a reply are said: {@link callReplyWordLimit}. */
   maxWords: number;
   calleeUserId: string;
   signal: AbortSignal;

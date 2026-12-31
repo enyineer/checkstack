@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { callReplyWordLimit } from "@checkstack/voice-backend-api";
 import type {
   CallConversationEngine,
   CallConversationReply,
@@ -187,7 +188,9 @@ describe("createCallResponder", () => {
     const text = (reply as { text: string }).text;
     expect(text).not.toContain("*");
     expect(text).not.toContain("http");
-    expect(text.split(" ").length).toBeLessThanOrEqual(RESPOND_MAX_WORDS);
+    expect(text.split(" ").length).toBeLessThanOrEqual(
+      callReplyWordLimit({ maxWords: RESPOND_MAX_WORDS }),
+    );
   });
 
   it("answers nothing for a keywords-mode step, an unknown step, or a non-listen step", async () => {

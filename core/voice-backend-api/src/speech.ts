@@ -9,10 +9,38 @@ export interface ListenStepView {
 }
 
 /**
+ * Most words beside a phrase for it to count without asking the assistant:
+ * "okay, I'm on it now" is plain, a longer answer may say something else too.
+ */
+const MAX_WORDS_BESIDE_PHRASE = 4;
+
+/**
+ * The intent an answer plainly states, so the assistant is not asked. Undefined
+ * for an answer that says more: what else was said may change its meaning.
+ */
+export function plainAnswer({
+  text,
+  confidence,
+  step,
+}: {
+  text: string;
+  confidence: number;
+  step: ListenStepView;
+}): ReturnType<typeof matchSpeech> {
+  return matchSpeech({
+    text,
+    confidence,
+    rules: step.speech,
+    maxOtherWords: MAX_WORDS_BESIDE_PHRASE,
+  });
+}
+
+/**
  * What a provider that records and transcribes the caller's answer does with
  * the transcript, in one place so every such provider decides the same way:
- * the cheap phrase matcher first (the common answers need no AI call), then,
- * only in `assistant` mode, the call assistant. Returns the reply to put in the
+ * the cheap phrase matcher first (the common short answers need no AI call),
+ * then, only in `assistant` mode, the call assistant. When the assistant cannot
+ * answer, a phrase in a longer answer still counts. Returns the reply to put in the
  * `speech` event, or undefined when the phrase matcher handles it (or nothing
  * should).
  *
@@ -38,14 +66,17 @@ export async function understandSpeech({
 }): Promise<SpeechReply | undefined> {
   if (step.mode !== "assistant" || responder === undefined) return undefined;
   if (text.trim() === "") return undefined;
-  if (matchSpeech({ text: matchText, confidence, rules: step.speech }))
-    return undefined;
+  if (plainAnswer({ text: matchText, confidence, step })) return undefined;
   try {
-    return await responder.respond({
+    const reply = await responder.respond({
       stepId: step.id,
       transcript: text,
       ...(signal ? { signal } : {}),
     });
+    return reply?.kind === "unanswered" &&
+      matchSpeech({ text: matchText, confidence, rules: step.speech })
+      ? undefined
+      : reply;
   } catch {
     return undefined;
   }
