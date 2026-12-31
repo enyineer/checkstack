@@ -206,14 +206,12 @@ export async function seedRedisQueue({
     const incident = idSchema.parse(
       await call("incident/createIncident", { title, severity: "minor", systemIds: [systemId] }),
     );
-    await Bun.sleep(3000);
-    const jobs = await findJobs({ stack, image, marker: incident.id });
-    if (!jobs.some((job) => isEvent(job))) {
-      throw new Error(`the event about ${title} is not in Redis; found: ${jobs.map(({ queue }) => queue).join(", ")}`);
-    }
+    const jobs = await jobsAbout({ stack, image, marker: incident.id, title });
     await call("incident/resolveIncident", { id: incident.id });
     return { title, incidentId: incident.id, jobs };
   };
+  // One after the other: rc.18 cannot number incidents whose rows were written
+  // in another order than they were created in.
   const fresh = await waited({ title: FRESH });
   const stale = await waited({ title: STALE });
   console.log(`   jobs to replay from: ${[...new Set(fresh.jobs.map(({ queue }) => queue))].join(", ")}`);
@@ -236,6 +234,34 @@ export async function seedRedisQueue({
     staleRunId: run.runId,
     hookPath,
   };
+}
+
+/**
+ * The jobs about an event, once the old release has put them all into Redis: the
+ * event is there and nothing was added since the last look.
+ */
+async function jobsAbout({
+  stack,
+  image,
+  marker,
+  title,
+}: {
+  stack: Stack;
+  image: string;
+  marker: string;
+  title: string;
+}): Promise<FoundJob[]> {
+  const deadline = Date.now() + 60_000;
+  let before = -1;
+  for (;;) {
+    const jobs = await findJobs({ stack, image, marker });
+    if (jobs.length === before && jobs.some((job) => isEvent(job))) return jobs;
+    if (Date.now() > deadline) {
+      throw new Error(`the event about ${title} is not in Redis; found: ${jobs.map(({ queue }) => queue).join(", ")}`);
+    }
+    before = jobs.length;
+    await Bun.sleep(1000);
+  }
 }
 
 /** The jobs the old release ran for an event, by the queue they were in. */
@@ -312,7 +338,11 @@ const keysOf = async ({ stack, pattern }: { stack: Stack; pattern: string }): Pr
   return found.split("\n").filter(Boolean);
 };
 
-/** Needs about a minute: that long after a start the leftovers are cleaned up. */
+/**
+ * Needs about a minute: that long after a start the leftovers are cleaned up.
+ * What says that something happened once, or not at all, is judged after
+ * `settled`, so the new release had as long as the path runs to do otherwise.
+ */
 export async function verifyLeftovers({
   checks,
   baseUrl,
@@ -322,6 +352,7 @@ export async function verifyLeftovers({
   queue: { hookPath, fresh, stale },
   since = 0,
   oldPodRuns = false,
+  settled,
 }: {
   checks: Checks;
   baseUrl: string;
@@ -333,18 +364,25 @@ export async function verifyLeftovers({
   since?: number;
   /** 0.x itself continues a run that is weeks late, so with one running that says nothing. */
   oldPodRuns?: boolean;
+  /** Whatever else the path verifies on the new release meanwhile. */
+  settled?: Promise<unknown>;
 }): Promise<void> {
   const admin: ApiClient = createClient({ baseUrl, headers: adminHeaders });
   const arrived = () => upstream.webhooks.slice(since);
   const about = ({ incidentId }: Waited): number =>
     arrived().filter((hook) => hook.path === hookPath && hook.body.includes(incidentId)).length;
 
-  await checks.check("an event that waited in Redis for a minute starts its automation once", async () => {
-    await eventually({ what: "the webhook about it", check: async () => about(fresh) > 0 });
+  const once = checks.check("an event that waited in Redis for a minute starts its automation once", async () => {
+    // The new release has been busy with the rest of the path since it started,
+    // and has as long to get to this as that takes.
+    await eventually({ what: "the webhook about it", timeoutMs: 300_000, check: async () => about(fresh) > 0 });
+    await settled;
+    // Not a wait for something: it proves that nothing happens a second time.
     await Bun.sleep(5000);
     expectThat(about(fresh) === 1, `${about(fresh)} webhooks`);
   });
-  await checks.check("failed jobs stay on record and are not run again", async () => {
+  const failedKept = checks.check("failed jobs stay on record and are not run again", async () => {
+    await settled;
     const page = z
       .object({ items: z.array(z.object({ failedReason: z.string().optional() }).loose()) })
       .loose()
@@ -352,7 +390,7 @@ export async function verifyLeftovers({
     const failed = page.items.filter(({ failedReason }) => failedReason === FAILED_REASON);
     expectThat(failed.length === 2, `${failed.length} of 2 listed: ${JSON.stringify(page).slice(0, 600)}`);
   });
-  await checks.check("finished jobs the old release never removed are cleaned up", () =>
+  const cleaned = checks.check("finished jobs the old release never removed are cleaned up", () =>
     eventually({
       what: "fewer than 100 finished jobs in Redis",
       timeoutMs: 180_000,
@@ -368,6 +406,7 @@ export async function verifyLeftovers({
       },
     }),
   );
+  await Promise.all([once, failedKept, cleaned, settled]);
   await checks.check("nobody is told about what happened three weeks ago", async () => {
     const told = arrived().filter((hook) => hook.body.includes(stale.title) || hook.body.includes(stale.incidentId) || (hook.path === STALE_HOOK && !oldPodRuns));
     expectThat(told.length === 0, JSON.stringify(told).slice(0, 600));

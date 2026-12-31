@@ -1,6 +1,7 @@
 /**
  * The throwaway Docker stack of the upgrade test: one Postgres, one Redis and
- * any number of Checkstack containers (old or new image) sharing them.
+ * any number of Checkstack containers (old or new image) sharing them. Every
+ * lane of the test has its own.
  *
  * Everything created here carries one run id in its name, and `close()` removes
  * all of it including the anonymous volumes, so a failed run leaves nothing
@@ -12,9 +13,9 @@ import path from "node:path";
 
 const REPO_ROOT = path.resolve(import.meta.dir, "..", "..", "..");
 const SECCOMP = path.join(REPO_ROOT, "deploy/seccomp/checkstack-userns.json");
-const POSTGRES_IMAGE =
+export const POSTGRES_IMAGE =
   "postgres:16-alpine@sha256:32d89e53fae4fdd5b1dfc4d5b3bab30ddc63bc11828467ac89f80e4fcb9ae585";
-const REDIS_IMAGE =
+export const REDIS_IMAGE =
   "redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe";
 /** Docker Desktop reaches a loopback-published port, a Linux bridge does not. */
 const BIND = process.platform === "linux" ? "0.0.0.0" : "127.0.0.1";
@@ -97,8 +98,11 @@ export interface Stack {
     env?: Record<string, string>;
     ports?: string[];
   }): Promise<Pod>;
-  /** Remove every app and satellite container, keeping Postgres and Redis. */
-  removePods(): Promise<void>;
+  /**
+   * Remove every app and satellite container, keeping Postgres and Redis.
+   * `keep` sees each one that is still there first (its logs).
+   */
+  removePods(args: { keep: (pod: Pod) => Promise<void> }): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -131,14 +135,37 @@ async function waitUntil({
   throw new Error(`${what} did not happen within ${timeoutMs} ms`);
 }
 
-export async function startStack(): Promise<Stack> {
-  const runId = `upg-${Date.now().toString(36)}-${process.pid}`;
+export async function startStack({
+  runId,
+  onCreated,
+}: {
+  runId: string;
+  /** Told about the stack before anything is created, so it can be closed early. */
+  onCreated: (stack: Pick<Stack, "close">) => void;
+}): Promise<Stack> {
   const pg = `${runId}-pg`;
   const redis = `${runId}-redis`;
   const containers = new Set<string>();
 
   const committed = new Set<string>();
+  const pods = new Map<string, Pod>();
+  /** Container starts still running; `close` waits for them, or it misses one. */
+  const starting = new Set<Promise<unknown>>();
+  let closed = false;
+  const run = async ({ name, args }: { name: string; args: string[] }): Promise<string> => {
+    if (closed) throw new Error(`the stack is closed, ${name} is not started`);
+    containers.add(name);
+    const started = docker({ args });
+    starting.add(started);
+    try {
+      return await started;
+    } finally {
+      starting.delete(started);
+    }
+  };
   const close = async (): Promise<void> => {
+    closed = true;
+    await Promise.allSettled(starting);
     const names = [...containers].toReversed();
     if (names.length > 0) {
       await docker({ args: ["rm", "-fv", ...names], allowFailure: true });
@@ -147,6 +174,8 @@ export async function startStack(): Promise<Stack> {
     if (committed.size > 0) await docker({ args: ["rmi", "-f", ...committed], allowFailure: true });
     committed.clear();
   };
+
+  onCreated({ close });
 
   const runningPod = ({ name, baseUrl }: { name: string; baseUrl: string }): Pod => {
     let startedAt = Date.now();
@@ -165,7 +194,7 @@ export async function startStack(): Promise<Stack> {
       ]);
       return out + err;
     };
-    return {
+    const pod: Pod = {
       name,
       baseUrl,
       logs,
@@ -204,21 +233,23 @@ export async function startStack(): Promise<Stack> {
       remove: async () => {
         await docker({ args: ["rm", "-fv", name], allowFailure: true });
         containers.delete(name);
+        pods.delete(name);
       },
     };
+    pods.set(name, pod);
+    return pod;
   };
 
   try {
-    containers.add(pg);
-    await docker({
+    await run({
+      name: pg,
       args: [
         "run", "-d", "--name", pg, "-p", `${BIND}::5432`,
         "-e", "POSTGRES_USER=checkstack", "-e", "POSTGRES_PASSWORD=checkstack", "-e", "POSTGRES_DB=checkstack",
         POSTGRES_IMAGE, "-c", "max_connections=300",
       ],
     });
-    containers.add(redis);
-    await docker({ args: ["run", "-d", "--name", redis, "-p", `${BIND}::6379`, REDIS_IMAGE] });
+    await run({ name: redis, args: ["run", "-d", "--name", redis, "-p", `${BIND}::6379`, REDIS_IMAGE] });
     // An IPv4 address of the host as containers see it. host.docker.internal can
     // resolve to a unique-local IPv6 address, which the egress guard of health
     // checks refuses on purpose.
@@ -263,20 +294,25 @@ export async function startStack(): Promise<Stack> {
       });
     };
 
+    let scripts = 0;
     return {
       runId,
       redisPort,
       sql,
       redis: redisCli,
-      runScript: ({ image, script, workdir, env }) =>
-        docker({
+      runScript: ({ image, script, workdir, env }) => {
+        scripts += 1;
+        const name = `${runId}-script-${scripts}`;
+        return run({
+          name,
           args: [
-            "run", "--rm",
+            "run", "--rm", "--name", name,
             "--add-host", "host.docker.internal:host-gateway",
             ...Object.entries(env).flatMap(([key, value]) => ["-e", `${key}=${value}`]),
             "-w", workdir, "--entrypoint", "bun", image, "-e", script,
           ],
-        }),
+        }).finally(() => containers.delete(name));
+      },
       snapshot: async ({ name }) => {
         await admin({ text: `CREATE DATABASE "snapshot_${name}" TEMPLATE checkstack` });
         for (const [live, kept] of REDIS_DATABASES) await copyRedis({ from: live, to: kept });
@@ -308,8 +344,8 @@ export async function startStack(): Promise<Stack> {
           INTERNAL_URL: "http://localhost:3000",
           ...env,
         };
-        containers.add(name);
-        await docker({
+        await run({
+          name,
           args: [
             "run", "-d", "--name", name,
             "--add-host", "host.docker.internal:host-gateway",
@@ -333,8 +369,8 @@ export async function startStack(): Promise<Stack> {
           CHECKSTACK_SATELLITE_TOKEN: token,
           ...env,
         };
-        containers.add(name);
-        await docker({
+        await run({
+          name,
           args: [
             "run", "-d", "--name", name,
             "--add-host", "host.docker.internal:host-gateway",
@@ -349,10 +385,12 @@ export async function startStack(): Promise<Stack> {
         });
         return runningPod({ name, baseUrl: "" });
       },
-      removePods: async () => {
+      removePods: async ({ keep }) => {
+        for (const pod of pods.values()) await keep(pod);
         const names = [...containers].filter((name) => name !== pg && name !== redis);
         if (names.length > 0) await docker({ args: ["rm", "-fv", ...names], allowFailure: true });
         for (const name of names) containers.delete(name);
+        pods.clear();
       },
       close,
     };

@@ -5,7 +5,9 @@
  * application, telemetry tokens, a satellite token), because those are what
  * people, pipelines and agents still hold.
  *
- * Every check runs; the failures are reported together.
+ * Every check runs; the failures are reported together. Most of a check is
+ * waiting for some schedule, so checks run at the same time; one that depends on
+ * another starts after it.
  */
 import { extractErrorMessage } from "@checkstack/common";
 import { z } from "zod";
@@ -16,6 +18,8 @@ import type { Upstream } from "./upstream";
 export interface CheckResult {
   name: string;
   error?: string;
+  /** How long the check took, waiting included. */
+  ms?: number;
 }
 
 /** Runs named checks and keeps going after a failure. */
@@ -24,17 +28,46 @@ export function createChecks() {
   return {
     results,
     check: async (name: string, run: () => Promise<void>): Promise<void> => {
+      // Listed in the order the checks start, however long each takes.
+      const result: CheckResult = { name };
+      results.push(result);
+      const startedAt = Date.now();
       try {
         await run();
-        results.push({ name });
       } catch (error) {
-        results.push({ name, error: extractErrorMessage(error).slice(0, 1500) });
+        result.error = extractErrorMessage(error).slice(0, 1500);
+      } finally {
+        result.ms = Date.now() - startedAt;
       }
     },
   };
 }
 
 export type Checks = ReturnType<typeof createChecks>;
+
+/**
+ * Starts checks at once; one that names others in `after` starts when they are
+ * done, whether they passed or not. `done` resolves when every one has, and
+ * `rest()` names all that were started so far: a check that says something
+ * happened once only is judged after them, so a second time had room to show.
+ */
+export function inParallel({ checks }: { checks: Checks }) {
+  const running: Promise<void>[] = [];
+  return {
+    start: (name: string, run: () => Promise<void>, after: Promise<void>[] = []): Promise<void> => {
+      const check =
+        after.length === 0
+          ? checks.check(name, run)
+          : Promise.all(after).then(() => checks.check(name, run));
+      running.push(check);
+      return check;
+    },
+    rest: (): Promise<void>[] => [...running],
+    done: async (): Promise<void> => {
+      await Promise.all(running);
+    },
+  };
+}
 
 export function expectThat(condition: boolean, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -57,7 +90,7 @@ export async function eventually({
     } catch (error) {
       last = `: ${extractErrorMessage(error).slice(0, 400)}`;
     }
-    await Bun.sleep(1000);
+    await Bun.sleep(500);
   }
   throw new Error(`${what} did not happen within ${timeoutMs / 1000} s${last}`);
 }
@@ -156,7 +189,7 @@ export async function verifyUpgraded({
   seeded: Seeded;
   upstream: Upstream;
 }): Promise<void> {
-  const { check } = checks;
+  const { start, rest, done } = inParallel({ checks });
   const { ids } = seeded;
   const admin = createClient({ baseUrl, headers: seeded.adminHeaders });
   const anonymous = createClient({ baseUrl, headers: {} });
@@ -171,11 +204,11 @@ export async function verifyUpgraded({
   };
 
   // --- Identity and access ---------------------------------------------------
-  await check("the admin's old session still works", async () => {
+  start("the admin's old session still works", async () => {
     const profile = record.parse(await call("auth/v1/getCurrentUserProfile"));
     expectThat(profile.id === ids.admin, text(profile));
   });
-  await check("everybody signs in with the old password and keeps their access", async () => {
+  start("everybody signs in with the old password and keeps their access", async () => {
     const member = await signedIn(MEMBER);
     const operator = await signedIn(OPERATOR);
     for (const [who, client] of Object.entries({ member, operator })) {
@@ -195,7 +228,7 @@ export async function verifyUpgraded({
       expectThat(rules.includes(rule), `the custom role lost ${rule}: ${rules.join(" ")}`);
     }
   });
-  await check("an untouched Users role became Viewer", async () => {
+  start("an untouched Users role became Viewer", async () => {
     const roles = rows.parse(await call("auth/v1/getRoles"));
     expectThat(!roles.some((role) => role.id === "users"), "the Users role is still there");
     const listed = await call("auth/v1/getUsers", {});
@@ -207,7 +240,7 @@ export async function verifyUpgraded({
       `the member's roles are ${text(users.find((user) => user.id === ids.member))}`,
     );
   });
-  await check("teams, memberships and grants are kept", async () => {
+  start("teams, memberships and grants are kept", async () => {
     const team = text(await call("auth/v1/getTeam", { teamId: ids.team }));
     expectThat(team.includes(ids.member ?? "-") && team.includes(ids.operator ?? "-"), team);
     const relations = text(
@@ -215,7 +248,7 @@ export async function verifyUpgraded({
     );
     expectThat(relations.includes(ids.team ?? "-"), relations);
   });
-  await check("sign-in providers keep their settings and secrets", async () => {
+  start("sign-in providers keep their settings and secrets", async () => {
     const strategies = rows.parse(await call("auth/v1/getStrategies"));
     const ldap = strategies.find((strategy) => strategy.id === "ldap");
     expectThat(ldap?.enabled === true && text(ldap.config).includes("ldap.example.com"), text(ldap));
@@ -225,7 +258,7 @@ export async function verifyUpgraded({
   });
 
   // --- Platform settings ------------------------------------------------------
-  await check("queue, cache and retention settings are kept", async () => {
+  start("queue, cache and retention settings are kept", async () => {
     const queue = text(await call("queue/v1/getConfiguration"));
     expectThat(queue.includes('"bullmq"') && queue.includes("checkstack-prod:"), queue);
     expectThat(!queue.includes("password"), "the queue password is returned");
@@ -239,13 +272,13 @@ export async function verifyUpgraded({
     expectThat(registration.allowRegistration === false, text(registration));
     expectThat(text(await call("theme/v1/getTheme")).includes("dark"), "the theme is lost");
   });
-  await check("secrets of both old pages are there", async () => {
+  start("secrets of both old pages are there", async () => {
     const secrets = text(await call("secrets/v1/listSecrets"));
     expectThat(secrets.includes("PAYMENTS_TOKEN") && secrets.includes("GIT_TOKEN"), secrets);
   });
 
   // --- Catalog ------------------------------------------------------------------
-  await check("the catalog is complete", async () => {
+  start("the catalog is complete", async () => {
     const systems = text(await call("catalog/v1/listSystems", {}));
     for (const name of ["Checkout API", "Orders database", "Git ledger", "Git payments API"]) {
       expectThat(systems.includes(name), `${name} is missing`);
@@ -264,11 +297,11 @@ export async function verifyUpgraded({
     const dependencies = text(await call("dependency/v1/listDependencies"));
     expectThat(dependencies.includes("reads orders"), dependencies);
   });
-  await check("an on-call contact became an on-call schedule", async () => {
+  start("an on-call contact became an on-call schedule", async () => {
     const schedules = text(await call("oncall/v1/listSchedules"));
     expectThat(schedules.includes("Checkout API"), schedules);
   });
-  await check("a private system stays hidden from people without a grant", async () => {
+  start("a private system stays hidden from people without a grant", async () => {
     const denied = await anonymous
       .call({ path: "catalog/v1/listSystems", input: {} })
       .then((value) => text(value).includes("Secret project"))
@@ -277,7 +310,7 @@ export async function verifyUpgraded({
   });
 
   // --- Health checks ---------------------------------------------------------------
-  await check("checks run again on every location and stay healthy", async () => {
+  const healthy = start("checks run again on every location and stay healthy", async () => {
     await eventually({
       what: "a healthy run of Checkout HTTP in both environments, locally and on the satellite",
       timeoutMs: 120_000,
@@ -294,19 +327,19 @@ export async function verifyUpgraded({
       },
     });
   });
-  await check("problems name their environment, not its id", async () => {
+  const problemsNamed = start("problems name their environment, not its id", async () => {
     const problems = text(await call("problems/v1/listProblems", { limit: 50 }));
     const titles = [...problems.matchAll(/"title":"([^"]*)"/g)].map((match) => match[1] ?? "");
     const bare = titles.filter((title) => /[0-9a-f]{8}-[0-9a-f]{4}-/.test(title));
     expectThat(bare.length === 0, bare.join("; "));
-  });
-  await check("every example automation is offered", async () => {
+  }, [healthy]);
+  start("every example automation is offered", async () => {
     const templates = text(await call("automation/v1/listAutomationTemplates", {}));
     for (const id of ["healthcheck.recheck-after-maintenance-or-incident", "catalog.record-last-incident-on-systems"]) {
       expectThat(templates.includes(id), `${id} is missing`);
     }
   });
-  await check("a config above a newer limit can be edited without touching it", async () => {
+  start("a config above a newer limit can be edited without touching it", async () => {
     const configuration = record.parse(await call("healthcheck/v1/getConfiguration", { id: ids.httpCheck }));
     const config = record.parse(configuration.config);
     expectThat(config.timeout === 700_000, `the timeout is ${text(config.timeout)}`);
@@ -315,15 +348,15 @@ export async function verifyUpgraded({
       body: { name: "Checkout HTTP (edited)", config, collectors: configuration.collectors },
     });
     await call("healthcheck/v1/updateConfiguration", { id: ids.httpCheck, body: { name: "Checkout HTTP" } });
-  });
-  await check("history from before the upgrade is kept", async () => {
+  }, [healthy, problemsNamed]);
+  start("history from before the upgrade is kept", async () => {
     const history = z
       .object({ runs: z.array(record), total: z.number() })
       .loose()
       .parse(await call("healthcheck/v1/getDetailedHistory", { systemId: ids.database, configurationId: ids.flakyCheck, limit: 5, sortOrder: "asc" }));
     expectThat(Date.parse(String(history.runs[0]?.timestamp)) < upgradedAt, "no run from before the upgrade");
   });
-  await check("thresholds and retention are converted", async () => {
+  start("thresholds and retention are converted", async () => {
     const associations = z
       .array(z.object({ configurationId: z.string(), recoverySeconds: z.number().nullish() }).loose())
       .parse(await call("healthcheck/v1/getSystemAssociations", { systemId: ids.checkout }));
@@ -331,7 +364,7 @@ export async function verifyUpgraded({
     expectThat(http?.recoverySeconds === 60, `3 good runs at 30 s became ${text(http?.recoverySeconds)}`);
     expectThat(text(http).includes('"dailyRetentionDays":400'), text(http));
   });
-  await check("a script check still reads its secret", async () => {
+  start("a script check still reads its secret", async () => {
     await eventually({
       what: "a healthy script run",
       timeoutMs: 120_000,
@@ -343,7 +376,7 @@ export async function verifyUpgraded({
       },
     });
   });
-  await check("anomaly sensitivity became a level and the mute is kept", async () => {
+  start("anomaly sensitivity became a level and the mute is kept", async () => {
     const config = text(
       await call("anomaly/v1/getAnomalyAssignmentConfig", { systemId: ids.checkout, configurationId: ids.httpCheck }),
     );
@@ -351,20 +384,20 @@ export async function verifyUpgraded({
     const mutes = text(await call("anomaly/v1/listAnomalyNotificationMutes", { systemId: ids.checkout }));
     expectThat(mutes.includes("latencyMs"), mutes);
   });
-  await check("the SLO is kept", async () => {
+  start("the SLO is kept", async () => {
     const slo = text(await call("slo/v1/getObjective", { id: ids.slo }));
     expectThat(slo.includes("99.9"), slo);
   });
 
   // --- Notifications -----------------------------------------------------------------
-  await check("every subscription became a follow", async () => {
+  const follows = start("every subscription became a follow", async () => {
     const follows = z
       .array(z.object({ resourceKey: z.string(), alertTypeIds: z.array(z.string()).nullable() }).loose())
       .parse(await call("notification/v1/listMyFollows"));
     const total = follows.reduce((sum, follow) => sum + (follow.alertTypeIds?.length ?? 0), 0);
     expectThat(total === Number(ids.subscriptions), `${ids.subscriptions} subscriptions became ${total}: ${text(follows)}`);
   });
-  await check("a message still reaches the person's old channel", async () => {
+  const message = start("a message still reaches the person's old channel", async () => {
     const before = upstream.webhooks.length;
     const incident = z.object({ id: z.string() }).loose().parse(
       await call("incident/v1/createIncident", { title: "After the upgrade", severity: "major", systemIds: [ids.checkout] }),
@@ -380,8 +413,8 @@ export async function verifyUpgraded({
         upstream.webhooks.slice(before).some((hook) => hook.path === "/hook/automation" && hook.body.includes("incident.created")),
     });
     await call("incident/v1/resolveIncident", { id: incident.id });
-  });
-  await check("channel settings are kept", async () => {
+  }, [follows]);
+  start("channel settings are kept", async () => {
     const strategies = rows.parse(await call("notification/v1/getDeliveryStrategies"));
     const of = (id: string) => strategies.find((strategy) => strategy.qualifiedId === id);
     const smtp = of("notification-smtp.smtp");
@@ -391,7 +424,7 @@ export async function verifyUpgraded({
   });
 
   // --- Automations -----------------------------------------------------------------------
-  await check("automations are converted and run", async () => {
+  start("automations are converted and run", async () => {
     const list = text(await call("automation/v1/listAutomations", {}));
     for (const name of ["Incident webhook", "Slow checkout", "Every minute", "Git automation"]) {
       expectThat(list.includes(name), `${name} is missing`);
@@ -413,18 +446,7 @@ export async function verifyUpgraded({
     });
     expectThat(text(await call("automation/v1/listMigrationFailures")).includes('"items":[]'), "a migration failed");
   });
-  await check("a run that was waiting during the upgrade goes on, once", async () => {
-    await eventually({
-      what: "the step after the delay",
-      timeoutMs: 240_000,
-      check: async () => upstream.webhooks.some((hook) => hook.path === WAITED_HOOK),
-    });
-    const times = upstream.webhooks.filter((hook) => hook.path === WAITED_HOOK).length;
-    expectThat(times === 1, `it ran ${times} times`);
-    const runs = text(await call("automation/v1/listRuns", { automationId: ids.waitingAutomation, limit: 5 }));
-    expectThat(runs.includes('"status":"success"'), runs.slice(0, 900));
-  });
-  await check("a script that returns externalId still reports its reference", async () => {
+  start("a script that returns externalId still reports its reference", async () => {
     await eventually({
       what: "a successful run of Incident webhook with its ticket",
       check: async () => {
@@ -442,10 +464,10 @@ export async function verifyUpgraded({
         return text(own).includes('"externalId":"TICKET-7"');
       },
     });
-  });
+  }, [message]);
 
   // --- Incidents, maintenances, announcements --------------------------------------------
-  await check("incidents, maintenances and announcements are kept", async () => {
+  start("incidents, maintenances and announcements are kept", async () => {
     const incident = text(await call("incident/v1/getIncident", { id: ids.incident }));
     expectThat(incident.includes("Root cause found") && incident.includes("https://example.com/t/1"), incident);
     const maintenance = text(await call("maintenance/v1/getMaintenance", { id: ids.maintenance }));
@@ -455,7 +477,7 @@ export async function verifyUpgraded({
   });
 
   // --- Telemetry --------------------------------------------------------------------------
-  await check("shippers push with their old tokens to the old addresses", async () => {
+  start("shippers push with their old tokens to the old addresses", async () => {
     const marker = `after-${crypto.randomUUID()}`;
     await pushTelemetry({ baseUrl, seeded, marker });
     await eventually({
@@ -463,9 +485,10 @@ export async function verifyUpgraded({
       check: async () => text(await call("logstream/v1/searchEvents", { streamId: ids.logStream, text: marker })).includes(marker),
     });
   });
-  await check("the scrape source keeps running", async () => {
+  start("the scrape source keeps running", async () => {
     await eventually({
       what: "a successful scrape",
+      timeoutMs: 120_000,
       check: async () => {
         const source = record.parse(await call("telemetry/v1/getSource", { id: ids.scrape }));
         return source.lastError === null && Date.parse(String(source.lastRunAt)) > upgradedAt;
@@ -474,7 +497,7 @@ export async function verifyUpgraded({
   });
 
   // --- Dashboards and status pages ---------------------------------------------------------
-  await check("dashboards, their widgets and the home dashboards are kept", async () => {
+  start("dashboards, their widgets and the home dashboards are kept", async () => {
     const dashboard = text(await call("dashboards/v1/getDashboard", { id: ids.dashboard }));
     expectThat(dashboard.includes("healthcheck.metrics") && dashboard.includes("dashboards.text"), dashboard);
     const pins = text(await call("dashboards/v1/getHomePins"));
@@ -482,7 +505,7 @@ export async function verifyUpgraded({
     const home = text(await call("dashboards/v1/getDashboard", { id: ids.homeDashboard }));
     expectThat(home.includes("viewer"), `the role "users" was not rewritten: ${home.slice(0, 400)}`);
   });
-  await check("the published status page still answers visitors, with every block", async () => {
+  start("the published status page still answers visitors, with every block", async () => {
     const page = z
       .object({ blocks: z.array(z.object({ id: z.string(), data: z.unknown() }).loose()) })
       .loose()
@@ -497,24 +520,26 @@ export async function verifyUpgraded({
     expectThat(block("m").includes("Database upgrade"), `maintenance: ${block("m")}`);
     const subscribers = text(await call("statuspage/v1/listStatusPageSubscribers", { statusPageId: ids.statusPage }));
     expectThat(subscribers.includes("customer@example.com"), subscribers);
-  });
+  }, [message]);
 
   // --- Integrations, AI, packages, GitOps -----------------------------------------------------
-  await check("integration connections keep their secrets", async () => {
+  start("integration connections keep their secrets", async () => {
     const jira = text(await call("integration/v1/getConnection", { id: ids.jira }));
     expectThat(jira.includes("bot@example.com") && jira.includes("apiToken"), jira);
     expectThat(text(await call("ai/v1/listSkills")).includes("How to triage"), "the AI skill is lost");
   });
-  await check("installed script packages are ready without downloading them again", async () => {
+  start("installed script packages are ready without downloading them again", async () => {
     await eventually({
       what: "the package install state",
+      timeoutMs: 120_000,
       check: async () => record.parse(await call("script-packages/v1/getInstallState")).status === "ready",
     });
   });
-  await check("the Git repository written for the old release keeps syncing", async () => {
+  start("the Git repository written for the old release keeps syncing", async () => {
     await call("gitops/v1/triggerSync", { providerId: ids.gitProvider });
     await eventually({
       what: "a sync without errors",
+      timeoutMs: 120_000,
       check: async () => {
         const provenance = z
           .object({ items: z.array(z.object({ entityName: z.string(), status: z.string(), errorMessage: z.string().nullable() }).loose()) })
@@ -529,7 +554,7 @@ export async function verifyUpgraded({
   });
 
   // --- Old clients ---------------------------------------------------------------------------------
-  await check("a pipeline written for 0.x keeps working with its old key", async () => {
+  start("a pipeline written for 0.x keeps working with its old key", async () => {
     const pipeline = createClient({ baseUrl, headers: seeded.applicationHeaders });
     const systems = text(await pipeline.call({ path: "catalog/getSystems", input: {} }));
     expectThat(systems.includes("Checkout API"), systems.slice(0, 300));
@@ -550,8 +575,8 @@ export async function verifyUpgraded({
     expectThat(rest.ok && restBody.includes("Checkout API"), `REST answered ${rest.status}`);
     const gone = await pipeline.call({ path: "catalog/createView", input: { name: "x", configuration: {} } }).catch(String);
     expectThat(String(gone).includes("410") && String(gone).includes("saved catalog views"), String(gone));
-  });
-  await check("a person subscribes and unsubscribes with the old calls", async () => {
+  }, [message]);
+  start("a person subscribes and unsubscribes with the old calls", async () => {
     // A system the admin did not follow before.
     const { systems } = z
       .object({ systems: z.array(z.object({ id: z.string(), name: z.string() }).loose()) })
@@ -562,10 +587,10 @@ export async function verifyUpgraded({
     const status = record.parse(await call("notification/getMySubscriptionStatus", { groupIds: [groupId] }));
     expectThat(status[groupId] === true, text(status));
     await call("notification/unsubscribe", { groupId });
-  });
+  }, [message]);
 
   // --- What the admin is told -------------------------------------------------------------------------
-  await check("the admin sees what changed, and nobody else does", async () => {
+  start("the admin sees what changed, and nobody else does", async () => {
     const summary = z
       .object({ upgrade: record.nullable(), entries: z.array(z.object({ id: z.string() }).loose()) })
       .parse(await call("updates/v1/getUpgradeSummary"));
@@ -582,4 +607,23 @@ export async function verifyUpgraded({
     const denied = await member.call({ path: "updates/v1/getUpgradeSummary" }).then(() => false).catch(() => true);
     expectThat(denied, "a member can read the upgrade summary");
   });
+  start("a run that was waiting during the upgrade goes on, once", async () => {
+    await eventually({
+      what: "the step after the delay",
+      timeoutMs: 240_000,
+      check: async () => upstream.webhooks.some((hook) => hook.path === WAITED_HOOK),
+    });
+    // The step's webhook arrives a moment before the run is recorded as done.
+    await eventually({
+      what: "the run finishing",
+      check: async () => {
+        const runs = text(await call("automation/v1/listRuns", { automationId: ids.waitingAutomation, limit: 5 }));
+        expectThat(runs.includes('"status":"success"'), runs.slice(0, 900));
+        return true;
+      },
+    });
+    const times = upstream.webhooks.filter((hook) => hook.path === WAITED_HOOK).length;
+    expectThat(times === 1, `it ran ${times} times`);
+  }, rest());
+  await done();
 }
