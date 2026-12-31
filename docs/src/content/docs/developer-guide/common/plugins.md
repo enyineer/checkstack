@@ -197,7 +197,7 @@ export const incidentContract = {
 
 | Variant of `ai` | Meaning |
 | --- | --- |
-| `{ label, effect: "read", description, id?, transports?, core?, callAssistant?, projectResult? }` | A read tool. `description` may name other tools with `{{tool:<id>}}`. |
+| `{ label, effect: "read", description, id?, transports?, core?, callAssistant?, callAssistantFirst?, projectResult? }` | A read tool. `description` may name other tools with `{{tool:<id>}}`. |
 | `{ label, effect: "mutate" \| "destructive", description, preview?, ... }` | A generated write tool. Its dry run checks the call against the input schema and reports every issue at once; the call then runs as the user with the procedure's own access rules. |
 | `{ exclude: "<specific reason>" }` | Deliberately not a tool: credentials, binary or streaming plumbing, or the AI mechanism itself. |
 | `{ handTool: <ref> }` | A hand-written tool covers this procedure. `<ref>` is made with `defineAiToolRef` in the owning `*-common` package. |
