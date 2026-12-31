@@ -13,7 +13,7 @@ An automation definition is `triggers` + optional `conditions` + ordered `action
 name: "Page on sustained latency"
 mode: single                     # single | parallel | queued | restart
 concurrency_scope: context_key   # automation (default) | context_key
-max_runs: 10                     # only used by parallel and queued
+max_runs: 10                     # only used by parallel
 triggers:
   - event: healthcheck.numeric_state
     config: { field: latencyMs, above: 500 }

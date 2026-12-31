@@ -194,9 +194,17 @@ Hooks of the plugin:
 
 1. A trigger fires - a setup-backed schedule tick, or a reactive entity change. A change to a domain's [entity state](/checkstack/developer-guide/backend/automations/entity-state-machine/) is routed through the [two-stage dispatch pipeline](/checkstack/developer-guide/backend/automations/reactive-dispatch/): Stage 1 (one instance claims) derives the qualified trigger event id(s) and the waiting runs to wake, and Stage 2 fans a per-run job out across instances.
 2. The trigger fan-in resolves the `contextKey`, pre-resolves live state into scope (`health.*`, the full health snapshot, and `state.<kind>.<id>`, the small view each reactive entity declares), and evaluates the trigger `filter` and pre-run `conditions`.
-3. Concurrency is applied per `mode` (single / parallel / queued / restart), scoped per `concurrency_scope` (whole automation, or per context key). The check-then-create is serialized under a transaction-scoped advisory lock keyed on `(automationId, scope)`, so two concurrent fires (or a dwell-fire racing a fresh fire, or two pods) can't both pass a `single`-mode "no active run" check and both start a run. The lock covers only the decision and the insert of the run, never its execution. The delivery that caused the run is stored on it (`dispatchKey`), so a repeated delivery starts no second run.
+3. Concurrency is applied per `mode` (single / parallel / queued / restart), scoped per `concurrency_scope` (whole automation, or per context key). The check-then-create is serialized under a transaction-scoped advisory lock keyed on `(automationId, scope)`, so two concurrent fires (or a dwell-fire racing a fresh fire, or two pods) can't both pass a `single`-mode "no active run" check and both start a run. The lock covers only the decision and the insert of the run, never its execution. The delivery that caused the run is stored on it (`dispatchKey`), so a repeated delivery starts no second run. In `queued` mode a busy bucket stores the run as `pending` instead, see [Waiting runs](#waiting-runs).
 4. The engine walks the action tree, persisting a step row per action and a durable scope snapshot after each step.
 5. Suspending actions persist a durable lock; the run resumes when woken, on the instance that takes over its lease. `delay` / `wait_for_trigger` / a `for:` dwell enqueue a wake job (or wait for a matching event); a reactive `wait_until` records wake-index rows and a single timeout timer instead, and is woken by a relevant entity change. A stalled-run sweeper is the restart-safety backstop.
+
+### Waiting runs
+
+`mode: queued` keeps its queue in `automation_runs`: a waiting run is a row with status `pending`, ordered by `queued_at` (database clock). The filter and conditions are evaluated on arrival; the payload and actor are stored with the row. No state row exists until the run starts.
+
+A run starts when no run of its bucket is `running` or `waiting`. The decision is taken under the same advisory lock as the arrival of an event, and `pending` becomes `running` (with the run state) in one conditional update, so no instance starts a run twice. A run that ends enqueues a job on `automation-queue-drain` (`dispatch/run-queue.ts`); the stalled-run sweeper asks again for every automation with waiting runs, which covers an instance that died in between. A new event counts `pending` runs as active, so it never passes them.
+
+Limits: 100 waiting runs per bucket (`QUEUE_LIMIT`), 1000 per automation (`AUTOMATION_QUEUE_LIMIT`). Beyond them a `skipped` run records the event.
 
 Every suspend survives a process restart: the durable row is the source of truth, the queue job is just the wake signal, and one instance at a time holds the lease of a run, so no run double-fires.
 

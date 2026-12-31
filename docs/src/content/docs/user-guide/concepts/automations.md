@@ -289,12 +289,27 @@ When an automation fires again while an earlier run is still going, the **mode**
 
 - `single`: ignore the new event while a run is in progress. A run that waits (a delay, a wait step, a step that is tried again later) is in progress too, so use `parallel` when every event must be delivered.
 - `parallel`: start another run, up to the most runs at the same time (`max_runs`).
-- `queued`: accept the new run up to the most runs at the same time (`max_runs`) (today it behaves like `parallel`).
+- `queued`: run one at a time. A new event waits and its run starts when the run before it has ended, in the order the events arrived. `max_runs` is not used.
 - `restart`: cancel the in-flight run and start fresh. A step that is being executed at that moment finishes, and no further step of the old run starts. The same happens when you cancel a run yourself.
 
 With `concurrency_scope: context_key` the mode applies per context (per system, per issue) instead of to the whole automation.
 
-In the editor these are under **Advanced**. **If it is already running** offers **Skip the new event** (`single`), **Run both** (`parallel`), **Wait, then run** (`queued`) and **Stop the old run** (`restart`). **What counts as already running** is **Any run of this automation** or **A run about the same thing**. **Most runs at the same time** appears only for `parallel` and `queued`, which are the ones that use it.
+In the editor these are under **Advanced**. **If it is already running** offers **Skip the new event** (`single`), **Run both** (`parallel`), **Wait, then run** (`queued`) and **Stop the old run** (`restart`). **What counts as already running** is **Any run of this automation** or **A run about the same thing**. **Most runs at the same time** appears only for `parallel`, which is the one that uses it.
+
+In `single` and `parallel` mode, an event that arrives while the automation is busy starts nothing and leaves no run. Use `queued` when every event must be handled.
+
+### Waiting runs (`queued`)
+
+A waiting run is in the run list as **Waiting for the run before it**. You can open it and press **Cancel run**; the next one then takes its turn.
+
+- **The event is judged when it arrives.** The trigger filter and the conditions are evaluated once, then. The run keeps the data of the event as it was at that moment. Live state, and results of earlier runs, are read when the run starts.
+- **A run that waits is in progress.** A run that sits in a delay or a wait step keeps the next one waiting until it ends.
+- **Every end counts.** The next run starts after a run succeeded, failed, was canceled or timed out. It also survives a restart of Checkstack. If starting it gets lost, a periodic check starts it within about a minute.
+- **The queue has a limit.** At most 100 runs wait per concurrency group (the whole automation, or one system or issue), and at most 1000 per automation. An event beyond that is recorded as a run with the status **Skipped** and the reason.
+- **Turning an automation off cancels what waits.** Deleting it removes its runs.
+- **Runs you start by hand do not wait**, but events wait for them.
+
+A step that opens something your next run must see is safe in this mode: the next run starts only after the previous one has ended.
 
 ## When a step or a server fails
 
