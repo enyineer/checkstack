@@ -1,0 +1,2018 @@
+{
+  "versions": {
+    "core/ai-backend/src/openai-provider.ts": {
+      "release": [
+        1
+      ],
+      "current": [
+        1
+      ]
+    },
+    "core/announcement-backend/src/status-page-widget.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/anomaly-backend/src/automation-outcomes.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/anomaly-backend/src/config.ts": {
+      "release": [
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        2,
+        2
+      ],
+      "olderPods": {
+        "2": "Kept in the version 1 form in the database (storedAnomalySettings, migration 0011)."
+      }
+    },
+    "core/anomaly-common/src/problems.ts": {
+      "release": [],
+      "current": [
+        1,
+        1
+      ]
+    },
+    "core/auth-backend/src/meta-config.ts": {
+      "release": [
+        1
+      ],
+      "current": [
+        1
+      ]
+    },
+    "core/auth-backend/src/test-strategies.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/automation-backend-api/src/action-types.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/automation-backend-api/src/numeric-state-trigger.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/automation-backend/src/ai-action.ts": {
+      "release": [
+        1
+      ],
+      "current": [
+        1
+      ]
+    },
+    "core/automation-backend/src/automation-writes.test-fakes.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/automation-backend/src/builtin-actions.ts": {
+      "release": [
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1
+      ]
+    },
+    "core/automation-backend/src/builtin-triggers.ts": {
+      "release": [
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1
+      ]
+    },
+    "core/automation-backend/src/dispatch/outcome-test-fixtures.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/automation-backend/src/dispatch/test-fixtures.ts": {
+      "release": [
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1
+      ]
+    },
+    "core/automation-backend/src/problems.ts": {
+      "release": [],
+      "current": [
+        1,
+        1
+      ]
+    },
+    "core/automation-backend/src/trigger-registry.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/automation-common/src/problems.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "core/backend/src/integration/plugin-lifecycle.fixture.ts": {
+      "release": [],
+      "current": [
+        1,
+        1
+      ]
+    },
+    "core/backend/src/services/cache-manager.ts": {
+      "release": [],
+      "current": [
+        0,
+        1
+      ]
+    },
+    "core/backend/src/services/queue-manager.ts": {
+      "release": [],
+      "current": [
+        0,
+        1
+      ]
+    },
+    "core/catalog-backend/src/automations.ts": {
+      "release": [
+        1
+      ],
+      "current": [
+        1
+      ]
+    },
+    "core/common/src/api-version.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/common/src/config-versioning.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "core/common/src/plugin-metadata.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/create-checkstack-plugin/src/test/plugin-versions.ts": {
+      "release": [],
+      "current": [
+        1,
+        1
+      ]
+    },
+    "core/dashboards-backend/src/ai/test-fixtures.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/dashboards-common/src/building-blocks.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "core/dependency-backend/src/automations.ts": {
+      "release": [
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1
+      ]
+    },
+    "core/embed-common/src/limits.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/gitops-common/src/problems.ts": {
+      "release": [],
+      "current": [
+        1,
+        1
+      ]
+    },
+    "core/healthcheck-backend/src/automation-outcomes.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/healthcheck-backend/src/automations.ts": {
+      "release": [
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "core/healthcheck-backend/src/state-thresholds-migrations.ts": {
+      "release": [
+        1
+      ],
+      "current": [
+        1,
+        2
+      ],
+      "olderPods": {
+        "2": "Kept in the version 1 form in the database (storedStateThresholds, migration 0032)."
+      }
+    },
+    "core/healthcheck-backend/src/status-page/widgets.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "core/healthcheck-common/src/dashboard-data-sources.ts": {
+      "release": [],
+      "current": [
+        1,
+        1
+      ]
+    },
+    "core/healthcheck-common/src/problems.ts": {
+      "release": [],
+      "current": [
+        1,
+        1
+      ]
+    },
+    "core/incident-backend/src/automation-outcomes.ts": {
+      "release": [],
+      "current": [
+        1,
+        1
+      ]
+    },
+    "core/incident-backend/src/automations.ts": {
+      "release": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "core/incident-backend/src/status-page-widget.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/integration-backend/src/connection-credentials-migration.ts": {
+      "release": [
+        1
+      ],
+      "current": [
+        2
+      ],
+      "olderPods": {
+        "2": "A backup record. An older release never reads it back."
+      }
+    },
+    "core/integration-backend/src/connection-store.ts": {
+      "release": [
+        1
+      ],
+      "current": [
+        1
+      ]
+    },
+    "core/logstream-backend/src/health/pattern-metric-collector.ts": {
+      "release": [
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "core/logstream-backend/src/health/pattern-occurrence-collector.ts": {
+      "release": [
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "core/logstream-backend/src/health/strategy.ts": {
+      "release": [
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "core/logstream-backend/src/health/window-metrics-collector.ts": {
+      "release": [
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "core/logstream-backend/src/ingest/push/source-type.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/logstream-backend/src/ingest/satellite-handler.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/logstream-backend/src/ingest/syslog/source-type.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/logstream-common/src/dashboard-data-source.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/logstream-common/src/problems.ts": {
+      "release": [],
+      "current": [
+        1,
+        1
+      ]
+    },
+    "core/maintenance-backend/src/automations.ts": {
+      "release": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "core/maintenance-backend/src/status-page-widget.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/metricstream-backend/src/health/metric-window-collector.ts": {
+      "release": [
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "core/metricstream-backend/src/health/strategy.ts": {
+      "release": [
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "core/metricstream-backend/src/satellite/forward-capability.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/metricstream-backend/src/sources/prometheus/source-type.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/metricstream-backend/src/sources/push/source-type.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/metricstream-common/src/dashboard-data-source.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/metricstream-common/src/problems.ts": {
+      "release": [],
+      "current": [
+        1,
+        1
+      ]
+    },
+    "core/notification-backend/src/automations.ts": {
+      "release": [
+        1
+      ],
+      "current": [
+        1
+      ]
+    },
+    "core/notification-backend/src/identity-settings.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/notification-backend/src/strategy-service.ts": {
+      "release": [
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1
+      ]
+    },
+    "core/oncall-backend/src/acknowledge-action.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/oncall-backend/src/automations.ts": {
+      "release": [],
+      "current": [
+        1,
+        1
+      ]
+    },
+    "core/oncall-backend/src/fixtures/paging-sync-fixture.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/oncall-backend/src/providers.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/problems-common/src/test-fixtures.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "core/queue-common/src/problems.ts": {
+      "release": [],
+      "current": [
+        1,
+        1
+      ]
+    },
+    "core/satellite-common/src/constants.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/satellite-common/src/problems.ts": {
+      "release": [],
+      "current": [
+        1,
+        1
+      ]
+    },
+    "core/script-packages-common/src/problems.ts": {
+      "release": [],
+      "current": [
+        1,
+        1
+      ]
+    },
+    "core/secrets-backend/src/backend-config-store.ts": {
+      "release": [
+        1
+      ],
+      "current": [
+        2
+      ],
+      "olderPods": {
+        "2": "Written only when somebody saves it (a read keeps the row's version); The upgrade guide stops every 0.x replica first. A replica left running would not know the chosen secret backend after such a save."
+      }
+    },
+    "core/slo-backend/src/automation-outcomes.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/slo-common/src/dashboard-data-source.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/slo-common/src/problems.ts": {
+      "release": [],
+      "current": [
+        1,
+        1
+      ]
+    },
+    "core/status-page-backend/src/content-widgets.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/storage-backend/src/adapter-config.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/storage-backend/src/test-support/memory.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/storage-backend/src/testing.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/telemetry-backend/src/derive-sources/log-to-metric.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/telemetry-backend/src/derive-sources/log-to-trace.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/telemetry-backend/src/satellite/pull-capability.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/telemetry-common/src/problems.ts": {
+      "release": [],
+      "current": [
+        1,
+        1
+      ]
+    },
+    "core/tracestream-backend/src/health/operation-latency-collector.ts": {
+      "release": [
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "core/tracestream-backend/src/health/strategy.ts": {
+      "release": [
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "core/tracestream-backend/src/health/window-collector.ts": {
+      "release": [
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "core/tracestream-backend/src/ingest/push-source-type.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/tracestream-backend/src/satellite/handler.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/tracestream-common/src/dashboard-data-source.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/tracestream-common/src/problems.ts": {
+      "release": [],
+      "current": [
+        1,
+        1
+      ]
+    },
+    "core/triage-backend/src/acknowledge-action.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/usage-reporting-common/src/report.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/voice-backend-api/src/testing.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/voice-backend/src/assistant-settings.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/voice-backend/src/fake-provider.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/voice-backend/src/flow-nodes/built-in.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "core/voice-backend/src/library/library-service.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/voice-backend/src/provider-config.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "core/voice-backend/src/strategy.ts": {
+      "release": [],
+      "current": [
+        1,
+        1
+      ]
+    },
+    "core/voice-common/src/problems.ts": {
+      "release": [],
+      "current": [
+        1,
+        1
+      ]
+    },
+    "plugins/auth-credential-backend/src/index.ts": {
+      "release": [
+        1
+      ],
+      "current": [
+        1
+      ]
+    },
+    "plugins/auth-github-backend/src/index.ts": {
+      "release": [
+        2
+      ],
+      "current": [
+        2
+      ]
+    },
+    "plugins/auth-ldap-backend/src/index.ts": {
+      "release": [
+        4
+      ],
+      "current": [
+        6
+      ],
+      "olderPods": {
+        "5": "Written only when somebody saves it (a read keeps the row's version); The upgrade guide stops every 0.x replica first. A replica left running would refuse LDAP sign-ins after such a save.",
+        "6": "Written only when somebody saves it (a read keeps the row's version); The upgrade guide stops every 0.x replica first. A replica left running would refuse LDAP sign-ins after such a save."
+      }
+    },
+    "plugins/auth-saml-backend/src/index.ts": {
+      "release": [
+        3
+      ],
+      "current": [
+        4
+      ],
+      "olderPods": {
+        "4": "Written only when somebody saves it (a read keeps the row's version); The upgrade guide stops every 0.x replica first. A replica left running would refuse SAML sign-ins after such a save."
+      }
+    },
+    "plugins/cache-memory-backend/src/plugin.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "plugins/cache-redis-backend/src/plugin.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "plugins/collector-hardware-backend/src/collectors/cpu.ts": {
+      "release": [
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/collector-hardware-backend/src/collectors/disk.ts": {
+      "release": [
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/collector-hardware-backend/src/collectors/memory.ts": {
+      "release": [
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-browser-backend/src/flow-collector.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-browser-backend/src/strategy.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-browser-common/src/steps.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "plugins/healthcheck-container-backend/src/collectors/stats-collector.ts": {
+      "release": [
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-container-backend/src/collectors/status-collector.ts": {
+      "release": [
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-container-backend/src/strategy.ts": {
+      "release": [
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-dns-backend/src/consistency-collector.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-dns-backend/src/lookup-collector.ts": {
+      "release": [
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-dns-backend/src/strategy.ts": {
+      "release": [
+        1,
+        2,
+        2
+      ],
+      "current": [
+        1,
+        2,
+        2
+      ]
+    },
+    "plugins/healthcheck-domain-backend/src/expiry-collector.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-domain-backend/src/strategy.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-grpc-backend/src/health-collector.ts": {
+      "release": [
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-grpc-backend/src/strategy.ts": {
+      "release": [
+        1,
+        2,
+        2
+      ],
+      "current": [
+        1,
+        2,
+        3
+      ],
+      "olderPods": {
+        "3": "Written only when somebody saves it (a read keeps the row's version); the check config is stored without a version and an older pod reads it assume-v1 and drops the new field (off unless somebody turns it on)."
+      }
+    },
+    "plugins/healthcheck-http-backend/src/flow-collector.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-http-backend/src/request-collector.ts": {
+      "release": [
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-http-backend/src/strategy.ts": {
+      "release": [
+        1,
+        3,
+        3
+      ],
+      "current": [
+        1,
+        3,
+        4
+      ],
+      "olderPods": {
+        "4": "Written only when somebody saves it (a read keeps the row's version); the check config is stored without a version and an older pod reads it assume-v1 and drops the new field (off unless somebody turns it on)."
+      }
+    },
+    "plugins/healthcheck-http-common/src/flow-model.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "plugins/healthcheck-imap-backend/src/mailbox-collector.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-imap-backend/src/session-collector.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-imap-backend/src/strategy.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-jenkins-backend/src/collectors/build-history.ts": {
+      "release": [
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-jenkins-backend/src/collectors/job-status.ts": {
+      "release": [
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-jenkins-backend/src/collectors/node-health.ts": {
+      "release": [
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-jenkins-backend/src/collectors/queue-info.ts": {
+      "release": [
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-jenkins-backend/src/collectors/server-info.ts": {
+      "release": [
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-jenkins-backend/src/strategy.ts": {
+      "release": [
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-kubernetes-backend/src/cronjob-collector.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-kubernetes-backend/src/nodes-collector.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-kubernetes-backend/src/pods-collector.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-kubernetes-backend/src/strategy.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-kubernetes-backend/src/workload-collector.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-ldap-backend/src/bind-collector.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-ldap-backend/src/search-collector.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-ldap-backend/src/strategy.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-mail-roundtrip-backend/src/delivery-collector.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-mail-roundtrip-backend/src/strategy.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-mqtt-backend/src/retained-collector.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-mqtt-backend/src/roundtrip-collector.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-mqtt-backend/src/session-collector.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-mqtt-backend/src/strategy.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-mysql-backend/src/query-collector.ts": {
+      "release": [
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-mysql-backend/src/strategy.ts": {
+      "release": [
+        1,
+        2,
+        2
+      ],
+      "current": [
+        1,
+        2,
+        3
+      ],
+      "olderPods": {
+        "3": "Written only when somebody saves it (a read keeps the row's version); the check config is stored without a version and an older pod reads it assume-v1 and drops the new field (off unless somebody turns it on)."
+      }
+    },
+    "plugins/healthcheck-ping-backend/src/ping-collector.ts": {
+      "release": [
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-ping-backend/src/strategy.ts": {
+      "release": [
+        1,
+        2,
+        2
+      ],
+      "current": [
+        1,
+        2,
+        2
+      ]
+    },
+    "plugins/healthcheck-pop3-backend/src/mailbox-collector.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-pop3-backend/src/session-collector.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-pop3-backend/src/strategy.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-postgres-backend/src/query-collector.ts": {
+      "release": [
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-postgres-backend/src/strategy.ts": {
+      "release": [
+        1,
+        2,
+        2
+      ],
+      "current": [
+        1,
+        2,
+        3
+      ],
+      "olderPods": {
+        "3": "Written only when somebody saves it (a read keeps the row's version); the check config is stored without a version and an older pod reads it assume-v1 and drops the new field (off unless somebody turns it on)."
+      }
+    },
+    "plugins/healthcheck-push-backend/src/ping-collector.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-push-backend/src/strategy.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-rcon-backend/src/collectors/minecraft-players.ts": {
+      "release": [
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-rcon-backend/src/collectors/minecraft-server.ts": {
+      "release": [
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-rcon-backend/src/collectors/source-players.ts": {
+      "release": [
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-rcon-backend/src/collectors/source-status.ts": {
+      "release": [
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-rcon-backend/src/command-collector.ts": {
+      "release": [
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-rcon-backend/src/strategy.ts": {
+      "release": [
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-redis-backend/src/command-collector.ts": {
+      "release": [
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-redis-backend/src/strategy.ts": {
+      "release": [
+        1,
+        2,
+        2
+      ],
+      "current": [
+        1,
+        2,
+        3
+      ],
+      "olderPods": {
+        "3": "Written only when somebody saves it (a read keeps the row's version); the check config is stored without a version and an older pod reads it assume-v1 and drops the new field (off unless somebody turns it on)."
+      }
+    },
+    "plugins/healthcheck-script-backend/src/execute-collector.ts": {
+      "release": [
+        1,
+        1,
+        2
+      ],
+      "current": [
+        1,
+        1,
+        2
+      ]
+    },
+    "plugins/healthcheck-script-backend/src/inline-script-collector.ts": {
+      "release": [
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-script-backend/src/strategy.ts": {
+      "release": [
+        1,
+        2,
+        2
+      ],
+      "current": [
+        1,
+        2,
+        2
+      ]
+    },
+    "plugins/healthcheck-smtp-backend/src/auth-collector.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-smtp-backend/src/recipient-collector.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-smtp-backend/src/session-collector.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-smtp-backend/src/strategy.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-snmp-backend/src/snmp-collector.ts": {
+      "release": [
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-snmp-backend/src/snmp-interfaces-collector.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-snmp-backend/src/snmp-table-collectors.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-snmp-backend/src/strategy.ts": {
+      "release": [
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-ssh-backend/src/command-collector.ts": {
+      "release": [
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-ssh-backend/src/strategy.ts": {
+      "release": [
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-tcp-backend/src/banner-collector.ts": {
+      "release": [
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-tcp-backend/src/strategy.ts": {
+      "release": [
+        1,
+        2,
+        2
+      ],
+      "current": [
+        1,
+        2,
+        2
+      ]
+    },
+    "plugins/healthcheck-tls-backend/src/certificate-collector.ts": {
+      "release": [
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-tls-backend/src/strategy.ts": {
+      "release": [
+        1,
+        2,
+        2
+      ],
+      "current": [
+        1,
+        2,
+        2
+      ]
+    },
+    "plugins/healthcheck-websocket-backend/src/close-collector.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-websocket-backend/src/connection-collector.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-websocket-backend/src/message-collector.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/healthcheck-websocket-backend/src/strategy.ts": {
+      "release": [],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/integration-jira-backend/src/automations.ts": {
+      "release": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/integration-jira-backend/src/lifecycle/triggers.ts": {
+      "release": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/integration-jira-backend/src/provider.ts": {
+      "release": [
+        2
+      ],
+      "current": [
+        2
+      ]
+    },
+    "plugins/integration-script-backend/src/automations.ts": {
+      "release": [
+        2,
+        2
+      ],
+      "current": [
+        2,
+        2
+      ]
+    },
+    "plugins/integration-teams-backend/src/automations.ts": {
+      "release": [
+        1
+      ],
+      "current": [
+        2,
+        2
+      ],
+      "olderPods": {
+        "2": "Written only when somebody saves it (a read keeps the row's version); The upgrade guide stops every 0.x replica first. A replica left running would fail that Teams action after such a save."
+      }
+    },
+    "plugins/integration-teams-backend/src/provider.ts": {
+      "release": [
+        1
+      ],
+      "current": [
+        2
+      ],
+      "olderPods": {
+        "2": "Written only when somebody saves it (a read keeps the row's version); The upgrade guide stops every 0.x replica first. A replica left running would fail deliveries over that connection after such a save."
+      }
+    },
+    "plugins/integration-webex-backend/src/automations.ts": {
+      "release": [
+        1
+      ],
+      "current": [
+        1
+      ]
+    },
+    "plugins/integration-webex-backend/src/provider.ts": {
+      "release": [
+        1
+      ],
+      "current": [
+        1
+      ]
+    },
+    "plugins/integration-webhook-backend/src/automations.ts": {
+      "release": [
+        1
+      ],
+      "current": [
+        1
+      ]
+    },
+    "plugins/integration-webhook-common/src/problems.ts": {
+      "release": [],
+      "current": [
+        1,
+        1
+      ]
+    },
+    "plugins/k8s-events-backend/src/source-type.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "plugins/notification-backstage-backend/src/config.ts": {
+      "release": [],
+      "current": [
+        2
+      ],
+      "olderPods": {
+        "2": "Not in the previous release, so no older pod reads it."
+      }
+    },
+    "plugins/notification-backstage-backend/src/index.ts": {
+      "release": [
+        1,
+        1
+      ],
+      "current": [
+        1
+      ]
+    },
+    "plugins/notification-discord-backend/src/index.ts": {
+      "release": [
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/notification-gotify-backend/src/index.ts": {
+      "release": [
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1
+      ]
+    },
+    "plugins/notification-pushover-backend/src/index.ts": {
+      "release": [
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1
+      ]
+    },
+    "plugins/notification-slack-backend/src/index.ts": {
+      "release": [
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/notification-smtp-backend/src/index.ts": {
+      "release": [
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        3
+      ],
+      "olderPods": {
+        "2": "Written only when somebody saves it (a read keeps the row's version); The upgrade guide stops every 0.x replica first. A replica left running would fail to send mail after such a save.",
+        "3": "Written only when somebody saves it (a read keeps the row's version); The upgrade guide stops every 0.x replica first. A replica left running would fail to send mail after such a save."
+      }
+    },
+    "plugins/notification-teams-backend/src/index.ts": {
+      "release": [
+        1
+      ],
+      "current": [
+        1
+      ]
+    },
+    "plugins/notification-telegram-backend/src/index.ts": {
+      "release": [
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/notification-webex-backend/src/index.ts": {
+      "release": [
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1
+      ]
+    },
+    "plugins/notification-webhook-backend/src/index.ts": {
+      "release": [
+        1,
+        1
+      ],
+      "current": [
+        1,
+        1,
+        1
+      ]
+    },
+    "plugins/notification-webhook-backend/src/payload.ts": {
+      "release": [
+        1
+      ],
+      "current": [
+        1
+      ]
+    },
+    "plugins/oncall-goalert-backend/src/connection-config.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "plugins/queue-bullmq-backend/src/plugin.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "plugins/queue-memory-backend/src/plugin.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "plugins/secrets-backend-vault/src/vault-config-store.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "plugins/storage-local-backend/src/index.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "plugins/storage-postgres-backend/src/index.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "plugins/storage-s3-backend/src/index.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    },
+    "plugins/voice-sip-backend/src/config.ts": {
+      "release": [],
+      "current": [
+        2
+      ],
+      "olderPods": {
+        "2": "Not in the previous release, so no older pod reads it."
+      }
+    },
+    "plugins/voice-twilio-backend/src/provider.ts": {
+      "release": [],
+      "current": [
+        1
+      ]
+    }
+  },
+  "migrations": {
+    "core/ai-backend/drizzle/0011_follow_tool_renames.sql": "Renames assistant tool names inside stored conversations; an older pod only shows the new name.",
+    "core/ai-backend/drizzle/0012_statuspage_propose_tool_rename.sql": "Renames assistant tool names inside stored conversations; an older pod only shows the new name.",
+    "core/anomaly-backend/drizzle/0010_sensitivity_levels.sql": "Undone for stored rows by 0011, in the same transaction.",
+    "core/anomaly-backend/drizzle/0011_stored_settings_v1.sql": "Restores the form the previous release reads.",
+    "core/auth-backend/drizzle/0020_skinny_vermin.sql": "Changes only addresses that differ by case alone; an older pod reads them as they are.",
+    "core/automation-backend/drizzle/0018_bored_black_queen.sql": "Fills a new column an older pod ignores.",
+    "core/automation-backend/drizzle/0019_rewrite_trigger_event_id_alias.sql": "The previous release knows the new spelling (trigger.event) too.",
+    "core/automation-backend/drizzle/0020_dusty_pride.sql": "The upgrade guide stops every 0.x replica first. A replica left running does not know healthcheck.numeric_state and would not start automations with that trigger.",
+    "core/automation-backend/drizzle/0022_rename_problem_closed_trigger.sql": "A trigger the previous release does not have.",
+    "core/automation-backend/drizzle/0024_rainy_thaddeus_ross.sql": "Fills a new column an older pod ignores.",
+    "core/automation-backend/drizzle/0026_chief_storm.sql": "Changes the concurrency mode to one the previous release knows.",
+    "core/automation-backend/drizzle/0027_keep_numeric_state_trigger_id.sql": "Adds an explicit trigger id, which the previous release reads.",
+    "core/backend/drizzle/0008_amazing_millenium_guard.sql": "Adds a field to waiting events; an older pod ignores it.",
+    "core/backend/drizzle/0009_polite_jocasta.sql": "A table the previous release does not have.",
+    "core/catalog-backend/drizzle/0000_purple_doomsday.sql": "Already part of the previous release.",
+    "core/catalog-backend/drizzle/0003_tan_spot.sql": "Already part of the previous release.",
+    "core/healthcheck-backend/drizzle/0025_crazy_robbie_robertson.sql": "Undone for stored rows by 0032.",
+    "core/healthcheck-backend/drizzle/0026_abnormal_tag.sql": "Adds fields to assertions; the previous release still evaluates the same flat list by field, jsonPath, operator and value.",
+    "core/healthcheck-backend/drizzle/0027_little_sinister_six.sql": "Fills a new column an older pod ignores.",
+    "core/healthcheck-backend/drizzle/0029_legacy_rule_comparison.sql": "Adds a field to assertions; an older pod ignores it.",
+    "core/healthcheck-backend/drizzle/0031_careless_randall_flagg.sql": "Corrects summaries with a new column an older pod ignores.",
+    "core/healthcheck-backend/drizzle/0032_stored_thresholds_v1.sql": "Restores the form the previous release reads.",
+    "core/oncall-backend/drizzle/0000_wooden_beyonder.sql": "A plugin the previous release does not have.",
+    "core/oncall-backend/drizzle/0002_moaning_betty_brant.sql": "A plugin the previous release does not have.",
+    "core/oncall-backend/drizzle/0004_light_slyde.sql": "A plugin the previous release does not have.",
+    "core/voice-backend/drizzle/0003_keen_lake.sql": "A plugin the previous release does not have.",
+    "core/voice-backend/drizzle/0007_qualify_flow_node_types.sql": "A plugin the previous release does not have.",
+    "core/voice-backend/drizzle/0008_hangup_nodes_for_end_ports.sql": "A plugin the previous release does not have.",
+    "core/voice-backend/drizzle/0009_outcome_cards_terminal.sql": "A plugin the previous release does not have.",
+    "core/voice-backend/drizzle/0012_reseed_default_call_flow.sql": "A plugin the previous release does not have."
+  }
+}
