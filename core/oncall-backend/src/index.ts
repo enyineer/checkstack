@@ -881,6 +881,16 @@ export default createBackendPlugin({
         } = initResult;
         setEmitHook(emitHook);
 
+        // A timer lost with the last restart is due on time, not at the sweep.
+        // Not fatal: the sweep still catches what this could not arm.
+        try {
+          await paging.rearmTimers({ limit: 1000 });
+        } catch (error) {
+          logger.warn(
+            `[oncall] could not re-arm the page timers: ${extractErrorMessage(error)}`,
+          );
+        }
+
         // A deleted system or group leaves no attachment behind.
         for (const targetKind of ["system", "group"] as const) {
           onCatalogResourceDeleted({

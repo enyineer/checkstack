@@ -1,0 +1,9 @@
+{
+  "ranges": [
+    {
+      "from": "0010_sensitivity_levels",
+      "to": "0011_stored_settings_v1",
+      "reason": "0.149.0 pods of a rolling update cannot read the version 2 rows 0010 writes and then detect with the defaults; 0011 writes them back."
+    }
+  ]
+}

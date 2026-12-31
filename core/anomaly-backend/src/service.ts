@@ -22,6 +22,8 @@ import {
   anomalySettingsConfig,
   anomalyAssignmentConfig,
   toVersionedRecord,
+  storedAnomalyAssignment,
+  storedAnomalySettings,
 } from "./config";
 import type { VersionedRecord } from "@checkstack/common";
 import type { CollectorRegistry } from "@checkstack/healthcheck-backend-api";
@@ -784,19 +786,21 @@ export class AnomalyService {
   ) {
     const newConfigRecord = anomalySettingsConfig.create(configData);
 
+    const storedRecord = storedAnomalySettings(newConfigRecord.data);
+
     await this.db
       .insert(schema.anomalyConfigurations)
       .values({
         configurationId,
-        config: newConfigRecord,
+        config: storedRecord,
       })
       .onConflictDoUpdate({
         target: [schema.anomalyConfigurations.configurationId],
-        set: { config: newConfigRecord },
+        set: { config: storedRecord },
       });
 
-    // Return the validated record we just persisted (typed), rather than the
-    // untyped jsonb round-trip.
+    // Return the validated record (typed), rather than the untyped jsonb
+    // round-trip.
     return newConfigRecord;
   }
 
@@ -848,22 +852,24 @@ export class AnomalyService {
   ) {
     const newConfigRecord = anomalyAssignmentConfig.create(configData);
 
+    const storedRecord = storedAnomalyAssignment(newConfigRecord.data);
+
     await this.db
       .insert(schema.anomalyAssignments)
       .values({
         systemId,
         configurationId,
-        config: newConfigRecord,
+        config: storedRecord,
       })
       .onConflictDoUpdate({
         target: [
           schema.anomalyAssignments.systemId,
           schema.anomalyAssignments.configurationId,
         ],
-        set: { config: newConfigRecord },
+        set: { config: storedRecord },
       });
 
-    // Return the validated record we just persisted (typed).
+    // Return the validated record (typed).
     return newConfigRecord;
   }
 

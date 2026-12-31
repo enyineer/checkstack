@@ -473,6 +473,23 @@ describe.skipIf(!isIntegrationEnabled())(
       expect(due.map((p) => p.id)).toEqual([page.id]);
     });
 
+    it("lists the open pages that wait for their timer, the next due first", async () => {
+      const at = (seconds: number) => new Date(Date.now() + seconds * 1000);
+      const waiting = async (problemId: string, seconds: number) => {
+        const { page } = await insert({ problemId });
+        await testDb.pool.query(
+          "update pages set next_escalation_at = $1 where id = $2",
+          [at(seconds), page.id],
+        );
+        return page.id;
+      };
+      const later = await waiting("later", 600);
+      const sooner = await waiting("sooner", 60);
+      await insert({ problemId: "unsent" });
+      const armed = await store.armedPages({ limit: 10 });
+      expect(armed.map((p) => p.id)).toEqual([sooner, later]);
+    });
+
     it("one worker at a time raises or closes the alert in the other tool", async () => {
       const now = new Date();
       const later = (seconds: number) =>

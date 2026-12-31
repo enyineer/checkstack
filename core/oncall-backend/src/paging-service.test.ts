@@ -1138,6 +1138,32 @@ describe("the sweep", () => {
     expect(h.notifications.map((n) => n.userIds)).toEqual([["alice"]]);
   });
 
+  test("arms the timers again at start, so a lost one is not late", async () => {
+    const h = harness({
+      chain: { levels: [lvl(["alice"], 10), lvl(["bob"], 10)], repeatCount: 0 },
+    });
+    await open(h);
+    h.queue.clear(); // a restart lost the delayed job
+    await h.advance({ minutes: 4 });
+    expect(await h.service.rearmTimers({ limit: 10 })).toBe(1);
+    await h.advance({ minutes: 5 });
+    expect(h.notifications).toHaveLength(1); // not before its time
+    await h.advance({ minutes: 1 });
+    expect(h.notifications.map((n) => n.userIds)).toEqual([["alice"], ["bob"]]);
+  });
+
+  test("an overdue timer armed at start runs at once, without the grace", async () => {
+    const h = harness({
+      chain: { levels: [lvl(["alice"], 10), lvl(["bob"], 10)], repeatCount: 0 },
+    });
+    await open(h);
+    h.queue.clear();
+    await h.advance({ minutes: 10 });
+    await h.service.rearmTimers({ limit: 10 });
+    await h.advance({ minutes: 0 });
+    expect(h.notifications.map((n) => n.userIds)).toEqual([["alice"], ["bob"]]);
+  });
+
   test("re-arms the timeout of an open page whose delayed job was lost", async () => {
     const h = harness({
       chain: { levels: [lvl(["alice"], 10), lvl(["bob"], 10)], repeatCount: 0 },

@@ -362,6 +362,26 @@ export class PageStore {
       );
   }
 
+  /** Open pages that wait for their timer, the next one due first. */
+  async armedPages({ limit }: { limit: number }) {
+    const rows = await this.db
+      .select()
+      .from(schema.pages)
+      .where(
+        and(
+          eq(schema.pages.status, "open"),
+          isNotNull(schema.pages.nextEscalationAt),
+        ),
+      )
+      .orderBy(asc(schema.pages.nextEscalationAt))
+      .limit(limit);
+    return rows.flatMap((row) =>
+      row.nextEscalationAt
+        ? [{ ...row, nextEscalationAt: row.nextEscalationAt }]
+        : [],
+    );
+  }
+
   /**
    * Open pages whose escalation timer is overdue, and open pages nobody was
    * alerted for yet, which have no timer (the sweep's backstop).

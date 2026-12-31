@@ -1232,6 +1232,27 @@ export class PagingService {
   }
 
   /**
+   * At start: arm the timer of every open page again, for what is left of it.
+   * A restart can take the delayed job with it (the in-memory queue always
+   * does), and the sweep would only notice after its grace. The job id is the
+   * same, so a job that is still waiting is kept and nothing runs twice.
+   */
+  async rearmTimers({ limit }: { limit: number }): Promise<number> {
+    const armed = await this.deps.store.armedPages({ limit });
+    for (const page of armed) {
+      const left = page.nextEscalationAt.getTime() - this.now().getTime();
+      await this.deps.schedule.step({
+        pageId: page.id,
+        kind: "timeout",
+        level: page.currentLevel,
+        cycle: page.cycle,
+        delaySeconds: Math.max(0, Math.ceil(left / 1000)),
+      });
+    }
+    return armed.length;
+  }
+
+  /**
    * The sweep: re-arm the timeout of open pages whose delayed job was lost, and
    * the first step of pages nobody was alerted for yet.
    */

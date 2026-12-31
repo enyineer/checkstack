@@ -150,6 +150,17 @@ export class FakePageStore {
     );
   }
 
+  async armedPages({ limit }: { limit: number }) {
+    return [...this.pages.values()]
+      .flatMap((p) =>
+        p.status === "open" && p.nextEscalationAt
+          ? [{ ...p, nextEscalationAt: p.nextEscalationAt }]
+          : [],
+      )
+      .toSorted((a, b) => a.nextEscalationAt.getTime() - b.nextEscalationAt.getTime())
+      .slice(0, limit);
+  }
+
   async duePages({
     now,
     graceMs,

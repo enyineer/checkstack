@@ -538,6 +538,10 @@ export type ConfigV3 = z.infer<typeof configV3>;
 export type ConfigV4 = z.infer<typeof configV4>;
 ```
 
+## Replicas of the older release read what you write
+
+During a rolling update the older release reads the same rows. A record in a version it does not know fails there, and the caller may then skip the work or fall back to its defaults. For a record that the release you upgrade from reads while it runs checks or sends alerts, keep writing the version it knows and convert on read: see `storedStateThresholds` in `core/healthcheck-backend` and `storedAnomalySettings` in `core/anomaly-backend`.
+
 ## A step is a pure function
 
 A step may be `async`, but it must depend on its input only: no network, no database, no clock. It runs whenever an old value is read, on any pod and possibly many times, for an unversioned value on EVERY read. A step that can fail makes the config unreadable.

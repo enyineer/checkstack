@@ -111,7 +111,10 @@ import { ORPCError } from "@orpc/server";
 import { evaluateHealthStatus } from "./state-evaluator";
 import { computeHealthState, type HealthState } from "./health-state";
 import { parseHealthEntityId } from "@checkstack/healthcheck-backend-api";
-import { stateThresholds } from "./state-thresholds-migrations";
+import {
+  stateThresholds,
+  storedStateThresholds,
+} from "./state-thresholds-migrations";
 import { settleFutureRuns } from "./future-runs";
 import { readSystemEnvironments } from "./system-environments";
 import { deleteHealthCheckProblems } from "./problem-reporter";
@@ -239,7 +242,7 @@ async function readStoredAssignment(row: AssignmentRow): Promise<StoredAssignmen
 function assignmentValueColumns(values: AssignmentValues) {
   return {
     stateThresholds: values.stateThresholds
-      ? stateThresholds.create(values.stateThresholds)
+      ? storedStateThresholds(values.stateThresholds)
       : null,
     recoverySeconds: values.recoverySeconds,
     includeLocal: values.includeLocal,

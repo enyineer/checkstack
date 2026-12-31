@@ -24,7 +24,7 @@ What you built around Checkstack keeps working too: bookmarks and links in old m
 
 ## More than one server
 
-Stop every 0.x replica before the first 1.0 replica starts. The new version moves some data to a new place when it starts. An old replica that still runs then shows errors on the home page, in the notification settings and in the status of systems with their own thresholds, and does not record some check results. Nothing is damaged: the errors end when the old replica stops.
+Stop every 0.x replica before the first 1.0 replica starts. The new version moves some data to a new place when it starts. An old replica that still runs then shows errors on some pages, such as the notification settings, and can miss check results while the new version migrates the database. Nothing is damaged: the errors end when the old replica stops.
 
 ```bash
 # Kubernetes: stop the old replicas, then start the new version

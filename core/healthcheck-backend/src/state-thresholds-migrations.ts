@@ -1,4 +1,8 @@
-import { migrationChain, Versioned } from "@checkstack/common";
+import {
+  migrationChain,
+  Versioned,
+  type VersionedRecord,
+} from "@checkstack/common";
 import {
   StateThresholdsSchema,
   type StateThresholds,
@@ -64,3 +68,22 @@ export const stateThresholds = new Versioned({
     migrate: dropHealthyThreshold,
   }),
 });
+
+/**
+ * The record written to the database: version 1, which the 0.149.0 pods of a
+ * rolling update can read. They know no version 2 and require the `healthy`
+ * block, so they skipped every check whose thresholds were stored that way.
+ * One success reads healthy, as it always did. Reading it here runs the
+ * v1 -> v2 step like any other record. Migration 0032 rewrote stored rows.
+ */
+export function storedStateThresholds(
+  thresholds: StateThresholds,
+): VersionedRecord<StateThresholdsV1> {
+  return {
+    version: 1,
+    data:
+      thresholds.mode === "window"
+        ? thresholds
+        : { ...thresholds, healthy: { minSuccessCount: 1 } },
+  };
+}

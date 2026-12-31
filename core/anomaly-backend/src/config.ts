@@ -5,6 +5,7 @@ import {
   AnomalySettingsSchema,
   PartialAnomalySettingsSchema,
   sensitivityFromMultiplier,
+  sensitivityMultiplier,
 } from "@checkstack/anomaly-common";
 import type {
   AnomalyFieldConfig,
@@ -74,10 +75,9 @@ const SENSITIVITY_STEP_DESCRIPTION =
   "Sensitivity becomes a labeled level (very-high .. minimal) instead of a band multiplier";
 
 /**
- * Template-level anomaly settings. Version 2 stores `sensitivity` as a level
- * of the sensitivity scale; migration 0010 rewrote stored rows, and the v1 ->
- * v2 step converts any record still at version 1 (a row a pre-upgrade pod
- * wrote during a rolling deploy) on read.
+ * Template-level anomaly settings. Version 2 holds `sensitivity` as a level of
+ * the sensitivity scale. The database keeps version 1 (see
+ * {@link storedAnomalySettings}), which the v1 -> v2 step converts on read.
  */
 export const anomalySettingsConfig = new Versioned<AnomalySettings>({
   version: 2,
@@ -136,3 +136,56 @@ export const anomalyAssignmentConfig = new Versioned<PartialAnomalySettings>({
     },
   }),
 });
+
+/**
+ * The records written to the database: version 1 with band multipliers, which
+ * the 0.149.0 pods of a rolling update can read. A record they cannot read made
+ * them detect with the defaults, so a check with detection or notifications
+ * switched off alerted anyway. Reading it here runs the v1 -> v2 step, and each
+ * level survives the round trip. Migration 0011 rewrote stored rows.
+ */
+export function storedAnomalySettings(
+  settings: AnomalySettings,
+): VersionedRecord<AnomalySettingsV1> {
+  const { fieldOverrides, ...rest } = settings;
+  return {
+    version: 1,
+    data: {
+      ...rest,
+      ...(fieldOverrides === undefined
+        ? {}
+        : { fieldOverrides: toMultiplierOverrides(fieldOverrides) }),
+    },
+  };
+}
+
+export function storedAnomalyAssignment(
+  settings: PartialAnomalySettings,
+): VersionedRecord<PartialAnomalySettingsV1> {
+  const { sensitivity, fieldOverrides, ...rest } = settings;
+  return {
+    version: 1,
+    data: {
+      ...rest,
+      ...(sensitivity === undefined
+        ? {}
+        : { sensitivity: sensitivityMultiplier(sensitivity) }),
+      ...(fieldOverrides === undefined
+        ? {}
+        : { fieldOverrides: toMultiplierOverrides(fieldOverrides) }),
+    },
+  };
+}
+
+function toMultiplierOverrides(
+  overrides: Record<string, AnomalyFieldConfig>,
+): Record<string, AnomalyFieldConfigV1> {
+  return Object.fromEntries(
+    Object.entries(overrides).map(([path, { sensitivity, ...rest }]) => [
+      path,
+      sensitivity === undefined
+        ? rest
+        : { ...rest, sensitivity: sensitivityMultiplier(sensitivity) },
+    ]),
+  );
+}

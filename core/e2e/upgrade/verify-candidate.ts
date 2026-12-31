@@ -236,6 +236,9 @@ export async function verifyCandidate({
       .parse(await call("oncall/getPage", { pageId: ids.escalatingPage }));
     const at = (type: string): number => Date.parse(events.find((event) => event.type === type)?.at ?? "");
     console.log(`   the page escalated ${((at("escalated") - at("opened")) / 1000).toFixed(0)} s after it was opened`);
+    // Due after its minute, or as soon as the new release is there.
+    const late = at("escalated") - Math.max(at("opened") + 60_000, upgradedAt);
+    expectThat(late < 30_000, `it escalated ${(late / 1000).toFixed(0)} s after it was due and the new release ran`);
   });
   const acknowledged = start("open pages can be acknowledged and resolved", async () => {
     const responder = await signIn({ baseUrl, email: RESPONDER.email, password: RESPONDER.password });

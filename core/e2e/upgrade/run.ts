@@ -428,6 +428,12 @@ async function runRolling({ stack, upstream, checks, seed }: Scenario): Promise<
   });
   await Promise.all([shared, registers]);
   timed({ what: "rolling: both versions side by side", ms: Date.now() - sideBySideFrom });
+  // What it cannot read makes it skip checks, or alert where alerts are switched off.
+  await checks.check("no false alarm while both versions run: the old pod reads every stored setting", async () => {
+    const log = await oldPod.logs();
+    const lines = log.split("\n").filter((line) => line.includes("Migration chain incomplete"));
+    expectThat(lines.length === 0, lines.slice(0, 3).map((line) => line.slice(0, 300)).join("\n"));
+  });
 
   await checks.check("a plugin gets its 1.0 version and a new id while an old pod still runs", async () => {
     await installPlugin({ admin: newAdmin, plugin: NOTES_RENAMED });
