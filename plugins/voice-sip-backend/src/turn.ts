@@ -52,6 +52,19 @@ const join = (parts: readonly Part[]): Part & { matchText: string } => {
   };
 };
 
+/**
+ * A finished answer waits this long for somebody making a sound without a
+ * single word: a car or a television must not hold it back.
+ */
+export const SOUND_WITHOUT_WORDS_MS = 1500;
+
+const endedBy = (
+  by: Awaited<Thinking["interrupted"]>,
+): Exclude<TurnEnd<never>, { kind: "answer" }> =>
+  by.reason === "hangup"
+    ? { kind: "hangup" }
+    : { kind: "digits", digits: by.digits };
+
 const sleep = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -68,6 +81,7 @@ export async function awaitReply<R extends Reply>({
   mayHold,
   work,
   actionQuietMs = ACTION_QUIET_MS,
+  soundWithoutWordsMs = SOUND_WITHOUT_WORDS_MS,
   now = () => performance.now(),
 }: {
   thinking: Thinking;
@@ -94,6 +108,8 @@ export async function awaitReply<R extends Reply>({
     asked: () => void;
   }) => Promise<R>;
   actionQuietMs?: number;
+  /** Tuning (tests). */
+  soundWithoutWordsMs?: number;
   now?: () => number;
 }): Promise<TurnEnd<R>> {
   const parts: Part[] = [];
@@ -105,6 +121,7 @@ export async function awaitReply<R extends Reply>({
     parts.unshift(part);
   });
   let hearing: Overhearing | undefined;
+  const streams = listen().openStream !== undefined;
   const hear = () => {
     hearing = undefined;
     if (!overhear || continued >= MAX_TURN_JOINS || spokenMs >= maxMs) return;
@@ -172,9 +189,7 @@ export async function awaitReply<R extends Reply>({
       ]);
       if (next.kind === "interrupted") {
         running.stop();
-        return next.by.reason === "hangup"
-          ? { kind: "hangup" }
-          : { kind: "digits", digits: next.by.digits };
+        return endedBy(next.by);
       }
       let utterance = next.kind === "heard" ? next.utterance : undefined;
       if (next.kind === "done") {
@@ -188,7 +203,28 @@ export async function awaitReply<R extends Reply>({
             result: next.result,
           };
         }
-        utterance = await current.done;
+        const wordless = await Promise.race([
+          current.done.then(() => false),
+          interrupted.then(() => false),
+          // Only an engine that streams can tell this early there are no words.
+          ...(streams
+            ? [
+                sleep(soundWithoutWordsMs).then(
+                  () => current.partial.trim() === "",
+                ),
+              ]
+            : []),
+        ]);
+        if (wordless) {
+          current.cancel();
+          hearing = undefined;
+          onFalse({ kind: "nothing", level: 0 });
+          thinking.resume();
+          continue;
+        }
+        const finished = await Promise.race([current.done, interrupted]);
+        if (finished && "by" in finished) return endedBy(finished.by);
+        utterance = finished;
         if (!utterance) {
           hearing = undefined;
           continue;

@@ -28,6 +28,7 @@ function harness() {
   const ears: Array<{
     args: OverhearArgs;
     active: boolean;
+    firstSoundAt: number | undefined;
     say: (utterance: Utterance | undefined) => void;
   }> = [];
   const falses: HeardKind[] = [];
@@ -63,7 +64,12 @@ function harness() {
     overhear: (args: OverhearArgs) => {
       let resolve!: (value: Utterance | undefined) => void;
       const done = new Promise<Utterance | undefined>((found) => (resolve = found));
-      const ear = { args, active: false, say: resolve };
+      const ear: (typeof ears)[number] = {
+        args,
+        active: false,
+        firstSoundAt: undefined,
+        say: resolve,
+      };
       ears.push(ear);
       return {
         done,
@@ -71,6 +77,9 @@ function harness() {
           return ear.active;
         },
         partial: "",
+        get firstSoundAt() {
+          return ear.firstSoundAt;
+        },
         cancel: () => resolve(undefined),
       };
     },
@@ -134,8 +143,24 @@ describe("where an interrupted sentence starts over", () => {
 describe("saying something the caller may speak over", () => {
   it("says everything when nobody speaks", async () => {
     const h = harness();
-    expect(await h.run({ segments: segments() })).toEqual({ kind: "done" });
+    expect(await h.run({ segments: segments() })).toEqual({
+      kind: "done",
+      noEcho: true,
+    });
     expect(h.played).toEqual([2300, 500]);
+  });
+
+  it("knows an echo from a sound that began long after the call did", async () => {
+    for (const { at, noEcho } of [
+      { at: 300, noEcho: false },
+      { at: 2700, noEcho: true },
+    ]) {
+      const h = harness();
+      const said = h.run({ segments: segments() });
+      h.ears[0]!.active = true;
+      h.ears[0]!.firstSoundAt = at;
+      expect(await said).toMatchObject({ kind: "done", noEcho });
+    }
   });
 
   it("stops for the caller and keeps what they heard", async () => {
@@ -159,7 +184,7 @@ describe("saying something the caller may speak over", () => {
     const said = h.run({ segments: segments() });
     await Bun.sleep(5);
     h.speakAt(1900);
-    expect(await said).toEqual({ kind: "done" });
+    expect(await said).toEqual({ kind: "done", noEcho: false });
     expect(h.played).toEqual([2300, 1000, 500]);
     expect(h.falses).toEqual(["echo"]);
   });
@@ -170,7 +195,7 @@ describe("saying something the caller may speak over", () => {
     const said = h.run({ segments: segments() });
     await Bun.sleep(5);
     h.speakAt(500);
-    expect(await said).toEqual({ kind: "done" });
+    expect(await said).toEqual({ kind: "done", noEcho: false });
     expect(h.falses).toEqual([]);
   });
 

@@ -792,6 +792,8 @@ async function listenForSpeech({
     ...(prompt ? [{ text: command.prompt, speech: prompt }] : []),
   ];
   let heard: Heard | undefined;
+  /** What an answer right after the question may be an echo of. */
+  let mayEcho: readonly string[] = justSaid;
   const interruptible =
     voice.interrupts &&
     segments.length > 0 &&
@@ -819,10 +821,17 @@ async function listenForSpeech({
         cutOff: said.cutOff,
         spokenMs: 1000,
       });
-    } else if (said.hearing) {
+    } else {
+      // A quick "I'll take it" repeats the call's own words, and is no echo on
+      // a line that gave nothing back while the call talked.
+      if (said.noEcho) mayEcho = [];
+    }
+    if (said.kind === "done" && said.hearing) {
       // Started as the call finished: the answer, unless it was the call itself.
       const utterance = await said.hearing.done;
-      const judged = utterance ? await judge(utterance) : undefined;
+      const judged = utterance
+        ? await judgeAgainst(mayEcho)(utterance)
+        : undefined;
       if (utterance && judged?.kind === "speech") {
         heard = fromUtterance({ judged, spokenMs: utterance.ms });
       }
@@ -859,7 +868,7 @@ async function listenForSpeech({
       result.startedAfterMs !== undefined &&
       result.startedAfterMs < ECHO_TAIL_MS
     ) {
-      const judged = judgeText({ part: await part() });
+      const judged = judgeText({ part: await part(), spoken: mayEcho });
       if (judged.kind === "echo") {
         onFalse({ kind: "echo", level: 0 });
         continue;

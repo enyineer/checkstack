@@ -21,20 +21,24 @@ function harness() {
   const ears: Array<{
     args: OverhearArgs;
     active: boolean;
+    partial: string;
     say: (utterance: Utterance) => void;
     cancelled: boolean;
   }> = [];
   const overhear = (args: OverhearArgs): Overhearing => {
     let resolve!: (value: Utterance | undefined) => void;
     const done = new Promise<Utterance | undefined>((found) => (resolve = found));
-    const ear = { args, active: false, say: resolve, cancelled: false };
+    const ear = { args, active: false, partial: "", say: resolve, cancelled: false };
     ears.push(ear);
     return {
       done,
       get active() {
         return ear.active;
       },
-      partial: "",
+      get partial() {
+        return ear.partial;
+      },
+      firstSoundAt: undefined,
       cancel: () => {
         ear.cancelled = true;
         resolve(undefined);
@@ -80,10 +84,11 @@ function harness() {
     ear.say({ pcm: new Uint8Array(), level: 1000, ms });
   };
   const run = ({
+    streams = false,
     first = "what is wrong",
     maxMs = 30_000,
     actionQuietMs = 0,
-  }: { first?: string; maxMs?: number; actionQuietMs?: number } = {}) =>
+  }: { streams?: boolean; first?: string; maxMs?: number; actionQuietMs?: number } = {}) =>
     awaitReply({
       thinking,
       first: Promise.resolve({ text: first, confidence: 0.9 }),
@@ -91,7 +96,17 @@ function harness() {
       maxMs,
       lastHeardAt: performance.now(),
       overhear,
-      listen: () => ({}),
+      listen: () =>
+        streams
+          ? {
+              openStream: () => ({
+                push: () => {},
+                finish: async () => undefined,
+                abort: () => {},
+              }),
+            }
+          : {},
+      soundWithoutWordsMs: 40,
       judge: async (utterance) => ({
         ...heard.get(utterance.ms)!,
         confidence: 0.8,
@@ -219,6 +234,45 @@ describe("actions", () => {
     expect(await turn).toMatchObject({
       result: { reply: { intent: "escalate" } },
     });
+  });
+});
+
+describe("noise while the answer is ready", () => {
+  it("holds the answer back only for a moment when there are no words", async () => {
+    const h = harness();
+    const turn = h.run({ streams: true });
+    await wait(5);
+    h.ears[0]!.active = true;
+    h.asked[0]!.answer(answer);
+    expect(await turn).toMatchObject({ kind: "answer", result: { reply: answer } });
+    expect(h.falses).toEqual(["nothing"]);
+    expect(h.ears[0]!.cancelled).toBe(true);
+  });
+
+  it("waits for somebody who is saying words", async () => {
+    const h = harness();
+    const turn = h.run({ streams: true });
+    await wait(5);
+    h.ears[0]!.active = true;
+    h.ears[0]!.partial = "and since";
+    h.asked[0]!.answer(answer);
+    await wait(80);
+    h.utter({ text: "and since when" });
+    await wait(5);
+    expect(h.asked[1]!.part.text).toBe("what is wrong and since when");
+    h.asked[1]!.answer(answer);
+    expect(await turn).toMatchObject({ kind: "answer", continued: 1 });
+  });
+
+  it("does not delay a key", async () => {
+    const h = harness();
+    const turn = h.run();
+    await wait(5);
+    h.ears[0]!.active = true;
+    h.asked[0]!.answer(answer);
+    await wait(5);
+    h.interrupt()({ reason: "digits", digits: "1" });
+    expect(await turn).toEqual({ kind: "digits", digits: "1" });
   });
 });
 

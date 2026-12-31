@@ -17,6 +17,11 @@ import type { PlaybackResult } from "./rtp/session";
 export const NO_WORDS_MS = 1500;
 /** A quiet stretch this long in synthesized speech is a sentence or clause break. */
 const BREAK_MS = 200;
+/**
+ * A line that stayed silent this long while the call talked has no echo: one
+ * loud enough to be heard comes back within half a second.
+ */
+export const NO_ECHO_MS = 1000;
 const SAMPLES_PER_MS = 8;
 const BYTES_PER_MS = SAMPLES_PER_MS * 2;
 /** Loudest sample of a 20 ms window that still counts as silence. */
@@ -44,7 +49,12 @@ export interface Judged {
 
 export type BargeInResult =
   /** Said in full. */
-  | { kind: "done"; hearing?: Overhearing }
+  | {
+      kind: "done";
+      hearing?: Overhearing;
+      /** The line gave nothing back while the call talked. */
+      noEcho: boolean;
+    }
   | {
       kind: "interrupted";
       text: string;
@@ -112,7 +122,12 @@ export async function sayInterruptible({
   let voice!: () => void;
   let voiced = new Promise<"voice">((resolve) => (voice = () => resolve("voice")));
   let hearing: Overhearing | undefined;
+  const talkingSince = now();
+  /** Listened from the first word on, without a break. */
+  let listenedThroughout = true;
+  let listened = 0;
   const hear = () => {
+    if (listened++ > 0 || !stillOn()) listenedThroughout = false;
     if (!stillOn()) return;
     voiced = new Promise<"voice">((resolve) => (voice = () => resolve("voice")));
     hearing = call.overhear({
@@ -227,9 +242,13 @@ export async function sayInterruptible({
     if (last) return last;
     // Somebody started talking as the call finished: they are listened to.
     const tail = hearing?.active ? hearing : undefined;
+    const noEcho =
+      listenedThroughout &&
+      hearing !== undefined &&
+      (hearing.firstSoundAt ?? now()) - talkingSince >= NO_ECHO_MS;
     if (!tail) stopHearing();
     hearing = undefined;
-    return { kind: "done", ...(tail ? { hearing: tail } : {}) };
+    return { kind: "done", noEcho, ...(tail ? { hearing: tail } : {}) };
   } finally {
     stopHearing();
     keys.release();

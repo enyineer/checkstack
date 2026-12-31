@@ -172,3 +172,48 @@ describe("a line that echoes the call", () => {
     }
   }
 });
+
+describe("a line without an echo", () => {
+  it("takes a quick answer that repeats the question's own words", async () => {
+    // What comes back here arrives only after the whole question: a person who
+    // answers 200 ms later, not an echo.
+    const call = await echoingCall({ attenuationDb: -10, delayMs: 1700 });
+    const nodes = createBuiltInFlowNodeTypeRegistry();
+    const flow = await compileCallFlow({
+      flow: { id: "f", graph },
+      locale: "de",
+      variables: {},
+      nodes,
+    });
+    const reported: string[] = [];
+    const result = await runFlow({
+      call,
+      flow,
+      nodes,
+      locale: "de",
+      answerPauseMs: 0,
+      actionQuietMs: 0,
+      tts: wholeSynthesizer({
+        synthesize: async () => ({
+          audio: tonePcm({ ms: 1500 }),
+          format: "pcm_s16le_8k",
+          durationMs: 1500,
+        }),
+      }),
+      speech: {
+        stt: {
+          available: async () => true,
+          transcribe: async () => ({ text: "darum kümmern", confidence: 1 }),
+        },
+        assistant: { respond: async () => undefined },
+      },
+      onInput: async () => {},
+      onSpeech: async ({ text }) => {
+        reported.push(text);
+      },
+    });
+    expect(reported).toEqual(["darum kümmern"]);
+    expect(result.state.outcome).toBe("acknowledge");
+    await call.hangup();
+  }, 20_000);
+});

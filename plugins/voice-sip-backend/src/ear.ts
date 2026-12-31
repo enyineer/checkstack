@@ -60,6 +60,8 @@ export interface Overhearing {
   readonly active: boolean;
   /** The words heard so far of this utterance, when the engine streams. */
   readonly partial: string;
+  /** When the first sound came back, whatever it was; undefined while none did. */
+  readonly firstSoundAt: number | undefined;
   cancel(): void;
 }
 
@@ -92,6 +94,7 @@ export function createEar({
   let partial = "";
   let settled = false;
   let audioAt = 0;
+  let firstSoundAt: number | undefined;
   let resolve!: (value: Utterance | undefined) => void;
   const done = new Promise<Utterance | undefined>((found) => (resolve = found));
   const prerollSamples = (PREROLL_MS * SAMPLE_RATE) / 1000;
@@ -162,6 +165,7 @@ export function createEar({
       buffered += samples.length;
       detector.push({ samples, nowMs: now() });
       audioAt = now();
+      if (detector.speaking) firstSoundAt ??= audioAt;
       if (detector.speaking && !wasSpeaking && openStream && !stream) {
         stream = openStream({
           onPartial: ({ text }) => {
@@ -212,6 +216,9 @@ export function createEar({
     },
     get partial() {
       return partial;
+    },
+    get firstSoundAt() {
+      return firstSoundAt;
     },
     cancel: () => settle(),
   };
