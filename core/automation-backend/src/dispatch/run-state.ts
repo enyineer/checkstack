@@ -109,7 +109,7 @@ function queuedRunsPredicate(automationId: string, contextKey?: string | null) {
 }
 
 /** The database's clock, as UTC: arrival order across instances. */
-const queuedNow = sql<Date>`(clock_timestamp() AT TIME ZONE 'UTC')`;
+const queuedNow = sql`(clock_timestamp() AT TIME ZONE 'UTC')`;
 
 /** Delete what a canceled run could continue from. */
 export async function deleteSuspendedState({
