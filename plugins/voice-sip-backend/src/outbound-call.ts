@@ -13,6 +13,10 @@ import { extractErrorMessage } from "@checkstack/common";
 import { buildTargetUri, type SipConfig } from "./config";
 import { mediaFailure, unexplained } from "./failure";
 import type { CallFailure } from "@checkstack/voice-common";
+import type {
+  SpeechStreamListeners,
+  TranscriberStream,
+} from "@checkstack/voice-backend-api";
 import {
   type PlaybackResult,
   RtpSession,
@@ -90,9 +94,11 @@ export type ListenResult =
   | {
       reason: "speech";
       pcm: Uint8Array;
-      endedBy: "silence" | "max_duration";
+      endedBy: "silence" | "end_of_turn" | "max_duration";
       /** How long the caller had been quiet when the recording ended. */
       quietMs: number;
+      /** The recognition that listened along; the caller of `listen` finishes or aborts it. */
+      stream?: TranscriberStream;
     }
   | { reason: "timeout" }
   | { reason: "hangup" };
@@ -104,6 +110,8 @@ export interface ListenArgs {
   timeoutMs: number;
   /** Longest answer recorded. */
   maxMs: number;
+  /** Recognize while the caller speaks: called once, when they start. */
+  openStream?: (listeners: SpeechStreamListeners) => TranscriberStream;
   /** Tuning of the end-of-speech detection (tests). */
   detector?: Partial<EndpointDetectorOptions>;
   /** Clock for the detector (tests). */
@@ -134,6 +142,8 @@ export const THINKING_FADE_MS = 60;
 
 /** Audio kept from before the speech was detected, so a soft first syllable is not clipped. */
 const PREROLL_MS = 300;
+/** An end of turn judged this far before the last loud audio is about an earlier pause. */
+const TURN_TOLERANCE_MS = 300;
 /** How often the detector's clocks are checked: audio may stop arriving. */
 const LISTEN_TICK_MS = 50;
 
@@ -367,6 +377,7 @@ export class ActiveSipCall {
     promptPcm,
     timeoutMs,
     maxMs,
+    openStream,
     detector: detectorOptions,
     now = () => performance.now(),
   }: ListenArgs): Promise<ListenResult> {
@@ -381,6 +392,32 @@ export class ActiveSipCall {
       /** Frames since the last quiet-to-loud edge (the pre-roll while waiting, then the answer). */
       const frames: Int16Array[] = [];
       let bufferedSamples = 0;
+      let stream: TranscriberStream | undefined;
+      /** Samples pushed into the stream, and how many of them up to the last loud frame. */
+      let streamed = 0;
+      let loudUpTo = 0;
+      const stream16 = (samples: Int16Array) => {
+        streamed += samples.length;
+        stream?.push({
+          audio: new Uint8Array(
+            samples.buffer,
+            samples.byteOffset,
+            samples.byteLength,
+          ),
+        });
+      };
+      const startStream = () => {
+        stream = openStream?.({
+          onEndOfTurn: ({ atMs }) => {
+            const judged = ((atMs + TURN_TOLERANCE_MS) * SAMPLE_RATE) / 1000;
+            if (settled || judged < loudUpTo) return;
+            detector?.turnEnded();
+            conclude();
+          },
+        });
+        // The pre-roll first.
+        for (const frame of frames) stream16(frame);
+      };
       const prerollSamples = Math.round((PREROLL_MS * SAMPLE_RATE) / 1000);
 
       const finish = (result: ListenResult) => {
@@ -390,6 +427,8 @@ export class ActiveSipCall {
         unsubscribeAudio?.();
         this.digitListener = undefined;
         this.endListeners.delete(onEnd);
+        // A key, the hangup or silence: nobody wants this recognition.
+        if (result.reason !== "speech") stream?.abort();
         resolve(result);
       };
       const onEnd = () => finish({ reason: "hangup" });
@@ -424,6 +463,7 @@ export class ActiveSipCall {
           ),
           endedBy: decision.reason,
           quietMs: Math.max(0, now() - (detector?.lastHeardAt ?? now())),
+          ...(stream === undefined ? {} : { stream }),
         });
       };
 
@@ -452,7 +492,14 @@ export class ActiveSipCall {
                 bufferedSamples -= frames.shift()?.length ?? 0;
               }
             }
+            const wasSpeaking = detector.speaking;
             detector.push({ samples, nowMs: now() });
+            if (openStream && detector.speaking && !wasSpeaking && !stream) {
+              startStream();
+            } else if (stream) {
+              stream16(samples);
+            }
+            if (detector.loud) loudUpTo = streamed;
             conclude();
           },
         });

@@ -74,6 +74,8 @@ interface Script {
   transcripts?: Array<{ text: string; confidence: number } | undefined>;
   sttAvailable?: boolean;
   reply?: SpeechReply | undefined;
+  /** The recognition can listen along. */
+  streams?: boolean;
 }
 
 async function run({
@@ -100,9 +102,12 @@ async function run({
       log.push("gather");
       return gathers.shift() ?? { reason: "timeout", digits: "" };
     },
-    listen: async () => {
+    listen: async ({ openStream }) => {
       log.push("listen");
       const next = listens.shift() ?? { reason: "timeout" as const };
+      if (next.reason === "speech" && openStream) {
+        next.stream = openStream({});
+      }
       if (next.reason === "hangup") ended = true;
       return next;
     },
@@ -122,6 +127,19 @@ async function run({
       return transcripts.shift();
     },
   };
+  if (script.streams) {
+    stt.openStream = ({ hints }) => {
+      hintsSeen.push(hints);
+      return {
+        push: () => {},
+        finish: async () => {
+          log.push("finish stream");
+          return transcripts.shift();
+        },
+        abort: () => {},
+      };
+    };
+  }
   const assistant: CallResponder = {
     respond: async ({ transcript }) => {
       asked.push(transcript);
@@ -162,6 +180,21 @@ const heard = {
 };
 
 describe("runFlow: listen steps with speech recognition", () => {
+  it("finishes the recognition that listened along instead of transcribing again", async () => {
+    const { result, log, spoken, hintsSeen } = await run({
+      mode: "keywords",
+      script: {
+        streams: true,
+        listens: [{ ...heard }],
+        transcripts: [{ text: "Yes", confidence: 0.9 }],
+      },
+    });
+    expect(result.state.outcome).toBe("acknowledge");
+    expect(log).toContain("finish stream");
+    expect(hintsSeen).toEqual([["yes", "acknowledge", "no"]]);
+    expect(spoken).toMatchObject([{ text: "Yes" }]);
+  });
+
   it("maps a spoken phrase to its action with the cheap matcher, without asking the assistant", async () => {
     const { result, spoken, asked, hintsSeen } = await run({
       mode: "assistant",

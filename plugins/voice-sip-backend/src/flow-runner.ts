@@ -24,6 +24,7 @@ import {
   type SpeechTranscriber,
   type TtsResult,
   type TtsSynthesizer,
+  type TranscriberStream,
 } from "@checkstack/voice-backend-api";
 import {
   initialInterpreterState,
@@ -92,7 +93,11 @@ export interface RunFlowArgs {
     text: string;
     confidence: number;
     reply?: SpeechReply;
-    timing?: { recognitionMs?: number; answerMs?: number };
+    timing?: {
+      recognitionMs?: number;
+      answerMs?: number;
+      silenceMs?: number;
+    };
   }) => Promise<void | boolean>;
   /** 8 kHz PCM heard while a spoken answer is worked out; absent: silence. */
   thinkingSound?: Uint8Array;
@@ -180,6 +185,8 @@ export async function runFlow({
   let event: InterpreterEvent | undefined = { type: "start" };
   if (answerPauseMs > 0) await call.pause({ ms: answerPauseMs });
   const turn: Turn = {};
+  // The speech engine of this language is made ready before the first question.
+  void speech?.stt.prepare?.({ locale })?.catch(() => {});
   const quiet = async () => {
     const waiting = turn.thinking;
     turn.thinking = undefined;
@@ -346,7 +353,7 @@ async function perform({
       if (
         speech !== undefined &&
         onSpeech !== undefined &&
-        (await speech.stt.available())
+        (await speech.stt.available({ locale }))
       ) {
         return listenForSpeech({
           command,
@@ -452,10 +459,30 @@ async function listenForSpeech({
     turn,
     speech: speak({ text: command.prompt }),
   });
+  const step = flow.nodes.find((candidate) => candidate.id === command.stepId);
+  const hints = isCompiledListenNode(step)
+    ? recognitionHints({
+        phrases: step.speech.flatMap((intent) => intent.phrases),
+        variables,
+        spoken: history.map((entry) => entry.text),
+      })
+    : [];
+  const openStream = speech.stt.openStream?.bind(speech.stt);
   const heard = await call.listen({
     promptPcm,
     timeoutMs: command.timeoutSeconds * 1000,
     maxMs: command.maxSeconds * 1000,
+    ...(openStream && isCompiledListenNode(step)
+      ? {
+          openStream: (listeners) =>
+            openStream({
+              format: "pcm_s16le_8k",
+              locale,
+              hints,
+              ...listeners,
+            }),
+        }
+      : {}),
   });
   switch (heard.reason) {
     case "hangup": {
@@ -474,11 +501,10 @@ async function listenForSpeech({
       return { type: "timeout", stepId: command.stepId };
     }
     case "speech": {
-      const step = flow.nodes.find(
-        (candidate) => candidate.id === command.stepId,
-      );
-      if (!isCompiledListenNode(step))
+      if (!isCompiledListenNode(step)) {
+        heard.stream?.abort();
         return { type: "timeout", stepId: command.stepId };
+      }
       const handle = call.think({
         sound: thinkingSound,
         delayMs: Math.max(
@@ -490,18 +516,17 @@ async function listenForSpeech({
       const work = understandAnswer({
         step,
         audio: heard.pcm,
+        stream: heard.stream,
+        silenceMs: Math.round(heard.quietMs),
         locale,
-        hints: recognitionHints({
-          phrases: step.speech.flatMap((intent) => intent.phrases),
-          variables,
-          spoken: history.map((entry) => entry.text),
-        }),
+        hints,
         speech,
       });
       const first = await Promise.race([work, handle.interrupted]);
       if ("reason" in first) {
         // A key wins over the answer still being worked out.
         work.catch(() => {});
+        heard.stream?.abort();
         turn.thinking = undefined;
         await handle.stop();
         if (first.reason === "hangup") return { type: "hangup" };
@@ -540,24 +565,33 @@ async function listenForSpeech({
 async function understandAnswer({
   step,
   audio,
+  stream,
+  silenceMs,
   locale,
   hints,
   speech,
 }: {
   step: CompiledListenNode;
   audio: Uint8Array;
+  /** The recognition that listened along; it keeps the audio itself. */
+  stream: TranscriberStream | undefined;
+  /** How long the caller had been quiet when the recording ended. */
+  silenceMs: number;
   locale: string;
   hints: string[];
   speech: NonNullable<RunFlowArgs["speech"]>;
 }) {
   const started = performance.now();
-  const transcript = await speech.stt.transcribe({
-    audio,
-    format: "pcm_s16le_8k",
-    locale,
-    hints,
-    timeoutMs: step.transcribeSeconds * 1000,
-  });
+  const timeoutMs = step.transcribeSeconds * 1000;
+  const transcript = stream
+    ? await stream.finish({ timeoutMs })
+    : await speech.stt.transcribe({
+        audio,
+        format: "pcm_s16le_8k",
+        locale,
+        hints,
+        timeoutMs,
+      });
   const transcribed = performance.now();
   const text = transcript?.text ?? "";
   const confidence = transcript?.confidence ?? 0;
@@ -573,6 +607,7 @@ async function understandAnswer({
     reply,
     timing: {
       recognitionMs: Math.round(transcribed - started),
+      silenceMs,
       ...(reply === undefined
         ? {}
         : { answerMs: Math.round(performance.now() - transcribed) }),

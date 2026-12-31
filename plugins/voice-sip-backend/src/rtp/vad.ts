@@ -7,7 +7,9 @@
  * well above that floor (and above an absolute minimum), starts the answer
  * after a few loud frames in a row, and ends it after a stretch of quiet (the
  * hangover), a maximum duration, or, when the far end stops sending audio
- * altogether (silence suppression), the same stretch of wall-clock time.
+ * altogether (silence suppression), the same stretch of wall-clock time. A
+ * speech engine that listens along may say the speaker is finished; the answer
+ * then ends after a shorter quiet, never sooner.
  *
  * Pure and clock-free: every method takes the time as an argument, so tests
  * drive it with synthetic audio and a fake clock.
@@ -23,6 +25,8 @@ export interface EndpointDetectorOptions {
   maxSpeechMs: number;
   /** Quiet this long after speech ends the answer. */
   hangoverMs?: number;
+  /** The same once {@link SpeechEndpointDetector.turnEnded} was called. */
+  earlyHangoverMs?: number;
   /** Loud frames in a row that start an answer (filters clicks and pops). */
   startFrames?: number;
   /** Loudness floor in RMS (16-bit scale): quieter than this is never speech. */
@@ -32,13 +36,19 @@ export interface EndpointDetectorOptions {
 }
 
 export const DEFAULT_HANGOVER_MS = 900;
+/**
+ * The shortest quiet that ends an answer the speech engine judged finished.
+ * Long enough for the pause between two sentences of one answer to be noticed
+ * by the engine or by the caller speaking on.
+ */
+export const EARLY_HANGOVER_MS = 500;
 export const DEFAULT_START_FRAMES = 3;
 export const DEFAULT_MIN_THRESHOLD_RMS = 300;
 export const DEFAULT_NOISE_MULTIPLIER = 3;
 
 export type EndpointDecision =
   /** The caller said something; `reason` is how it ended. */
-  | { kind: "speech"; reason: "silence" | "max_duration" }
+  | { kind: "speech"; reason: "silence" | "end_of_turn" | "max_duration" }
   /** The caller never started speaking in time. */
   | { kind: "no_speech" };
 
@@ -52,6 +62,9 @@ export function rmsOf({ samples }: { samples: Int16Array }): number {
 
 export class SpeechEndpointDetector {
   private readonly hangoverMs: number;
+  private readonly earlyHangoverMs: number;
+  private finished = false;
+  private loudNow = false;
   private readonly startFrames: number;
   private readonly minThreshold: number;
   private readonly multiplier: number;
@@ -66,6 +79,10 @@ export class SpeechEndpointDetector {
     private readonly startedAt: number,
   ) {
     this.hangoverMs = options.hangoverMs ?? DEFAULT_HANGOVER_MS;
+    this.earlyHangoverMs = Math.min(
+      options.earlyHangoverMs ?? EARLY_HANGOVER_MS,
+      this.hangoverMs,
+    );
     this.startFrames = options.startFrames ?? DEFAULT_START_FRAMES;
     this.minThreshold = options.minThresholdRms ?? DEFAULT_MIN_THRESHOLD_RMS;
     this.multiplier = options.noiseMultiplier ?? DEFAULT_NOISE_MULTIPLIER;
@@ -74,6 +91,19 @@ export class SpeechEndpointDetector {
   /** When the caller was last heard. */
   get lastHeardAt(): number {
     return this.lastLoudAt;
+  }
+
+  /** Whether the frame pushed last was loud. */
+  get loud(): boolean {
+    return this.loudNow;
+  }
+
+  /**
+   * The speech engine judged the answer finished. It holds until the caller is
+   * heard again.
+   */
+  turnEnded(): void {
+    this.finished = true;
   }
 
   /** The decision, once there is one. */
@@ -112,7 +142,9 @@ export class SpeechEndpointDetector {
           ? level
           : this.noiseFloor * 0.9 + level * 0.1;
     }
+    this.loudNow = loud;
     if (loud) {
+      this.finished = false;
       this.loudRun += 1;
       this.lastLoudAt = nowMs;
       if (
@@ -140,6 +172,11 @@ export class SpeechEndpointDetector {
       this.result = { kind: "speech", reason: "max_duration" };
     } else if (nowMs - this.lastLoudAt >= this.hangoverMs) {
       this.result = { kind: "speech", reason: "silence" };
+    } else if (
+      this.finished &&
+      nowMs - this.lastLoudAt >= this.earlyHangoverMs
+    ) {
+      this.result = { kind: "speech", reason: "end_of_turn" };
     }
     return this.result;
   }

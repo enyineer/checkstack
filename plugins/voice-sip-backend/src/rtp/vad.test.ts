@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import {
   DEFAULT_HANGOVER_MS,
+  EARLY_HANGOVER_MS,
   rmsOf,
   SpeechEndpointDetector,
   type EndpointDecision,
@@ -188,5 +189,56 @@ describe("SpeechEndpointDetector", () => {
         nowMs: 3020,
       }),
     ).toEqual({ kind: "no_speech" });
+  });
+});
+
+describe("the speech engine judges the answer finished", () => {
+  const speaking = () => {
+    const detector = new SpeechEndpointDetector(options, 0);
+    run({
+      detector,
+      script: [
+        ["noise", 10],
+        ["voice", 20],
+      ],
+    });
+    return detector;
+  };
+  const lastLoud = 600;
+
+  it("ends the answer after the short quiet, never sooner", () => {
+    const detector = speaking();
+    detector.turnEnded();
+    expect(detector.tick({ nowMs: lastLoud + 20 })).toBeUndefined();
+    expect(
+      detector.tick({ nowMs: lastLoud + EARLY_HANGOVER_MS - 1 }),
+    ).toBeUndefined();
+    expect(detector.tick({ nowMs: lastLoud + EARLY_HANGOVER_MS })).toEqual({
+      kind: "speech",
+      reason: "end_of_turn",
+    });
+    expect(EARLY_HANGOVER_MS).toBeLessThan(DEFAULT_HANGOVER_MS);
+  });
+
+  it("forgets it when the caller speaks on", () => {
+    const detector = speaking();
+    detector.turnEnded();
+    detector.push({
+      samples: voiceFrame({ amplitude: 6000, index: 40 }),
+      nowMs: lastLoud + 400,
+    });
+    expect(
+      detector.tick({ nowMs: lastLoud + 400 + EARLY_HANGOVER_MS }),
+    ).toBeUndefined();
+    expect(
+      detector.tick({ nowMs: lastLoud + 400 + DEFAULT_HANGOVER_MS }),
+    ).toEqual({ kind: "speech", reason: "silence" });
+  });
+
+  it("waits the full quiet without it", () => {
+    const detector = speaking();
+    expect(
+      detector.tick({ nowMs: lastLoud + EARLY_HANGOVER_MS }),
+    ).toBeUndefined();
   });
 });

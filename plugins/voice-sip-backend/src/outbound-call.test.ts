@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { createSocket } from "node:dgram";
 import { afterEach, describe, expect, it } from "bun:test";
 import { dial, type DialResult } from "./outbound-call";
+import type { ListenArgs } from "./outbound-call";
 import { EndpointPool } from "./sip/endpoint-pool";
 import {
   getHeader,
@@ -1033,6 +1034,112 @@ describe("ActiveSipCall.listen: recording a spoken answer from real RTP", () => 
     // 0.6 s of speech at 8 kHz 16-bit is 9600 bytes; pre-roll and the quiet before the end add more.
     expect(heard.pcm.length).toBeGreaterThan(9600);
     expect(heard.pcm.length).toBeLessThan(8000 * 2 * 3);
+    await call.hangup();
+  }, 15_000);
+
+  /** A recognition that records what it was fed and judges a turn over after `atMs` of audio. */
+  function listener({ endAfterMs }: { endAfterMs?: number } = {}) {
+    const seen = { bytes: 0, aborted: 0 };
+    let listeners: Parameters<NonNullable<ListenArgs["openStream"]>>[0] = {};
+    const openStream: NonNullable<ListenArgs["openStream"]> = (given) => {
+      listeners = given;
+      return {
+        push: ({ audio }) => {
+          const before = seen.bytes / 16;
+          seen.bytes += audio.length;
+          if (
+            endAfterMs !== undefined &&
+            before < endAfterMs &&
+            seen.bytes / 16 >= endAfterMs
+          )
+            listeners.onEndOfTurn?.({ atMs: endAfterMs });
+        },
+        finish: async (): Promise<undefined> => {},
+        abort: () => void (seen.aborted += 1),
+      };
+    };
+    return { seen, openStream };
+  }
+
+  const answered = async () => {
+    let active!: FakeTrunk;
+    active = await trunk(answering(() => active));
+    const call = expectAnswered(
+      await dial({
+        config: testConfig({ port: active.sipPort }),
+        to: "100",
+        pool: newPool(),
+      }),
+    );
+    await until(() => active.rtpSource() !== undefined);
+    return { active, call };
+  };
+
+  const answerWith = async ({ endAfterMs }: { endAfterMs?: number }) => {
+    const { active, call } = await answered();
+    const { seen, openStream } = listener({ endAfterMs });
+    const listening = call.listen({
+      timeoutMs: 3000,
+      maxMs: 5000,
+      openStream,
+    });
+    await speak({ active, voiceMs: 0, quietMs: 200, startSeq: 100 });
+    void speak({ active, voiceMs: 600, quietMs: 1300, startSeq: 120 });
+    const heard = await listening;
+    if (heard.reason !== "speech") throw new Error("no speech");
+    await call.hangup();
+    return { heard, seen };
+  };
+
+  it("feeds the recognition everything it records, while the caller speaks", async () => {
+    const { heard, seen } = await answerWith({});
+    expect(seen.bytes).toBe(heard.pcm.length);
+    expect(heard.stream).toBeDefined();
+    expect(heard.endedBy).toBe("silence");
+    expect(seen.aborted).toBe(0);
+  }, 15_000);
+
+  it("ends sooner when the recognition judged the turn finished", async () => {
+    // Pre-roll, then 0.6 s of speech: judged in the quiet right after it.
+    const { heard } = await answerWith({ endAfterMs: 1000 });
+    expect(heard.endedBy).toBe("end_of_turn");
+    expect(heard.quietMs).toBeGreaterThanOrEqual(500);
+    expect(heard.quietMs).toBeLessThan(900);
+  }, 15_000);
+
+  it("ignores a judgement about an earlier pause", async () => {
+    // Judged when 100 ms of audio were in, but the caller spoke for 600 ms.
+    const { active, call } = await answered();
+    const { openStream } = listener();
+    const listening = call.listen({
+      timeoutMs: 3000,
+      maxMs: 5000,
+      openStream: (given) => {
+        const stream = openStream(given);
+        setTimeout(() => given.onEndOfTurn?.({ atMs: 0 }), 700);
+        return stream;
+      },
+    });
+    await speak({ active, voiceMs: 0, quietMs: 200, startSeq: 100 });
+    void speak({ active, voiceMs: 600, quietMs: 1300, startSeq: 120 });
+    const heard = await listening;
+    expect(heard).toMatchObject({ endedBy: "silence" });
+    await call.hangup();
+  }, 15_000);
+
+  it("a key still wins at once and throws the recognition away", async () => {
+    const { active, call } = await answered();
+    const { seen, openStream } = listener();
+    const listening = call.listen({
+      timeoutMs: 3000,
+      maxMs: 5000,
+      openStream,
+    });
+    await speak({ active, voiceMs: 0, quietMs: 200, startSeq: 100 });
+    await speak({ active, voiceMs: 200, quietMs: 0, startSeq: 120 });
+    call.pushDigit({ digit: "1" });
+    expect(await listening).toEqual({ reason: "digits", digits: "1" });
+    expect(seen.aborted).toBe(1);
     await call.hangup();
   }, 15_000);
 

@@ -92,6 +92,8 @@ export const CallEventSchema = z.discriminatedUnion("type", [
     timing: z
       .object({
         recognitionMs: z.number().int().min(0).optional(),
+        /** How long the caller was quiet before the answer counted as finished. */
+        silenceMs: z.number().int().min(0).optional(),
         answerMs: z.number().int().min(0).optional(),
       })
       .optional(),
