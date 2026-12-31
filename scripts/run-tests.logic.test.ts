@@ -92,3 +92,14 @@ describe("classifyTestFile", () => {
     ).toBe("shared");
   });
 });
+
+describe("the test files of the DOM setup itself", () => {
+  it("run on their own: they load it by a relative path, which names no package", () => {
+    expect(
+      classifyTestFile({
+        file: "core/test-dom-setup/src/control-rows.test.ts",
+        source: 'import "./index";',
+      }),
+    ).toBe("isolated");
+  });
+});

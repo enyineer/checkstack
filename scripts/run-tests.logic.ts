@@ -89,6 +89,8 @@ const POLLUTES_SHARED_STATE =
 // `Headers` and `fetch`. A `.ts` test that loads the frontend test setup would
 // otherwise run in the shared pass and break every later file that spawns a
 // process or speaks HTTP (`new Response(stream).bytes` stops existing).
+// The setup package's own tests load it by a relative path.
+const DOM_SETUP_PACKAGE = "core/test-dom-setup/";
 const REGISTERS_DOM =
   /test-utils-frontend\/setup|@checkstack\/test-dom-setup|GlobalRegistrator|@happy-dom\//;
 
@@ -109,6 +111,7 @@ export function classifyTestFile({
   if (INK_IMPORT.test(source)) return "shared";
   if (
     file.endsWith(".tsx") ||
+    file.startsWith(DOM_SETUP_PACKAGE) ||
     POLLUTES_SHARED_STATE.test(source) ||
     REGISTERS_DOM.test(source) ||
     BOOTS_EVERY_PLUGIN.test(source)
