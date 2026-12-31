@@ -13,6 +13,7 @@ import {
   SecretRecordField,
   SecretTextareaField,
 } from "../src/components/DynamicForm/SecretFields";
+import { TimeZoneField } from "../src/components/DynamicForm/TimeZoneField";
 import type {
   JsonSchema,
   JsonSchemaProperty,
@@ -270,3 +271,30 @@ const ArrayItemRowDemo = () => {
 
 /** One entry of a list. A filled entry asks before it goes, an empty one does not. */
 export const ListEntry: Story = { render: () => <ArrayItemRowDemo /> };
+
+const TimeZoneFieldDemo = ({ isRequired }: { isRequired: boolean }) => {
+  const [zone, setZone] = useState<string | undefined>("Europe/Berlin");
+  const id = isRequired ? "zone-required" : "zone-optional";
+  return (
+    <FormRow label="Time zone" htmlFor={id} required={isRequired}>
+      <TimeZoneField
+        id={id}
+        value={zone}
+        isRequired={isRequired}
+        invalid={false}
+        errorId={undefined}
+        onChange={setZone}
+      />
+    </FormRow>
+  );
+};
+
+/** An IANA time zone from the list; one that is not required offers "Not set". */
+export const TimeZones: Story = {
+  render: () => (
+    <div className="max-w-md space-y-4">
+      <TimeZoneFieldDemo isRequired={false} />
+      <TimeZoneFieldDemo isRequired />
+    </div>
+  ),
+};
