@@ -29,6 +29,7 @@ import {
   evaluateSpeechUninstall,
   FLOW_LANGUAGE_LABELS,
   FLOW_LANGUAGES,
+  speedProblem,
   voiceContract,
   voiceResourceTypes,
   type VoiceStatus,
@@ -129,19 +130,50 @@ function languageSupport({
   );
 }
 
+export const RECOGNITION_INSTALLING_REASON =
+  "Speech recognition is being installed. It is ready in a few minutes.";
+
+/** Whether a speech recognition model was chosen and is not yet on this server. */
+async function isInstallingRecognition({
+  library,
+}: {
+  library: VoiceRouterDeps["library"];
+}): Promise<boolean> {
+  const { entries } = await library.list();
+  return entries.some(
+    (entry) =>
+      entry.meta.kind !== "tts" &&
+      entry.meta.setup === "install" &&
+      entry.installed &&
+      entry.pods.some(
+        (pod) =>
+          pod.thisServer && pod.state !== "ready" && pod.state !== "failed",
+      ),
+  );
+}
+
 async function speechStatusOf({
   speech,
   assistantSettings,
+  library,
 }: {
   speech: VoiceRouterDeps["speech"];
   assistantSettings: AssistantSettingsService;
+  library: VoiceRouterDeps["library"];
 }): Promise<VoiceStatus["speech"]> {
   const recognition = await speech.status();
   const assistant = await assistantSettings.view();
   return {
     recognition: recognition.available
       ? { available: true }
-      : { available: false, reason: recognition.reason },
+      : {
+          available: false,
+          // Without this the reason of the first engine in line is given, such
+          // as a speech server nobody connected, while a model is downloading.
+          reason: (await isInstallingRecognition({ library }))
+            ? RECOGNITION_INSTALLING_REASON
+            : recognition.reason,
+        },
     assistant: { available: assistant.available },
   };
 }
@@ -477,6 +509,7 @@ export function createVoiceRouter(
           speech: await speechStatusOf({
             speech: deps.speech,
             assistantSettings: deps.assistantSettings,
+            library: deps.library,
           }),
           languages: await languageSupport({
             tts: deps.tts,
@@ -557,6 +590,11 @@ export function createVoiceRouter(
       return { success: true };
     }),
 
+    setSpeechSpeed: os.setSpeechSpeed.handler(async ({ input }) => {
+      await deps.library.setSpeed(input);
+      return { success: true };
+    }),
+
     setSpeechVoice: os.setSpeechVoice.handler(async ({ input }) => {
       await deps.library.setVoice({
         entryId: input.entryId,
@@ -591,6 +629,16 @@ export function createVoiceRouter(
           message: `"${entry.meta.name}" has no voice "${input.voiceId}".`,
         });
       }
+      if (input.speed !== undefined) {
+        const problem = speedProblem({
+          name: entry.meta.name,
+          range: entry.speedRange,
+          speed: input.speed,
+        });
+        if (problem) {
+          throw new ORPCError("BAD_REQUEST", { message: problem });
+        }
+      }
       const voiceLanguage = previewLanguageOf({
         language: entry.voices.find((voice) => voice.id === voiceId)?.language,
       });
@@ -604,6 +652,7 @@ export function createVoiceRouter(
             text,
             locale: voiceLanguage,
             ...(voiceId === undefined ? {} : { voice: voiceId }),
+            ...(input.speed === undefined ? {} : { speed: input.speed }),
           });
         } catch (error) {
           throw new ORPCError("PRECONDITION_FAILED", {

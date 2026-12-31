@@ -184,3 +184,17 @@ describe("espeak engine", () => {
     );
   });
 });
+
+describe("espeak speed", () => {
+  it("sets the words per minute, 150 at the normal speed", async () => {
+    const rt = runtime();
+    const engine = engineOf({ rt });
+    expect(engine.speedRange).toEqual({ min: 0.7, max: 1.3 });
+    await engine.synthesize({ text: "hi", locale: "en" });
+    await engine.synthesize({ text: "hi", locale: "en", speed: 0.8 });
+    expect(rt.calls.map(({ args }) => args[args.indexOf("-s") + 1])).toEqual([
+      "150",
+      "120",
+    ]);
+  });
+});

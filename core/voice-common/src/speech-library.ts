@@ -121,6 +121,30 @@ export type SpeechLibraryEntryMeta = z.infer<
   typeof SpeechLibraryEntryMetaSchema
 >;
 
+// -- speaking speed ------------------------------------------------------------
+
+/** 1 is an engine's normal speed; 0.8 is slower. */
+export const SpeechSpeedRangeSchema = z.object({
+  min: z.number().positive(),
+  max: z.number().positive(),
+});
+export type SpeechSpeedRange = z.infer<typeof SpeechSpeedRangeSchema>;
+
+/** Why `speed` cannot be used for the engine called `name`, as a sentence; undefined when it can. */
+export function speedProblem({
+  name,
+  range,
+  speed,
+}: {
+  name: string;
+  range: SpeechSpeedRange | null | undefined;
+  speed: number;
+}): string | undefined {
+  if (!range) return `The speed of "${name}" cannot be changed.`;
+  if (speed >= range.min && speed <= range.max) return undefined;
+  return `Choose a speed between ${Math.round(range.min * 100)} % and ${Math.round(range.max * 100)} %.`;
+}
+
 // -- licenses -----------------------------------------------------------------
 
 const PERMISSIVE = new Set([
@@ -217,6 +241,8 @@ export const SpeechLibraryVoiceSchema = z.object({
   language: LanguageTagSchema.nullable().default(null),
   /** The voice that speaks now. */
   selected: z.boolean(),
+  /** How fast it speaks: 1 is normal, 0.8 slower. */
+  speed: z.number().default(1),
 });
 export type SpeechLibraryVoice = z.infer<typeof SpeechLibraryVoiceSchema>;
 
@@ -270,6 +296,15 @@ export const SpeechLibraryEntryStatusSchema = z.object({
   variants: z.array(SpeechLibraryVariantSchema).default([]),
   /** Text to speech models with several voices: the voices and the selected one (empty otherwise). */
   voices: z.array(SpeechLibraryVoiceSchema).default([]),
+  /** The slowest and fastest speed its voices can be set to (null: the speed cannot be changed). */
+  speedRange: SpeechSpeedRangeSchema.nullable().default(null),
+  /** How fast the voice that speaks now does (1 is normal): also for an entry without voices. */
+  speed: z.number().default(1),
+  /**
+   * Default speeds that depend on the language spoken (`de` -> 0.9), of an
+   * engine without listed voices. Empty once a speed is saved.
+   */
+  speedByLanguage: z.record(z.string(), z.number()).default({}),
   /** The pinned files of the entry, for an upload without internet access (empty for a connection). */
   files: z.array(SpeechLibraryFileSchema).default([]),
   /** The display name of the call provider `meta.onlyWithProvider` names (null when that provider is not installed). */
@@ -374,6 +409,21 @@ export const PreviewSpeechInputSchema = z.object({
   voiceId: z.string().min(1).max(64).optional(),
   /** The sentence; a built-in sample when absent. */
   text: z.string().trim().min(1).max(300).optional(),
+  /** A speed to try before saving it (1 is normal); the saved one when absent. */
+  speed: z.number().positive().optional(),
+});
+
+/** How fast a voice speaks, to save. */
+export const SetSpeechSpeedInputSchema = z.object({
+  entryId: z.string().min(1).max(64),
+  /** The voice; the one that speaks now when absent (and for an engine without voices). */
+  voiceId: z.string().min(1).max(64).optional(),
+  speed: z
+    .number()
+    .positive()
+    .describe(
+      "1 is the normal speed, 0.85 speaks slower, 1.15 faster. The entry's speedRange gives the limits.",
+    ),
 });
 
 export const PreviewSpeechResultSchema = z.object({
@@ -414,6 +464,16 @@ export function projectSpeechLibraryForModel(output: unknown): unknown {
       installed: entry.installed,
       configured: entry.configured,
       ...(entry.engineProblem ? { engineProblem: entry.engineProblem } : {}),
+      ...(entry.speedRange
+        ? {
+            speedRange: entry.speedRange,
+            // Listed voices have their own speed, named with each of them.
+            ...(voices.length > 0 ? {} : { speed: entry.speed }),
+            ...(Object.keys(entry.speedByLanguage).length > 0
+              ? { speedByLanguage: entry.speedByLanguage }
+              : {}),
+          }
+        : {}),
       variants: variants.map((variant) => ({
         id: variant.id,
         label: variant.label,
@@ -422,8 +482,19 @@ export function projectSpeechLibraryForModel(output: unknown): unknown {
         ...(variant.requires.length > 0 ? { alsoInstalls: variant.requires.join(", ") } : {}),
         ...(variant.licenseNotice ? { licenseNotice: variant.licenseNotice } : {}),
       })),
-      voices: voices.map((voice) => `${voice.id} (${voice.language})${voice.selected ? " selected" : ""}`).join(", "),
+      voices: voices.map((voice) => `${voice.id} (${voice.language})${voice.selected ? " selected" : ""}${voice.speed === 1 ? "" : ` speed ${voice.speed}`}`).join(", "),
       servers: pods.map((pod) => ({ label: pod.label, state: pod.state, reason: pod.reason, problems: pod.requirementIssues })),
     })),
   };
+}
+
+/**
+ * A preview as an assistant reads it: what was said and how long it is. The
+ * audio itself is useless to a model and is cut off.
+ */
+export function projectSpeechPreviewForModel(output: unknown): unknown {
+  const parsed = PreviewSpeechResultSchema.safeParse(output);
+  if (!parsed.success) return output;
+  const { mimeType, durationMs, text } = parsed.data;
+  return { format: mimeType, durationMs, text };
 }

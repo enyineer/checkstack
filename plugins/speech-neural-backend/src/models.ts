@@ -34,6 +34,7 @@ export const KOKORO_VOICES = [
     label: "Heart (female)",
     description: "Best rated Kokoro voice (grade A). The default.",
     language: "en-US",
+    defaultSpeed: 0.9,
     pack: "english",
   },
   {
@@ -41,6 +42,7 @@ export const KOKORO_VOICES = [
     label: "Bella (female)",
     description: "Highly rated (grade A-).",
     language: "en-US",
+    defaultSpeed: 0.9,
     pack: "english",
   },
   {
@@ -48,6 +50,7 @@ export const KOKORO_VOICES = [
     label: "Nicole (female)",
     description: "Soft and calm (grade B-).",
     language: "en-US",
+    defaultSpeed: 1.1,
     pack: "english",
   },
   {
@@ -55,6 +58,7 @@ export const KOKORO_VOICES = [
     label: "Michael (male)",
     description: "The most natural male voice (grade C+).",
     language: "en-US",
+    defaultSpeed: 1,
     pack: "english",
   },
   {
@@ -62,6 +66,7 @@ export const KOKORO_VOICES = [
     label: "Fenrir (male)",
     description: "Deeper male voice (grade C+).",
     language: "en-US",
+    defaultSpeed: 1,
     pack: "english",
   },
   {
@@ -69,6 +74,7 @@ export const KOKORO_VOICES = [
     label: "Emma (female)",
     description: "The best rated British voice (grade B-).",
     language: "en-GB",
+    defaultSpeed: 0.9,
     pack: "english",
   },
   {
@@ -76,6 +82,7 @@ export const KOKORO_VOICES = [
     label: "Isabella (female)",
     description: "Warm British voice (grade C).",
     language: "en-GB",
+    defaultSpeed: 0.9,
     pack: "english",
   },
   {
@@ -83,6 +90,7 @@ export const KOKORO_VOICES = [
     label: "George (male)",
     description: "Steady British male voice (grade C).",
     language: "en-GB",
+    defaultSpeed: 0.9,
     pack: "english",
   },
   {
@@ -90,13 +98,17 @@ export const KOKORO_VOICES = [
     label: "Fable (male)",
     description: "Storyteller-like British male voice (grade C).",
     language: "en-GB",
+    defaultSpeed: 0.8,
     pack: "english",
   },
   {
+    // The default speeds of the voices that are neither English nor German are
+    // derived from their measured pace, not from listening to them.
     id: "ef_dora",
     label: "Dora (female)",
     description: "Spanish.",
     language: "es",
+    defaultSpeed: 0.8,
     pack: "multilingual",
   },
   {
@@ -104,6 +116,7 @@ export const KOKORO_VOICES = [
     label: "Alex (male)",
     description: "Spanish.",
     language: "es",
+    defaultSpeed: 0.8,
     pack: "multilingual",
   },
   {
@@ -111,6 +124,7 @@ export const KOKORO_VOICES = [
     label: "Siwis (female)",
     description: "French, the best rated non-English voice (grade B-).",
     language: "fr-FR",
+    defaultSpeed: 0.9,
     pack: "multilingual",
   },
   {
@@ -118,6 +132,7 @@ export const KOKORO_VOICES = [
     label: "Alpha (female)",
     description: "Hindi (grade C).",
     language: "hi",
+    defaultSpeed: 0.9,
     pack: "multilingual",
   },
   {
@@ -125,6 +140,7 @@ export const KOKORO_VOICES = [
     label: "Omega (male)",
     description: "Hindi (grade C).",
     language: "hi",
+    defaultSpeed: 0.9,
     pack: "multilingual",
   },
   {
@@ -132,6 +148,7 @@ export const KOKORO_VOICES = [
     label: "Sara (female)",
     description: "Italian (grade C).",
     language: "it",
+    defaultSpeed: 0.8,
     pack: "multilingual",
   },
   {
@@ -139,6 +156,7 @@ export const KOKORO_VOICES = [
     label: "Nicola (male)",
     description: "Italian (grade C).",
     language: "it",
+    defaultSpeed: 0.8,
     pack: "multilingual",
   },
   {
@@ -146,6 +164,7 @@ export const KOKORO_VOICES = [
     label: "Dora (female)",
     description: "Brazilian Portuguese.",
     language: "pt-BR",
+    defaultSpeed: 0.8,
     pack: "multilingual",
   },
   {
@@ -153,6 +172,7 @@ export const KOKORO_VOICES = [
     label: "Alex (male)",
     description: "Brazilian Portuguese.",
     language: "pt-BR",
+    defaultSpeed: 0.8,
     pack: "multilingual",
   },
 ] as const;
@@ -210,66 +230,77 @@ export const KITTEN_VOICES = [
     label: "Eleanor (female)",
     description: "Somber historian.",
     language: "en-US",
+    defaultSpeed: 0.8,
   },
   {
     id: "martha",
     label: "Martha (female)",
     description: "Weathered radio journalist.",
     language: "en-US",
+    defaultSpeed: 0.8,
   },
   {
     id: "serena",
     label: "Serena (female)",
     description: "Gentle yoga instructor.",
     language: "en-US",
+    defaultSpeed: 0.8,
   },
   {
     id: "iris",
     label: "Iris (female)",
     description: "Hushed museum guide.",
     language: "en-US",
+    defaultSpeed: 0.8,
   },
   {
     id: "grace",
     label: "Grace (female)",
     description: "Soothing nurse.",
     language: "en-US",
+    defaultSpeed: 0.8,
   },
   {
     id: "edith",
     label: "Edith (female)",
     description: "Elderly grandmother, soft.",
     language: "en-US",
+    defaultSpeed: 0.8,
   },
   {
     id: "diana",
     label: "Diana (female)",
     description: "Stern military officer.",
     language: "en-US",
+    defaultSpeed: 0.8,
   },
   {
     id: "otis",
     label: "Otis (male)",
     description: "Rumbling blues musician.",
     language: "en-US",
+    defaultSpeed: 0.9,
   },
   {
     id: "vincent",
     label: "Vincent (male)",
     description: "Hushed museum guide.",
     language: "en-US",
+    defaultSpeed: 0.8,
   },
   {
     id: "max",
     label: "Max (male)",
     description: "Energetic sports announcer.",
     language: "en-US",
+    defaultSpeed: 0.9,
   },
   {
     id: "danny",
     label: "Danny (male)",
     description: "Cheerful podcast host.",
     language: "en-US",
+    defaultSpeed: 0.9,
   },
 ] as const;
 
@@ -279,6 +310,8 @@ export const KOKORO_GERMAN_VOICES = [
     label: "Anna (female)",
     description: "German. Uses the same voice style as Kokoro's English voice Heart.",
     language: "de-DE",
+    // The model's own speed is too fast to follow on a phone.
+    defaultSpeed: 0.8,
   },
 ] as const;
 

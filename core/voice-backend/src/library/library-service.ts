@@ -28,6 +28,7 @@ import {
 import {
   needsLicenseAcknowledgement,
   SpeechEnginePreferenceSchema,
+  speedProblem,
   type SpeechArch,
   type SpeechEnginePreference,
   type SpeechLibrary,
@@ -63,8 +64,12 @@ const PreferencesSchema = z.object({
   stt: SpeechEnginePreferenceSchema,
   /** The voice of each text to speech entry, by entry id (absent: the entry's first voice). */
   voices: z.record(z.string().max(64), z.string().max(64)).default({}),
+  /** How fast each voice speaks, by entry id and voice id (absent: the voice's own default). */
+  speeds: z
+    .record(z.string().max(64), z.record(z.string().max(64), z.number()))
+    .default({}),
 });
-const preferencesConfig = new Versioned({
+export const preferencesConfig = new Versioned({
   version: 1,
   schema: PreferencesSchema,
 });
@@ -73,7 +78,38 @@ const EMPTY_PREFERENCES: z.infer<typeof PreferencesSchema> = {
   tts: { default: null, byLocale: {} },
   stt: { default: null, byLocale: {} },
   voices: {},
+  speeds: {},
 };
+/** The key the speed of an entry without voices is stored under (no voice id starts with `_`). */
+const SPEED_WITHOUT_VOICE = "_engine";
+
+/**
+ * The saved speed, else the recommended one of the voice, else the entry's for
+ * the language of the text, else the entry's (undefined: the engine's normal
+ * speed).
+ */
+export function speedSettingOf({
+  entry,
+  speeds,
+  voiceId,
+  locale,
+}: {
+  entry: SpeechLibraryEntry;
+  speeds: Record<string, number> | undefined;
+  voiceId: string | undefined;
+  /** Of the text being spoken (`de-DE`), when known. */
+  locale?: string;
+}): number | undefined {
+  const language = locale?.split("-")[0]?.toLowerCase();
+  return (
+    speeds?.[voiceId ?? SPEED_WITHOUT_VOICE] ??
+    entry.voices?.find((voice) => voice.id === voiceId)?.defaultSpeed ??
+    (language === undefined
+      ? undefined
+      : entry.defaultSpeedByLanguage?.[language]) ??
+    entry.defaultSpeed
+  );
+}
 
 /** Why a pod cannot run an entry (empty when it can). Pure. */
 export function requirementIssues({
@@ -215,9 +251,12 @@ export function voicesOf({
   entry,
   chosen,
   pinned,
+  speeds,
 }: {
   entry: SpeechLibraryEntry;
   chosen: string | undefined;
+  /** The saved speeds of this entry, by voice id. */
+  speeds?: Record<string, number>;
   /** The artifact ids the install holds (or would hold): a voice whose file is not among them is not offered. */
   pinned: ReadonlySet<string>;
 }): SpeechLibraryVoice[] {
@@ -233,6 +272,7 @@ export function voicesOf({
     description: resolveText(voice.description),
     language: voice.language ?? null,
     selected: voice.id === selected,
+    speed: speedSettingOf({ entry, speeds, voiceId: voice.id }) ?? 1,
   }));
 }
 
@@ -317,6 +357,19 @@ export interface SpeechLibraryService {
   setVoice(args: { entryId: string; voiceId: string }): Promise<void>;
   /** The voice an entry speaks with now: the chosen one, else the entry's first. Undefined for an entry without voices. */
   selectedVoice(args: { entryId: string }): Promise<string | undefined>;
+  /** Choose how fast a voice speaks (the selected voice when `voiceId` is absent). */
+  setSpeed(args: {
+    entryId: string;
+    voiceId?: string;
+    speed: number;
+  }): Promise<void>;
+  /** The speed set (or recommended) for a voice, the selected one when `voiceId` is absent; undefined for normal. */
+  speedOf(args: {
+    entryId: string;
+    voiceId?: string;
+    /** Of the text being spoken: a default speed may depend on it. */
+    locale?: string;
+  }): Promise<number | undefined>;
   /** Make this pod match the desired state. */
   reconcile(): Promise<void>;
   /** Boot + heartbeat + retry loop. Returns stop. */
@@ -402,6 +455,7 @@ export function createSpeechLibraryService({
   engineProblem = async (_args) => {},
   providerNameOf = (_args) => {},
   testerOf = (_args) => {},
+  speedRangeOf = (_args) => {},
   config,
   secretValue,
   emitChanged,
@@ -429,6 +483,10 @@ export function createSpeechLibraryService({
   testerOf?: (args: {
     entryId: string;
   }) => NonNullable<SpeechLibraryRegisterArgs["testConnection"]> | undefined;
+  /** The speed range of the entry's text to speech engine, if it can change its speed. */
+  speedRangeOf?: (args: {
+    entryId: string;
+  }) => { min: number; max: number } | undefined;
   config: Pick<ConfigService, "get" | "set">;
   secretValue: (args: { name: string }) => Promise<string>;
   emitChanged: () => Promise<void>;
@@ -691,6 +749,7 @@ export function createSpeechLibraryService({
     pods,
     storageReady,
     voiceChoices,
+    speeds,
   }: {
     entry: SpeechLibraryEntry;
     installs: Map<string, InstallRow>;
@@ -698,6 +757,7 @@ export function createSpeechLibraryService({
     pods: PodRow[];
     storageReady: boolean;
     voiceChoices: Record<string, string>;
+    speeds: Record<string, Record<string, number>>;
   }): Promise<SpeechLibraryEntryStatus> {
     const { label, ...declared } = entry.meta;
     const meta: SpeechLibraryEntryMeta = { ...declared, name: label };
@@ -716,6 +776,12 @@ export function createSpeechLibraryService({
       (sum, artifact) => sum + (artifact.sources[platform]?.size ?? 0),
       0,
     );
+    const voices = voicesOf({
+      entry,
+      chosen: voiceChoices[meta.id],
+      pinned: new Set(pinned.artifacts.map((artifact) => artifact.id)),
+      speeds: speeds[meta.id],
+    });
     return {
       // What the entry speaks follows the variant that is (or would be) installed.
       meta: variant?.languages
@@ -731,11 +797,18 @@ export function createSpeechLibraryService({
         ? (providerNameOf({ providerId: meta.onlyWithProvider }) ?? null)
         : null,
       settings: settingsOf({ row }),
-      voices: voicesOf({
-        entry,
-        chosen: voiceChoices[meta.id],
-        pinned: new Set(pinned.artifacts.map((artifact) => artifact.id)),
-      }),
+      voices,
+      speedRange: speedRangeOf({ entryId: meta.id }) ?? null,
+      speed:
+        voices.find((voice) => voice.selected)?.speed ??
+        speedSettingOf({ entry, speeds: speeds[meta.id], voiceId: undefined }) ??
+        1,
+      // Defaults that differ by language apply only until a speed is saved.
+      speedByLanguage:
+        voices.length === 0 &&
+        speeds[meta.id]?.[SPEED_WITHOUT_VOICE] === undefined
+          ? (entry.defaultSpeedByLanguage ?? {})
+          : {},
       downloadBytes,
       variants: variantsOf({ entry, row }),
       files: await filesOf({ entry, storageReady }),
@@ -759,6 +832,70 @@ export function createSpeechLibraryService({
   }): Promise<{ engineProblem?: string }> {
     const problem = await engineProblem({ entryId }).catch(() => {});
     return problem === undefined ? {} : { engineProblem: problem };
+  }
+
+  /** The voice a speed belongs to: the named one, else the selected one (undefined: no voices). */
+  async function speakingVoiceOf({
+    entry,
+    voiceId,
+  }: {
+    entry: SpeechLibraryEntry;
+    voiceId: string | undefined;
+  }): Promise<string | undefined> {
+    const { voices } = await preferences();
+    const offered = voicesOf({
+      entry,
+      chosen: voices[entry.meta.id],
+      pinned: pinnedIdsOf({
+        entry,
+        row: await store.getInstall({ entryId: entry.meta.id }),
+      }),
+    });
+    if (voiceId === undefined) {
+      return offered.find((voice) => voice.selected)?.id;
+    }
+    if (!offered.some((voice) => voice.id === voiceId)) {
+      throw new ORPCError("BAD_REQUEST", {
+        message: `"${entry.meta.label}" has no voice "${voiceId}".`,
+      });
+    }
+    return voiceId;
+  }
+
+  /**
+   * What this server can use of an install: the wanted files, else (for speech
+   * recognition, while another model is downloaded) the model installed before.
+   * The stamp on disk says which variant that was. Not for voices: the chosen
+   * voice may have no file in the old set.
+   */
+  async function pinsOnDisk({
+    entryId,
+    pins,
+    platform: on,
+  }: {
+    entryId: string;
+    pins: SpeechInstallPins;
+    platform: NonNullable<SpeechPlatform>;
+  }): Promise<SpeechInstallPins | undefined> {
+    const entry = entries().find((candidate) => candidate.meta.id === entryId);
+    const earlier =
+      entry?.meta.kind === "stt"
+        ? (entry.variants ?? []).map((variant) =>
+            pinsOf({ entry, variantId: variant.artifactId }),
+          )
+        : [];
+    for (const candidate of [pins, ...earlier]) {
+      if (
+        await isInstalledLocally({
+          voiceDir,
+          entryId,
+          pins: candidate,
+          platform: on,
+        })
+      )
+        return candidate;
+    }
+    return undefined;
   }
 
   return {
@@ -786,6 +923,7 @@ export function createSpeechLibraryService({
             pods,
             storageReady: storageState.state === "ready",
             voiceChoices: prefs.voices,
+            speeds: prefs.speeds,
           }),
         ),
       );
@@ -1117,18 +1255,11 @@ export function createSpeechLibraryService({
       if (!platform) return;
       const row = await store.getInstall({ entryId });
       if (!row) return;
-      if (
-        !(await isInstalledLocally({
-          voiceDir,
-          entryId,
-          pins: row.pins,
-          platform,
-        }))
-      )
-        return;
+      const pins = await pinsOnDisk({ entryId, pins: row.pins, platform });
+      if (!pins) return;
       const root = entryDirOf({ voiceDir, entryId });
       return Object.fromEntries(
-        row.pins.artifacts
+        pins.artifacts
           .filter((artifact) => artifact.kind === "file")
           .map((artifact) => [
             artifact.id,
@@ -1157,6 +1288,47 @@ export function createSpeechLibraryService({
         data: { ...current, voices: { ...current.voices, [entryId]: voiceId } },
       });
       await emitChanged();
+    },
+
+    async setSpeed({ entryId, voiceId, speed }) {
+      const entry = entryOf({ entryId });
+      const voice = await speakingVoiceOf({ entry, voiceId });
+      const problem = speedProblem({
+        name: entry.meta.label,
+        range: speedRangeOf({ entryId }),
+        speed,
+      });
+      if (problem) throw new ORPCError("BAD_REQUEST", { message: problem });
+      const current = await preferences();
+      await config.set({
+        id: PREFERENCES_ID,
+        config: preferencesConfig,
+        data: {
+          ...current,
+          speeds: {
+            ...current.speeds,
+            [entryId]: {
+              ...current.speeds[entryId],
+              [voice ?? SPEED_WITHOUT_VOICE]: speed,
+            },
+          },
+        },
+      });
+      await emitChanged();
+    },
+
+    async speedOf({ entryId, voiceId, locale }) {
+      const entry = entries().find(
+        (candidate) => candidate.meta.id === entryId,
+      );
+      if (!entry) return;
+      const { speeds } = await preferences();
+      return speedSettingOf({
+        entry,
+        speeds: speeds[entryId],
+        voiceId: voiceId ?? (await speakingVoiceOf({ entry, voiceId })),
+        locale,
+      });
     },
 
     async selectedVoice({ entryId }) {

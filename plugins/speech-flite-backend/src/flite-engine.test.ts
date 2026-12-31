@@ -151,3 +151,19 @@ describe("flite engine", () => {
     ).rejects.toThrow("no voice");
   });
 });
+
+describe("flite speed", () => {
+  it("stretches the duration by the inverse of the speed, only when it is not normal", async () => {
+    const rt = runtime();
+    const engine = createFliteEngine({
+      program: async () => PROGRAM,
+      runtime: rt,
+    });
+    expect(engine.speedRange).toEqual({ min: 0.7, max: 1.3 });
+    await engine.synthesize({ text: "hi", locale: "en" });
+    await engine.synthesize({ text: "hi", locale: "en", speed: 0.8 });
+    expect(rt.calls[0]!.args).not.toContain("--setf");
+    const slow = rt.calls[1]!.args;
+    expect(slow[slow.indexOf("--setf") + 1]).toBe("duration_stretch=1.25");
+  });
+});

@@ -58,12 +58,14 @@ export async function synthesizeRemote({
   fetchFn,
   text,
   voice,
+  speed,
   signal,
 }: {
   config: RemoteSpeechConfig;
   fetchFn: RemoteFetch;
   text: string;
   voice?: string;
+  speed?: number;
   signal?: AbortSignal;
 }): Promise<TtsResult> {
   const input = prepareSpeechText({ text });
@@ -77,6 +79,8 @@ export async function synthesizeRemote({
         input,
         voice: voice || config.voice || "alloy",
         response_format: "wav",
+        // Left out at the normal speed: some servers reject unknown parameters.
+        ...(speed === undefined || speed === 1 ? {} : { speed }),
       }),
       signal,
     },

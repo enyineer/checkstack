@@ -75,6 +75,7 @@ function setup({
     install: async (args: unknown) => void calls.push({ install: args }),
     uninstall: async (args: unknown) => void calls.push({ uninstall: args }),
     setVoice: async (args: unknown) => void calls.push({ setVoice: args }),
+    setSpeed: async (args: unknown) => void calls.push({ setSpeed: args }),
   } as unknown as SpeechLibraryService;
   const router = createVoiceRouter({
     flows: {} as never,
@@ -237,6 +238,9 @@ describe("speech library procedures (the one mechanism for engines and models)",
     onlyWithProviderName: null,
     variants: [],
     voices: [],
+    speedRange: null,
+    speed: 1,
+    speedByLanguage: {},
     files: [],
   });
 
@@ -255,6 +259,48 @@ describe("speech library procedures (the one mechanism for engines and models)",
         tts: { available: false },
       });
     }
+  });
+
+  it("says that speech recognition is being installed, not that no server is connected", async () => {
+    const listening = (state: "installing" | "failed") => ({
+      ...localTts(state),
+      meta: { ...localTts(state).meta, kind: "stt" as const },
+    });
+    const speech = {
+      status: async () => ({
+        available: false,
+        engineId: null,
+        reason: "No speech server is connected.",
+      }),
+      conversationEngine: () => engine,
+    } as never;
+    const reasonWith = async (state: "installing" | "failed") => {
+      const { router } = setup({
+        entries: [listening(state)],
+        extra: {
+          speech,
+          rpcClientAsUser: async () =>
+            ({
+              forPlugin: () => ({ getUserDeliveryChannels: async () => [] }),
+            }) as never,
+        },
+      });
+      const status = await callRouter({
+        procedure: router.getVoiceStatus,
+        input: undefined,
+        as: admin,
+      });
+      return status.speech.recognition;
+    };
+    expect(await reasonWith("installing")).toEqual({
+      available: false,
+      reason:
+        "Speech recognition is being installed. It is ready in a few minutes.",
+    });
+    expect(await reasonWith("failed")).toEqual({
+      available: false,
+      reason: "No speech server is connected.",
+    });
   });
 
   describe("a voice is required before calls are activated", () => {
@@ -388,6 +434,9 @@ describe("voice choice, preview and pronunciations", () => {
     onlyWithProviderName: null,
     variants: [],
     files: [],
+    speedRange: null,
+    speed: 1,
+    speedByLanguage: {},
     voices: [
       {
         id: "af_heart",
@@ -395,6 +444,7 @@ describe("voice choice, preview and pronunciations", () => {
         description: "d",
         language: "en-US",
         selected: false,
+        speed: 1,
       },
       {
         id: "am_michael",
@@ -402,6 +452,7 @@ describe("voice choice, preview and pronunciations", () => {
         description: "d",
         language: "en-US",
         selected: true,
+        speed: 1,
       },
     ],
     ...over,
@@ -417,6 +468,54 @@ describe("voice choice, preview and pronunciations", () => {
     expect(calls).toEqual([
       { setVoice: { entryId: "voice-tts", voiceId: "af_heart" } },
     ]);
+  });
+
+  it("saves a speed through the library", async () => {
+    const { router, calls } = setup();
+    await callRouter({
+      procedure: router.setSpeechSpeed,
+      input: { entryId: "voice-tts", voiceId: "af_heart", speed: 0.85 },
+      as: admin,
+    });
+    expect(calls).toEqual([
+      {
+        setSpeed: { entryId: "voice-tts", voiceId: "af_heart", speed: 0.85 },
+      },
+    ]);
+  });
+
+  it("previews at a speed that is not saved yet, within the range only", async () => {
+    const spoken: Array<{ speed?: number }> = [];
+    const { router } = setup({
+      entries: [voiceEntry({ speedRange: { min: 0.7, max: 1.3 } })],
+      extra: {
+        tts: {
+          speaks: async () => true,
+          engineIdOfEntry: () => "test-plugin.voice-tts",
+          synthesizeWith: async (args) => {
+            spoken.push(args);
+            return {
+              audio: new Uint8Array(),
+              format: "pcm_s16le_8k",
+              durationMs: 0,
+            };
+          },
+        },
+      },
+    });
+    await callRouter({
+      procedure: router.previewSpeech,
+      input: { speed: 0.8 },
+      as: admin,
+    });
+    expect(spoken.map((args) => args.speed)).toEqual([0.8]);
+    const error = await callRouterError({
+      procedure: router.previewSpeech,
+      input: { speed: 3 },
+      as: admin,
+    });
+    expect(error.message).toBe("Choose a speed between 70 % and 130 %.");
+    expect(spoken).toHaveLength(1);
   });
 
   it("previews the selected voice with the sample sentence and returns a playable 8 kHz WAV", async () => {
@@ -469,6 +568,7 @@ describe("voice choice, preview and pronunciations", () => {
               description: "d",
               language: "fr-FR",
               selected: true,
+              speed: 1,
             },
           ],
         }),

@@ -272,7 +272,7 @@ type SpeechLibraryEntry = z.infer<typeof SpeechLibraryEntrySchema>;
 
 ### SpeechLibraryEntrySchema
 ```ts
-const SpeechLibraryEntrySchema: z.ZodObject<{ meta: z.ZodObject<{ id: z.ZodString; kind: z.ZodEnum<{ both: "both"; tts: "tts"; stt: "stt"; }>; summary: z.ZodString; requirements: z.ZodObject<{ cpuCores: z.ZodNumber; recommendedCpuCores: z.ZodOptional<z.ZodNumber>; ramMb: z.ZodNumber; diskMb: z.ZodNumber; gpu: z.ZodEnum<{ required: "required"; none: "none"; recommended: "recommended"; }>; arches: z ...[len=3363 sha1=26928ba40fbe]
+const SpeechLibraryEntrySchema: z.ZodObject<{ meta: z.ZodObject<{ id: z.ZodString; kind: z.ZodEnum<{ both: "both"; tts: "tts"; stt: "stt"; }>; summary: z.ZodString; requirements: z.ZodObject<{ cpuCores: z.ZodNumber; recommendedCpuCores: z.ZodOptional<z.ZodNumber>; ramMb: z.ZodNumber; diskMb: z.ZodNumber; gpu: z.ZodEnum<{ required: "required"; none: "none"; recommended: "recommended"; }>; arches: z ...[len=3525 sha1=24a1eeaa478f]
 ```
 
 ### SpeechLibraryExtensionPoint
@@ -342,12 +342,12 @@ type SpeechVoice = z.infer<typeof SpeechVoiceSchema>;
 
 ### SpeechVoiceSchema
 ```ts
-const SpeechVoiceSchema: z.ZodObject<{ id: z.ZodString; label: z.ZodCustom<Text, Text>; description: z.ZodCustom<Text, Text>; language: z.ZodOptional<z.ZodString>; artifactId: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+const SpeechVoiceSchema: z.ZodObject<{ id: z.ZodString; label: z.ZodCustom<Text, Text>; description: z.ZodCustom<Text, Text>; language: z.ZodOptional<z.ZodString>; defaultSpeed: z.ZodOptional<z.ZodNumber>; artifactId: z.ZodOptional<z.ZodString>; }, z.core.$strip>
 ```
 
 ### SynthesizeArgs
 ```ts
-interface SynthesizeArgs { text: string; locale: string; voice?: string; pronunciations?: readonly PronunciationOverride[]; }
+interface SynthesizeArgs { text: string; locale: string; voice?: string; speed?: number; pronunciations?: readonly PronunciationOverride[]; }
 ```
 
 ### TELEPHONY_SAMPLE_RATE
@@ -372,7 +372,7 @@ interface TranscriptSegment { text: string; startMs?: number; endMs?: number; co
 
 ### TtsEngine
 ```ts
-interface TtsEngine { id: string; label: Text; description?: Text; soundVersion?(): Promise<string>; libraryEntryId?: string; precedence?: number; chunked?: boolean; locales?: readonly string[]; voices?: readonly TtsVoice[]; outputFormats?: readonly AudioFormat[]; pronunciations?: readonly PronunciationOverride[]; checkAvailable(): Promise<EngineAvailability>; synthesize(args: SynthesizeArgs): Promise<TtsResult>; }
+interface TtsEngine { id: string; label: Text; description?: Text; soundVersion?(): Promise<string>; libraryEntryId?: string; precedence?: number; chunked?: boolean; locales?: readonly string[]; voices?: readonly TtsVoice[]; speedRange?: { min: number; max: number; }; outputFormats?: readonly AudioFormat[]; pronunciations?: readonly PronunciationOverride[]; checkAvailable(): Promise<EngineAvailability>; synthesize(args: SynthesizeArgs): Promise<TtsResult>; }
 ```
 
 ### TtsEngineExtensionPoint

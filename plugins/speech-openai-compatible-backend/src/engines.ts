@@ -44,12 +44,15 @@ export function createRemoteTtsEngine({
     label: displayName,
     libraryEntryId: entryId,
     precedence: REMOTE_PRECEDENCE,
+    // `speed` of the OpenAI speech request. A model or server that ignores it
+    // (OpenAI's gpt-4o-mini-tts) keeps its own speed.
+    speedRange: { min: 0.7, max: 1.3 },
     checkAvailable: () => availability({ connection }),
     async soundVersion() {
       const config = await connection();
       return JSON.stringify([config?.baseUrl, config?.model, config?.voice]);
     },
-    async synthesize({ text, voice }) {
+    async synthesize({ text, voice, speed }) {
       const config = await connection();
       if (!config) throw new Error(NOT_CONFIGURED);
       return synthesizeRemote({
@@ -57,6 +60,7 @@ export function createRemoteTtsEngine({
         fetchFn,
         text,
         voice,
+        speed,
         signal: AbortSignal.timeout(SYNTHESIS_TIMEOUT_MS),
       });
     },

@@ -481,6 +481,7 @@ export default createBackendPlugin({
           clips,
           voiceFor: async ({ entryId }) =>
             libraryRef.current?.selectedVoice({ entryId }),
+          speedFor: async (args) => libraryRef.current?.speedOf(args),
           pronunciations: pronunciationOverrides,
           log: (message) => logger.warn(`[voice] ${message}`),
         });
@@ -589,6 +590,10 @@ export default createBackendPlugin({
             return provider ? resolveText(provider.label) : undefined;
           },
           testerOf: ({ entryId }) => entryHooks.get(entryId)?.testConnection,
+          speedRangeOf: ({ entryId }) =>
+            ttsEngines
+              .list()
+              .find((engine) => engine.libraryEntryId === entryId)?.speedRange,
           storage: createLibraryStoragePort({ storage }),
           config,
           secretValue: ({ name }) => secrets.resolver.resolveSecret({ name }),

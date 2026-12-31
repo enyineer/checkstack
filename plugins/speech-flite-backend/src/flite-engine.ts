@@ -60,12 +60,17 @@ export function createFliteEngine({
     precedence: 5,
     libraryEntryId: "flite",
     locales: ["en"],
+    speedRange: { min: 0.7, max: 1.3 },
     async checkAvailable() {
       return (await program())
         ? { available: true as const }
         : { available: false as const, reason: FLITE_MISSING_REASON };
     },
-    async synthesize({ text, locale }: SynthesizeArgs): Promise<TtsResult> {
+    async synthesize({
+      text,
+      locale,
+      speed = 1,
+    }: SynthesizeArgs): Promise<TtsResult> {
       const installed = await program();
       if (!installed) throw new Error(FLITE_MISSING_REASON);
       if (!supportsLocale({ declared: ["en"], locale })) {
@@ -78,7 +83,18 @@ export function createFliteEngine({
         const result = await runtime.run({
           command: installed.command,
           // `-t` takes the text as the next argument, so a leading "-" is text.
-          args: ["-voice", "kal16", "-t", speech, "-o", wavPath],
+          args: [
+            "-voice",
+            "kal16",
+            // Flite stretches the duration of the sounds: longer is slower.
+            ...(speed === 1
+              ? []
+              : ["--setf", `duration_stretch=${Number((1 / speed).toFixed(3))}`]),
+            "-t",
+            speech,
+            "-o",
+            wavPath,
+          ],
           env: installed.env,
           timeoutMs: FLITE_TIMEOUT_MS,
         });

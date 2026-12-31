@@ -147,6 +147,11 @@ export const SpeechVoiceSchema = z.object({
   /** The language and dialect the voice speaks, as a BCP-47 tag (`en-GB`). */
   language: LanguageTagSchema.optional(),
   /**
+   * The speed this voice speaks with until an administrator sets one (1 is the
+   * engine's normal speed). Only used by an engine with a speed range.
+   */
+  defaultSpeed: z.number().min(0.25).max(4).optional(),
+  /**
    * The artifact that holds the voice. The voice is offered only while that
    * artifact is part of the install: a voice of a variant that is not installed
    * (or of a file an older install never downloaded) is not listed.
@@ -166,6 +171,20 @@ export const SpeechLibraryEntrySchema = z
     }),
     /** Voices of the model; the first is the default. Absent: the engine has one voice. */
     voices: z.array(SpeechVoiceSchema).max(40).optional(),
+    /**
+     * The speed its engine speaks with until an administrator sets one, for a
+     * voice that declares none of its own (and for an engine without listed
+     * voices). 1 is the engine's normal speed.
+     */
+    defaultSpeed: z.number().min(0.25).max(4).optional(),
+    /**
+     * The same per spoken language (primary subtag, `de`), for an engine
+     * without listed voices that speaks some languages faster than others. It
+     * wins over `defaultSpeed` for texts in that language.
+     */
+    defaultSpeedByLanguage: z
+      .record(z.string(), z.number().min(0.25).max(4))
+      .optional(),
     /** Local engines: what to download (the same set for every pod). */
     artifacts: z.array(SpeechArtifactSchema),
     layout: SpeechEngineLayoutSchema.optional(),

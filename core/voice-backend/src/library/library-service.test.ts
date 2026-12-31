@@ -1,5 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import { createHash } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import {
   SpeechLibraryEntrySchema,
   type SpeechLibraryEntry,
@@ -8,11 +11,13 @@ import { StorageIntegrityError } from "@checkstack/storage-backend-api";
 import {
   createSpeechLibraryService,
   pinsOf,
+  preferencesConfig,
   recommendedVariantOf,
   requirementIssues,
   type StoragePort,
 } from "./library-service";
 import type { InstallRow, LibraryStore, PodRow } from "./store";
+import { stampOf } from "./reconciler";
 
 function memoryStore() {
   const installs = new Map<string, InstallRow>();
@@ -369,7 +374,13 @@ function setup({
     state: { state: "unconfigured", message: "No large storage" },
   }).port,
   testerOf,
+  voiceDir = "/nonexistent",
+  entryDefaultSpeed,
+  entrySpeedByLanguage,
 }: {
+  entrySpeedByLanguage?: Record<string, number>;
+  voiceDir?: string;
+  entryDefaultSpeed?: number;
   cpu?: number;
   storage?: StoragePort;
   testerOf?: Parameters<typeof createSpeechLibraryService>[0]["testerOf"];
@@ -379,7 +390,15 @@ function setup({
   let changed = 0;
   const service = createSpeechLibraryService({
     entries: () => [
-      LOCAL_ENTRY,
+      {
+        ...LOCAL_ENTRY,
+        ...(entryDefaultSpeed === undefined
+          ? {}
+          : { defaultSpeed: entryDefaultSpeed }),
+        ...(entrySpeedByLanguage
+          ? { defaultSpeedByLanguage: entrySpeedByLanguage }
+          : {}),
+      },
       GPL_ENTRY,
       MODEL_ENTRY,
       REMOTE_ENTRY,
@@ -388,10 +407,14 @@ function setup({
       PACK_ENTRY,
     ],
     store,
-    voiceDir: "/nonexistent",
+    voiceDir,
     podId: "pod-a",
     podLabel: "pod-a",
     cpuCount: () => cpu,
+    speedRangeOf: ({ entryId }) =>
+      entryId === KOKORO_ENTRY_ID || entryId === LOCAL_ID
+        ? { min: 0.7, max: 1.3 }
+        : undefined,
     arch: "arm64",
     platform: "linux-arm64",
     reconcilerDeps: {
@@ -414,6 +437,7 @@ function setup({
   });
   return {
     service,
+    configRows,
     installs,
     pods,
     changed: () => changed,
@@ -1217,5 +1241,195 @@ describe("language packs: variants that are a set of files and need another entr
     };
     expect(SpeechLibraryEntrySchema.safeParse(broken).success).toBe(false);
     expect(SpeechLibraryEntrySchema.safeParse(PACK_ENTRY).success).toBe(true);
+  });
+});
+
+describe("speaking speed", () => {
+  const statusOfEntry = async (
+    service: ReturnType<typeof setup>["service"],
+    entryId: string,
+  ) => {
+    const { entries } = await service.list();
+    return entries.find((entry) => entry.meta.id === entryId)!;
+  };
+
+  it("parses preferences stored before speeds existed", async () => {
+    const before = {
+      tts: { default: null, byLocale: {} },
+      stt: { default: null, byLocale: {} },
+      voices: { [KOKORO_ENTRY_ID]: "af_bella" },
+    };
+    expect(await preferencesConfig.parse({ version: 1, data: before })).toEqual({
+      ...before,
+      speeds: {},
+    });
+  });
+
+  it("keeps a speed for each voice, without forgetting the voice", async () => {
+    const { service, changed } = setup();
+    await service.setVoice({ entryId: KOKORO_ENTRY_ID, voiceId: "af_bella" });
+    await service.setSpeed({ entryId: KOKORO_ENTRY_ID, speed: 0.8 });
+    await service.setSpeed({
+      entryId: KOKORO_ENTRY_ID,
+      voiceId: "af_nicole",
+      speed: 1.2,
+    });
+    // Without a voice: the selected one.
+    const speedOf = (voiceId?: string) =>
+      service.speedOf({ entryId: KOKORO_ENTRY_ID, voiceId });
+    expect(await speedOf()).toBe(0.8);
+    expect(await speedOf("af_bella")).toBe(0.8);
+    expect(await speedOf("af_nicole")).toBe(1.2);
+    expect(await speedOf("af_heart")).toBeUndefined();
+    const status = await statusOfEntry(service, KOKORO_ENTRY_ID);
+    expect(status.speedRange).toEqual({ min: 0.7, max: 1.3 });
+    expect(status.speed).toBe(0.8);
+    expect(status.voices.map((voice) => [voice.id, voice.speed])).toEqual([
+      ["af_heart", 1],
+      ["af_bella", 0.8],
+      ["af_nicole", 1.2],
+      ["am_michael", 1],
+      ["am_fenrir", 1],
+    ]);
+    expect(changed()).toBe(3);
+  });
+
+  it("keeps the speed of an entry without voices", async () => {
+    const { service } = setup();
+    await service.setSpeed({ entryId: LOCAL_ID, speed: 0.9 });
+    expect(await service.speedOf({ entryId: LOCAL_ID })).toBe(0.9);
+    const status = await statusOfEntry(service, LOCAL_ID);
+    expect(status.speed).toBe(0.9);
+  });
+
+  it("refuses a speed outside the range, a voice it does not have and an engine that cannot", async () => {
+    const { service, changed } = setup();
+    await expect(
+      service.setSpeed({ entryId: KOKORO_ENTRY_ID, speed: 2 }),
+    ).rejects.toThrow("Choose a speed between 70 % and 130 %.");
+    await expect(
+      service.setSpeed({
+        entryId: KOKORO_ENTRY_ID,
+        voiceId: "nobody",
+        speed: 0.9,
+      }),
+    ).rejects.toThrow('has no voice "nobody"');
+    await expect(
+      service.setSpeed({ entryId: CLOUD_ID, speed: 0.9 }),
+    ).rejects.toThrow(`The speed of "${CLOUD_ID}" cannot be changed.`);
+    expect(changed()).toBe(0);
+    expect((await statusOfEntry(service, CLOUD_ID)).speedRange).toBeNull();
+  });
+
+  it("uses the recommended speed of a voice until one is set", async () => {
+    const entry: SpeechLibraryEntry = {
+      ...voiceModel({ id: "quick", voices: ["fast_one"] }),
+      voices: [
+        { id: "fast_one", label: "f", description: "d", defaultSpeed: 0.9 },
+      ],
+    };
+    const { store } = memoryStore();
+    const rows = new Map<string, unknown>();
+    const service = createSpeechLibraryService({
+      entries: () => [entry],
+      store,
+      voiceDir: "/nonexistent",
+      podId: "pod-a",
+      cpuCount: () => 8,
+      platform: "linux-arm64",
+      speedRangeOf: () => ({ min: 0.7, max: 1.3 }),
+      reconcilerDeps: {
+        network: {
+          fetchVerified: async () => {
+            throw new Error("offline");
+          },
+        },
+        leases: { acquire: async () => true, release: async () => {} },
+      },
+      storage: memoryStorage().port,
+      config: {
+        get: async ({ id }: { id: string }) => rows.get(id) as never,
+        set: async ({ id, data }: { id: string; data: unknown }) =>
+          void rows.set(id, data),
+      },
+      secretValue: async () => "",
+      emitChanged: async () => {},
+    });
+    expect(await service.speedOf({ entryId: "quick" })).toBe(0.9);
+    expect((await statusOfEntry(service, "quick")).voices[0]!.speed).toBe(0.9);
+    await service.setSpeed({ entryId: "quick", speed: 1 });
+    expect(await service.speedOf({ entryId: "quick" })).toBe(1);
+  });
+
+  it("reports defaults by language until a speed is saved, which then wins for all", async () => {
+    const { service } = setup({ entrySpeedByLanguage: { de: 0.9 } });
+    const speak = (locale: string) =>
+      service.speedOf({ entryId: LOCAL_ID, locale });
+    expect(await speak("de-DE")).toBe(0.9);
+    expect(await speak("en-US")).toBeUndefined();
+    expect((await statusOfEntry(service, LOCAL_ID)).speedByLanguage).toEqual({
+      de: 0.9,
+    });
+    await service.setSpeed({ entryId: LOCAL_ID, speed: 1.1 });
+    expect(await speak("de-DE")).toBe(1.1);
+    expect(await speak("en-US")).toBe(1.1);
+    expect((await statusOfEntry(service, LOCAL_ID)).speedByLanguage).toEqual(
+      {},
+    );
+  });
+
+  it("uses the recommended speed of the entry for an engine without listed voices", async () => {
+    const { service } = setup({ entryDefaultSpeed: 0.9 });
+    expect(await service.speedOf({ entryId: LOCAL_ID })).toBe(0.9);
+    expect((await statusOfEntry(service, LOCAL_ID)).speed).toBe(0.9);
+    // A voice without one of its own takes the entry's.
+    expect(
+      (await statusOfEntry(service, KOKORO_ENTRY_ID)).voices[0]!.speed,
+    ).toBe(1);
+  });
+});
+
+describe("switching a speech recognition model", () => {
+  async function installedOnDisk({
+    variantId,
+  }: {
+    variantId: string;
+  }): Promise<string> {
+    const voiceDir = await mkdtemp(path.join(tmpdir(), "library-switch-"));
+    const dir = path.join(voiceDir, "engines", MODEL_ID);
+    await Bun.write(
+      path.join(dir, ".installed.json"),
+      JSON.stringify({
+        stamp: stampOf({
+          pins: pinsOf({ entry: MODEL_ENTRY, variantId }),
+          platform: "linux-arm64",
+        }),
+      }),
+    );
+    return voiceDir;
+  }
+
+  it("keeps the old model until the new one is on this server", async () => {
+    const voiceDir = await installedOnDisk({ variantId: "model-tiny" });
+    const { service } = setup({ voiceDir });
+    await service.install({
+      entryId: MODEL_ID,
+      userId: "admin",
+      variantId: "model-base",
+    });
+    expect(await service.localFiles({ entryId: MODEL_ID })).toEqual({
+      "model-tiny": path.join(voiceDir, "engines", MODEL_ID, "tiny.bin"),
+    });
+    await rm(voiceDir, { recursive: true, force: true });
+  });
+
+  it("offers nothing when no known model is on this server", async () => {
+    const { service } = setup();
+    await service.install({
+      entryId: MODEL_ID,
+      userId: "admin",
+      variantId: "model-base",
+    });
+    expect(await service.localFiles({ entryId: MODEL_ID })).toBeUndefined();
   });
 });

@@ -18,20 +18,31 @@ const TOUCH_AFTER_MS = 3_600_000;
 /** A chunk of a few words is far below this; a bigger object is not one of ours. */
 const MAX_CLIP_BYTES = 4 * 1024 * 1024;
 
-/** Stable cache key of one chunk: engine, voice, locale and the normalized text hashed together. */
+/**
+ * Stable cache key of one chunk: engine, voice, locale, the normalized text and
+ * (when it is not normal) the speed hashed together. At the normal speed the
+ * speed is left out, so clips stored before speeds existed stay valid.
+ */
 export function ttsClipKey({
   engineId,
   voice,
   locale,
   normalizedText,
+  speed,
 }: {
   engineId: string;
   voice: string;
   locale: string;
   normalizedText: string;
+  speed?: number;
 }): string {
+  const parts = [engineId, voice, locale, normalizedText];
   return `clip:${createHash("sha256")
-    .update(JSON.stringify([engineId, voice, locale, normalizedText]))
+    .update(
+      JSON.stringify(
+        speed === undefined || speed === 1 ? parts : [...parts, speed],
+      ),
+    )
     .digest("hex")}`;
 }
 

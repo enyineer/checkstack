@@ -55,6 +55,35 @@ The **Language** filter and the voice list follow the installed variant: Spanish
 
 Only servers that actually speak load the model (the first time a call or preview needs it) and keep it in memory while it is used; a requirement check per server shows whether a server has the cores. The model uses `min(4, cores)` threads; set `CHECKSTACK_VOICE_TTS_THREADS` to change it.
 
+## Speaking speed
+
+If a voice talks too fast or too slowly on the phone, change its speed in **Settings > Organization > Voice calls > Voices**:
+
+1. Find the voice marked **In use**. An engine with a single voice has the setting on its card.
+2. Choose a value under **Speed**, from 70 % to 130 %. "Normal" is 100 %.
+3. Click **Preview** to hear it at that speed before you save.
+4. Click **Save changes**.
+
+Each voice keeps its own speed. Calls use the new speed at once, and the fixed texts of your call flows are prepared again in the background. Every built-in voice starts at a speed that is easy to follow on a phone:
+
+| Voices | Starting speed |
+| --- | --- |
+| Kokoro: Heart, Bella, Emma, Isabella, George | 90 % |
+| Kokoro: Michael, Fenrir | 100 % |
+| Kokoro: Nicole | 110 % |
+| Kokoro: Fable | 80 % |
+| Kokoro: French and Hindi voices | 90 % |
+| Kokoro: Spanish, Italian and Portuguese voices | 80 % |
+| Kokoro (German): Anna | 80 % |
+| Kitten TTS: Otis, Max, Danny | 90 % |
+| Kitten TTS: all other voices | 80 % |
+| eSpeak NG | 90 % for German, 100 % otherwise |
+| Flite | 90 % |
+
+Any speed you save replaces the starting speed, for eSpeak NG in every language. Your own speech server and the OpenAI API start at 100 %. OpenAI's `gpt-4o-mini-tts` model and some speech servers ignore the speed.
+
+An assistant can do the same: ask it to make a voice speak slower.
+
 ## German calls
 
 **Kokoro (German)** speaks German with the voice **Anna**. It is a German version of Kokoro made by [Software Mansion](https://huggingface.co/software-mansion/Kokoro-82M-ExecuTorch) and published under Apache-2.0.

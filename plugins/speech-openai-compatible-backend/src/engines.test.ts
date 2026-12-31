@@ -133,3 +133,23 @@ describe("the remote engines", () => {
     );
   });
 });
+
+describe("remote speed", () => {
+  it("is sent in the speech request only when it is not normal", async () => {
+    const fetchFn = fakeFetch({ answer: () => wavResponse() });
+    const tts = createRemoteTtsEngine({
+      entryId: "openai-compatible-server",
+      displayName: "Self-hosted",
+      connection: async () => CONFIG,
+      fetchFn,
+    });
+    expect(tts.speedRange).toEqual({ min: 0.7, max: 1.3 });
+    await tts.synthesize({ text: "hi", locale: "en" });
+    await tts.synthesize({ text: "hi", locale: "en", speed: 0.8 });
+    const bodies = fetchFn.calls.map(
+      (call) => JSON.parse(call.body as string) as Record<string, unknown>,
+    );
+    expect("speed" in bodies[0]!).toBe(false);
+    expect(bodies[1]!.speed).toBe(0.8);
+  });
+});

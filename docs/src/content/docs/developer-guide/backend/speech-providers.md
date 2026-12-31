@@ -58,6 +58,7 @@ Metadata the platform uses beyond the facts shown on the card:
 - `voices[].language` (optional BCP-47 tag): the dialect a voice speaks. The picker groups voices by it (Kokoro: `en-US` and `en-GB`) and hides other languages while the library is filtered.
 - `variants[]` (optional): alternatives of an entry, installed one at a time. A variant is its `artifactId` plus `alsoArtifactIds` (a SET of files, so two variants may share files, as Kokoro's English files are part of its Multilingual variant). Optional: `languages` (what that variant speaks; the card and the filter follow the installed one), `notice` (one sentence shown with the variant) and `requiresEntries` (ids of other library entries the variant needs). Installing such a variant installs the required entries too, asks for the license acknowledgement when one of them is copyleft, and blocks uninstalling a required entry while the variant is installed. The entry runs the required program through `registration.localProgramOf({ entryId })`, which only answers for entries its variants list. Never link or bundle the program: spawn it with an argument array.
 - `voices[].artifactId` (optional): the artifact that holds the voice. The voice is offered only while that file is part of the install, so a variant that is not installed shows none of its voices.
+- `defaultSpeed` (on the entry and on each voice, optional): the speed used until an administrator saves one. A voice's own value wins over the entry's. An engine without listed voices that speaks some languages faster than others also declares `defaultSpeedByLanguage` (`{ de: 0.9 }`), which wins over `defaultSpeed` for texts in that language. It only applies to an engine with a `speedRange` (see [Speaking speed](#speaking-speed)). Changing it needs no migration: a saved speed stays, and the others follow the new default.
 - `voices` (on the entry, optional): the voices of a model. All voice files are normal artifacts, installed with the model; the administrator picks the voice in the card (`setSpeechVoice`) and the platform passes it as `SynthesizeArgs.voice`.
 - `requirements.recommendedCpuCores`: shown as a hint next to the minimum.
 
@@ -75,16 +76,34 @@ const engine: TtsEngine = {
   locales: ["en"],              // optional: the platform prefers an engine that speaks the call's language
   voices: [{ id: "alice", label: "Alice" }], // optional: an undeclared voice is refused
   outputFormats: ["pcm_s16le_8k"], // optional: formats you can return (AudioFormat is open)
+  speedRange: { min: 0.7, max: 1.3 }, // optional: declare it when synthesize honors `speed`
   precedence: 10,               // higher wins among the engines that are ready
   chunked: true,                // see below
   pronunciations: [{ word: "Kubernetes", kind: "ipa", value: "kˌubɚnˈɛtiz" }],
   checkAvailable: async () => ((await registration.localFiles()) ? { available: true } : { available: false, reason: "Not installed" }),
-  synthesize: async ({ text, locale, voice, pronunciations }) => ({ audio, format: "pcm_s16le_8k", durationMs }),
+  synthesize: async ({ text, locale, voice, speed = 1, pronunciations }) => ({ audio, format: "pcm_s16le_8k", durationMs }),
 };
 env.getExtensionPoint(ttsEngineExtensionPoint).register(engine);
 ```
 
 The neural voices (Kokoro, Kitten TTS) are exactly this: the `@checkstack/speech-neural-backend` plugin registers two entries and two engines and imports nothing from `voice-backend` but the contract. So do `speech-flite`, `speech-espeak`, `speech-whisper` and `speech-openai-compatible`. `scripts/speech-engine-plugins.test.ts` keeps every `plugins/speech-*-backend` on the contract, and `speech-guards.test.ts` fails when core names an engine.
+
+### Speaking speed
+
+Declare `speedRange` when your engine can speak slower or faster. `1` is your normal speed and `0.8` is slower. An administrator then sets a speed per voice, and the platform passes it as `SynthesizeArgs.speed`:
+
+- `speed` is only ever set for an engine that declares `speedRange`, and always lies within it. It is absent at the normal speed, so treat absent as `1`.
+- The platform stores the saved speed (`setSpeechSpeed`), applies the `defaultSpeed` of your entry or voice until one is saved, and makes the speed part of the clip key. At the normal speed the key is the same as without a speed.
+- The platform never decides by engine id, so a third-party engine works the same way.
+
+The built-in engines all declare 0.7 to 1.3:
+
+| Engine | What the speed changes |
+| --- | --- |
+| Kokoro, Kitten TTS | the model's `speed` input |
+| eSpeak NG | words per minute (`-s`, 150 at normal speed) |
+| Flite | the `duration_stretch` feature (the inverse of the speed) |
+| OpenAI API and your own speech server | `speed` in the speech request, left out at normal speed. A model or server that ignores it, such as OpenAI's `gpt-4o-mini-tts`, keeps its own speed. |
 
 ### What the platform does for every engine
 
@@ -93,8 +112,8 @@ These are platform features, not engine code:
 - **Text normalization** before the engine sees the text: ISO dates and clock times as words, phone numbers digit by digit, hyphenated words split (`normalizeSpokenText`).
 - **Pronunciations**: the administrator's words (Settings, Voice calls, Pronunciations) and `TtsEngine.pronunciations` are matched against the text; the ones that occur arrive in `SynthesizeArgs.pronunciations`. `respelling` is plain words (substitute them for a text engine), `ipa` is phonemes for engines that work on phonemes. An engine ignores what it cannot use. The matched pronunciations are part of the cache key.
 - **Chunking and streaming**: an engine with `chunked: true` (a model that is slow for a whole prompt) is called per chunk of 3 to 10 words; `TtsSynthesizer.synthesizeStream` yields the pieces in order and starts the next chunk while the consumer plays the current one. The SIP provider plays `say` steps this way. An engine without the flag answers whole prompts, and each is stored as one clip.
-- **Clip cache**: every chunk (or whole prompt) is stored in the shared `voice-tts-clips` storage namespace (small objects, indexed in Postgres by a hash of engine, voice, locale and text), so a fixed prompt is synthesized once for the whole cluster. Without shared storage the shared platform cache is used. Idle clips are dropped after 14 days; the namespace's `listReferenced` returns the audio still indexed, so the storage clean-up removes the rest.
-- **Prerendering**: saving a call flow queues a background job that renders its fixed texts (the chunks, or whole prompts, without `{{variables}}`) and pins them to the flow; deleting or editing the flow releases them. A voice, pronunciation or engine change renders every flow again. A call then only synthesizes what it fills in.
+- **Clip cache**: every chunk (or whole prompt) is stored in the shared `voice-tts-clips` storage namespace (small objects, indexed in Postgres by a hash of engine, voice, locale, text and, when it is not normal, speed), so a fixed prompt is synthesized once for the whole cluster. Without shared storage the shared platform cache is used. Idle clips are dropped after 14 days; the namespace's `listReferenced` returns the audio still indexed, so the storage clean-up removes the rest.
+- **Prerendering**: saving a call flow queues a background job that renders its fixed texts (the chunks, or whole prompts, without `{{variables}}`) and pins them to the flow; deleting or editing the flow releases them. A voice, speed, pronunciation or engine change renders every flow again, and so does every start of the backend. A call then only synthesizes what it fills in.
 
 ```ts
 // A provider speaks a say step: first audio after the first chunk, not the whole prompt.

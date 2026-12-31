@@ -23,7 +23,11 @@ function setup({
   idleUnloadMs,
 }: { installed?: boolean; idleUnloadMs?: number } = {}) {
   const files = installed ? { model: "/m.onnx" } : undefined;
-  const runs: Array<{ ids: readonly number[]; style: Float32Array }> = [];
+  const runs: Array<{
+    ids: readonly number[];
+    style: Float32Array;
+    speed: number;
+  }> = [];
   let sessions = 0;
   let released = 0;
   const runtime: OnnxRuntime = {
@@ -34,8 +38,8 @@ function setup({
           released++;
         },
         // 24 kHz: 100 ms of silence, then 20 ms of a tone per token, then silence.
-        async run({ ids, style }) {
-          runs.push({ ids, style });
+        async run({ ids, style, speed }) {
+          runs.push({ ids, style, speed });
           const out = new Float32Array(2400 + ids.length * 480 + 2400);
           for (let i = 2400; i < out.length - 2400; i++)
             out[i] = 0.5 * Math.sin(i / 6);
@@ -112,6 +116,14 @@ describe("onnx tts engine", () => {
     ]);
     await engine.synthesize({ text: "three", locale: "en" });
     expect(sessions()).toBe(1);
+  });
+
+  it("hands the speed to the model, and declares which it takes", async () => {
+    const { engine, runs } = setup();
+    expect(engine.speedRange).toEqual({ min: 0.7, max: 1.3 });
+    await engine.synthesize({ text: "hi", locale: "en" });
+    await engine.synthesize({ text: "hi", locale: "en", speed: 0.8 });
+    expect(runs.map((run) => run.speed)).toEqual([1, 0.8]);
   });
 
   it("picks the style row by token count and the voice by name", async () => {

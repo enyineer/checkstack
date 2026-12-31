@@ -53,6 +53,8 @@ const alsaLib = apk({
 });
 
 export const espeakEntry: SpeechLibraryEntry = {
+  defaultSpeed: 1,
+  defaultSpeedByLanguage: { de: 0.9 },
   meta: {
     id: ESPEAK_ENTRY_ID,
     label: "eSpeak NG",

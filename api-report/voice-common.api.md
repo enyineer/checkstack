@@ -782,7 +782,7 @@ const PreviewFlowOutputSchema: z.ZodObject<{ lines: z.ZodArray<z.ZodObject<{ ste
 
 ### PreviewSpeechInputSchema
 ```ts
-const PreviewSpeechInputSchema: z.ZodObject<{ entryId: z.ZodOptional<z.ZodString>; voiceId: z.ZodOptional<z.ZodString>; text: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+const PreviewSpeechInputSchema: z.ZodObject<{ entryId: z.ZodOptional<z.ZodString>; voiceId: z.ZodOptional<z.ZodString>; text: z.ZodOptional<z.ZodString>; speed: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>
 ```
 
 ### PreviewSpeechResult
@@ -905,6 +905,11 @@ const ScriptOutputSchema: z.ZodObject<{ port: z.ZodString; label: z.ZodString; g
 const SetAssistantSettingsInputSchema: z.ZodObject<{ connectionId: z.ZodNullable<z.ZodString>; }, z.core.$strip>
 ```
 
+### SetSpeechSpeedInputSchema
+```ts
+const SetSpeechSpeedInputSchema: z.ZodObject<{ entryId: z.ZodString; voiceId: z.ZodOptional<z.ZodString>; speed: z.ZodNumber; }, z.core.$strip>
+```
+
 ### SpeechArch
 ```ts
 type SpeechArch = z.infer<typeof SpeechArchSchema>;
@@ -972,7 +977,7 @@ type SpeechLibraryEntryStatus = z.infer<typeof SpeechLibraryEntryStatusSchema>;
 
 ### SpeechLibraryEntryStatusSchema
 ```ts
-const SpeechLibraryEntryStatusSchema: z.ZodObject<{ meta: z.ZodObject<{ id: z.ZodString; name: z.ZodString; kind: z.ZodEnum<{ both: "both"; tts: "tts"; stt: "stt"; }>; setup: z.ZodEnum<{ cloud: "cloud"; install: "install"; "self-hosted": "self-hosted"; "provider-native": "provider-native"; }>; summary: z.ZodString; quality: z.ZodOptional<z.ZodString>; requirements: z.ZodObject<{ cpuCores: z.ZodNum ...[len=3922 sha1=31e80b0a3367]
+const SpeechLibraryEntryStatusSchema: z.ZodObject<{ meta: z.ZodObject<{ id: z.ZodString; name: z.ZodString; kind: z.ZodEnum<{ both: "both"; tts: "tts"; stt: "stt"; }>; setup: z.ZodEnum<{ cloud: "cloud"; install: "install"; "self-hosted": "self-hosted"; "provider-native": "provider-native"; }>; summary: z.ZodString; quality: z.ZodOptional<z.ZodString>; requirements: z.ZodObject<{ cpuCores: z.ZodNum ...[len=4170 sha1=d5f1bcc1fa02]
 ```
 
 ### SpeechLibraryFile
@@ -997,7 +1002,7 @@ const SpeechLibraryPodSchema: z.ZodObject<{ label: z.ZodString; thisServer: z.Zo
 
 ### SpeechLibrarySchema
 ```ts
-const SpeechLibrarySchema: z.ZodObject<{ entries: z.ZodArray<z.ZodObject<{ meta: z.ZodObject<{ id: z.ZodString; name: z.ZodString; kind: z.ZodEnum<{ both: "both"; tts: "tts"; stt: "stt"; }>; setup: z.ZodEnum<{ cloud: "cloud"; install: "install"; "self-hosted": "self-hosted"; "provider-native": "provider-native"; }>; summary: z.ZodString; quality: z.ZodOptional<z.ZodString>; requirements: z.ZodObje ...[len=4497 sha1=adaabd0f1098]
+const SpeechLibrarySchema: z.ZodObject<{ entries: z.ZodArray<z.ZodObject<{ meta: z.ZodObject<{ id: z.ZodString; name: z.ZodString; kind: z.ZodEnum<{ both: "both"; tts: "tts"; stt: "stt"; }>; setup: z.ZodEnum<{ cloud: "cloud"; install: "install"; "self-hosted": "self-hosted"; "provider-native": "provider-native"; }>; summary: z.ZodString; quality: z.ZodOptional<z.ZodString>; requirements: z.ZodObje ...[len=4745 sha1=2471fc2286fc]
 ```
 
 ### SpeechLibraryVariant
@@ -1017,7 +1022,7 @@ type SpeechLibraryVoice = z.infer<typeof SpeechLibraryVoiceSchema>;
 
 ### SpeechLibraryVoiceSchema
 ```ts
-const SpeechLibraryVoiceSchema: z.ZodObject<{ id: z.ZodString; label: z.ZodString; description: z.ZodString; language: z.ZodDefault<z.ZodNullable<z.ZodString>>; selected: z.ZodBoolean; }, z.core.$strip>
+const SpeechLibraryVoiceSchema: z.ZodObject<{ id: z.ZodString; label: z.ZodString; description: z.ZodString; language: z.ZodDefault<z.ZodNullable<z.ZodString>>; selected: z.ZodBoolean; speed: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>
 ```
 
 ### SpeechLicense
@@ -1063,6 +1068,16 @@ const SpeechRequirementsSchema: z.ZodObject<{ cpuCores: z.ZodNumber; recommended
 ### SpeechSetupKind
 ```ts
 type SpeechSetupKind = (typeof SPEECH_SETUP_KINDS)[number];
+```
+
+### SpeechSpeedRange
+```ts
+type SpeechSpeedRange = z.infer<typeof SpeechSpeedRangeSchema>;
+```
+
+### SpeechSpeedRangeSchema
+```ts
+const SpeechSpeedRangeSchema: z.ZodObject<{ min: z.ZodNumber; max: z.ZodNumber; }, z.core.$strip>
 ```
 
 ### StoredCallFlow
@@ -1152,7 +1167,7 @@ interface VariantLanguages { id: string; label: string; languages: SpeechLanguag
 
 ### VoiceApi
 ```ts
-const VoiceApi: ClientDefinition<{ getCallSoundSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, z.core.$ZodTypeInternals<SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodB ...[len=35307 sha1=8a869fb74ada]
+const VoiceApi: ClientDefinition<{ getCallSoundSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, z.core.$ZodTypeInternals<SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodB ...[len=36155 sha1=850f1fbd0f39]
 ```
 
 ### VoiceContract
@@ -1445,6 +1460,11 @@ function phoneWav({ pcm }: { pcm: Uint8Array; }): Uint8Array
 const pluginMetadata: { pluginId: string; title: string; }
 ```
 
+### projectSpeechPreviewForModel
+```ts
+function projectSpeechPreviewForModel(output: unknown): unknown
+```
+
 ### readableTemplate
 ```ts
 function readableTemplate({ template }: { template: string; }): string
@@ -1473,6 +1493,11 @@ function resolveLocalized({ text, locale, }: { text: Record<string, string> | un
 ### shortenedPcm
 ```ts
 function shortenedPcm({ pcm, ms, fadeMs, }: { pcm: Uint8Array; ms: number; fadeMs: number; }): Uint8Array<ArrayBuffer>
+```
+
+### speedProblem
+```ts
+function speedProblem({ name, range, speed, }: { name: string; range: SpeechSpeedRange | null | undefined; speed: number; }): string | undefined
 ```
 
 ### thinkingSoundPcm
@@ -1517,7 +1542,7 @@ const voiceCapabilities: Record<"view" | "manage" | "provider" | "testCall", Cap
 
 ### voiceContract
 ```ts
-const voiceContract: { getCallSoundSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, z.core.$ZodTypeInternals<SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; },  ...[len=35294 sha1=e9132a590863]
+const voiceContract: { getCallSoundSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, z.core.$ZodTypeInternals<SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; },  ...[len=36142 sha1=c0b54503952f]
 ```
 
 ### voiceProviderManageRule

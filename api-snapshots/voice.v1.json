@@ -1537,6 +1537,43 @@
                     }
                   ]
                 },
+                "speed": {
+                  "type": "number"
+                },
+                "speedByLanguage": {
+                  "additionalProperties": {
+                    "type": "number"
+                  },
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "speedRange": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "max": {
+                          "exclusiveMinimum": 0,
+                          "type": "number"
+                        },
+                        "min": {
+                          "exclusiveMinimum": 0,
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "min",
+                        "max"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "variants": {
                   "items": {
                     "additionalProperties": false,
@@ -1707,6 +1744,9 @@
                       },
                       "selected": {
                         "type": "boolean"
+                      },
+                      "speed": {
+                        "type": "number"
                       }
                     },
                     "required": [
@@ -1714,7 +1754,8 @@
                       "label",
                       "description",
                       "language",
-                      "selected"
+                      "selected",
+                      "speed"
                     ],
                     "type": "object"
                   },
@@ -1734,6 +1775,9 @@
                 "downloadBytes",
                 "variants",
                 "voices",
+                "speedRange",
+                "speed",
+                "speedByLanguage",
                 "files",
                 "onlyWithProviderName"
               ],
@@ -2886,6 +2930,10 @@
             "minLength": 1,
             "type": "string"
           },
+          "speed": {
+            "exclusiveMinimum": 0,
+            "type": "number"
+          },
           "text": {
             "maxLength": 300,
             "minLength": 1,
@@ -3205,6 +3253,44 @@
             "type": "object"
           }
         },
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "type": "object"
+      }
+    },
+    "setSpeechSpeed": {
+      "input": {
+        "properties": {
+          "entryId": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "speed": {
+            "exclusiveMinimum": 0,
+            "type": "number"
+          },
+          "voiceId": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "entryId",
+          "speed"
+        ],
         "type": "object"
       },
       "operationType": "mutation",

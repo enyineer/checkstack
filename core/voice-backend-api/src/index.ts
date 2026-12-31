@@ -176,6 +176,12 @@ export interface SynthesizeArgs {
   /** Engine-specific voice name (one of the engine's declared `voices`); the engine default when absent. */
   voice?: string;
   /**
+   * How fast to speak: 1 is the engine's normal speed, 0.8 is slower. Absent
+   * means 1. Only ever set for an engine that declares
+   * {@link TtsEngine.speedRange}, and then within that range.
+   */
+  speed?: number;
+  /**
    * The administrator's own pronunciations (and the engines' built-in ones)
    * for the words that occur in `text`. Apply the kinds you understand, see
    * {@link PronunciationOverride}.
@@ -225,6 +231,13 @@ export interface TtsEngine {
    * engine does not list is refused before it reaches `synthesize`.
    */
   voices?: readonly TtsVoice[];
+  /**
+   * Declare it when `synthesize` honors {@link SynthesizeArgs.speed}: the
+   * slowest and fastest speed you support (1 is normal). Administrators can then
+   * set a speed per voice. Absent: the speed cannot be changed and no `speed` is
+   * ever passed.
+   */
+  speedRange?: { min: number; max: number };
   /** The audio formats `synthesize` can return. Absent: only {@link DEFAULT_AUDIO_FORMAT}. */
   outputFormats?: readonly AudioFormat[];
   /**

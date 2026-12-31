@@ -40,6 +40,8 @@ export const MODEL_SAMPLE_RATE = 24_000;
 /** How long an unused model stays loaded. Loading it again takes under a second. */
 export const IDLE_UNLOAD_MS = 15 * 60_000;
 const STYLE_SIZE = 256;
+/** The speeds these models speak naturally enough at (the model's `speed` input). */
+const SPEED_RANGE = { min: 0.7, max: 1.3 };
 
 /** What is different between the model families. */
 export interface OnnxTtsSpec {
@@ -281,6 +283,7 @@ export function createOnnxTtsEngine({
     text,
     locale,
     voice,
+    speed = 1,
     pronunciations,
   }: SynthesizeArgs): Promise<TtsResult> {
     const chosen = voice ?? spec.defaultVoice;
@@ -333,7 +336,7 @@ export function createOnnxTtsEngine({
       voice: chosen,
     });
     const style = styleFor({ table, tokens: ids.length - 2 });
-    const wave = await loaded.session.run({ ids, style, speed: 1 });
+    const wave = await loaded.session.run({ ids, style, speed });
     const trimmed = trimSilence({
       samples: wave,
       sampleRate: MODEL_SAMPLE_RATE,
@@ -355,6 +358,7 @@ export function createOnnxTtsEngine({
     locales: spec.locales ?? ["en"],
     precedence: spec.precedence,
     chunked: true,
+    speedRange: SPEED_RANGE,
     pronunciations: builtIn,
     async checkAvailable() {
       return (await files())

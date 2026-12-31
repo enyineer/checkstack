@@ -53,6 +53,7 @@ const alsaLib = apk({
 });
 
 export const fliteEntry: SpeechLibraryEntry = {
+  defaultSpeed: 0.9,
   meta: {
     id: FLITE_ENTRY_ID,
     label: "Flite (CMU)",

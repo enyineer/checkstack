@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "bun:test";
 import { clampToolResult, MAX_TOOL_RESULT_CHARS } from "../core/ai-backend/src/chat/result-clamp.logic.ts";
-import { projectSpeechLibraryForModel, SpeechLibrarySchema } from "../core/voice-common/src/speech-library.ts";
+import { projectSpeechLibraryForModel, projectSpeechPreviewForModel, SpeechLibrarySchema } from "../core/voice-common/src/speech-library.ts";
 import { espeakEntry } from "../plugins/speech-espeak-backend/src/entries.ts";
 import { fliteEntry } from "../plugins/speech-flite-backend/src/entries.ts";
 import { kittenEntry, kokoroEntry, kokoroGermanEntry } from "../plugins/speech-neural-backend/src/entries.ts";
@@ -34,7 +34,8 @@ const library = SpeechLibrarySchema.parse({
       sizeBytes: 1, selected: false, recommended: false,
       licenseNotice: "x".repeat(400),
     })),
-    voices: (entry.voices ?? []).map((voice) => ({ ...voice, selected: false })),
+    voices: (entry.voices ?? []).map((voice) => ({ ...voice, selected: false, speed: 0.85 })),
+    speedRange: { min: 0.7, max: 1.3 },
     files: entry.artifacts.map((artifact) => ({
       artifactId: artifact.id, label: artifact.id, platforms: ["linux-x64"], url: "https://example.com/file",
       sha256: "a".repeat(64), size: 1, uploaded: false,
@@ -54,5 +55,25 @@ describe("the speech library for assistants", () => {
 
   it("returns an unexpected shape unchanged", () => {
     expect(projectSpeechLibraryForModel({ odd: true })).toEqual({ odd: true });
+  });
+});
+
+describe("a speech preview for assistants", () => {
+  it("says what was spoken and how long, never the audio", () => {
+    expect(
+      projectSpeechPreviewForModel({
+        audioBase64: "A".repeat(50_000),
+        mimeType: "audio/wav",
+        durationMs: 2400,
+        synthMs: 300,
+        engineId: "speech-neural.kokoro-de",
+        voiceId: "df_anna",
+        text: "Hallo",
+      }),
+    ).toEqual({ format: "audio/wav", durationMs: 2400, text: "Hallo" });
+  });
+
+  it("returns an unexpected shape unchanged", () => {
+    expect(projectSpeechPreviewForModel({ odd: true })).toEqual({ odd: true });
   });
 });

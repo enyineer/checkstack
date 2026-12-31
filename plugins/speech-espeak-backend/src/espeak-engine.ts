@@ -25,6 +25,8 @@ export interface EspeakRuntime {
 }
 
 const TIMEOUT_MS = 15_000;
+/** The words per minute of the normal speed (eSpeak's `-s`). */
+const WORDS_PER_MINUTE = 150;
 export const ESPEAK_MISSING_REASON =
   "eSpeak NG is not installed. An administrator can install it under Voices in the voice call settings.";
 
@@ -100,6 +102,7 @@ export function createEspeakEngine({
     label: "eSpeak NG",
     precedence: 0,
     libraryEntryId: "espeak-ng",
+    speedRange: { min: 0.7, max: 1.3 },
     async checkAvailable() {
       return (await resolve())
         ? { available: true as const }
@@ -109,6 +112,7 @@ export function createEspeakEngine({
       text,
       locale,
       voice,
+      speed = 1,
     }: SynthesizeArgs): Promise<TtsResult> {
       const resolved = await resolve();
       if (!resolved) throw new Error(ESPEAK_MISSING_REASON);
@@ -120,7 +124,7 @@ export function createEspeakEngine({
           "-v",
           espeakVoiceFor({ locale, voice }),
           "-s",
-          "150",
+          String(Math.round(WORDS_PER_MINUTE * speed)),
           "--stdout",
           "--",
           speech,

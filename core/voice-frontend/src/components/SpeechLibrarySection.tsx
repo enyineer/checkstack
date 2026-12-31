@@ -32,6 +32,7 @@ import {
   type SpeechLibraryFile,
   type SpeechLibraryPod,
   type SpeechLibraryVariant,
+  type SpeechLibraryVoice,
 } from "@checkstack/voice-common";
 import {
   ActionIcon,
@@ -69,6 +70,11 @@ import {
 } from "@checkstack/ui";
 
 import { useSpeechUpload } from "./speech-upload";
+import {
+  languageSpeedHint,
+  SpeedControl,
+  useSpeedDraft,
+} from "./SpeedControl";
 import {
   SpeechPreviewButton,
   type PreviewOutcome,
@@ -647,6 +653,120 @@ export function VariantPicker({
 }
 
 /**
+ * One voice to choose and hear. The voice in use also has its speed (of an
+ * engine that can change it); Preview speaks at the speed chosen there.
+ */
+function VoiceRow({
+  entry,
+  voice,
+  disabled,
+  ready,
+  onSetSpeed,
+  onPreview,
+}: {
+  entry: SpeechLibraryEntryStatus;
+  voice: SpeechLibraryVoice;
+  disabled: boolean;
+  ready: boolean;
+  onSetSpeed: LibraryHandlers["onSetSpeed"];
+  onPreview: LibraryHandlers["onPreview"];
+}): React.ReactElement {
+  const entryId = entry.meta.id;
+  const { speed, dirty, setSpeed } = useSpeedDraft({ saved: voice.speed });
+  const adjustable = voice.selected ? entry.speedRange : null;
+  return (
+    <div className="space-y-2 p-3">
+      <div className="flex flex-wrap items-start gap-3">
+        <RadioGroupItem
+          id={`vc-voice-${entryId}-${voice.id}`}
+          value={voice.id}
+          className="min-w-0 flex-1 text-sm"
+          label={
+            <>
+              <span className="font-medium">{voice.label}</span>
+              {voice.selected && <Badge className="ml-2">In use</Badge>}
+            </>
+          }
+          description={
+            <span className="mt-0.5 block text-xs text-muted-foreground">
+              {voice.description}
+            </span>
+          }
+        />
+        <SpeechPreviewButton
+          size="sm"
+          label="Preview"
+          testId={`preview-${entryId}-${voice.id}`}
+          disabled={disabled || !ready}
+          onPreview={() =>
+            onPreview({
+              entryId,
+              voiceId: voice.id,
+              ...(adjustable && dirty ? { speed } : {}),
+            })
+          }
+        />
+      </div>
+      {adjustable && (
+        <SpeedControl
+          id={`speed-${entryId}`}
+          range={adjustable}
+          speed={speed}
+          dirty={dirty}
+          disabled={disabled}
+          onChange={setSpeed}
+          onSave={() => onSetSpeed({ entryId, voiceId: voice.id, speed })}
+        />
+      )}
+    </div>
+  );
+}
+
+/** The speed of an engine with one voice, and a preview that speaks at it. */
+function EngineSpeed({
+  entry,
+  range,
+  disabled,
+  ready,
+  onSetSpeed,
+  onPreview,
+}: {
+  entry: SpeechLibraryEntryStatus;
+  range: NonNullable<SpeechLibraryEntryStatus["speedRange"]>;
+  disabled: boolean;
+  ready: boolean;
+  onSetSpeed: LibraryHandlers["onSetSpeed"];
+  onPreview: LibraryHandlers["onPreview"];
+}): React.ReactElement {
+  const entryId = entry.meta.id;
+  const { speed, dirty, setSpeed } = useSpeedDraft({
+    saved: entry.speed,
+    byLanguage: entry.speedByLanguage,
+  });
+  return (
+    <div className="space-y-2">
+      <SpeedControl
+        id={`speed-${entryId}`}
+        range={range}
+        speed={speed}
+        dirty={dirty}
+        disabled={disabled}
+        hint={languageSpeedHint(entry.speedByLanguage)}
+        onChange={setSpeed}
+        onSave={() => onSetSpeed({ entryId, speed })}
+      />
+      <SpeechPreviewButton
+        testId={`preview-${entryId}`}
+        disabled={disabled || !ready}
+        onPreview={() =>
+          onPreview({ entryId, ...(dirty ? { speed } : {}) })
+        }
+      />
+    </div>
+  );
+}
+
+/**
  * The voices of a model (Kokoro, Kitten): all are installed with it, so
  * switching downloads nothing. Each can be heard before it is chosen.
  */
@@ -655,6 +775,7 @@ export function VoicePicker({
   disabled,
   language,
   onChoose,
+  onSetSpeed,
   onPreview,
 }: {
   entry: SpeechLibraryEntryStatus;
@@ -662,10 +783,8 @@ export function VoicePicker({
   /** The language filter of the library (a base language): other voices are hidden, the one in use stays. */
   language?: string;
   onChoose: (voiceId: string) => void;
-  onPreview: (args: {
-    entryId: string;
-    voiceId?: string;
-  }) => Promise<PreviewOutcome>;
+  onSetSpeed: LibraryHandlers["onSetSpeed"];
+  onPreview: LibraryHandlers["onPreview"];
 }): React.ReactElement {
   const ready = entry.pods.some((pod) => pod.state === "ready");
   const groups = groupVoicesByLanguage({
@@ -701,36 +820,15 @@ export function VoicePicker({
             )}
             <Panel surface="inset" padding="none" className="divide-y divide-border">
               {group.voices.map((voice) => (
-                <div
+                <VoiceRow
                   key={voice.id}
-                  className="flex flex-wrap items-start gap-3 p-3"
-                >
-                  <RadioGroupItem
-                    id={`vc-voice-${entry.meta.id}-${voice.id}`}
-                    value={voice.id}
-                    className="min-w-0 flex-1 text-sm"
-                    label={
-                      <>
-                        <span className="font-medium">{voice.label}</span>
-                        {voice.selected && <Badge className="ml-2">In use</Badge>}
-                      </>
-                    }
-                    description={
-                      <span className="mt-0.5 block text-xs text-muted-foreground">
-                        {voice.description}
-                      </span>
-                    }
-                  />
-                  <SpeechPreviewButton
-                    size="sm"
-                    label="Preview"
-                    testId={`preview-${entry.meta.id}-${voice.id}`}
-                    disabled={disabled || !ready}
-                    onPreview={() =>
-                      onPreview({ entryId: entry.meta.id, voiceId: voice.id })
-                    }
-                  />
-                </div>
+                  entry={entry}
+                  voice={voice}
+                  disabled={disabled}
+                  ready={ready}
+                  onSetSpeed={onSetSpeed}
+                  onPreview={onPreview}
+                />
               ))}
             </Panel>
           </div>
@@ -909,7 +1007,15 @@ export interface LibraryHandlers {
     entryId: string;
     voiceId?: string;
     text?: string;
+    /** A speed to try before it is saved. */
+    speed?: number;
   }) => Promise<PreviewOutcome>;
+  /** Save how fast a voice speaks. */
+  onSetSpeed: (args: {
+    entryId: string;
+    voiceId?: string;
+    speed: number;
+  }) => void;
   onSave: (args: {
     entryId: string;
     baseUrl: string;
@@ -1081,6 +1187,7 @@ export function EntryCard({
           )}
           {entry.installed &&
             entry.voices.length === 0 &&
+            !entry.speedRange &&
             meta.kind !== "stt" && (
               <SpeechPreviewButton
                 testId={`preview-${meta.id}`}
@@ -1112,14 +1219,27 @@ export function EntryCard({
       {local && entry.installed && entry.voices.length > 0 && (
         <VoicePicker
           entry={entry}
-          disabled={!handlers.canManage}
+          disabled={!handlers.canManage || handlers.busy}
           language={language}
           onChoose={(voiceId) =>
             handlers.onChooseVoice({ entryId: meta.id, voiceId })
           }
+          onSetSpeed={handlers.onSetSpeed}
           onPreview={handlers.onPreview}
         />
       )}
+      {entry.speedRange &&
+        entry.voices.length === 0 &&
+        (local ? entry.installed : remote && entry.configured) && (
+          <EngineSpeed
+            entry={entry}
+            range={entry.speedRange}
+            disabled={!handlers.canManage || handlers.busy}
+            ready={!local || entry.pods.some((pod) => pod.state === "ready")}
+            onSetSpeed={handlers.onSetSpeed}
+            onPreview={handlers.onPreview}
+          />
+        )}
       {remote && (
         <Disclosure
           label={entry.configured ? "Connection" : "Set up the connection"}
@@ -1521,6 +1641,9 @@ export function SpeechLibrarySection(): React.ReactElement {
   const chooseVoice = client.setSpeechVoice.useGatedMutation({
     toast: { ok: CHANGES_SAVED, fail: "Could not change the voice" },
   });
+  const chooseSpeed = client.setSpeechSpeed.useGatedMutation({
+    toast: { ok: CHANGES_SAVED, fail: "Could not change the speed" },
+  });
   const preview = client.previewSpeech.useGatedMutation({});
   const uninstall = client.uninstallSpeechEntry.useGatedMutation({
     toast: { ok: doneText({ thing: "Speech engine", done: "removed" }), fail: "Could not remove the speech engine" },
@@ -1580,6 +1703,7 @@ export function SpeechLibrarySection(): React.ReactElement {
           }),
         onChooseVoice: ({ entryId, voiceId }) =>
           chooseVoice.mutate({ entryId, voiceId }),
+        onSetSpeed: (input) => chooseSpeed.mutate(input),
         onPreview: async (input) => {
           try {
             return {

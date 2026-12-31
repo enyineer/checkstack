@@ -195,6 +195,11 @@ describe("the natural voices (Kokoro, Kitten TTS)", () => {
     expect(kokoroGermanEntry.variants![0]!.requiresEntries).toEqual([
       "espeak-ng",
     ]);
+    // Anna talks too fast on the phone at the model's own speed.
+    expect(kokoroGermanEntry.voices![0]).toMatchObject({
+      id: "df_anna",
+      defaultSpeed: 0.8,
+    });
     // What is not known about the voice is said on the card.
     expect(kokoroGermanEntry.meta.cons.join(" ")).toMatch(
       /does not say whose recordings/,

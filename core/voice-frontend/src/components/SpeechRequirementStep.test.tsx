@@ -63,6 +63,9 @@ const flite = (
   onlyWithProviderName: null,
   variants: [],
   voices: [],
+  speedRange: null,
+  speed: 1,
+  speedByLanguage: {},
   files: [],
   ...over,
 });

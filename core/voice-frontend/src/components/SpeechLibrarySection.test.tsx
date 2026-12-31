@@ -19,6 +19,7 @@ import {
   SpeechLibraryView,
   type LibraryHandlers,
 } from "./SpeechLibrarySection";
+import { speedChoices, speedLabel } from "./SpeedControl";
 import { uploadSpeechFile } from "./speech-upload";
 
 afterEach(cleanup);
@@ -70,6 +71,9 @@ const entry = (
   onlyWithProviderName: null,
   variants: [],
   voices: [],
+  speedRange: null,
+  speed: 1,
+  speedByLanguage: {},
   files: [],
   ...over,
 });
@@ -93,6 +97,7 @@ const handlers = (over: Partial<LibraryHandlers> = {}): LibraryHandlers => ({
   onInstall: () => {},
   onUpload: async () => ({ ok: true }),
   onChooseVoice: () => {},
+  onSetSpeed: () => {},
   onPreview: async () => ({ ok: false, message: "no preview in tests" }),
   onUninstall: () => {},
   onSave: () => {},
@@ -633,6 +638,7 @@ describe("model voices and the preview", () => {
           description: "Best rated.",
           language: "en-US",
           selected: true,
+          speed: 1,
         },
         {
           id: "am_michael",
@@ -640,6 +646,7 @@ describe("model voices and the preview", () => {
           description: "Steady.",
           language: "en-US",
           selected: false,
+          speed: 1,
         },
       ],
       ...over,
@@ -767,6 +774,7 @@ describe("model voices and the preview", () => {
                   description: "Best rated.",
                   language: "en-US",
                   selected: true,
+                  speed: 1,
                 },
                 {
                   id: "bf_emma",
@@ -774,6 +782,7 @@ describe("model voices and the preview", () => {
                   description: "British.",
                   language: "en-GB",
                   selected: false,
+                  speed: 1,
                 },
               ],
             }),
@@ -1148,5 +1157,144 @@ describe("the defaults", () => {
     });
     expect(one.getByText("Default voice")).toBeTruthy();
     expect(one.queryByText("Default for spoken answers")).toBeNull();
+  });
+});
+
+/** Open the speed list and take one entry, with the keyboard. */
+async function chooseSpeed({
+  view,
+  testId,
+  label,
+}: {
+  view: Awaited<ReturnType<typeof render>>;
+  testId: string;
+  label: string;
+}) {
+  fireEvent.keyDown(view.getByTestId(testId), { key: "ArrowDown" });
+  const option = await waitFor(() =>
+    view.getByRole("option", { name: label }),
+  );
+  fireEvent.keyDown(option, { key: "Enter" });
+}
+
+describe("speaking speed", () => {
+  const RANGE = { min: 0.7, max: 1.3 };
+  const ready = [
+    {
+      label: "pod-a",
+      thisServer: true,
+      state: "ready" as const,
+      meetsRequirements: true,
+      requirementIssues: [],
+    },
+  ];
+  const voices = [
+    {
+      id: "df_anna",
+      label: "Anna (female)",
+      description: "German.",
+      language: "de-DE",
+      selected: true,
+      speed: 0.8,
+    },
+    {
+      id: "bf_emma",
+      label: "Emma (female)",
+      description: "British.",
+      language: "en-GB",
+      selected: false,
+      speed: 1,
+    },
+  ];
+  const adjustable = (over: Partial<SpeechLibraryEntryStatus> = {}) =>
+    entry({
+      meta: meta({ id: "kokoro", name: "Kokoro" }),
+      installed: true,
+      pods: ready,
+      voices,
+      speedRange: RANGE,
+      speed: 0.8,
+      ...over,
+    });
+
+  it("labels speeds in plain words, in steps of 5 %", () => {
+    expect(speedLabel(1)).toBe("Normal");
+    expect(speedLabel(0.9)).toBe("90 % speed");
+    expect(speedChoices({ range: RANGE, current: 1 })).toEqual([
+      0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1, 1.05, 1.1, 1.15, 1.2, 1.25, 1.3,
+    ]);
+    // A speed set in between (by an assistant) stays selectable.
+    expect(speedChoices({ range: RANGE, current: 0.83 })).toContain(0.83);
+  });
+
+  it("shows no speed for an engine that cannot change it", async () => {
+    const view = await renderView({
+      lib: library([adjustable({ speedRange: null })]),
+    });
+    expect(view.queryByTestId("speed-kokoro")).toBeNull();
+  });
+
+  it("shows the speed of the voice in use, previews and saves what is chosen", async () => {
+    const asked: unknown[] = [];
+    const saved: unknown[] = [];
+    const view = await renderView({
+      lib: library([adjustable()]),
+      over: {
+        onSetSpeed: (args) => saved.push(args),
+        onPreview: async (args) => {
+          asked.push(args);
+          return { ok: false, message: "no audio in tests" };
+        },
+      },
+    });
+    expect(view.getByTestId("speed-kokoro").textContent).toContain(
+      "80 % speed",
+    );
+    expect(view.queryByRole("button", { name: "Save changes" })).toBeNull();
+    // Untouched: the server speaks with the saved speed.
+    fireEvent.click(view.getByTestId("preview-kokoro-df_anna"));
+    await waitFor(() => expect(asked).toHaveLength(1));
+    await chooseSpeed({ view, testId: "speed-kokoro", label: "90 % speed" });
+    fireEvent.click(view.getByTestId("preview-kokoro-df_anna"));
+    await waitFor(() => expect(asked).toHaveLength(2));
+    expect(asked).toEqual([
+      { entryId: "kokoro", voiceId: "df_anna" },
+      { entryId: "kokoro", voiceId: "df_anna", speed: 0.9 },
+    ]);
+    expect(saved).toEqual([]);
+    fireEvent.click(view.getByRole("button", { name: "Save changes" }));
+    expect(saved).toEqual([
+      { entryId: "kokoro", voiceId: "df_anna", speed: 0.9 },
+    ]);
+  });
+
+  it("says which language is spoken at another speed, and lets any choice replace it", async () => {
+    const saved: unknown[] = [];
+    const view = await renderView({
+      lib: library([
+        adjustable({ voices: [], speed: 1, speedByLanguage: { de: 0.9 } }),
+      ]),
+      over: { onSetSpeed: (args) => saved.push(args) },
+    });
+    expect(view.getByTestId("entry-kokoro").textContent).toContain(
+      "German is spoken at 90 % speed",
+    );
+    // "Normal" is what the list shows already, but not what German is spoken at.
+    await chooseSpeed({ view, testId: "speed-kokoro", label: "95 % speed" });
+    await chooseSpeed({ view, testId: "speed-kokoro", label: "Normal" });
+    fireEvent.click(view.getByRole("button", { name: "Save changes" }));
+    expect(saved).toEqual([{ entryId: "kokoro", speed: 1 }]);
+  });
+
+  it("offers the speed of an engine with one voice, with a preview", async () => {
+    const saved: unknown[] = [];
+    const view = await renderView({
+      lib: library([adjustable({ voices: [], speed: 1 })]),
+      over: { onSetSpeed: (args) => saved.push(args) },
+    });
+    expect(view.getAllByTestId("preview-kokoro")).toHaveLength(1);
+    await chooseSpeed({ view, testId: "speed-kokoro", label: "75 % speed" });
+    fireEvent.click(view.getByRole("button", { name: "Save changes" }));
+    expect(saved).toEqual([{ entryId: "kokoro", speed: 0.75 }]);
   });
 });

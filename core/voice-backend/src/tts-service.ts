@@ -136,6 +136,7 @@ export function createTtsService({
   cache,
   preferred = async () => {},
   voiceFor = async () => {},
+  speedFor = async () => {},
   pronunciations = async () => [],
   clips,
   log,
@@ -148,6 +149,13 @@ export function createTtsService({
   preferred?: (args: { locale: string }) => Promise<string | undefined>;
   /** The voice the administrator chose for a library entry, when the call names none. */
   voiceFor?: (args: { entryId: string }) => Promise<string | undefined>;
+  /** The saved speed of a voice of a library entry (`voiceId` absent: of the selected voice). */
+  speedFor?: (args: {
+    /** Of the text being spoken. */
+    locale: string;
+    entryId: string;
+    voiceId: string | undefined;
+  }) => Promise<number | undefined>;
   /** The administrator's own pronunciations (part of the clip key, so a change re-renders). */
   pronunciations?: () => Promise<readonly PronunciationOverride[]>;
   /** The shared clip storage; without it (or while it is unconfigured) chunks use the shared cache. */
@@ -176,6 +184,38 @@ export function createTtsService({
     engine.libraryEntryId === undefined
       ? undefined
       : voiceFor({ entryId: engine.libraryEntryId });
+
+  /**
+   * The speed to pass to an engine: the requested one, else the saved one,
+   * clamped to the engine's range. Undefined for the normal speed and for an
+   * engine that cannot change its speed, which is never given one.
+   */
+  const speedOf = async ({
+    engine,
+    voice,
+    locale,
+    requested,
+  }: {
+    engine: TtsEngine;
+    voice: string | undefined;
+    locale: string;
+    requested: number | undefined;
+  }): Promise<number | undefined> => {
+    const range = engine.speedRange;
+    if (!range) return;
+    const wanted =
+      requested ??
+      (engine.libraryEntryId === undefined
+        ? undefined
+        : await speedFor({
+            entryId: engine.libraryEntryId,
+            voiceId: voice,
+            locale,
+          }));
+    if (wanted === undefined || !Number.isFinite(wanted)) return;
+    const speed = Math.min(range.max, Math.max(range.min, wanted));
+    return speed === 1 ? undefined : speed;
+  };
 
   /** What an engine returns must be a format it declared (the platform plays no other). */
   const assertFormat = ({
@@ -218,12 +258,15 @@ export function createTtsService({
     chunk,
     locale,
     voice,
+    speed,
     overrides,
   }: {
     engine: TtsEngine;
     chunk: string;
     locale: string;
     voice: string | undefined;
+    /** From {@link speedOf}: undefined for the normal speed. */
+    speed: number | undefined;
     overrides: readonly PronunciationOverride[];
   }): Promise<{ key: string; result: TtsResult; synthesized: boolean }> {
     // Only the pronunciations that occur in the chunk: changing another word re-renders nothing.
@@ -237,6 +280,7 @@ export function createTtsService({
       locale,
       normalizedText:
         matched.length > 0 ? `${chunk}\n${JSON.stringify(matched)}` : chunk,
+      speed,
     });
     const useClips =
       clips !== undefined && (await clips.ready().catch(() => false));
@@ -253,6 +297,7 @@ export function createTtsService({
           text: chunk,
           locale,
           voice,
+          ...(speed === undefined ? {} : { speed }),
           ...(matched.length > 0 ? { pronunciations: matched } : {}),
         }),
       });
@@ -292,6 +337,7 @@ export function createTtsService({
   }): AsyncGenerator<TtsResult, void, undefined> {
     const voice = args.voice ?? (await voiceOf({ engine }));
     assertVoice({ engine, voice });
+    const speed = await speedOf({ engine, voice, locale: args.locale, requested: args.speed });
     const overrides = await pronunciations();
     const chunks = chunkText({
       text: normalizeSpokenText({
@@ -306,6 +352,7 @@ export function createTtsService({
         chunk: chunks[index]!,
         locale: args.locale,
         voice,
+        speed,
         overrides,
       });
       promise.catch(() => {});
@@ -350,6 +397,12 @@ export function createTtsService({
       }),
       locale: args.locale,
       voice: args.voice,
+      speed: await speedOf({
+        engine,
+        voice: args.voice,
+        locale: args.locale,
+        requested: args.speed,
+      }),
       overrides,
     });
     yield result;
@@ -504,6 +557,7 @@ export function createTtsService({
           chunk,
           locale,
           voice,
+          speed: await speedOf({ engine, voice, locale, requested: undefined }),
           overrides,
         });
         keys.add(clip.key);

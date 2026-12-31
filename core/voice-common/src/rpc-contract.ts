@@ -9,6 +9,8 @@ import {
   PronunciationSchema,
   SpeechEnginePreferenceSchema,
   projectSpeechLibraryForModel,
+  projectSpeechPreviewForModel,
+  SetSpeechSpeedInputSchema,
   SpeechLibrarySchema,
 } from "./speech-library";
 import {
@@ -495,6 +497,32 @@ export const voiceContract = {
     )
     .output(z.object({ success: z.boolean() })),
 
+  setSpeechSpeed: proc({
+    userType: "authenticated",
+    access: [voiceAccess.provider],
+    instanceAccess: { by: "global" },
+    docs: {
+      summary: "Choose how fast a text to speech voice speaks.",
+      description:
+        "Saved per voice and used by every call from then on; fixed texts are prepared again. Only for engines that report a speed range in the speech library.",
+      errors: [
+        {
+          code: "BAD_REQUEST",
+          when: "The speed is outside the engine's range, the engine cannot change its speed, or it has no such voice.",
+        },
+      ],
+      idempotent: true,
+    },
+    ai: {
+      label: "Set speech speed",
+      effect: "mutate",
+      description:
+        "Make a voice on phone calls speak slower or faster (it is talking too fast or too slow). Set the speed per voice; find the voices, their speed and the allowed speedRange with {{tool:voice.getSpeechLibrary}}.",
+    },
+  })
+    .input(SetSpeechSpeedInputSchema)
+    .output(z.object({ success: z.boolean() })),
+
   previewSpeech: proc({
     userType: "authenticated",
     access: [voiceAccess.provider],
@@ -510,7 +538,8 @@ export const voiceContract = {
       label: "Preview speech",
       effect: "read",
       description:
-        "Speak a short sample sentence with an installed text to speech voice. Persists nothing.",
+        "Speak a short sample sentence with an installed text to speech voice, optionally at another speed. Persists nothing.",
+      projectResult: projectSpeechPreviewForModel,
     },
   })
     .input(PreviewSpeechInputSchema)
