@@ -133,6 +133,27 @@ function languageSupport({
 export const RECOGNITION_INSTALLING_REASON =
   "Speech recognition is being installed. It is ready in a few minutes.";
 
+export const VOICE_PREPARING_REASON =
+  "This voice is still being prepared on this server. Try again in a moment.";
+
+/** Whether an installed entry is not on this server yet: it was just installed, or the server just started. */
+function isPreparingHere({
+  entry,
+}: {
+  entry: Awaited<
+    ReturnType<VoiceRouterDeps["library"]["list"]>
+  >["entries"][number];
+}): boolean {
+  return (
+    entry.meta.setup === "install" &&
+    entry.installed &&
+    entry.pods.some(
+      (pod) =>
+        pod.thisServer && pod.state !== "ready" && pod.state !== "failed",
+    )
+  );
+}
+
 /** Whether a speech recognition model was chosen and is not yet on this server. */
 async function isInstallingRecognition({
   library,
@@ -141,14 +162,7 @@ async function isInstallingRecognition({
 }): Promise<boolean> {
   const { entries } = await library.list();
   return entries.some(
-    (entry) =>
-      entry.meta.kind !== "tts" &&
-      entry.meta.setup === "install" &&
-      entry.installed &&
-      entry.pods.some(
-        (pod) =>
-          pod.thisServer && pod.state !== "ready" && pod.state !== "failed",
-      ),
+    (entry) => entry.meta.kind !== "tts" && isPreparingHere({ entry }),
   );
 }
 
@@ -667,8 +681,11 @@ export function createVoiceRouter(
             ...(input.speed === undefined ? {} : { speed: input.speed }),
           });
         } catch (error) {
+          // The engine only knows that its files are missing, not that they are on the way.
           throw new ORPCError("PRECONDITION_FAILED", {
-            message: extractErrorMessage(error),
+            message: isPreparingHere({ entry })
+              ? VOICE_PREPARING_REASON
+              : extractErrorMessage(error),
           });
         }
       });

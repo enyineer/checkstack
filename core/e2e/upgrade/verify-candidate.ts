@@ -153,11 +153,19 @@ export async function verifyCandidate({
   });
   start("the voice installed on the candidate speaks, without a new download", async () => {
     const downloads = candidate.mirrored.length;
-    const speech = z
-      .object({ audioBase64: z.string() })
-      .loose()
-      .parse(await call("voice/previewSpeech", { entryId: "kitten", text: "The ledger is down." }));
-    expectThat(speech.audioBase64.length > 4000, `only ${speech.audioBase64.length} characters of audio`);
+    // The new container fetches the voice from the shared storage right after it starts.
+    let audio = "";
+    await eventually({
+      what: "the voice speaks",
+      check: async () => {
+        ({ audioBase64: audio } = z
+          .object({ audioBase64: z.string() })
+          .loose()
+          .parse(await call("voice/previewSpeech", { entryId: "kitten", text: "The ledger is down." })));
+        return true;
+      },
+    });
+    expectThat(audio.length > 4000, `only ${audio.length} characters of audio`);
     expectThat(candidate.mirrored.length === downloads, `downloaded ${candidate.mirrored.slice(downloads).join(", ")}`);
   }, [mirror]);
   start("the own speech server is still reached with its key", async () => {

@@ -17,6 +17,7 @@ import {
   createVoiceRouter,
   PREVIEW_SAMPLE,
   PREVIEW_SAMPLES,
+  VOICE_PREPARING_REASON,
   type VoiceRouterDeps,
 } from "./router";
 import { parseWavPcm16 } from "@checkstack/voice-backend-api";
@@ -667,6 +668,45 @@ describe("voice choice, preview and pronunciations", () => {
     ).toMatchObject({
       code: "PRECONDITION_FAILED",
       message: "Voice TTS is not installed on this server",
+    });
+  });
+
+  it("says a voice is on its way while this server still fetches it", async () => {
+    const entry = voiceEntry();
+    const starting = setup({
+      entries: [
+        {
+          ...entry,
+          pods: [
+            {
+              label: "a",
+              thisServer: true,
+              state: "installing",
+              meetsRequirements: true,
+              requirementIssues: [],
+            },
+          ],
+        },
+      ],
+      extra: {
+        tts: {
+          speaks: async () => true,
+          engineIdOfEntry: ({ entryId }) => `test-plugin.${entryId}`,
+          synthesizeWith: async () => {
+            throw new Error("Voice TTS is not installed on this server");
+          },
+        },
+      },
+    });
+    expect(
+      await callRouterError({
+        procedure: starting.router.previewSpeech,
+        input: {},
+        as: admin,
+      }),
+    ).toMatchObject({
+      code: "PRECONDITION_FAILED",
+      message: VOICE_PREPARING_REASON,
     });
   });
 
