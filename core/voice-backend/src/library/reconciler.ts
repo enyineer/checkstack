@@ -225,8 +225,10 @@ async function readStampFile({
   }
 }
 
-const readStamp = async ({ dir }: { dir: string }) =>
-  (await readStampFile({ dir }))?.stamp;
+const readStamp = async ({ dir }: { dir: string }) => {
+  const file = await readStampFile({ dir });
+  return file?.stamp;
+};
 
 /**
  * The files of a pack install that are on this server now, by artifact id:
@@ -240,7 +242,8 @@ export async function installedFilesOf({
   entryId: string;
 }): Promise<Record<string, string>> {
   const dir = entryDirOf({ voiceDir, entryId });
-  const recorded = (await readStampFile({ dir }))?.files ?? {};
+  const stamped = await readStampFile({ dir });
+  const recorded = stamped?.files ?? {};
   const present: Record<string, string> = {};
   for (const [id, file] of Object.entries(recorded)) {
     const target = path.join(dir, path.basename(file.name));
@@ -595,7 +598,8 @@ async function installPacks({
   await mkdir(downloadsDirOf({ voiceDir }), { recursive: true });
   const byId = new Map(entry.pins.artifacts.map((item) => [item.id, item]));
   const present = await installedFilesOf({ voiceDir, entryId: entry.entryId });
-  const recorded = (await readStampFile({ dir }))?.files ?? {};
+  const earlier = await readStampFile({ dir });
+  const recorded = earlier?.files ?? {};
   const files: StampedFiles = {};
   for (const [id, record] of Object.entries(recorded)) {
     if (present[id] === undefined) continue;
@@ -639,7 +643,7 @@ async function installPacks({
   }, HEARTBEAT_MS);
   let lastReport = 0;
   const now = deps.now ?? Date.now;
-  const fetchOne = async (id: string, packId: string | undefined) => {
+  const fetchOne = async (id: string, packId?: string) => {
     if (current(id)) return;
     const artifact = byId.get(id)!;
     const source = artifact.sources[platform];
@@ -669,7 +673,7 @@ async function installPacks({
   try {
     let sharedProblem: string | undefined;
     try {
-      for (const id of shared) await fetchOne(id, undefined);
+      for (const id of shared) await fetchOne(id);
     } catch (error) {
       sharedProblem = extractErrorMessage(error).slice(0, 500);
       reasons.push(sharedProblem);

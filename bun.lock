@@ -6132,6 +6132,22 @@
         "typescript": "^5.0.0",
       },
     },
+    "plugins/speech-tinyasr-backend": {
+      "name": "@checkstack/speech-tinyasr-backend",
+      "version": "0.0.0",
+      "dependencies": {
+        "@checkstack/backend-api": "workspace:*",
+        "@checkstack/common": "workspace:*",
+        "@checkstack/voice-backend-api": "workspace:*",
+        "zod": "^4.2.1",
+      },
+      "devDependencies": {
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@types/bun": "^1.5.0",
+        "typescript": "^5.0.0",
+      },
+    },
     "plugins/speech-whisper-backend": {
       "name": "@checkstack/speech-whisper-backend",
       "version": "0.0.0",
@@ -6903,6 +6919,8 @@
     "@checkstack/speech-neural-backend": ["@checkstack/speech-neural-backend@workspace:plugins/speech-neural-backend"],
 
     "@checkstack/speech-openai-compatible-backend": ["@checkstack/speech-openai-compatible-backend@workspace:plugins/speech-openai-compatible-backend"],
+
+    "@checkstack/speech-tinyasr-backend": ["@checkstack/speech-tinyasr-backend@workspace:plugins/speech-tinyasr-backend"],
 
     "@checkstack/speech-whisper-backend": ["@checkstack/speech-whisper-backend@workspace:plugins/speech-whisper-backend"],
 

@@ -76,6 +76,25 @@ export function createGate({ limit, queue }: { limit: number; queue: number }) {
   };
 }
 
+/** `work`, or a rejection once `signal` aborts. */
+const bounded = <T>(work: Promise<T>, signal: AbortSignal): Promise<T> =>
+  Promise.race([
+    work,
+    new Promise<never>((_resolve, reject) => {
+      const fail = () => reject(new Error("transcription timed out"));
+      if (signal.aborted) fail();
+      else signal.addEventListener("abort", fail, { once: true });
+    }),
+  ]);
+
+const accepts = ({
+  engine,
+  format,
+}: {
+  engine: SpeechToTextEngine;
+  format: AudioFormat;
+}) => (engine.inputFormats ?? [DEFAULT_AUDIO_FORMAT]).includes(format);
+
 /**
  * Speech to text over the registered engines. The highest-precedence AVAILABLE
  * engine transcribes. Every failure (no engine, a busy pod, a timeout, an
@@ -165,17 +184,6 @@ export function createSpeechService({
   const limitOf = (requested: number | undefined) =>
     Math.min(requested ?? timeoutMs, TRANSCRIBE_TIMEOUT_CEILING_MS);
 
-  /** `work`, or a rejection once `signal` aborts. */
-  const bounded = <T>(work: Promise<T>, signal: AbortSignal): Promise<T> =>
-    Promise.race([
-      work,
-      new Promise<never>((_resolve, reject) => {
-        const fail = () => reject(new Error("transcription timed out"));
-        if (signal.aborted) fail();
-        else signal.addEventListener("abort", fail, { once: true });
-      }),
-    ]);
-
   async function transcribe({
     audio,
     format,
@@ -212,14 +220,6 @@ export function createSpeechService({
       return;
     }
   }
-
-  const accepts = ({
-    engine,
-    format,
-  }: {
-    engine: SpeechToTextEngine;
-    format: AudioFormat;
-  }) => (engine.inputFormats ?? [DEFAULT_AUDIO_FORMAT]).includes(format);
 
   /**
    * One live recognition. It ALWAYS keeps the audio: when the engine cannot
