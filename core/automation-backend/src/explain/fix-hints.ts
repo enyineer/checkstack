@@ -55,7 +55,7 @@ const RULES: readonly Rule[] = [
     },
   },
   {
-    pattern: /\b404\b|not found/i,
+    pattern: /\b404\b|not found|no longer exists/i,
     hint: {
       reason: "What the step points at does not exist, or no longer exists.",
       suggestion:

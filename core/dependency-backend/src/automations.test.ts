@@ -271,7 +271,7 @@ describe("dependency.create", () => {
     const service = makeService({
       createBehavior: {
         ok: false,
-        error: "Cannot create dependency: would form a circular chain: a → b → a",
+        error: "Cannot create dependency: it would form a circular chain.",
       },
     });
     const emitHook = mock(async (_hook: unknown, _payload: unknown) => {});

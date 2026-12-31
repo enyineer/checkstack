@@ -2646,6 +2646,11 @@ function needsLegacyComparison({ rule }: { rule: LegacyRuleShape; }): boolean
 const networkPolicySchema: z.ZodObject<{ mode: z.ZodDefault<z.ZodEnum<{ deny: "deny"; unrestricted: "unrestricted"; allowlist: "allowlist"; }>>; allow: z.ZodDefault<z.ZodArray<z.ZodString>>; denyCidrs: z.ZodOptional<z.ZodArray<z.ZodString>>; denyLinkLocalAndMetadata: z.ZodDefault<z.ZodBoolean>; }, z.core.$strict>
 ```
 
+### noLongerExistsText
+```ts
+function noLongerExistsText({ thing }: { thing: string; }): string
+```
+
 ### normalizeAssertionSet
 ```ts
 function normalizeAssertionSet(input: unknown): AssertionSet

@@ -3,6 +3,8 @@ import { dependencyContract } from "@checkstack/dependency-common";
 import { implementContract, notFound } from "@checkstack/backend-api";
 import type { DependencyService } from "./services/dependency-service";
 import type { DependencyLifecycle } from "./services/dependency-lifecycle";
+import { DependencyCycleError } from "./services/cycle-error";
+import type { DependencyCycleErrorData } from "@checkstack/dependency-common";
 import { buildSystemStatuses } from "./services/fetch-system-statuses";
 import type {
   WarningEvaluationService,
@@ -181,6 +183,13 @@ export function createRouter({
           });
         } catch (error) {
           const message = extractErrorMessage(error);
+          if (error instanceof DependencyCycleError) {
+            const data: DependencyCycleErrorData = {
+              code: "DEPENDENCY_CYCLE",
+              systemIds: error.systemIds,
+            };
+            throw new ORPCError("BAD_REQUEST", { message, data });
+          }
           if (
             message.includes("circular chain") ||
             message.includes("already exists")

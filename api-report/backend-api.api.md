@@ -1087,7 +1087,7 @@ function normalizeVerificationCode({ code }: { code: string; }): string
 
 ### notFound
 ```ts
-function notFound({ what, id, message: customMessage, }: { what: string; id?: string; message?: string; }): ORPCError<"NOT_FOUND", undefined>
+function notFound({ what, id, message: customMessage, }: { what: string; id?: string; message?: string; }): ORPCError<"NOT_FOUND", { id: string; } | undefined>
 ```
 
 ### opaqueBearerToken

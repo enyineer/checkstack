@@ -383,7 +383,7 @@ export function createDependencyActions(
           });
           if (cycle) {
             problems.push(
-              `Cannot create dependency: would form a circular chain: ${cycle.join(" → ")}.`,
+              "Cannot create dependency: it would form a circular chain.",
             );
           }
         }

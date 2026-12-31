@@ -14,6 +14,7 @@ import type {
   NodePosition,
   ImpactType,
 } from "@checkstack/dependency-common";
+import { DependencyCycleError } from "./cycle-error";
 
 type Db = SafeDatabase<typeof schema>;
 
@@ -232,9 +233,7 @@ export class DependencyService {
         );
 
         if (cyclePath) {
-          throw new Error(
-            `Cannot create dependency: would form a circular chain: ${cyclePath.join(" → ")}`,
-          );
+          throw new DependencyCycleError({ systemIds: cyclePath });
         }
 
         await tx.insert(dependencies).values({

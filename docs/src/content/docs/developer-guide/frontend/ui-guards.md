@@ -10,6 +10,7 @@ The Porcelain redesign comes with a set of automated guards so the UI stays flat
 | Porcelain visual rules | `bun run lint` (rule `checkstack/porcelain-visual-rules`) | Lint |
 | No raw ids in the UI | `bun run lint` (rule `checkstack/no-raw-id-display`) and the E2E id-leak guard | Lint, E2E |
 | No ids as names on the server | `bun run lint` (rule `checkstack/no-id-as-name`) | Lint |
+| No ids in messages | `bun run lint` (rule `checkstack/no-id-in-message`) | Lint |
 | Story coverage | `bun run check:story-coverage` | Repository checks |
 | Storybook render and accessibility | `bun run storybook:test` in `core/ui` | Storybook |
 | Menus in popovers | `bun run test scripts/popover-menus.test.ts` | Unit tests |
@@ -405,6 +406,38 @@ const name = names.get(systemId) ?? unknownName({ thing: "system" }); // "Unknow
 ```
 
 Log calls (`logger.*`, `log.*`, `console.*`) are not flagged, because operators need the id there. Neither are technical names such as a package or queue name, or a lookup in an id translation map (its name contains `Ids`, `alias` or `legacy`).
+
+**Static: `checkstack/no-id-in-message`.** A sentence a person reads must not hold a record id either: an error message shows up in a toast, a mail, a chat reply, a phone call or an AI answer. The rule reads the same server sources. It flags:
+
+```ts
+throw new ORPCError("NOT_FOUND", { message: `System ${systemId} not found` });
+return { summary: `Would resolve incident ${config.incidentId}.` };
+```
+
+Use the record's name when you have it, else say it without the id. A machine that needs the id gets it as structured data:
+
+```ts
+import { noLongerExistsText } from "@checkstack/common";
+
+throw new ORPCError("NOT_FOUND", {
+  message: noLongerExistsText({ thing: "system" }), // "This system no longer exists."
+  data: { systemId },
+});
+```
+
+`notFound({ what, id })` from `@checkstack/backend-api` does this for you. For a plain `Error`, pass the id as `{ cause: { systemId } }`.
+
+The rule reads a text only where it is a message: the argument of an error constructor or `super()`, of `badRequest`, `notFound` or `dryRunProblems`, a `push` onto a list of problems, issues, errors or warnings, a property such as `message`, `summary`, `title`, `description`, `label` or `error`, a variable ending in `message` or `summary`, and a returned sentence of three words or more. Log calls and tagged templates (SQL) are not messages.
+
+Only these count as a record id:
+
+- a name made from a record's noun: `systemId`, `sourceSystemId`, `configurationId`, `resourceIds`, `resourceKey`;
+- `.id` of an object named after a record: `incident.id`;
+- `id` right after the record's noun in the sentence: `Team channel ${id}`, `Automation ${input.id}`;
+- `missingIds` and similar lists in a sentence that names records;
+- `${what} ${id} not found`.
+
+Readable slugs (plugin, strategy, tool, collector, step or rule ids) are not record ids and are never flagged. An id behind a plain variable name, or a list of ids under another name (`denied.join(", ")`), is not found by the rule, so keep those out by hand.
 
 **Runtime: the E2E id-leak guard.** Every Playwright test that imports `test` from `@checkstack/test-utils-frontend/playwright` runs an automatic check after the test body. It scans the visible text of each open page, plus `title`, `aria-label` and `placeholder` attributes, for UUIDs and fails the test with the id and the element path. Opt a spec out with `test.use({ idLeakGuard: false })` only when the page under test must show raw ids.
 

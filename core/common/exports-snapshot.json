@@ -531,6 +531,7 @@
       "navAnchor": "function",
       "needsLegacyComparison": "function",
       "networkPolicySchema": "const",
+      "noLongerExistsText": "function",
       "normalizeAssertionSet": "function",
       "onUnavailableSchema": "const",
       "operatorsForKind": "function",

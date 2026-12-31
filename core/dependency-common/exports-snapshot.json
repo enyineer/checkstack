@@ -11,6 +11,8 @@
       "DEPENDENCY_WARNINGS_CHANGED": "const",
       "Dependency": "type",
       "DependencyApi": "const",
+      "DependencyCycleErrorData": "type",
+      "DependencyCycleErrorDataSchema": "const",
       "DependencySchema": "const",
       "DependencyWarning": "type",
       "DependencyWarningSchema": "const",
