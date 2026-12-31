@@ -15,7 +15,10 @@ import {
   uncoveredPackages,
 } from "../.github/scripts/changeset-coverage.mjs";
 
-type Needs = Record<string, { result: string }>;
+type Needs = Record<
+  string,
+  { result: string; outputs?: Record<string, string> }
+>;
 const report = { buildReport } as {
   buildReport: (props: {
     needs: Needs;
@@ -84,6 +87,31 @@ describe("pr-checks report", () => {
     expect(body).toContain("src/a.ts: no-unused-vars");
     expect(body).toContain("<!-- pr-checks-failures: 1 -->");
     expect(body).not.toContain("Escalation");
+  });
+
+  it("says when a skipped lane counts because it passed before", () => {
+    const needs = needsWith({ storybook: "skipped", integration: "skipped" });
+    needs.scope = { result: "success", outputs: { reused: "storybook e2e" } };
+    const { allPassed, body } = report.buildReport({
+      needs,
+      artifactsDir: emptyDir(),
+      previousStreak: 0,
+    });
+    expect(allPassed).toBe(true);
+    expect(body).toContain("| Storybook | ✅ Passed before");
+    expect(body).toContain("| Integration | ⏭️ Skipped |");
+    expect(body).toContain("| E2E | ✅ Passed |");
+  });
+
+  it("fails every lane's row when the job that decides about them failed", () => {
+    const { allPassed, body } = report.buildReport({
+      needs: needsWith({ scope: "failure", test: "skipped", e2e: "skipped" }),
+      artifactsDir: emptyDir(),
+      previousStreak: 0,
+    });
+    expect(allPassed).toBe(false);
+    expect(body).toContain("| Test | ❌ Failed |");
+    expect(body).toContain("| E2E | ❌ Failed |");
   });
 
   it("reads security-output without picking up security-deps-output", () => {

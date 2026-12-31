@@ -61,43 +61,50 @@ const CHECKS = [
   },
   {
     label: "Test",
-    jobs: ["test"],
+    jobs: ["scope", "test"],
+    lane: "test",
     artifact: "test-output",
     fix: "Run `bun run test` locally (never a bare `bun test`) and fix the implementation so the failing assertions pass. Do not change test expectations unless the test itself is wrong.",
   },
   {
     label: "Storybook",
-    jobs: ["storybook"],
+    jobs: ["scope", "storybook"],
+    lane: "storybook",
     artifact: "storybook-output",
     fix: "Reproduce with `bun run playwright:install`, then in `core/ui`: `bun run storybook:build && bun run storybook:test` (`-- --filter=<story-id-part>` narrows it). A render error means the story throws; an accessibility violation names the axe rule.",
   },
   {
     label: "Integration",
-    jobs: ["integration"],
+    jobs: ["scope", "integration"],
+    lane: "integration",
     artifact: "integration-output",
     fix: "Start Postgres and Redis with `docker compose -f docker-compose-dev.yml up -d postgres redis`, then run `CHECKSTACK_IT=1 bun test it.test`. Fix the implementation; do not weaken or skip the tests.",
   },
   {
     label: "Protocol integration",
-    jobs: ["protocol_integration"],
+    jobs: ["scope", "protocol_integration"],
+    lane: "protocol_integration",
     artifact: "protocol-integration-output",
     fix: "Start the stack with `bun run it:up` (Docker; Keycloak and Jenkins need ~2 GB), then run `bun run test:it:protocols`. Fix the implementation; do not weaken or skip the tests. Tear down with `bun run it:down`.",
   },
   {
     label: "Kubernetes integration",
     jobs: ["scope", "kubernetes_integration"],
+    lane: "kubernetes_integration",
     artifact: "kubernetes-integration-output",
     fix: "Start k3s with `docker compose -f docker-compose-it.yml --profile kubernetes up -d --wait k3s`, then run `CHECKSTACK_IT_KUBERNETES=1 bun run test:it:protocols plugins/healthcheck-kubernetes`. Fix the implementation; do not weaken or skip the tests. Tear down with `docker compose -f docker-compose-it.yml --profile kubernetes down -v`.",
   },
   {
     label: "Scaffold matrix",
-    jobs: ["scaffold_matrix"],
+    jobs: ["scope", "scaffold_matrix"],
+    lane: "scaffold_matrix",
     artifact: "scaffold-output",
     fix: "Reproduce one scaffold with `CHECKSTACK_SCAFFOLD_MATRIX=1 CHECKSTACK_SCAFFOLD_ONLY=<id> bun test core/create-checkstack-plugin/src/scaffold-matrix.it.test.ts` (it publishes the tree to a throwaway registry first), or the monorepo lane with `CHECKSTACK_SCAFFOLD_MONOREPO=1 bun test core/create-checkstack-plugin/src/scaffold-monorepo.it.test.ts`. Fix the template, the tool or the package it uses; a newcomer sees the same failure.",
   },
   {
     label: "Browser image",
     jobs: ["scope", "browser_image"],
+    lane: "browser_image",
     artifact: "browser-image-output",
     fix: "Build with `docker build -f Dockerfile.satellite.browser -t checkstack-satellite-browser:local .`, then run `CHECKSTACK_BROWSER_IMAGE_E2E=checkstack-satellite-browser:local bun --env-file=.env test core/e2e/satellite-browser-image.e2e.it.test.ts` (Docker and the dev Postgres must be running). The failure message carries the satellite's log tail.",
   },
@@ -115,7 +122,8 @@ const CHECKS = [
   },
   {
     label: "E2E",
-    jobs: ["e2e_matrix", "e2e_build", "e2e"],
+    jobs: ["scope", "e2e_matrix", "e2e_build", "e2e"],
+    lane: "e2e",
     artifact: "e2e-output",
     fix: "Reproduce with `bun run --filter @checkstack/e2e test:e2e` (Docker must be running for the ephemeral Postgres). Read the failing assertions and the uploaded traces, then fix the implementation or selectors. Do not weaken or skip the tests.",
   },
@@ -124,14 +132,22 @@ const CHECKS = [
 /** @param {string} result */
 const isOk = (result) => result === "success" || result === "skipped";
 
-/** @param {string[]} results */
-function rowStatus(results) {
+/**
+ * @param {{ results: string[], lane?: string }} props - `lane`: the result of the
+ *   job that does the work; without it every job of the row counts.
+ */
+function rowStatus({ results, lane }) {
   if (results.some((r) => !isOk(r))) return "fail";
-  if (results.every((r) => r === "skipped")) return "skipped";
+  if ((lane ? [lane] : results).every((r) => r === "skipped")) return "skipped";
   return "pass";
 }
 
-const ICONS = { pass: "✅ Passed", fail: "❌ Failed", skipped: "⏭️ Skipped" };
+const ICONS = {
+  pass: "✅ Passed",
+  fail: "❌ Failed",
+  skipped: "⏭️ Skipped",
+  reused: "✅ Passed before, nothing it tests has changed",
+};
 
 /**
  * Concatenate every `.txt` of every artifact directory whose name starts with
@@ -177,13 +193,25 @@ function readOutput({ root, prefix, maxLength }) {
 }
 
 /**
- * @param {{ needs: Record<string, { result: string }>, artifactsDir: string, previousStreak: number }} props
+ * @param {{ needs: Record<string, { result: string, outputs?: Record<string, string> }>, artifactsDir: string, previousStreak: number }} props
  */
 export function buildReport({ needs, artifactsDir, previousStreak }) {
-  const rows = CHECKS.map((check) => ({
-    ...check,
-    status: rowStatus(check.jobs.map((job) => needs[job]?.result ?? "skipped")),
-  }));
+  const reused = new Set((needs.scope?.outputs?.reused ?? "").split(" "));
+  const rows = CHECKS.map((check) => {
+    const resultOf = (/** @type {string} */ job) =>
+      needs[job]?.result ?? "skipped";
+    const status = rowStatus({
+      results: check.jobs.map((job) => resultOf(job)),
+      lane: check.lane && resultOf(check.lane),
+    });
+    return {
+      ...check,
+      status:
+        status === "skipped" && check.lane && reused.has(check.lane)
+          ? "reused"
+          : status,
+    };
+  });
   const allPassed = rows.every((row) => row.status !== "fail");
   const streak = allPassed ? 0 : previousStreak + 1;
   const escalate = !allPassed && previousStreak >= 3;

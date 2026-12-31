@@ -9,6 +9,7 @@ name: PR Checks
 #                  │  integration, protocol_integration, e2e_build ── e2e (sharded)
 #                  │  kubernetes_integration, browser_image (only when `scope`
 #                  │  says the PR touches them; skipped otherwise)
+#   scope ─────────┘  (skips a lane that already passed with the same inputs)
 #   security       │  (container scan, Docker-isolated, runs in parallel)
 #   e2e_matrix  ───┘
 #   workflows         (actionlint + zizmor on .github)
@@ -475,7 +476,8 @@ jobs:
 
   test:
     name: Test
-    needs: [security_deps]
+    needs: [security_deps, scope]
+    if: ${{ needs.scope.outputs.test == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -522,7 +524,12 @@ jobs:
   # is no baseline).
   storybook:
     name: Storybook
-    needs: [security_deps]
+    needs: [security_deps, scope]
+    if: ${{ needs.scope.outputs.storybook == 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     # Pinned: Playwright's --with-deps installer does not support Ubuntu 26.04
     # yet, and ubuntu-latest has started to land jobs there.
     runs-on: ubuntu-24.04
@@ -541,13 +548,15 @@ jobs:
         run: bun run playwright:install --with-deps
 
       - name: Build Storybook, render stories and check accessibility
-        run: bun run check:storybook 2>&1 | tee -a "$OUT"
+        env:
+          SHARD: ${{ matrix.shard }}/4
+        run: bun run check:storybook --shard="$SHARD" 2>&1 | tee -a "$OUT"
 
       - name: Upload output
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: storybook-output
+          name: storybook-output-${{ matrix.shard }}
           path: /tmp/storybook-output.txt
           if-no-files-found: ignore
 
@@ -557,7 +566,8 @@ jobs:
   # runs them).
   integration:
     name: Integration
-    needs: [security_deps]
+    needs: [security_deps, scope]
+    if: ${{ needs.scope.outputs.integration == 'true' }}
     # Pinned: Playwright's --with-deps installer does not support Ubuntu 26.04
     # yet, and ubuntu-latest has started to land jobs there.
     runs-on: ubuntu-24.04
@@ -853,7 +863,8 @@ jobs:
   # "Protocol integration".
   protocol_integration:
     name: Protocol integration
-    needs: [security_deps]
+    needs: [security_deps, scope]
+    if: ${{ needs.scope.outputs.protocol_integration == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -913,7 +924,9 @@ jobs:
           path: /tmp/protocol-integration-output.txt
           if-no-files-found: ignore
 
-  # Which opt-in lanes this PR can affect. The Kubernetes (k3s) and browser
+  # Which lanes this run needs. A lane that already passed for this PR with the
+  # same inputs is not run again (.github/scripts/ci-lanes.mjs), and opt-in lanes
+  # run only when the PR can affect them: the Kubernetes (k3s) and browser
   # image lanes are heavy, so they run only for a PR that touches the code,
   # compose service or Dockerfiles they exercise (or this workflow itself); for
   # every other PR they are skipped, which the report counts as passing.
@@ -921,8 +934,19 @@ jobs:
     name: Change scope
     runs-on: ubuntu-latest
     outputs:
-      kubernetes: ${{ steps.scope.outputs.kubernetes }}
-      browser_image: ${{ steps.scope.outputs.browser_image }}
+      # A lane runs when this PR can affect it and it has not passed with the
+      # same inputs before. "Re-run all jobs" always runs everything.
+      test: ${{ (steps.green_test.outputs.cache-hit != 'true' || github.run_attempt > 1) }}
+      scaffold_matrix: ${{ (steps.green_scaffold_matrix.outputs.cache-hit != 'true' || github.run_attempt > 1) }}
+      storybook: ${{ (steps.green_storybook.outputs.cache-hit != 'true' || github.run_attempt > 1) }}
+      protocol_integration: ${{ (steps.green_protocol_integration.outputs.cache-hit != 'true' || github.run_attempt > 1) }}
+      integration: ${{ (steps.green_integration.outputs.cache-hit != 'true' || github.run_attempt > 1) }}
+      e2e: ${{ (steps.green_e2e.outputs.cache-hit != 'true' || github.run_attempt > 1) }}
+      kubernetes_integration: ${{ steps.scope.outputs.kubernetes == 'true' && (steps.green_kubernetes_integration.outputs.cache-hit != 'true' || github.run_attempt > 1) }}
+      browser_image: ${{ steps.scope.outputs.browser_image == 'true' && (steps.green_browser_image.outputs.cache-hit != 'true' || github.run_attempt > 1) }}
+      # Lanes whose earlier green result counts for this run, for the report.
+      reused: ${{ steps.reused.outputs.lanes }}
+      keys: ${{ toJSON(steps.keys.outputs) }}
     steps:
       # The PR's merge commit plus its first parent (the base): the diff below
       # is exactly what this PR changes.
@@ -945,13 +969,100 @@ jobs:
           echo "browser_image=${browser_image}" >> "$GITHUB_OUTPUT"
           echo "kubernetes lane: ${kubernetes}; browser image lane: ${browser_image}"
 
+      # One key per lane from everything that can influence it.
+      - name: Fingerprint the lanes
+        id: keys
+        run: node .github/scripts/ci-lanes.mjs
+
+      - name: Look up a green test result
+        id: green_test
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: .ci-green/test
+          key: ${{ steps.keys.outputs.test }}
+          lookup-only: true
+
+      - name: Look up a green scaffold_matrix result
+        id: green_scaffold_matrix
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: .ci-green/scaffold_matrix
+          key: ${{ steps.keys.outputs.scaffold_matrix }}
+          lookup-only: true
+
+      - name: Look up a green storybook result
+        id: green_storybook
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: .ci-green/storybook
+          key: ${{ steps.keys.outputs.storybook }}
+          lookup-only: true
+
+      - name: Look up a green protocol_integration result
+        id: green_protocol_integration
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: .ci-green/protocol_integration
+          key: ${{ steps.keys.outputs.protocol_integration }}
+          lookup-only: true
+
+      - name: Look up a green integration result
+        id: green_integration
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: .ci-green/integration
+          key: ${{ steps.keys.outputs.integration }}
+          lookup-only: true
+
+      - name: Look up a green e2e result
+        id: green_e2e
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: .ci-green/e2e
+          key: ${{ steps.keys.outputs.e2e }}
+          lookup-only: true
+
+      - name: Look up a green kubernetes_integration result
+        id: green_kubernetes_integration
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: .ci-green/kubernetes_integration
+          key: ${{ steps.keys.outputs.kubernetes_integration }}
+          lookup-only: true
+
+      - name: Look up a green browser_image result
+        id: green_browser_image
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: .ci-green/browser_image
+          key: ${{ steps.keys.outputs.browser_image }}
+          lookup-only: true
+
+      - name: List the reused results
+        id: reused
+        if: github.run_attempt == 1
+        env:
+          HITS: >-
+            ${{ steps.green_test.outputs.cache-hit == 'true' && 'test' || '' }}
+            ${{ steps.green_scaffold_matrix.outputs.cache-hit == 'true' && 'scaffold_matrix' || '' }}
+            ${{ steps.green_storybook.outputs.cache-hit == 'true' && 'storybook' || '' }}
+            ${{ steps.green_protocol_integration.outputs.cache-hit == 'true' && 'protocol_integration' || '' }}
+            ${{ steps.green_integration.outputs.cache-hit == 'true' && 'integration' || '' }}
+            ${{ steps.green_e2e.outputs.cache-hit == 'true' && 'e2e' || '' }}
+            ${{ steps.green_kubernetes_integration.outputs.cache-hit == 'true' && 'kubernetes_integration' || '' }}
+            ${{ steps.green_browser_image.outputs.cache-hit == 'true' && 'browser_image' || '' }}
+        run: |
+          lanes=$(xargs <<< "$HITS")
+          echo "lanes=${lanes}" >> "$GITHUB_OUTPUT"
+          echo "::notice::Already green with the same inputs: ${lanes:-none}"
+
   # Real Kubernetes API (k3s, `kubernetes` compose profile) for the Kubernetes
   # health check: the protocol lane skips these suites because they need the
   # heavy opt-in service (CHECKSTACK_IT_KUBERNETES), so this job starts it.
   kubernetes_integration:
     name: Kubernetes integration
     needs: [security_deps, scope]
-    if: ${{ needs.scope.outputs.kubernetes == 'true' }}
+    if: ${{ needs.scope.outputs.kubernetes_integration == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -1090,7 +1201,8 @@ jobs:
   # this repository and runs its checks.
   scaffold_matrix:
     name: Scaffold matrix
-    needs: [security_deps]
+    needs: [security_deps, scope]
+    if: ${{ needs.scope.outputs.scaffold_matrix == 'true' }}
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -1168,7 +1280,8 @@ jobs:
   # with every shard (the build dominates a leg's time).
   e2e_build:
     name: E2E build
-    needs: [security_deps]
+    needs: [security_deps, scope]
+    if: ${{ needs.scope.outputs.e2e == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -1291,6 +1404,85 @@ jobs:
           name: e2e-output-${{ matrix.leg.name }}
           path: ${{ env.OUT }}
           if-no-files-found: ignore
+
+  # Remember what passed, so a later push that does not touch a lane's inputs can
+  # reuse it. Only a lane that really ran and succeeded (every shard) is recorded.
+  record_green:
+    name: Record green lanes
+    needs: [scope, test, scaffold_matrix, storybook, protocol_integration, integration, e2e, kubernetes_integration, browser_image]
+    if: ${{ !cancelled() && needs.scope.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Write the markers
+        run: |
+          for lane in test scaffold_matrix storybook protocol_integration integration e2e kubernetes_integration browser_image; do
+            mkdir -p .ci-green
+            echo "${GITHUB_SHA} ${GITHUB_RUN_ID}" > ".ci-green/${lane}"
+          done
+
+      - name: Record test
+        if: needs.test.result == 'success'
+        continue-on-error: true
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: .ci-green/test
+          key: ${{ fromJSON(needs.scope.outputs.keys).test }}
+
+      - name: Record scaffold_matrix
+        if: needs.scaffold_matrix.result == 'success'
+        continue-on-error: true
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: .ci-green/scaffold_matrix
+          key: ${{ fromJSON(needs.scope.outputs.keys).scaffold_matrix }}
+
+      - name: Record storybook
+        if: needs.storybook.result == 'success'
+        continue-on-error: true
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: .ci-green/storybook
+          key: ${{ fromJSON(needs.scope.outputs.keys).storybook }}
+
+      - name: Record protocol_integration
+        if: needs.protocol_integration.result == 'success'
+        continue-on-error: true
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: .ci-green/protocol_integration
+          key: ${{ fromJSON(needs.scope.outputs.keys).protocol_integration }}
+
+      - name: Record integration
+        if: needs.integration.result == 'success'
+        continue-on-error: true
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: .ci-green/integration
+          key: ${{ fromJSON(needs.scope.outputs.keys).integration }}
+
+      - name: Record e2e
+        if: needs.e2e.result == 'success'
+        continue-on-error: true
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: .ci-green/e2e
+          key: ${{ fromJSON(needs.scope.outputs.keys).e2e }}
+
+      - name: Record kubernetes_integration
+        if: needs.kubernetes_integration.result == 'success'
+        continue-on-error: true
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: .ci-green/kubernetes_integration
+          key: ${{ fromJSON(needs.scope.outputs.keys).kubernetes_integration }}
+
+      - name: Record browser_image
+        if: needs.browser_image.result == 'success'
+        continue-on-error: true
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: .ci-green/browser_image
+          key: ${{ fromJSON(needs.scope.outputs.keys).browser_image }}
 
   # Lints the workflows themselves: actionlint (syntax, expressions,
   # shellcheck) and zizmor (security: pinned actions, token scopes, template

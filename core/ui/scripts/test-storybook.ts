@@ -23,6 +23,7 @@
  *   bun run storybook:test -- --themes=light          # one theme only
  *   bun run storybook:test -- --filter=components-     # story ids containing a string
  *   bun run storybook:test -- --only=touch             # the touch pass alone (or --only=axe)
+ *   bun run storybook:test -- --shard=2/4              # one of four parts (CI runs them side by side)
  */
 
 import { existsSync } from "node:fs";
@@ -44,6 +45,7 @@ import {
   formatSummary,
   isFailure,
   selectStories,
+  shardOf,
   storybookIndexSchema,
   smallTouchTargets,
   stretchedBoxes,
@@ -582,9 +584,12 @@ async function main(): Promise<void> {
     await Bun.file(path.join(staticDir, "index.json")).json(),
   );
   const names = storyNames({ index });
-  const storyIds = selectStories({ index }).filter(
-    (id) => filter === undefined || id.includes(filter),
-  );
+  const storyIds = shardOf({
+    items: selectStories({ index }).filter(
+      (id) => filter === undefined || id.includes(filter),
+    ),
+    shard: argValue("shard"),
+  });
   const jobs = only === "touch" ? [] : storyIds.flatMap((storyId) =>
     themes.map((theme) => ({ storyId, name: names.get(storyId) ?? "", theme })),
   );
