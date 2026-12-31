@@ -338,6 +338,22 @@ const keysOf = async ({ stack, pattern }: { stack: Stack; pattern: string }): Pr
   return found.split("\n").filter(Boolean);
 };
 
+/** The runs of the automations about incidents, and the queue that starts them. */
+async function whereItWent({ stack }: { stack: Stack }): Promise<string> {
+  const runs = await stack.sql({
+    text: "select a.name, r.status, r.started_at, r.error_message from plugin_automation.automation_runs r join plugin_automation.automations a on a.id = r.automation_id where a.name like 'Tell about incidents%' order by r.started_at",
+  });
+  const route = "automation.entity.changed:group:automation.automation-entity-route";
+  const states: string[] = [];
+  for (const key of await keysOf({ stack, pattern: `${route}:*` })) {
+    const state = key.slice(`${QUEUE_PREFIX}:${route}:`.length);
+    if (state !== "completed" && state !== "failed") continue;
+    const count = await stack.redis({ command: ["ZCARD", key] });
+    states.push(`${state} ${count.trim()}`);
+  }
+  return `runs: ${runs.trim() || "none"}; routed: ${states.join(", ") || "none"}`;
+}
+
 /**
  * Needs about a minute: that long after a start the leftovers are cleaned up.
  * What says that something happened once, or not at all, is judged after
@@ -375,7 +391,13 @@ export async function verifyLeftovers({
   const once = checks.check("an event that waited in Redis for a minute starts its automation once", async () => {
     // The new release has been busy with the rest of the path since it started,
     // and has as long to get to this as that takes.
-    await eventually({ what: "the webhook about it", timeoutMs: 300_000, check: async () => about(fresh) > 0 });
+    try {
+      await eventually({ what: "the webhook about it", timeoutMs: 300_000, check: async () => about(fresh) > 0 });
+    } catch (error) {
+      // The event was lost or its run failed, and the containers are removed
+      // with the path: say here which of the two it was.
+      throw new Error(`${String(error)}; ${await whereItWent({ stack })}`);
+    }
     await settled;
     // Not a wait for something: it proves that nothing happens a second time.
     await Bun.sleep(5000);
