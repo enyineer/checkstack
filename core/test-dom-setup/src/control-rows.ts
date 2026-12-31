@@ -74,9 +74,14 @@ export function misalignedControlRows(): string[] {
   }
   // Fields side by side in a grid (a form in columns): their controls sit on one
   // line too, however long the help above one of them is.
+  /** A field starts with its label; lower down, the label is part of a card. */
+  const LABEL_AT_TOP_PX = 8;
   /** The one labeled field a cell of a grid holds, or nothing. */
   const fieldOf = (cell: Element) => {
-    if (cell.querySelectorAll("label").length !== 1) return;
+    const labels = cell.querySelectorAll("label");
+    const label = labels[0];
+    if (labels.length !== 1 || !label) return;
+    if (label.getBoundingClientRect().top - cell.getBoundingClientRect().top > LABEL_AT_TOP_PX) return;
     const control = [...cell.querySelectorAll(FIELDS)].find((candidate) => {
       const box = candidate.getBoundingClientRect();
       return (

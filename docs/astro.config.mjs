@@ -35,10 +35,6 @@ export default defineConfig({
   markdown: {
     remarkPlugins: [remarkGithubAdmonitions],
   },
-  // The site uses no path aliases. With them on (Astro's default), Vite reads
-  // the tsconfig of each importer, up into the folders above: a checkout nested
-  // in another one (a git worktree) then fails on that one's references.
-  vite: { resolve: { tsconfigPaths: false } },
   integrations: [
     // Render ```mermaid fenced code blocks as diagrams. 100% client-side
     // (no headless browser), so the GitHub Pages `deploy-docs` build is
