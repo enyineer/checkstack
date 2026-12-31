@@ -14,6 +14,7 @@
       "CallConversationDiagnostics": "interface",
       "CallConversationEngine": "interface",
       "CallConversationEngineExtensionPoint": "interface",
+      "CallConversationPrepareArgs": "type",
       "CallConversationReply": "type",
       "CallConversationRespondArgs": "type",
       "CallFillerPhrase": "interface",

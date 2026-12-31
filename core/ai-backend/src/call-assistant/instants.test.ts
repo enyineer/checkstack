@@ -25,7 +25,7 @@ describe("annotateInstants", () => {
 
   it.each([
     ["2026-12-30T22:30:00Z", "23:30 yesterday"],
-    ["2026-12-29T10:00:00Z", "11:00 on Tuesday"],
+    ["2026-12-29T10:00:00Z", "11:00 on Tuesday 29 December"],
     ["2026-11-03T10:00:00Z", "11:00 on 3 November"],
     ["2025-11-03T10:00:00Z", "11:00 on 3 November 2025"],
     ["2027-01-01T08:00:00Z", "09:00 tomorrow"],
@@ -60,12 +60,48 @@ describe("annotateInstants", () => {
     });
   });
 
+  it("says which day it was just after midnight", () => {
+    // 00:07 in Berlin: 17:04 of the evening before is not "today".
+    const after = annotateInstants({
+      value: { since: "2026-12-31T16:04:00Z" },
+      now: new Date("2026-12-31T23:07:00Z"),
+      timeZone: "Europe/Berlin",
+    });
+    expect(after).toEqual({
+      since:
+        "2026-12-31T16:04:00Z (about 7 hours ago, 17:04 yesterday local time)",
+    });
+  });
+
+  it.each([
+    // Europe/Berlin goes to summer time on 28 March 2027 and back on 31 October.
+    ["2027-03-27T22:30:00Z", "2027-03-28T21:30:00Z", "23:30 yesterday"],
+    ["2027-03-27T23:30:00Z", "2027-03-28T21:30:00Z", "00:30 today"],
+    ["2027-10-30T22:30:00Z", "2027-10-31T23:30:00Z", "00:30 yesterday"],
+    ["2027-10-30T21:30:00Z", "2027-10-31T22:30:00Z", "23:30 yesterday"],
+  ])("names the day of %s seen at %s across a clock change", (then, seen, local) => {
+    const out = annotateInstants({
+      value: then,
+      now: new Date(seen),
+      timeZone: "Europe/Berlin",
+    });
+    expect(out).toContain(`${local} local time)`);
+  });
+
+  it("annotates an instant inside a longer text", () => {
+    expect(
+      at('{"since":"2026-12-30T22:30:00Z","n":1', "Europe/Berlin"),
+    ).toBe(
+      '{"since":"2026-12-30T22:30:00Z (about 14 hours ago, 23:30 yesterday local time)","n":1',
+    );
+  });
+
   it.each([
     "2026-12-31",
     "2026-12-31 10:51:38",
     "2026-12-31T10:51:38",
     "2026-13-40T10:51:38Z",
-    "started 2026-12-31T10:51:38Z",
+    "build-2026-12-31T10:51:38Zx",
     "10:51",
     "",
   ])("leaves %j alone, it is not an instant", (text) => {
@@ -87,8 +123,17 @@ describe("annotateInstants", () => {
 describe("currentTimeLine", () => {
   it("tells the local time when the zone is known", () => {
     expect(currentTimeLine({ now, timeZone: "Europe/Berlin" })).toBe(
-      "It is now 2026-12-31T12:51:38Z (UTC). The person on the call is in Europe/Berlin, where it is 13:51 on Thursday 31 December.",
+      "It is now 2026-12-31T12:51:38Z (UTC). The person on the call is in Europe/Berlin, where it is 13:51 on Thursday 31 December. Yesterday was Wednesday 30 December: what happened before 00:00 is not \"today\".",
     );
+  });
+
+  it("says which day is today and which was yesterday", () => {
+    const line = currentTimeLine({
+      now: new Date("2026-12-31T23:07:00Z"),
+      timeZone: "Europe/Berlin",
+    });
+    expect(line).toContain("00:07 on Friday 1 January");
+    expect(line).toContain("Yesterday was Thursday 31 December");
   });
 
   it("says the zone is unknown, so no clock time may be named", () => {

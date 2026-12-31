@@ -193,6 +193,17 @@ The editor knows no node type by name: palette, icons, ports, summaries and the 
 
 Problems come from `validateCallFlow` (structure, instantly) and the backend's `validateFlow` (each node's own configuration, debounced), and the script preview from `previewFlow`. They are shown on the node and the exact output, in the problem list (which focuses the node) and in the save bar; the page blocks Save while any exists.
 
+## Acknowledging on spoken words
+
+The interpreter guards every spoken answer that is about to take an alert, on every provider. It looks at what the steps behind the chosen port do (their outcome, never their node type, also through `say` or `pause` steps), and lets it through only when the words carry it (`judgeTaking` in `@checkstack/voice-common`, judged on the whole turn and on its latest part):
+
+- **supported** (a commitment or a phrase of the intent with nothing else of weight, or a plain yes that is one of the phrases): the call goes on to the outcome;
+- **unclear**: the call says the `confirmAcknowledge` message and listens. `InterpreterState.confirming` holds the open question (stored with the call; absent in older states) and only a plain yes (`isPlainYes`) to the next turn takes the port. It asks at most twice per call and uses up no retry;
+- **refused** (negation, indifference, handing it on): the call says `stillOpen` and asks the step again;
+- **hang-up**: the call says goodbye and ends with `hangup`.
+
+Keys are never guarded. A new call language needs its words in `spoken-intent.ts`, or it does not compile.
+
 ## Assistant decisions
 
 In an assistant-mode `listen` node the `speech` event may carry `reply: { kind: "intent", intent }` (one of the node's spoken answer ids) or `{ kind: "speak", text, notUnderstood? }`, `{ kind: "end", text? }` (hang up, see [The call assistant](#the-call-assistant)) or `{ kind: "unanswered", reason }`. The reason is `budget`, `connection` or why the assistant's reply could not be used (`ASSISTANT_NONE_REASONS` in `@checkstack/voice-common`: `not-understood`, `empty`, `unusable`, `claimed-change`, `refused`, `action-not-offered`, `cut-off`; `nothing-usable` when it says no more, as on older call records). The interpreter follows the intent's output only if the node lists it. A `speak` reply is spoken. The short follow-up sentence follows only the first answer of a call (`InterpreterState.followedUp`); later turns listen with an empty prompt. Up to `MAX_SPOKEN_ANSWERS` (30) answers per node do not count as retries, and `CALL_DEADLINE_MS` (15 minutes) bounds the whole call. `unanswered` says "did not understand" for `not-understood` and "something went wrong" for everything else, alternating the sentence with the number of failures in a row (`InterpreterState.unanswered`), and leaves through `not-understood` only when the retries are used up. All sentences are per language in `flow-compile.ts`.
@@ -355,6 +366,14 @@ export interface CallConversationEngine {
     | { kind: "end"; text?: string } // hang up; acknowledges nothing
     | { kind: "none"; reason?: CallNoAnswerReason }
   >;
+  // Optional: read ahead while the call rings. No model request.
+  prepare?(args: {
+    callId: string;
+    calleeUserId: string;
+    variables: Record<string, string>;
+    facts?: { system?: string; problem?: string };
+    signal: AbortSignal;
+  }): Promise<void>;
 }
 
 export interface CallConversationContext {
@@ -387,7 +406,7 @@ export interface CallConversationContext {
 
 The result goes into the `speech` event as `reply` (`{ kind: "intent", intent }`, `{ kind: "speak", text }` or `{ kind: "end", text? }`). The interpreter applies it only if the node offers the intent (where it leads comes from the node's edges, not from the reply), and a `speak` reply is spoken before the node asks its follow-up. The platform replays the event through the same interpreter, so it reaches the same outcome as the provider. A provider that reports from webhooks calls `voiceProviderHostRef`'s `respond` and puts the reply in its event.
 
-**What the AI side may do** (`core/ai-backend/src/call-assistant/`). It acts as the callee: the principal is built from the callee's live roles, access rules and teams, and every tool call goes through an RPC client bound to that user, so handler-side authorization applies. Only `read` tools whose author opted in are offered: a projected tool declares `callAssistant: true` in its contract `ai` block (read effect only, a type error on a write tool), and a hand-authored read tool sets `callAssistant: true` on the tool. The platform keeps no list of plugin namespaces and no name heuristic, so a third-party plugin's operational read tool can take part the same way; `ai.findTools` opts in too. Mutate and destructive tools never appear, whatever they declare, and the selection is re-checked at execution. The only writes a call can make (acknowledge, decline) are the flow's own action nodes, taken by the interpreter, not by a tool. Tool results reach the model as untrusted data with the platform's usual result shaping and redaction; the spoken text drops credential-shaped strings, links and ids. The last step has only the answer tool and must call it, so a run ends in an answer. It uses the AI connection chosen for calls, 4 tool rounds at most, and at most 1500 output tokens per model step (a model that thinks first spends its thinking from the same budget).
+**What the AI side may do** (`core/ai-backend/src/call-assistant/`). It acts as the callee: the principal is built from the callee's live roles, access rules and teams, and every tool call goes through an RPC client bound to that user, so handler-side authorization applies. Only `read` tools whose author opted in are offered: a projected tool declares `callAssistant: true` in its contract `ai` block (read effect only, a type error on a write tool), and a hand-authored read tool sets `callAssistant: true` on the tool. The platform keeps no list of plugin namespaces and no name heuristic, so a third-party plugin's operational read tool can take part the same way; `ai.findTools` opts in too. Mutate and destructive tools never appear, whatever they declare, and the selection is re-checked at execution. The only writes a call can make (acknowledge, decline) are the flow's own action nodes, taken by the interpreter, not by a tool. Tool results reach the model as untrusted data with the platform's usual result shaping and redaction; the spoken text drops credential-shaped strings, links and ids. The last step has only the answer tool and must call it, so a run ends in an answer. It uses the AI connection chosen for calls, two rounds of lookups at most before the step that must answer (`CALL_ASSISTANT_MAX_STEPS`, 3), and at most 1500 output tokens per model step (a model that thinks first spends its thinking from the same budget).
 
 **How the model answers.** It calls a terminal tool, `give_answer`, with a zod schema: for `respond` a `kind` (`action`, `speak`, `end` or `unclear`), the `action` (an enum of the step's own actions) and the `text`; for `compose` the `text`. The tool has no `execute`, so it is not a Checkstack tool, costs no tool budget, is in no registry (chat and MCP never see it) and ends the loop. Text written beside it, such as the model's thinking, is never spoken or read as a decision. For servers and models that do not do this:
 
@@ -405,7 +424,7 @@ A reply that is filtered by the provider or cut off at the token limit is never 
 
 What the server accepted is kept for 24 hours per connection and model in the shared platform cache, so a rejection costs one call and not every turn. When the server reports reasoning tokens, the turn details show them.
 
-**Ending the call.** `end` says the goodbye (or the built-in "Goodbye.") and hangs up with the outcome `hangup`, exactly as if the person had hung up: nothing is acknowledged, the escalation goes on, and the call says that the alert stays open. A plain goodbye ("hang up", "leg auf", "tschüss") is handled without a model request, unless it is negated or said together with a phrase of the step. A `speak` reply that takes leave ends the call only when the person's words asked for that; otherwise the goodbye sentence is left out.
+**Ending the call.** `end` says the goodbye (or the built-in "Goodbye.") and hangs up with the outcome `hangup`, exactly as if the person had hung up: nothing is acknowledged, the escalation goes on, and the call says that the alert stays open. A request to hang up (`asksToHangUp`, one rule per language: "please just hang up", "end the call", the German separable verb in "legen Sie doch wieder auf") or a plain goodbye is handled without a model request, unless it is negated, said together with a phrase of the step, or also says that the person takes the alert. A `speak` reply that takes leave ends the call only when the person's words asked for that; otherwise the goodbye sentence is left out.
 
 **Unclear words.** An `unclear` answer with a usable `text` is said (`notUnderstood` on the reply) and still counts as not understood towards the step's retries.
 
@@ -429,17 +448,19 @@ ai: {
 }
 ```
 
-The reads run in parallel as the callee, with the tool budget, the audit log and the turn details of any lookup (marked "read before the answer"). They share a time limit of 1.5 seconds. A read that is late, refused or fails is left out and stays available as a tool. At most 4 tools are read ahead, each cut to 4,000 characters. A composed text reads nothing ahead.
+The reads run in parallel as the callee, with the tool budget, the audit log and the turn details of any lookup (marked "read before the answer"). A turn waits 1.5 seconds for all of them together. A read that is refused or fails is left out and stays available as a tool. A read that is late is left out of the request but keeps running: when the model asks for the same tool with the same input in that turn it gets that same read, and the result is stored for the next turn. At most 4 tools are read ahead, each cut to 4,000 characters. A composed text reads nothing ahead.
 
 **Where the ids come from.** The system is the notification's `*.system` subject. The problem is a `references` entry of kind `problems.problem`, which the sender sets on `notifyFollowers` or `notifyUsers` (`problemReference` from `@checkstack/problems-common`). References are never shown to anybody. The voice strategy stores the ids in the call record's `context` column, so any pod and every redial has them. An id the model repeats is removed from what is spoken.
 
 When an id is unknown (trying a conversation, a sender without ids), a tool that declares `callAssistantNameLookup` finds it by name: the system from the `system.name` variable, the problem from `problem.title` among the problems that are not over. Only exactly one case-insensitive exact match counts.
 
-**Reuse within a call.** For 60 seconds the next turn of the same call reuses what was read, from the shared platform cache, keyed by call and callee. Two people never share an entry.
+**Read ahead when the call starts.** When a call with an assistant-mode step is dialed, and again when it is answered, the platform calls the engine's optional `prepare`, so the first question finds the reads done. It makes no model request and is never awaited by the call.
+
+**Reuse within a call.** For 60 seconds the next turn of the same call reuses what was read, from the shared platform cache, keyed by call, callee and tool. Two people never share an entry. A read still under way is shared within one pod only; with a per-pod cache another pod reads again, which is slower and just as correct.
 
 ### Times and time zones
 
-The model never converts a time. Every request says what time it is, and every RFC 3339 instant in a lookup result gets its age and, with a known zone, the local time:
+The model never converts a time or works out a day. Every request says what time it is, which day is today and which was yesterday, and every RFC 3339 instant in the call data, the history and a lookup result (also inside a longer text) gets its age and, with a known zone, the local time with its day ("today", "yesterday", or weekday and date):
 
 ```text
 2026-12-31T10:51:38Z (about 2 hours ago, 11:51 today local time)

@@ -4307,6 +4307,28 @@
                 },
                 "type": "object"
               },
+              "confirmations": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "confirming": {
+                "properties": {
+                  "port": {
+                    "maxLength": 64,
+                    "type": "string"
+                  },
+                  "stepId": {
+                    "maxLength": 64,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "stepId",
+                  "port"
+                ],
+                "type": "object"
+              },
               "followedUp": {
                 "type": "boolean"
               },
@@ -4656,6 +4678,29 @@
                   "maxLength": 64,
                   "type": "string"
                 },
+                "type": "object"
+              },
+              "confirmations": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "confirming": {
+                "additionalProperties": false,
+                "properties": {
+                  "port": {
+                    "maxLength": 64,
+                    "type": "string"
+                  },
+                  "stepId": {
+                    "maxLength": 64,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "stepId",
+                  "port"
+                ],
                 "type": "object"
               },
               "followedUp": {

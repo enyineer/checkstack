@@ -69,6 +69,13 @@ export interface InterpreterState {
   followedUp?: boolean;
   /** Spoken turns in a row that ended without an answer. */
   unanswered?: number;
+  /**
+   * The call asked whether to take the alert, at step `stepId`: a plain yes to
+   * it leaves that step through `port`. Absent in states stored before.
+   */
+  confirming?: { stepId: string; port: string };
+  /** How often the call asked that, so it cannot ask forever. */
+  confirmations?: number;
   /** What was said so far, oldest first and bounded. Absent until something was said. */
   history?: CallHistoryEntry[];
   /** Texts composed for nodes that asked for them, by node id. */

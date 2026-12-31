@@ -673,6 +673,12 @@ export type CallConversationComposeArgs = CallConversationContext & {
   instruction: string;
 };
 
+/** What is known of a call before anything is said on it. */
+export type CallConversationPrepareArgs = Pick<
+  CallConversationContext,
+  "variables" | "calleeUserId" | "facts" | "signal"
+> & { callId: string };
+
 export type CallConversationRespondArgs = CallConversationContext & {
   transcript: string;
   /**
@@ -725,6 +731,16 @@ export interface CallConversationEngine {
    * anything else.
    */
   respond(args: CallConversationRespondArgs): Promise<CallConversationReply>;
+  /**
+   * Optional. Told when a call that will listen to the person is being placed,
+   * and again when it is answered, so the engine can read ahead what the first
+   * question will need. Run it as the callee, with the same limits and audit as
+   * a lookup of a turn, and make no model request: the call may never be
+   * answered. It must never throw for a read that fails, and what it keeps has
+   * to be found by `respond` through the call id; on another pod reading again
+   * is only slower.
+   */
+  prepare?(args: CallConversationPrepareArgs): Promise<void>;
 }
 
 export interface CallConversationEngineExtensionPoint {

@@ -1,5 +1,10 @@
 import {
+  CompiledIntentSchema,
+  intentPort,
+  isPlainYes,
+  judgeTaking,
   MAX_SPOKEN_ANSWERS,
+  MIN_SPEECH_CONFIDENCE,
   noisyLineText,
   PORT_NO_ANSWER,
   PORT_NOT_UNDERSTOOD,
@@ -284,6 +289,141 @@ function afterMishearing({
   return noisy === undefined ? commands : [{ type: "say", text: noisy }];
 }
 
+/** Asked this often per call; after that an unclear answer leaves the alert open. */
+const MAX_CONFIRMATIONS = 2;
+
+/**
+ * Whether going on at `nodeId` takes the alert. Judged by what the steps there
+ * do (their outcome), never by their type, so a plugin's step counts as well.
+ */
+function reachesAcknowledge({
+  flow,
+  state,
+  nodeId,
+  nodes,
+}: {
+  flow: CompiledCallFlow;
+  state: InterpreterState;
+  nodeId: string | undefined;
+  nodes: FlowNodeRegistry;
+}): boolean {
+  let currentId = nodeId;
+  for (let guard = 0; guard < MAX_NODES_PER_TURN; guard++) {
+    const node = nodeById({ flow, id: currentId });
+    const step =
+      node &&
+      nodes
+        .get(node.type)
+        ?.enter({ node, ctx: runContext({ flow, state, node }) });
+    if (!node || !step || step.kind === "wait") return false;
+    if (step.outcome === "acknowledge") return true;
+    if (step.kind === "end") return false;
+    currentId = node.routes[step.port];
+  }
+  return false;
+}
+
+/** The phrases a node lists for the answer that leads out of `port`. */
+function phrasesOf({
+  node,
+  port,
+}: {
+  node: CompiledFlowNode;
+  port: string;
+}): string[] {
+  const intents = CompiledIntentSchema.array().safeParse(
+    "speech" in node ? node.speech : undefined,
+  );
+  const intent = intents.data?.find(
+    (candidate) => intentPort({ intentId: candidate.id }) === port,
+  );
+  return intent ? [intent.label, ...intent.phrases] : [];
+}
+
+/**
+ * An answer in words is about to take the alert. It does only when the words
+ * carry it: a wrong acknowledgement silences the escalation, a wrong question
+ * costs one sentence. Undefined lets it through; keys never come here.
+ */
+function guardAcknowledge({
+  flow,
+  state,
+  node,
+  event,
+  port,
+  nodes,
+}: {
+  flow: CompiledCallFlow;
+  state: InterpreterState;
+  node: CompiledFlowNode;
+  event: Extract<InterpreterEvent, { type: "speech" }>;
+  port: string;
+  nodes: FlowNodeRegistry;
+}): InterpreterResult | undefined {
+  if (state.outcome === "acknowledge") return;
+  if (
+    !reachesAcknowledge({ flow, state, nodeId: node.routes[port], nodes })
+  )
+    return;
+  const phrases = phrasesOf({ node, port });
+  const judged = [event.text, event.matchText ?? event.text].map((text) =>
+    judgeTaking({ text, phrases }),
+  );
+  if (judged.every((verdict) => verdict === "supported")) return;
+  // What the person says now decides between ending and going on.
+  const latest = judged[1]!;
+  const { messages } = runContext({ flow, state, node });
+  if (latest === "hang-up") {
+    return finish({
+      state,
+      commands: [
+        { type: "say", text: `${messages.stillOpen} ${messages.goodbye}` },
+      ],
+      outcome: "hangup",
+    });
+  }
+  const asked = state.confirmations ?? 0;
+  const entered = nodes
+    .get(node.type)
+    ?.enter({ node, ctx: runContext({ flow, state, node }) });
+  if (
+    latest !== "refused" &&
+    asked < MAX_CONFIRMATIONS &&
+    entered?.kind === "wait"
+  ) {
+    // Not a retry of the step: the question must be answerable on its last one.
+    return {
+      state: {
+        ...state,
+        unanswered: 0,
+        confirming: { stepId: node.id, port },
+        confirmations: asked + 1,
+      },
+      commands: [
+        { type: "say", text: messages.confirmAcknowledge },
+        withPrompt(entered.command, ""),
+      ],
+    };
+  }
+  const commands: CallCommand[] = [{ type: "say", text: messages.stillOpen }];
+  const exhausted = node.routes[PORT_NOT_UNDERSTOOD];
+  return askAgain({
+    flow,
+    state,
+    node,
+    nodes,
+    step: {
+      kind: "ask-again",
+      commands,
+      prompt: "",
+      // A flow must not take the alert through its way out either.
+      ...(reachesAcknowledge({ flow, state, nodeId: exhausted, nodes })
+        ? {}
+        : { exhausted: { port: PORT_NOT_UNDERSTOOD, commands } }),
+    },
+  });
+}
+
 /**
  * Ask the waiting node again. An answered question does not use up a retry (up
  * to `MAX_SPOKEN_ANSWERS` of them); a node out of retries leaves through the
@@ -417,11 +557,29 @@ function turn({
   const definition = node ? nodes.get(node.type) : undefined;
   if (!node || !definition) return { state, commands: [] };
 
+  // The question whether to take the alert is answered by this event, or lapses.
+  const { confirming, ...settled } = state;
+  if (
+    confirming?.stepId === node.id &&
+    event.type === "speech" &&
+    event.confidence >= MIN_SPEECH_CONFIDENCE &&
+    isPlainYes({ text: event.matchText ?? event.text })
+  ) {
+    return leave({
+      flow,
+      state: { ...settled, unanswered: 0 },
+      node,
+      port: confirming.port,
+      commands: [],
+      nodes,
+    });
+  }
+
   // Nothing answered in time: every waiting node follows its `no-answer` output.
   if (event.type === "timeout") {
     return leave({
       flow,
-      state,
+      state: settled,
       node,
       port: PORT_NO_ANSWER,
       commands: [],
@@ -439,20 +597,31 @@ function turn({
       return { state, commands: [] };
     }
     case "ask-again": {
-      return askAgain({ flow, state, node, step, nodes });
+      return askAgain({ flow, state: settled, node, step, nodes });
     }
     case "end": {
       return finish({
-        state,
+        state: settled,
         commands: step.commands ?? [],
         outcome: "hangup",
       });
     }
     case "leave": {
-      let next = state;
+      if (event.type === "speech") {
+        const guarded = guardAcknowledge({
+          flow,
+          state: settled,
+          node,
+          event,
+          port: step.port,
+          nodes,
+        });
+        if (guarded) return guarded;
+      }
+      let next: InterpreterState = settled;
       let commands = step.commands ?? [];
       if (event.type === "speech" && step.port === PORT_NOT_UNDERSTOOD) {
-        next = { ...state, unanswered: (state.unanswered ?? 0) + 1 };
+        next = { ...settled, unanswered: (state.unanswered ?? 0) + 1 };
         // Only where the step is asked again: keys cannot be pressed elsewhere.
         const entered = definition.enter({
           node,
@@ -466,7 +635,7 @@ function turn({
           commands = afterMishearing({ flow, state, node, commands, nodes });
         }
       } else if (state.unanswered) {
-        next = { ...state, unanswered: 0 };
+        next = { ...settled, unanswered: 0 };
       }
       return leave({
         flow,

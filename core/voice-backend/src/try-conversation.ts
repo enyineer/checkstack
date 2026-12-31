@@ -168,6 +168,12 @@ export async function tryConversationTurn({
     said: [...begun.said, ...saidIn(result.commands)],
     ended: finished(result.state),
     ...outcomeOf({ reply, step, transcript, asked: await connectionId() }),
+    ...(result.state.confirming
+      ? {
+          reason:
+            "The words did not plainly take the alert, so the call asks first.",
+        }
+      : {}),
   };
 }
 

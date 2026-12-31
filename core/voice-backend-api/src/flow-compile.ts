@@ -24,6 +24,7 @@ const BUILT_IN_MESSAGES: Record<string, CompiledCallFlow["messages"]> = {
     followUpWithKeys: "Anything else? Just say it, or press a key.",
     goodbye: "Goodbye.",
     stillOpen: "The alert stays open.",
+    confirmAcknowledge: "Shall I mark the alert as taken?",
   },
   de: {
     invalidKey: "Entschuldigung, diese Taste ist nicht gültig.",
@@ -36,6 +37,7 @@ const BUILT_IN_MESSAGES: Record<string, CompiledCallFlow["messages"]> = {
     followUpWithKeys: "Noch etwas? Sagen Sie es einfach, oder drücken Sie eine Taste.",
     goodbye: "Auf Wiederhören.",
     stillOpen: "Der Alarm bleibt offen.",
+    confirmAcknowledge: "Soll ich den Alarm als übernommen markieren?",
   },
 };
 

@@ -235,10 +235,10 @@ describe("Twilio webhooks", () => {
       twilioRequest({
         path: first.path,
         query: first.query,
-        params: { SpeechResult: "sure thing", Confidence: "0.8" },
+        params: { SpeechResult: "I'll take care of it", Confidence: "0.8" },
       }),
     );
-    expect(asked).toEqual(["sure thing"]);
+    expect(asked).toEqual(["I'll take care of it"]);
     expect(fake.events[1]).toMatchObject({
       type: "speech",
       reply: { kind: "intent", intent: "acknowledge" },

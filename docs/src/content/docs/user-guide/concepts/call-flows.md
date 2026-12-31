@@ -126,7 +126,7 @@ For the system and the problem of the call it reads the situation and who is on 
 
 #### Local times
 
-The assistant says how long ago something happened. It names a local time only when it knows your time zone: the **Time zone** of your phone channel under **Settings > Personal > Notification settings**, else your saved delivery schedule, else the on-call schedule of the alert, else the server's zone when it is not UTC. Without one, it gives the time in UTC and says so.
+The assistant says how long ago something happened. The day ("today", "yesterday", or the weekday and date) is worked out in your time zone, so an event of the evening before is not "today" just after midnight. It names a local time only when it knows your time zone: the **Time zone** of your phone channel under **Settings > Personal > Notification settings**, else your saved delivery schedule, else the on-call schedule of the alert, else the server's zone when it is not UTC. Without one, it gives the time in UTC and says so.
 
 ```text
 Phone number or SIP address: +491512345678
@@ -152,7 +152,21 @@ Spoken answers need speech recognition, which an administrator enables once. Unt
 
 ### Ending the call in words
 
-In assistant mode the person called can end the call by saying so ("please hang up", "that's all, bye", "leg auf", "tschüss"). The call says goodbye and hangs up. This acknowledges nothing: the escalation goes on as if they had hung up themselves, and the call says that the alert stays open. "Don't hang up" does not end it.
+In assistant mode the person called can end the call by saying so, in their own words: "please just hang up", "hang up already", "end the call", "leg einfach auf", "legen Sie doch wieder auf", "kannst du auflegen", "tschüss". The call says goodbye and hangs up. This acknowledges nothing: the escalation goes on as if they had hung up themselves, and the call says that the alert stays open. "Don't hang up" and "leg nicht auf" do not end it. A sentence that also takes the alert ("ich übernehme das, leg auf") acknowledges it.
+
+### When words acknowledge an alert
+
+A wrong acknowledgement stops the escalation, so nobody looks at the problem. A call therefore acknowledges only on words that plainly say so. This applies to every spoken answer that leads to an **Acknowledge** step, whether your phrases or the assistant chose it.
+
+| What you say | What the call does |
+| --- | --- |
+| A plain yes to the question the step asks ("yes", "ja bitte") when it is one of the step's phrases | Acknowledges |
+| That you take it: "I'm on it", "I'll take a look", "I'll handle it", "ich übernehme", "ich kümmere mich drum", "ich schau mir das an", "ich mach das", or a phrase of the step with nothing else of weight beside it | Acknowledges |
+| Something that neither says so nor refuses: "okay good, will do", a question, a "but" or a "later", talk in the room | Asks once: "Shall I mark the alert as taken?" ("Soll ich den Alarm als übernommen markieren?"). A plain yes to that question acknowledges, anything else counts as usual |
+| A refusal or indifference: "I can't", "whatever", "ist mir egal", "jemand anders" | Says that the alert stays open and listens again |
+| A request to hang up without taking the alert | Says goodbye and hangs up; the alert stays open |
+
+The call asks that question at most twice. A key you press is never questioned.
 
 ### How a conversation goes
 
@@ -164,7 +178,7 @@ In assistant mode the person called can ask questions before deciding:
 
 When an answer already ends with a question ("Do you want to take it?"), the call does not add "Anything else?" to it.
 
-The assistant answers the questions that come up on such a call: what is wrong, since when, how bad it is, what else is affected, who else is on call, what changed lately, what an error means, what to check first, and small talk. General technical knowledge is phrased as such ("Usually that means ..."). Facts about your systems come only from the problem, what the call said and what it looked up as the person called. When something is unclear it asks back.
+The assistant answers the questions that come up on such a call: what is wrong, since when, how bad it is, what else is affected, who else is on call, what changed lately, what an error means, what to check first, and small talk. It answers what you asked, in two or three sentences, and in everyday words. General technical knowledge is phrased as such ("Usually that means ..."). Facts about your systems come only from the problem, what the call said and what it looked up as the person called. When something is unclear it asks back.
 
 An answered question does not use up the step's retries. A step answers up to 30 questions that way, and a call ends after 15 minutes at the latest, so a call always ends.
 

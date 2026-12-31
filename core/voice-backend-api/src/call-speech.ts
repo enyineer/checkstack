@@ -293,6 +293,8 @@ function followUpsOf({
       messages.technicalFailure,
       messages.technicalFailureAgain,
       messages.keysHint,
+      messages.confirmAcknowledge,
+      messages.stillOpen,
       followUp,
       ...texts,
     ];

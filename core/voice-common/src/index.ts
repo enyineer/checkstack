@@ -124,6 +124,13 @@ export {
   normalizeSpeech,
 } from "./keyword-matcher";
 export {
+  asksToHangUp,
+  isPlainYes,
+  judgeTaking,
+  saysTheyTakeIt,
+  type TakingJudgement,
+} from "./spoken-intent";
+export {
   defaultCallFlowGraph,
   blankCallFlowGraph,
 } from "./default-flow";

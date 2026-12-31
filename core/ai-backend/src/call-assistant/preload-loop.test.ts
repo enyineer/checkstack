@@ -585,6 +585,133 @@ describe("the next turn of the same call", () => {
   });
 });
 
+describe("a read that is late", () => {
+  const slow = () => {
+    const done = Promise.withResolvers<unknown>();
+    let runs = 0;
+    return {
+      run: async () => {
+        runs++;
+        return done.promise;
+      },
+      finish: () => done.resolve({ note: "ONCALL-RESULT" }),
+      runs: () => runs,
+    };
+  };
+  const askedForOncall = (options: ModelOptions) => {
+    const seen = promptOf(options);
+    return seen.includes("ONCALL-RESULT")
+      ? say("Bob.")
+      : calls("oncall_whoIsOnCallForSystem", { systemId: SYSTEM_ID });
+  };
+
+  it("keeps running, and the model that asks for it gets that same read", async () => {
+    const oncall = slow();
+    const { engine, requests } = setup({
+      model: (options) => {
+        if (!promptOf(options).includes("ONCALL-RESULT"))
+          setTimeout(oncall.finish, 5);
+        return askedForOncall(options);
+      },
+      tools: { oncall },
+      deps: { preloadTimeoutMs: 10 },
+    });
+    expect(await engine.respond(ask())).toEqual({ kind: "speak", text: "Bob." });
+    expect(oncall.runs()).toBe(1);
+    expect(requests).toHaveLength(2);
+  });
+
+  it("is stored for the next turn once it is done", async () => {
+    const oncall = slow();
+    const { engine, requests } = setup({
+      model: () => say("Gut."),
+      tools: { oncall },
+      deps: { preloadTimeoutMs: 10, cache: memoryCache() },
+    });
+    await engine.respond(ask());
+    oncall.finish();
+    await Bun.sleep(5);
+    await engine.respond(ask());
+    expect(promptOf(requests[1]!)).toContain("ONCALL-RESULT");
+    expect(oncall.runs()).toBe(1);
+  });
+
+  it("is waited for by the next turn instead of being started again", async () => {
+    const oncall = slow();
+    const { engine } = setup({
+      model: () => say("Gut."),
+      tools: { oncall },
+      deps: { preloadTimeoutMs: 10, cache: memoryCache() },
+    });
+    await engine.respond(ask());
+    await engine.respond(ask());
+    expect(oncall.runs()).toBe(1);
+    oncall.finish();
+  });
+});
+
+describe("reading ahead when the call starts", () => {
+  const start = ({ userId = "alice" } = {}) => ({
+    callId: "call-1",
+    calleeUserId: userId,
+    facts: { system: SYSTEM_ID, problem: PROBLEM_ID },
+    variables: { "system.name": "Webshop" },
+    signal: new AbortController().signal,
+  });
+
+  it("lets the first question find the reads done, without asking the model", async () => {
+    const { engine, requests, ran } = setup({
+      deps: { cache: memoryCache() },
+    });
+    await engine.prepare!(start());
+    expect(ran).toHaveLength(3);
+    expect(requests).toHaveLength(0);
+    await engine.respond(ask());
+    expect(ran).toHaveLength(3);
+    expect(promptOf(requests[0]!)).toContain("ONCALL-RESULT");
+  });
+
+  it("reads as the person on the call, within their tool budget and audited", async () => {
+    const audited: string[] = [];
+    const { engine, ran } = setup({
+      deps: {
+        cache: memoryCache(),
+        recordToolCall: async ({ toolName, principal }) => {
+          audited.push(`${principal.type === "user" ? principal.id : ""} ${toolName}`);
+        },
+      },
+    });
+    await engine.prepare!(start({ userId: "bob" }));
+    expect(ran.every((entry) => entry.user === "bob")).toBe(true);
+    expect(audited).toHaveLength(3);
+    const spent = setup({
+      deps: {
+        enforceToolBudget: async () => {
+          throw new ToolBudgetExceededError(60, 60);
+        },
+      },
+    });
+    await spent.engine.prepare!(start());
+    expect(spent.ran).toEqual([]);
+  });
+
+  it("is picked up by a question asked while it still runs", async () => {
+    const done = Promise.withResolvers<unknown>();
+    const { engine, ran } = setup({
+      model: () => say("Gut."),
+      tools: { oncall: { run: () => done.promise } },
+      deps: { cache: memoryCache() },
+    });
+    const ahead = engine.prepare!(start());
+    const turn = engine.respond(ask());
+    setTimeout(() => done.resolve({ note: "ONCALL-RESULT" }), 20);
+    await Promise.all([ahead, turn]);
+    expect(
+      ran.filter((entry) => entry.tool === "oncall_whoIsOnCallForSystem"),
+    ).toHaveLength(1);
+  });
+});
+
 describe("the rules of the call", () => {
   it("tells the model about time, ids, statuses and other problems", async () => {
     const { engine, requests } = setup({ model: () => say("Gut.") });
