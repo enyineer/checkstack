@@ -765,7 +765,7 @@ describe("the alert in another tool", () => {
     return { h, pageId: r.pageId, notes };
   };
 
-  it("arms an alert still to hand off again at start", async () => {
+  test("arms an alert still to hand off again at start", async () => {
     const tool = otherTool();
     const { h } = await openWith(tool);
     // A restart lost the job; the row still says it is due.
