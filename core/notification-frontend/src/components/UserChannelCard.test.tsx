@@ -210,6 +210,7 @@ describe("UserChannelCard time zone", () => {
             },
           },
         }),
+        onSaveConfig: async () => {},
       }),
     );
     fireEvent.click(view.getByRole("button", { name: "Channel settings" }));
