@@ -11,7 +11,7 @@ import type { RunResult, RunStatus, StepStatus } from "./schemas";
 
 /** The word for each result, for every list, badge and filter. */
 export const RUN_RESULT_LABELS: Readonly<Record<RunResult, string>> = {
-  pending: "Starting",
+  pending: "Waiting for the run before it",
   running: "Running",
   waiting: "Waiting",
   success: "Succeeded",

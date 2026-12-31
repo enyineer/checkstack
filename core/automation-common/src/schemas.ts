@@ -992,14 +992,15 @@ export type Action = z.infer<typeof ActionSchema>;
  *
  *   - `single`: skip the new trigger (default; safest for stateful flows).
  *   - `parallel`: start a new run alongside; runs are independent.
- *   - `queued`: queue the new trigger; process after current completes.
+ *   - `queued`: one run at a time. A new trigger waits (a `pending` run) and
+ *     starts when the run before it ends, in the order of arrival.
  *   - `restart`: abort the in-flight run, start fresh.
  */
 export const AutomationModeSchema = z
   .enum(["single", "parallel", "queued", "restart"])
   .default("single")
   .describe(
-    "What to do when a trigger fires during a run: single skips the new event, parallel runs both, queued waits for the current run, restart cancels the current run.",
+    "What to do when a trigger fires during a run: single skips the new event, parallel runs both (up to max_runs), queued lets the new one wait and runs them one after the other in order of arrival, restart cancels the current run.",
   );
 
 export type AutomationMode = z.infer<typeof AutomationModeSchema>;
@@ -1045,7 +1046,7 @@ const AutomationDefinitionObjectSchema = z.object({
   mode: AutomationModeSchema,
   /** Scope the concurrency mode is evaluated over (per-automation vs per-context-key). */
   concurrency_scope: ConcurrencyScopeSchema,
-  /** Max parallel runs (only meaningful in parallel/queued modes). */
+  /** Max parallel runs (only meaningful in `parallel` mode). */
   max_runs: z
     .number()
     .int()
@@ -1053,7 +1054,7 @@ const AutomationDefinitionObjectSchema = z.object({
     .max(1000)
     .default(10)
     .describe(
-      "Most runs allowed at once. Only used by the parallel and queued modes.",
+      "Most runs allowed at once. Only used by the parallel mode; queued always runs one at a time.",
     ),
   /**
    * Explicit live-state resolution list (sensing layer). By default the
@@ -1250,11 +1251,19 @@ export const AutomationRunSchema = z.object({
     .describe(
       "The systems this run is about (\"This run's system\"), resolved when the run started. Null for runs from before subjects existed.",
     ),
-  status: RunStatusSchema,
+  status: RunStatusSchema.describe(
+    "`pending`: the run waits for the run before it (mode `queued`); cancel it to drop the event.",
+  ),
   errorMessage: z.string().optional(),
   ...RunProblemFields,
-  startedAt: z.coerce.date(),
+  startedAt: z.coerce
+    .date()
+    .describe("When the run started; for a waiting run, when its event arrived."),
   finishedAt: z.coerce.date().optional(),
+  queuedAt: z.coerce
+    .date()
+    .optional()
+    .describe("When the run began to wait for the run before it, if it did."),
 });
 
 export type AutomationRun = z.infer<typeof AutomationRunSchema>;

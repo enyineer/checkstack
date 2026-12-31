@@ -59,7 +59,7 @@ describe("editor select labels", () => {
 
   it("shows max runs only for the modes that use it", () => {
     expect(usesMaxRuns({ mode: "parallel" })).toBe(true);
-    expect(usesMaxRuns({ mode: "queued" })).toBe(true);
+    expect(usesMaxRuns({ mode: "queued" })).toBe(false);
     expect(usesMaxRuns({ mode: "single" })).toBe(false);
     expect(usesMaxRuns({ mode: "restart" })).toBe(false);
   });

@@ -65,7 +65,7 @@ export const AUTOMATION_FIELD_HELP = {
   "automation.mode": {
     summary: "What happens when something new starts it while a run is still going.",
     details:
-      "single skips the new event (safest), parallel runs both side by side, queued waits for the current run to finish, restart cancels the current run and starts over.",
+      "single skips the new event (safest), parallel runs both side by side, queued lets it wait and runs one after the other, restart cancels the current run and starts over.",
     example: "single",
     docsPath: AUTOMATIONS_DOCS,
   },
@@ -78,7 +78,7 @@ export const AUTOMATION_FIELD_HELP = {
   "automation.maxRuns": {
     summary: "The most runs allowed at once.",
     details:
-      "Only used when runs may overlap (parallel) or wait (queued). Above the limit, new events are dropped (parallel) or keep waiting (queued).",
+      "Only used when runs may overlap (parallel). Above the limit, new events are dropped. To let them wait instead, use queued.",
     example: "10",
   },
   "automation.group": {

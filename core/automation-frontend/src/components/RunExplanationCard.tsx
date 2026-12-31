@@ -34,7 +34,7 @@ export const RunExplanationCard: React.FC<{
   const openAssistant = useOpenAssistant();
   const [checkOpen, setCheckOpen] = React.useState(false);
   // A live run changes under us: keep the explanation fresh until it ends.
-  const live = runStatus === "running" || runStatus === "waiting";
+  const live = runStatus === "running" || runStatus === "waiting" || runStatus === "pending";
   const query = client.explainRun.useGatedQuery(
     { automationId, runId },
     { gcTime: 0, refetchInterval: live ? 2000 : false },

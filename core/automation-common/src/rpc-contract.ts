@@ -437,7 +437,7 @@ export const automationContract = {
       label: "List automation runs",
       effect: "read",
       description:
-        "List automation runs, newest first, optionally for one automation and filtered by result (for example failed or finished_with_errors). Use this to find a run id when debugging. A run with failedSteps above 0 did not fully succeed, even when its status is success; `problem` says why.",
+        "List automation runs, newest first, optionally for one automation and filtered by result (for example failed or finished_with_errors). Use this to find a run id when debugging. A run with failedSteps above 0 did not fully succeed, even when its status is success; `problem` says why. Status pending is a run that waits for the run before it (mode queued).",
     },
     userType: "authenticated",
     access: [automationAccess.read],
@@ -542,7 +542,7 @@ export const automationContract = {
         id: { noun: "run", read: { procedure: "getRun", args: { id: "id", automationId: "automationId" }, items: "run", label: "run started {current.startedAt}" } },
       },
       description:
-        "Cancel an in-flight automation run. The run stops and its remaining steps do not execute; this cannot be resumed. Run ids come from {{tool:automation.listRuns}}.",
+        "Cancel an in-flight automation run, or one that waits for the run before it (status pending). The run stops and its remaining steps do not execute (a waiting run never starts); this cannot be resumed. Run ids come from {{tool:automation.listRuns}}.",
     },
     userType: "authenticated",
     access: [automationAccess.operate],

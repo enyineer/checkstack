@@ -32,7 +32,10 @@ export const CONCURRENCY_MODE_LABELS: Readonly<
 > = {
   single: { label: "Skip the new event", description: "Nothing new starts until the run is done." },
   parallel: { label: "Run both", description: "Each event gets its own run right away." },
-  queued: { label: "Wait, then run", description: "The new event starts when the run is done." },
+  queued: {
+    label: "Wait, then run",
+    description: "One run at a time. New events wait their turn, in order.",
+  },
   restart: { label: "Stop the old run", description: "The run is canceled and starts again with the new event." },
 };
 
@@ -45,7 +48,7 @@ export const CONCURRENCY_SCOPE_LABELS: Readonly<
 
 /** `max_runs` only applies to these modes (see `AutomationDefinitionSchema.max_runs`). */
 export function usesMaxRuns({ mode }: { mode: AutomationDefinition["mode"] }): boolean {
-  return mode === "parallel" || mode === "queued";
+  return mode === "parallel";
 }
 
 /** The typed `max_runs`, within the bounds its schema allows. */

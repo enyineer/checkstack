@@ -7148,6 +7148,7 @@
               "problem": {
                 "type": "string"
               },
+              "queuedAt": {},
               "startedAt": {},
               "status": {
                 "enum": [
@@ -11136,6 +11137,7 @@
                 "problem": {
                   "type": "string"
                 },
+                "queuedAt": {},
                 "startedAt": {},
                 "status": {
                   "enum": [
@@ -11299,6 +11301,7 @@
                       "problem": {
                         "type": "string"
                       },
+                      "queuedAt": {},
                       "startedAt": {},
                       "status": {
                         "enum": [

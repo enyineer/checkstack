@@ -126,7 +126,7 @@ const RunDetailContent: React.FC = () => {
       // Returning `false` on a terminal status stops the polling entirely.
       refetchInterval: (data) => {
         const status = data?.run.status;
-        return status === "running" || status === "waiting"
+        return status !== undefined && !isRunOver(status)
           ? RUN_POLL_INTERVAL_MS
           : false;
       },
@@ -145,8 +145,7 @@ const RunDetailContent: React.FC = () => {
 
   // Header and actions only; the body renders inside the QueryBoundary.
   const loaded = readyData(query);
-  const isLive =
-    loaded?.run.status === "running" || loaded?.run.status === "waiting";
+  const isLive = loaded !== undefined && !isRunOver(loaded.run.status);
 
   // Fuse the cancel gate onto the mutation: `cancelRun` is `parent`d on the
   // owning automation (OPERATE), so the verdict derives from THIS page's
@@ -199,13 +198,20 @@ const RunDetailContent: React.FC = () => {
       status={loaded ? runPageStatus({ run: loaded.run }) : undefined}
       meta={
         loaded && (
-          <>
-            Started <DateTimeText value={loaded.run.startedAt} mode="datetime" />, took{" "}
-            {runElapsed({
-              startedAt: loaded.run.startedAt,
-              finishedAt: loaded.run.finishedAt,
-            })}
-          </>
+          loaded.run.status === "pending" ? (
+            <>
+              Waiting since{" "}
+              <DateTimeText value={loaded.run.startedAt} mode="datetime" />
+            </>
+          ) : (
+            <>
+              Started <DateTimeText value={loaded.run.startedAt} mode="datetime" />, took{" "}
+              {runElapsed({
+                startedAt: loaded.run.startedAt,
+                finishedAt: loaded.run.finishedAt,
+              })}
+            </>
+          )
         )
       }
       loadingKind="detail"

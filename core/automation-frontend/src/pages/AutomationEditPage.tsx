@@ -1139,7 +1139,7 @@ const AutomationEditContent: React.FC = () => {
                     </SelectContent>
                   </Select>
                 </FormRow>
-                {/* Only these two choices let several runs exist at once. */}
+                {/* Only this choice lets several runs execute at once. */}
                 {usesMaxRuns({ mode: runSettings.mode }) && (
                   <FormRow
                     label="Most runs at the same time"

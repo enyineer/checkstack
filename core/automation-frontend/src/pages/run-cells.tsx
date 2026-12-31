@@ -14,6 +14,7 @@ const FILTERED_RESULTS: readonly RunResult[] = [
   "success",
   "running",
   "waiting",
+  "pending",
   "cancelled",
 ];
 export const RUN_STATUS_OPTIONS: readonly DataTableFacetOption[] = FILTERED_RESULTS.map(
