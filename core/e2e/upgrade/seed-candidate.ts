@@ -45,6 +45,15 @@ export interface CandidateSeeded {
   reads: Read[];
 }
 
+export interface CandidateFill extends CandidateSeeded {
+  /**
+   * Starts what is still going on when the upgrade starts: a run that waits and
+   * a page nobody answers. Call it last, right before the candidate stops, so
+   * both are still ahead of it.
+   */
+  leaveRunning(): Promise<void>;
+}
+
 /** A flow with every kind of node a person can place. */
 const callFlow = {
   entryNodeId: "hello",
@@ -158,7 +167,7 @@ export async function seedCandidate({
   pod: Pod;
   upstream: Upstream;
   admin: ApiClient;
-}): Promise<CandidateSeeded> {
+}): Promise<CandidateFill> {
   const { baseUrl } = pod;
   const { candidate } = upstream;
   const ids: Record<string, string> = {};
@@ -249,29 +258,34 @@ export async function seedCandidate({
   });
   ids.callFlow = created(await call("voice/createCallFlow", { name: "Ledger call", graph: callFlow }));
   await call("voice/addPronunciation", { word: "Ledger", kind: "respelling", value: "lej-er" });
-  await call("voice/configureSpeechServer", {
-    entryId: "openai-compatible-server",
-    baseUrl: `${upstream.url}/speech/v1`,
-    model: "tts-large",
-    voice: "nova",
-    apiKeySecretId: "SPEECH_KEY",
-  });
-  await call("voice/installSpeechEntry", { entryId: "kitten", acknowledgeLicense: true });
-  await until({
-    what: "the installed voice",
-    read: async () => {
-      const { entries } = z
-        .object({ entries: z.array(z.object({ meta: idSchema.loose(), installed: z.boolean() }).loose()) })
-        .parse(await call("voice/getSpeechLibrary"));
-      return entries.some((entry) => entry.meta.id === "kitten" && entry.installed) || undefined;
-    },
-    timeoutMs: 300_000,
-  });
-  await call("voice/setSpeechDefaults", {
-    tts: { default: "kitten", byLocale: { de: "openai-compatible-server" } },
-    stt: { default: "openai-compatible-server", byLocale: {} },
-  });
-  await call("voice/setActiveProvider", { providerId: "voice-sip.sip" });
+  // Installing a voice downloads it: the rest is filled meanwhile.
+  const voice = (async (): Promise<void> => {
+    await call("voice/configureSpeechServer", {
+      entryId: "openai-compatible-server",
+      baseUrl: `${upstream.url}/speech/v1`,
+      model: "tts-large",
+      voice: "nova",
+      apiKeySecretId: "SPEECH_KEY",
+    });
+    await call("voice/installSpeechEntry", { entryId: "kitten", acknowledgeLicense: true });
+    await until({
+      what: "the installed voice",
+      read: async () => {
+        const { entries } = z
+          .object({ entries: z.array(z.object({ meta: idSchema.loose(), installed: z.boolean() }).loose()) })
+          .parse(await call("voice/getSpeechLibrary"));
+        return entries.some((entry) => entry.meta.id === "kitten" && entry.installed) || undefined;
+      },
+      timeoutMs: 300_000,
+    });
+    await call("voice/setSpeechDefaults", {
+      tts: { default: "kitten", byLocale: { de: "openai-compatible-server" } },
+      stt: { default: "openai-compatible-server", byLocale: {} },
+    });
+    await call("voice/setActiveProvider", { providerId: "voice-sip.sip" });
+  })();
+  // Awaited at the end; this only keeps an early failure from ending the process.
+  voice.catch(() => {});
 
   // --- Checks -----------------------------------------------------------------------------------
   const check = async ({
@@ -476,14 +490,14 @@ export async function seedCandidate({
       teamId: ids.ledgerTeam,
       repeatCount: 2,
       levels: [
-        { targets: [{ kind: "user", id: ids.admin }], timeoutMinutes: 2 },
+        // The shortest there is: the page of leaveRunning escalates after it.
+        { targets: [{ kind: "user", id: ids.admin }], timeoutMinutes: 1 },
         { targets: [{ kind: "schedule", id: ids.schedule }], timeoutMinutes: 30, callFlowId: ids.callFlow },
       ],
     }),
   );
   await call("oncall/setSystemAttachment", { systemId: ids.ledger, scheduleId: ids.schedule, policyId: ids.policy });
   await call("oncall/setGroupAttachment", { groupId: ids.ledgerGroup, scheduleId: ids.schedule });
-  await call("oncall/setTeamAttachment", { teamId: ids.ledgerTeam, scheduleId: ids.schedule, policyId: ids.policy });
   ids.goalert = created(
     await call("integration/createConnection", {
       providerId: "oncall-goalert.goalert",
@@ -524,13 +538,14 @@ export async function seedCandidate({
   await call("oncall/acknowledgePage", { pageId: ids.resolvedPage, systemId: ids.ledger, via: "ui" });
   await call("oncall/resolvePage", { pageId: ids.resolvedPage, systemId: ids.ledger });
   candidate.setDown({ path: "/ledger", down: false });
-  await until({
+  const recovered = until({
     what: "a closed problem",
     read: async () => {
       const closed = await problemsOf({ systemId: ids.ledger, state: "closed" });
       return closed.find(({ id }) => id === ids.closedProblem)?.id;
     },
   });
+  recovered.catch(() => {});
 
   // --- Backstage ------------------------------------------------------------------------------------------------
   ids.backstage = created(
@@ -654,44 +669,57 @@ export async function seedCandidate({
     z.object({ pageId: z.string() }).loose().parse(await call("oncall/pageSystem", input)).pageId;
   ids.acknowledgedPage = await page({ systemId: ids.ledger, message: "Being handled" });
   await call("oncall/acknowledgePage", { pageId: ids.acknowledgedPage, systemId: ids.ledger, via: "ui" });
-  await call("oncall/setSystemAttachment", { systemId: ids.billing, scheduleId: ids.schedule, policyId: ids.policy });
-
-  // A run that waits while the platform is upgraded.
-  ids.waitingAutomation = created(
-    await call("automation/createAutomation", {
-      name: "Look again later",
-      runAs: ids.application,
-      definition: {
-        name: "Look again later",
-        triggers: [{ id: "planned", event: "maintenance.created" }],
-        actions: [
-          { delay: { seconds: 150 } },
-          {
-            id: "hook",
-            action: "integration-webhook.send",
-            config: { url: `${upstream.url}${WAITED_CANDIDATE_HOOK}`, method: "POST", body: '{"after":"the delay"}' },
-          },
-        ],
-      },
-    }),
-  );
-  await call("automation/manualRun", { automationId: ids.waitingAutomation, triggerId: "planned", payload: { title: "Planned" } });
-
-  // Late, so its two minutes at the first level end while the platform is down
-  // or already upgraded: the next level must be paged all the same.
-  ids.escalatingPage = await page({ systemId: ids.billing, problemId: ids.openProblem, message: "Nobody answers" });
-  await until({
-    what: "the person on call as the responder of the problem",
-    read: async () => {
-      const { responderUserId } = z
-        .object({ responderUserId: z.string().nullable() })
-        .loose()
-        .parse(await call("problems/getProblem", { id: ids.openProblem }));
-      return responderUserId ?? undefined;
-    },
-  });
-
+  await recovered;
+  await voice;
   const reads: Read[] = [];
   for (const read of readsOf({ ids })) reads.push({ ...read, value: await admin.call(read) });
-  return { adminHeaders: admin.headers, accessToken: access.token, pushPath: endpoint.path, wallToken: wall.token, ids, reads };
+  const leaveRunning = async (): Promise<void> => {
+    // A run that waits while the platform is upgraded.
+    ids.waitingAutomation = created(
+      await call("automation/createAutomation", {
+        name: "Look again later",
+        runAs: ids.application,
+        definition: {
+          name: "Look again later",
+          triggers: [{ id: "planned", event: "maintenance.created" }],
+          actions: [
+            { delay: { seconds: 90 } },
+            {
+              id: "hook",
+              action: "integration-webhook.send",
+              config: { url: `${upstream.url}${WAITED_CANDIDATE_HOOK}`, method: "POST", body: '{"after":"the delay"}' },
+            },
+          ],
+        },
+      }),
+    );
+    await call("automation/manualRun", { automationId: ids.waitingAutomation, triggerId: "planned", payload: { title: "Planned" } });
+
+    // Billing belongs to the team and its problem is open, so attaching the
+    // policy to either pages it at once: the minute at the first level counts
+    // from here, which is why this comes last. It ends while the platform is
+    // down or already upgraded, and the next level must be paged all the same.
+    await call("oncall/setTeamAttachment", { teamId: ids.ledgerTeam, scheduleId: ids.schedule, policyId: ids.policy });
+    await call("oncall/setSystemAttachment", { systemId: ids.billing, scheduleId: ids.schedule, policyId: ids.policy });
+    ids.escalatingPage = await page({ systemId: ids.billing, problemId: ids.openProblem, message: "Nobody answers" });
+    await until({
+      what: "the person on call as the responder of the problem",
+      read: async () => {
+        const { responderUserId } = z
+          .object({ responderUserId: z.string().nullable() })
+          .loose()
+          .parse(await call("problems/getProblem", { id: ids.openProblem }));
+        return responderUserId ?? undefined;
+      },
+    });
+    // What these answer changed just now: the schedule is attached to the team
+    // and one more system, and the open problem has a responder since it was paged.
+    const attachments = new Set(["oncall/v1/listAttachmentsForSchedule", "oncall/v1/whoIsOnCallForTeam"]);
+    const changed = reads.filter(
+      ({ path, input }) => attachments.has(path) || JSON.stringify(input) === JSON.stringify({ id: ids.openProblem }),
+    );
+    if (changed.length !== 3) throw new Error(`expected three reads to record again, found ${changed.length}`);
+    for (const read of changed) read.value = await admin.call(read);
+  };
+  return { adminHeaders: admin.headers, accessToken: access.token, pushPath: endpoint.path, wallToken: wall.token, ids, reads, leaveRunning };
 }

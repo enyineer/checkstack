@@ -292,13 +292,29 @@ jobs:
   # with everything the candidates introduced (upgraded from 0.x and installed
   # fresh, on the browser image). No release ships without it.
   test-upgrade:
-    name: Upgrade from the last 0.x release
+    name: Upgrade from the last 0.x release (${{ matrix.paths }})
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 150
+    timeout-minutes: 45
     permissions:
       contents: read
       packages: read
+    # Nearly all of the test is waiting for schedules, so its paths run at the
+    # same time. One runner is too small for all of them at once; every path is
+    # in exactly one job (scripts/release-preflight-order.test.ts).
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - job: direct-rolling
+            paths: direct,rolling
+            images: checkstack
+          - job: candidate
+            paths: candidate,new-satellite,history
+            images: checkstack checkstack-satellite
+          - job: candidate-fresh
+            paths: candidate-fresh
+            images: checkstack-browser
     steps:
       - name: Checkout repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -311,10 +327,11 @@ jobs:
         with:
           cache: "false"
 
-      # Seven Checkstack images and their databases do not fit next to the SDKs
-      # the runner comes with.
+      # The images and their databases are tight next to the SDKs the runner
+      # comes with. Deleting those takes a while, so it happens in the
+      # background, well ahead of what the test writes.
       - name: Make room for the images
-        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+        run: sudo sh -c 'nohup rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc >/dev/null 2>&1 &'
 
       # Script checks run in the containers' own sandbox (see
       # test-browser-images above for why this is needed on Ubuntu 24.04).
@@ -334,22 +351,31 @@ jobs:
           path: /tmp/digests
           pattern: digests-checkstack*__linux-amd64
 
-      - name: Pull the exact built images
+      # Both at once. The released images the test starts from are public, and
+      # the test itself pulls the ones its paths need.
+      - name: Pull the exact built images and install Playwright browsers
         env:
           OWNER: ${{ github.repository_owner }}
+          IMAGES: ${{ matrix.images }}
         run: |
-          for image in checkstack checkstack-satellite checkstack-browser; do
+          bun run playwright:install --with-deps > /tmp/playwright-install.log 2>&1 &
+          playwright=$!
+          pulls=()
+          for image in $IMAGES; do
             digest="$(ls "/tmp/digests/digests-${image}__linux-amd64")"
-            docker pull "ghcr.io/${OWNER}/${image}@sha256:${digest}"
-            docker tag "ghcr.io/${OWNER}/${image}@sha256:${digest}" "preflight/${image}:amd64"
+            ref="ghcr.io/${OWNER}/${image}@sha256:${digest}"
+            { docker pull --quiet "$ref" && docker tag "$ref" "preflight/${image}:amd64"; } &
+            pulls+=($!)
           done
-
-      - name: Install Playwright browsers
-        run: bun run playwright:install --with-deps
+          for pull in "${pulls[@]}"; do wait "$pull"; done
+          wait "$playwright" || { cat /tmp/playwright-install.log; exit 1; }
 
       - name: Upgrade filled instances of 0.149.0 and of the last candidate
+        env:
+          UPGRADE_PATHS: ${{ matrix.paths }}
         run: >-
           bun core/e2e/upgrade/run.ts
+          --paths "$UPGRADE_PATHS"
           --to preflight/checkstack:amd64
           --to-browser preflight/checkstack-browser:amd64
           --satellite preflight/checkstack-satellite:amd64
@@ -359,7 +385,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: upgrade-logs
+          name: upgrade-logs-${{ matrix.job }}
           path: /tmp/upgrade-logs
           retention-days: 7
 

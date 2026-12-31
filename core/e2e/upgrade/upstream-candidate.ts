@@ -89,6 +89,9 @@ const entity = ({ kind = "Component", name, annotations, spec }: {
 const bearer = ({ request, token }: { request: Request; token: string }): boolean => request.headers.get("authorization") === `Bearer ${token}`;
 const denied = (): Response => Response.json({ error: "unauthorized" }, { status: 401 });
 
+/** Model files the mirror fetched, shared by the outside worlds of all lanes. */
+const files = new Map<string, Promise<Uint8Array<ArrayBuffer>>>();
+
 export async function startCandidateUpstream({ bind }: { bind: string }): Promise<CandidateUpstream> {
   const s3 = startFakeS3({ bucket: S3.bucket, hostname: bind, credentials: S3 });
   const { key, cert } = await selfSigned();
@@ -96,7 +99,6 @@ export async function startCandidateUpstream({ bind }: { bind: string }): Promis
   const webApp = startTestApp({ hostname: bind });
   const mirrored: string[] = [];
   const spoken: string[] = [];
-  const files = new Map<string, Promise<Uint8Array<ArrayBuffer>>>();
   const catalog = {
     items: [
       entity({ name: "ledger-api", annotations: { "checkstack.dev/import": "true" } }),

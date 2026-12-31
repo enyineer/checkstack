@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
+import { PATHS } from "../core/e2e/upgrade/paths.ts";
 
 /**
  * Nothing irreversible may happen before the images are built AND tested.
@@ -29,7 +30,10 @@ interface Job {
   environment?: string;
   uses?: string;
   steps?: Step[];
-  strategy?: { matrix?: { image?: string[]; include?: { image?: string }[] } };
+  strategy?: {
+    "fail-fast"?: boolean;
+    matrix?: { image?: string[]; include?: { image?: string; images?: string; paths?: string }[] };
+  };
 }
 interface Workflow {
   on: Record<string, unknown> | string | string[];
@@ -216,7 +220,24 @@ describe("release workflows run the preflight first", () => {
     expect(run).toContain("--to preflight/checkstack:amd64");
     expect(run).toContain("--to-browser preflight/checkstack-browser:amd64");
     expect(run).toContain("--satellite preflight/checkstack-satellite:amd64");
-    expect(run).not.toMatch(/--paths|--no-browser|\|\| true/);
+    expect(run).not.toMatch(/--no-browser|\|\| true/);
+    // The paths are split over a matrix: together they are all of them, each
+    // once, and one that fails does not cancel the others.
+    expect(run).toContain('--paths "$UPGRADE_PATHS"');
+    expect(step.env?.["UPGRADE_PATHS"]).toBe("${{ matrix.paths }}");
+    expect(job.strategy?.["fail-fast"]).toBe(false);
+    const entries = job.strategy?.matrix?.include ?? [];
+    expect(entries.flatMap((entry) => entry.paths?.split(",") ?? []).sort()).toEqual([...PATHS].sort());
+    // Each job pulls the images under test its paths start.
+    for (const { paths = "", images = "" } of entries) {
+      const chosen = paths.split(",");
+      const needed = [
+        ...(chosen.some((name) => name !== "candidate-fresh") ? ["checkstack"] : []),
+        ...(chosen.includes("candidate-fresh") ? ["checkstack-browser"] : []),
+        ...(chosen.includes("new-satellite") ? ["checkstack-satellite"] : []),
+      ];
+      expect({ paths, images: images.split(" ").sort() }).toEqual({ paths, images: needed.sort() });
+    }
     for (const part of [job, step]) {
       expect(Object.keys(part)).not.toContain("continue-on-error");
       expect(Object.keys(part)).not.toContain("if");

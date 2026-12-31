@@ -5,7 +5,7 @@
  *
  *   bun core/e2e/upgrade/run.ts --to checkstack:local
  *
- * Paths (each but candidate-fresh starts from the same data written by 0.149.0):
+ * Paths (each but candidate-fresh starts from data written by 0.149.0):
  *   direct     a boot killed halfway, then two pods starting at once, the full
  *              verification, a browser pass, and a restart that changes nothing
  *   rolling    an old and a new pod serving side by side, then the old one stops
@@ -21,6 +21,11 @@
  * repeating, failed, finished; some weeks old, see queue-leftovers.ts), and two
  * plugins installed at runtime, one with the id of a plugin that is built in
  * since 1.0 (installed-plugins.ts).
+ *
+ * The paths run in lanes, two at a time, each lane with its own Postgres,
+ * Redis, outside world and seed (paths.ts). Inside a path, checks run at the
+ * same time as well: nearly all of a check is waiting for a schedule. Every line
+ * is prefixed with its path, and the duration of each check and phase is printed.
  *
  * Options:
  *   --to <image>            image under test (required)
@@ -46,18 +51,17 @@ import { z } from "zod";
 import { createClient, signIn } from "./client";
 import { browserPass, candidatePass } from "./browser";
 import { ADMIN, LDAP_CA, MEMBER, seedOld, type Seeded } from "./seed-0.149";
-import { seedCandidate, type CandidateSeeded, type Read } from "./seed-candidate";
-import { docker, startStack, type Pod, type Stack } from "./stack";
+import { seedCandidate, WAITED_CANDIDATE_HOOK, type CandidateFill, type CandidateSeeded, type Read } from "./seed-candidate";
+import { docker, freePort, POSTGRES_IMAGE, REDIS_IMAGE, startStack, type Pod, type Stack } from "./stack";
 import { withNextVersion } from "./stamp";
 import { startUpstream, type Upstream } from "./upstream";
-import { createChecks, eventually, expectThat, pushTelemetry, verifyUpgraded, type Checks } from "./verify";
-import { verifyCandidate } from "./verify-candidate";
+import { currentLane, inLane, prefixLaneOutput } from "./log";
+import { lanesFor, needsOldSeed, PATHS, type PathName } from "./paths";
+import { createChecks, eventually, expectThat, pushTelemetry, verifyUpgraded, type CheckResult, type Checks } from "./verify";
+import { verifyCandidate, verifyCandidateReads } from "./verify-candidate";
 import { verifyPlugins } from "./verify-plugins";
 import { CLASHING, installPlugin, NOTES, NOTES_RENAMED, PLUGIN_CONFIG, pluginState } from "./installed-plugins";
 import { leaveOldJobs, QUEUE_PREFIX, runsPerMinute, seedRedisQueue, verifyLeftovers, type QueueSeed } from "./queue-leftovers";
-
-const PATHS = ["direct", "rolling", "candidate", "candidate-fresh", "new-satellite", "history"] as const;
-type PathName = (typeof PATHS)[number];
 
 const { values: options } = parseArgs({
   options: {
@@ -86,10 +90,22 @@ const requiredBy = ({ value, option, path }: { value: string | undefined; option
 const newSatellite = requiredBy({ value: options.satellite, option: "--satellite", path: "new-satellite" });
 const browserImage = requiredBy({ value: options["to-browser"], option: "--to-browser", path: "candidate-fresh" });
 
-const timings: { what: string; ms: number }[] = [];
+/** More at once does not fit a runner of 4 CPUs and 16 GB. */
+const CONCURRENT_LANES = 2;
+
+const startedAt = Date.now();
+const timings: { lane: string; what: string; ms: number }[] = [];
 const timed = ({ what, ms }: { what: string; ms: number }): void => {
-  timings.push({ what, ms });
+  timings.push({ lane: currentLane(), what, ms });
   console.log(`   ${what}: ${(ms / 1000).toFixed(1)} s`);
+};
+const phase = async <T>({ what, run }: { what: string; run: () => Promise<T> }): Promise<T> => {
+  const from = Date.now();
+  try {
+    return await run();
+  } finally {
+    timed({ what, ms: Date.now() - from });
+  }
 };
 const step = (message: string): void => console.log(`\n== ${message}`);
 
@@ -104,6 +120,14 @@ async function assertCleanLogs({ checks, pod, what }: { checks: Checks; pod: Pod
       .filter((line) => /"level":"(warn|error)"/.test(line) && UPGRADE_FAILURE.test(line));
     expectThat(lines.length === 0, lines.slice(0, 5).map((line) => line.slice(0, 400)).join("\n"));
   });
+}
+
+/** Where the screenshots of the current path go. */
+function shotsDir(): string | undefined {
+  if (!options.logs) return undefined;
+  const directory = path.join(options.logs, currentLane());
+  mkdirSync(directory, { recursive: true });
+  return directory;
 }
 
 async function keepLogs({ pod }: { pod: Pod }): Promise<void> {
@@ -143,26 +167,33 @@ async function configurationState({ stack }: { stack: Stack }): Promise<Map<stri
   );
 }
 
+/** A 0.149.0 instance, filled and stopped, in the snapshot "seeded". */
+interface Seed {
+  seeded: Seeded;
+  port: number;
+  /** The old release with the plugins that were installed on it. */
+  oldImage: string;
+}
+
 interface Scenario {
   stack: Stack;
   upstream: Upstream;
-  seeded: Seeded;
-  port: number;
   checks: Checks;
-  /** The old release with the plugins that were installed on it. */
-  oldImage: string;
+  /** Throws on a path that starts on an empty database. */
+  seed: () => Seed;
 }
 
 /** Points the seed's credentials at the address the pod answers on. */
 const urlOf = (port: number): string => `http://localhost:${port}`;
 
-async function startSatellite({
-  image,
-  stack,
-  seeded,
-  port,
-  label,
-}: Pick<Scenario, "stack" | "seeded" | "port"> & { image: string; label: string }): Promise<Pod> {
+interface SatelliteArgs {
+  stack: Stack;
+  seeded: Seeded;
+  port: number;
+  label: string;
+}
+
+async function startSatellite({ image, stack, seeded, port, label }: SatelliteArgs & { image: string }): Promise<Pod> {
   return stack.startSatellite({
     image,
     label,
@@ -173,7 +204,7 @@ async function startSatellite({
   });
 }
 
-const startOldSatellite = (args: Pick<Scenario, "stack" | "seeded" | "port"> & { label: string }): Promise<Pod> =>
+const startOldSatellite = (args: SatelliteArgs): Promise<Pod> =>
   startSatellite({ ...args, image: options["from-satellite"] });
 
 /** A log line sent through a satellite's local receiver reaches its stream. */
@@ -183,7 +214,8 @@ async function satelliteForwards({
   baseUrl,
   search = "logstream/v1/searchEvents",
 }: {
-  satellite: Pod;
+  /** The name of its container. */
+  satellite: string;
   seeded: Seeded;
   baseUrl: string;
   /** The search procedure, at the address the core under it has. */
@@ -191,7 +223,14 @@ async function satelliteForwards({
 }): Promise<void> {
   const marker = `edge-${crypto.randomUUID()}`;
   const script = `const r = await fetch("http://127.0.0.1:4318/v1/logs", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer ${seeded.logPush.token}" }, body: JSON.stringify({ resourceLogs: [{ resource: { attributes: [] }, scopeLogs: [{ logRecords: [{ timeUnixNano: String(Date.now()) + "000000", severityNumber: 9, body: { stringValue: "${marker}" } }] }] }] }) }); if (!r.ok) throw new Error(r.status + " " + await r.text());`;
-  await docker({ args: ["exec", satellite.name, "bun", "-e", script] });
+  // It may have just started: its receiver listens a moment later.
+  await eventually({
+    what: "the satellite taking a log line",
+    check: async () => {
+      await docker({ args: ["exec", satellite, "bun", "-e", script] });
+      return true;
+    },
+  });
   const admin = createClient({ baseUrl, headers: seeded.adminHeaders });
   await eventually({
     what: "the log line of the satellite",
@@ -202,7 +241,8 @@ async function satelliteForwards({
   });
 }
 
-async function runDirect({ stack, upstream, seeded, port, checks }: Scenario): Promise<void> {
+async function runDirect({ stack, upstream, checks, seed }: Scenario): Promise<void> {
+  const { seeded, port } = seed();
   step("direct: a boot that dies halfway");
   const interrupted = await stack.startPod({ image: target, label: "direct-interrupted", port });
   // Kill it in the middle of the plugin migrations: some have run, most have not.
@@ -219,37 +259,50 @@ async function runDirect({ stack, upstream, seeded, port, checks }: Scenario): P
   const first = await stack.startPod({ image: target, label: "direct-a", port });
   const second = await stack.startPod({ image: target, label: "direct-b" });
   const [ready] = await Promise.all([first.ready(), second.ready()]);
+  const bothReadyAt = Date.now();
   timed({ what: "0.149.0 -> new, two pods, until ready", ms: ready });
 
-  const satellite = await startOldSatellite({ stack, seeded, port, label: "direct-sat" });
-  await verifyUpgraded({ checks, baseUrl: first.baseUrl, seeded, upstream });
-  await checks.check("an old satellite keeps forwarding telemetry to the new core", () =>
-    satelliteForwards({ satellite, seeded, baseUrl: first.baseUrl }),
-  );
-  await checks.check("the second pod gives the same answers", async () => {
-    const [one, other] = await Promise.all(
-      [first, second].map(({ baseUrl }) =>
-        createClient({ baseUrl, headers: seeded.adminHeaders }).call({ path: "auth/v1/getRoles" }),
-      ),
-    );
-    expectThat(JSON.stringify(one) === JSON.stringify(other), "the pods disagree about the roles");
-  });
-  await verifyLeftovers({
-    checks, baseUrl: first.baseUrl, adminHeaders: seeded.adminHeaders, stack, upstream, queue: seeded.queue,
-  });
-  await checks.check("two pods run a check of a 10 second interval as often as one", async () => {
-    const runs = await runsPerMinute({ stack, configurationId: seeded.ids.flakyCheck ?? "" });
-    expectThat(runs >= 4 && runs <= 8, `${runs} runs in a minute`);
-  });
-  await verifyPlugins({
-    checks, baseUrl: first.baseUrl, otherPods: [second.baseUrl], adminHeaders: seeded.adminHeaders, stack, installedOn: "0.x",
+  const { name: satellite } = await startOldSatellite({ stack, seeded, port, label: "direct-sat" });
+  await phase({
+    what: "direct: verification",
+    run: async () => {
+      const upgraded = verifyUpgraded({ checks, baseUrl: first.baseUrl, seeded, upstream });
+      const forwards = checks.check("an old satellite keeps forwarding telemetry to the new core", () =>
+        satelliteForwards({ satellite, seeded, baseUrl: first.baseUrl }),
+      );
+      const agree = checks.check("the second pod gives the same answers", async () => {
+        const [one, other] = await Promise.all(
+          [first, second].map(({ baseUrl }) =>
+            createClient({ baseUrl, headers: seeded.adminHeaders }).call({ path: "auth/v1/getRoles" }),
+          ),
+        );
+        expectThat(JSON.stringify(one) === JSON.stringify(other), "the pods disagree about the roles");
+      });
+      const once = checks.check("two pods run a check of a 10 second interval as often as one", async () => {
+        // The window that is counted: a whole minute in which both pods are up.
+        await Bun.sleep(Math.max(0, bothReadyAt + 61_000 - Date.now()));
+        const runs = await runsPerMinute({ stack, configurationId: seeded.ids.flakyCheck ?? "" });
+        expectThat(runs >= 4 && runs <= 8, `${runs} runs in a minute`);
+      });
+      await verifyLeftovers({
+        checks, baseUrl: first.baseUrl, adminHeaders: seeded.adminHeaders, stack, upstream, queue: seeded.queue,
+        settled: Promise.all([upgraded, forwards, agree, once]),
+      });
+      // Installs a plugin into the running pods, so it comes after the rest.
+      await verifyPlugins({
+        checks, baseUrl: first.baseUrl, otherPods: [second.baseUrl], adminHeaders: seeded.adminHeaders, stack, installedOn: "0.x",
+      });
+    },
   });
   await assertCleanLogs({ checks, pod: first, what: "first pod" });
   await assertCleanLogs({ checks, pod: second, what: "second pod" });
 
   if (!options["no-browser"]) {
     step("direct: browser pass");
-    await browserPass({ checks, baseUrl: first.baseUrl, seeded, shotsDir: options.logs });
+    await phase({
+      what: "direct: browser pass",
+      run: () => browserPass({ checks, baseUrl: first.baseUrl, seeded, shotsDir: shotsDir() }),
+    });
   }
 
   step("direct: a restart changes nothing");
@@ -258,6 +311,7 @@ async function runDirect({ stack, upstream, seeded, port, checks }: Scenario): P
   const before = await configurationState({ stack });
   const restarted = await stack.startPod({ image: target, label: "direct-restart" });
   timed({ what: "plain restart, until ready", ms: await restarted.ready() });
+  // Not a wait for something: it proves that nothing changes while the pod runs.
   await Bun.sleep(10_000);
   await restarted.stop();
   await checks.check("a second start changes no configuration", async () => {
@@ -267,13 +321,10 @@ async function runDirect({ stack, upstream, seeded, port, checks }: Scenario): P
     expectThat(changed.length === 0, `changed: ${changed.join(", ")}`);
   });
   await assertCleanLogs({ checks, pod: restarted, what: "restart" });
-  for (const pod of [first, second, restarted, satellite]) {
-    await keepLogs({ pod });
-    await pod.remove();
-  }
 }
 
-async function runRolling({ stack, upstream, seeded, port, checks, oldImage }: Scenario): Promise<void> {
+async function runRolling({ stack, upstream, checks, seed }: Scenario): Promise<void> {
+  const { seeded, port, oldImage } = seed();
   step("rolling: one old and one new pod");
   const oldPod = await stack.startPod({ image: oldImage, label: "rolling-old", port });
   await oldPod.ready();
@@ -294,14 +345,20 @@ async function runRolling({ stack, upstream, seeded, port, checks, oldImage }: S
     const state = await pluginState({ client: oldAdmin, pluginId: NOTES.pluginId });
     expectThat(state.notes.length === 1 && Bun.deepEquals(state.config, PLUGIN_CONFIG), JSON.stringify(state));
   });
-  await verifyLeftovers({
-    checks, baseUrl: newPod.baseUrl, adminHeaders: seeded.adminHeaders, stack, upstream, queue: seeded.queue, oldPodRuns: true,
+  await phase({
+    what: "rolling: what was left in Redis",
+    run: () =>
+      verifyLeftovers({
+        checks, baseUrl: newPod.baseUrl, adminHeaders: seeded.adminHeaders, stack, upstream, queue: seeded.queue, oldPodRuns: true,
+      }),
   });
   // From here on both use the same queue in Redis.
   await oldAdmin.call({
     path: "queue/updateConfiguration",
     input: { pluginId: "bullmq", config: { host: "host.docker.internal", port: stack.redisPort, keyPrefix: QUEUE_PREFIX, concurrency: 10 } },
   });
+  const sideBySideFrom = Date.now();
+  // Messages go out alone: 0.x gives a webhook that is slow to answer no second try.
   await checks.check("the old pod keeps serving while the new one runs", async () => {
     const systems = JSON.stringify(await oldAdmin.call({ path: "catalog/getSystems", input: {} }));
     expectThat(systems.includes("Checkout API"), systems.slice(0, 300));
@@ -337,6 +394,7 @@ async function runRolling({ stack, upstream, seeded, port, checks, oldImage }: S
         return true;
       },
     });
+    // Not a wait for something: it proves that nothing happens a second time.
     await Bun.sleep(5000);
     // 0.x could lose an event to another receiver. Nothing may happen twice.
     const twice = [0, 1, 2, 3].filter(
@@ -345,7 +403,7 @@ async function runRolling({ stack, upstream, seeded, port, checks, oldImage }: S
     expectThat(twice.length === 0, `the automation ran twice for ${twice.map((index) => `Rolling ${index}`).join(", ")}`);
     for (const id of incidents) await newAdmin.call({ path: "incident/v1/resolveIncident", input: { id } });
   });
-  await checks.check("what one pod writes, the other reads", async () => {
+  const shared = checks.check("what one pod writes, the other reads", async () => {
     const created = z.object({ id: z.string() }).loose().parse(
       await oldAdmin.call({
         path: "incident/createIncident",
@@ -361,13 +419,15 @@ async function runRolling({ stack, upstream, seeded, port, checks, oldImage }: S
     expectThat(seen.includes(system.id), "the old pod does not see the new system");
     await newAdmin.call({ path: "incident/v1/resolveIncident", input: { id: created.id } });
   });
-  await checks.check("somebody who registers through the old pod can use the new one", async () => {
+  const registers = checks.check("somebody who registers through the old pod can use the new one", async () => {
     const person = { name: "Rolf Rolling", email: "rolf@example.com", password: "Upgrade-Test-4!" };
     await oldAdmin.call({ path: "auth/createCredentialUser", input: person });
     const rolf = await signIn({ baseUrl: newPod.baseUrl, email: person.email, password: person.password });
     const systems = JSON.stringify(await rolf.call({ path: "catalog/v1/listSystems", input: {} }));
     expectThat(systems.includes("Checkout API"), "the person sees nothing on the new pod");
   });
+  await Promise.all([shared, registers]);
+  timed({ what: "rolling: both versions side by side", ms: Date.now() - sideBySideFrom });
 
   await checks.check("a plugin gets its 1.0 version and a new id while an old pod still runs", async () => {
     await installPlugin({ admin: newAdmin, plugin: NOTES_RENAMED });
@@ -382,13 +442,12 @@ async function runRolling({ stack, upstream, seeded, port, checks, oldImage }: S
   await oldPod.stop();
   const replacement = await stack.startPod({ image: target, label: "rolling-new2", port });
   await replacement.ready();
-  const satellite = await startOldSatellite({ stack, seeded, port, label: "rolling-sat" });
-  await verifyUpgraded({ checks, baseUrl: replacement.baseUrl, seeded, upstream });
+  await startOldSatellite({ stack, seeded, port, label: "rolling-sat" });
+  await phase({
+    what: "rolling: verification after the old pod stopped",
+    run: () => verifyUpgraded({ checks, baseUrl: replacement.baseUrl, seeded, upstream }),
+  });
   for (const pod of [newPod, replacement]) await assertCleanLogs({ checks, pod, what: "rolling" });
-  for (const pod of [oldPod, newPod, replacement, satellite]) {
-    await keepLogs({ pod });
-    await pod.remove();
-  }
 }
 
 /**
@@ -419,21 +478,32 @@ async function upgradeCandidate({
   image,
   candidateImage,
   browser,
-}: Pick<Scenario, "stack" | "upstream" | "port" | "checks"> & {
+  alongside,
+}: Pick<Scenario, "stack" | "upstream" | "checks"> & {
+  port: number;
   candidate: Pod;
   admin: ReturnType<typeof createClient>;
   label: string;
   image: string;
   candidateImage: string;
   browser: boolean;
+  /** What else the path verifies on the new release, at the same time. */
+  alongside: (args: { pod: Pod; seeded: CandidateSeeded }) => Promise<unknown>;
 }): Promise<{ pod: Pod; seeded: CandidateSeeded }> {
-  let seeded: CandidateSeeded;
+  let seeded: CandidateFill;
   let queue: QueueSeed;
   try {
-    seeded = await seedCandidate({ pod: candidate, upstream, admin });
-    queue = await seedRedisQueue({
-      pod: candidate, admin, stack, image: candidateImage, upstream, versioned: true,
-      runAs: seeded.ids.application ?? "", systemId: seeded.ids.billing ?? "",
+    seeded = await phase({
+      what: `${label}: filling the candidate`,
+      run: () => seedCandidate({ pod: candidate, upstream, admin }),
+    });
+    queue = await phase({
+      what: `${label}: jobs of the candidate in Redis`,
+      run: () =>
+        seedRedisQueue({
+          pod: candidate, admin, stack, image: candidateImage, upstream, versioned: true,
+          runAs: seeded.ids.application ?? "", systemId: seeded.ids.billing ?? "",
+        }),
     });
     // Last: with the id of a built-in plugin the candidate runs until its next start.
     for (const plugin of [NOTES, CLASHING]) {
@@ -441,12 +511,23 @@ async function upgradeCandidate({
       await pluginState({ client: admin, pluginId: plugin.pluginId, add: `from-${plugin.pluginId}` });
       await pluginState({ client: admin, pluginId: plugin.pluginId, config: PLUGIN_CONFIG });
     }
+    await seeded.leaveRunning();
+    // Both must still be ahead of the upgrade, or their checks prove nothing.
+    const { page } = z
+      .object({ page: z.object({ currentLevel: z.number() }).loose() })
+      .loose()
+      .parse(await admin.call({ path: "oncall/v1/getPage", input: { pageId: seeded.ids.escalatingPage } }));
+    expectThat(page.currentLevel === 0, "the page escalated before the upgrade");
   } finally {
     await keepLogs({ pod: candidate });
   }
   await candidate.stop();
   await keepLogs({ pod: candidate });
   await candidate.remove();
+  expectThat(
+    upstream.webhooks.every((hook) => hook.path !== WAITED_CANDIDATE_HOOK),
+    "the waiting run went on before the upgrade",
+  );
   await leaveOldJobs({ stack, image: candidateImage, seed: queue, positional: false });
 
   const since = upstream.webhooks.length;
@@ -454,24 +535,62 @@ async function upgradeCandidate({
   step(`${label}: -> new`);
   const pod = await stack.startPod({ image, label: `${label}-new`, port, browser });
   timed({ what: `${label}: release candidate -> new, until ready`, ms: await pod.ready() });
-  await verifyCandidate({
-    checks,
-    baseUrl: pod.baseUrl,
-    seeded: { ...seeded, reads: withUsersReplacedByViewer({ reads: seeded.reads }) },
-    upstream,
-    browser,
+  await phase({
+    what: `${label}: verification`,
+    run: async () => {
+      await verifyCandidateReads({
+        checks,
+        baseUrl: pod.baseUrl,
+        seeded: { ...seeded, reads: withUsersReplacedByViewer({ reads: seeded.reads }) },
+      });
+      const works = verifyCandidate({ checks, baseUrl: pod.baseUrl, seeded, upstream, browser });
+      await verifyLeftovers({
+        checks, baseUrl: pod.baseUrl, adminHeaders: seeded.adminHeaders, stack, upstream, queue, since,
+        settled: Promise.all([works, alongside({ pod, seeded })]),
+      });
+      await verifyPlugins({ checks, baseUrl: pod.baseUrl, adminHeaders: seeded.adminHeaders, stack, installedOn: "rc" });
+    },
   });
-  await verifyLeftovers({
-    checks, baseUrl: pod.baseUrl, adminHeaders: seeded.adminHeaders, stack, upstream, queue, since,
-  });
-  await verifyPlugins({ checks, baseUrl: pod.baseUrl, adminHeaders: seeded.adminHeaders, stack, installedOn: "rc" });
   if (!options["no-browser"]) {
-    await candidatePass({ checks, baseUrl: pod.baseUrl, seeded, shotsDir: options.logs });
+    await phase({
+      what: `${label}: browser pass`,
+      run: () => candidatePass({ checks, baseUrl: pod.baseUrl, seeded, shotsDir: shotsDir() }),
+    });
   }
   return { pod, seeded };
 }
 
-async function runCandidate({ stack, upstream, seeded, port, checks }: Scenario): Promise<void> {
+/**
+ * The boot work of the candidate (follow conversion, role conversion, archive
+ * import) on 0.x data. It is ready only after it, so this holds after a few
+ * seconds. A candidate converts only the follows whose alert types it knows, so
+ * their number is not known here: they are there and no longer change.
+ */
+async function candidateSettled({ stack, baseUrl, seeded }: { stack: Stack; baseUrl: string; seeded: Seeded }): Promise<void> {
+  const admin = createClient({ baseUrl, headers: seeded.adminHeaders });
+  let seen = { follows: "", since: 0 };
+  await eventually({
+    what: "the boot work of the candidate",
+    check: async () => {
+      const roles = z.array(z.object({ id: z.string() }).loose()).parse(await admin.call({ path: "auth/v1/getRoles" }));
+      expectThat(roles.some(({ id }) => id === "viewer"), "no Viewer role yet");
+      const waiting = await stack.sql({
+        text: 'select count(*) from "plugin_script-packages".script_package_blob where sha256 is null',
+      });
+      expectThat(waiting === "0", `${waiting} package archives not imported`);
+      const follows = z
+        .array(z.object({ alertTypeIds: z.array(z.string()).nullable() }).loose())
+        .parse(await admin.call({ path: "notification/v1/listMyFollows" }));
+      expectThat(follows.length > 0, "no follows yet");
+      const now = JSON.stringify(follows);
+      if (now !== seen.follows) seen = { follows: now, since: Date.now() };
+      return Date.now() - seen.since >= 3000;
+    },
+  });
+}
+
+async function runCandidate({ stack, upstream, checks, seed }: Scenario): Promise<void> {
+  const { seeded, port } = seed();
   step(`candidate: 0.149.0 -> ${options.candidate}`);
   // The candidate does not start next to a plugin with the id of a built-in one,
   // so whoever came this far had uninstalled it. It installs its own below.
@@ -483,8 +602,7 @@ async function runCandidate({ stack, upstream, seeded, port, checks }: Scenario)
   await stack.redis({ command: ["FLUSHDB"] });
   const candidate = await stack.startPod({ image: options.candidate, label: "rc", port });
   await candidate.ready();
-  // Let its boot work (follow conversion, role conversion, archive import) finish.
-  await Bun.sleep(20_000);
+  await candidateSettled({ stack, baseUrl: candidate.baseUrl, seeded });
   const { pod } = await upgradeCandidate({
     stack,
     upstream,
@@ -496,17 +614,16 @@ async function runCandidate({ stack, upstream, seeded, port, checks }: Scenario)
     image: target,
     candidateImage: options.candidate,
     browser: false,
+    alongside: async ({ pod: upgraded }) => {
+      await startOldSatellite({ stack, seeded, port, label: "rc-sat" });
+      await verifyUpgraded({ checks, baseUrl: upgraded.baseUrl, seeded, upstream });
+    },
   });
-  const satellite = await startOldSatellite({ stack, seeded, port, label: "rc-sat" });
-  await verifyUpgraded({ checks, baseUrl: pod.baseUrl, seeded, upstream });
   await assertCleanLogs({ checks, pod, what: "after the candidate" });
-  for (const container of [pod, satellite]) {
-    await keepLogs({ pod: container });
-    await container.remove();
-  }
 }
 
-async function runFreshCandidate({ stack, upstream, port, checks }: Scenario): Promise<void> {
+async function runFreshCandidate({ stack, upstream, checks }: Scenario): Promise<void> {
+  const port = await freePort();
   step(`candidate-fresh: a new instance on ${options["candidate-browser"]}`);
   await stack.empty();
   const candidate = await stack.startPod({ image: options["candidate-browser"], label: "fresh", port, browser: true });
@@ -519,7 +636,7 @@ async function runFreshCandidate({ stack, upstream, port, checks }: Scenario): P
       .loose()
       .parse(await createClient({ baseUrl, headers: {} }).call({ path: "auth/v1/getRegistrationStatus" })).allowRegistration;
   const signUpWasOpen = await signUpOpen(candidate.baseUrl);
-  const { pod, seeded } = await upgradeCandidate({
+  const { pod } = await upgradeCandidate({
     stack,
     upstream,
     candidate,
@@ -530,31 +647,35 @@ async function runFreshCandidate({ stack, upstream, port, checks }: Scenario): P
     image: browserTarget,
     candidateImage: options["candidate-browser"],
     browser: true,
-  });
-  await checks.check("whether people may sign up themselves is unchanged", async () => {
-    const isOpen = await signUpOpen(pod.baseUrl);
-    if (isOpen !== signUpWasOpen) throw new Error(`was ${signUpWasOpen}, is now ${isOpen}`);
-  });
-  await checks.check("the admin is not told that 0.x behavior changed here", async () => {
-    const { entries } = z
-      .object({ entries: z.array(z.object({ id: z.string(), kind: z.string() }).loose()) })
-      .loose()
-      .parse(await createClient({ baseUrl: pod.baseUrl, headers: seeded.adminHeaders }).call({ path: "updates/v1/getUpgradeSummary" }));
-    const changed = entries.filter(({ kind }) => kind === "changed").map(({ id }) => id);
-    if (changed.length > 0) throw new Error(`listed as changed: ${changed.join(" ")}`);
+    alongside: ({ pod: upgraded, seeded }) =>
+      Promise.all([
+        checks.check("whether people may sign up themselves is unchanged", async () => {
+          const isOpen = await signUpOpen(upgraded.baseUrl);
+          if (isOpen !== signUpWasOpen) throw new Error(`was ${signUpWasOpen}, is now ${isOpen}`);
+        }),
+        checks.check("the admin is not told that 0.x behavior changed here", async () => {
+          const { entries } = z
+            .object({ entries: z.array(z.object({ id: z.string(), kind: z.string() }).loose()) })
+            .loose()
+            .parse(await createClient({ baseUrl: upgraded.baseUrl, headers: seeded.adminHeaders }).call({ path: "updates/v1/getUpgradeSummary" }));
+          const changed = entries.filter(({ kind }) => kind === "changed").map(({ id }) => id);
+          if (changed.length > 0) throw new Error(`listed as changed: ${changed.join(" ")}`);
+        }),
+      ]),
   });
   await assertCleanLogs({ checks, pod, what: "after the fresh candidate" });
-  await keepLogs({ pod });
-  await pod.remove();
 }
 
 /** Core and satellites are updated independently: the new satellite serves the real old core. */
-async function runNewSatellite({ stack, seeded, port, checks, oldImage }: Scenario): Promise<void> {
+async function runNewSatellite({ stack, checks, seed }: Scenario): Promise<void> {
+  const { seeded, port, oldImage } = seed();
   step(`new-satellite: ${newSatellite} against ${options.from}`);
   const oldCore = await stack.startPod({ image: oldImage, label: "old-core", port });
   await oldCore.ready();
   const startedAt = Date.now();
   const satellite = await startSatellite({ image: newSatellite, stack, seeded, port, label: "new-sat" });
+  const forwards = ({ baseUrl, search }: { baseUrl: string; search?: string }): Promise<void> =>
+    satelliteForwards({ satellite: satellite.name, seeded, baseUrl, search });
 
   const runsOnSatellite = ({ baseUrl, version, since }: { baseUrl: string; version: string; since: number }): Promise<void> => {
     const admin = createClient({ baseUrl, headers: seeded.adminHeaders });
@@ -586,35 +707,36 @@ async function runNewSatellite({ stack, seeded, port, checks, oldImage }: Scenar
         JSON.stringify(await admin.call({ path: `satellite/${version}listSatellites` })).includes('"status":"online"'),
     });
   };
-  await checks.check("the old core shows the new satellite online", () => online({ baseUrl: oldCore.baseUrl, version: "" }));
-  await checks.check("the new satellite runs the checks of the old core", () =>
-    runsOnSatellite({ baseUrl: oldCore.baseUrl, version: "", since: startedAt }),
-  );
-  await checks.check("the new satellite forwards telemetry to the old core", () =>
-    satelliteForwards({ satellite, seeded, baseUrl: oldCore.baseUrl, search: "logstream/searchEvents" }),
-  );
+  await Promise.all([
+    checks.check("the old core shows the new satellite online", () => online({ baseUrl: oldCore.baseUrl, version: "" })),
+    checks.check("the new satellite runs the checks of the old core", () =>
+      runsOnSatellite({ baseUrl: oldCore.baseUrl, version: "", since: startedAt }),
+    ),
+    checks.check("the new satellite forwards telemetry to the old core", () =>
+      forwards({ baseUrl: oldCore.baseUrl, search: "logstream/searchEvents" }),
+    ),
+  ]);
 
   step("new-satellite: the core is upgraded under it");
   await oldCore.stop();
   const newCore = await stack.startPod({ image: target, label: "new-core", port });
   await newCore.ready();
   const upgradedAt = Date.now();
-  await checks.check("the satellite comes back by itself after the core was upgraded", () => online({ baseUrl: newCore.baseUrl, version: "v1/" }));
-  await checks.check("it runs the checks of the new core", () => runsOnSatellite({ baseUrl: newCore.baseUrl, version: "v1/", since: upgradedAt }));
-  await checks.check("it forwards telemetry to the new core", () => satelliteForwards({ satellite, seeded, baseUrl: newCore.baseUrl }));
+  await Promise.all([
+    checks.check("the satellite comes back by itself after the core was upgraded", () => online({ baseUrl: newCore.baseUrl, version: "v1/" })),
+    checks.check("it runs the checks of the new core", () => runsOnSatellite({ baseUrl: newCore.baseUrl, version: "v1/", since: upgradedAt })),
+    checks.check("it forwards telemetry to the new core", () => forwards({ baseUrl: newCore.baseUrl })),
+  ]);
   await checks.check("the satellite reports no error it cannot recover from", async () => {
     expectThat(await satellite.isRunning(), "it stopped");
     const log = await satellite.logs();
     const lines = log.split("\n").filter((line) => /unknown message|invalid message|unsupported|TypeError|ZodError|permission denied|reconcile .*failed/i.test(line));
     expectThat(lines.length === 0, lines.slice(0, 5).join("\n"));
   });
-  for (const pod of [oldCore, newCore, satellite]) {
-    await keepLogs({ pod });
-    await pod.remove();
-  }
 }
 
-async function runHistory({ stack, seeded, port, checks }: Scenario): Promise<void> {
+async function runHistory({ stack, checks, seed }: Scenario): Promise<void> {
+  const { seeded, port } = seed();
   const count = Number(options["history-rows"]);
   step(`history: ${count} health check runs and ${count} log lines`);
   await stack.sql({
@@ -639,8 +761,6 @@ async function runHistory({ stack, seeded, port, checks }: Scenario): Promise<vo
     expectThat(history.total >= count, `${history.total} of ${count} runs`);
   });
   await assertCleanLogs({ checks, pod, what: "large history" });
-  await keepLogs({ pod });
-  await pod.remove();
 }
 
 const RUNNERS: Record<PathName, (scenario: Scenario) => Promise<void>> = {
@@ -652,78 +772,265 @@ const RUNNERS: Record<PathName, (scenario: Scenario) => Promise<void>> = {
   history: runHistory,
 };
 
-const upstream = await startUpstream();
-const stack = await startStack();
+/** Runs written after a moment of this machine. */
+const since = (from: number): string => `timestamp > to_timestamp(${from / 1000}) at time zone 'utc'`;
+
+/**
+ * A while of real operation on the old release, until it has written what the
+ * checks later look for: runs of every location, healthy and failing runs, a
+ * notification, runs of automations, a scrape and pushed telemetry.
+ */
+async function operate({ stack, upstream, seeded, baseUrl }: { stack: Stack; upstream: Upstream; seeded: Seeded; baseUrl: string }): Promise<void> {
+  const admin = createClient({ baseUrl, headers: seeded.adminHeaders });
+  const count = async (query: string): Promise<number> => Number(await stack.sql({ text: query }));
+  const runs = ({ configurationId, where = "true" }: { configurationId?: string; where?: string }): Promise<number> =>
+    count(`select count(*) from plugin_healthcheck.health_check_runs where configuration_id = '${configurationId}' and ${where}`);
+  const written = async (): Promise<void> => {
+    await eventually({
+      what: "the old release at work",
+      timeoutMs: 180_000,
+      check: async () => {
+        const slices = await count(
+          `select count(distinct (coalesce(environment_id::text, '') || '/' || coalesce(source_id::text, ''))) from plugin_healthcheck.health_check_runs where configuration_id = '${seeded.ids.httpCheck}'`,
+        );
+        expectThat(slices >= 4, `runs of Checkout HTTP on ${slices} of 4 locations and environments`);
+        expectThat((await runs({ configurationId: seeded.ids.scriptCheck })) > 0, "no run of the script check");
+        expectThat(
+          (await count(`select count(*) from plugin_automation.automation_runs where automation_id = '${seeded.ids.cronAutomation}' and status = 'success'`)) > 0,
+          "no run of the automation on an interval",
+        );
+        const source = z.object({ lastRunAt: z.unknown(), lastError: z.unknown() }).loose().parse(
+          await admin.call({ path: "telemetry/getSource", input: { id: seeded.ids.scrape } }),
+        );
+        expectThat(Boolean(source.lastRunAt) && !source.lastError, "no successful scrape");
+        const events = await admin.call({ path: "logstream/searchEvents", input: { streamId: seeded.ids.logStream, text: "before the upgrade" } });
+        expectThat(JSON.stringify(events).includes("before the upgrade"), "the pushed log line is not stored");
+        return true;
+      },
+    });
+  };
+  // An outage of the database while the rest is being written.
+  const outage = async (): Promise<void> => {
+    await eventually({
+      what: "a healthy probe of the database",
+      check: async () => (await runs({ configurationId: seeded.ids.flakyCheck, where: "status = 'healthy'" })) > 0,
+    });
+    const downAt = Date.now();
+    const heard = upstream.webhooks.length;
+    upstream.setFlakyDown({ down: true });
+    await eventually({
+      what: "failing runs and a message about them",
+      timeoutMs: 120_000,
+      check: async () => {
+        const failing = await runs({ configurationId: seeded.ids.flakyCheck, where: `status <> 'healthy' and ${since(downAt)}` });
+        expectThat(failing >= 2, `${failing} failing runs`);
+        expectThat(upstream.webhooks.slice(heard).some((hook) => hook.path === seeded.webhookPath), "no message");
+        return true;
+      },
+    });
+    const upAt = Date.now();
+    upstream.setFlakyDown({ down: false });
+    await eventually({
+      what: "a healthy run again",
+      check: async () => (await runs({ configurationId: seeded.ids.flakyCheck, where: `status = 'healthy' and ${since(upAt)}` })) > 0,
+    });
+  };
+  await Promise.all([written(), outage()]);
+}
+
+/** Fill a 0.149.0 instance, let it work, stop it and keep its data. */
+async function seedInstance({ stack, upstream }: { stack: Stack; upstream: Upstream }): Promise<Seed> {
+  step(`seed: ${options.from}`);
+  const old = await stack.startPod({ image: options.from, label: "seed" });
+  timed({ what: "0.149.0 first start, until ready", ms: await old.ready() });
+  const seeded = await phase({ what: "seed: filling 0.149.0", run: () => seedOld({ pod: old, image: options.from, stack, upstream }) });
+  const port = Number(new URL(old.baseUrl).port);
+  const satellite = await startOldSatellite({ stack, seeded, port, label: "seed-sat" });
+  await pushTelemetry({ baseUrl: old.baseUrl, seeded, marker: "before the upgrade" });
+  await phase({ what: "seed: 0.149.0 at work", run: () => operate({ stack, upstream, seeded, baseUrl: old.baseUrl }) });
+  return phase({
+    what: "seed: stop, old jobs, snapshot",
+    run: async () => {
+      await satellite.stop();
+      await old.stop();
+      await keepLogs({ pod: old });
+      const oldImage = await stack.commit({ pod: old, label: "old" });
+      await old.remove();
+      await satellite.remove();
+      await leaveOldJobs({ stack, image: options.from, seed: seeded.queue, positional: true });
+      await stack.snapshot({ name: "seeded" });
+      return { seeded, port, oldImage };
+    },
+  });
+}
+
 const cleanUps: (() => Promise<void>)[] = [];
+let stopping = false;
 const stop = async (): Promise<void> => {
-  await stack.close();
-  for (const cleanUp of cleanUps) await cleanUp();
-  await upstream.close();
+  stopping = true;
+  await Promise.allSettled(cleanUps.map((cleanUp) => cleanUp()));
+  // Whatever an interrupted build or commit left behind.
+  const images = await docker({
+    args: ["images", "--format", "{{.Repository}}:{{.Tag}}", "--filter", `reference=checkstack-upgrade-test:${runId}-*`],
+    allowFailure: true,
+  });
+  if (images) await docker({ args: ["rmi", "-f", ...images.split("\n")], allowFailure: true });
 };
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => void stop().finally(() => process.kill(process.pid, "SIGKILL")));
 }
 
+const runId = `upg-${Date.now().toString(36)}-${process.pid}`;
+
 /** The image to start for `image`, removed again at the end. */
 const stamp = async ({ image }: { image: string }): Promise<string> => {
-  const stamped = await withNextVersion({ image, runId: stack.runId });
-  cleanUps.push(stamped.cleanUp);
+  const stamped = await withNextVersion({ image, runId });
   return stamped.image;
 };
 let target = "";
 let browserTarget = "";
 
 const failures: string[] = [];
-try {
-  target = await stamp({ image: options.to });
-  if (browserImage) browserTarget = await stamp({ image: browserImage });
-  step(`seed: ${options.from}`);
-  const old = await stack.startPod({ image: options.from, label: "seed" });
-  timed({ what: "0.149.0 first start, until ready", ms: await old.ready() });
-  const seeded = await seedOld({ pod: old, image: options.from, stack, upstream }).catch(async (error: unknown) => {
-    await keepLogs({ pod: old });
-    throw error;
-  });
-  const port = Number(new URL(old.baseUrl).port);
-  const satellite = await startOldSatellite({ stack, seeded, port, label: "seed-sat" });
-  // A while of real operation: healthy and failing runs, notifications, runs of
-  // automations, scrapes and pushed telemetry, all written by the old release.
-  await pushTelemetry({ baseUrl: old.baseUrl, seeded, marker: "before the upgrade" });
-  await Bun.sleep(35_000);
-  upstream.setFlakyDown({ down: true });
-  await Bun.sleep(35_000);
-  upstream.setFlakyDown({ down: false });
-  await satellite.stop();
-  await old.stop();
-  await keepLogs({ pod: old });
-  const oldImage = await stack.commit({ pod: old, label: "old" });
-  await old.remove();
-  await satellite.remove();
-  await leaveOldJobs({ stack, image: options.from, seed: seeded.queue, positional: true });
-  await stack.snapshot({ name: "seeded" });
+const results: (CheckResult & { path: PathName })[] = [];
 
-  for (const name of paths) {
-    await stack.restore({ name: "seeded" });
-    upstream.webhooks.length = 0;
-    const checks = createChecks();
-    try {
-      await RUNNERS[name]({ stack, upstream, seeded, port, checks, oldImage });
-    } catch (error) {
-      checks.results.push({ name: "the path completes", error: String(error) });
+function report({ name, checks }: { name: PathName; checks: Checks }): void {
+  const passed = checks.results.filter((result) => !result.error).length;
+  const lines = checks.results.map(({ name: check, error, ms }) => {
+    if (error) failures.push(`${name}: ${check}`);
+    const took = ms === undefined ? "" : `${(ms / 1000).toFixed(1)} s`;
+    return `   ${error ? "FAIL" : "ok  "} ${took.padStart(8)}  ${check}${error ? `\n        ${error.replaceAll("\n", "\n        ")}` : ""}`;
+  });
+  results.push(...checks.results.map((result) => ({ ...result, path: name })));
+  console.log([`\n== ${name}: ${passed} of ${checks.results.length} checks passed`, ...lines].join("\n"));
+}
+
+/** One stack with its own outside world; its paths run one after another. */
+async function runLane({ lane }: { lane: PathName[] }): Promise<void> {
+  const laneName = lane[0] ?? "";
+  const upstream = await startUpstream();
+  let closeStack = async (): Promise<void> => {};
+  const close = async (): Promise<void> => {
+    await closeStack();
+    await upstream.close();
+  };
+  cleanUps.push(() => closeStack());
+  try {
+    const stack = await startStack({
+      runId: `${runId}-${laneName}`,
+      onCreated: (created) => {
+        closeStack = created.close;
+      },
+    });
+    let seed: Seed | undefined;
+    if (needsOldSeed({ lane })) {
+      seed = await inLane({
+        name: `seed for ${lane.join(", ")}`,
+        run: async () => {
+          try {
+            return await seedInstance({ stack, upstream });
+          } catch (error) {
+            // Keeps what the old release logged.
+            await stack.removePods({ keep: (pod) => keepLogs({ pod }) });
+            throw error;
+          }
+        },
+      });
     }
-    await stack.removePods();
-    step(`${name}: ${checks.results.filter((result) => !result.error).length} of ${checks.results.length} checks passed`);
-    for (const { name: check, error } of checks.results) {
-      console.log(`   ${error ? "FAIL" : "ok  "} ${check}${error ? `\n        ${error.replaceAll("\n", "\n        ")}` : ""}`);
-      if (error) failures.push(`${name}: ${check}`);
+    for (const name of lane) {
+      if (stopping) return;
+      await inLane({
+        name,
+        run: async () => {
+          const checks = createChecks();
+          try {
+            if (seed) await stack.restore({ name: "seeded" });
+            upstream.webhooks.length = 0;
+            await phase({
+              what: `${name}: the whole path`,
+              run: () =>
+                RUNNERS[name]({
+                  stack,
+                  upstream,
+                  checks,
+                  seed: () => {
+                    if (!seed) throw new Error(`${name} has no seed`);
+                    return seed;
+                  },
+                }),
+            });
+          } catch (error) {
+            checks.results.push({ name: "the path completes", error: String(error) });
+            console.error(`the path stopped: ${String(error)}`);
+          }
+          try {
+            await stack.removePods({ keep: (pod) => keepLogs({ pod }) });
+          } catch (error) {
+            checks.results.push({ name: "the path cleans up", error: String(error) });
+          }
+          report({ name, checks });
+        },
+      });
     }
+  } catch (error) {
+    // Before any path ran: none of them did.
+    for (const name of lane) {
+      const checks = createChecks();
+      checks.results.push({ name: "the stack is seeded", error: String(error) });
+      inLane({ name, run: async () => report({ name, checks }) });
+    }
+  } finally {
+    await close();
   }
+}
+
+/** Fetch what is missing at once, instead of one image whenever a path first needs it. */
+async function pullImages({ images }: { images: string[] }): Promise<void> {
+  await Promise.all(
+    [...new Set(images)].map(async (image) => {
+      const present = await docker({ args: ["image", "inspect", "-f", "{{.Id}}", image], allowFailure: true });
+      if (!present.startsWith("sha256:")) await docker({ args: ["pull", "-q", image] });
+    }),
+  );
+}
+
+prefixLaneOutput();
+const lanes = lanesFor({ paths });
+const onOldData = lanes.some((lane) => needsOldSeed({ lane }));
+try {
+  await phase({
+    what: "pulling images",
+    run: () =>
+      pullImages({
+        images: [
+          POSTGRES_IMAGE,
+          REDIS_IMAGE,
+          ...(onOldData ? [options.to as string, options.from, options["from-satellite"]] : []),
+          ...(paths.includes("candidate") ? [options.candidate] : []),
+          ...(paths.includes("candidate-fresh") ? [options["candidate-browser"], browserImage] : []),
+          ...(paths.includes("new-satellite") ? [newSatellite] : []),
+        ],
+      }),
+  });
+  if (onOldData) target = await stamp({ image: options.to });
+  if (paths.includes("candidate-fresh")) browserTarget = await stamp({ image: browserImage });
+  const waiting = [...lanes];
+  const work = async (): Promise<void> => {
+    for (let lane = waiting.shift(); lane && !stopping; lane = waiting.shift()) await runLane({ lane });
+  };
+  await Promise.all(Array.from({ length: CONCURRENT_LANES }, work));
 } finally {
   await stop();
 }
 
 console.log("\n== timings");
-for (const { what, ms } of timings) console.log(`   ${(ms / 1000).toFixed(1).padStart(7)} s  ${what}`);
+for (const { lane, what, ms } of timings.toSorted((a, b) => a.lane.localeCompare(b.lane))) {
+  console.log(`   ${(ms / 1000).toFixed(1).padStart(7)} s  ${lane.padEnd(16)} ${what}`);
+}
+console.log(`   ${((Date.now() - startedAt) / 1000).toFixed(1).padStart(7)} s  total`);
+console.log("\n== slowest checks");
+for (const { path: name, name: check, ms = 0 } of results.toSorted((a, b) => (b.ms ?? 0) - (a.ms ?? 0)).slice(0, 15)) {
+  console.log(`   ${(ms / 1000).toFixed(1).padStart(7)} s  ${name.padEnd(16)} ${check}`);
+}
 if (failures.length > 0) {
   console.error(`\n${failures.length} upgrade check(s) failed:\n${failures.map((failure) => ` - ${failure}`).join("\n")}`);
   process.exitCode = 1;
