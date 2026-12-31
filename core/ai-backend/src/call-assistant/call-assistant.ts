@@ -35,7 +35,7 @@ import {
   ANSWER_TOOL_NAME,
   composeAnswerTool,
   hasStrictLine,
-  isReadableAnswer,
+  isUsableAnswer,
   readComposeAnswer,
   readRespondAnswer,
   respondAnswerTool,
@@ -245,6 +245,14 @@ export function respondSystemPrompt({
   );
 }
 
+/** The message with the answer tool's call: it has no result, so it cannot be sent again. */
+const handsOver = (message: ModelMessage) =>
+  message.role === "assistant" &&
+  Array.isArray(message.content) &&
+  message.content.some(
+    (part) => part.type === "tool-call" && part.toolName === ANSWER_TOOL_NAME,
+  );
+
 /** What a finished (or cut off) run of the model produced. */
 interface Run {
   attempts: Attempt[];
@@ -280,6 +288,8 @@ export function createCallAssistant(
     prompt,
     signal: callerSignal,
     kind,
+    maxWords,
+    locale,
     answerTool,
   }: {
     userId: string;
@@ -288,6 +298,8 @@ export function createCallAssistant(
     prompt: string;
     signal: AbortSignal;
     kind: "respond" | "compose";
+    maxWords: number;
+    locale: string;
     /** The tool the model hands its answer over with. */
     answerTool: Tool;
   }): Promise<Run> {
@@ -467,7 +479,7 @@ export function createCallAssistant(
       const done =
         first !== undefined &&
         (first.finishReason === "content-filter" ||
-          isReadableAnswer({ kind, answer: first.answer }) ||
+          isUsableAnswer({ kind, answer: first.answer, maxWords, locale }) ||
           hasStrictLine({ attempt: first }));
       // A weak server or model: ONE more request with only the answer tool,
       // under the same time budget and spend cap.
@@ -482,7 +494,7 @@ export function createCallAssistant(
             await attempt({
               messages: [
                 ...(soFar.length > 0
-                  ? soFar
+                  ? soFar.filter((message) => !handsOver(message))
                   : [{ role: "user" as const, content: prompt }]),
                 { role: "user", content: ANSWER_NOW },
               ],
@@ -551,6 +563,8 @@ export function createCallAssistant(
           wrapUntrustedData({ source: "call.variables", data: variables }),
         signal,
         kind: "compose",
+        maxWords,
+        locale,
         answerTool: composeAnswerTool(),
       });
       const written = readComposeAnswer({ attempts, maxWords, locale });
@@ -589,6 +603,8 @@ export function createCallAssistant(
           wrapUntrustedData({ source: "call.transcript", data: transcript }),
         signal,
         kind: "respond",
+        maxWords,
+        locale,
         answerTool: respondAnswerTool({ allowedActions }),
       });
       const reply = readRespondAnswer({

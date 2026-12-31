@@ -84,16 +84,31 @@ const RespondAnswerSchema = z.object({
 });
 const ComposeAnswerSchema = z.object({ text: z.string().nullish() });
 
+/** Nothing to say, or nothing that may be said: worth asking once more. */
+const isWorthAnother = (reason: CallNoAnswerReason | undefined) =>
+  reason === "empty" || reason === "unusable";
+
 /** True when the arguments could be read, so no second request is needed. */
-export function isReadableAnswer({
+export function isUsableAnswer({
   kind,
   answer,
-}: {
+  maxWords,
+  locale,
+}: Speech & {
   kind: "respond" | "compose";
   answer: unknown;
 }): boolean {
   const schema = kind === "respond" ? RespondAnswerSchema : ComposeAnswerSchema;
-  return schema.safeParse(answer).success;
+  const parsed = schema.safeParse(answer);
+  if (!parsed.success) return false;
+  if ("kind" in parsed.data && parsed.data.kind !== "speak") return true;
+  const said = speakable({
+    text: parsed.data.text ?? "",
+    prose: false,
+    maxWords,
+    locale,
+  });
+  return said.kind !== "none" || !isWorthAnother(said.reason);
 }
 
 /** True when the run's text already is a decision in the strict form. */
@@ -164,19 +179,23 @@ export function readRespondAnswer({
       ? { kind: "action", action: offered }
       : { kind: "none", reason: "action-not-offered" };
   };
+  let nothing: CallConversationReply | undefined;
   for (const attempt of attempts) {
     const parsed = RespondAnswerSchema.safeParse(attempt.answer);
     if (!parsed.success) continue;
     if (parsed.data.kind === "unclear")
       return { kind: "none", reason: "not-understood" };
     if (parsed.data.kind === "action") return action(parsed.data.action ?? "");
-    return speakable({
+    const said = speakable({
       text: parsed.data.text ?? "",
       prose: false,
       maxWords,
       locale,
     });
+    if (said.kind !== "none" || !isWorthAnother(said.reason)) return said;
+    nothing = said;
   }
+  if (nothing) return nothing;
   const replies = readable(attempts).map((attempt) => readReply(attempt));
   const chosen =
     replies.find((reply) => reply.protocol) ??
@@ -222,11 +241,15 @@ export function readComposeAnswer({
           reason: result.kind === "none" ? result.reason : ("unusable" as const),
         };
   };
+  let nothing: ReturnType<typeof finish> | undefined;
   for (const attempt of attempts) {
     const parsed = ComposeAnswerSchema.safeParse(attempt.answer);
-    if (parsed.success)
-      return finish({ text: parsed.data.text ?? "", prose: false });
+    if (!parsed.success) continue;
+    const result = finish({ text: parsed.data.text ?? "", prose: false });
+    if (!isWorthAnother(result.reason)) return result;
+    nothing = result;
   }
+  if (nothing) return nothing;
   const candidates = readable(attempts).filter(
     (attempt) => attempt.text.trim() !== "",
   );

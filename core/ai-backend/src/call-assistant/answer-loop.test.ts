@@ -261,12 +261,13 @@ describe("the terminal answer tool", () => {
   });
 
   it.each([
-    [{ kind: "unclear" }, "not-understood"],
-    [{ kind: "speak", text: "  " }, "empty"],
-    [{ kind: "speak", text: "Ich habe den Alarm bestätigt." }, "claimed-change"],
+    [{ kind: "unclear" }, "not-understood", 1],
+    [{ kind: "speak", text: "  " }, "empty", 2],
+    [{ kind: "speak", text: "Ich habe den Alarm bestätigt." }, "claimed-change", 1],
     [
       { kind: "speak", text: "Leider kann ich dabei nicht helfen." },
       "refused",
+      1,
     ],
     [
       {
@@ -274,16 +275,17 @@ describe("the terminal answer tool", () => {
         text: "Der Schlüssel ist sk-abcdefghijklmnopqrstuvwxyz123456 bitte.",
       },
       "unusable",
+      2,
     ],
-    [{ kind: "speak", text: THINKING }, "unusable"],
-  ])("says why %j is not spoken", async (answer, reason) => {
+    [{ kind: "speak", text: THINKING }, "unusable", 2],
+  ])("says why %j is not spoken (%s, %i requests)", async (answer, reason, asked) => {
     const { engine, requests } = setup({ script: [reply({ answer })] });
     expect(await engine.respond(ask())).toMatchObject({
       kind: "none",
       reason,
-      diagnostics: { finishReason: "tool-calls", steps: 1, tools: [] },
+      diagnostics: { finishReason: "tool-calls", steps: asked, tools: [] },
     });
-    expect(requests).toHaveLength(1);
+    expect(requests).toHaveLength(asked);
   });
 
   it("requires the answer tool, and only it, on the last step", async () => {
@@ -321,6 +323,27 @@ describe("a model that does not call the answer tool", () => {
     expect(toolNames(requests[1]!)).toEqual([ANSWER_TOOL_NAME]);
     expect(requests[1]!.toolChoice).toEqual({ type: "required" });
     expect(recorded).toEqual([{ inputTokens: 20, outputTokens: 10 }]);
+  });
+
+  it.each([
+    ["without words", { kind: "speak" }],
+    ["with its thinking", { kind: "speak", text: THINKING }],
+    ["that cannot be read", { kind: 7 }],
+  ])("is asked once more after an answer %s", async (_name, answer) => {
+    const { engine, requests } = setup({
+      script: [reply({ answer }), reply({ answer: { kind: "speak", text: ANSWER } })],
+    });
+    expect(await engine.respond(ask())).toEqual({ kind: "speak", text: ANSWER });
+    expect(requests).toHaveLength(2);
+    // A call without a result would make the server reject the request.
+    expect(JSON.stringify(requests[1]!.prompt)).not.toContain('"tool-call"');
+  });
+
+  it("is asked once more for a text without words", async () => {
+    const { engine } = setup({
+      script: [reply({ answer: { text: "" } }), reply({ answer: { text: ANSWER } })],
+    });
+    expect((await engine.compose(compose())).text).toBe(ANSWER);
   });
 
   it("keeps what it looked up for the second request", async () => {
