@@ -167,9 +167,11 @@ export function UserChannelCard({
     await onDisconnect(channel.strategyId);
   };
 
+  // A channel nobody has set up yet opens with suggestions, not with changes: a
+  // person who only looks at it has nothing to save or to lose.
   const configDirty =
     sortedEntries({ value: userConfig }) !==
-    sortedEntries({ value: channel.userConfig ?? {} });
+    sortedEntries({ value: channel.userConfig ?? openingConfig() });
   const handleSaveConfig = async () => {
     const saved = userConfig;
     try {

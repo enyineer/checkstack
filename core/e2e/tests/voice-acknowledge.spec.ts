@@ -94,6 +94,9 @@ test("the phone card starts on on-call alerts only and keeps a wider choice", as
   await expect(card.getByText("On-call alerts only")).toBeVisible({ timeout: 30_000 });
   await card.getByRole("button", { name: "Channel settings" }).click();
   await expect(page.getByText(/On-call alerts always come through/)).toBeVisible();
+  // The suggested time zone alone is no unsaved change.
+  await expect(page.getByRole("combobox", { name: /Time zone/ })).not.toContainText("Not set");
+  await expect(page.getByText("Unsaved changes")).toHaveCount(0);
   await shot({ page, name: "desktop-phone-default" });
 
   await page.getByRole("combobox", { name: "What to send here" }).click();
@@ -180,6 +183,8 @@ test("a key press on a phone call acknowledges the notification it was placed fo
   });
   expect(channels.find((channel) => channel.strategyId === "voice.voice")?.userConfig).toEqual({
     phoneNumber: NUMBER,
+    // Filled in from the browser, so calls can say local times.
+    timeZone: expect.any(String),
   });
   await orpc({
     request,

@@ -197,4 +197,22 @@ describe("UserChannelCard time zone", () => {
       { nickname: "ops", timeZone: browserTimeZone() },
     ]);
   });
+
+  it("is a suggestion, not an unsaved change, before a first setup", () => {
+    const view = render(
+      card({
+        value: channel({
+          userConfig: undefined,
+          userConfigSchema: {
+            type: "object",
+            properties: {
+              timeZone: { type: "string", title: "Time zone", "x-time-zone": true },
+            },
+          },
+        }),
+      }),
+    );
+    fireEvent.click(view.getByRole("button", { name: "Channel settings" }));
+    expect(view.queryByText(/unsaved changes/i)).toBeNull();
+  });
 });
