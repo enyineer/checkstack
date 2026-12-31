@@ -12,8 +12,10 @@
  *   `Textarea`-like controls. Every control shares one height; pass
  *   `controlSize="sm"` for the dense variant.
  * - `hand-rolled-form-row`: a grid / flex container whose direct children
- *   hold two or more labeled controls. Use `FormGrid` with `FormRow`
- *   children so labels, controls and help share row tracks (subgrid).
+ *   hold two or more labeled controls, also through a component of the same
+ *   file that is only such a container around its `children`. Use `FormGrid`
+ *   with `FormRow` children so labels, controls and help share row tracks
+ *   (subgrid).
  */
 
 export type FormLayoutRule =
@@ -218,6 +220,24 @@ function isInlinePair({ node }: { node: JsxNode }): boolean {
   return isFlex && !tokens.some((token) => FLEX_COLUMN.test(token));
 }
 
+/**
+ * Components of this file that are nothing but a grid / flex row around their
+ * `children`: what stands between their tags is laid out by that row.
+ */
+function rowWrappers({ source, tree }: { source: string; tree: JsxNode[] }): Set<string> {
+  const names = new Set<string>();
+  for (const node of walk({ nodes: tree })) {
+    if (!isRowContainer({ node })) continue;
+    if (!/^\s*\{\s*children\s*\}\s*<\//.test(source.slice(node.tag.end + 1))) continue;
+    const declarations = [
+      ...source.slice(0, node.tag.start).matchAll(/(?:const|function)\s+([A-Z]\w*)/g),
+    ];
+    const name = declarations.at(-1)?.[1];
+    if (name) names.add(name);
+  }
+  return names;
+}
+
 function lineOf({ source, index }: { source: string; index: number }): number {
   let line = 1;
   for (let cursor = 0; cursor < index; cursor++) if (source[cursor] === "\n") line++;
@@ -246,8 +266,10 @@ export function auditFormLayout({ source }: { source: string }): FormLayoutFindi
     }
   }
 
-  for (const node of walk({ nodes: buildTree({ tags }) })) {
-    if (!isRowContainer({ node })) continue;
+  const tree = buildTree({ tags });
+  const wrappers = rowWrappers({ source: clean, tree });
+  for (const node of walk({ nodes: tree })) {
+    if (!isRowContainer({ node }) && !wrappers.has(node.tag.name)) continue;
     const labeled = node.children.filter(
       (child) =>
         !isInlinePair({ node: child }) &&

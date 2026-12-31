@@ -72,5 +72,39 @@ export function misalignedControlRows(): string[] {
       }
     }
   }
+  // Fields side by side in a grid (a form in columns): their controls sit on one
+  // line too, however long the help above one of them is.
+  /** The one labeled field a cell of a grid holds, or nothing. */
+  const fieldOf = (cell: Element) => {
+    if (cell.querySelectorAll("label").length !== 1) return;
+    const control = [...cell.querySelectorAll(FIELDS)].find((candidate) => {
+      const box = candidate.getBoundingClientRect();
+      return (
+        (candidate as HTMLElement).checkVisibility({ visibilityProperty: true }) &&
+        box.width > 1 &&
+        box.height > 1 &&
+        box.height <= ONE_LINE_PX
+      );
+    });
+    if (!control) return;
+    const box = control.getBoundingClientRect();
+    return { name: nameOf(control), middle: box.top + box.height / 2, cell: cell.getBoundingClientRect() };
+  };
+
+  for (const grid of document.querySelectorAll("body *")) {
+    if (grid.childElementCount < 2 || !getComputedStyle(grid).display.endsWith("grid")) continue;
+    const fields = [...grid.children].map((cell) => fieldOf(cell)).filter((field) => field !== undefined);
+    for (const [index, field] of fields.entries()) {
+      for (const other of fields.slice(index + 1)) {
+        const sideBySide =
+          (field.cell.right <= other.cell.left || other.cell.right <= field.cell.left) &&
+          field.cell.top < other.cell.bottom &&
+          other.cell.top < field.cell.bottom;
+        const offset = Math.abs(field.middle - other.middle);
+        if (!sideBySide || offset <= TOLERANCE_PX) continue;
+        found.add(`${field.name} and ${other.name} are ${offset.toFixed(1)}px apart`);
+      }
+    }
+  }
   return [...found];
 }

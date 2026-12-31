@@ -4,7 +4,12 @@ import { Link } from "react-router";
 import { ExternalLink, KeyRound } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi, authRoutes } from "@checkstack/auth-common";
-import { resolveRoute, APP_DOC_SLUGS, docsPath, requiredMessage } from "@checkstack/common";
+import {
+  resolveRoute,
+  APP_DOC_SLUGS,
+  docsPath,
+  requiredMessage,
+} from "@checkstack/common";
 import {
   Select,
   SelectContent,
@@ -71,18 +76,18 @@ export const RunAsServiceAccountPicker: React.FC<
   const hasNoApplications = read.state === "ready" && applications.length === 0;
 
   return (
-    <div className="space-y-2">
-      <FormRow
-        label="Runs as"
-        htmlFor="runAs"
-        hint="The service account whose permissions it uses."
-        more={AUTOMATION_FIELD_HELP["automation.runAs"]}
-        error={
-          showError && !hasNoApplications && !unavailable
-            ? requiredMessage({ field: "service account", verb: "choose" })
-            : undefined
-        }
-      >
+    <FormRow
+      label="Runs as"
+      htmlFor="runAs"
+      hint="The service account whose permissions it uses."
+      more={AUTOMATION_FIELD_HELP["automation.runAs"]}
+      error={
+        showError && !hasNoApplications && !unavailable
+          ? requiredMessage({ field: "service account", verb: "choose" })
+          : undefined
+      }
+    >
+      <div className="space-y-2">
         <Select
           value={value ?? null}
           onValueChange={onValueChange}
@@ -98,7 +103,9 @@ export const RunAsServiceAccountPicker: React.FC<
           >
             <SelectValue
               placeholder={
-                isLoading ? "Loading service accounts..." : "Select a service account"
+                isLoading
+                  ? "Loading service accounts..."
+                  : "Select a service account"
               }
             />
           </SelectTrigger>
@@ -114,49 +121,49 @@ export const RunAsServiceAccountPicker: React.FC<
             ))}
           </SelectContent>
         </Select>
-      </FormRow>
 
-      {read.state === "error" ? (
-        <QueryErrorState
-          error={read.error}
-          resource="service accounts"
-          onRetry={() => void read.refetch()}
-        />
-      ) : read.state === "denied" ? (
-        <p className="text-xs text-muted-foreground">
-          You are not allowed to list service accounts, so you cannot choose
-          one here.
-        </p>
-      ) : hasNoApplications ? (
-        <EmptyState
-          icon={<KeyRound className="h-7 w-7" />}
-          title="No service accounts available"
-          description={
-            <>
-              An automation runs with the permissions of a service account, and
-              there is none you may use yet. Create one under Applications, or
-              ask an admin for one, then come back here.
-            </>
-          }
-          actions={
-            <>
-              <Button size="sm" variant="secondary" asChild>
-                <Link to={APPLICATIONS_ADMIN_ROUTE}>Open Applications</Link>
-              </Button>
-              <a
-                href={DOCS_SERVICE_ACCOUNTS}
-                target="_blank"
-                rel="noreferrer"
-              >
-                <Button size="sm" variant="ghost">
-                  Learn more
-                  <ExternalLink className="ml-1 h-3.5 w-3.5" />
+        {read.state === "error" ? (
+          <QueryErrorState
+            error={read.error}
+            resource="service accounts"
+            onRetry={() => void read.refetch()}
+          />
+        ) : read.state === "denied" ? (
+          <p className="text-xs text-muted-foreground">
+            You are not allowed to list service accounts, so you cannot choose
+            one here.
+          </p>
+        ) : hasNoApplications ? (
+          <EmptyState
+            icon={<KeyRound className="h-7 w-7" />}
+            title="No service accounts available"
+            description={
+              <>
+                An automation runs with the permissions of a service account,
+                and there is none you may use yet. Create one under
+                Applications, or ask an admin for one, then come back here.
+              </>
+            }
+            actions={
+              <>
+                <Button size="sm" variant="secondary" asChild>
+                  <Link to={APPLICATIONS_ADMIN_ROUTE}>Open Applications</Link>
                 </Button>
-              </a>
-            </>
-          }
-        />
-      ) : null}
-    </div>
+                <a
+                  href={DOCS_SERVICE_ACCOUNTS}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <Button size="sm" variant="ghost">
+                    Learn more
+                    <ExternalLink className="ml-1 h-3.5 w-3.5" />
+                  </Button>
+                </a>
+              </>
+            }
+          />
+        ) : null}
+      </div>
+    </FormRow>
   );
 };

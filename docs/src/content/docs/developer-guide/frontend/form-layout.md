@@ -140,9 +140,9 @@ import { SuggestInput } from "@checkstack/ui";
 
 | Guard | Fails when |
 | --- | --- |
-| `core/e2e/tests/page-frame.spec.ts` and `bun run check:storybook` | controls side by side in a row are not on one line, measured on every page and in every story |
+| `core/e2e/tests/page-frame.spec.ts` and `bun run check:storybook` | controls side by side in a flex row, or labeled fields side by side in a grid, are not on one line, measured on every page and in every story |
 | `core/ui/src/components/shared-layout.guard.test.tsx` | a shared component sets `self-*` on itself |
-| `scripts/form-layout.test.ts` | frontend code has a raw `<label>` (use `Label` or `FormRow`), a `<datalist>` or `list=` on an input, an `h-*` class on a control, or a grid / flex container whose direct children hold two or more labeled controls (use `FormGrid`) |
+| `scripts/form-layout.test.ts` | frontend code has a raw `<label>` (use `Label` or `FormRow`), a `<datalist>` or `list=` on an input, an `h-*` class on a control, or a grid / flex container whose direct children hold two or more labeled controls, also through a component of the same file that only wraps its `children` in one (use `FormGrid`) |
 | `scripts/form-parts.test.ts` | a label, hint or placeholder says "optional", an input is padded for a hand-placed icon, a `<form>` lets the browser report problems, or a page guards unsaved changes without a save bar |
 | `core/ui/src/components/controlHeight.test.tsx` | a control in `@checkstack/ui` does not carry the shared height, or carries another `h-*` |
 | `bun run check:storybook` | rows side by side in a `FormGrid` story do not share their control top (measured in Chromium) |

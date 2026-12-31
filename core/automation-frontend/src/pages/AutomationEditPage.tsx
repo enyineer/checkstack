@@ -68,6 +68,7 @@ import {
   StepPanelProvider,
   SectionCard,
   EditorSaveBar,
+  FormGrid,
   FormRow,
   useSaveShortcut,
   Popover,
@@ -1340,8 +1341,6 @@ const MoreActions: React.FC<{
 /** One row of settings, up to three side by side. */
 const MetadataRow: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <section className="p-4">
-    <div className="grid grid-cols-1 items-start gap-x-4 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
-      {children}
-    </div>
+    <FormGrid className="xl:grid-cols-3 xl:[&>*:nth-child(3)]:mt-0">{children}</FormGrid>
   </section>
 );

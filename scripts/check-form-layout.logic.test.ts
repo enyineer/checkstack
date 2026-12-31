@@ -35,6 +35,36 @@ describe("auditFormLayout", () => {
     expect(rules({ source })).toEqual(["hand-rolled-form-row"]);
   });
 
+  test("flags a local component that is the grid around labeled children", () => {
+    const source = `
+      const Columns = ({ children }) => (
+        <section className="p-4">
+          <div className="grid gap-3 sm:grid-cols-2">{children}</div>
+        </section>
+      );
+      const Page = () => (
+        <Columns>
+          <FormRow label="A"><Input /></FormRow>
+          <FormRow label="B"><Input /></FormRow>
+        </Columns>
+      );`;
+    expect(rules({ source })).toEqual(["hand-rolled-form-row"]);
+  });
+
+  test("accepts a local component that puts its children into a FormGrid", () => {
+    const source = `
+      function Columns({ children }) {
+        return <section><FormGrid columns={2}>{children}</FormGrid></section>;
+      }
+      const Page = () => (
+        <Columns>
+          <FormRow label="A"><Input /></FormRow>
+          <FormRow label="B"><Input /></FormRow>
+        </Columns>
+      );`;
+    expect(rules({ source })).toEqual([]);
+  });
+
   test("flags a flex row of labeled FormRows", () => {
     const source = `
       <div className="flex gap-3">

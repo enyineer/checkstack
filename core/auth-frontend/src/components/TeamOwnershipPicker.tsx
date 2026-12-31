@@ -1,7 +1,7 @@
 import React, { useEffect } from "react";
 import { NO_TEAM_LABEL } from "@checkstack/common";
 import {
-  Label,
+  FormRow,
   Select,
   SelectContent,
   SelectItem,
@@ -76,6 +76,7 @@ export const TeamOwnershipPicker: React.FC<TeamOwnershipPickerProps> = ({
   disabled = false,
 }) => {
   const authClient = usePluginClient(AuthApi);
+  const controlId = React.useId();
   const teamsRead = authClient.getMyTeams.useGatedQuery({});
   // Ready rows only; a failed read is reported below, never as "you are not
   // a member of any team".
@@ -122,13 +123,22 @@ export const TeamOwnershipPicker: React.FC<TeamOwnershipPickerProps> = ({
     }
   }, [allowGlobal, value, teams, onChange]);
 
+  // Every state is one `FormRow`, so the picker takes its place in a form's
+  // columns like any other field.
+  const row = ({
+    children,
+    ...rest
+  }: Partial<React.ComponentProps<typeof FormRow>> & { children: React.ReactNode }) => (
+    <FormRow label={label} htmlFor={controlId} icon={<Users2 className="h-3.5 w-3.5" />} {...rest}>
+      {children}
+    </FormRow>
+  );
+
   // Only block on the INITIAL teams load. Re-resolving eligible teams after the
   // selected systems change keeps the previous list (see `keepPrevious`), so
   // the picker stays mounted instead of flashing this loading row.
   if (teamsRead.state === "loading") {
-    return (
-      <Spinner label="Loading teams..." />
-    );
+    return row({ children: <Spinner label="Loading teams..." /> });
   }
 
   const failedRead =
@@ -138,68 +148,65 @@ export const TeamOwnershipPicker: React.FC<TeamOwnershipPickerProps> = ({
         ? managingRead
         : undefined;
   if (failedRead) {
-    return (
-      <QueryErrorState
-        compact
-        error={failedRead.error}
-        resource="your teams"
-        onRetry={() => void failedRead.refetch()}
-      />
-    );
+    return row({
+      children: (
+        <QueryErrorState
+          compact
+          error={failedRead.error}
+          resource="your teams"
+          onRetry={() => void failedRead.refetch()}
+        />
+      ),
+    });
   }
 
   const restrictedEmpty = restricting && teams.length === 0;
 
   // No valid team to pick and global creation isn't allowed.
   if (teams.length === 0 && !allowGlobal) {
-    return (
-      <FormError className="flex items-center gap-1.5">
-        <AlertCircle className="h-3.5 w-3.5" />
-        {restrictedEmpty
-          ? "None of your teams manages the systems you chose."
-          : "You are not in a team that may create this. Ask an administrator to add you to one."}
-      </FormError>
-    );
+    return row({
+      children: (
+        <FormError className="flex items-center gap-1.5">
+          <AlertCircle className="h-3.5 w-3.5" />
+          {restrictedEmpty
+            ? "None of your teams manages the systems you chose."
+            : "You are not in a team that may create this. Ask an administrator to add you to one."}
+        </FormError>
+      ),
+    });
   }
 
   // No teams to choose from, but global creation is allowed: make it explicit.
   // Distinguish the cause — "you belong to no team" vs "your teams don't manage
   // the selected parent" — so the user understands why there's nothing to pick.
   if (teams.length === 0) {
-    return (
-      <div className="space-y-1.5">
-        <Label className="flex items-center gap-1.5">
-          <Users2 className="h-3.5 w-3.5" />
-          {label}
-        </Label>
+    return row({
+      children: (
         <p className="text-sm text-muted-foreground">
           {restrictedEmpty
             ? `None of your teams manages the systems you chose, so it will not belong to a team. ${NO_TEAM_ACCESS}`
             : `You are not in a team, so it will not belong to a team. ${NO_TEAM_ACCESS}`}
         </p>
-      </div>
-    );
+      ),
+    });
   }
 
   const selectValue = value ?? (allowGlobal ? GLOBAL_VALUE : "");
 
-  return (
-    <div className="space-y-1.5">
-      <Label className="flex items-center gap-1.5">
-        <Users2 className="h-3.5 w-3.5" />
-        {label}
-        {!allowGlobal && (
-          <span className="text-destructive" aria-hidden>
-            *
-          </span>
-        )}
-      </Label>
+  return row({
+    required: !allowGlobal,
+    hint:
+      selectValue === GLOBAL_VALUE
+        ? NO_TEAM_ACCESS
+        : "This team can change it and share it with other teams. Everyone who can see it still can.",
+    error: error ?? undefined,
+    children: (
       <Select
         value={selectValue}
         onValueChange={(v) => onChange(v === GLOBAL_VALUE ? null : v)}
         disabled={disabled}
       >
-        <SelectTrigger aria-label={label}>
+        <SelectTrigger id={controlId} aria-label={label}>
           <SelectValue
             placeholder={allowGlobal ? NO_TEAM_LABEL : "Choose a team"}
           />
@@ -215,17 +222,6 @@ export const TeamOwnershipPicker: React.FC<TeamOwnershipPickerProps> = ({
           ))}
         </SelectContent>
       </Select>
-      <p className="text-xs text-muted-foreground">
-        {selectValue === GLOBAL_VALUE
-          ? NO_TEAM_ACCESS
-          : "This team can change it and share it with other teams. Everyone who can see it still can."}
-      </p>
-      {error && (
-        <FormError className="flex items-center gap-1.5 text-xs">
-          <AlertCircle className="h-3.5 w-3.5" />
-          {error}
-        </FormError>
-      )}
-    </div>
-  );
+    ),
+  });
 };
