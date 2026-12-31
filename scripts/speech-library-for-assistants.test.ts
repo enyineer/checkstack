@@ -11,9 +11,10 @@ import { fliteEntry } from "../plugins/speech-flite-backend/src/entries.ts";
 import { kittenEntry, kokoroEntry, kokoroGermanEntry } from "../plugins/speech-neural-backend/src/entries.ts";
 import { openAiEntry, selfHostedEntry } from "../plugins/speech-openai-compatible-backend/src/entries.ts";
 import { whisperEntry } from "../plugins/speech-whisper-backend/src/entries.ts";
+import { tinyasrEntry } from "../plugins/speech-tinyasr-backend/src/entries.ts";
 
 const entries = [
-  kokoroEntry, kokoroGermanEntry, kittenEntry, whisperEntry, espeakEntry, fliteEntry, selfHostedEntry, openAiEntry,
+  kokoroEntry, kokoroGermanEntry, kittenEntry, tinyasrEntry, whisperEntry, espeakEntry, fliteEntry, selfHostedEntry, openAiEntry,
 ];
 
 const library = SpeechLibrarySchema.parse({

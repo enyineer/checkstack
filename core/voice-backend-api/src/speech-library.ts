@@ -84,6 +84,11 @@ export const SpeechArtifactSchema = z.object({
     spdx: z.string().min(1),
     url: z.string().url().optional(),
   }),
+  /**
+   * What the file is, in words, for lists of downloads ("Speech and silence
+   * detection"). Only needed where no voice, variant or pack names it.
+   */
+  label: z.string().min(1).max(120).optional(),
   /** For `file` and `gz`: the name it is stored under. */
   fileName: z.string().max(120).optional(),
   /**

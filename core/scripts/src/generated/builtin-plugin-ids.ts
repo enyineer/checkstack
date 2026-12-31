@@ -102,6 +102,7 @@ export const BUILTIN_PLUGIN_IDS: readonly string[] = [
   "speech-flite",
   "speech-neural",
   "speech-openai-compatible",
+  "speech-tinyasr",
   "speech-whisper",
   "status-page",
   "statuspage",

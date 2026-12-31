@@ -1,0 +1,11 @@
+TinyASR speech recognition
+
+checkstack-tinyasr is built from the tinyasr library
+(https://github.com/dkaraush/tinyasr), licensed under Apache-2.0 (tinyasr-LICENSE).
+
+The language packs (https://huggingface.co/TelegramMessenger/TinyASR,
+Apache-2.0) are downloaded only when an administrator installs them. They were
+trained on the YODAS dataset (https://huggingface.co/datasets/espnet/yodas,
+CC BY 3.0, https://creativecommons.org/licenses/by/3.0/). Silero voice activity
+detection (https://github.com/snakers4/silero-vad) is licensed under MIT
+(silero-vad-LICENSE).

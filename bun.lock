@@ -4615,6 +4615,7 @@
         "@checkstack/speech-espeak-backend": "workspace:*",
         "@checkstack/speech-flite-backend": "workspace:*",
         "@checkstack/speech-neural-backend": "workspace:*",
+        "@checkstack/speech-tinyasr-backend": "workspace:*",
         "@checkstack/speech-whisper-backend": "workspace:*",
         "@checkstack/storage-backend": "workspace:*",
         "@checkstack/storage-common": "workspace:*",

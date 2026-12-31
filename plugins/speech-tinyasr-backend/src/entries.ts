@@ -31,7 +31,9 @@ const artifactOf = ({
   id,
   file,
   license,
+  label,
 }: {
+  label?: string;
   id: string;
   file: TinyasrFile;
   license: SpeechArtifact["license"];
@@ -43,6 +45,7 @@ const artifactOf = ({
   };
   return {
     id,
+    ...(label === undefined ? {} : { label }),
     kind: "gz",
     fileName: file.fileName,
     unpackedBytes: file.unpackedSize,
@@ -149,6 +152,7 @@ export const tinyasrEntry: SpeechLibraryEntry = {
   artifacts: [
     artifactOf({
       id: TINYASR_VAD_ARTIFACT_ID,
+      label: "Speech and silence detection",
       file: TINYASR_VAD,
       license: VAD_LICENSE,
     }),

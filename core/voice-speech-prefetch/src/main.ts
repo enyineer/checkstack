@@ -23,6 +23,7 @@
 import { espeakEntry } from "@checkstack/speech-espeak-backend";
 import { fliteEntry } from "@checkstack/speech-flite-backend";
 import { NEURAL_ENTRIES } from "@checkstack/speech-neural-backend";
+import { tinyasrEntry } from "@checkstack/speech-tinyasr-backend";
 import { whisperEntry } from "@checkstack/speech-whisper-backend";
 import {
   desiredFromInstalls,
@@ -50,6 +51,7 @@ export const PREFETCH_ENTRIES: readonly SpeechLibraryEntry[] = [
   fliteEntry,
   espeakEntry,
   whisperEntry,
+  tinyasrEntry,
   ...NEURAL_ENTRIES,
 ];
 

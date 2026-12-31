@@ -38,6 +38,9 @@ export function speechFileTitle({
     item.artifactIds.includes(artifact.id),
   );
   if (pack !== undefined) return `${entry.meta.label}: ${pack.label}`;
+  if (artifact.label !== undefined) {
+    return `${entry.meta.label}: ${artifact.label}`;
+  }
   const known = MODEL_FILES[artifact.id];
   if (known !== undefined) return known;
   if (artifact.kind === "file" || artifact.kind === "gz")
