@@ -11,3 +11,4 @@ Automations in mode `queued` ("Wait, then run") now wait. Before, a new event st
 - A waiting run is listed as "Waiting for the run before it" (run status `pending`, with `queuedAt`) and can be canceled. Turning the automation off cancels what waits.
 - At most 100 runs wait per group and 1000 per automation. Events beyond that are counted, and one skipped run with the reason records each filled queue.
 - An automation page now says how many events were skipped while a run was active (mode `single`, the `parallel` limit or a full queue) and when the last one arrived. The same is `skippedEvents` in the API and for the assistant. The count starts over when the run settings change.
+- The notice after the upgrade names this change on instances that have a `queued` automation with a limit above 1.

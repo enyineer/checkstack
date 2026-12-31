@@ -7,6 +7,8 @@ import { notificationResourceAccessExtensionPoint } from "@checkstack/notificati
 import { hostServices } from "@checkstack/backend-api/host";
 import { createTriggerConfigReader } from "./trigger-config-reader";
 import { problemAutomationTemplates } from "./problem-templates";
+import { upgradeNoticeExtensionPoint } from "@checkstack/updates-backend-api";
+import { automationUpgradeNotices } from "./upgrade-notices";
 import {
   secretReferenceExtensionPoint,
 } from "@checkstack/secrets-backend-api";
@@ -810,6 +812,10 @@ export default createBackendPlugin({
         );
         for (const context of AUTOMATION_SCRIPT_CONTEXTS) {
           aiScriptContextExt.register(context);
+        }
+        const upgradeNotices = env.getExtensionPoint(upgradeNoticeExtensionPoint);
+        for (const notice of automationUpgradeNotices({ db: database })) {
+          upgradeNotices.register(notice);
         }
         const aiGuidanceExt = env.getExtensionPoint(aiGuidanceExtensionPoint);
         for (const section of buildAutomationGuidance()) {
