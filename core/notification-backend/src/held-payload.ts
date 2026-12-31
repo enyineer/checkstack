@@ -33,6 +33,10 @@ export const HeldNotificationPayloadSchema = z.object({
       }),
     )
     .optional(),
+  references: z
+    .array(z.object({ kind: z.string(), id: z.string() }))
+    .optional(),
+  timeZone: z.string().optional(),
   fields: z
     .array(
       z.object({

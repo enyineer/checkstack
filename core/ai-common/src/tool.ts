@@ -1,6 +1,12 @@
 import type { JsonSchemaNode } from "./preview-details";
 import { z } from "zod";
-import { pluginIconSchema, type PluginIcon, type Text } from "@checkstack/common";
+import {
+  pluginIconSchema,
+  type CallFactKey,
+  type CallNameLookup,
+  type PluginIcon,
+  type Text,
+} from "@checkstack/common";
 
 /**
  * Effect classification for an AI tool. REQUIRED on every tool and never
@@ -196,6 +202,10 @@ export interface AiTool<
   callAssistant?: boolean;
   /** A call assistant tool that is offered without discovery first. */
   callAssistantFirst?: boolean;
+  /** Read before a call's first model request, filled from the call's facts. */
+  callAssistantFacts?: Readonly<Record<string, CallFactKey>>;
+  /** Finds a missing call fact from a name in the call variables. */
+  callAssistantNameLookup?: CallNameLookup;
   /**
    * REQUIRED short, sentence-case human name of the tool ("List systems").
    * Shown in the chat status line, the approval / propose UI and tool pickers.

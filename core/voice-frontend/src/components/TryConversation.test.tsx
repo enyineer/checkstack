@@ -6,7 +6,7 @@ import {
 } from "@checkstack/test-utils-frontend";
 import { afterEach, describe, expect, it } from "bun:test";
 import { act, cleanup, fireEvent, waitFor } from "@testing-library/react";
-import { ProblemsApi } from "@checkstack/problems-common";
+import { ProblemsApi, type ProblemSummary } from "@checkstack/problems-common";
 import {
   VoiceApi,
   voiceAccess,
@@ -17,7 +17,7 @@ import {
 } from "@checkstack/voice-common";
 import { detailsText } from "../assistant-details.logic";
 import { AssistantDetailsView } from "./AssistantDetailsView";
-import { TryConversation } from "./TryConversation";
+import { TryConversation, problemInput } from "./TryConversation";
 
 const details: AssistantDetails = {
   connection: { name: "Office model", model: "small-model" },
@@ -142,4 +142,26 @@ describe("TryConversation", () => {
     await waitFor(() => expect(view.queryByText("Since noon.")).toBeNull());
   });
 
+});
+
+describe("problemInput", () => {
+  const problem: ProblemSummary = {
+    ...({} as ProblemSummary),
+    id: "p1",
+    systemId: "s1",
+    title: "Down",
+    severity: "critical",
+    openedAt: new Date(),
+  };
+
+  it("passes the ids of a real problem, and none for the sample", () => {
+    expect(problemInput({ problem }).facts).toEqual({
+      problem: "p1",
+      system: "s1",
+    });
+    expect(
+      problemInput({ problem: { ...problem, systemId: null } }).facts,
+    ).toEqual({ problem: "p1" });
+    expect(problemInput({ problem: undefined }).facts).toBeUndefined();
+  });
 });

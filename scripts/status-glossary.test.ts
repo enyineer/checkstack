@@ -86,6 +86,10 @@ const NOT_FOR_PEOPLE: ReadonlyArray<{ files: RegExp; reason: string }> = [
     files: /^core\/ai-backend\/src\/(chat\/system-prompt|builtin-skills\/index)\.ts$/,
     reason: "Prompts for an AI model.",
   },
+  {
+    files: /^core\/ai-backend\/src\/call-assistant\/languages\.ts$/,
+    reason: "Prompts for an AI model, which name the stored status values.",
+  },
   { files: /^core\/healthcheck-backend\/src\/heartbeat\.ts$/, reason: "SQL over the stored values." },
   { files: /^core\/slo-common\/src\/slo-objectives-frame\.ts$/, reason: "The status VALUES of a chart frame." },
   { files: /^core\/automation-common\/src\/variable-scope\.ts$/, reason: "A type for the script editor." },

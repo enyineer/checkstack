@@ -41,6 +41,7 @@ export interface JsonSchemaProperty extends JsonSchemaPropertyCore<JsonSchemaPro
   "x-options-style"?: "select" | "catalog"; // How resolved options render: a compact Select (default) or a browsable catalog modal showing each option's description
   "x-depends-on"?: string[]; // Field names this field depends on (triggers refetch)
   "x-hidden"?: boolean; // Field should be hidden in form (auto-populated)
+  "x-time-zone"?: boolean; // An IANA time zone list, prefilled with the browser's zone
   "x-searchable"?: boolean; // Shows search input for filtering dropdown options
   "x-editor-types"?: EditorType[]; // Available editor types for multi-type input
   "x-hidden-when"?: Record<string, string[]>; // Conditionally hide based on sibling field values

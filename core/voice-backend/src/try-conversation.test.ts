@@ -201,6 +201,21 @@ describe("tryConversation procedure", () => {
           }),
       },
       assistantSettings: { connectionId: async () => "c" },
+      rpcClientAsUser: async () => ({
+        forPlugin: () => ({
+          getUserDeliveryChannels: async () => [
+            {
+              strategyId: "voice.voice",
+              userConfig: { timeZone: "Europe/Berlin" },
+            },
+          ],
+        }),
+      }),
+      calleeTimeZone: async ({
+        channelTimeZone,
+      }: {
+        channelTimeZone?: string;
+      }) => (seen.push(`zone ${channelTimeZone}`), channelTimeZone),
     } as unknown as VoiceRouterDeps);
   const input = { ...base, transcript: "Since when?" };
 
@@ -215,7 +230,8 @@ describe("tryConversation procedure", () => {
       }),
     });
     expect(result.handled).toBe("answered");
-    expect(seen).toEqual(["operator"]);
+    // In the zone they set for their phone channel, like their calls.
+    expect(seen.toSorted()).toEqual(["operator", "zone Europe/Berlin"]);
   });
 
   it.each([

@@ -26,6 +26,8 @@ export interface ConfigMeta {
    * channel (see {@link validateSecretIds}); settings schemas never need one.
    */
   "x-secret-id"?: string;
+  /** An IANA time zone, picked from a list and prefilled with the browser's. */
+  "x-time-zone"?: boolean;
   /** Mark as a color field (color picker input) */
   "x-color"?: boolean;
   /** Mark as hidden (auto-populated, not shown in forms) */

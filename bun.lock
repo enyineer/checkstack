@@ -73,6 +73,7 @@
         "@checkstack/ai-common": "workspace:*",
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
+        "@checkstack/cache-api": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/drizzle-helper": "workspace:*",
         "@checkstack/integration-backend-api": "workspace:*",
@@ -2490,6 +2491,7 @@
         "@checkstack/tips-frontend": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "lucide-react": "^1.91.0",
+        "zod": "^4.2.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",

@@ -1,4 +1,5 @@
 import { Versioned } from "@checkstack/common";
+import { endsWithQuestion } from "./questions";
 import {
   defineFlowNodeType,
   type FlowNodeAnswer,
@@ -272,10 +273,16 @@ const listenNodeType = defineFlowNodeType({
           node.keys.length > 0
             ? ctx.messages.followUpWithKeys
             : ctx.messages.followUp;
+        // An answer that ends with a question already asks the person to
+        // speak: a second question right after it is one too many. It is not
+        // asked for this turn, so it does not count as given either.
+        const asked =
+          ctx.conversation?.followedUp === true ||
+          endsWithQuestion({ text: event.reply.text });
         return {
           kind: "ask-again",
           commands: sayCommand({ text: event.reply.text }),
-          prompt: ctx.conversation?.followedUp ? "" : followUp,
+          prompt: asked ? "" : followUp,
           answered: true,
         };
       }

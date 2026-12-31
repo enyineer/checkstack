@@ -52,7 +52,7 @@ type AssistantDetails = z.infer<typeof AssistantDetailsSchema>;
 
 ### AssistantDetailsSchema
 ```ts
-const AssistantDetailsSchema: z.ZodObject<{ connection: z.ZodOptional<z.ZodObject<{ name: z.ZodOptional<z.ZodString>; model: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; totalMs: z.ZodNumber; requests: z.ZodArray<z.ZodObject<{ ms: z.ZodNumber; running: z.ZodOptional<z.ZodBoolean>; finishReason: z.ZodOptional<z.ZodString>; inputTokens: z.ZodOptional<z.ZodNumber>; outputTokens: z.ZodOptional<z.Zo ...[len=1237 sha1=1b2a6e6311e9]
+const AssistantDetailsSchema: z.ZodObject<{ connection: z.ZodOptional<z.ZodObject<{ name: z.ZodOptional<z.ZodString>; model: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; totalMs: z.ZodNumber; requests: z.ZodArray<z.ZodObject<{ ms: z.ZodNumber; running: z.ZodOptional<z.ZodBoolean>; finishReason: z.ZodOptional<z.ZodString>; inputTokens: z.ZodOptional<z.ZodNumber>; outputTokens: z.ZodOptional<z.Zo ...[len=1280 sha1=7cb82fa25502]
 ```
 
 ### AssistantDropDetail
@@ -107,7 +107,7 @@ type AssistantToolDetail = z.infer<typeof AssistantToolDetailSchema>;
 
 ### AssistantToolDetailSchema
 ```ts
-const AssistantToolDetailSchema: z.ZodObject<{ name: z.ZodString; ok: z.ZodOptional<z.ZodBoolean>; ms: z.ZodNumber; error: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+const AssistantToolDetailSchema: z.ZodObject<{ name: z.ZodString; ok: z.ZodOptional<z.ZodBoolean>; ms: z.ZodNumber; error: z.ZodOptional<z.ZodString>; beforeAnswer: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>
 ```
 
 ### BuiltInPronunciation
@@ -142,7 +142,12 @@ type CallEvent = z.infer<typeof CallEventSchema>;
 
 ### CallEventSchema
 ```ts
-const CallEventSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ type: z.ZodEnum<{ completed: "completed"; answered: "answered"; ringing: "ringing"; no_answer: "no_answer"; busy: "busy"; }>; callId: z.ZodString; at: z.ZodString; detail: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodObject<{ type: z.ZodLiteral<"failed">; callId: z.ZodString; at: z.ZodString; failure: z.ZodDiscriminatedUnion<[z.Z ...[len=5683 sha1=633660b87618]
+const CallEventSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ type: z.ZodEnum<{ completed: "completed"; answered: "answered"; ringing: "ringing"; no_answer: "no_answer"; busy: "busy"; }>; callId: z.ZodString; at: z.ZodString; detail: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodObject<{ type: z.ZodLiteral<"failed">; callId: z.ZodString; at: z.ZodString; failure: z.ZodDiscriminatedUnion<[z.Z ...[len=5812 sha1=408eaa7ec342]
+```
+
+### CallFactsSchema
+```ts
+const CallFactsSchema: z.ZodObject<{ system: z.ZodOptional<z.ZodString>; problem: z.ZodOptional<z.ZodString>; }, z.core.$strip>
 ```
 
 ### CallFailure
@@ -212,7 +217,7 @@ type CallRecord = z.infer<typeof CallRecordSchema>;
 
 ### CallRecordSchema
 ```ts
-const CallRecordSchema: z.ZodObject<{ callId: z.ZodString; notificationId: z.ZodNullable<z.ZodString>; providerId: z.ZodString; to: z.ZodString; status: z.ZodEnum<{ failed: "failed"; queued: "queued"; completed: "completed"; answered: "answered"; placing: "placing"; ringing: "ringing"; no_answer: "no_answer"; busy: "busy"; }>; outcome: z.ZodNullable<z.ZodEnum<{ timeout: "timeout"; acknowledge: "ac ...[len=1913 sha1=4387cafa1f69]
+const CallRecordSchema: z.ZodObject<{ callId: z.ZodString; notificationId: z.ZodNullable<z.ZodString>; providerId: z.ZodString; to: z.ZodString; status: z.ZodEnum<{ failed: "failed"; queued: "queued"; completed: "completed"; answered: "answered"; placing: "placing"; ringing: "ringing"; no_answer: "no_answer"; busy: "busy"; }>; outcome: z.ZodNullable<z.ZodEnum<{ timeout: "timeout"; acknowledge: "ac ...[len=1956 sha1=e5ba7415a035]
 ```
 
 ### CallRetentionSettingsSchema
@@ -877,7 +882,7 @@ const PreviewAssistantTextInputSchema: z.ZodObject<{ language: z.ZodOptional<z.Z
 
 ### PreviewAssistantTextOutputSchema
 ```ts
-const PreviewAssistantTextOutputSchema: z.ZodObject<{ text: z.ZodString; usedFallback: z.ZodBoolean; reason: z.ZodOptional<z.ZodString>; details: z.ZodOptional<z.ZodObject<{ connection: z.ZodOptional<z.ZodObject<{ name: z.ZodOptional<z.ZodString>; model: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; totalMs: z.ZodNumber; requests: z.ZodArray<z.ZodObject<{ ms: z.ZodNumber; running: z.ZodOptional< ...[len=1387 sha1=342caa8cd6d5]
+const PreviewAssistantTextOutputSchema: z.ZodObject<{ text: z.ZodString; usedFallback: z.ZodBoolean; reason: z.ZodOptional<z.ZodString>; details: z.ZodOptional<z.ZodObject<{ connection: z.ZodOptional<z.ZodObject<{ name: z.ZodOptional<z.ZodString>; model: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; totalMs: z.ZodNumber; requests: z.ZodArray<z.ZodObject<{ ms: z.ZodNumber; running: z.ZodOptional< ...[len=1430 sha1=45d3b6e59f42]
 ```
 
 ### PreviewFillerPhrasesResult
@@ -1182,7 +1187,7 @@ type SpeechReply = z.infer<typeof SpeechReplySchema>;
 
 ### SpeechReplySchema
 ```ts
-const SpeechReplySchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ details: z.ZodOptional<z.ZodObject<{ connection: z.ZodOptional<z.ZodObject<{ name: z.ZodOptional<z.ZodString>; model: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; totalMs: z.ZodNumber; requests: z.ZodArray<z.ZodObject<{ ms: z.ZodNumber; running: z.ZodOptional<z.ZodBoolean>; finishReason: z.ZodOptional<z.ZodString>; inputTokens: z.Z ...[len=4289 sha1=65de80c0cf2d]
+const SpeechReplySchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ details: z.ZodOptional<z.ZodObject<{ connection: z.ZodOptional<z.ZodObject<{ name: z.ZodOptional<z.ZodString>; model: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; totalMs: z.ZodNumber; requests: z.ZodArray<z.ZodObject<{ ms: z.ZodNumber; running: z.ZodOptional<z.ZodBoolean>; finishReason: z.ZodOptional<z.ZodString>; inputTokens: z.Z ...[len=4418 sha1=5c83bbb7863d]
 ```
 
 ### SpeechRequirements
@@ -1242,7 +1247,7 @@ type TryConversationInput = z.infer<typeof TryConversationInputSchema>;
 
 ### TryConversationInputSchema
 ```ts
-const TryConversationInputSchema: z.ZodObject<{ graph: z.ZodObject<{ nodes: z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; position: z.ZodOptional<z.ZodObject<{ x: z.ZodNumber; y: z.ZodNumber; }, z.core.$strip>>; configVersion: z.ZodOptional<z.ZodNumber>; }, z.core.$loose>>; edges: z.ZodArray<z.ZodObject<{ from: z.ZodObject<{ nodeId: z.ZodString; port: z.ZodString; }, z.core.$strip>; ...[len=1392 sha1=ef5dff3fea2a]
+const TryConversationInputSchema: z.ZodObject<{ graph: z.ZodObject<{ nodes: z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; position: z.ZodOptional<z.ZodObject<{ x: z.ZodNumber; y: z.ZodNumber; }, z.core.$strip>>; configVersion: z.ZodOptional<z.ZodNumber>; }, z.core.$loose>>; edges: z.ZodArray<z.ZodObject<{ from: z.ZodObject<{ nodeId: z.ZodString; port: z.ZodString; }, z.core.$strip>; ...[len=1520 sha1=f3dd820efa19]
 ```
 
 ### TryConversationOutput
@@ -1252,7 +1257,7 @@ type TryConversationOutput = z.infer<typeof TryConversationOutputSchema>;
 
 ### TryConversationOutputSchema
 ```ts
-const TryConversationOutputSchema: z.ZodObject<{ state: z.ZodObject<{ status: z.ZodEnum<{ waiting: "waiting"; done: "done"; idle: "idle"; }>; stepId: z.ZodOptional<z.ZodString>; visits: z.ZodRecord<z.ZodString, z.ZodNumber>; answers: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodNumber>>; followedUp: z.ZodOptional<z.ZodBoolean>; unanswered: z.ZodOptional<z.ZodNumber>; history: z.ZodOptional<z.ZodArr ...[len=2290 sha1=2517afb5a96f]
+const TryConversationOutputSchema: z.ZodObject<{ state: z.ZodObject<{ status: z.ZodEnum<{ waiting: "waiting"; done: "done"; idle: "idle"; }>; stepId: z.ZodOptional<z.ZodString>; visits: z.ZodRecord<z.ZodString, z.ZodNumber>; answers: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodNumber>>; followedUp: z.ZodOptional<z.ZodBoolean>; unanswered: z.ZodOptional<z.ZodNumber>; history: z.ZodOptional<z.ZodArr ...[len=2333 sha1=a81f0f54660d]
 ```
 
 ### TryConversationState
@@ -1332,7 +1337,7 @@ interface VariantLanguages { id: string; label: string; languages: SpeechLanguag
 
 ### VoiceApi
 ```ts
-const VoiceApi: ClientDefinition<{ getCallSoundSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; fillerPhrases: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; fillerPhrases: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, z. ...[len=44370 sha1=58e887b67435]
+const VoiceApi: ClientDefinition<{ getCallSoundSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; fillerPhrases: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; fillerPhrases: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, z. ...[len=44627 sha1=138871a65910]
 ```
 
 ### VoiceContract
@@ -1732,7 +1737,7 @@ const voiceCapabilities: Record<"view" | "manage" | "provider" | "testCall", Cap
 
 ### voiceContract
 ```ts
-const voiceContract: { getCallSoundSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; fillerPhrases: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; fillerPhrases: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, z.core.$ZodTyp ...[len=44357 sha1=8e25a599b6c5]
+const voiceContract: { getCallSoundSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; fillerPhrases: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; fillerPhrases: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, z.core.$ZodTyp ...[len=44614 sha1=92e3e8aa78a1]
 ```
 
 ### voiceProviderManageRule

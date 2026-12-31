@@ -10,13 +10,15 @@ import {
 } from "ai";
 import type { z } from "zod";
 import type { AuthUser, RpcClient } from "@checkstack/backend-api";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
+import type { CacheProvider } from "@checkstack/cache-api";
 import type { OpenAiCompatibleConnection } from "@checkstack/ai-common";
 import type {
   CallConversationDiagnostics,
   CallConversationEngine,
   CallConversationReply,
 } from "@checkstack/voice-backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, type CallFacts } from "@checkstack/common";
 import { toModelSchema } from "../chat/model-schema";
 import { buildLanguageModel } from "../chat/llm-provider";
 import type { AiToolResolver } from "../resolver";
@@ -44,6 +46,12 @@ import {
 } from "./answer";
 import { callLanguage } from "./languages";
 import { createCallTrace, type CallTrace } from "./trace";
+import { annotateInstants, currentTimeLine } from "./instants";
+import {
+  preloadCacheKey,
+  preloadLookups,
+  type PreloadedLookup,
+} from "./preload";
 
 export { ANSWER_TOOL_NAME } from "./answer";
 
@@ -113,6 +121,14 @@ export interface CallAssistantDeps {
   }) => Promise<void>;
   modelFns?: { generateText?: typeof generateText };
   maxSteps?: number;
+  /**
+   * The shared platform cache, where what was read ahead of one turn waits for
+   * the next, which another pod may answer.
+   */
+  cache?: Pick<CacheProvider, "get" | "set">;
+  now?: () => Date;
+  /** How long a turn waits for the reads ahead of the model. */
+  preloadTimeoutMs?: number;
 }
 
 const COMMON_RULES =
@@ -131,12 +147,21 @@ const COMMON_RULES =
   "affected, who is on call, what changed) come only from the call data, what the call " +
   "already said, or a tool result: never invent them. The call data and what the call " +
   "already said outrank anything you look up; when they already answer the question, " +
-  "answer straight away. When the question needs more, look it up: find the system " +
-  "first when you need its id. A lookup that finds nothing only means you could not " +
+  "answer straight away, and so when a result that was already read for you does. " +
+  "When the question needs more, look it up: use the ids given with the call, and only " +
+  "when an id is missing find it first. A lookup that finds nothing only means you could not " +
   "find more: never say that a system or check is not known, or that there is no " +
   "problem or incident. Say that something is up or resolved again only when a tool " +
   "result about exactly this problem says so. Never talk about your own search " +
-  '(no "based on the data"), and write no headings. ' +
+  '(no "based on the data" or "according to the data"), and write no headings. ' +
+  "Times in lookups are UTC, with a note saying how long ago that was and, when known, " +
+  'the local time of the person. Prefer how long ago ("about two hours ago"). Name a ' +
+  "clock time or a part of the day only when a local time is given, and then only that " +
+  "one; never work one out yourself. The one exception: asked what time it is while no " +
+  "local time is known, say the UTC time and that it is UTC. " +
+  "Asked about other problems, one lookup with system.issues answers it: it names every " +
+  "system, so look no names up. The call's own system is named below; speak of it " +
+  'plainly and never guess whether it is the one of this call. ' +
   `Hand over your answer with the ${ANSWER_TOOL_NAME} tool: only what you put there ` +
   "is used, so never put your thinking into it. " +
   UNTRUSTED_DATA_INSTRUCTION;
@@ -184,6 +209,37 @@ export const CALL_FINAL_STEP_NOTE =
 const ANSWER_NOW =
   `Hand over your answer now by calling the ${ANSWER_TOOL_NAME} tool. ` +
   "Text outside of it is not heard.";
+
+/** Room one result read ahead may take in the prompt. */
+const PRELOAD_RESULT_CHARS = 4000;
+
+/** What was read ahead, and the ids of the call, as part of the request. */
+function preloadSection({
+  facts,
+  lookups,
+  systemName,
+}: {
+  facts: CallFacts;
+  lookups: readonly PreloadedLookup[];
+  systemName: string | undefined;
+}): string {
+  const about = systemName
+    ? `\n\nThis call is about the system "${systemName}".`
+    : "";
+  const ids = Object.entries(facts)
+    .map(([fact, id]) => `${fact} id ${id}`)
+    .join(", ");
+  const known = ids
+    ? `\n\nIds of this call, for lookups only and never to be said: ${ids}.`
+    : "";
+  if (lookups.length === 0) return `${about}${known}`;
+  const results = lookups
+    .map(({ toolName, output }) =>
+      wrapUntrustedData({ source: toolName, data: output }),
+    )
+    .join("\n");
+  return `${about}${known}\n\nAlready read for this answer, with the permissions of the person on the call. Answer from these when they answer the question, without looking up again:\n${results}`;
+}
 
 export function composeSystemPrompt({
   instruction,
@@ -264,6 +320,16 @@ export function respondSystemPrompt({
   );
 }
 
+/** Fact ids are for lookups: one the model repeats is taken out of what is said. */
+function withoutIds({ text, ids }: { text: string; ids: readonly string[] }) {
+  let spoken = text;
+  for (const id of ids)
+    if (id.length >= 8) spoken = spoken.replaceAll(id, "");
+  return spoken === text
+    ? text
+    : spoken.replaceAll(/\s+/g, " ").replaceAll(/ ([.,!?;:])/g, "$1").trim();
+}
+
 /** The message with the answer tool's call: it has no result, so it cannot be sent again. */
 const handsOver = (message: ModelMessage) =>
   message.role === "assistant" &&
@@ -299,6 +365,7 @@ export function createCallAssistant(
 ): CallConversationEngine {
   const generate = deps.modelFns?.generateText ?? generateText;
   const maxSteps = deps.maxSteps ?? CALL_ASSISTANT_MAX_STEPS;
+  const clock = deps.now ?? (() => new Date());
 
   async function run({
     userId,
@@ -311,6 +378,8 @@ export function createCallAssistant(
     locale,
     answerTool,
     trace,
+    timeZone,
+    preload,
   }: {
     userId: string;
     connectionId: string | undefined;
@@ -323,7 +392,15 @@ export function createCallAssistant(
     /** The tool the model hands its answer over with. */
     answerTool: Tool;
     trace: CallTrace;
-  }): Promise<Run> {
+    /** The zone of the person on the call, when it is known. */
+    timeZone: string | undefined;
+    /** What to read before the model is asked; absent reads nothing ahead. */
+    preload?: {
+      callId: string | undefined;
+      facts: CallFacts;
+      variables: Readonly<Record<string, string>>;
+    };
+  }): Promise<Run & { factIds: string[] }> {
     if (connectionId === undefined)
       throw new Error("No AI connection is chosen for calls.");
     const connection = await deps.resolveConnection({ connectionId });
@@ -356,6 +433,61 @@ export function createCallAssistant(
     });
     const offered = selectCallAssistantTools({ tools: allowed });
 
+    /** One tool, run as the callee: budget, authorization and audit. */
+    async function runTool({
+      tool,
+      input,
+      validateInput,
+      resultCharBudget,
+    }: {
+      tool: RegisteredAiTool;
+      input: unknown;
+      validateInput: boolean;
+      resultCharBudget?: number;
+    }) {
+      // Re-checked at the moment of the call: nothing but a read-only tool runs.
+      if (!isCallAssistantTool({ tool })) {
+        throw new Error(`${tool.id} is not available on a call.`);
+      }
+      const audit = (outcome: { ok: boolean; error?: string }) =>
+        deps
+          .recordToolCall?.({
+            principal: principal!,
+            toolName: tool.id,
+            input,
+            ...outcome,
+          })
+          .catch(() => {});
+      try {
+        await deps
+          .enforceToolBudget({ principal: billed })
+          .catch((error: unknown) => {
+            breach = error;
+            stop.abort(breach);
+            throw breach;
+          });
+        const result = await executeTool({
+          tool,
+          input,
+          principal: principal!,
+          transport: "automation",
+          rpcClient,
+          resolver: deps.resolver,
+          validateInput,
+          resultCharBudget,
+        });
+        await audit({ ok: true });
+        return result;
+      } catch (error) {
+        await audit({ ok: false, error: extractErrorMessage(error) });
+        throw error;
+      }
+    }
+
+    /** Every instant a lookup returns says how long ago it was. */
+    const timed = (value: unknown) =>
+      annotateInstants({ value, now: clock(), timeZone });
+
     /** Tool calls this run already noted, so a step's error list adds only the rest. */
     const traced = new Set<string>();
     const sdkTools: Record<string, Tool> = {};
@@ -364,55 +496,61 @@ export function createCallAssistant(
         description: registered.description,
         inputSchema: toModelSchema(registered.input as z.ZodType),
         toModelOutput: ({ output }) =>
-          toUntrustedModelOutput({ toolName: registered.id, output }),
+          toUntrustedModelOutput({
+            toolName: registered.id,
+            output: timed(output),
+          }),
         execute: async (input: unknown, { toolCallId }) => {
-          // Re-checked at the moment of the call: nothing but a read-only tool runs.
-          if (!isCallAssistantTool({ tool: registered })) {
-            throw new Error(`${registered.id} is not available on a call.`);
-          }
           traced.add(toolCallId);
           trace.toolStarted({ id: toolCallId, name: registered.id });
           try {
-            await deps
-              .enforceToolBudget({ principal: billed })
-              .catch((error: unknown) => {
-                breach = error;
-                stop.abort(breach);
-                throw breach;
-              });
-            const { modelOutput } = await executeTool({
+            const { modelOutput } = await runTool({
               tool: registered,
               input,
-              principal,
-              transport: "automation",
-              rpcClient,
-              resolver: deps.resolver,
               validateInput: false,
             });
-            await deps
-              .recordToolCall?.({
-                principal,
-                toolName: registered.id,
-                input,
-                ok: true,
-              })
-              .catch(() => {});
             trace.toolFinished({ id: toolCallId, name: registered.id });
             return modelOutput;
           } catch (error) {
             trace.toolFinished({ id: toolCallId, name: registered.id, error });
-            await deps
-              .recordToolCall?.({
-                principal,
-                toolName: registered.id,
-                input,
-                ok: false,
-                error: extractErrorMessage(error),
-              })
-              .catch(() => {});
             throw error;
           }
         },
+      });
+    }
+
+    let userPrompt = `${currentTimeLine({ now: clock(), timeZone })}\n\n${prompt}`;
+    let factIds: string[] = [];
+    if (preload) {
+      const read = await preloadLookups({
+        offered,
+        facts: preload.facts,
+        variables: preload.variables,
+        execute: ({ tool, input }) =>
+          runTool({
+            tool,
+            input,
+            validateInput: true,
+            resultCharBudget: PRELOAD_RESULT_CHARS,
+          }),
+        trace,
+        cache: deps.cache,
+        cacheKey: preload.callId
+          ? preloadCacheKey({ callId: preload.callId, userId })
+          : undefined,
+        signal,
+        timeoutMs: deps.preloadTimeoutMs,
+        now: () => clock().getTime(),
+      });
+      if (breach) throw breach;
+      factIds = Object.values(read.facts);
+      userPrompt += preloadSection({
+        facts: read.facts,
+        systemName: preload.variables["system.name"]?.trim() || undefined,
+        lookups: read.lookups.map((lookup) => ({
+          ...lookup,
+          output: timed(lookup.output),
+        })),
       });
     }
 
@@ -486,7 +624,7 @@ export function createCallAssistant(
               diagnostics.tools.push(call.toolName);
           }
           soFar = [
-            { role: "user", content: prompt },
+            { role: "user", content: userPrompt },
             ...(step.response?.messages ?? []),
           ];
         },
@@ -524,7 +662,7 @@ export function createCallAssistant(
       try {
         attempts.push(
           await attempt({
-            prompt,
+            prompt: userPrompt,
             tools: { ...sdkTools, [ANSWER_TOOL_NAME]: answerTool },
             stopWhen: [
               stepCountIs(maxSteps),
@@ -568,7 +706,7 @@ export function createCallAssistant(
               messages: [
                 ...(soFar.length > 0
                   ? soFar.filter((message) => !handsOver(message))
-                  : [{ role: "user" as const, content: prompt }]),
+                  : [{ role: "user" as const, content: userPrompt }]),
                 { role: "user", content: ANSWER_NOW },
               ],
               tools: { [ANSWER_TOOL_NAME]: answerTool },
@@ -584,7 +722,7 @@ export function createCallAssistant(
         }
       }
       if (attempts.length === 0) throw rejected;
-      return { attempts, diagnostics };
+      return { attempts, diagnostics, factIds };
     } catch (error) {
       throw breach ?? error;
     } finally {
@@ -614,7 +752,7 @@ export function createCallAssistant(
     args: Omit<Parameters<typeof run>[0], "trace"> & {
       trace: CallTrace;
     },
-  ): Promise<Run> {
+  ): ReturnType<typeof run> {
     try {
       return await run(args);
     } catch (error) {
@@ -647,6 +785,7 @@ export function createCallAssistant(
       locale,
       maxWords,
       calleeUserId,
+      timeZone,
       signal,
       observe,
     }) {
@@ -664,6 +803,7 @@ export function createCallAssistant(
         kind: "compose",
         maxWords,
         locale,
+        timeZone,
         answerTool: composeAnswerTool(),
       });
       const written = readComposeAnswer({
@@ -687,15 +827,20 @@ export function createCallAssistant(
       prompt,
       maxWords,
       calleeUserId,
+      callId,
+      facts,
+      timeZone,
       signal,
       observe,
     }): Promise<CallConversationReply> {
       const trace = createCallTrace();
       observe?.(() => trace.read());
-      const { attempts, diagnostics } = await traced({
+      const { attempts, diagnostics, factIds } = await traced({
         trace,
         userId: calleeUserId,
         connectionId,
+        timeZone,
+        preload: { callId, facts: facts ?? {}, variables },
         system: respondSystemPrompt({
           allowedActions,
           maxWords,
@@ -731,7 +876,10 @@ export function createCallAssistant(
             locale,
           }),
         );
-      return reply.kind === "none" ? { ...reply, diagnostics } : reply;
+      if (reply.kind === "none") return { ...reply, diagnostics };
+      return reply.kind === "speak"
+        ? { ...reply, text: withoutIds({ text: reply.text, ids: factIds }) }
+        : reply;
     },
   };
 }

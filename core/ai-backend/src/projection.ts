@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  CALL_FACT_KEYS,
   readPreviewPath,
   renderPreviewSummary,
   replaceAiToolPlaceholders,
@@ -124,6 +125,19 @@ export const AiExposureSchema = z.union([
     core: z.boolean().optional(),
     callAssistant: z.literal(true).optional(),
     callAssistantFirst: z.literal(true).optional(),
+    callAssistantFacts: z
+      .record(z.string().min(1), z.enum(CALL_FACT_KEYS))
+      .optional(),
+    callAssistantNameLookup: z
+      .strictObject({
+        fact: z.enum(CALL_FACT_KEYS),
+        variable: z.string().min(1),
+        input: z.string().min(1),
+        items: z.string().min(1),
+        id: z.string().min(1),
+        name: z.string().min(1),
+      })
+      .optional(),
     projectResult: ProjectResultSchema.optional(),
     preview: PreviewSchema.optional(),
     names: z.record(z.string(), NameSpecSchema).optional(),
@@ -570,6 +584,10 @@ export function buildProjectedTool({
     callAssistant: exposure.effect === "read" ? exposure.callAssistant : undefined,
     callAssistantFirst:
       exposure.effect === "read" ? exposure.callAssistantFirst : undefined,
+    callAssistantFacts:
+      exposure.effect === "read" ? exposure.callAssistantFacts : undefined,
+    callAssistantNameLookup:
+      exposure.effect === "read" ? exposure.callAssistantNameLookup : undefined,
     projectResult: exposure.projectResult,
     execute: ({ input: toolInput, rpcClient }) =>
       callPluginProcedure({

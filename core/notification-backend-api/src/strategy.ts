@@ -130,6 +130,16 @@ export interface NotificationPayload {
    */
   subjects?: NotificationSubject[];
   /**
+   * Records this message is about, for a channel that looks things up (a phone
+   * call). Unlike `subjects` they are never shown.
+   */
+  references?: Array<{ kind: string; id: string }>;
+  /**
+   * The IANA time zone the message's subject lives in (an on-call schedule's),
+   * for a recipient who saved none.
+   */
+  timeZone?: string;
+  /**
    * Structured facts shown next to the body as native key/value fields
    * (Discord embed fields, Slack section fields, Teams FactSet, email table),
    * e.g. `Status: Investigating`, `Duration: 12 min`. Strategies without a

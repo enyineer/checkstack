@@ -78,6 +78,9 @@ describe("Metric anomaly problem", () => {
       title: "Anomaly detected: Payments API",
       collapseKey: "anomaly.anomaly.sys-1.collectors.http.request.responseTimeMs.env-prod",
     });
+    expect(sent[0]!.references).toEqual([
+      { kind: "problems.problem", id: expect.any(String) },
+    ]);
     expect(sent[0]!.action.url).toBe(result.href!);
     expect(sent[0]!.idempotencyKey).toMatch(/^problem:/);
   });

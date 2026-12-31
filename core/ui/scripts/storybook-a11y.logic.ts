@@ -233,3 +233,30 @@ export function stalePendingEntries({
       checked.some((id) => id.startsWith(prefix)) && !tooSmall.some((id) => id.startsWith(prefix)),
   );
 }
+
+/**
+ * One part of the stories for `--shard=<part>/<parts>`: every story is in
+ * exactly one part. Dealt out in turn, so the slow stories of one component
+ * spread over the parts.
+ */
+export function shardOf<T>({
+  items,
+  shard,
+}: {
+  items: readonly T[];
+  shard: string | undefined;
+}): T[] {
+  if (shard === undefined) return [...items];
+  const [part, parts] = shard.split("/").map(Number);
+  if (
+    part === undefined ||
+    parts === undefined ||
+    !Number.isInteger(part) ||
+    !Number.isInteger(parts) ||
+    part < 1 ||
+    part > parts
+  ) {
+    throw new Error(`Invalid --shard=${shard}: use <part>/<parts>, for example 1/4.`);
+  }
+  return items.filter((_, index) => index % parts === part - 1);
+}

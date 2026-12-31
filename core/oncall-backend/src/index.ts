@@ -358,6 +358,10 @@ export default createBackendPlugin({
           userNames: ({ ids }) => directory.userNames({ ids }),
           systemName: ({ systemId }) =>
             directory.targetName({ kind: "system", id: systemId }),
+          scheduleTimeZone: async ({ scheduleId }) => {
+            const schedule = await service.getScheduleRow({ id: scheduleId });
+            return schedule?.timeZone ?? null;
+          },
           owningTeam: async ({ systemId }) => {
             const owners = await directory.ownerTeamIds({
               kind: "system",

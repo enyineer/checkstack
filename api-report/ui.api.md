@@ -1312,7 +1312,7 @@ type JsonSchema = JsonSchemaBase<JsonSchemaProperty> & { "x-sections"?: FormSect
 
 ### JsonSchemaProperty
 ```ts
-interface JsonSchemaProperty extends JsonSchemaPropertyCore<JsonSchemaProperty> { "x-secret"?: boolean; "x-suggest"?: "time-zone" | "language-tag"; "x-color"?: boolean; "x-options-resolver"?: string; "x-options-style"?: "select" | "catalog"; "x-depends-on"?: string[]; "x-hidden"?: boolean; "x-searchable"?: boolean; "x-editor-types"?: EditorType[]; "x-hidden-when"?: Record<string, string[]>; "x-dur ...[len=1326 sha1=08cf76c8ee3b]
+interface JsonSchemaProperty extends JsonSchemaPropertyCore<JsonSchemaProperty> { "x-secret"?: boolean; "x-suggest"?: "time-zone" | "language-tag"; "x-color"?: boolean; "x-options-resolver"?: string; "x-options-style"?: "select" | "catalog"; "x-depends-on"?: string[]; "x-hidden"?: boolean; "x-time-zone"?: boolean; "x-searchable"?: boolean; "x-editor-types"?: EditorType[]; "x-hidden-when"?: Record< ...[len=1351 sha1=a630c0c62f3a]
 ```
 
 ### Kbd

@@ -85,6 +85,7 @@ export const problemsContract = {
       effect: "read",
       callAssistant: true,
       callAssistantFirst: true,
+      callAssistantFacts: { id: "problem" },
       description:
         "Get one problem by id: evidence at open and close, the timeline, how often it flapped, earlier occurrences and linked incidents. When backfilled is true, openedAt is when it was first seen (it started earlier). Find ids with {{tool:problems.listProblems}}.",
     },

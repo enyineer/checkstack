@@ -21,7 +21,7 @@ import type {
   ProblemReportInput,
 } from "@checkstack/problems-backend-api";
 import type { ProblemEvidenceOf, ProblemKeyOf } from "@checkstack/problems-common";
-import { problemMessageStage } from "@checkstack/problems-common";
+import { problemMessageStage, problemReference } from "@checkstack/problems-common";
 import { anomalyProblemStory } from "./problem-story";
 
 type Key = ProblemKeyOf<typeof metricAnomalyProblem>;
@@ -235,6 +235,7 @@ export function buildAnomalyProblemDispatch({
       environmentId === null
         ? anomalyCollapseKey(systemId, fieldPath)
         : anomalyCollapseKey(systemId, fieldPath, environmentId),
+    references: [problemReference({ problemId: problem.id })],
     subjects: [createSystemSubject({ id: systemId, name: systemName, url: systemUrl })],
     idempotencyKey,
   };

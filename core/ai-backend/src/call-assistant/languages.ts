@@ -20,7 +20,10 @@ export const CALL_LANGUAGES = {
   en: {
     rule:
       'The call is in English: write English only. Say numbers the way a person does ("twelve percent", ' +
-      '"about five minutes ago", "five oh three" for a code somebody asks for), and use contractions.',
+      '"about five minutes ago", "five oh three" for a code somebody asks for), and use contractions. ' +
+      'Turn raw statuses into plain words: "degraded" is "only partly working" or "slower than usual", ' +
+      '"unhealthy" is "not working properly", "critical" is "serious", "acknowledged" is ' +
+      '"somebody is on it".',
     actionPhrases: {},
     examples: [
       {
@@ -68,7 +71,11 @@ export const CALL_LANGUAGES = {
       'The call is in German (locale "de"): write German only, address the person with "Sie", ' +
       'say numbers the way a German speaker does ("zwölf Prozent", "vor etwa fünf Minuten", ' +
       '"fünfhundertdrei" for a code somebody asks for), talk in everyday spoken German, not in ' +
-      'written or official German, and never claim to have done anything ("Ich habe bestätigt").',
+      'written or official German, and never claim to have done anything ("Ich habe bestätigt"). ' +
+      'Say statuses in natural German: "healthy" is "läuft normal", "degraded" is "beeinträchtigt" or ' +
+      '"läuft nur eingeschränkt" (never "gedrosselt"), "unhealthy" is "gestört", "down" is ' +
+      '"ausgefallen", "critical" is "kritisch", "warning" is "eine Warnung", "acknowledged" is ' +
+      '"jemand kümmert sich darum", "resolved" is "behoben". Never say "laut den Daten".',
     actionPhrases: {
       acknowledge: '"ja", "ich übernehme", "ich kümmere mich darum"',
       decline: '"nein", "ich kann nicht"',

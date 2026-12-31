@@ -61,6 +61,7 @@ function harness({
     alertFilter,
     failNotify: false,
     failTeam: false,
+    scheduleTimeZone: null as string | null,
     namesDown: false,
     deliveries: {} as Record<string, PageDelivery[]>,
     emitDown: false,
@@ -94,6 +95,10 @@ function harness({
     },
     handoff,
     systemName: async () => "Checkout",
+    scheduleTimeZone: async () => {
+      if (state.scheduleTimeZone === "down") throw new Error("database down");
+      return state.scheduleTimeZone;
+    },
     owningTeam: async () => {
       if (state.failTeam) throw new Error("database down");
       return "team-1";
@@ -405,6 +410,26 @@ describe("the team responsible for the system", () => {
     expect((await open(h)).kind).toBe("opened");
     expect(h.notifications).toHaveLength(1);
     expect(h.notifications[0]).not.toHaveProperty("teamId");
+  });
+});
+
+describe("what a phone call can look up and tell times in", () => {
+  test("a page names its problem and the on-call schedule's zone", async () => {
+    const h = harness({ chain: { levels: [lvl(["alice"])], repeatCount: 0 } });
+    h.state.scheduleTimeZone = "Europe/Berlin";
+    await open(h, { problemId: "p1" });
+    expect(h.notifications[0]).toMatchObject({
+      references: [{ kind: "problems.problem", id: "p1" }],
+      timeZone: "Europe/Berlin",
+    });
+  });
+
+  test("a page goes out when the zone cannot be read", async () => {
+    const h = harness({ chain: { levels: [lvl(["alice"])], repeatCount: 0 } });
+    h.state.scheduleTimeZone = "down";
+    expect((await open(h)).kind).toBe("opened");
+    expect(h.notifications[0]).not.toHaveProperty("timeZone");
+    expect(h.notifications[0]).not.toHaveProperty("references");
   });
 });
 

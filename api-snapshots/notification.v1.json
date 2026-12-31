@@ -2220,6 +2220,43 @@
         "type": "object"
       }
     },
+    "getSavedTimeZone": {
+      "input": {
+        "properties": {
+          "userId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "timeZone": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "timeZone"
+        ],
+        "type": "object"
+      }
+    },
     "getTeamChannel": {
       "input": {
         "properties": {
@@ -3742,6 +3779,29 @@
             "minLength": 1,
             "type": "string"
           },
+          "references": {
+            "items": {
+              "properties": {
+                "id": {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "kind": {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "id"
+              ],
+              "type": "object"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
           "stage": {
             "enum": [
               "opened",
@@ -3982,6 +4042,29 @@
           "onCall": {
             "type": "boolean"
           },
+          "references": {
+            "items": {
+              "properties": {
+                "id": {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "kind": {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "id"
+              ],
+              "type": "object"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
           "stage": {
             "enum": [
               "opened",
@@ -4034,6 +4117,11 @@
           },
           "teamId": {
             "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "timeZone": {
+            "maxLength": 64,
             "minLength": 1,
             "type": "string"
           },

@@ -151,6 +151,7 @@ function harness({
         if (loadFails()) throw new Error("database is down");
         return schedules;
       },
+      savedTimeZone: async () => undefined,
       setQuietHours: async () => {},
       setChannel: async () => {},
       setFilter: async () => {},

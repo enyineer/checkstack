@@ -4,6 +4,7 @@ import { getConfigMeta, type ConfigMeta } from "./zod-config";
 /** Field system hints copied verbatim onto the JSON Schema node (see field.ts). */
 const FIELD_HINT_KEYS = [
   "x-section",
+  "x-time-zone",
   "x-advanced",
   "x-order",
   "x-placeholder",

@@ -39,6 +39,8 @@ export interface NotifyUsersInput {
   acknowledge?: FanOutAcknowledge;
   callFlowId?: string;
   teamId?: string;
+  references?: Array<{ kind: string; id: string }>;
+  timeZone?: string;
 }
 
 export interface NotifyUsersDelivery {
@@ -144,6 +146,8 @@ export function createNotifyUsers(deps: NotifyUsersDeps) {
         fields: input.fields,
         callFlowId: input.callFlowId,
         teamId: input.teamId,
+        references: input.references,
+        timeZone: input.timeZone,
         timestamp: claim.now.toISOString(),
       },
       details: input.details,

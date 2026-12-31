@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { problemReference } from "@checkstack/problems-common";
 import { OUTWARD_STALE_AFTER_SECONDS, isStale } from "@checkstack/backend-api";
 import {
   IN_APP_DELIVERY_ID,
@@ -258,6 +259,8 @@ export interface PagingDeps {
   resolveOnCall(args: { systemId: string; at: Date }): Promise<ResolvedOnCall>;
   userNames(args: { ids: string[] }): Promise<Map<string, string | null>>;
   systemName(args: { systemId: string }): Promise<string | null>;
+  /** The time zone of an on-call schedule. */
+  scheduleTimeZone(args: { scheduleId: string }): Promise<string | null>;
   /** The team that owns the system. */
   owningTeam(args: { systemId: string }): Promise<string | null>;
   /** The people of a team, for the "nobody answered" notice. */
@@ -281,6 +284,10 @@ export interface PagingDeps {
     callFlowId?: string;
     /** The responsible team: its default call flow is used when no flow is named. */
     teamId?: string;
+    /** Records the page is about, for a channel that looks things up. */
+    references?: Array<{ kind: string; id: string }>;
+    /** Time zone of the attached on-call schedule. */
+    timeZone?: string;
   }): Promise<
     Array<{
       userId: string;
@@ -741,6 +748,7 @@ export class PagingService {
       page,
       plan,
       chain: resolved.chain,
+      scheduleId: resolved.scheduleId,
       skipped,
       reason,
       requestedBy,
@@ -781,6 +789,7 @@ export class PagingService {
     page,
     plan,
     chain,
+    scheduleId,
     skipped,
     reason,
     requestedBy,
@@ -788,6 +797,8 @@ export class PagingService {
     page: PageRow;
     plan: PagePlan & { kind: "notify" };
     chain: PagingChain;
+    /** The schedule attached to the system, for its time zone. */
+    scheduleId: string | null;
     skipped: NewPageEvent[];
     reason: EscalationReason;
     requestedBy: string | null;
@@ -809,6 +820,17 @@ export class PagingService {
         );
         return null;
       });
+    // Only words times on a phone call: not knowing it must not stop the page.
+    const timeZone = scheduleId
+      ? await this.deps
+          .scheduleTimeZone({ scheduleId })
+          .catch((error: unknown) => {
+            this.deps.logger.warn(
+              `Could not read the time zone of an on-call schedule: ${String(error)}`,
+            );
+            return null;
+          })
+      : null;
     const key = pageNotificationKey({ pageId: page.id, ...target });
     const notificationIds = Object.fromEntries(
       plan.userIds.map((userId) => [
@@ -861,6 +883,10 @@ export class PagingService {
       },
       ...(plan.callFlowId ? { callFlowId: plan.callFlowId } : {}),
       ...(teamId ? { teamId } : {}),
+      ...(page.problemId
+        ? { references: [problemReference({ problemId: page.problemId })] }
+        : {}),
+      ...(timeZone ? { timeZone } : {}),
     });
     await store.addEvents({
       pageId: page.id,

@@ -50,6 +50,7 @@ import { isJsonRecord, storedPathsBelow } from "./jsonRecord.logic";
 import { StructuredField } from "./StructuredField";
 import { MultiTypeEditorField } from "./MultiTypeEditorField";
 import { SecretEnvEditor } from "./SecretEnvEditor";
+import { TimeZoneField } from "./TimeZoneField";
 import { SecretField, SecretRecordField, SecretTextareaField } from "./SecretFields";
 import { KeyValueEditor } from "./KeyValueEditor";
 import {
@@ -440,6 +441,21 @@ export const FormField: React.FC<FormFieldProps> = ({
     const preview = isTemplatable && templatePreviewContext && (
       <TemplatePreviewLine value={text} context={templatePreviewContext} />
     );
+
+    if (propSchema["x-time-zone"]) {
+      return (
+        <FormRow {...row} htmlFor={id}>
+          <TimeZoneField
+            id={id}
+            value={value}
+            isRequired={isRequired}
+            invalid={problem.invalid}
+            errorId={row.errorId}
+            onChange={onChange}
+          />
+        </FormRow>
+      );
+    }
 
     // Multi-type editor field (x-editor-types)
     const editorTypes = propSchema["x-editor-types"];

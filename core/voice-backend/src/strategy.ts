@@ -16,6 +16,7 @@ import {
   phoneProviderAlertType,
 } from "@checkstack/voice-common";
 import {
+  buildCallFacts,
   buildCallVariables,
   isDialable,
   normalizeAddress,
@@ -58,6 +59,14 @@ const userConfigSchema = defineForm(
         section: "number",
       },
     ),
+    timeZone: field
+      .timeZone({
+        label: "Time zone",
+        description:
+          "Your IANA time zone, such as Europe/Berlin. The phone call assistant tells times in it.",
+        section: "number",
+      })
+      .optional(),
   }),
   {
     sections: [
@@ -75,6 +84,8 @@ const userInstructions = `
 ## Get called by Checkstack
 
 Enter the number Checkstack should call, in international form (for example \`+491512345678\`) or as a SIP address (\`sip:you@pbx.example.com\`).
+
+Set your **time zone** too, so that the phone call assistant can tell you local times. Without it, it says how long ago something happened.
 
 When you answer you hear what happened and which keys you can press (for example, **1** to acknowledge). Pressing the acknowledge key acknowledges in Checkstack exactly like the Acknowledge button in chat.
 
@@ -153,7 +164,17 @@ export function createVoiceStrategy({
         };
       }
       try {
+        const facts = buildCallFacts({ notification });
         const { callId } = await callService.requestCall({
+          context: {
+            ...(facts ? { facts } : {}),
+            ...(userConfig?.timeZone
+              ? { channelTimeZone: userConfig.timeZone }
+              : {}),
+            ...(notification.timeZone
+              ? { scheduleTimeZone: notification.timeZone }
+              : {}),
+          },
           callId: callIdFor({
             notificationId: context.notificationId,
             userId: user.userId,

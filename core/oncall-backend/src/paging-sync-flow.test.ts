@@ -100,6 +100,7 @@ function harness({
     userNames: async ({ ids }) =>
       new Map(ids.map((id) => [id, id.toUpperCase()])),
     systemName: async () => "Checkout",
+    scheduleTimeZone: async () => null,
     owningTeam: async () => null,
     teamMembers: async () => [],
     notifyUsers: async (args) =>

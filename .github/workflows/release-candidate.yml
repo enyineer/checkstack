@@ -36,6 +36,10 @@ on:
         description: Candidate number. Default - the next free one.
         type: string
         default: ""
+      allow-unchecked:
+        description: Release a commit whose PR checks are not green (or never ran).
+        type: boolean
+        default: false
 
 # One candidate at a time: a second dispatch waits instead of racing for the
 # same rc number (the number is chosen inside the run, after the lock is held).
@@ -61,6 +65,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      # Read the result of the PR checks of this commit.
+      checks: read
     outputs:
       version: ${{ steps.next.outputs.version }}
       tag: ${{ steps.next.outputs.tag }}
@@ -77,6 +83,24 @@ jobs:
         uses: ./.github/actions/bun-install
         with:
           install: "false"
+
+      # The PR checks (typecheck, lint, unit, integration, e2e, ...) are not
+      # repeated here: their green result for exactly this commit is reused. This
+      # run adds only what they do not cover: the images and the upgrade.
+      - name: Require green PR checks for this commit
+        if: ${{ !inputs.allow-unchecked }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          result="$(gh api "repos/${REPO}/commits/${RELEASE_SHA}/check-runs?check_name=Report&filter=latest" \
+            --jq '[.check_runs[] | .conclusion // .status] | first // "missing"')"
+          if [ "$result" != "success" ]; then
+            echo "::error::The PR checks of ${RELEASE_SHA} are not green (Report: ${result}). Wait for them, or start the workflow with allow-unchecked."
+            exit 1
+          fi
+          echo "PR checks of ${RELEASE_SHA}: green, reused."
 
       - name: Pick the next candidate
         id: next

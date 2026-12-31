@@ -13,6 +13,7 @@ import {
   type SpeechReply,
   type UnansweredReason,
 } from "@checkstack/voice-common";
+import type { CallFacts } from "@checkstack/common";
 import { sanitizeComposedText } from "./compose";
 import { sanitizeDetails } from "./assistant-details";
 import { noAnswerLog, noneReason } from "./no-answer";
@@ -96,6 +97,9 @@ export function createCallResponder({
   locale,
   calleeUserId,
   history,
+  callId,
+  facts,
+  timeZone,
   log,
 }: {
   engine: () => CallConversationEngine | undefined;
@@ -107,6 +111,12 @@ export function createCallResponder({
   calleeUserId: string;
   /** What was said so far, read from the call record when an answer arrives (any pod). */
   history: () => Promise<readonly CallHistoryEntry[]>;
+  /** The call this is, when it is one. */
+  callId?: string;
+  /** The ids of the call's system and problem, for lookups. */
+  facts?: CallFacts;
+  /** The zone of the person on the call, when it is known. */
+  timeZone?: () => Promise<string | undefined>;
   log?: (message: string) => void;
 }): CallResponder {
   return {
@@ -153,7 +163,11 @@ export function createCallResponder({
       try {
         const chosen = await connectionId();
         if (chosen === undefined) return undefined;
+        const zone = await timeZone?.();
         const calls = assistant.respond({
+          ...(callId ? { callId } : {}),
+          ...(facts ? { facts } : {}),
+          ...(zone ? { timeZone: zone } : {}),
           connectionId: chosen,
           transcript: heard,
           history: boundedHistory({ history: await history() }),

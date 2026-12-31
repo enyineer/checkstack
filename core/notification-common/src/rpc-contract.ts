@@ -19,6 +19,7 @@ import {
   DeliveryAttemptSchema,
   ListDeliveryAttemptsInputSchema,
   DeliveryScheduleSchema,
+  TimeZoneSchema,
   ChannelScheduleSchema,
   QuietHoursSchema,
   LinkedChatAccountSchema,
@@ -48,6 +49,22 @@ const NotificationActionInput = z
     url: z.string().min(1).max(2000).describe("Link the action button opens."),
   })
   .optional();
+const NotificationReferencesInput = z
+  .array(
+    z.object({
+      kind: z
+        .string()
+        .min(1)
+        .max(100)
+        .describe("Plugin-namespaced record kind, e.g. problems.problem."),
+      id: ResourceIdSchema.describe("The record's id."),
+    }),
+  )
+  .max(20)
+  .optional()
+  .describe(
+    "Records the message is about, for a channel that looks things up (the phone call assistant reads about a `problems.problem`). Never shown to anybody; affected entities people should see go in subjects.",
+  );
 const NotificationCollapseKeyInput = z
   .string()
   .min(1)
@@ -691,6 +708,7 @@ export const notificationContract = {
         action: NotificationActionInput,
         collapseKey: NotificationCollapseKeyInput,
         subjects: NotificationSubjectsInput,
+        references: NotificationReferencesInput,
         fields: NotificationFieldsInput,
         imageUrl: NotificationImageUrlInput,
         thread: z
@@ -796,6 +814,7 @@ export const notificationContract = {
         ),
         action: NotificationActionInput,
         subjects: NotificationSubjectsInput,
+        references: NotificationReferencesInput,
         fields: NotificationFieldsInput,
         collapseKey: NotificationCollapseKeyInput,
         idempotencyKey: z
@@ -824,6 +843,9 @@ export const notificationContract = {
           .describe("Opaque call flow id the voice channel plays for this message."),
         teamId: ResourceIdSchema.optional().describe(
           "The team responsible for what the message is about. The voice channel uses that team's default call flow when callFlowId names none.",
+        ),
+        timeZone: TimeZoneSchema.optional().describe(
+          "The IANA time zone the message's subject lives in (an on-call schedule's). The phone call assistant tells local times in it to a recipient who saved no zone of their own.",
         ),
       }),
     )
@@ -866,6 +888,20 @@ export const notificationContract = {
   // `notification.send` would let any user holding that rule relay mail to any
   // address, so it is deliberately service-only. A mandatory `unsubscribeUrl` is
   // appended to every message.
+  getSavedTimeZone: proc({
+    docs: {
+      summary: "Get the time zone a person saved (service only)",
+      description:
+        "The IANA time zone a person saved with their delivery schedule, or null when they saved none. Used to tell local times on a phone call.",
+      idempotent: true,
+    },
+    operationType: "query",
+    userType: "service",
+    access: [],
+  })
+    .input(z.object({ userId: ResourceIdSchema.describe("The person.") }))
+    .output(z.object({ timeZone: TimeZoneSchema.nullable() })),
+
   sendRawEmail: proc({
     docs: {
       summary: "Send an email to a raw address with no account (service only)",

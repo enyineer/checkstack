@@ -122,6 +122,17 @@ The assistant is given a few seconds (**Time to write**, 4 seconds unless you ch
 
 The assistant looks things up as the **person being called**, with read-only tools: it can read what that person may read in Checkstack and nothing else, and it cannot change anything.
 
+For the system and the problem of the call it reads the situation and who is on call before it answers, so most questions are answered quickly.
+
+#### Local times
+
+The assistant says how long ago something happened. It names a local time only when it knows your time zone: the **Time zone** of your phone channel under **Settings > Personal > Notification settings**, else your saved delivery schedule, else the on-call schedule of the alert, else the server's zone when it is not UTC. Without one, it gives the time in UTC and says so.
+
+```text
+Phone number or SIP address: +491512345678
+Time zone: Europe/Berlin
+```
+
 #### Preview with a recent problem
 
 Under an assistant-written step, **Preview with a recent problem** runs the assistant now, as you, on a problem you pick from the open and recently closed ones you may read. The preview shows the text a call would speak. When the fallback would be spoken instead, the preview is marked **Fallback text** and says why (for example "No AI connection is chosen for calls"). The preview is held to the step's own **Time to write**, as a real call is. You need the permission to place test calls to see the preview.
@@ -146,6 +157,8 @@ In assistant mode the person called can ask questions before deciding:
 1. The call speaks the prompt and listens.
 2. They ask something. The call answers. After the first answer it says once "Anything else? Just say it, or press a key." and after later answers it just listens. The keys and spoken answers stay valid the whole time.
 3. They say what they decide, or press a key.
+
+When an answer already ends with a question ("Do you want to take it?"), the call does not add "Anything else?" to it.
 
 The assistant answers the questions that come up on such a call: what is wrong, since when, how bad it is, what else is affected, who else is on call, what changed lately, what an error means, what to check first, and small talk. General technical knowledge is phrased as such ("Usually that means ..."). Facts about your systems come only from the problem, what the call said and what it looked up as the person called. When something is unclear it asks back.
 

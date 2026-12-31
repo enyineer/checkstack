@@ -69,6 +69,7 @@ import { createAssistantSettingsService } from "./assistant-settings";
 import { createVoiceConnectionUsage } from "./connection-usage";
 import { connectionUsageExtensionPoint } from "@checkstack/integration-backend-api";
 import { createCallService } from "./call-service";
+import { createCalleeTimeZone } from "./call-context";
 import { resolveVoiceDir } from "./data-dir";
 import { createEngineRegistry } from "./engine-registry";
 import { fixtureEntries } from "./library/fixture-entries";
@@ -759,7 +760,18 @@ export default createBackendPlugin({
           const sounds = await settings.get(callSoundSettings);
           return sounds.fillerPhrases;
         };
+        // The zone local times are told in on a call.
+        const calleeTimeZone = createCalleeTimeZone({
+          savedTimeZone: async ({ userId }) => {
+            const { timeZone } = await notification.getSavedTimeZone({
+              userId,
+            });
+            return timeZone;
+          },
+          logger,
+        });
         const calls = createCallService({
+          calleeTimeZone,
           monitor: providerMonitor,
           db: database,
           logger,
@@ -906,6 +918,7 @@ export default createBackendPlugin({
               forget: ({ flowId }) => clips.unpin({ owner: flowId }),
             },
             assistantSettings,
+            calleeTimeZone,
             rpcClientAsUser,
             instanceName,
           }),

@@ -116,6 +116,7 @@ describe.skipIf(!isIntegrationEnabled())(
         }),
         userNames: async ({ ids }) => new Map(ids.map((id) => [id, id])),
         systemName: async () => "Checkout",
+        scheduleTimeZone: async () => null,
         owningTeam: async () => null,
         teamMembers: async () => [],
         notifyUsers: async (args) => {

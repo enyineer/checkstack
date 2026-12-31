@@ -560,6 +560,7 @@ describe("the flow editor's RPCs see a plugin's node type", () => {
     prerender: { flow: async () => {}, forget: async () => {} },
     assistantSettings: {} as never,
     rpcClientAsUser: async () => ({}) as never,
+    calleeTimeZone: async () => undefined,
     instanceName: () => "Checkstack",
   });
 

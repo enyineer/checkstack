@@ -135,6 +135,11 @@ type ListRecurringProblemsOutput = z.infer<typeof ListRecurringProblemsOutputSch
 const ListRecurringProblemsOutputSchema: z.ZodObject<{ items: z.ZodArray<z.ZodObject<{ key: z.ZodString; title: z.ZodString; opens: z.ZodNumber; lastOpenedAt: z.ZodString; href: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
+### PROBLEM_REFERENCE_KIND
+```ts
+const PROBLEM_REFERENCE_KIND: "problems.problem"
+```
+
 ### PROBLEM_TRIGGER_EVENTS
 ```ts
 const PROBLEM_TRIGGER_EVENTS: readonly ["opened", "recovered", "flapping", "resolved", "escalated", "unmuted"]
@@ -397,7 +402,7 @@ interface ProblemWindows { recoveryMs: number; flapLookbackMs: number; stableMs:
 
 ### ProblemsApi
 ```ts
-const ProblemsApi: ClientDefinition<{ getRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, z.core.$ZodTypeInternals<SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.Zod ...[len=17682 sha1=18dd1373e56f]
+const ProblemsApi: ClientDefinition<{ getRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, z.core.$ZodTypeInternals<SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.Zod ...[len=17722 sha1=50287e6df01a]
 ```
 
 ### RecurringProblem
@@ -665,6 +670,11 @@ function problemMessageStage({ message, }: { message: ProblemMessage; }): "opene
 function problemOpenedVerb({ problem, }: { problem: Pick<ProblemSummary, "backfilled">; }): "opened" | "first seen"
 ```
 
+### problemReference
+```ts
+function problemReference({ problemId }: { problemId: string; }): { kind: string; id: string; }
+```
+
 ### problemRetentionSettings
 ```ts
 const problemRetentionSettings: SettingsDefinition<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>, "getRetentionSettings", "setRetentionSettings">
@@ -707,7 +717,7 @@ const problemsCapabilities: Record<"settings" | "assignResponders", CapabilityDe
 
 ### problemsContract
 ```ts
-const problemsContract: { getRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, z.core.$ZodTypeInternals<SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; },  ...[len=17669 sha1=035749e4d156]
+const problemsContract: { getRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, z.core.$ZodTypeInternals<SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; },  ...[len=17709 sha1=83f630d78ca1]
 ```
 
 ### problemsResponderAccess

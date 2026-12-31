@@ -157,7 +157,13 @@ describe("notifyUsers", () => {
       importance: "info",
       callFlowId: "flow",
       teamId: "payments",
+      references: [{ kind: "problems.problem", id: "p1" }],
+      timeZone: "Europe/Berlin",
     });
+    expect(sent[0]?.notification.references).toEqual([
+      { kind: "problems.problem", id: "p1" },
+    ]);
+    expect(sent[0]?.notification.timeZone).toBe("Europe/Berlin");
     expect(store.notifications.every((r) => r.importance === "critical")).toBe(true);
     expect(sent.every((s) => s.notification.urgency === "page")).toBe(true);
     expect(sent[0]?.notification.callFlowId).toBe("flow");

@@ -91,7 +91,7 @@ export function detailRows({
       value: `${seconds({ ms: details.totalMs })}, ${countLabel({ count: requests.length, singular: "model request" })}, ${countLabel({ count: tools.length, singular: "lookup" })}`,
     },
     ...tools.map((tool) => ({
-      label: `Lookup ${tool.name}`,
+      label: `Lookup ${tool.name}${tool.beforeAnswer ? " (read before the answer)" : ""}`,
       value: `${tool.ok === undefined ? "still running" : tool.ok ? "ok" : "failed"}, ${seconds(tool)}${tool.error ? `: ${tool.error}` : ""}`,
     })),
     ...requests.flatMap((request, index) =>

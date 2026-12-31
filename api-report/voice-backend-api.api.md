@@ -42,7 +42,7 @@ interface CallConversationConnection { id: string; label: Text; }
 
 ### CallConversationContext
 ```ts
-interface CallConversationContext { connectionId: string | undefined; variables: Record<string, string>; locale: string; maxWords: number; calleeUserId: string; signal: AbortSignal; observe?: (read: () => CallTurnDetails) => void; }
+interface CallConversationContext { connectionId: string | undefined; variables: Record<string, string>; locale: string; maxWords: number; calleeUserId: string; signal: AbortSignal; callId?: string; facts?: CallFacts; timeZone?: string; observe?: (read: () => CallTurnDetails) => void; }
 ```
 
 ### CallConversationDiagnostics

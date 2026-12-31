@@ -33,7 +33,12 @@ export interface CallTrace {
     answer?: unknown;
   }): void;
   requestFailed(error: unknown): void;
-  toolStarted(args: { id: string; name: string }): void;
+  toolStarted(args: {
+    id: string;
+    name: string;
+    /** Read before the model was asked, not because it asked. */
+    beforeAnswer?: boolean;
+  }): void;
   toolFinished(args: { id: string; name: string; error?: unknown }): void;
   dropped(drop: CallTurnDrop): void;
   /** The run failed as a whole: keep why. The first cause stands. */
@@ -97,7 +102,10 @@ export function createCallTrace({
   let problem: CallTurnProblem | undefined;
   /** When the running request started, and the time its tools took. */
   let request: { since: number; toolMs: number } | undefined;
-  const running = new Map<string, { name: string; since: number }>();
+  const running = new Map<
+    string,
+    { name: string; since: number; beforeAnswer?: boolean }
+  >();
 
   const clean = (text: string, max: number) =>
     clipDetailText({ text: redactCredentials({ text, secrets }), max });
@@ -164,11 +172,12 @@ export function createCallTrace({
       });
       request = undefined;
     },
-    toolStarted({ id, name }) {
-      running.set(id, { name, since: now() });
+    toolStarted({ id, name, beforeAnswer }) {
+      running.set(id, { name, since: now(), beforeAnswer });
     },
     toolFinished({ id, name, error }) {
-      const since = running.get(id)?.since;
+      const started = running.get(id);
+      const since = started?.since;
       running.delete(id);
       const ms = since === undefined ? 0 : Math.max(0, now() - since);
       if (request) request.toolMs += ms;
@@ -176,6 +185,7 @@ export function createCallTrace({
         name,
         ms,
         ok: error === undefined,
+        ...(started?.beforeAnswer ? { beforeAnswer: true } : {}),
         ...(error === undefined
           ? {}
           : {
@@ -197,10 +207,13 @@ export function createCallTrace({
       problem ??= cleanProblem(describeError(error));
     },
     read() {
-      const stillRunning = [...running.values()].map(({ name, since }) => ({
-        name,
-        ms: Math.max(0, now() - since),
-      }));
+      const stillRunning = [...running.values()].map(
+        ({ name, since, beforeAnswer }) => ({
+          name,
+          ms: Math.max(0, now() - since),
+          ...(beforeAnswer ? { beforeAnswer } : {}),
+        }),
+      );
       return {
         ...(connection ? { connection } : {}),
         totalMs: Math.max(0, now() - startedAt),

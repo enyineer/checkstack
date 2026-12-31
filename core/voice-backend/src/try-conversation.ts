@@ -100,6 +100,7 @@ export async function tryConversationTurn({
   engine,
   connectionId,
   userId,
+  timeZone,
   log,
 }: {
   input: TryConversationInput;
@@ -108,6 +109,8 @@ export async function tryConversationTurn({
   connectionId: () => Promise<string | undefined>;
   /** Who is trying: the assistant runs as them, within their limits. */
   userId: string;
+  /** The zone of the person trying, when they saved one. */
+  timeZone?: () => Promise<string | undefined>;
   log?: (message: string) => void;
 }): Promise<TryConversationOutput> {
   const flow = await compile({ input, nodes });
@@ -137,6 +140,8 @@ export async function tryConversationTurn({
     variables: input.variables,
     locale: flow.locale,
     calleeUserId: userId,
+    facts: input.facts,
+    timeZone,
     history: async () => begun.state.history ?? [],
     log,
   });

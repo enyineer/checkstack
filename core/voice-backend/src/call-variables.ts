@@ -1,4 +1,10 @@
-import { SAMPLE_VARIABLES, describeSince } from "@checkstack/voice-common";
+import { PROBLEM_REFERENCE_KIND } from "@checkstack/problems-common";
+import {
+  CallFactsSchema,
+  SAMPLE_VARIABLES,
+  describeSince,
+} from "@checkstack/voice-common";
+import type { CallFacts } from "@checkstack/common";
 
 export { describeSince } from "@checkstack/voice-common";
 
@@ -7,7 +13,8 @@ export interface CallNotificationInput {
   title: string;
   importance: "info" | "warning" | "critical";
   timestamp?: string;
-  subjects?: Array<{ kind: string; name: string }>;
+  subjects?: Array<{ kind: string; name: string; id?: string }>;
+  references?: Array<{ kind: string; id: string }>;
   fields?: Array<{ name: string; value: string }>;
 }
 
@@ -53,6 +60,27 @@ export function buildCallVariables({
       fieldValue({ fields: notification.fields, names: ["team"] }) ?? "",
     "instance.name": instanceName,
   };
+}
+
+/**
+ * What the call is about, as far as the notification says it: the ids the
+ * assistant may look things up with. Undefined when it says nothing.
+ */
+export function buildCallFacts({
+  notification,
+}: {
+  notification: Pick<CallNotificationInput, "subjects" | "references">;
+}): CallFacts | undefined {
+  const system = notification.subjects?.find((subject) =>
+    subject.kind.endsWith(".system"),
+  )?.id;
+  const problem = notification.references?.find(
+    (reference) => reference.kind === PROBLEM_REFERENCE_KIND,
+  )?.id;
+  const parsed = CallFactsSchema.safeParse({ system, problem });
+  return parsed.success && (parsed.data.system || parsed.data.problem)
+    ? parsed.data
+    : undefined;
 }
 
 /** The variables of a test call: sample values, with the instance name real. */
