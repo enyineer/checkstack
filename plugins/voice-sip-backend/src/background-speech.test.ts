@@ -7,7 +7,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
 import { createEar, type Utterance } from "./ear";
-import { callerOnly, rmsOf } from "./rtp/vad";
+import {
+  callerOnly,
+  rmsOf,
+  SOFT_VOICE_DROP_DB,
+  SOFT_VOICE_MS,
+} from "./rtp/vad";
 
 const FRAME = 160;
 
@@ -123,11 +128,14 @@ describe("others talking while the caller answers", () => {
       });
       const stopped = CALLER_AT + SPEECH_MS;
       expect(first!.endedAt).toBeGreaterThanOrEqual(stopped);
-      expect(first!.endedAt).toBeLessThan(stopped + 2000);
+      // Others less than 18 dB below pass for the end of the sentence, but not for long.
+      expect(first!.endedAt).toBeLessThan(stopped + SOFT_VOICE_MS + 1100);
       const own = callerOnly({ pcm: first!.pcm }) ?? first!.pcm;
       // The caller's words are all there, and hardly anything else.
       expect(audibleMs(own)).toBeGreaterThan(audibleMs(callerPcm()) * 0.8);
-      expect(audibleMs(own)).toBeLessThan(SPEECH_MS + 900);
+      expect(audibleMs(own)).toBeLessThan(
+        SPEECH_MS + (db > -SOFT_VOICE_DROP_DB ? SOFT_VOICE_MS + 900 : 900),
+      );
     });
 
     it(`never starts on them once the caller's voice is known (${db} dB)`, async () => {
@@ -138,7 +146,11 @@ describe("others talking while the caller answers", () => {
       });
       expect(utterances).toHaveLength(1);
       expect(utterances[0]!.endedAt).toBeGreaterThan(12_000);
-      expect(utterances[0]!.endedAt).toBeLessThan(14_000 + SPEECH_MS);
+      expect(utterances[0]!.endedAt).toBeLessThan(
+        12_000 +
+          SPEECH_MS +
+          (db > -SOFT_VOICE_DROP_DB ? SOFT_VOICE_MS + 1100 : 2000),
+      );
     });
   }
 
@@ -151,6 +163,20 @@ describe("others talking while the caller answers", () => {
     });
     expect(utterances).toHaveLength(2);
     expect(utterances[1]!.endedAt).toBeGreaterThan(again);
+  });
+
+  // Real speakers do this: at a limit of 8 dB a third of them were cut off.
+  it("does not cut off a sentence that ends softly", async () => {
+    const audio = line({ at: [CALLER_AT] });
+    const softly = CALLER_AT * 8 + SPEECH.length;
+    for (let index = 0; index < SPEECH.length; index++)
+      audio[softly + index] = Math.round(SPEECH[index]! * 10 ** (-12 / 20));
+    const [first] = await heard({ audio });
+    const softMs = Math.min(SPEECH_MS, SOFT_VOICE_MS);
+    expect(first!.endedAt).toBeGreaterThan(CALLER_AT + SPEECH_MS + softMs * 0.9);
+    const own = callerOnly({ pcm: first!.pcm }) ?? first!.pcm;
+    const said = audibleMs(new Uint8Array(audio.slice().buffer));
+    expect(audibleMs(own)).toBeGreaterThan(said * 0.9);
   });
 
   it("still hears a soft-spoken caller on a quiet line", async () => {
