@@ -13,6 +13,8 @@ export interface TtsSession {
     style: Float32Array;
     speed: number;
   }): Promise<Float32Array>;
+  /** True once the model is gone (its thread died): load it again. */
+  hasEnded?(): boolean;
   /** Free the model. The session cannot run afterwards. */
   release?(): Promise<void>;
 }
@@ -95,6 +97,7 @@ export function createWorkerRuntime({
           if (!wave) throw new Error("The speech model returned no audio");
           return wave;
         },
+        hasEnded: () => broken !== undefined,
         async release() {
           worker.terminate();
         },
