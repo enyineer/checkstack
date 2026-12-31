@@ -53,6 +53,7 @@ export interface FlowCall {
   readonly hasEnded: boolean;
   say(args: { pcm: Uint8Array }): Promise<PlaybackResult>;
   pause(args: { ms: number }): Promise<void>;
+  answerPause(args: { minMs: number; maxMs: number }): Promise<void>;
   gather(args: GatherArgs): Promise<GatherResult>;
   listen(args: ListenArgs): Promise<ListenResult>;
   think(args: ThinkArgs): Thinking;
@@ -110,13 +111,19 @@ export interface RunFlowArgs {
    */
   speech?: { stt: SpeechTranscriber; assistant: CallResponder };
   signal?: AbortSignal;
-  /** Silence before the first prompt so a fresh pick-up does not clip it. */
+  /**
+   * Time from the pick-up to the first prompt, so its first words are heard;
+   * a callee speaking then is let finish (up to ANSWER_PAUSE_MAX_MS).
+   */
   answerPauseMs?: number;
   log?: (message: string) => void;
 }
 
-/** However quickly the answer ended, no sound for a reply that is ready at once. */
-export const THINKING_GRACE_MS = 200;
+/**
+ * However long the caller has been quiet, no sound for a reply that is ready
+ * this soon: it would start only to be faded out again.
+ */
+export const THINKING_GRACE_MS = 600;
 
 /** The wait for what the call says to a spoken answer, until its first words. */
 interface Turn {
@@ -154,8 +161,17 @@ async function whenReady({
   };
 }
 
-/** Long enough for the audio path to open after pickup, short enough not to be heard. */
-export const ANSWER_PAUSE_MS = 200;
+/**
+ * Speech starts this long after the pick-up: a mobile phone needs about a
+ * second to open its audio path and to reach the ear, and more silence than
+ * that sounds like a dead line.
+ */
+export const ANSWER_PAUSE_MS = 1200;
+/**
+ * The longest a greeting (or a noisy line) holds the first words back: enough
+ * for a name and a "hello", then the call starts anyway.
+ */
+export const ANSWER_PAUSE_MAX_MS = 3000;
 
 /** The audio of a sentence, piece by piece as it is produced. */
 type Speech = AsyncIterable<Uint8Array>;
@@ -183,7 +199,12 @@ export async function runFlow({
 
   let state = initialInterpreterState();
   let event: InterpreterEvent | undefined = { type: "start" };
-  if (answerPauseMs > 0) await call.pause({ ms: answerPauseMs });
+  if (answerPauseMs > 0) {
+    await call.answerPause({
+      minMs: answerPauseMs,
+      maxMs: Math.max(answerPauseMs, ANSWER_PAUSE_MAX_MS),
+    });
+  }
   const turn: Turn = {};
   // The speech engine of this language is made ready before the first question.
   void speech?.stt.prepare?.({ locale })?.catch(() => {});

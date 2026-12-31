@@ -273,9 +273,23 @@ describe("TwiML translation", () => {
     );
   });
 
+  it("pauses first on the document of an answered call, before anything listens", async () => {
+    const flow = await compile();
+    const { commands } = interpretCall({
+      flow,
+      state: initialInterpreterState(),
+      event: { type: "start" },
+      nodes,
+    });
+    expect(
+      renderTwiml({ flow, commands, actionUrl: action, pickedUp: true }),
+    ).toStartWith(`${HEAD}<Response><Pause length="1"/><Say`);
+    expect(render({ flow, commands })).not.toContain('<Pause length="1"/>');
+  });
+
   it("test-call and hangup documents", async () => {
     expect(sayOnceTwiml({ text: "Hi", language: "en-US" })).toBe(
-      `${HEAD}<Response><Say voice="Polly.Joanna" language="en-US">Hi</Say><Hangup/></Response>`,
+      `${HEAD}<Response><Pause length="1"/><Say voice="Polly.Joanna" language="en-US">Hi</Say><Hangup/></Response>`,
     );
     expect(hangupTwiml()).toBe(`${HEAD}<Response><Hangup/></Response>`);
   });

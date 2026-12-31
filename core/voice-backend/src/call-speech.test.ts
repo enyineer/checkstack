@@ -371,7 +371,7 @@ describe("assertSpeaksAfterPickup", () => {
   it("fails a provider that waits for a whole sentence after pickup", async () => {
     await expect(
       assertSpeaksAfterPickup({
-        synthesisMs: 1200,
+        synthesisMs: 2500,
         call: async ({ tts, pickedUp, heard }) => {
           pickedUp();
           await tts.synthesize({

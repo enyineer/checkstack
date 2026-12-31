@@ -19,7 +19,12 @@ import {
   type SpeechReply,
 } from "@checkstack/voice-common";
 import { runFlow } from "./flow-runner";
-import { ActiveSipCall, type ListenResult } from "./outbound-call";
+import {
+  ActiveSipCall,
+  THINKING_FADE_MS,
+  THINKING_MIN_MS,
+  type ListenResult,
+} from "./outbound-call";
 import { decodeToLinear } from "./rtp/g711";
 import { parseRtpPacket } from "./rtp/packet";
 import { RtpSession } from "./rtp/session";
@@ -98,7 +103,9 @@ describe("thinking on a call", () => {
     ).toBe(true);
     const before = performance.now();
     await thinking.stop();
-    expect(performance.now() - before).toBeLessThan(200);
+    // The fade, not the rest of the sound.
+    expect(performance.now() - before).toBeGreaterThanOrEqual(THINKING_FADE_MS - 40);
+    expect(performance.now() - before).toBeLessThan(THINKING_FADE_MS + 200);
     const after = frames.length;
     await Bun.sleep(200);
     expect(frames.slice(after + 1).every((frame) => frame.peak < 100)).toBe(
@@ -114,6 +121,31 @@ describe("thinking on a call", () => {
     await thinking.stop();
     await Bun.sleep(400);
     expect(loud()).toHaveLength(0);
+    await call.hangup();
+  });
+
+  it("plays a sound that has just started long enough not to be a blip", async () => {
+    const { call } = await connectedCall();
+    const thinking = call.think({ sound, delayMs: 0 });
+    await Bun.sleep(40);
+    await thinking.stop();
+    expect(call.stats.promptFramesSent).toBeGreaterThanOrEqual(
+      (THINKING_MIN_MS + THINKING_FADE_MS) / 20 - 2,
+    );
+    await call.hangup();
+  });
+
+  it("takes a key pressed while it finishes, without waiting it out", async () => {
+    const { call } = await connectedCall();
+    const thinking = call.think({ sound, delayMs: 0 });
+    await Bun.sleep(40);
+    const stopped = thinking.stop();
+    call.pushDigit({ digit: "2" });
+    await stopped;
+    expect(thinking.pressed).toBe("2");
+    expect(call.stats.promptFramesSent).toBeLessThan(
+      (THINKING_MIN_MS + THINKING_FADE_MS) / 20,
+    );
     await call.hangup();
   });
 
@@ -138,6 +170,38 @@ describe("thinking on a call", () => {
     call.remoteHangup();
     expect(await thinking.interrupted).toEqual({ reason: "hangup" });
     await thinking.stop();
+  });
+});
+
+describe("the pause after the pick-up on a call", () => {
+  it("starts talking after the minimum", async () => {
+    const { call } = await connectedCall();
+    const started = performance.now();
+    await call.answerPause({ minMs: 300, maxMs: 900 });
+    expect(performance.now() - started).toBeGreaterThanOrEqual(280);
+    expect(performance.now() - started).toBeLessThan(600);
+    await call.hangup();
+  });
+
+  it("ends at once at the hang-up", async () => {
+    const { call } = await connectedCall();
+    const started = performance.now();
+    setTimeout(() => call.remoteHangup(), 50);
+    await call.answerPause({ minMs: 3000, maxMs: 3000 });
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
+  it("neither ends nor breaks at a key, which the next question discards", async () => {
+    const { call } = await connectedCall();
+    const started = performance.now();
+    setTimeout(() => call.pushDigit({ digit: "1" }), 50);
+    await call.answerPause({ minMs: 300, maxMs: 900 });
+    expect(performance.now() - started).toBeGreaterThanOrEqual(280);
+    expect(await call.gather({ timeoutMs: 50, maxDigits: 1 })).toEqual({
+      reason: "timeout",
+      digits: "",
+    });
+    await call.hangup();
   });
 });
 
@@ -243,10 +307,15 @@ async function run({
 
 describe("runFlow while it thinks", () => {
   it("sounds until the answer is spoken, then listens again", async () => {
-    const { events, spoken, loud } = await run({ answerAfterMs: 700 });
+    const { events, spoken, loud } = await run({ answerAfterMs: 900 });
     expect(spoken).toContain("The check returns 503.");
     expect(loud().length).toBeGreaterThan(0);
     expect(events).toEqual(["speech", "listen 2"]);
+  });
+
+  it("makes no sound for an answer that takes under half a second", async () => {
+    const { loud } = await run({ answerAfterMs: 450 });
+    expect(loud()).toHaveLength(0);
   });
 
   it("is silent for an answer that is ready at once", async () => {
