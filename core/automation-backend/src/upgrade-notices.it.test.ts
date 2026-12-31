@@ -24,12 +24,18 @@ describe.skipIf(!isIntegrationEnabled())("automation upgrade notices", () => {
     await testDb.db.delete(schema.automations);
   });
 
-  const store = (definition: Record<string, unknown>) =>
-    testDb.pool.query(
-      `INSERT INTO automations (id, name, definition) VALUES (gen_random_uuid()::text, 'A', $1)`,
-      [JSON.stringify(definition)],
-    );
-  const applies = () => automationUpgradeNotices({ db: testDb.db })[0]?.applies?.();
+  const upgradedAt = new Date("2026-12-01T12:00:00Z");
+  const before = new Date("2026-11-01T12:00:00Z");
+  const after = new Date("2026-12-02T12:00:00Z");
+
+  const store = (definition: Record<string, unknown>, createdAt: Date = before) =>
+    testDb.db.insert(schema.automations).values({
+      id: crypto.randomUUID(),
+      name: "A",
+      definition: definition as typeof schema.automations.$inferInsert.definition,
+      createdAt,
+    });
+  const applies = () => automationUpgradeNotices({ db: testDb.db })[0]?.applies?.({ upgradedAt });
 
   it("says nothing without a queued automation that could run side by side", async () => {
     expect(await applies()).toBe(false);
@@ -47,5 +53,11 @@ describe.skipIf(!isIntegrationEnabled())("automation upgrade notices", () => {
   it("applies to a queued automation stored without a limit, which defaulted to 10", async () => {
     await store({ mode: "queued" });
     expect(await applies()).toBe(true);
+  });
+
+  it("says nothing about an automation made after the upgrade, which already waits", async () => {
+    await store({ mode: "queued", max_runs: 10 }, after);
+    await store({ mode: "queued" }, after);
+    expect(await applies()).toBe(false);
   });
 });

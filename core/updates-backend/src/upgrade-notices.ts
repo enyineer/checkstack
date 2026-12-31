@@ -136,10 +136,11 @@ export function createUpgradeNotices({
       const { history } = await settings.get(upgradeHistorySettings);
       if (history?.previous === undefined) return { upgrade: null, entries: [] };
       const relevant = notices.filter(({ since, kind }) => isPartOfUpgrade({ since, kind, history }));
+      const upgradedAt = history.upgradedAt ? new Date(history.upgradedAt) : undefined;
       const applying = await Promise.all(
         relevant.map(async ({ applies, qualifiedId }) => {
           try {
-            return applies === undefined || (await applies());
+            return applies === undefined || (await applies({ upgradedAt }));
           } catch (error) {
             logger.debug(`Upgrade notice ${qualifiedId} skipped: ${extractErrorMessage(error)}`);
             return false;

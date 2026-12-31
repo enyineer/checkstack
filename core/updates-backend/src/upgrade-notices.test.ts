@@ -119,6 +119,23 @@ describe("the upgrade summary", () => {
     expect(summary.entries.map((entry) => entry.id)).toEqual(["demo.todo", "demo.always"]);
   });
 
+  it("tells an entry when this instance was upgraded, so it can leave newer data alone", async () => {
+    const upgrades = harness({ admins: true });
+    await upgrades.recordStart();
+    const seen: Array<Date | undefined> = [];
+    await upgrades.getSummary({
+      notices: [
+        notice("dated", {
+          applies: async (context) => {
+            seen.push(context?.upgradedAt);
+            return true;
+          },
+        }),
+      ],
+    });
+    expect(seen).toEqual([new Date(at)]);
+  });
+
   it("says nothing on a new installation", async () => {
     const upgrades = harness({ admins: false });
     await upgrades.recordStart();

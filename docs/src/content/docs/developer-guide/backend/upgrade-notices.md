@@ -23,7 +23,7 @@ env.getExtensionPoint(upgradeNoticeExtensionPoint).register({
 
 - `since` is the release that made the change. An instance sees the entry when it upgrades across that release, and a new installation never does.
 - `kind` is `changed` when there is nothing to do, and `action` when a person has to change something, usually in another system. The body of an `action` names the setting and the value.
-- `applies` decides whether this instance is affected. It runs when the notice is shown, so keep it one cheap query.
+- `applies` decides whether this instance is affected. It runs when the notice is shown, so keep it one cheap query. It receives `{ upgradedAt }`, when this instance first started the new release: leave data made after that out, because it was made with the new behavior.
 
 Each administrator dismisses the line for themselves. An `action` that starts to apply later brings it back.
 

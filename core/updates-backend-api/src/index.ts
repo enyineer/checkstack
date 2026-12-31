@@ -2,6 +2,16 @@ import { pluginMetadata } from "@checkstack/updates-common";
 import { createExtensionPoint } from "@checkstack/backend-api";
 import type { Text } from "@checkstack/common";
 
+/** What an upgrade notice is told about the upgrade it reports on. */
+export interface UpgradeNoticeContext {
+  /**
+   * When this instance first started the release it was upgraded to. Data made
+   * after it was made with the new behavior, so it needs no notice. Absent:
+   * not recorded.
+   */
+  upgradedAt?: Date;
+}
+
 /** One thing an upgrade changed that an administrator should know about. */
 export interface UpgradeNotice {
   /** Local id, unique in the plugin (`guests-see-nothing`). Never reuse one. */
@@ -25,7 +35,7 @@ export interface UpgradeNotice {
    * keep it one cheap query; an instance that is not affected never sees the
    * entry. Absent: every upgraded instance is affected. A throw hides the entry.
    */
-  applies?: () => Promise<boolean>;
+  applies?: (context?: UpgradeNoticeContext) => Promise<boolean>;
 }
 
 export interface UpgradeNoticeExtensionPoint {
