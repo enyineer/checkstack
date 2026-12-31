@@ -17,6 +17,7 @@ import { extractErrorMessage } from "@checkstack/common";
 import {
   type PhoneConnectionTestOutcome,
   reportAnswer,
+  type CallFillers,
   type CallResponder,
   type TtsResult,
   FlowNodeRegistry,
@@ -89,6 +90,8 @@ export function createSipVoiceProvider({
     stt,
     assistant,
     thinkingSound,
+    fillers,
+    bargeIn,
     flowNodes,
     signal,
   }) => {
@@ -106,6 +109,8 @@ export function createSipVoiceProvider({
       tts,
       speech: { stt, assistant },
       thinkingSound,
+      fillers,
+      bargeIn,
       nodes: flowNodes,
       signal,
       pool,
@@ -150,6 +155,8 @@ async function runCall({
   tts,
   speech,
   thinkingSound,
+  fillers,
+  bargeIn,
   nodes,
   signal,
   pool,
@@ -162,6 +169,8 @@ async function runCall({
   tts: TtsSynthesizer;
   speech: { stt: SpeechTranscriber; assistant: CallResponder };
   thinkingSound?: TtsResult;
+  fillers?: CallFillers;
+  bargeIn?: boolean;
   nodes: FlowNodeRegistry;
   signal?: AbortSignal;
   pool: EndpointPool;
@@ -232,7 +241,9 @@ async function runCall({
       speech,
       thinkingSound:
         thinkingSound && ttsToPcm({ result: thinkingSound }),
+      fillers: fillers && { callId: request.callId, phrases: fillers },
       variables: request.variables,
+      bargeIn,
       nodes,
       signal,
       answerPauseMs,
@@ -243,8 +254,18 @@ async function runCall({
             ? { type: "timeout", stepId }
             : { type: "digits", stepId, digits },
         ),
-      onSpeech: ({ stepId, text, confidence, reply, timing }) =>
+      onSpeech: ({
+        stepId,
+        text,
+        confidence,
+        reply,
+        timing,
+        matchText,
+        turn,
+      }) =>
         emit({
+          ...(matchText === undefined ? {} : { matchText }),
+          ...(turn === undefined ? {} : { turn }),
           ...(timing === undefined ? {} : { timing }),
           type: "speech",
           stepId,

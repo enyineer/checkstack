@@ -19,22 +19,29 @@ import {
   interpretCall,
   recognitionHints,
   understandSpeech,
+  type CallFillers,
   type CallResponder,
   type FlowNodeRegistry,
   type SpeechTranscriber,
   type TtsResult,
   type TtsSynthesizer,
   type TranscriberStream,
+  type SpeechStreamListeners,
 } from "@checkstack/voice-backend-api";
 import {
+  ECHO_TAIL_MS,
+  endsUnfinished,
   initialInterpreterState,
   isCompiledListenNode,
+  judgeHeard,
+  MAX_FALSE_INTERRUPTIONS,
   THINKING_DELAY_MS,
+  type FillerPhrases,
   type CallCommand,
   type CompiledCallFlow,
-  type CompiledListenNode,
   type InterpreterEvent,
   type InterpreterState,
+  type CallEvent,
   type SpeechReply,
 } from "@checkstack/voice-common";
 import { decodeToLinear } from "./rtp/g711";
@@ -45,8 +52,22 @@ import type {
   ListenResult,
   ThinkArgs,
   Thinking,
+  KeyWatch,
 } from "./outbound-call";
+import {
+  sayInterruptible,
+  type InterruptibleCall,
+  type Judged,
+  type Segment,
+} from "./barge-in";
+import type { OverhearArgs, Overhearing, Utterance } from "./ear";
+import { awaitReply } from "./turn";
 import type { PlaybackResult } from "./rtp/session";
+import {
+  scheduleFillers,
+  type FillerClip,
+  type FillerCounts,
+} from "./waiting-phrases";
 
 /** The slice of an active call the runner needs (an `ActiveSipCall` fits). */
 export interface FlowCall {
@@ -58,6 +79,10 @@ export interface FlowCall {
   listen(args: ListenArgs): Promise<ListenResult>;
   think(args: ThinkArgs): Thinking;
   hangup(): Promise<void>;
+  /** Hearing the caller while the call waits or talks; absent: only keys then. */
+  overhear?(args: OverhearArgs): Overhearing;
+  watchKeys?(): KeyWatch;
+  hush?(): void;
 }
 
 export interface FlowRunResult {
@@ -94,6 +119,8 @@ export interface RunFlowArgs {
     text: string;
     confidence: number;
     reply?: SpeechReply;
+    matchText?: string;
+    turn?: Extract<CallEvent, { type: "speech" }>["turn"];
     timing?: {
       recognitionMs?: number;
       answerMs?: number;
@@ -102,6 +129,15 @@ export interface RunFlowArgs {
   }) => Promise<void | boolean>;
   /** 8 kHz PCM heard while a spoken answer is worked out; absent: silence. */
   thinkingSound?: Uint8Array;
+  /**
+   * Short phrases said when the assistant takes long, with their audio; the
+   * call id picks them.
+   */
+  fillers?: { callId: string; phrases: CallFillers };
+  /** Whether the caller may speak over the call. */
+  bargeIn?: boolean;
+  /** How long the caller must be quiet before an action counts (tests). */
+  actionQuietMs?: number;
   /** The call's template variables: their names are recognition hints. */
   variables?: Record<string, string>;
   /**
@@ -125,11 +161,81 @@ export interface RunFlowArgs {
  */
 export const THINKING_GRACE_MS = 600;
 
+/**
+ * With phrases to say, the sound of an assistant step waits this long after the
+ * caller stopped talking, so the usual order is silence, phrase, sound.
+ */
+export const FILLER_SOUND_HOLD_MS = 1500;
+
+/** The phrases of the call as audio, and how many of them were said. */
+interface Fillers {
+  callId: string;
+  phrases: FillerPhrases<FillerClip>;
+  counts: FillerCounts;
+}
+
+/** The phrases that have audio, as the phone line plays it. */
+function fillerClips(list: CallFillers["first"]): FillerClip[] {
+  return list.flatMap(({ text, audio }) =>
+    audio ? [{ text, pcm: ttsToPcm({ result: audio }) }] : [],
+  );
+}
+
+function fillersOf(fillers: RunFlowArgs["fillers"]): Fillers | undefined {
+  if (!fillers) return;
+  return {
+    callId: fillers.callId,
+    phrases: {
+      first: fillerClips(fillers.phrases.first),
+      longer: fillerClips(fillers.phrases.longer),
+    },
+    counts: { first: 0, longer: 0 },
+  };
+}
+
 /** The wait for what the call says to a spoken answer, until its first words. */
 interface Turn {
   thinking?: { handle: Thinking; stepId: string };
   /** A key pressed while the reply was produced, for the step it was pressed in. */
   key?: { stepId: string; digits: string };
+  /** Audio of the reply already being produced, by its text. */
+  prepared?: Map<string, Speech>;
+  /** The assistant's answer that is about to be said. */
+  answer?: string;
+  /** The answer, said together with the question after it so both can be interrupted. */
+  lead?: Segment;
+}
+
+/** How voice has behaved on this call. */
+interface Voice {
+  /** Whether it may stop what the call says. */
+  interrupts: boolean;
+  falseInterruptions: number;
+  /** Not yet noted on the call. */
+  unreported: number;
+  switchedOff: boolean;
+  /** The level this line's echo has, once it was heard. */
+  minLevel?: number;
+}
+
+function falseInterruption({
+  voice,
+  kind,
+  level,
+}: {
+  voice: Voice;
+  kind: string;
+  level: number;
+}) {
+  voice.falseInterruptions++;
+  voice.unreported++;
+  if (kind === "echo" && level > 0) {
+    voice.minLevel = Math.max(voice.minLevel ?? 0, level * 1.2);
+  }
+  if (voice.interrupts && voice.falseInterruptions >= MAX_FALSE_INTERRUPTIONS) {
+    voice.interrupts = false;
+    voice.switchedOff = true;
+  }
 }
 
 /**
@@ -189,14 +295,16 @@ export async function runFlow({
   onSpeech,
   speech,
   thinkingSound,
+  fillers,
   variables,
+  bargeIn = true,
+  actionQuietMs,
   signal,
   answerPauseMs = ANSWER_PAUSE_MS,
   log,
 }: RunFlowArgs): Promise<FlowRunResult> {
-  const speak = ({ text }: { text: string }): Speech | undefined =>
+  const produce = (text: string): Speech | undefined =>
     text.trim() === "" ? undefined : pcmPieces({ tts, text, locale });
-
   let state = initialInterpreterState();
   let event: InterpreterEvent | undefined = { type: "start" };
   if (answerPauseMs > 0) {
@@ -206,6 +314,18 @@ export async function runFlow({
     });
   }
   const turn: Turn = {};
+  const speak = ({ text }: { text: string }): Speech | undefined => {
+    const ready = turn.prepared?.get(text);
+    turn.prepared?.delete(text);
+    return ready ?? produce(text);
+  };
+  const voice: Voice = {
+    interrupts: bargeIn,
+    falseInterruptions: 0,
+    unreported: 0,
+    switchedOff: false,
+  };
+  const phrases = fillersOf(fillers);
   // The speech engine of this language is made ready before the first question.
   void speech?.stt.prepare?.({ locale })?.catch(() => {});
   const quiet = async () => {
@@ -238,8 +358,14 @@ export async function runFlow({
           onSpeech,
           speech,
           thinkingSound,
+          fillers: phrases,
           variables,
           history: state.history ?? [],
+          state,
+          nodes,
+          produce,
+          voice,
+          actionQuietMs,
           turn,
           commands: result.commands,
           log,
@@ -311,12 +437,24 @@ async function perform({
   onSpeech,
   speech,
   thinkingSound,
+  fillers,
   variables,
   history,
+  state,
+  nodes,
+  produce,
+  voice,
+  actionQuietMs,
   turn,
   commands,
   log,
 }: {
+  state: InterpreterState;
+  nodes: FlowNodeRegistry;
+  produce: (text: string) => Speech | undefined;
+  voice: Voice;
+  actionQuietMs: number | undefined;
+  fillers: Fillers | undefined;
   thinkingSound: RunFlowArgs["thinkingSound"];
   variables: RunFlowArgs["variables"];
   history: NonNullable<InterpreterState["history"]>;
@@ -362,6 +500,21 @@ async function perform({
         turn.key = { stepId, digits: next.pressed };
         return undefined;
       }
+      const isAnswer = command.text === turn.answer;
+      if (isAnswer) turn.answer = undefined;
+      // The answer and the question after it are one thing to speak over.
+      if (
+        isAnswer &&
+        asksAgain &&
+        next.speech &&
+        voice.interrupts &&
+        call.overhear &&
+        speech !== undefined &&
+        (await speech.stt.available({ locale }))
+      ) {
+        turn.lead = { text: command.text, speech: next.speech };
+        return undefined;
+      }
       await sayAll({ call, speech: next.speech });
       return undefined;
     }
@@ -386,8 +539,14 @@ async function perform({
           onSpeech,
           speech,
           thinkingSound,
+          fillers,
           variables,
           history,
+          state,
+          nodes,
+          produce,
+          voice,
+          actionQuietMs,
           turn,
         });
       }
@@ -442,12 +601,28 @@ async function collectKey({
     : { type: "digits", stepId: command.stepId, digits: gathered.digits };
 }
 
+/** What ended a listen with speech, however it was heard. */
+interface Heard {
+  part: Promise<{ text: string; confidence: number }>;
+  /** The recognition that listened along, until it is finished. */
+  stream: TranscriberStream | undefined;
+  /** How long the caller had been quiet. */
+  quietMs: number;
+  /** How long they spoke. */
+  spokenMs: number;
+  cutOff?: { said: string; heard: string };
+}
+
+const PCM_BYTES_PER_MS = 16;
+
 /**
  * Prompt, record the spoken answer, transcribe it and let the call assistant
- * (assistant mode) decide. A key press wins over speech at every point. An
- * answer that could not be transcribed is reported as heard-nothing-usable
- * (empty text), so the interpreter apologizes and asks again within the step's
- * own repeat budget.
+ * (assistant mode) decide. A key press wins over speech at every point. The
+ * caller may speak over the prompt and may go on until the reply's first word
+ * (`turn.ts`); what they hear of the call's own words never counts. An answer
+ * that could not be transcribed is reported as heard-nothing-usable (empty
+ * text), so the interpreter apologizes and asks again within the step's own
+ * repeat budget.
  */
 async function listenForSpeech({
   command,
@@ -459,13 +634,25 @@ async function listenForSpeech({
   onSpeech,
   speech,
   thinkingSound,
+  fillers,
   variables,
   history,
+  state,
+  nodes,
+  produce,
+  voice,
+  actionQuietMs,
   turn,
 }: {
+  fillers: Fillers | undefined;
   thinkingSound: RunFlowArgs["thinkingSound"];
   variables: RunFlowArgs["variables"];
   history: NonNullable<InterpreterState["history"]>;
+  state: InterpreterState;
+  nodes: FlowNodeRegistry;
+  produce: (text: string) => Speech | undefined;
+  voice: Voice;
+  actionQuietMs: number | undefined;
   turn: Turn;
   command: Extract<CallCommand, { type: "listen" }>;
   call: FlowCall;
@@ -476,162 +663,396 @@ async function listenForSpeech({
   onSpeech: NonNullable<RunFlowArgs["onSpeech"]>;
   speech: NonNullable<RunFlowArgs["speech"]>;
 }): Promise<InterpreterEvent | undefined> {
-  const { speech: promptPcm } = await whenReady({
+  const lead = turn.lead;
+  turn.lead = undefined;
+  const { speech: prompt } = await whenReady({
     turn,
     speech: speak({ text: command.prompt }),
   });
   const step = flow.nodes.find((candidate) => candidate.id === command.stepId);
-  const hints = isCompiledListenNode(step)
+  const listening = isCompiledListenNode(step) ? step : undefined;
+  const phrases = listening?.speech.flatMap((intent) => intent.phrases) ?? [];
+  const hints = listening
     ? recognitionHints({
-        phrases: step.speech.flatMap((intent) => intent.phrases),
+        phrases,
         variables,
         spoken: history.map((entry) => entry.text),
       })
     : [];
   const openStream = speech.stt.openStream?.bind(speech.stt);
-  const heard = await call.listen({
-    promptPcm,
-    timeoutMs: command.timeoutSeconds * 1000,
-    maxMs: command.maxSeconds * 1000,
-    ...(openStream && isCompiledListenNode(step)
+  const streaming =
+    openStream && listening
       ? {
-          openStream: (listeners) =>
+          openStream: (listeners: SpeechStreamListeners) =>
             openStream({
               format: "pcm_s16le_8k",
               locale,
               hints,
               ...listeners,
             }),
+          isUnfinished: ({ text }: { text: string }) =>
+            endsUnfinished({ text, locale }),
         }
-      : {}),
+      : {};
+  const transcribe = async ({
+    audio,
+    stream,
+  }: {
+    audio: Uint8Array;
+    stream: TranscriberStream | undefined;
+  }) => {
+    const timeoutMs = (listening?.transcribeSeconds ?? 10) * 1000;
+    const transcript = stream
+      ? await stream.finish({ timeoutMs })
+      : await speech.stt.transcribe({
+          audio,
+          format: "pcm_s16le_8k",
+          locale,
+          hints,
+          timeoutMs,
+        });
+    return {
+      text: transcript?.text ?? "",
+      confidence: transcript?.confidence ?? 0,
+    };
+  };
+  // An echo can only be of what was said a moment ago: the further back the
+  // comparison reached, the more of the caller's own words would look like one.
+  const lastCaller = history.findLastIndex(
+    (entry) => entry.speaker === "caller",
+  );
+  const phraseTexts = fillers
+    ? [...fillers.phrases.first, ...fillers.phrases.longer].map(
+        (clip) => clip.text,
+      )
+    : [];
+  /** What the call is saying or has just said, around the question. */
+  const justSaid = [
+    ...history.slice(lastCaller + 1).map((entry) => entry.text),
+    ...(lead ? [lead.text] : []),
+    command.prompt,
+  ];
+  const yesNoAsked = lead !== undefined && lead.text.trimEnd().endsWith("?");
+  const judgeText = ({
+    part,
+    spoken = justSaid,
+  }: {
+    part: { text: string; confidence: number };
+    spoken?: readonly string[];
+  }): Judged => ({
+    ...part,
+    kind: judgeHeard({
+      heard: part.text,
+      spoken,
+      phrases,
+      locale,
+      yesNoAsked,
+    }),
   });
-  switch (heard.reason) {
-    case "hangup": {
-      return { type: "hangup" };
-    }
-    case "digits": {
-      const stored = await onInput({
-        stepId: command.stepId,
-        digits: heard.digits,
+  const judgeAgainst =
+    (spoken: readonly string[]) => async (utterance: Utterance) =>
+      judgeText({
+        spoken,
+        part: await transcribe({
+          audio: utterance.pcm,
+          stream: utterance.stream,
+        }),
       });
-      if (stored === false) throw new AnswerNotStored();
-      return { type: "digits", stepId: command.stepId, digits: heard.digits };
+  const judge = judgeAgainst(justSaid);
+  const onFalse = ({ kind, level }: { kind: string; level: number }) =>
+    falseInterruption({ voice, kind, level });
+  const listenOptions = () => ({
+    ...streaming,
+    maxMs: command.maxSeconds * 1000,
+    ...(voice.minLevel === undefined ? {} : { minLevel: voice.minLevel }),
+  });
+  const pressKey = async (digits: string): Promise<InterpreterEvent> => {
+    const stored = await onInput({ stepId: command.stepId, digits });
+    if (stored === false) throw new AnswerNotStored();
+    return { type: "digits", stepId: command.stepId, digits };
+  };
+  const fromUtterance = ({
+    judged,
+    cutOff,
+    spokenMs,
+  }: {
+    judged: Judged;
+    cutOff?: Heard["cutOff"];
+    spokenMs: number;
+  }): Heard => ({
+    part: Promise.resolve(judged),
+    stream: undefined,
+    quietMs: 0,
+    spokenMs,
+    ...(cutOff ? { cutOff } : {}),
+  });
+
+  const segments: Segment[] = [
+    ...(lead ? [lead] : []),
+    ...(prompt ? [{ text: command.prompt, speech: prompt }] : []),
+  ];
+  let heard: Heard | undefined;
+  /** What an answer right after the question may be an echo of. */
+  let mayEcho: readonly string[] = justSaid;
+  const interruptible =
+    voice.interrupts &&
+    segments.length > 0 &&
+    call.overhear !== undefined &&
+    call.watchKeys !== undefined &&
+    call.hush !== undefined;
+  if (interruptible) {
+    const said = await sayInterruptible({
+      call: call as FlowCall & InterruptibleCall,
+      segments,
+      listen: listenOptions,
+      judge,
+      onFalse,
+      stillOn: () => voice.interrupts,
+    });
+    if (said.kind === "hangup") return { type: "hangup" };
+    if (said.kind === "digits") return pressKey(said.digits);
+    if (said.kind === "interrupted") {
+      heard = fromUtterance({
+        judged: {
+          kind: "speech",
+          text: said.text,
+          confidence: said.confidence,
+        },
+        cutOff: said.cutOff,
+        spokenMs: 1000,
+      });
+    } else {
+      // A quick "I'll take it" repeats the call's own words, and is no echo on
+      // a line that gave nothing back while the call talked.
+      if (said.noEcho) mayEcho = [];
     }
-    case "timeout": {
+    if (said.kind === "done" && said.hearing) {
+      // Started as the call finished: the answer, unless it was the call itself.
+      const utterance = await said.hearing.done;
+      const judged = utterance
+        ? await judgeAgainst(mayEcho)(utterance)
+        : undefined;
+      if (utterance && judged?.kind === "speech") {
+        heard = fromUtterance({ judged, spokenMs: utterance.ms });
+      }
+    }
+  }
+  let promptPcm = interruptible ? undefined : prompt;
+  while (heard === undefined) {
+    const result = await call.listen({
+      promptPcm,
+      timeoutMs: command.timeoutSeconds * 1000,
+      maxMs: command.maxSeconds * 1000,
+      ...(listening ? streaming : {}),
+    });
+    promptPcm = undefined;
+    if (result.reason === "hangup") return { type: "hangup" };
+    if (result.reason === "digits") return pressKey(result.digits);
+    if (result.reason === "timeout") {
       await onInput({ stepId: command.stepId, digits: "" });
       return { type: "timeout", stepId: command.stepId };
     }
-    case "speech": {
-      if (!isCompiledListenNode(step)) {
-        heard.stream?.abort();
-        return { type: "timeout", stepId: command.stepId };
+    if (!listening) {
+      result.stream?.abort();
+      return { type: "timeout", stepId: command.stepId };
+    }
+    const recorded = {
+      stream: result.stream,
+      quietMs: result.quietMs,
+      spokenMs: result.pcm.length / PCM_BYTES_PER_MS,
+    };
+    const part = () =>
+      transcribe({ audio: result.pcm, stream: result.stream });
+    // Heard right after the call stopped talking: it may be the call's echo.
+    if (
+      result.startedAfterMs !== undefined &&
+      result.startedAfterMs < ECHO_TAIL_MS
+    ) {
+      const judged = judgeText({ part: await part(), spoken: mayEcho });
+      if (judged.kind === "echo") {
+        onFalse({ kind: "echo", level: 0 });
+        continue;
       }
-      const handle = call.think({
-        sound: thinkingSound,
-        delayMs: Math.max(
-          THINKING_GRACE_MS,
-          THINKING_DELAY_MS - heard.quietMs,
-        ),
-      });
-      turn.thinking = { handle, stepId: command.stepId };
-      const work = understandAnswer({
-        step,
-        audio: heard.pcm,
-        stream: heard.stream,
-        silenceMs: Math.round(heard.quietMs),
-        locale,
-        hints,
-        speech,
-      });
-      const first = await Promise.race([work, handle.interrupted]);
-      if ("reason" in first) {
-        // A key wins over the answer still being worked out.
-        work.catch(() => {});
-        heard.stream?.abort();
-        turn.thinking = undefined;
-        await handle.stop();
-        if (first.reason === "hangup") return { type: "hangup" };
-        const stored = await onInput({
-          stepId: command.stepId,
-          digits: first.digits,
-        });
-        if (stored === false) throw new AnswerNotStored();
-        return {
-          type: "digits",
-          stepId: command.stepId,
-          digits: first.digits,
-        };
-      }
-      const { text, confidence, reply, timing } = first;
-      const stored = await onSpeech({
-        stepId: command.stepId,
-        text,
-        confidence,
-        ...(reply === undefined ? {} : { reply }),
-        timing,
-      });
-      if (stored === false) throw new AnswerNotStored();
-      return {
-        type: "speech",
-        stepId: command.stepId,
-        text,
-        confidence,
-        ...(reply === undefined ? {} : { reply }),
-      };
+      heard = { ...recorded, stream: undefined, part: Promise.resolve(judged) };
+    } else {
+      heard = { ...recorded, part: part() };
     }
   }
-}
 
-/** Transcribe one spoken answer and let the assistant decide, timing both. */
-async function understandAnswer({
-  step,
-  audio,
-  stream,
-  silenceMs,
-  locale,
-  hints,
-  speech,
-}: {
-  step: CompiledListenNode;
-  audio: Uint8Array;
-  /** The recognition that listened along; it keeps the audio itself. */
-  stream: TranscriberStream | undefined;
-  /** How long the caller had been quiet when the recording ended. */
-  silenceMs: number;
-  locale: string;
-  hints: string[];
-  speech: NonNullable<RunFlowArgs["speech"]>;
-}) {
-  const started = performance.now();
-  const timeoutMs = step.transcribeSeconds * 1000;
-  const transcript = stream
-    ? await stream.finish({ timeoutMs })
-    : await speech.stt.transcribe({
-        audio,
-        format: "pcm_s16le_8k",
-        locale,
-        hints,
-        timeoutMs,
-      });
-  const transcribed = performance.now();
-  const text = transcript?.text ?? "";
-  const confidence = transcript?.confidence ?? 0;
-  const reply = await understandSpeech({
-    step,
-    text,
-    confidence,
-    responder: speech.assistant,
+  const answered = heard;
+  const filled = listening?.mode === "assistant" ? fillers : undefined;
+  const thinking = call.think({
+    sound: thinkingSound,
+    delayMs: Math.max(
+      THINKING_GRACE_MS,
+      THINKING_DELAY_MS - answered.quietMs,
+      filled ? FILLER_SOUND_HOLD_MS - answered.quietMs : 0,
+    ),
   });
-  return {
+  const { handle, asked } = withFillers({
+    thinking,
+    fillers: filled,
+    quietMs: answered.quietMs,
+  });
+  turn.thinking = { handle, stepId: command.stepId };
+  const started = performance.now();
+  let transcribed = started;
+  const first = answered.part.then((part) => {
+    transcribed = performance.now();
+    return part;
+  });
+  first.catch(() => {});
+
+  const outcome = await awaitReply({
+    thinking: handle,
+    first,
+    firstMs: answered.spokenMs,
+    maxMs: command.maxSeconds * 1000,
+    lastHeardAt: started - answered.quietMs,
+    overhear: call.overhear?.bind(call),
+    listen: () => {
+      const { maxMs: _maxMs, ...rest } = listenOptions();
+      return rest;
+    },
+    // While the answer is worked out the call only says its short phrases.
+    judge: judgeAgainst(phraseTexts),
+    onFalse,
+    mayHold: () => voice.interrupts,
+    actionQuietMs,
+    work: async ({ part, matchText, signal, asked: assistantAsked }) => {
+      const reply = await understandSpeech({
+        step: listening!,
+        ...part,
+        matchText,
+        signal,
+        responder: {
+          respond: (args) => {
+            asked();
+            assistantAsked();
+            return speech.assistant.respond(args);
+          },
+        },
+      });
+      const answeredAt = performance.now();
+      // The reply's first words are produced while the caller may still go on,
+      // so it is only reported once it can really be said.
+      const next = interpretCall({
+        flow,
+        state,
+        nodes,
+        event: {
+          type: "speech",
+          stepId: command.stepId,
+          ...part,
+          matchText,
+          ...(reply === undefined ? {} : { reply }),
+        },
+      }).commands.find((candidate) => candidate.type === "say");
+      const audio =
+        next && !signal.aborted ? produce(next.text) : undefined;
+      if (next && audio) {
+        const ready = await firstPiece(audio);
+        if (!signal.aborted)
+          turn.prepared = new Map([[next.text, ready]]);
+      }
+      return { reply, answeredAt };
+    },
+  });
+
+  if (outcome.kind !== "answer") {
+    // A key or the hang-up wins over the answer still being worked out.
+    answered.stream?.abort();
+    turn.thinking = undefined;
+    await handle.stop();
+    return outcome.kind === "hangup"
+      ? { type: "hangup" }
+      : pressKey(outcome.digits);
+  }
+  const { text, confidence, matchText, result } = outcome;
+  const { reply } = result;
+  const notes = {
+    ...(outcome.continued > 0 ? { continued: outcome.continued } : {}),
+    ...(outcome.stoppedRequests > 0
+      ? { stoppedRequests: outcome.stoppedRequests }
+      : {}),
+    ...(voice.unreported > 0 ? { falseInterruptions: voice.unreported } : {}),
+    ...(voice.switchedOff ? { bargeInOff: true } : {}),
+    ...(answered.cutOff ? { cutOff: answered.cutOff } : {}),
+  };
+  voice.unreported = 0;
+  voice.switchedOff = false;
+  const said = {
+    stepId: command.stepId,
     text,
     confidence,
-    reply,
+    ...(reply === undefined ? {} : { reply }),
+    ...(matchText === text ? {} : { matchText }),
+  };
+  const stored = await onSpeech({
+    ...said,
+    ...(Object.keys(notes).length > 0 ? { turn: notes } : {}),
     timing: {
       recognitionMs: Math.round(transcribed - started),
-      silenceMs,
+      silenceMs: Math.round(answered.quietMs),
       ...(reply === undefined
         ? {}
-        : { answerMs: Math.round(performance.now() - transcribed) }),
+        : { answerMs: Math.round(result.answeredAt - transcribed) }),
     },
+  });
+  if (stored === false) throw new AnswerNotStored();
+  turn.answer = reply?.kind === "speak" ? reply.text : undefined;
+  return {
+    type: "speech",
+    ...said,
+    ...(answered.cutOff ? { cutOff: answered.cutOff } : {}),
+  };
+}
+
+/** The same speech, returned once its first piece is there. */
+async function firstPiece(speech: Speech): Promise<Speech> {
+  const pieces = speech[Symbol.asyncIterator]();
+  const first = await pieces.next();
+  return (async function* () {
+    if (first.done) return;
+    yield first.value;
+    for (let next = await pieces.next(); !next.done; next = await pieces.next())
+      yield next.value;
+  })();
+}
+
+/**
+ * The wait, with the short phrases said into it once the assistant is asked.
+ * Ending the wait starts none further; one already started is heard in full.
+ */
+function withFillers({
+  thinking,
+  fillers,
+  quietMs,
+}: {
+  thinking: Thinking;
+  fillers: Fillers | undefined;
+  quietMs: number;
+}): { handle: Thinking; asked: () => void } {
+  if (!fillers) return { handle: thinking, asked: () => {} };
+  const schedule = scheduleFillers({
+    ...fillers,
+    quietMs,
+    say: (args) => thinking.interject(args),
+  });
+  return {
+    handle: {
+      interrupted: thinking.interrupted,
+      get pressed() {
+        return thinking.pressed;
+      },
+      interject: (args) => thinking.interject(args),
+      hold: () => thinking.hold(),
+      resume: () => thinking.resume(),
+      stop: () => {
+        schedule.cancel();
+        return thinking.stop();
+      },
+    },
+    asked: () => schedule.asked(),
   };
 }

@@ -10,6 +10,7 @@ export { voiceSettingsPage } from "./settings";
 export * from "./retention-settings";
 export * from "./call-sound-settings";
 export * from "./thinking-sound";
+export * from "./filler-phrases";
 export * from "./schemas";
 export * from "./flow-schemas";
 export * from "./call-flow";
@@ -118,6 +119,7 @@ export * from "./flow-node-slot";
 export {
   MIN_SPEECH_CONFIDENCE,
   matchSpeech,
+  normalizeSpeech,
 } from "./keyword-matcher";
 export {
   defaultCallFlowGraph,
@@ -192,6 +194,9 @@ export {
   SpeechSpeedRangeSchema,
   speedProblem,
   projectSpeechPreviewForModel,
+  projectFillerPreviewForModel,
+  type PreviewFillerPhrasesResult,
+  PreviewFillerPhrasesResultSchema,
   type SpeechRequirements,
   SpeechRequirementsSchema,
   type SpeechSetupKind,
@@ -224,3 +229,16 @@ export {
   viewerLocale,
 } from "./speech-languages";
 export { localizeNodeConfig } from "./default-texts";
+export {
+  ACTION_QUIET_MS,
+  BARGE_IN_VOICE_MS,
+  ECHO_TAIL_MS,
+  endsUnfinished,
+  type HeardKind,
+  heardText,
+  HOLD_AFTER_VOICE_MS,
+  judgeHeard,
+  MAX_FALSE_INTERRUPTIONS,
+  MAX_TURN_JOINS,
+  UNFINISHED_HANGOVER_MS,
+} from "./turn-taking";

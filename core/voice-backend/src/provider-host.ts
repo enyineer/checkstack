@@ -2,6 +2,7 @@ import type {
   FlowNodeRegistry,
   VoiceProviderHost,
 } from "@checkstack/voice-backend-api";
+import { fillerPhrases } from "@checkstack/voice-common";
 import type { CallService } from "./call-service";
 import type { ProviderConfigService } from "./provider-config";
 
@@ -16,15 +17,30 @@ export function createProviderHost({
   providerConfig,
   flowNodes,
   thinkingSound,
+  fillerPhrasesEnabled,
+  bargeInEnabled,
 }: {
   calls: Pick<CallService, "getRecord" | "handleProviderEvent" | "respondToSpeech">;
   providerConfig: Pick<ProviderConfigService, "resolve">;
   flowNodes: FlowNodeRegistry;
   thinkingSound: () => Promise<boolean>;
+  fillerPhrasesEnabled: () => Promise<boolean>;
+  bargeInEnabled: () => Promise<boolean>;
 }): VoiceProviderHost {
   return {
     flowNodes,
     thinkingSound,
+    async fillerPhrases({ providerId, callId }) {
+      const row = await calls.getRecord({ callId });
+      if (!row || row.providerId !== providerId) return;
+      if (!(await fillerPhrasesEnabled())) return;
+      return fillerPhrases({ locale: row.locale });
+    },
+    async bargeIn({ providerId, callId }) {
+      const row = await calls.getRecord({ callId });
+      if (!row || row.providerId !== providerId) return false;
+      return bargeInEnabled();
+    },
     async reportEvent({ providerId, event }) {
       const row = await calls.getRecord({ callId: event.callId });
       if (!row || row.providerId !== providerId) return;

@@ -264,7 +264,12 @@ const listenNodeType = defineFlowNodeType({
     }
     // The assistant's decision (assistant mode). It can only pick an intent the
     // node itself offers; anything else is treated like an answer not understood.
-    if (node.mode === "assistant" && event.reply !== undefined) {
+    // A chosen intent also counts in a phrase step: the provider matched it on
+    // the part of a joined turn that says what the caller wants now.
+    if (
+      event.reply !== undefined &&
+      (node.mode === "assistant" || event.reply.kind === "intent")
+    ) {
       if (event.reply.kind === "speak") {
         // Speak the short answer, then listen. The follow-up question is asked
         // once per call: repeated after every answer it sounds like a phone menu.
@@ -318,7 +323,7 @@ const listenNodeType = defineFlowNodeType({
         : notUnderstood;
     }
     const matched = matchSpeech({
-      text: event.text,
+      text: event.matchText ?? event.text,
       confidence: event.confidence,
       rules: node.speech,
     });

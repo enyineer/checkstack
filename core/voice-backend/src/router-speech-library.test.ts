@@ -114,6 +114,9 @@ function setup({
         durationMs: 0,
       }),
       speaks: async () => true,
+      synthesize: async () => {
+        throw new Error("not used");
+      },
       engineIdOfEntry: ({ entryId }: { entryId: string }) =>
         `test-plugin.${entryId}`,
     },
@@ -495,6 +498,9 @@ describe("voice choice, preview and pronunciations", () => {
       extra: {
         tts: {
           speaks: async () => true,
+          synthesize: async () => {
+            throw new Error("not used");
+          },
           engineIdOfEntry: () => "test-plugin.voice-tts",
           synthesizeWith: async (args) => {
             spoken.push(args);
@@ -530,6 +536,9 @@ describe("voice choice, preview and pronunciations", () => {
       extra: {
         tts: {
           speaks: async () => true,
+          synthesize: async () => {
+            throw new Error("not used");
+          },
           engineIdOfEntry: ({ entryId }) => `test-plugin.${entryId}`,
           synthesizeWith: async (args) => {
             spoken.push(args);
@@ -580,6 +589,9 @@ describe("voice choice, preview and pronunciations", () => {
       extra: {
         tts: {
           speaks: async () => true,
+          synthesize: async () => {
+            throw new Error("not used");
+          },
           engineIdOfEntry: ({ entryId }) => `test-plugin.${entryId}`,
           synthesizeWith: async (args) => {
             spoken.push(args);
@@ -605,6 +617,9 @@ describe("voice choice, preview and pronunciations", () => {
       extra: {
         tts: {
           speaks: async () => true,
+          synthesize: async () => {
+            throw new Error("not used");
+          },
           engineIdOfEntry: ({ entryId }) => `test-plugin.${entryId}`,
           synthesizeWith: async (args) => {
             spoken.push(args);
@@ -653,6 +668,9 @@ describe("voice choice, preview and pronunciations", () => {
       extra: {
         tts: {
           speaks: async () => true,
+          synthesize: async () => {
+            throw new Error("not used");
+          },
           engineIdOfEntry: ({ entryId }) => `test-plugin.${entryId}`,
           synthesizeWith: async () => {
             throw new Error("Voice TTS is not installed on this server");
@@ -692,6 +710,9 @@ describe("voice choice, preview and pronunciations", () => {
       extra: {
         tts: {
           speaks: async () => true,
+          synthesize: async () => {
+            throw new Error("not used");
+          },
           engineIdOfEntry: ({ entryId }) => `test-plugin.${entryId}`,
           synthesizeWith: async () => {
             throw new Error("Voice TTS is not installed on this server");

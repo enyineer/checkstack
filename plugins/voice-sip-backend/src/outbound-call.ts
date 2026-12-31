@@ -12,7 +12,11 @@ import { extractErrorMessage } from "@checkstack/common";
  */
 import { buildTargetUri, type SipConfig } from "./config";
 import { mediaFailure, unexplained } from "./failure";
-import type { CallFailure } from "@checkstack/voice-common";
+import {
+  FILLER_PAUSE_MS,
+  UNFINISHED_HANGOVER_MS,
+  type CallFailure,
+} from "@checkstack/voice-common";
 import type {
   SpeechStreamListeners,
   TranscriberStream,
@@ -23,6 +27,7 @@ import {
   type RtpSessionStats,
 } from "./rtp/session";
 import { OpeningPause } from "./rtp/opening";
+import { createEar, type Overhearing, type OverhearArgs } from "./ear";
 import { buildAudioOffer, parseAudioSdp } from "./sip/sdp";
 import { SipCall } from "./sip/call";
 import {
@@ -98,6 +103,8 @@ export type ListenResult =
       endedBy: "silence" | "end_of_turn" | "max_duration";
       /** How long the caller had been quiet when the recording ended. */
       quietMs: number;
+      /** How long after listening began (the prompt was over) they started. */
+      startedAfterMs?: number;
       /** The recognition that listened along; the caller of `listen` finishes or aborts it. */
       stream?: TranscriberStream;
     }
@@ -113,6 +120,8 @@ export interface ListenArgs {
   maxMs: number;
   /** Recognize while the caller speaks: called once, when they start. */
   openStream?: (listeners: SpeechStreamListeners) => TranscriberStream;
+  /** The words so far leave the sentence open: wait longer for the rest. */
+  isUnfinished?: (args: { text: string }) => boolean;
   /** Tuning of the end-of-speech detection (tests). */
   detector?: Partial<EndpointDetectorOptions>;
   /** Clock for the detector (tests). */
@@ -128,10 +137,28 @@ export interface Thinking {
   /** The key pressed during the wait. */
   readonly pressed: string | undefined;
   /**
+   * Say a short phrase now: the sound fades, the phrase is heard in full, a
+   * short pause follows and the sound goes on. `stop` lets it finish; only a
+   * key or the hang-up cuts it. Resolves false when it was not said in full.
+   */
+  interject(args: { pcm: Uint8Array }): Promise<boolean>;
+  /** The caller speaks again: fade out whatever is heard and start nothing. */
+  hold(): void;
+  /** It was nothing: the sound goes on. */
+  resume(): void;
+  /**
    * Fade the sound out; resolves once it is silent. A sound that has only just
    * started is first played long enough to be heard as one. Safe to call twice.
    */
   stop(): Promise<void>;
+}
+
+/** Keys pressed while the call talks. */
+export interface KeyWatch {
+  /** The first key; never settles without one. */
+  readonly key: Promise<string>;
+  readonly pressed: string | undefined;
+  release(): void;
 }
 
 export interface ThinkArgs {
@@ -258,15 +285,48 @@ export class ActiveSipCall {
     const interrupted: Thinking["interrupted"] = new Promise((resolve) => {
       interrupt = resolve;
     });
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    /** Until the sound starts. */
+    let delay: ReturnType<typeof setTimeout> | undefined;
     let startedAt = 0;
-    /** A key or the hang-up: the sound goes without waiting. */
+    /** A key or the hang-up: everything goes without waiting. */
     let cut = false;
+    /** A phrase is being heard right now (not the sound). */
+    let speaking = false;
+    /** The caller speaks: nothing is played until `resume`. */
+    let held = false;
+    let interjection: Promise<boolean> | undefined;
+    let stopping: Promise<void> | undefined;
     let release: (() => void) | undefined;
+    /** A wait that a key or the hang-up ends at once. */
+    const linger = async (ms: number) => {
+      if (cut || ms <= 0) return;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      await new Promise<void>((resolve) => {
+        release = resolve;
+        timer = setTimeout(resolve, ms);
+      });
+      clearTimeout(timer);
+    };
     const cutShort = () => {
       cut = true;
-      clearTimeout(timer);
+      clearTimeout(delay);
       release?.();
+      // A phrase is cut off at once, as a prompt is by a key.
+      if (speaking) this.parts.rtp.stopPlayback();
+    };
+    const startSound = () => {
+      if (!sound || held) return;
+      startedAt = performance.now();
+      playing = this.parts.rtp.play({ pcm: sound, loop: true });
+    };
+    /** Fade the sound out, one only just started after it was heard as one. */
+    const quietSound = async () => {
+      clearTimeout(delay);
+      if (!playing) return;
+      await linger(startedAt + THINKING_MIN_MS - performance.now());
+      this.parts.rtp.fadeOut({ ms: THINKING_FADE_MS });
+      await playing;
+      playing = undefined;
     };
     const onKey = (digit: string) => {
       pressed = digit;
@@ -279,43 +339,104 @@ export class ActiveSipCall {
       interrupt({ reason: "hangup" });
     };
     const finish = async () => {
-      clearTimeout(timer);
-      const left = startedAt + THINKING_MIN_MS - performance.now();
-      if (playing && !cut && left > 0) {
-        await new Promise<void>((resolve) => {
-          release = resolve;
-          timer = setTimeout(resolve, left);
-        });
-        clearTimeout(timer);
-      }
-      if (playing) this.parts.rtp.fadeOut({ ms: THINKING_FADE_MS });
-      await playing;
+      clearTimeout(delay);
+      // A phrase that has started is heard to its end, with its pause.
+      await interjection;
+      await quietSound();
       // Listened for until the sound is gone, so no key falls in between.
       if (this.digitListener === onKey) this.digitListener = undefined;
       this.endListeners.delete(onEnd);
     };
-    let stopping: Promise<void> | undefined;
     const stop = () => (stopping ??= finish());
+    const say = async (pcm: Uint8Array) => {
+      await quietSound();
+      // The reply came while the sound faded: the phrase is not started.
+      if (cut || stopping || held || this.hasEnded) return false;
+      speaking = true;
+      const result = await this.parts.rtp.play({ pcm });
+      speaking = false;
+      if (result !== "completed" || cut || held) return false;
+      await linger(FILLER_PAUSE_MS);
+      if (!stopping && !cut) startSound();
+      return true;
+    };
     if (this.hasEnded) {
+      cut = true;
       interrupt({ reason: "hangup" });
     } else {
       this.queue.length = 0;
       this.digitListener = onKey;
       this.endListeners.add(onEnd);
-      if (sound) {
-        timer = setTimeout(() => {
-          startedAt = performance.now();
-          playing = this.parts.rtp.play({ pcm: sound, loop: true });
-        }, delayMs);
-      }
+      if (sound) delay = setTimeout(startSound, delayMs);
     }
     return {
       interrupted,
       get pressed() {
         return pressed;
       },
+      interject({ pcm }) {
+        if (cut || stopping || held || interjection)
+          return Promise.resolve(false);
+        const run = say(pcm).finally(() => (interjection = undefined));
+        interjection = run;
+        return run;
+      },
       stop,
+      hold: () => {
+        if (held || stopping || cut) return;
+        held = true;
+        clearTimeout(delay);
+        this.parts.rtp.fadeOut({ ms: THINKING_FADE_MS });
+      },
+      resume: () => {
+        if (!held) return;
+        held = false;
+        if (!stopping && !cut) startSound();
+      },
     };
+  }
+
+  /**
+   * Listen to the caller while something else goes on (a wait, the call's own
+   * talking). See `ear.ts`.
+   */
+  overhear(args: OverhearArgs): Overhearing {
+    return createEar({
+      subscribe: ({ listener }) => this.parts.rtp.onAudio({ listener }),
+      ended: (done) => {
+        this.endListeners.add(done);
+        return () => this.endListeners.delete(done);
+      },
+      ...args,
+    });
+  }
+
+  /** Report a key pressed while the call talks; the key stops the talking. */
+  watchKeys(): KeyWatch {
+    let pressed: string | undefined;
+    let report!: (digit: string) => void;
+    const key = new Promise<string>((resolve) => (report = resolve));
+    const onKey = (digit: string) => {
+      pressed ??= digit;
+      this.parts.rtp.stopPlayback();
+      report(digit);
+    };
+    this.queue.length = 0;
+    this.digitListener = onKey;
+    return {
+      key,
+      get pressed() {
+        return pressed;
+      },
+      release: () => {
+        if (this.digitListener === onKey) this.digitListener = undefined;
+      },
+    };
+  }
+
+  /** Fade out what is being said (the caller speaks over it). */
+  hush(): void {
+    this.parts.rtp.fadeOut({ ms: THINKING_FADE_MS });
   }
 
   /** Comfort silence for `ms` (the stream keeps flowing). Resolves early on hangup. */
@@ -453,6 +574,7 @@ export class ActiveSipCall {
     timeoutMs,
     maxMs,
     openStream,
+    isUnfinished,
     detector: detectorOptions,
     now = () => performance.now(),
   }: ListenArgs): Promise<ListenResult> {
@@ -482,8 +604,18 @@ export class ActiveSipCall {
           ),
         });
       };
+      let listeningSince = 0;
+      let startedAfterMs: number | undefined;
       const startStream = () => {
         stream = openStream?.({
+          onPartial: ({ text }) => {
+            if (!settled)
+              detector?.expectMore(
+                isUnfinished?.({ text })
+                  ? UNFINISHED_HANGOVER_MS
+                  : undefined,
+              );
+          },
           onEndOfTurn: ({ atMs }) => {
             const judged = ((atMs + TURN_TOLERANCE_MS) * SAMPLE_RATE) / 1000;
             if (settled || judged < loudUpTo) return;
@@ -539,6 +671,7 @@ export class ActiveSipCall {
           ),
           endedBy: decision.reason,
           quietMs: Math.max(0, now() - (detector?.lastHeardAt ?? now())),
+          ...(startedAfterMs === undefined ? {} : { startedAfterMs }),
           ...(stream === undefined ? {} : { stream }),
         });
       };
@@ -546,6 +679,7 @@ export class ActiveSipCall {
       const startListening = () => {
         if (settled || listening) return;
         listening = true;
+        listeningSince = now();
         detector = new SpeechEndpointDetector(
           {
             noSpeechTimeoutMs: timeoutMs,
@@ -570,6 +704,8 @@ export class ActiveSipCall {
             }
             const wasSpeaking = detector.speaking;
             detector.push({ samples, nowMs: now() });
+            if (detector.speaking && !wasSpeaking)
+              startedAfterMs = now() - listeningSince;
             if (openStream && detector.speaking && !wasSpeaking && !stream) {
               startStream();
             } else if (stream) {

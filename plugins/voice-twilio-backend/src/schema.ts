@@ -17,6 +17,14 @@ export interface PendingAnswer {
   startedAt: string;
   /** Set once the assistant is done; `reply` is absent when it takes no part. */
   answer?: { reply?: SpeechReply; answerMs: number };
+  /** The short phrase last said during this wait. */
+  filler?: { saidAt: string; longer: boolean };
+}
+
+/** How many short phrases of each list a call has said. */
+export interface SaidFillers {
+  first: number;
+  longer: number;
 }
 
 /**
@@ -50,6 +58,11 @@ export const twilioCalls = pgTable(
       .default([]),
     /** The answer being worked out while the caller hears the thinking sound. */
     pending: jsonb("pending").$type<PendingAnswer>(),
+    /** Counted so no phrase comes twice in a row, on whatever pod. */
+    fillers: jsonb("fillers")
+      .$type<SaidFillers>()
+      .notNull()
+      .default({ first: 0, longer: 0 }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },

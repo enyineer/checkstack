@@ -1,3 +1,4 @@
+import { countLabel } from "@checkstack/common";
 import {
   interpretCall,
   MAX_HISTORY_CALLER_CHARS,
@@ -98,8 +99,33 @@ const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 
 type SpeechCallEvent = Extract<CallEvent, { type: "speech" }>;
 
+/** How often the caller went on or spoke over the call in this turn. */
+function turnNotes({ event }: { event: SpeechCallEvent }): string {
+  const { turn } = event;
+  if (!turn) return "";
+  const notes = [
+    turn.continued
+      ? `the caller went on ${countLabel({ count: turn.continued, singular: "time" })}`
+      : "",
+    turn.stoppedRequests
+      ? `${countLabel({ count: turn.stoppedRequests, singular: "model request" })} stopped`
+      : "",
+    turn.cutOff ? "the caller spoke over the call" : "",
+    turn.falseInterruptions
+      ? countLabel({
+          count: turn.falseInterruptions,
+          singular: "false interruption",
+        })
+      : "",
+    turn.bargeInOff
+      ? "voice no longer interrupts this call (it kept hearing itself)"
+      : "",
+  ].filter(Boolean);
+  return notes.length === 0 ? "" : `; ${notes.join(", ")}`;
+}
+
 function heardDetail({ event }: { event: SpeechCallEvent }): string {
-  const heard = `heard "${event.text.slice(0, MAX_HISTORY_CALLER_CHARS)}"`;
+  const heard = `heard "${event.text.slice(0, MAX_HISTORY_CALLER_CHARS)}"${turnNotes({ event })}`;
   const took = event.timing?.recognitionMs;
   if (took === undefined) return heard;
   // What the caller waited for: the pause that ended the answer, then the engine.
@@ -243,6 +269,8 @@ export function applyCallEvent({
           text: event.text,
           confidence: event.confidence,
           reply: event.reply,
+          matchText: event.matchText,
+          cutOff: event.turn?.cutOff,
         });
       }
       break;

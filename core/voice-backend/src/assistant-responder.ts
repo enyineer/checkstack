@@ -120,7 +120,11 @@ export function createCallResponder({
   log?: (message: string) => void;
 }): CallResponder {
   return {
-    async respond({ stepId, transcript }): Promise<SpeechReply | undefined> {
+    async respond({
+      stepId,
+      transcript,
+      signal: stopped,
+    }): Promise<SpeechReply | undefined> {
       const step = flow.nodes.find((candidate) => candidate.id === stepId);
       if (!isCompiledListenNode(step) || step.mode !== "assistant")
         return undefined;
@@ -129,7 +133,9 @@ export function createCallResponder({
       const heard = transcript.trim().slice(0, MAX_TRANSCRIPT_CHARS);
       if (heard === "") return undefined;
       const allowed = offeredIntents({ node: step }).map((intent) => intent.id);
-      const signal = AbortSignal.timeout(step.assistantSeconds * 1000);
+      const limit = AbortSignal.timeout(step.assistantSeconds * 1000);
+      // Also ended when the caller goes on and the reply is not wanted anymore.
+      const signal = stopped ? AbortSignal.any([limit, stopped]) : limit;
       const started = Date.now();
       let read: (() => AssistantDetails) | undefined;
       /** Taken the moment the time ran out: afterwards everything has "failed". */
@@ -141,7 +147,7 @@ export function createCallResponder({
         const reported =
           atAbort ?? read?.() ?? noDetails(Math.max(0, Date.now() - started));
         const found =
-          signal.aborted
+          limit.aborted
             ? atTimeLimit({
                 details: reported,
                 seconds: step.assistantSeconds,
@@ -223,7 +229,8 @@ export function createCallResponder({
           }),
         );
       } catch (error) {
-        const reason = signal.aborted ? "budget" : "connection";
+        if (stopped?.aborted) return undefined;
+        const reason = limit.aborted ? "budget" : "connection";
         const found = details({
           kind: "setup",
           message: redactCredentials({ text: extractErrorMessage(error) }),

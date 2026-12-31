@@ -12,7 +12,12 @@ type Db = SafeDatabase<typeof schema>;
 export type CallPatch = Partial<
   Pick<
     TwilioCallRow,
-    "turn" | "lastResponse" | "seenStatuses" | "callSid" | "pending"
+    | "turn"
+    | "lastResponse"
+    | "seenStatuses"
+    | "callSid"
+    | "pending"
+    | "fillers"
   >
 >;
 

@@ -180,7 +180,8 @@ const CONVERSATION_RULES =
   'A follow-up such as "and since when" refers to what was said before. ' +
   "Small talk gets a short friendly reply that leads back to the problem. You are an " +
   "automated assistant and say so when asked. " +
-  "When it is unclear what they mean, ask back in your own natural words.";
+  "When it is unclear what they mean, ask back in your own natural words. " +
+  'The call may already have said "one moment" while you worked: never start an answer with such a phrase.';
 
 /** What the model must know about the language of the call, with examples of how to sound. */
 function languageRule({ locale }: { locale: string }): string {

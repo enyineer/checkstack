@@ -1014,6 +1014,8 @@ describe.skipIf(!isIntegrationEnabled())(
           calleeTimeZone: async () => undefined,
           assistantConnectionId: async () => "connection",
           thinkingSoundEnabled: async () => true,
+          fillerPhrasesEnabled: async () => true,
+          bargeInEnabled: async () => true,
           enqueue: async () => {},
           onFinished: async () => {},
         });

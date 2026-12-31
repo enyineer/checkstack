@@ -1096,12 +1096,20 @@
       "output": {
         "additionalProperties": false,
         "properties": {
+          "bargeIn": {
+            "type": "boolean"
+          },
+          "fillerPhrases": {
+            "type": "boolean"
+          },
           "thinkingSound": {
             "type": "boolean"
           }
         },
         "required": [
-          "thinkingSound"
+          "bargeIn",
+          "thinkingSound",
+          "fillerPhrases"
         ],
         "type": "object"
       }
@@ -3200,6 +3208,48 @@
         "type": "object"
       }
     },
+    "previewFillerPhrases": {
+      "input": {
+        "properties": {
+          "language": {
+            "enum": [
+              "en",
+              "de"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "language"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "audioBase64": {
+            "type": "string"
+          },
+          "mimeType": {
+            "const": "audio/wav",
+            "type": "string"
+          },
+          "phrases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "phrases",
+          "audioBase64",
+          "mimeType"
+        ],
+        "type": "object"
+      }
+    },
     "previewFlow": {
       "input": {
         "properties": {
@@ -3596,6 +3646,12 @@
     "setCallSoundSettings": {
       "input": {
         "properties": {
+          "bargeIn": {
+            "type": "boolean"
+          },
+          "fillerPhrases": {
+            "type": "boolean"
+          },
           "thinkingSound": {
             "type": "boolean"
           }
@@ -3606,12 +3662,20 @@
       "output": {
         "additionalProperties": false,
         "properties": {
+          "bargeIn": {
+            "type": "boolean"
+          },
+          "fillerPhrases": {
+            "type": "boolean"
+          },
           "thinkingSound": {
             "type": "boolean"
           }
         },
         "required": [
-          "thinkingSound"
+          "bargeIn",
+          "thinkingSound",
+          "fillerPhrases"
         ],
         "type": "object"
       }

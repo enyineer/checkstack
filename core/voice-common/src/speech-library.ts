@@ -494,6 +494,17 @@ export const PreviewSpeechResultSchema = z.object({
 });
 export type PreviewSpeechResult = z.infer<typeof PreviewSpeechResultSchema>;
 
+export const PreviewFillerPhrasesResultSchema = z.object({
+  /** The phrases, in the order they are heard. */
+  phrases: z.array(z.string()),
+  /** A mono 16-bit WAV (8 kHz) of them all with a pause between, base64. */
+  audioBase64: z.string(),
+  mimeType: z.literal("audio/wav"),
+});
+export type PreviewFillerPhrasesResult = z.infer<
+  typeof PreviewFillerPhrasesResultSchema
+>;
+
 /**
  * The library as an assistant reads it: what each entry is, whether it runs and
  * what installing it means. Pinned files, addresses and texts for the page are
@@ -566,4 +577,10 @@ export function projectSpeechPreviewForModel(output: unknown): unknown {
   if (!parsed.success) return output;
   const { mimeType, durationMs, text } = parsed.data;
   return { format: mimeType, durationMs, text };
+}
+
+/** The phrases preview as an assistant reads it: the words, not the audio. */
+export function projectFillerPreviewForModel(output: unknown): unknown {
+  const parsed = PreviewFillerPhrasesResultSchema.safeParse(output);
+  return parsed.success ? { phrases: parsed.data.phrases } : output;
 }

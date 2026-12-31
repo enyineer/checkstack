@@ -68,6 +68,7 @@ describe("operationType derivation", () => {
       "core/outbound-proxy-common/src/rpc-contract.ts#OutboundProxyApi.contract.exportOfflineBundle",
       "core/outbound-proxy-common/src/rpc-contract.ts#OutboundProxyApi.contract.inspectCertificates",
       "core/voice-common/src/rpc-contract.ts#VoiceApi.contract.previewAssistantText",
+      "core/voice-common/src/rpc-contract.ts#VoiceApi.contract.previewFillerPhrases",
       "core/voice-common/src/rpc-contract.ts#VoiceApi.contract.previewSpeech",
       "core/voice-common/src/rpc-contract.ts#VoiceApi.contract.tryConversation",
       "plugins/backstage-common/src/rpc-contract.ts#BackstageApi.contract.previewIdentityMapping",

@@ -204,6 +204,44 @@ describe("createCallSpeech", () => {
   });
 });
 
+describe("the short phrases of a call", () => {
+  const FILLER = "One moment, let me check.";
+
+  it("are produced before the call is dialed, and handed out once complete", async () => {
+    const engine = fake();
+    const speech = speechOf(engine.tts, { fillers: [FILLER] });
+    expect(await speech.prepared()).toBe(true);
+    const ready = speech.ready({ text: FILLER });
+    expect(new TextDecoder().decode(ready?.audio)).toBe(FILLER);
+  });
+
+  it("are not handed out while they are still being produced", async () => {
+    const engine = fake({ delayMs: (text) => (text === FILLER ? 200 : 0) });
+    const speech = speechOf(engine.tts, { fillers: [FILLER] });
+    expect(await speech.prepared({ maxMs: 40 })).toBe(false);
+    expect(speech.ready({ text: FILLER })).toBeUndefined();
+  });
+
+  it("are not handed out when the voice failed on them", async () => {
+    const engine = fake({ failOnce: FILLER });
+    const speech = speechOf(engine.tts, { fillers: [FILLER] });
+    await speech.prepared();
+    expect(speech.ready({ text: FILLER })).toBeUndefined();
+  });
+
+  it("are produced before the texts that can follow a question", async () => {
+    const engine = fake({ delayMs: () => 5 });
+    const speech = speechOf(engine.tts, {
+      fillers: [FILLER],
+      queue: createPreparationQueue({ limit: 1 }),
+    });
+    await speech.prepared();
+    expect(engine.asked.indexOf(FILLER)).toBeLessThan(
+      engine.asked.indexOf("Thanks."),
+    );
+  });
+});
+
 /**
  * A voice on one CPU: every piece costs work, and pieces computed at the same
  * time share it, so both take longer.

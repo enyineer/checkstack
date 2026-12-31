@@ -15,17 +15,20 @@ const flow = {
   steps: [],
 };
 
-function setup() {
+function setup({ fillers = true }: { fillers?: boolean } = {}) {
   const handled: CallEvent[] = [];
   const row = {
     callId: "c1",
     providerId: "twilio",
     status: "answered",
+    locale: "en",
     compiledFlow: flow,
     interpreterState: initialInterpreterState(),
   } as unknown as CallRecordRow;
   const host = createProviderHost({
     thinkingSound: async () => true,
+    fillerPhrasesEnabled: async () => fillers,
+    bargeInEnabled: async () => true,
     calls: {
       getRecord: async ({ callId }) => (callId === "c1" ? row : undefined),
       handleProviderEvent: async ({ event }) => {
@@ -95,5 +98,14 @@ describe("provider host", () => {
     expect(
       await host.respond({ providerId: "twilio", ...args, callId: "nope" }),
     ).toBeUndefined();
+  });
+
+  it("hands the short phrases of the call's language to its provider only", async () => {
+    const args = { providerId: "twilio", callId: "c1" };
+    const { host } = setup();
+    expect(await host.fillerPhrases({ ...args, providerId: "sip" })).toBeUndefined();
+    expect((await host.fillerPhrases(args))?.first).toHaveLength(4);
+    const off = setup({ fillers: false });
+    expect(await off.host.fillerPhrases(args)).toBeUndefined();
   });
 });

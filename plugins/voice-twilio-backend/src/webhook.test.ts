@@ -2,7 +2,8 @@ import type { SpeechReply } from "@checkstack/voice-common";
 import { describe, expect, it } from "bun:test";
 import { compileCallFlow as compileFlow } from "@checkstack/voice-backend-api";
 import { createBuiltInFlowNodeTypeRegistry } from "@checkstack/voice-backend/flow-nodes";
-import type { FlowGraph } from "@checkstack/voice-common";
+import { fillerPhrases, type FlowGraph } from "@checkstack/voice-common";
+import { escapeXml } from "./twiml";
 import { createFakeHost } from "./test-support/fake-host";
 import { createMemoryCallStore } from "./test-support/memory-store";
 import {
@@ -673,7 +674,11 @@ describe("Twilio webhooks with the thinking sound", () => {
   const spoken: SpeechReply = { kind: "speak", text: "It returns status 503." };
 
   /** A call that asked a question; `release` lets the assistant answer. */
-  async function asking({ quickAnswerMs = 20 } = {}) {
+  async function asking({
+    quickAnswerMs = 20,
+    sound = true,
+    fillers = false,
+  } = {}) {
     let release!: (reply: SpeechReply) => void;
     const answered = new Promise<SpeechReply>((resolve) => {
       release = resolve;
@@ -683,7 +688,8 @@ describe("Twilio webhooks with the thinking sound", () => {
     const fake = createFakeHost({
       config: TEST_CONFIG,
       nodes,
-      thinkingSound: true,
+      thinkingSound: sound,
+      fillers,
       respond: async () => {
         asked += 1;
         return answered;
@@ -805,6 +811,68 @@ describe("Twilio webhooks with the thinking sound", () => {
     expect(call.fake.events[1]).toMatchObject({
       reply: { kind: "unanswered", reason: "budget" },
     });
+  });
+
+  const PHRASES = fillerPhrases({ locale: "en" })!;
+  const saidIn = (twiml: string, list: readonly string[]) =>
+    list.filter((phrase) =>
+      twiml.includes(`>${escapeXml({ text: phrase })}</Say>`),
+    );
+
+  it("says a short phrase before the first round of the sound, only once", async () => {
+    const call = await asking({ fillers: true });
+    const first = await (await call.handle(call.question())).text();
+    expect(saidIn(first, PHRASES.first)).toHaveLength(1);
+    expect(first.indexOf("<Say")).toBeLessThan(first.indexOf("<Play>"));
+    const again = await (await call.wait()).text();
+    expect(again).not.toContain("<Say");
+    expect(again).toContain("<Play>");
+  });
+
+  it("says a phrase with the sound off, and waits in silence after it", async () => {
+    const call = await asking({ fillers: true, sound: false });
+    const first = await (await call.handle(call.question())).text();
+    expect(saidIn(first, PHRASES.first)).toHaveLength(1);
+    expect(first).not.toContain("<Play>");
+    expect(first).toContain("/wait?");
+    const again = await (await call.wait()).text();
+    expect(again).not.toContain("<Say");
+    expect(again).toContain('timeout="1"');
+    call.release(spoken);
+    await Bun.sleep(10);
+    expect(await (await call.wait()).text()).toContain("It returns status 503.");
+  });
+
+  it("says no phrase for an answer that is ready at once", async () => {
+    const call = await asking({ fillers: true, quickAnswerMs: 500 });
+    call.release(spoken);
+    const twiml = await (await call.handle(call.question())).text();
+    expect(saidIn(twiml, PHRASES.first)).toEqual([]);
+    expect(twiml).toContain("It returns status 503.");
+  });
+
+  it("says one longer phrase for a very long wait, and no third", async () => {
+    const call = await asking({ fillers: true });
+    await call.handle(call.question());
+    call.pass(7000);
+    expect(saidIn(await (await call.wait()).text(), PHRASES.longer)).toEqual([]);
+    call.pass(1000);
+    const late = await (await call.wait(call.pod())).text();
+    expect(saidIn(late, PHRASES.longer)).toHaveLength(1);
+    call.pass(3000);
+    expect(await (await call.wait()).text()).not.toContain("<Say");
+    expect(call.store.rows.get("c1")?.fillers).toEqual({ first: 1, longer: 1 });
+  });
+
+  it("takes another phrase for the next answer of the call, on any pod", async () => {
+    const said = async (first: number) => {
+      const call = await asking({ fillers: true });
+      const row = call.store.rows.get("c1")!;
+      call.store.rows.set("c1", { ...row, fillers: { first, longer: 0 } });
+      const twiml = await (await call.handle(call.question())).text();
+      return saidIn(twiml, PHRASES.first)[0];
+    };
+    expect(await said(1)).not.toBe(await said(0));
   });
 
   it("serves the sound as a WAV file, without a signature", async () => {

@@ -8,6 +8,7 @@ import {
 } from "@checkstack/voice-backend-api";
 import {
   defaultCallFlowGraph,
+  fillerTexts,
   FLOW_LANGUAGES,
   type FlowGraph,
 } from "@checkstack/voice-common";
@@ -66,6 +67,8 @@ export function builtInTexts(): FixedText[] {
     ),
     // Heard while a call's first sentence is still being produced.
     ...openingTexts(),
+    // Said while a reply takes long: only used when ready, so prepared ahead.
+    ...fillerTexts(),
   ];
 }
 

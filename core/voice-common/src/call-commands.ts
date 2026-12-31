@@ -35,6 +35,10 @@ export type InterpreterEvent =
       text: string;
       confidence: number;
       reply?: SpeechReply;
+      /** The part phrases are matched against, when the turn has several. */
+      matchText?: string;
+      /** The caller spoke over `said` and heard only `heard` of it. */
+      cutOff?: { said: string; heard: string };
     }
   | { type: "timeout"; stepId: string }
   /** The callee hung up. */
@@ -49,6 +53,8 @@ export type InterpreterEvent =
 export interface CallHistoryEntry {
   speaker: "call" | "caller" | "assistant";
   text: string;
+  /** The caller spoke over it: `text` is only what they heard. */
+  interrupted?: boolean;
 }
 
 export interface InterpreterState {
