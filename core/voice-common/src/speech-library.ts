@@ -232,6 +232,32 @@ export const SpeechLibraryVariantSchema = z.object({
 });
 export type SpeechLibraryVariant = z.infer<typeof SpeechLibraryVariantSchema>;
 
+/** One part of an entry that is added and removed on its own (a language pack). */
+export const SpeechLibraryPackSchema = z.object({
+  id: z.string().min(1).max(64),
+  label: z.string().max(160),
+  languages: z.array(LanguageTagSchema),
+  /** Bytes this pack downloads (the files shared by all packs not included). */
+  sizeBytes: z.number().int().min(0),
+  /** Chosen to be installed (every server follows it). */
+  installed: z.boolean(),
+  /** The first choice for a language your call flows use. */
+  suggested: z.boolean(),
+  /** Per server, only for an installed pack. */
+  servers: z
+    .array(
+      z.object({
+        label: z.string(),
+        thisServer: z.boolean(),
+        state: z.enum(SPEECH_POD_STATES),
+        reason: z.string().optional(),
+        progress: z.number().min(0).max(1).optional(),
+      }),
+    )
+    .default([]),
+});
+export type SpeechLibraryPack = z.infer<typeof SpeechLibraryPackSchema>;
+
 /** A voice of a text-to-speech entry: which one speaks is the administrator's choice (no download needed to switch). */
 export const SpeechLibraryVoiceSchema = z.object({
   id: z.string().min(1).max(64),
@@ -294,6 +320,8 @@ export const SpeechLibraryEntryStatusSchema = z.object({
   downloadBytes: z.number().int(),
   /** Entries that install one of several artifacts: the alternatives (empty otherwise). */
   variants: z.array(SpeechLibraryVariantSchema).default([]),
+  /** Entries made of parts that are added one by one: the parts, installed ones first (empty otherwise). */
+  packs: z.array(SpeechLibraryPackSchema).default([]),
   /** Text to speech models with several voices: the voices and the selected one (empty otherwise). */
   voices: z.array(SpeechLibraryVoiceSchema).default([]),
   /** The slowest and fastest speed its voices can be set to (null: the speed cannot be changed). */
@@ -336,6 +364,8 @@ export const SpeechLibrarySchema = z.object({
   }),
   /** The entry the "Install a voice" step offers with one click (null: none to offer). */
   recommendedVoiceId: z.string().max(64).nullable().default(null),
+  /** The speech recognition entry offered with one click (null: none to offer). */
+  recommendedRecognitionId: z.string().max(64).nullable().default(null),
 });
 export type SpeechLibrary = z.infer<typeof SpeechLibrarySchema>;
 
@@ -345,6 +375,31 @@ export const InstallSpeechEntryInputSchema = z.object({
   acknowledgeLicense: z.boolean().optional(),
   /** An entry with alternatives (the whisper models): the variant id to install. Defaults to the recommended one. */
   variantId: z.string().max(64).optional(),
+  /**
+   * An entry with packs (languages): the packs to add; installed packs stay.
+   * Absent: the packs for the languages your call flows use.
+   */
+  packIds: z
+    .array(z.string().min(1).max(64))
+    .min(1)
+    .max(200)
+    .optional()
+    .describe(
+      "Language packs to add, by the pack ids of the speech library. Installed packs stay. Absent: the packs for the languages the call flows use.",
+    ),
+});
+
+export const UninstallSpeechEntryInputSchema = z.object({
+  entryId: z.string().min(1).max(64),
+  /** An entry with packs: remove only these (the last one removes the entry). Absent: everything. */
+  packIds: z
+    .array(z.string().min(1).max(64))
+    .min(1)
+    .max(200)
+    .optional()
+    .describe(
+      "Language packs to remove. Absent: the whole engine is uninstalled.",
+    ),
 });
 
 export const ConfigureSpeechServerInputSchema = z.object({
@@ -450,13 +505,18 @@ export function projectSpeechLibraryForModel(output: unknown): unknown {
   const { entries, ...rest } = parsed.data;
   return {
     ...rest,
-    entries: entries.map(({ meta, variants, voices, pods, ...entry }) => ({
+    entries: entries.map(({ meta, variants, voices, packs, pods, ...entry }) => ({
       id: meta.id,
       name: meta.name,
       kind: meta.kind,
       setup: meta.setup,
       summary: meta.summary,
-      languages: meta.languages.kind === "tags" ? meta.languages.tags.join(", ") : meta.languages,
+      languages:
+        meta.languages.kind === "tags"
+          ? meta.languages.tags.join(", ")
+          : packs.length > 0
+            ? "see packs"
+            : meta.languages,
       ramMb: meta.requirements.ramMb,
       cpuCores: meta.requirements.cpuCores,
       licenses: [...new Set(meta.licenses.map((license) => license.spdx))].join(", "),
@@ -482,6 +542,15 @@ export function projectSpeechLibraryForModel(output: unknown): unknown {
         ...(variant.requires.length > 0 ? { alsoInstalls: variant.requires.join(", ") } : {}),
         ...(variant.licenseNotice ? { licenseNotice: variant.licenseNotice } : {}),
       })),
+      // One short line per pack: there can be dozens of them.
+      ...(packs.length > 0
+        ? {
+            packs: packs.map(
+              (pack) =>
+                `${pack.id} (${pack.languages.join(",")})${pack.installed ? " installed" : ""}${pack.suggested ? " suggested" : ""}`,
+            ),
+          }
+        : {}),
       voices: voices.map((voice) => `${voice.id} (${voice.language})${voice.selected ? " selected" : ""}${voice.speed === 1 ? "" : ` speed ${voice.speed}`}`).join(", "),
       servers: pods.map((pod) => ({ label: pod.label, state: pod.state, reason: pod.reason, problems: pod.requirementIssues })),
     })),

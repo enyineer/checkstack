@@ -59,6 +59,7 @@ const entry = (
     pods: [],
     downloadBytes: 1,
     onlyWithProviderName: null,
+    packs: [],
     variants: [],
     voices: [],
     speedRange: null,

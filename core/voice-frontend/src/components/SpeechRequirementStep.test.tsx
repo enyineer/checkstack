@@ -61,6 +61,7 @@ const flite = (
   pods: [],
   downloadBytes: 13_700_000,
   onlyWithProviderName: null,
+  packs: [],
   variants: [],
   voices: [],
   speedRange: null,
@@ -105,6 +106,7 @@ const library = (
     stt: { default: null, byLocale: {} },
   },
   recommendedVoiceId,
+  recommendedRecognitionId: null,
 });
 
 const view = async (

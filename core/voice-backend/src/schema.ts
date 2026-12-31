@@ -141,7 +141,16 @@ export interface SpeechInstallPins {
     kind: string;
     fileName?: string;
     sources: Record<string, { url: string; sha256: string; size: number }>;
+    /** For the kind `gz`: the size the file unpacks to (an upper limit). */
+    unpackedBytes?: number;
   }>;
+}
+
+/** What one server reports about one pack of an entry. */
+export interface SpeechPackReport {
+  state: "installing" | "ready" | "failed";
+  reason?: string;
+  progress?: number;
 }
 
 /** The saved connection of a remote entry (self-hosted server, cloud). No secret value: only the secret's NAME. */
@@ -181,6 +190,8 @@ export const speechPodInstalls = pgTable(
     state: text("state").$type<"installing" | "ready" | "failed">().notNull(),
     reason: text("reason"),
     progress: real("progress"),
+    /** Entries with packs: the state of each installed pack on this server, by pack id. */
+    packs: jsonb("packs").$type<Record<string, SpeechPackReport>>(),
     cpuCores: integer("cpu_cores").notNull().default(0),
     arch: text("arch").notNull().default(""),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),

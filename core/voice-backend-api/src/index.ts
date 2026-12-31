@@ -101,6 +101,8 @@ export {
   type SpeechProgram,
   type SpeechVariant,
   SpeechVariantSchema,
+  type SpeechPack,
+  SpeechPackSchema,
   type SpeechVoice,
   SpeechVoiceSchema,
   TextSchema,

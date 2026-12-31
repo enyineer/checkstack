@@ -5,6 +5,7 @@ import {
   speechInstalls,
   speechPodInstalls,
   type SpeechInstallPins,
+  type SpeechPackReport,
   type SpeechRemoteSettings,
 } from "../schema";
 import type * as schema from "../schema";
@@ -32,6 +33,8 @@ export interface PodRow {
   state: "installing" | "ready" | "failed";
   reason: string | null;
   progress: number | null;
+  /** Entries with packs: each installed pack's state on that server. */
+  packs?: Record<string, SpeechPackReport> | null;
   cpuCores: number;
   arch: string;
   updatedAt: Date;
@@ -75,6 +78,49 @@ export function createLibraryStore({ db }: { db: Db }) {
             licenseAcknowledgedAt: values.licenseAcknowledgedAt,
           },
         });
+    },
+
+    /**
+     * Change the pins of one install in ONE transaction with the row locked, so
+     * two packs added at the same time (on any pods) are both kept. `change`
+     * answers undefined to remove the install.
+     */
+    async changeInstall({
+      entryId,
+      change,
+    }: {
+      entryId: string;
+      change: (
+        current: InstallRow | undefined,
+      ) => (Omit<InstallRow, "installedAt" | "entryId">) | undefined;
+    }): Promise<void> {
+      await db.transaction(async (tx) => {
+        // A placeholder to lock: without a row two first installs would race.
+        await tx
+          .insert(speechInstalls)
+          .values({ entryId, pins: { artifacts: [] }, installedBy: "" })
+          .onConflictDoNothing({ target: speechInstalls.entryId });
+        const [row] = await tx
+          .select()
+          .from(speechInstalls)
+          .where(eq(speechInstalls.entryId, entryId))
+          .for("update");
+        const current = row && row.installedBy !== "" ? row : undefined;
+        const next = change(current);
+        if (next === undefined) {
+          await tx
+            .delete(speechInstalls)
+            .where(eq(speechInstalls.entryId, entryId));
+          await tx
+            .delete(speechPodInstalls)
+            .where(eq(speechPodInstalls.entryId, entryId));
+          return;
+        }
+        await tx
+          .update(speechInstalls)
+          .set({ ...next, installedAt: current?.installedAt ?? new Date() })
+          .where(eq(speechInstalls.entryId, entryId));
+      });
     },
 
     /** Insert the desired state of an entry only when none exists (a boot-time import that races across pods). True when inserted. */
@@ -121,6 +167,7 @@ export function createLibraryStore({ db }: { db: Db }) {
         reason: status.state === "failed" ? status.reason : null,
         progress:
           status.state === "installing" ? (status.progress ?? null) : null,
+        packs: status.packs ?? null,
         cpuCores,
         arch,
         updatedAt: new Date(),

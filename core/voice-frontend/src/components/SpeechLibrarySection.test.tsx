@@ -69,6 +69,7 @@ const entry = (
   pods: [],
   downloadBytes: 13_000_000,
   onlyWithProviderName: null,
+  packs: [],
   variants: [],
   voices: [],
   speedRange: null,
@@ -88,6 +89,7 @@ const library = (
     tts: { default: null, byLocale: {} },
     stt: { default: null, byLocale: {} },
   },
+  recommendedRecognitionId: null,
   recommendedVoiceId: null,
 });
 
@@ -319,6 +321,7 @@ describe("SpeechLibraryView", () => {
 const WHISPER = (over: Partial<SpeechLibraryEntryStatus> = {}) =>
   entry({
     meta: meta({ id: "whisper-cpp", name: "whisper.cpp", kind: "stt" }),
+    packs: [],
     variants: [
       {
         id: "whisper-small.en",
@@ -816,6 +819,7 @@ describe("model voices and the preview", () => {
               kokoro({ voices: [] }),
               entry({ meta: meta({ id: "flite", name: "Flite" }) }),
             ]),
+            recommendedRecognitionId: null,
             recommendedVoiceId: "kokoro",
           }}
           handlers={handlers()}
@@ -875,6 +879,7 @@ describe("a model with language packs (Kokoro)", () => {
         name: "Kokoro",
         languages: { kind: "tags", tags: ["en-US", "en-GB"] },
       }),
+      packs: [],
       variants: [
         {
           id: "voice-af_heart",
@@ -1042,6 +1047,7 @@ describe("a readable card", () => {
         <EntryCard
           entry={{
             ...CARD,
+            packs: [],
             variants: [
               {
                 id: "a",

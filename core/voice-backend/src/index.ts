@@ -88,7 +88,7 @@ import {
   createReconcilerStorage,
 } from "./library/storage-ports";
 import { createDatabaseLeases, createLibraryStore } from "./library/store";
-import { callRecords } from "./schema";
+import { callRecords, callFlows } from "./schema";
 import { eq } from "drizzle-orm";
 import { createFakeVoiceProvider, offersFakeProvider } from "./fake-provider";
 import { FlowService } from "./flow-service";
@@ -590,6 +590,13 @@ export default createBackendPlugin({
             return provider ? resolveText(provider.label) : undefined;
           },
           testerOf: ({ entryId }) => entryHooks.get(entryId)?.testConnection,
+          // Which language packs are suggested for one click.
+          flowLanguages: async () => {
+            const rows = await database
+              .selectDistinct({ language: callFlows.language })
+              .from(callFlows);
+            return rows.map((row) => row.language);
+          },
           speedRangeOf: ({ entryId }) =>
             ttsEngines
               .list()
