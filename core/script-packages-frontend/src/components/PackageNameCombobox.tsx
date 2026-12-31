@@ -12,6 +12,7 @@ import {
   PopoverContent,
   comboboxAnchorProps,
   isAnchorInteraction,
+  ListboxOption,
 } from "@checkstack/ui";
 import { useDebouncedValue } from "@checkstack/ui";
 
@@ -38,9 +39,29 @@ export interface PackageNameComboboxProps {
  *
  * Search is debounced ~300ms and only runs at >= 2 chars. Selecting a hit
  * sets the value and closes the list. The query is the script-packages
- * plugin's own `searchPackages`, so its `useQuery` is same-plugin (no manual
+ * plugin's own `searchPackages`, so its read is same-plugin (no manual
  * invalidation needed).
  */
+/** PURE: the line shown instead of hits, or undefined to list the hits. */
+function searchNotice({
+  state,
+  searching,
+  empty,
+}: {
+  state: "denied" | "loading" | "idle" | "error" | "ready";
+  searching: boolean;
+  empty: boolean;
+}): string | undefined {
+  if (state === "error") {
+    return "The registry search failed. Type the exact package name.";
+  }
+  if (state === "denied") {
+    return "You cannot search the registry. Type the exact package name.";
+  }
+  if (state !== "ready" || (searching && empty)) return "Searching...";
+  return empty ? "No matching packages." : undefined;
+}
+
 export const PackageNameCombobox: React.FC<PackageNameComboboxProps> = ({
   value,
   onValueChange,
@@ -53,12 +74,19 @@ export const PackageNameCombobox: React.FC<PackageNameComboboxProps> = ({
   const inputRef = React.useRef<HTMLInputElement>(null);
 
   const debouncedName = useDebouncedValue(value, 300);
-  const searchQuery = client.searchPackages.useQuery(
+  const searchQuery = client.searchPackages.useGatedQuery(
     { text: debouncedName },
     { enabled: debouncedName.trim().length >= 2 },
   );
 
-  const items = searchQuery.data?.items ?? [];
+  const items = searchQuery.state === "ready" ? searchQuery.data.items : [];
+  // What the list says instead of hits: a failed or refused search is never
+  // "No matching packages".
+  const notice = searchNotice({
+    state: searchQuery.state,
+    searching: searchQuery.isFetching,
+    empty: items.length === 0,
+  });
   const canSearch = value.trim().length >= 2;
 
   const handleChange = (next: string) => {
@@ -92,7 +120,8 @@ export const PackageNameCombobox: React.FC<PackageNameComboboxProps> = ({
       </PopoverAnchor>
       <PopoverContent
         align="start"
-        className="w-[--radix-popover-trigger-width] p-0"
+        flush
+        className="w-[var(--radix-popover-trigger-width)]"
         // Keep focus in the input so typing continues uninterrupted, and don't
         // yank focus on close (would re-trigger the anchor's onFocus).
         onOpenAutoFocus={(e) => e.preventDefault()}
@@ -107,43 +136,31 @@ export const PackageNameCombobox: React.FC<PackageNameComboboxProps> = ({
           if (isAnchorInteraction(e.target)) e.preventDefault();
         }}
       >
-        <div className="max-h-80 overflow-y-auto py-1">
-          {searchQuery.isFetching && items.length === 0 ? (
+        <div role="listbox" aria-label="Matching packages" className="max-h-80 overflow-y-auto py-1">
+          {notice ? (
             <p className="px-3 py-4 text-center text-xs text-muted-foreground italic">
-              Searching…
-            </p>
-          ) : items.length === 0 ? (
-            <p className="px-3 py-4 text-center text-xs text-muted-foreground italic">
-              No matching packages.
+              {notice}
             </p>
           ) : (
             items.map((item) => (
-              <button
+              <ListboxOption
                 key={item.name}
-                type="button"
-                // Use mousedown so the pick lands before the input's blur/focus
-                // shuffle, and prevent default so the input keeps focus.
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => handlePick(item)}
-                className="flex w-full flex-col items-start gap-0.5 px-3 py-1.5 text-left hover:bg-accent hover:text-accent-foreground"
+                onSelect={() => handlePick(item)}
+                icon={<Search />}
+                description={item.description}
+                className="rounded-none px-3"
               >
                 <span className="flex w-full items-center gap-2">
-                  <Search className="h-3 w-3 shrink-0 text-muted-foreground" />
-                  <code className="flex-1 truncate font-mono text-xs">
+                  <code className="min-w-0 flex-1 whitespace-normal [overflow-wrap:anywhere] font-mono text-xs">
                     {item.name}
                   </code>
                   {item.version && (
-                    <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
+                    <span className="shrink-0 font-mono text-xs text-muted-foreground">
                       {item.version}
                     </span>
                   )}
                 </span>
-                {item.description && (
-                  <span className="line-clamp-1 pl-5 text-[10px] text-muted-foreground">
-                    {item.description}
-                  </span>
-                )}
-              </button>
+              </ListboxOption>
             ))
           )}
         </div>

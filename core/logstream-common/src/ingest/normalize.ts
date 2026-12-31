@@ -5,8 +5,10 @@
  * exhaustively unit-tested.
  */
 
+import { trimCharsEnd } from "@checkstack/common";
 import {
   bandFromLevelName,
+  bandFromLoggerLevel,
   bandFromSeverityNumber,
   SEVERITY_NUMBER_FOR_BAND,
   type SeverityBand,
@@ -82,6 +84,10 @@ export function clampEventTimestamp({
  * severity, else `info` (band) with severity number 0. An explicit OTel
  * `severityNumber` is preserved as the stored number even when a name decides
  * the band, so the raw row keeps the producer's exact value.
+ *
+ * The result is always an integer from 0 to 24, whatever the source sent: the
+ * column and the satellite's wire format hold nothing else. A logger level such
+ * as 50 is translated (see {@link bandFromLoggerLevel}).
  */
 export function resolveSeverity({
   severityNumber,
@@ -92,10 +98,7 @@ export function resolveSeverity({
   /** A free-text level or a numeric severity from a native/syslog source. */
   level?: string | number;
 }): ResolvedSeverity {
-  const hasOtelNumber =
-    typeof severityNumber === "number" &&
-    Number.isFinite(severityNumber) &&
-    severityNumber > 0;
+  const explicit = severityFromNumber(severityNumber);
 
   const text =
     typeof level === "string" && !NUMERIC_RE.test(level.trim())
@@ -115,23 +118,31 @@ export function resolveSeverity({
   if (nameBand) {
     return {
       band: nameBand,
-      severityNumber: hasOtelNumber
-        ? severityNumber
-        : SEVERITY_NUMBER_FOR_BAND[nameBand],
+      severityNumber:
+        explicit?.severityNumber ?? SEVERITY_NUMBER_FOR_BAND[nameBand],
       severityText: text,
     };
   }
 
-  const numeric = hasOtelNumber ? severityNumber : numericFromLevel;
-  if (numeric !== undefined) {
-    return {
-      band: bandFromSeverityNumber(numeric),
-      severityNumber: numeric,
-      severityText: text,
-    };
-  }
+  const numeric = explicit ?? severityFromNumber(numericFromLevel);
+  return {
+    band: numeric?.band ?? "info",
+    severityNumber: numeric?.severityNumber ?? 0,
+    severityText: text,
+  };
+}
 
-  return { band: "info", severityNumber: 0, severityText: text };
+/** Read a sender's number, or undefined when it says nothing about severity. */
+function severityFromNumber(
+  value: number | undefined,
+): { band: SeverityBand; severityNumber: number } | undefined {
+  if (value === undefined) return undefined;
+  const number = Math.trunc(value);
+  if (number >= 1 && number <= 24) {
+    return { band: bandFromSeverityNumber(number), severityNumber: number };
+  }
+  const band = bandFromLoggerLevel(number);
+  return band ? { band, severityNumber: SEVERITY_NUMBER_FOR_BAND[band] } : undefined;
 }
 
 /**
@@ -141,6 +152,8 @@ export function resolveSeverity({
  * resolved config rather than once per line - and a `WeakMap` lets a rotated
  * config's old map be collected. Insertion order preserves first-match-wins for
  * two keys that collide after lowercasing.
+ *
+ * @perCopy a cache of derived lookup maps.
  */
 const loweredValueMaps = new WeakMap<
   Record<string, SeverityBand>,
@@ -205,12 +218,21 @@ export function truncateBody({
   // `fatal: false` (default) replaces a trailing partial sequence; strip the
   // replacement char so we never emit U+FFFD from a clean cut.
   const sliced = encoded.subarray(0, maxBytes);
-  return new TextDecoder().decode(sliced).replace(/�+$/u, "");
+  return trimCharsEnd({ value: new TextDecoder().decode(sliced), chars: "\uFFFD" });
 }
+
+/** Size of `{"_truncated":true}`, the marker of a capped object. */
+const TRUNCATED_MARKER_BYTES = 19;
+
+/**
+ * How many keys that do not fit are looked at. A few large values must not hide
+ * the small ones after them, but an object can hold millions of keys.
+ */
+const MAX_DROPPED_KEYS = 100;
 
 /**
  * Size-cap a flattened attributes object. Keys are kept in insertion order
- * until the running JSON size would exceed `maxBytes`; if anything is dropped a
+ * while they fit into `maxBytes` of JSON; if anything is dropped a
  * `_truncated: true` marker is added. Returns `undefined` for an empty input so
  * the stored column stays null.
  */
@@ -229,16 +251,21 @@ export function capAttributes({
   if (full <= maxBytes) return attributes;
 
   const kept: Record<string, unknown> = {};
-  let dropped = false;
+  let bytes = TRUNCATED_MARKER_BYTES;
+  let dropped = 0;
   for (const [key, value] of entries) {
-    const candidate = { ...kept, [key]: value, _truncated: true };
-    if (jsonBytes(candidate) > maxBytes) {
-      dropped = true;
+    // One entry as JSON, `"key":value,`: the same size as `{"key":value}` less
+    // one brace.
+    const entryBytes = jsonBytes({ [key]: value }) - 1;
+    if (bytes + entryBytes > maxBytes) {
+      dropped += 1;
+      if (dropped >= MAX_DROPPED_KEYS) break;
       continue;
     }
+    bytes += entryBytes;
     kept[key] = value;
   }
-  if (dropped) kept._truncated = true;
+  if (dropped > 0) kept._truncated = true;
   return kept;
 }
 

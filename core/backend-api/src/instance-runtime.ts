@@ -35,7 +35,7 @@ export const instanceNamespaceSchema = z
  * key space, a message topic, a consumer group, a shared cache) MUST fold
  * {@link InstanceRuntime.namespace} into the key/name it uses, so a secondary
  * instance cannot collide with or read the default instance's state. Namespace
- * rather than suppress: user-visible behaviour (notifications, integrations, AI,
+ * rather than suppress: user-visible behavior (notifications, integrations, AI,
  * probes) keeps running in a secondary instance - only the shared *keys* change.
  * Fall back / pause only where namespacing is genuinely impossible (e.g. an
  * exclusive remote resource that cannot be keyed), and make that visible.

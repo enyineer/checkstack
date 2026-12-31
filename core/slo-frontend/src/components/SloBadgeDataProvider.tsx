@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useCallback, useMemo } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import type { SloObjective, SloStatus } from "@checkstack/slo-common";
 import { SloApi } from "../api";
 
@@ -50,10 +50,13 @@ export const SloBadgeDataProvider: React.FC<SloBadgeDataProviderProps> = ({
 }) => {
   const sloClient = usePluginClient(SloApi);
 
-  const { data, isLoading } = sloClient.getBulkObjectivesForSystems.useQuery(
+  const read = sloClient.getBulkObjectivesForSystems.useGatedQuery(
     { systemIds },
     { enabled: systemIds.length > 0, staleTime: 30_000 },
   );
+  // The badges only flag problems: without ready data they show nothing.
+  const data = readyData(read);
+  const isLoading = read.state === "loading";
 
   const getObjectives = useCallback(
     (systemId: string): SloBadgeObjective[] | undefined =>

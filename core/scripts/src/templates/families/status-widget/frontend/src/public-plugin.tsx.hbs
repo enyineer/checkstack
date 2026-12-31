@@ -1,0 +1,30 @@
+import { createFrontendPlugin, extensionScope } from "@checkstack/frontend-api";
+import { defineStatusWidgetRenderer } from "@checkstack/status-page-common";
+import {
+  pluginMetadata,
+  WIDGET_ID,
+  {{localNamePascal}}WidgetDtoSchema,
+} from "{{commonImport}}";
+import { {{localNamePascal}}Widget } from "./components/{{localNamePascal}}Widget";
+
+const ext = extensionScope({ plugin: pluginMetadata });
+
+/**
+ * What a status page on a custom domain loads: the renderer and nothing else.
+ * Pages of your own (`routes`) belong into `index.tsx`, not here; they would
+ * make every visitor download them.
+ */
+export default createFrontendPlugin({
+  metadata: pluginMetadata,
+  extensions: [
+    // The backend contributes the widget TYPE and its resolver; this draws the
+    // resolved public DTO. `id` is the LOCAL widget id: the qualified
+    // `{{pluginBaseName}}.{{localName}}` is computed for you.
+    defineStatusWidgetRenderer({
+      scope: ext,
+      id: WIDGET_ID,
+      dtoSchema: {{localNamePascal}}WidgetDtoSchema,
+      component: {{localNamePascal}}Widget,
+    }),
+  ],
+});

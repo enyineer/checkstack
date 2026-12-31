@@ -1,4 +1,10 @@
 import type { Environment } from "@checkstack/catalog-common";
+import {
+  runsLocally,
+  selectorIncludesEnvironment,
+  sourceCoversEnvironment,
+  type SourceSelector,
+} from "@checkstack/healthcheck-common";
 
 /**
  * The resolved environment a single fanned-out run executes for. A subset of
@@ -26,9 +32,8 @@ export interface EffectiveEnvironment {
  *   current membership. An explicit id no longer in membership silently
  *   drops (consistent with stale-ref pruning in the GitOps groups reconcile).
  *
- * The caller turns an empty result into a single env-less run (so a fanned
- * check with no effective environments behaves exactly like the pre-feature
- * single run). A non-empty result drives one run per environment.
+ * An empty result does not say why it is empty; {@link resolveRunSlices} turns
+ * it into the runs to do.
  *
  * Membership order is preserved so fan-out order is deterministic.
  */
@@ -63,9 +68,56 @@ export function resolveEffectiveEnvironments({
     .map((env) => toEffective(env));
 }
 
+/** One run of a check on a system: its environment, or `null` for none. */
+export type RunSlice = EffectiveEnvironment | null;
+
 /**
- * Narrow an assignment's effective environments to those a SPECIFIC satellite
- * should run.
+ * The runs an assignment fans out into for one tick.
+ *
+ * - one per effective environment, or
+ * - `[null]`, one run without an environment: the assignment opted out (`[]`),
+ *   or takes all environments (`null`) and the system has none, or
+ * - `[]`, no run at all: the assignment names environments and the system is in
+ *   none of them (they were deleted, or it left them). A run without an
+ *   environment would probe a target nobody chose and report a false outage.
+ *
+ * `membership` must be a successful read: a failed one is not "no environments".
+ */
+export function resolveRunSlices({
+  environmentIds,
+  membership,
+}: {
+  environmentIds: string[] | null | undefined;
+  membership: Environment[];
+}): RunSlice[] {
+  const effective = resolveEffectiveEnvironments({ environmentIds, membership });
+  if (effective.length > 0) return effective;
+  return namesEnvironments(environmentIds) ? [] : [null];
+}
+
+function namesEnvironments(environmentIds: string[] | null | undefined): boolean {
+  return (environmentIds ?? []).length > 0;
+}
+
+/**
+ * Whether an assignment may run for `environmentId` going by its selection
+ * alone. For when the system's environments could not be read: the slice was
+ * valid when it was scheduled, and only the selection can rule it out.
+ */
+export function selectionAllowsSlice({
+  environmentIds,
+  environmentId,
+}: {
+  environmentIds: string[] | null | undefined;
+  environmentId: string | null;
+}): boolean {
+  return environmentId === null
+    ? !namesEnvironments(environmentIds)
+    : selectorIncludesEnvironment({ environmentIds, environmentId });
+}
+
+/**
+ * Narrow an assignment's runs to those a SPECIFIC satellite should do.
  *
  * A satellite's selector can only ever narrow, never widen: the assignment
  * decides which environments exist for this check, and the satellite decides
@@ -73,26 +125,88 @@ export function resolveEffectiveEnvironments({
  * satellite run only prod without being able to reach environments the
  * assignment itself excluded.
  *
- * - `undefined` / `null` => every environment the assignment resolved to. This
- *   is the default for an unscoped satellite, so existing assignments keep
- *   behaving exactly as they did.
+ * - `undefined` / `null` => every run of the assignment.
  * - `[]`                 => opt out: one env-less run on this satellite.
- * - non-empty            => exactly those ids, intersected with `effective`;
- *   an id the assignment does not cover silently drops.
+ * - non-empty            => exactly those environments of the assignment; when
+ *   none is left, no run (see {@link resolveRunSlices}).
  *
- * Order follows `effective`, so fan-out order stays deterministic.
+ * An assignment that opted out of environments, or runs nowhere, does so on
+ * every satellite. Order follows the assignment.
  */
-export function resolveSatelliteEnvironments({
-  effective,
+export function resolveSatelliteRunSlices({
+  environmentIds,
+  membership,
   satelliteEnvironmentIds,
 }: {
-  effective: EffectiveEnvironment[];
+  environmentIds: string[] | null | undefined;
+  membership: Environment[];
   satelliteEnvironmentIds: string[] | null | undefined;
-}): EffectiveEnvironment[] {
+}): RunSlice[] {
+  const slices = resolveRunSlices({ environmentIds, membership });
+  const optedOut = environmentIds?.length === 0;
+  if (optedOut || slices.length === 0) return slices;
   if (satelliteEnvironmentIds === null || satelliteEnvironmentIds === undefined) {
-    return effective;
+    return slices;
   }
-  if (satelliteEnvironmentIds.length === 0) return [];
+  if (satelliteEnvironmentIds.length === 0) return [null];
   const wanted = new Set(satelliteEnvironmentIds);
-  return effective.filter((env) => wanted.has(env.id));
+  return slices.filter((slice) => slice !== null && wanted.has(slice.id));
+}
+
+/** Where an assignment runs: its environments and its locations. */
+export type AssignmentSelection = SourceSelector & {
+  environmentIds: string[] | null | undefined;
+};
+
+/** The satellites that run it now, and `null` for the core when it does. */
+function sourcesOf({
+  includeLocal,
+  satelliteIds,
+}: Pick<AssignmentSelection, "includeLocal" | "satelliteIds">): (string | null)[] {
+  return [...(runsLocally({ includeLocal, satelliteIds }) ? [null] : []), ...(satelliteIds ?? [])];
+}
+
+/**
+ * The environment ids (`null`: without one) that at least one location of the
+ * assignment runs now. Narrower than {@link resolveRunSlices} when only
+ * satellites run the check and each covers some of the environments. An entry
+ * in `satelliteEnvironmentIds` of a satellite that is not assigned counts for
+ * nothing.
+ */
+export function resolveWatchedEnvironmentIds({
+  membership,
+  ...selection
+}: AssignmentSelection & { membership: Environment[] }): Set<string | null> {
+  return new Set(
+    sourcesOf(selection)
+      .flatMap((sourceId) =>
+        resolveSatelliteRunSlices({
+          environmentIds: selection.environmentIds,
+          membership,
+          satelliteEnvironmentIds:
+            sourceId === null ? null : selection.satelliteEnvironmentIds?.[sourceId],
+        }),
+      )
+      .map((slice) => slice?.id ?? null),
+  );
+}
+
+/**
+ * The same question for one slice going by the settings alone, for a caller
+ * that does not know the system's environments.
+ */
+export function anySourceMayRunSlice({
+  environmentId,
+  ...selection
+}: AssignmentSelection & { environmentId: string | null }): boolean {
+  const { environmentIds, satelliteEnvironmentIds } = selection;
+  return sourcesOf(selection).some((sourceId) => {
+    if (!sourceCoversEnvironment({ sourceId, environmentId, environmentIds, satelliteEnvironmentIds }))
+      return false;
+    const optedOutAlone =
+      environmentId === null &&
+      sourceId !== null &&
+      satelliteEnvironmentIds?.[sourceId]?.length === 0;
+    return optedOutAlone || selectionAllowsSlice({ environmentIds, environmentId });
+  });
 }

@@ -6,10 +6,10 @@
  * result is a metric (zero), never an error.
  */
 
-import type { SafeDatabase } from "@checkstack/backend-api";
+import { withReadSnapshot, type SafeDatabase } from "@checkstack/backend-api";
 import { and, eq, sql } from "drizzle-orm";
 import {
-  MetricStreamConfigSchema,
+  type BucketGrain,
   type CounterKind,
   type LabelFilter,
   type MetricType,
@@ -20,13 +20,11 @@ import type { Storage } from "../storage";
 import type {
   SeriesWindowAggregate,
   SeriesCumulativePoint,
-  TierRange,
 } from "../storage";
 import {
-  rollupBoundary,
-  partitionWindowAtBoundary,
   combineWindowAggregates,
   countDistinctSeriesWithData,
+  floorToHour,
 } from "../storage";
 
 /**
@@ -42,13 +40,6 @@ export const MAX_SELECTED_SERIES = 20_000;
 export interface StreamHandle {
   streamId: string;
   streamCreatedAt: Date;
-  /**
-   * The stream's `minuteRetentionHours` policy - the age past which minute
-   * buckets are rolled up to hourly. Drives the reader's tier stitching so a
-   * window wider than this reads the hourly tier for its older part instead of
-   * silently under-reporting.
-   */
-  minuteRetentionHours: number;
 }
 
 /** The concrete series a `(metricName, labelFilters)` selection resolves to. */
@@ -83,10 +74,9 @@ export interface MetricStreamHealthReader {
     withLabels?: boolean;
   }): Promise<MetricSelection>;
   /**
-   * Windowed aggregate over a set of series (zero-filled). Reads the minute tier
-   * for the part of the window within `minuteRetentionHours` and the hourly tier
-   * for the older part, folding both - so a window wider than minute retention is
-   * fully covered, not silently truncated.
+   * Windowed aggregate over a set of series (zero-filled). Reads BOTH tiers in
+   * one snapshot: a bucket is in exactly one of them, depending on when the
+   * rollup last ran. The hourly tier counts from the hour that contains `from`.
    */
   readWindowAggregate(args: {
     seriesIds: string[];
@@ -107,6 +97,7 @@ export interface MetricStreamHealthReader {
    * Per-(series, bucket) cumulative `last` values for read-time counter rate,
    * stitched across tiers (hourly for the coarse part, minute for the fine part)
    * so successive-diff rate math stays contiguous across the rollup boundary.
+   * Each series starts with its last point BEFORE `from`, when it has one.
    */
   readCumulativePoints(args: {
     seriesIds: string[];
@@ -131,17 +122,14 @@ export async function loadStreamHandle({
     .select({
       id: metricStreams.id,
       createdAt: metricStreams.createdAt,
-      config: metricStreams.config,
     })
     .from(metricStreams)
     .where(eq(metricStreams.id, streamId))
     .limit(1);
   if (!row) return null;
-  const config = MetricStreamConfigSchema.parse(row.config ?? {});
   return {
     streamId: row.id,
     streamCreatedAt: row.createdAt,
-    minuteRetentionHours: config.minuteRetentionHours,
   };
 }
 
@@ -185,32 +173,17 @@ export function labelFilterContainment(
   return obj;
 }
 
-/** A zero-filled window aggregate (a window that matched no buckets). */
-const EMPTY_WINDOW_AGGREGATE: SeriesWindowAggregate = {
-  sampleCount: 0,
-  sum: 0,
-  min: null,
-  max: null,
-  last: null,
-  lastTs: null,
-  deltaSum: 0,
-  seriesCount: 0,
-};
-
 /** Build the DB-backed reader for one stream. */
 export function createDbReader({
   db,
   storage,
   handle,
-  now = () => new Date(),
 }: {
   db: SafeDatabase<typeof schema>;
   storage: Storage;
   handle: StreamHandle;
-  /** Injectable clock so the tier boundary is deterministic in tests. */
-  now?: () => Date;
 }): MetricStreamHealthReader {
-  const { streamId, streamCreatedAt, minuteRetentionHours } = handle;
+  const { streamId, streamCreatedAt } = handle;
 
   return {
     streamId,
@@ -273,35 +246,29 @@ export function createDbReader({
     },
 
     async readPerSeriesWindowAggregates({ seriesIds, from, to }) {
-      // Same tier stitching as readWindowAggregate: minute tier for the fine
-      // part, hourly tier for the coarse part, folded PER SERIES.
-      const boundary = rollupBoundary({ now: now(), minuteRetentionHours });
-      const { coarse, fine } = partitionWindowAtBoundary({ from, to, boundary });
-      const [coarseMap, fineMap] = await Promise.all([
-        coarse
-          ? storage.readPerSeriesWindowAggregates({
-              runner: db,
+      const [minute, hour] = await withReadSnapshot({
+        db,
+        run: async (tx) => {
+          const read = (grain: BucketGrain, since: Date) =>
+            storage.readPerSeriesWindowAggregates({
+              runner: tx,
               seriesIds,
-              from: coarse.from,
-              to: coarse.to,
-              grain: "hour",
-            })
-          : new Map<string, SeriesWindowAggregate>(),
-        fine
-          ? storage.readPerSeriesWindowAggregates({
-              runner: db,
-              seriesIds,
-              from: fine.from,
-              to: fine.to,
-              grain: "minute",
-            })
-          : new Map<string, SeriesWindowAggregate>(),
-      ]);
-      if (coarseMap.size === 0) return fineMap;
-      if (fineMap.size === 0) return coarseMap;
+              from: since,
+              to,
+              grain,
+            });
+          // Sequential: one pg client per transaction.
+          return [
+            await read("minute", from),
+            await read("hour", floorToHour(from)),
+          ] as const;
+        },
+      });
+      if (hour.size === 0) return minute;
+      if (minute.size === 0) return hour;
       const merged = new Map<string, SeriesWindowAggregate>();
-      for (const id of new Set([...coarseMap.keys(), ...fineMap.keys()])) {
-        const parts = [coarseMap.get(id), fineMap.get(id)].filter(
+      for (const id of new Set([...hour.keys(), ...minute.keys()])) {
+        const parts = [hour.get(id), minute.get(id)].filter(
           (part): part is SeriesWindowAggregate => part !== undefined,
         );
         merged.set(id, combineWindowAggregates({ parts, seriesCount: 1 }));
@@ -310,100 +277,68 @@ export function createDbReader({
     },
 
     async readWindowAggregate({ seriesIds, from, to }) {
-      // TIER STITCHING: the window's part younger than the rollup boundary is
-      // still in the minute tier; the part older than it has been rolled up to
-      // hourly. A window WIDER than `minuteRetentionHours` (e.g. a 24h window on
-      // a stream that keeps only 6h of minutes) must read BOTH tiers, or every
-      // field silently under-reports the older part. We split at the boundary and
-      // read the minute tier for the fine part and the hourly tier for the coarse
-      // part, then fold. A read REJECTION propagates as a transport failure.
-      const boundary = rollupBoundary({ now: now(), minuteRetentionHours });
-      const { coarse, fine } = partitionWindowAtBoundary({ from, to, boundary });
-
-      const [coarseAgg, fineAgg] = await Promise.all([
-        coarse
-          ? storage.readWindowAggregate({
-              runner: db,
+      const fromHour = floorToHour(from);
+      return withReadSnapshot({
+        db,
+        run: async (tx) => {
+          const read = (grain: BucketGrain, since: Date) =>
+            storage.readWindowAggregate({
+              runner: tx,
               seriesIds,
-              from: coarse.from,
-              to: coarse.to,
-              grain: "hour",
-            })
-          : null,
-        fine
-          ? storage.readWindowAggregate({
-              runner: db,
-              seriesIds,
-              from: fine.from,
-              to: fine.to,
-              grain: "minute",
-            })
-          : null,
-      ]);
-
-      const parts: SeriesWindowAggregate[] = [];
-      const ranges: TierRange[] = [];
-      if (coarseAgg) {
-        parts.push(coarseAgg);
-        if (coarse) ranges.push({ grain: "hour", ...coarse });
-      }
-      if (fineAgg) {
-        parts.push(fineAgg);
-        if (fine) ranges.push({ grain: "minute", ...fine });
-      }
-      // One tier (the common case: window inside minute retention) needs no fold
-      // and its `seriesCount` is already exact.
-      if (parts.length <= 1) {
-        return parts[0] ?? EMPTY_WINDOW_AGGREGATE;
-      }
-      // Both tiers contributed: fold, and recompute `seriesCount` as the DISTINCT
-      // union across tiers (a continuously-reporting series is in both, so summing
-      // the per-tier counts would double it).
-      const seriesCount = await countDistinctSeriesWithData({
-        runner: db,
-        seriesIds,
-        ranges,
+              from: since,
+              to,
+              grain,
+            });
+          const minute = await read("minute", from);
+          const hour = await read("hour", fromHour);
+          // One tier needs no fold and its `seriesCount` is already exact.
+          if (hour.sampleCount === 0) return minute;
+          if (minute.sampleCount === 0) return hour;
+          // A series that keeps reporting is in both tiers, so its count is the
+          // distinct union and not the sum of the two.
+          const seriesCount = await countDistinctSeriesWithData({
+            runner: tx,
+            seriesIds,
+            ranges: [
+              { grain: "hour", from: fromHour, to },
+              { grain: "minute", from, to },
+            ],
+          });
+          return combineWindowAggregates({ parts: [hour, minute], seriesCount });
+        },
       });
-      return combineWindowAggregates({ parts, seriesCount });
     },
 
     async readCumulativePoints({ seriesIds, from, to }) {
-      // Cross-tier as above: read the coarse part from the hourly tier and the
-      // fine part from the minute tier. Concatenate and re-sort by (series,
-      // bucket) so each series' points are CONTIGUOUS and ordered - hourly points
-      // (older) then minute points (newer) - which is exactly what the reset-aware
-      // `sumCumulativeIncrease` differencing expects across the boundary.
-      const boundary = rollupBoundary({ now: now(), minuteRetentionHours });
-      const { coarse, fine } = partitionWindowAtBoundary({ from, to, boundary });
-
-      const [coarsePoints, finePoints] = await Promise.all([
-        coarse
-          ? storage.readCumulativePoints({
-              runner: db,
+      const points = await withReadSnapshot({
+        db,
+        run: async (tx) => {
+          const read = (grain: BucketGrain, since: Date) =>
+            storage.readCumulativePoints({
+              runner: tx,
               seriesIds,
-              from: coarse.from,
-              to: coarse.to,
-              grain: "hour",
-            })
-          : Promise.resolve([]),
-        fine
-          ? storage.readCumulativePoints({
-              runner: db,
-              seriesIds,
-              from: fine.from,
-              to: fine.to,
-              grain: "minute",
-            })
-          : Promise.resolve([]),
-      ]);
-
-      if (coarsePoints.length === 0) return finePoints;
-      if (finePoints.length === 0) return coarsePoints;
-      return [...coarsePoints, ...finePoints].toSorted((a, b) => {
+              from: since,
+              to,
+              grain,
+            });
+          const hour = await read("hour", floorToHour(from));
+          // With rolled up data the hour that contains `from` counts whole, or
+          // the baseline would end before it.
+          const since = hour.length > 0 ? floorToHour(from) : from;
+          const baselines = await storage.readCumulativeBaselines({
+            runner: tx,
+            seriesIds,
+            before: since,
+          });
+          return [...baselines, ...hour, ...(await read("minute", since))];
+        },
+      });
+      // By time of the sample: buckets of two tiers can start at the same time.
+      return points.toSorted((a, b) => {
         if (a.seriesId !== b.seriesId) {
           return a.seriesId < b.seriesId ? -1 : 1;
         }
-        return a.bucketStart.getTime() - b.bucketStart.getTime();
+        return a.lastTs.getTime() - b.lastTs.getTime();
       });
     },
   };

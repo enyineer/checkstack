@@ -20,13 +20,13 @@
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/k8s-events-common": "workspace:*",
-    "@checkstack/telemetry-backend": "workspace:*",
-    "@checkstack/telemetry-common": "workspace:*",
-    "zod": "^4.2.1"
+    "@checkstack/telemetry-backend-api": "workspace:*",
+    "@checkstack/telemetry-common": "workspace:*"
   },
   "devDependencies": {
     "@checkstack/tsconfig": "workspace:*",
-    "typescript": "^5.7.2"
+    "typescript": "^5.7.2",
+    "zod": "^4.2.1"
   },
   "description": "Kubernetes events telemetry source type (pull, satellite-capable)",
   "author": {

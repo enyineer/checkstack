@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import React from "react";
 import { CategoryRibbon } from "../../src/components/charts";
+import { LightAndDarkPanes } from "../support/ThemePane";
 
 const meta: Meta<typeof CategoryRibbon> = {
   title: "Charts/CategoryRibbon",
@@ -56,18 +56,68 @@ export const Empty: Story = {
 
 export const LightAndDark: Story = {
   render: () => (
-    <div className="grid gap-4 sm:grid-cols-2">
-      {(["light", "dark"] as const).map((theme) => (
-        <div
-          key={theme}
-          className={`${theme} rounded-xl border bg-surface p-4 text-foreground`}
-        >
-          <p className="mb-3 text-xs font-semibold capitalize text-muted-foreground">
-            {theme}
-          </p>
-          <CategoryRibbon cells={roleCells} />
-        </div>
-      ))}
+    <LightAndDarkPanes>
+      <CategoryRibbon cells={roleCells} />
+    </LightAndDarkPanes>
+  ),
+};
+
+export const SingleCell: Story = {
+  render: () => (
+    <div className="max-w-xl">
+      <CategoryRibbon
+        cells={[{ id: "only", category: "primary", label: "Only bucket" }]}
+        ariaLabel="One observation"
+      />
+    </div>
+  ),
+};
+
+/** Many distinct values (a free-text field): every non-dominant value shows as a change. */
+export const ManyDistinctCategories: Story = {
+  render: () => (
+    <div className="max-w-xl">
+      <CategoryRibbon
+        cells={Array.from({ length: 60 }, (_, i) => ({
+          id: `c-${i}`,
+          category: i % 3 === 0 ? `build-${100 + i}` : "build-100",
+          label: `Bucket ${i + 1}`,
+        }))}
+        ariaLabel="Deployed build over time"
+      />
+    </div>
+  ),
+};
+
+/** Hundreds of cells stay within the container width. */
+export const VeryManyCells: Story = {
+  render: () => (
+    <div className="max-w-xl">
+      <CategoryRibbon
+        cells={Array.from({ length: 600 }, (_, i) => ({
+          id: `c-${i}`,
+          category: i > 300 && i < 320 ? "replica" : "primary",
+        }))}
+        ariaLabel="600 buckets"
+      />
+    </div>
+  ),
+};
+
+/** A very long category value is clamped in the label, not the layout. */
+export const LongCategoryValue: Story = {
+  render: () => (
+    <div className="max-w-xl">
+      <CategoryRibbon
+        cells={Array.from({ length: 24 }, (_, i) => ({
+          id: `c-${i}`,
+          category:
+            i > 10 && i < 14
+              ? "arn:aws:rds:eu-central-1:123456789012:cluster:orders-primary-replica-3"
+              : "arn:aws:rds:eu-central-1:123456789012:cluster:orders-primary",
+        }))}
+        ariaLabel="Cluster ARN over time"
+      />
     </div>
   ),
 };

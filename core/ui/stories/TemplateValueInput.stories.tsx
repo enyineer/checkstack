@@ -1,6 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { useState } from "react";
-import { TemplateValueInput } from "../src/components/TemplateValueInput";
+import {
+  CaptionWithDelimiters,
+  EXPRESSION_HINT,
+  TemplateValueInput,
+} from "../src/components/TemplateValueInput";
 import type { TemplateProperty } from "../src/components/CodeEditor";
 
 const meta: Meta<typeof TemplateValueInput> = {
@@ -32,10 +36,10 @@ const sampleProperties: TemplateProperty[] = [
 const WithPropertiesDemo = () => {
   const [value, setValue] = useState("Title: ");
   return (
-    <div className="w-96 p-4">
+    <div className="w-full max-w-96 p-4">
       <TemplateValueInput
         value={value}
-        onChange={setValue}
+        onValueChange={setValue}
         placeholder="Type {{ to insert a variable…"
         templateProperties={sampleProperties}
       />
@@ -46,10 +50,10 @@ const WithPropertiesDemo = () => {
 const NoPropertiesDemo = () => {
   const [value, setValue] = useState("");
   return (
-    <div className="w-96 p-4">
+    <div className="w-full max-w-96 p-4">
       <TemplateValueInput
         value={value}
-        onChange={setValue}
+        onValueChange={setValue}
         placeholder="No template autocomplete here"
       />
     </div>
@@ -61,10 +65,10 @@ const ExpressionModeDemo = () => {
     "artifacts.find.issue_search.found != true",
   );
   return (
-    <div className="w-96 space-y-4 p-4">
+    <div className="w-full max-w-96 space-y-4 p-4">
       <TemplateValueInput
         value={value}
-        onChange={setValue}
+        onValueChange={setValue}
         mode="expression"
         placeholder="trigger.payload.severity == &quot;high&quot;"
       />
@@ -91,4 +95,17 @@ export const NoProperties: Story = {
  */
 export const ExpressionMode: Story = {
   render: () => <ExpressionModeDemo />,
+};
+
+/**
+ * The caption helper keeps the `{{ }}` pair as one unbreakable chunk, so a
+ * narrow column never wraps between the two braces.
+ */
+export const CaptionKeepsDelimitersTogether: Story = {
+  render: () => (
+    <p className="w-40 text-xs text-muted-foreground">
+      <CaptionWithDelimiters text={EXPRESSION_HINT} />{" "}
+      <CaptionWithDelimiters text="Wrap a field in {{ }} to insert its value." />
+    </p>
+  ),
 };

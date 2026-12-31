@@ -7,6 +7,8 @@ import type {
   InstallEventPhase,
   InstallEventStatus,
 } from "@checkstack/pluginmanager-common";
+import { extractErrorMessage } from "@checkstack/common";
+import { rootLogger } from "../logger";
 import { pluginInstallEvents } from "../schema";
 
 /**
@@ -26,6 +28,10 @@ export class PluginEventRecorder {
     private readonly instanceId: string,
   ) {}
 
+  /**
+   * Best effort: the history must never decide whether an install or uninstall
+   * succeeds, so a failed write is logged and nothing is thrown.
+   */
   async record(input: {
     pluginName?: string | null;
     bundleId?: string | null;
@@ -40,7 +46,7 @@ export class PluginEventRecorder {
     // "skip this column"; both map to NULL on insert here, but normalize
     // to `null` so the row's shape matches the schema-declared
     // nullable columns.
-    await this.db.insert(pluginInstallEvents).values({
+    const values = {
       pluginName: input.pluginName ?? null,
       bundleId: input.bundleId ?? null,
       action: input.action,
@@ -50,7 +56,14 @@ export class PluginEventRecorder {
       error: input.error ?? null,
       instanceId: this.instanceId,
       userId: input.userId ?? null,
-    });
+    };
+    try {
+      await this.db.insert(pluginInstallEvents).values(values);
+    } catch (error) {
+      rootLogger.warn(
+        `Could not record the plugin event ${input.action}/${input.phase}/${input.status} for ${input.pluginName ?? "an unnamed package"}: ${extractErrorMessage(error)}`,
+      );
+    }
   }
 
   async list(input?: {

@@ -68,6 +68,12 @@ export function hasSettledAtNewLevel(samples: number[]): boolean {
   return (max - min) / denominator <= STABLE_RESOLUTION_RELATIVE_BAND;
 }
 
+/** The level a settled window holds: its mean. */
+export function settledLevelOf(samples: readonly number[]): number {
+  const window = samples.slice(-STABLE_RESOLUTION_RUN_COUNT);
+  return window.reduce((sum, value) => sum + value, 0) / Math.max(1, window.length);
+}
+
 /**
  * Append a sample to a rolling window, keeping at most
  * {@link STABLE_RESOLUTION_RUN_COUNT} most-recent entries (oldest-first).

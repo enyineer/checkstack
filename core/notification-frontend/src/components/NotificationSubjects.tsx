@@ -1,24 +1,19 @@
-import { useState } from "react";
 import { Link } from "react-router";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-  Button,
+  Chip,
   usePerformance,
+  StatusGlyph,
+  cn,
+  touchTargetTiny,
 } from "@checkstack/ui";
-import type { NotificationSubject } from "@checkstack/notification-common";
-import { getSubjectKindRenderer } from "./SubjectKindRegistry";
-
-const STATUS_DOT_COLOR: Record<
-  NonNullable<NotificationSubject["status"]>,
-  string
-> = {
-  healthy: "bg-status-ok",
-  degraded: "bg-status-warn",
-  unhealthy: "bg-status-down",
-  unknown: "bg-status-unknown",
-};
+import {
+  subjectStatusToKind,
+  type NotificationSubject,
+} from "@checkstack/notification-common";
+import { useSubjectKindRenderer } from "./SubjectKinds";
 
 interface NotificationSubjectsProps {
   subjects: NotificationSubject[];
@@ -40,7 +35,6 @@ export function NotificationSubjects({
   maxVisible = 3,
   onSubjectClick,
 }: NotificationSubjectsProps) {
-  const [overflowOpen, setOverflowOpen] = useState(false);
   const { isLowPower } = usePerformance();
 
   if (subjects.length === 0) return <></>;
@@ -59,16 +53,9 @@ export function NotificationSubjects({
         />
       ))}
       {overflow.length > 0 && (
-        <Popover open={overflowOpen} onOpenChange={setOverflowOpen}>
+        <Popover>
           <PopoverTrigger asChild>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-6 px-2 text-xs"
-            >
-              +{overflow.length} more
-            </Button>
+            <Chip>{`+${overflow.length} more`}</Chip>
           </PopoverTrigger>
           <PopoverContent
             className="w-72 p-2"
@@ -83,10 +70,7 @@ export function NotificationSubjects({
                   key={`${subject.kind}:${subject.id}`}
                   subject={subject}
                   isLowPower={isLowPower}
-                  onClick={() => {
-                    setOverflowOpen(false);
-                    onSubjectClick?.();
-                  }}
+                  onClick={onSubjectClick}
                   fullWidth
                 />
               ))}
@@ -111,17 +95,17 @@ function SubjectChip({
   onClick,
   fullWidth,
 }: SubjectChipProps) {
-  const renderer = getSubjectKindRenderer(subject.kind);
+  const renderer = useSubjectKindRenderer(subject.kind);
   const Icon = renderer.icon;
-  const dotColor = subject.status
-    ? STATUS_DOT_COLOR[subject.status]
+  const statusKind = subject.status
+    ? subjectStatusToKind({ status: subject.status })
     : undefined;
 
   const baseClass = [
     "inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md",
     "border border-border bg-card text-foreground",
-    "text-xs font-medium max-w-[14rem] truncate",
-    isLowPower ? "" : "transition-colors hover:bg-accent",
+    "text-xs font-medium max-w-[14rem] whitespace-nowrap",
+    isLowPower ? "" : "transition-colors hover:bg-hover",
     fullWidth ? "w-full" : "",
   ]
     .filter(Boolean)
@@ -130,10 +114,11 @@ function SubjectChip({
   const content = (
     <>
       <Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-      {dotColor && (
-        <span
-          className={`inline-block h-2 w-2 rounded-full shrink-0 ${dotColor}`}
-          aria-label={subject.status ?? undefined}
+      {statusKind && (
+        <StatusGlyph
+          status={statusKind}
+          size={8}
+          label={subject.status ?? undefined}
         />
       )}
       <span className="truncate" title={`${renderer.label}: ${subject.name}`}>
@@ -144,7 +129,7 @@ function SubjectChip({
 
   if (subject.url) {
     return (
-      <Link to={subject.url} className={baseClass} onClick={onClick}>
+      <Link to={subject.url} className={cn(baseClass, touchTargetTiny)} onClick={onClick}>
         {content}
       </Link>
     );

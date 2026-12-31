@@ -1,0 +1,12 @@
+# zizmor (https://docs.zizmor.sh) audits the workflows in PR Checks.
+rules:
+  # Every action, first- or third-party, is pinned to a full commit SHA with
+  # its release tag in a trailing comment. Renovate keeps the pins current.
+  unpinned-uses:
+    config:
+      policies:
+        "*": hash-pin
+  # The `$/...` self-repository syntax is too new to rely on; local composite
+  # actions keep the `./.github/actions/...` form.
+  self-repository:
+    disable: true

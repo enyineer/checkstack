@@ -1,0 +1,94 @@
+import { describe, expect, it } from "bun:test";
+import { auditConfigBounds } from "@checkstack/backend-api";
+import { notificationStrategyExtensionPoint } from "@checkstack/notification-backend-api";
+import {
+  createMockLogger,
+  createTestPlugin,
+} from "@checkstack/test-utils-backend";
+import plugin from "./index";
+import {
+  create{{localNamePascal}}Strategy,
+  {{localNameCamel}}ConfigSchema,
+} from "./strategy";
+
+/** A DNS answer that is a public address, so the SSRF guard lets the request through. */
+const publicLookup = async () => [{ address: "93.184.216.34", family: 4 }];
+
+function context({ url }: { url: string }) {
+  return {
+    user: { userId: "u1", email: "ada@example.com" },
+    contact: "ada@example.com",
+    notification: {
+      title: "Database down",
+      body: "The primary stopped answering.",
+      importance: "critical" as const,
+      type: "test",
+    },
+    strategyConfig: { url },
+    userConfig: undefined,
+    layoutConfig: undefined,
+    logger: createMockLogger(),
+  };
+}
+
+describe("{{pluginBaseName}} notification channel", () => {
+  it("registers the channel through the extension point", async () => {
+    const t = createTestPlugin({ plugin });
+    await t.init();
+    const [contribution] = t.contributionsTo(notificationStrategyExtensionPoint);
+    expect(contribution?.method).toBe("register");
+  });
+
+  it("keeps every config field described and bounded", () => {
+    expect(auditConfigBounds({ schema: {{localNameCamel}}ConfigSchema })).toEqual([]);
+  });
+
+  it("posts the notification as JSON and reports success", async () => {
+    let body: unknown;
+    const strategy = create{{localNamePascal}}Strategy({
+      egress: {
+        lookupFn: publicLookup,
+        fetchImpl: (async (_url: RequestInfo | URL, init?: RequestInit) => {
+          body = JSON.parse(String(init?.body));
+          return new Response("{}", { status: 200 });
+        }) as typeof fetch,
+      },
+    });
+
+    const result = await strategy.send(context({ url: "https://hooks.example.com/n" }));
+
+    expect(result.ok).toBe(true);
+    expect(body).toMatchObject({ to: "ada@example.com", title: "Database down" });
+  });
+
+  it("refuses a cloud-metadata address before sending anything", async () => {
+    let called = false;
+    const strategy = create{{localNamePascal}}Strategy({
+      egress: {
+        lookupFn: async () => [{ address: "169.254.169.254", family: 4 }],
+        fetchImpl: (async () => {
+          called = true;
+          return new Response("{}");
+        }) as unknown as typeof fetch,
+      },
+    });
+
+    const result = await strategy.send(context({ url: "https://metadata.example.com/n" }));
+
+    expect(result.ok).toBe(false);
+    expect(called).toBe(false);
+  });
+
+  it("reports a failing endpoint as a failed delivery", async () => {
+    const strategy = create{{localNamePascal}}Strategy({
+      egress: {
+        lookupFn: publicLookup,
+        fetchImpl: (async () => new Response("no", { status: 500 })) as unknown as typeof fetch,
+      },
+    });
+
+    const result = await strategy.send(context({ url: "https://hooks.example.com/n" }));
+
+    expect(result.ok).toBe(false);
+  });
+});

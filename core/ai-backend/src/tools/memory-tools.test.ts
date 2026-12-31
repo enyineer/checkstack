@@ -1,9 +1,10 @@
 import { describe, expect, test, mock } from "bun:test";
 import type { AuthUser } from "@checkstack/backend-api";
-import { createMemoryTools, requiredSystemAction } from "./memory-tools";
+import { defineResource } from "@checkstack/common";
+import { accessibleSystems, createMemoryTools, requiredSystemAction } from "./memory-tools";
 import type { AiMemoryStore } from "../memory-store";
 import type { AiMemoryRow } from "../schema";
-import type { SystemAccessResolver } from "../system-signals-contributor";
+import type { ScopedSystemAccessResolver } from "../system-access-resolver";
 import {
   memorySaveAllowed,
   MAX_MEMORY_SAVES_PER_RUN,
@@ -38,6 +39,7 @@ function fakeStore(over: Partial<AiMemoryStore> = {}): AiMemoryStore {
     search: mock(async () => []),
     list: mock(async () => []),
     delete: mock(async () => true),
+    deleteForSystem: mock(async () => 0),
     systemIdsWithMemories: mock(async () => []),
     findById: mock(async () => undefined),
     listAlwaysInject: mock(async () => []),
@@ -46,18 +48,29 @@ function fakeStore(over: Partial<AiMemoryStore> = {}): AiMemoryStore {
   };
 }
 
+/** Stand-in for the system access rules the owning plugin contributes. */
+const testSystemAccess = defineResource({
+  plugin: { pluginId: "catalog" },
+  id: "system", label: "System", labelPlural: "Systems", levels: {
+    read: { description: "View systems" },
+    manage: { description: "Manage systems" },
+  } }).rules;
+const systemAccessRule = ({ action }: { action: "read" | "operate" | "manage" }) =>
+  testSystemAccess[action === "read" ? "read" : "manage"];
+
 /** A resolver that grants access to exactly `allowed` system ids. */
-function fakeResolver(allowed: string[]): SystemAccessResolver {
+function fakeResolver(allowed: string[]): ScopedSystemAccessResolver {
   return {
+    systemAccessRule,
     accessibleSystemIds: mock(async ({ systemIds }: { systemIds: string[] }) =>
       systemIds.filter((id) => allowed.includes(id)),
     ),
   };
 }
 
-function tools(store: AiMemoryStore, resolver: SystemAccessResolver) {
+function tools(store: AiMemoryStore, resolver: ScopedSystemAccessResolver) {
   const list = createMemoryTools({ store, resolver });
-  const byName = (n: string) => list.find((t) => t.name === n)!;
+  const byName = (n: string) => list.find((t) => t.id === n)!;
   return {
     search: byName("ai.searchMemory"),
     save: byName("ai.saveMemory"),
@@ -187,15 +200,16 @@ function levelResolver({
 }: {
   read: string[];
   manage: string[];
-}): SystemAccessResolver {
+}): ScopedSystemAccessResolver {
   return {
+    systemAccessRule,
     accessibleSystemIds: mock(
       async ({
         systemIds,
         action,
       }: {
         systemIds: string[];
-        action: "read" | "manage";
+        action: "read" | "operate" | "manage";
       }) =>
         systemIds.filter((id) => (action === "manage" ? manage : read).includes(id)),
     ),
@@ -281,5 +295,110 @@ describe("per-run memory save cap (unattended agent)", () => {
     expect(memorySaveAllowed(0)).toBe(true);
     expect(memorySaveAllowed(MAX_MEMORY_SAVES_PER_RUN - 1)).toBe(true);
     expect(memorySaveAllowed(MAX_MEMORY_SAVES_PER_RUN)).toBe(false);
+  });
+});
+
+describe("system memories over a connected app", () => {
+  const connected = (grantedRules: string[]): AuthUser => ({
+    type: "user",
+    id: "u1",
+    accessRules: [],
+    credential: {
+      kind: "oauth-token",
+      scopes: grantedRules,
+      grantedRules,
+      maxEffect: "mutate",
+    },
+  });
+  const save = async (grantedRules: string[]) => {
+    const store = fakeStore();
+    await tools(store, fakeResolver(["sysX"])).save.execute({
+      input: { scope: "system", systemId: "sysX", recallHint: "h", content: "c" },
+      principal: connected(grantedRules),
+      rpcClient: {} as never,
+    });
+    return store;
+  };
+
+  test("a team role counts only when the app was granted the system rule", async () => {
+    await expect(save(["ai.memory.manage"])).rejects.toThrow(/do not have access/);
+    const store = await save(["ai.memory.manage", "catalog.system.manage"]);
+    expect(store.saveOrUpdate).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("accessibleSystems", () => {
+  const all = Array.from({ length: 1200 }, (_, index) => `sys-${index}`);
+
+  test("a platform-wide rule still asks the resolver, which knows the private systems", async () => {
+    const resolver = fakeResolver(["open"]);
+    const allowed = await accessibleSystems({
+      principal: user(["*"]),
+      resolver,
+      candidateSystemIds: ["open", "private"],
+      action: "read",
+    });
+    expect([...allowed]).toEqual(["open"]);
+    expect(resolver.accessibleSystemIds).toHaveBeenCalledWith(
+      expect.objectContaining({ hasGlobalAccess: true }),
+    );
+  });
+
+  test("asks in parts the auth contract accepts", async () => {
+    const resolver = fakeResolver(all);
+    const allowed = await accessibleSystems({
+      principal: user(),
+      resolver,
+      candidateSystemIds: all,
+      action: "read",
+    });
+    expect(allowed.size).toBe(1200);
+    expect(resolver.accessibleSystemIds).toHaveBeenCalledTimes(3);
+  });
+
+  test("a trusted service gets everything without a question", async () => {
+    const resolver = fakeResolver([]);
+    const allowed = await accessibleSystems({
+      principal: { type: "service", pluginId: "ai" },
+      resolver,
+      candidateSystemIds: ["a"],
+      action: "read",
+    });
+    expect([...allowed]).toEqual(["a"]);
+    expect(resolver.accessibleSystemIds).not.toHaveBeenCalled();
+  });
+});
+
+describe("the preview of an update", () => {
+  test("shows what the memory says now and keeps what the call leaves out", async () => {
+    const store = fakeStore({
+      findDuplicate: mock(async () =>
+        row({ content: "old", alwaysInject: true, tags: ["ops"] }),
+      ),
+    });
+    const { save } = tools(store, fakeResolver([]));
+    const preview = await save.dryRun?.({
+      input: { scope: "user", recallHint: "hint", content: "new" },
+      principal: user(),
+      rpcClient: {} as never,
+      transport: "chat",
+    });
+    expect(preview?.diff).toEqual([
+      expect.objectContaining({ path: "content", before: "old", after: "new" }),
+    ]);
+  });
+
+  test("tells the store what the caller may take over", async () => {
+    const store = fakeStore();
+    const { save } = tools(store, fakeResolver(["sysX"]));
+    await save.execute({
+      input: { scope: "system", systemId: "sysX", recallHint: "h", content: "c" },
+      principal: user(),
+      rpcClient: {} as never,
+      transport: "automation",
+    });
+    expect(store.saveOrUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ author: { managesSystem: true, unattended: true } }),
+    );
   });
 });

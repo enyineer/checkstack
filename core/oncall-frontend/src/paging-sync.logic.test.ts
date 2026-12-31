@@ -1,0 +1,82 @@
+import { describe, expect, test } from "bun:test";
+import {
+  changeDraftConnection,
+  changeDraftProvider,
+  describeTarget,
+  emptyTargetDraft,
+  syncProviderLabel,
+  targetDraftIssues,
+} from "./paging-sync.logic";
+
+const providers = [{ id: "oncall-pagerduty.pagerduty", label: "PagerDuty" }];
+
+describe("paging-sync target draft", () => {
+  test("asks for the provider, then the connection, then a name", () => {
+    expect(targetDraftIssues({ draft: emptyTargetDraft() })).toEqual([
+      "Choose the tool to send on-call alerts to.",
+      "Enter a name.",
+    ]);
+    const withProvider = changeDraftProvider({
+      draft: emptyTargetDraft(),
+      providerId: "oncall-pagerduty.pagerduty",
+    });
+    expect(targetDraftIssues({ draft: withProvider })).toEqual([
+      "Choose the connection to sign in with.",
+      "Enter a name.",
+    ]);
+    const ready = {
+      ...changeDraftConnection({ draft: withProvider, connectionId: "c1" }),
+      name: " Prod ",
+    };
+    expect(targetDraftIssues({ draft: ready })).toEqual([]);
+    expect(targetDraftIssues({ draft: { ...ready, name: "   " } })).toEqual([
+      "Enter a name.",
+    ]);
+  });
+
+  test("changing the provider forgets the connection and service; changing the connection forgets the service", () => {
+    const full = {
+      name: "Prod",
+      providerId: "oncall-pagerduty.pagerduty",
+      connectionId: "c1",
+      externalServiceId: "P123",
+    };
+    expect(
+      changeDraftProvider({
+        draft: full,
+        providerId: "oncall-opsgenie.opsgenie",
+      }),
+    ).toEqual({
+      name: "Prod",
+      providerId: "oncall-opsgenie.opsgenie",
+      connectionId: "",
+      externalServiceId: "",
+    });
+    expect(changeDraftConnection({ draft: full, connectionId: "c2" })).toEqual({
+      ...full,
+      connectionId: "c2",
+      externalServiceId: "",
+    });
+    expect(changeDraftConnection({ draft: full, connectionId: "c1" })).toBe(
+      full,
+    );
+    expect(
+      changeDraftProvider({ draft: full, providerId: full.providerId }),
+    ).toBe(full);
+  });
+
+  test("names a target in one line", () => {
+    expect(
+      describeTarget({
+        target: {
+          name: "Prod pager",
+          providerId: "oncall-pagerduty.pagerduty",
+        },
+        providers,
+      }),
+    ).toBe("Prod pager (PagerDuty)");
+    expect(syncProviderLabel({ providerId: "x.unknown", providers })).toBe(
+      "Unknown",
+    );
+  });
+});

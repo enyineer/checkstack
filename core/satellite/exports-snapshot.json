@@ -1,0 +1,8 @@
+{
+  "package": "@checkstack/satellite",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {}
+  },
+  "patterns": []
+}

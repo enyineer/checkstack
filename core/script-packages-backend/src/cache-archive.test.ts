@@ -97,6 +97,24 @@ describe("cache-archive pack/unpack", () => {
     );
   });
 
+  test("packEntries round-trips a scoped (@scope/...) cache entry", async () => {
+    // bsdtar (macOS) treats a leading `@` as "read members from archive", so a
+    // scoped package's cache dir must be passed as a literal path.
+    const src = path.join(work, "cache");
+    const entry = "@types/lodash@4.17.24@@@1";
+    await mkdir(path.join(src, entry), { recursive: true });
+    await writeFile(path.join(src, entry, "package.json"), '{"name":"x"}\n');
+
+    const blob = await packEntries({ parentDir: src, entryNames: [entry] });
+
+    const dest = path.join(work, "dest");
+    await mkdir(dest, { recursive: true });
+    await unpackInto({ targetDir: dest, bytes: blob });
+    expect(
+      await readFile(path.join(dest, entry, "package.json"), "utf8"),
+    ).toBe('{"name":"x"}\n');
+  });
+
   test("packEntries throws on an empty entry list", async () => {
     await expect(
       packEntries({ parentDir: work, entryNames: [] }),

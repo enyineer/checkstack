@@ -1,0 +1,57 @@
+export {
+  createTriageChangeNotifier,
+  triageAcknowledgeExtensionPoint,
+  triageCoverageGapExtensionPoint,
+  triageIssueSourceExtensionPoint,
+  triageResponderExtensionPoint,
+  triageScopeExtensionPoint,
+  triageTaskSourceExtensionPoint,
+  triageTimelineExtensionPoint,
+  triageWallViewExtensionPoint,
+} from "./extension-points";
+export type {
+  TriageAcknowledgeExtensionPoint,
+  TriageChangeListener,
+  TriageChangeNotifier,
+  TriageCoverageGap,
+  TriageCoverageGapExtensionPoint,
+  TriageEarlySignals,
+  TriageIssueSource,
+  TriageIssueSourceExtensionPoint,
+  TriageResponder,
+  TriageResponderExtensionPoint,
+  TriageResponderProvider,
+  TriageScopeExtensionPoint,
+  TriageScopeProvider,
+  TriageScopeResolution,
+  TriageTaskDraft,
+  TriageTaskKindDefinition,
+  TriageTaskSource,
+  TriageTaskSourceExtensionPoint,
+  TriageTimeline,
+  TriageTimelineBucket,
+  TriageTimelineExtensionPoint,
+  TriageTimelineProvider,
+  TriageTimelineWindow,
+  TriageUnsubscribe,
+  TriageWallCreator,
+  TriageWallViewExtensionPoint,
+  TriageWallViewProvider,
+  TriageWallViewRead,
+} from "./extension-points";
+export { withTriageNotify } from "./notify";
+export {
+  createGuestPrincipal,
+  createSystemAccessResolver,
+  filterAccessibleIds,
+  gateSources,
+  isGuestPrincipal,
+  principalGrantedRuleIds,
+  type SystemAccessResolver,
+} from "./gate";
+export { signalToDraft, type SystemSignalInput } from "./legacy";
+export {
+  createLinkedStreamTriageSource,
+  type LinkedStreamEventMapping,
+  type LinkedStreamStatusLike,
+} from "./linked-streams";

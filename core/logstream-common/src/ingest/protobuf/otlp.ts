@@ -24,9 +24,6 @@ import {
   encodeExportServiceResponse,
 } from "@checkstack/otlp-wire";
 
-/** Re-exported for the logs decoder's tests; owned by `@checkstack/otlp-wire`. */
-export { MAX_OTLP_VALUE_DEPTH } from "@checkstack/otlp-wire";
-
 /** A single decoded OTLP log record, protocol-neutral. */
 export interface OtlpLogRecord {
   /** Event time in nanoseconds since the Unix epoch (0/absent -> use observed). */

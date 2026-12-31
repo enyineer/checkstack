@@ -1,0 +1,16 @@
+{
+  "package": "@checkstack/voice-frontend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "CallFlow": "type",
+      "CallFlowSummary": "type",
+      "FlowGraph": "type",
+      "FlowNode": "type",
+      "StoredCallFlow": "type",
+      "VoiceApi": "const",
+      "default": "const"
+    }
+  },
+  "patterns": []
+}

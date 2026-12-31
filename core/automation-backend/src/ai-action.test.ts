@@ -1,10 +1,12 @@
 import { describe, expect, it, mock } from "bun:test";
 import { z } from "zod";
-import { coreServices, type Logger, type RpcClient } from "@checkstack/backend-api";
-import { aiAgentRunnerRef, type AgentTaskInput } from "@checkstack/ai-backend";
-import { createMockLogger } from "@checkstack/test-utils-backend";
+import { coreServices, type RpcClient } from "@checkstack/backend-api";
+import { toJsonSchema, type Logger } from "@checkstack/common";
+import { aiAgentRunnerRef, aiModelConnectionsRef, type AgentTaskInput } from "@checkstack/ai-backend-api";
+import { createMockLogger, createMockRpcClient, stubRpcClient } from "@checkstack/test-utils-backend";
 import {
   aiAnalyzeAction,
+  aiAnalysisArtifactType,
   buildAgentRunContext,
   buildOutputSchema,
   composeSkillSeed,
@@ -127,7 +129,7 @@ const baseCtx = {
   contextKey: null,
   consumedArtifacts: {},
   logger,
-  rpcClient: { forPlugin: () => ({}) } as unknown as RpcClient,
+  rpcClient: createMockRpcClient(),
   scope: undefined,
 };
 
@@ -163,7 +165,7 @@ describe("aiAnalyzeAction", () => {
     // UNqualified local id — the action registry qualifies it to
     // `automation.analysis` (matching the artifact type). Pre-qualifying here
     // would double-prefix to `automation.automation.analysis`.
-    expect(aiAnalyzeAction.produces).toBe("analysis");
+    expect(aiAnalyzeAction.produces).toBe(aiAnalysisArtifactType);
   });
 
   it("fails clearly when the automation has no service account", async () => {
@@ -177,8 +179,8 @@ describe("aiAnalyzeAction", () => {
       runAs: null,
       config: baseConfig as never,
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/service account|runAs/i);
   });
 
@@ -216,8 +218,8 @@ describe("aiAnalyzeAction", () => {
       } as never,
     });
 
-    expect(result.success).toBe(true);
-    if (!result.success) return;
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
     const artifact = result.artifact as {
       summary: string;
       data: unknown;
@@ -253,8 +255,109 @@ describe("aiAnalyzeAction", () => {
       runAs: "ghost",
       config: baseConfig as never,
     });
-    expect(result.success).toBe(false);
-    if (result.success) return;
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
     expect(result.error).toMatch(/could not be resolved|ghost/i);
+  });
+});
+
+describe("aiAnalyzeAction.dryRun", () => {
+  type Services = ReturnType<typeof makeGetService>["getService"];
+  /** A connections lookup in front of the other services. */
+  const withConnection = ({
+    name = "Main LLM",
+    getService,
+  }: {
+    name?: string | null;
+    getService?: Services;
+  }) =>
+    (async <T>(ref: { id: string }): Promise<T> => {
+      if (ref.id === aiModelConnectionsRef.id) {
+        return { describe: async () => (name ? { name } : undefined) } as unknown as T;
+      }
+      if (getService) return getService<T>(ref as never);
+      throw new Error(`unexpected service ref ${ref.id}`);
+    }) as Services;
+  const ctx = (over: { runAs?: string | null; config?: object }) => ({
+    ...baseCtx,
+    runAs: over.runAs === undefined ? "svc-1" : over.runAs,
+    getService: withConnection({}),
+    config: { ...baseConfig, ...over.config } as never,
+  });
+
+  it("shows the prompt and context without calling the model", async () => {
+    const runner = mock(async () => ({ text: "x", toolCalls: [] }));
+    const { getService } = makeGetService({ enriched: null, runner });
+    const result = await aiAnalyzeAction.dryRun!({
+      ...ctx({}),
+      getService: withConnection({ getService }),
+      scope: {
+        trigger: { id: "t", event: "e", actor: { type: "system" }, payload: { a: 1 } },
+        artifacts: {},
+        vars: {},
+      } as never,
+    });
+    expect(result.ok).toBe(true);
+    expect(result.dryRun?.summary).toContain("Main LLM");
+    expect(result.dryRun?.payload).toMatchObject({
+      connectionId: "conn-1",
+      prompt: "Analyze and act",
+      maxSteps: 12,
+      untrustedContext: { trigger: { payload: { a: 1 } } },
+    });
+    expect(runner).not.toHaveBeenCalled();
+  });
+
+  it("reports a missing service account, connection and prompt together", async () => {
+    const result = await aiAnalyzeAction.dryRun!({
+      ...ctx({ runAs: null, config: { prompt: "" } }),
+      getService: withConnection({ name: null }),
+    });
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain("service account");
+    expect(result.error).toContain("AI connection was not found");
+    expect(result.error).toContain("needs a prompt");
+  });
+});
+
+
+/**
+ * The fields of an action's served config JSON Schema that carry no `x-help`
+ * with a summary. The form and AI agents both read the served schema.
+ */
+function fieldsWithoutHelp({
+  schema,
+  fields,
+}: {
+  schema: unknown;
+  fields: string[];
+}): string[] {
+  const json = toJsonSchema(schema as never) as {
+    properties: Record<string, Record<string, unknown>>;
+  };
+  return fields.filter((field) => {
+    const help = json.properties[field]?.["x-help"] as
+      | { summary?: unknown }
+      | undefined;
+    return typeof help?.summary !== "string" || help.summary.length === 0;
+  });
+}
+
+describe("AI analysis action config field help", () => {
+  it("serves x-help in the config JSON Schema for fields that need explaining", () => {
+    const cases = [
+      { schema: aiAnalyzeAction.config.schema, fields: ["connectionId", "model", "skillId", "prompt", "systemPrompt", "maxSteps", "outputFields"] },
+    ];
+    for (const { schema, fields } of cases) {
+      expect(fieldsWithoutHelp({ schema, fields })).toEqual([]);
+    }
+  });
+});
+
+describe("ai_analyze permission", () => {
+  it("asks the service account for the permission to use the assistant", () => {
+    expect(aiAnalyzeAction.requiredAccessRules?.map((rule) => rule.qualifiedId)).toEqual([
+      "ai.chat.read",
+    ]);
   });
 });

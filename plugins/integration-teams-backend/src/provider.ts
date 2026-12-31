@@ -1,13 +1,15 @@
 import { z } from "zod";
-import { configString, configSecret, Versioned } from "@checkstack/backend-api";
-import type {
-  ConnectionOption,
-  GetConnectionOptionsParams,
-  IntegrationProvider,
-  TestConnectionResult,
-} from "@checkstack/integration-backend";
-import { extractErrorMessage } from "@checkstack/common";
+import type { IntegrationProvider } from "@checkstack/integration-backend-api";
+import {
+  defineForm,
+  field,
+  migrationChain,
+  secret,
+  Versioned,
+  type Logger,
+} from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
+import { buildAdaptiveCard, postTeamsCard, type TeamsTransport } from "./teams-webhook";
 
 // ─── Provider id ─────────────────────────────────────────────────────────
 
@@ -21,224 +23,123 @@ export const TEAMS_PROVIDER_LOCAL_ID = "teams";
  * the editor knows which integration provider backs their dropdowns, and it
  * matches the `qualifiedId` the integration provider registry assigns.
  */
-export const TEAMS_PROVIDER_QUALIFIED_ID = `${pluginMetadata.pluginId}.${TEAMS_PROVIDER_LOCAL_ID}`;
+export const TEAMS_PROVIDER_QUALIFIED_ID = `${pluginMetadata.pluginId}.${TEAMS_PROVIDER_LOCAL_ID}` as const;
 
 // ─── Resolver names ─────────────────────────────────────────────────────
 
 export const TEAMS_RESOLVERS = {
   /**
    * Site-wide Teams connections. Drives the connection picker on the Teams
-   * action; the editor bridge resolves it via `listConnections` (no
-   * connection is selected yet), not `getConnectionOptions`.
+   * action; the editor bridge resolves it via `listConnections`.
    */
   CONNECTION_OPTIONS: "connectionOptions",
-  TEAM_OPTIONS: "teamOptions",
-  CHANNEL_OPTIONS: "channelOptions",
 } as const;
 
 // ─── Connection schema ──────────────────────────────────────────────────
 
-export const TeamsConnectionSchema = z.object({
-  tenantId: configString({}).describe("Azure AD Tenant ID"),
-  clientId: configString({}).describe("Azure AD Application (Client) ID"),
-  clientSecret: configSecret({ id: "clientSecret" }).describe(
-    "Azure AD Client Secret",
-  ),
-});
-
-export type TeamsConnectionConfig = z.infer<typeof TeamsConnectionSchema>;
-
-// ─── Graph API helpers ──────────────────────────────────────────────────
-
-const GRAPH_API_BASE = "https://graph.microsoft.com/v1.0";
-
-interface GraphTeam {
-  id: string;
-  displayName: string;
-}
-
-interface GraphChannel {
-  id: string;
-  displayName: string;
-}
-
-interface TokenResponse {
-  access_token: string;
-  expires_in: number;
+/** Version 1: an app registration, which Microsoft never let post messages. */
+interface TeamsConnectionConfigV1 {
+  tenantId: string;
+  clientId: string;
+  clientSecret: string;
 }
 
 /**
- * Get an app-only access token using client credentials flow.
- *
- * Exported for `automations.ts` so the post-message action can reuse
- * it without duplicating the OAuth dance.
+ * The URL's form is checked where it is used (`postTeamsCard`), not here: the
+ * stored value is a reference to the secret, and a connection migrated from
+ * version 1 has none until somebody enters it.
  */
-export async function getAppToken(
-  config: TeamsConnectionConfig,
-): Promise<
-  { success: true; token: string } | { success: false; error: string }
-> {
-  try {
-    const tokenUrl = `https://login.microsoftonline.com/${config.tenantId}/oauth2/v2.0/token`;
-    const response = await fetch(tokenUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({
-        client_id: config.clientId,
-        client_secret: config.clientSecret,
-        scope: "https://graph.microsoft.com/.default",
-        grant_type: "client_credentials",
-      }),
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!response.ok) {
-      const errorText = await response.text();
-      return {
-        success: false,
-        error: `Token request failed (${response.status}): ${errorText.slice(0, 200)}`,
-      };
-    }
-    const data = (await response.json()) as TokenResponse;
-    return { success: true, token: data.access_token };
-  } catch (error) {
-    return { success: false, error: extractErrorMessage(error, "Unknown error") };
-  }
-}
+export const TeamsConnectionSchema = defineForm(
+  z.object({
+    webhookUrl: field.ui(secret({ id: "webhookUrl" }).max(4096), {
+      label: "Workflow URL",
+      description: "The address Teams gives a workflow that posts to one channel. Anyone who has it can post there.",
+      help: {
+        summary:
+          "In Teams, open the menu next to the channel, choose Workflows, add the template that sends webhook alerts to a channel, and copy the URL it shows at the end.",
+      },
+      placeholder: "https://...",
+      section: "channel",
+    }),
+  }),
+  {
+    sections: [
+      {
+        id: "channel",
+        title: "Teams channel",
+        description: "The channel that receives the messages. Create one connection for each channel.",
+      },
+    ],
+  },
+).schema;
 
-async function fetchTeams(
-  token: string,
-): Promise<
-  { success: true; teams: GraphTeam[] } | { success: false; error: string }
-> {
-  try {
-    const response = await fetch(`${GRAPH_API_BASE}/teams`, {
-      headers: { Authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!response.ok) {
-      return { success: false, error: `Graph API error: ${response.status}` };
-    }
-    const data = (await response.json()) as { value: GraphTeam[] };
-    return { success: true, teams: data.value ?? [] };
-  } catch (error) {
-    return { success: false, error: extractErrorMessage(error, "Unknown error") };
-  }
-}
+export type TeamsConnectionConfig = z.infer<typeof TeamsConnectionSchema>;
 
-async function fetchChannels(
-  token: string,
-  teamId: string,
-): Promise<
-  { success: true; channels: GraphChannel[] } | { success: false; error: string }
-> {
-  try {
-    const response = await fetch(`${GRAPH_API_BASE}/teams/${teamId}/channels`, {
-      headers: { Authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!response.ok) {
-      return { success: false, error: `Graph API error: ${response.status}` };
-    }
-    const data = (await response.json()) as { value: GraphChannel[] };
-    return { success: true, channels: data.value ?? [] };
-  } catch (error) {
-    return { success: false, error: extractErrorMessage(error, "Unknown error") };
-  }
-}
+// `testConnection` receives no logger; its result carries the reason instead.
+const silentLogger: Logger = {
+  debug: () => {},
+  info: () => {},
+  warn: () => {},
+  error: () => {},
+};
 
 // ─── Provider definition (connection-only) ──────────────────────────────
 
-export const teamsProvider: IntegrationProvider<TeamsConnectionConfig> = {
-  id: TEAMS_PROVIDER_LOCAL_ID,
-  displayName: "Microsoft Teams",
-  description: "Send automation messages to Microsoft Teams channels",
-  icon: "MessageSquareMore",
+export function createTeamsProvider(
+  transport: TeamsTransport = {},
+): IntegrationProvider<TeamsConnectionConfig> {
+  return {
+    id: TEAMS_PROVIDER_LOCAL_ID,
+    label: "Microsoft Teams",
+    description: "Send automation messages to Microsoft Teams channels",
+    icon: "MessageSquareMore",
 
-  connectionSchema: new Versioned({
-    version: 1,
-    schema: TeamsConnectionSchema,
-  }),
+    config: new Versioned({
+      version: 2,
+      schema: TeamsConnectionSchema,
+      migrations: migrationChain<TeamsConnectionConfigV1>({
+        examples: [{ tenantId: "contoso.onmicrosoft.com", clientId: "client", clientSecret: "secret" }],
+      }).step({
+        fromVersion: 1,
+        toVersion: 2,
+        description: "Post through a Teams workflow; its URL has to be entered",
+        migrate: () => ({ webhookUrl: "" }),
+      }),
+    }),
 
-  documentation: {
-    setupGuide: `
-## Register an Azure AD Application
+    documentation: {
+      setupGuide: `
+## Create a workflow for the channel
 
-1. Go to [Azure Portal](https://portal.azure.com/) → **Microsoft Entra ID**
-2. **App registrations** → **New registration**, register the app
+1. In Microsoft Teams, open the menu (**...**) next to the channel and choose **Workflows**
+2. Search for **webhook** and pick the template that sends webhook alerts to a channel
+3. Sign in if Teams asks, check the team and channel, and add the workflow
+4. Copy the URL that Teams shows and paste it below
 
-## Configure API Permissions
+Create one connection for each channel. The workflow belongs to the person who created it, so add a second owner in Power Automate.
 
-1. **API permissions** → **Add a permission** → **Microsoft Graph**
-2. **Application permissions** (not Delegated)
-3. Add: \`Team.ReadBasic.All\`, \`Channel.ReadBasic.All\`, \`ChannelMessage.Send\`
-4. **Grant admin consent**
-
-## Create Client Secret
-
-1. **Certificates & secrets** → **New client secret**
-2. Copy the secret value immediately
+**Test connection** posts a short test message to the channel.
     `.trim(),
-  },
+    },
 
-  async getConnectionOptions(
-    params: GetConnectionOptionsParams,
-  ): Promise<ConnectionOption[]> {
-    const { resolverName, connectionId, context, getConnectionWithCredentials } =
-      params;
-    const connection = await getConnectionWithCredentials(connectionId);
-    if (!connection) return [];
-    const config = connection.config as TeamsConnectionConfig;
-    const tokenResult = await getAppToken(config);
-    if (!tokenResult.success) return [];
+    async testConnection({ config }) {
+      const result = await postTeamsCard({
+        webhookUrl: config.webhookUrl,
+        card: buildAdaptiveCard({
+          title: "Checkstack connection test",
+          body: "This channel can receive messages from Checkstack.",
+        }),
+        logger: silentLogger,
+        transport,
+      });
+      return result.success
+        ? {
+            ok: true,
+            message: "Teams accepted a test message. Check that it appeared in the channel.",
+          }
+        : { ok: false, message: result.error };
+    },
+  };
+}
 
-    if (resolverName === TEAMS_RESOLVERS.TEAM_OPTIONS) {
-      const result = await fetchTeams(tokenResult.token);
-      if (!result.success) return [];
-      return result.teams.map((team) => ({
-        value: team.id,
-        label: team.displayName,
-      }));
-    }
-
-    if (resolverName === TEAMS_RESOLVERS.CHANNEL_OPTIONS) {
-      const teamId = context?.teamId as string | undefined;
-      if (!teamId) return [];
-      const result = await fetchChannels(tokenResult.token, teamId);
-      if (!result.success) return [];
-      return result.channels.map((channel) => ({
-        value: channel.id,
-        label: channel.displayName,
-      }));
-    }
-    return [];
-  },
-
-  async testConnection(config): Promise<TestConnectionResult> {
-    try {
-      const parsedConfig = TeamsConnectionSchema.parse(config);
-      const tokenResult = await getAppToken(parsedConfig);
-      if (!tokenResult.success) {
-        return {
-          success: false,
-          message: `Authentication failed: ${tokenResult.error}`,
-        };
-      }
-      const teamsResult = await fetchTeams(tokenResult.token);
-      if (!teamsResult.success) {
-        return {
-          success: false,
-          message: `API access failed: ${teamsResult.error}`,
-        };
-      }
-      return {
-        success: true,
-        message: `Connected successfully. Found ${teamsResult.teams.length} team(s).`,
-      };
-    } catch (error) {
-      return {
-        success: false,
-        message: `Validation failed: ${extractErrorMessage(error, "Invalid configuration")}`,
-      };
-    }
-  },
-};
+export const teamsProvider = createTeamsProvider();

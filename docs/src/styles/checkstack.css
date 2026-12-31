@@ -1,109 +1,206 @@
-/* Checkstack brand tokens for Starlight.
- * Mirrors the same HSL values used by @checkstack/ui's themes.css so the docs
- * site, the app, and Storybook share a consistent identity.
+/* Porcelain tokens for Starlight.
  *
- * Starlight exposes `--sl-color-accent-*` and `--sl-color-gray-*` ramps. We
- * remap the accent ramp to the Checkstack purple, and tweak a few surface
- * tokens for a more "engineering-first" feel: tighter contrast, mono-leaning
- * code blocks, subtle borders.
+ * The docs site uses the same palette, typefaces and radii as the app, so the
+ * docs read as the same product. Values mirror `core/ui/src/tokens/porcelain.ts`
+ * (the single source of the app's tokens; its contrast test asserts the pairs
+ * below at WCAG AA). Visual rules carried over from the app:
+ *  - warm neutrals; cobalt only for links, focus and selection;
+ *  - the one filled button is ink, never cobalt or violet;
+ *  - borders, not shadows; radius 4 (controls) and 6 (cards);
+ *  - no gradients, glow, blur or violet;
+ *  - tabular figures with a slashed zero for numbers.
  */
+
+@import "@fontsource/atkinson-hyperlegible-next/400.css";
+@import "@fontsource/atkinson-hyperlegible-next/500.css";
+@import "@fontsource/atkinson-hyperlegible-next/700.css";
+@import "@fontsource/atkinson-hyperlegible-mono/400.css";
+@import "@fontsource/atkinson-hyperlegible-mono/500.css";
+@import "@fontsource/atkinson-hyperlegible-mono/700.css";
 
 /* Base ramp = DARK theme, matching Starlight's own dark-first `:root`. This
  * file is injected UNLAYERED via `customCss`, so every token here beats
  * Starlight's `@layer starlight.base` rules regardless of specificity. That is
- * why the gray ramp / white / black MUST be split per theme below: a single
- * unqualified `:root` (as this file previously had) would clobber Starlight's
- * `:root[data-theme='light']` in light mode and leave the page background
- * (`--sl-color-bg: var(--sl-color-black)`) and every gray surface dark. */
+ * why the ramp MUST be split per theme: a single unqualified `:root` would
+ * clobber Starlight's `:root[data-theme='light']` and leave light mode dark. */
 :root {
-  /* Checkstack purple accent (dark mode) */
-  --sl-color-accent-low: #2e1065;
-  --sl-color-accent: #a78bfa;
-  --sl-color-accent-high: #ede9fe;
+  /* Porcelain dark: cobalt (link) is the only accent. */
+  --sl-color-accent-low: #222a47;
+  --sl-color-accent: #93a6f2;
+  --sl-color-accent-high: #b4c1f6;
 
-  --sl-color-white: #fafafa;
-  --sl-color-gray-1: #e4e4e7;
-  --sl-color-gray-2: #a1a1aa;
-  --sl-color-gray-3: #52525b;
-  --sl-color-gray-4: #3f3f46;
-  --sl-color-gray-5: #27272a;
-  --sl-color-gray-6: #18181b;
-  --sl-color-gray-7: #0e0e10;
-  --sl-color-black: #09090b;
+  --sl-color-white: #e8e9e6; /* ink */
+  --sl-color-gray-1: #dcddd9;
+  --sl-color-gray-2: #c3c6c2; /* body text */
+  --sl-color-gray-3: #9ea3ab; /* muted */
+  --sl-color-gray-4: #6a7077; /* border-strong */
+  --sl-color-gray-5: #2e3338; /* border */
+  --sl-color-gray-6: #1a1d20; /* surface: nav, sidebar, cards */
+  --sl-color-gray-7: #22262a; /* inset */
+  --sl-color-black: #121416; /* ground */
 
-  --sl-font: "Inter", system-ui, -apple-system, BlinkMacSystemFont,
-    "Segoe UI", Roboto, sans-serif;
-  --sl-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo,
+  /* Status hues for callouts: note = cobalt, tip = up, caution = degraded,
+   * danger = down, important = neutral (no violet). */
+  --sl-color-blue-low: #222a47;
+  --sl-color-blue: #93a6f2;
+  --sl-color-blue-high: #c5d0fa;
+  --sl-color-green-low: #14291f;
+  --sl-color-green: #44c08a;
+  --sl-color-green-high: #9be0bf;
+  --sl-color-orange-low: #2e2210;
+  --sl-color-orange: #e6a73e;
+  --sl-color-orange-high: #f3cd8a;
+  --sl-color-red-low: #35171a;
+  --sl-color-red: #ff6f61;
+  --sl-color-red-high: #ffb1a8;
+  --sl-color-purple-low: #22262a;
+  --sl-color-purple: #9ea3ab;
+  --sl-color-purple-high: #c9cbc8;
+
+  --cs-ink: #e8e9e6;
+  --cs-ink-contrast: #17191c;
+  --cs-inset: #22262a;
+  --cs-border: #2e3338;
+
+  --sl-font:
+    "Atkinson Hyperlegible Next", system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", sans-serif;
+  --sl-font-mono:
+    "Atkinson Hyperlegible Mono", ui-monospace, SFMono-Regular, Menlo,
     Consolas, monospace;
+
+  /* Borders, not shadows. */
+  --sl-shadow-sm: none;
+  --sl-shadow-md: none;
+  --sl-shadow-lg: none;
 }
 
-/* Light theme: the inverted zinc ramp (dark text on light surfaces), mirroring
- * how Starlight's own `[data-theme='light']` flips its ramp. Because this block
- * is also unlayered, it wins over both the base `:root` above and Starlight's
- * layered light rules, so the background and surfaces read light. */
+/* Light theme (Porcelain). Same variable names, inverted ramp, because
+ * Starlight flips its own ramp the same way in `[data-theme='light']`. */
 :root[data-theme="light"] {
-  --sl-color-accent-low: #ede9fe;
-  --sl-color-accent: #7c3aed;
-  --sl-color-accent-high: #4c1d95;
+  --sl-color-accent-low: #e3e6f1;
+  --sl-color-accent: #24409e; /* cobalt */
+  --sl-color-accent-high: #1b3180;
 
-  --sl-color-white: #18181b;
-  --sl-color-gray-1: #27272a;
-  --sl-color-gray-2: #3f3f46;
-  --sl-color-gray-3: #52525b;
-  --sl-color-gray-4: #71717a;
-  --sl-color-gray-5: #d4d4d8;
-  --sl-color-gray-6: #e4e4e7;
-  --sl-color-gray-7: #f4f4f5;
-  --sl-color-black: #ffffff;
+  --sl-color-white: #17191c; /* ink */
+  --sl-color-gray-1: #23262a;
+  --sl-color-gray-2: #33373c; /* body text */
+  --sl-color-gray-3: #575c64; /* muted */
+  --sl-color-gray-4: #7d7f78; /* input border */
+  --sl-color-gray-5: #dcdcd4; /* border */
+  --sl-color-gray-6: #fcfcfa; /* surface: nav, sidebar, cards */
+  --sl-color-gray-7: #ecece6; /* inset */
+  --sl-color-black: #f3f3ef; /* ground */
+
+  --sl-color-blue-low: #e3e6f1;
+  --sl-color-blue: #24409e;
+  --sl-color-blue-high: #1b3180;
+  --sl-color-green-low: #dcebe3;
+  --sl-color-green: #1b7050;
+  --sl-color-green-high: #14543c;
+  --sl-color-orange-low: #f3e6d0;
+  --sl-color-orange: #9a5a00;
+  --sl-color-orange-high: #6e4000;
+  --sl-color-red-low: #f5dad6;
+  --sl-color-red: #c42a1c;
+  --sl-color-red-high: #8e1e14;
+  --sl-color-purple-low: #ecece6;
+  --sl-color-purple: #575c64;
+  --sl-color-purple-high: #3a3e44;
+
+  --cs-ink: #17191c;
+  --cs-ink-contrast: #fcfcfa;
+  --cs-inset: #ecece6;
+  --cs-border: #dcdcd4;
 }
 
-/* Slightly tighter heading rhythm and a subtle accent bar on H1, matching
- * the look of section headers inside the app. */
-.sl-markdown-content h1 {
+/* Tabular figures with a slashed zero wherever numbers line up. */
+body {
+  font-variant-numeric: tabular-nums slashed-zero;
+}
+.sl-markdown-content table {
+  font-variant-numeric: tabular-nums slashed-zero;
+}
+
+/* Headings: plain weight and tracking, no accent bar. */
+.sl-markdown-content h1,
+.sl-markdown-content h2,
+.sl-markdown-content h3,
+h1#_top {
   font-weight: 700;
-  letter-spacing: -0.02em;
-  position: relative;
-  padding-left: 0.85rem;
-}
-.sl-markdown-content h1::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0.35rem;
-  bottom: 0.35rem;
-  width: 3px;
-  border-radius: 2px;
-  background: linear-gradient(
-    180deg,
-    var(--sl-color-accent),
-    color-mix(in srgb, var(--sl-color-accent) 40%, transparent)
-  );
+  letter-spacing: -0.01em;
 }
 
-/* Card-like callouts for code fences */
-.sl-markdown-content pre {
-  border: 1px solid var(--sl-color-gray-5);
-  border-radius: 0.5rem;
+/* Code fences and inline code: bordered wells, radius 6 / 4. */
+.sl-markdown-content pre,
+.expressive-code .frame {
+  border: 1px solid var(--cs-border);
+  border-radius: 6px;
+  box-shadow: none;
 }
-
-/* Crisper "in-code" highlights to match the app */
+.expressive-code .frame pre {
+  border: 0;
+}
 .sl-markdown-content :not(pre) > code {
-  background: color-mix(in srgb, var(--sl-color-accent) 10%, transparent);
-  color: var(--sl-color-accent-high);
-  border-radius: 0.25rem;
-  padding: 0.1rem 0.3rem;
+  background: var(--cs-inset);
+  border: 1px solid var(--cs-border);
+  color: var(--sl-color-white);
+  border-radius: 4px;
+  padding: 0.05rem 0.3rem;
   font-size: 0.9em;
 }
-:root[data-theme="dark"] .sl-markdown-content :not(pre) > code {
-  color: #ddd6fe;
+
+/* Tables: borders only. */
+.sl-markdown-content table {
+  border-radius: 6px;
+}
+.sl-markdown-content :is(th, td) {
+  border-color: var(--cs-border);
+}
+.sl-markdown-content th {
+  background: var(--cs-inset);
 }
 
-/* Subtle hero gradient on the homepage (when using `template: splash`). */
+/* Callouts and cards: opaque surfaces with a border and radius 6. */
+.starlight-aside {
+  border-radius: 6px;
+}
+.card,
+.sl-link-card {
+  background: var(--sl-color-gray-6);
+  border: 1px solid var(--cs-border);
+  border-radius: 6px;
+  box-shadow: none;
+}
+
+/* The one filled button is ink. */
+.sl-link-button.primary {
+  background: var(--cs-ink);
+  border-color: var(--cs-ink);
+  color: var(--cs-ink-contrast);
+  border-radius: 4px;
+}
+.sl-link-button.secondary,
+.sl-link-button.minimal {
+  border-radius: 4px;
+}
+
+/* Search box and dialog: border, no shadow or blur. */
+site-search button[data-open-modal],
+.sl-flex .pagefind-ui__search-input {
+  border-radius: 4px;
+}
+dialog[aria-label] {
+  box-shadow: none;
+  border: 1px solid var(--sl-color-gray-4);
+  border-radius: 6px;
+  backdrop-filter: none;
+}
+dialog[aria-label]::backdrop {
+  backdrop-filter: none;
+}
+
+/* Flat homepage hero: no gradient or glow. */
 [data-has-hero] .hero {
-  background: radial-gradient(
-    1200px 480px at 50% -120px,
-    color-mix(in srgb, var(--sl-color-accent) 18%, transparent),
-    transparent 70%
-  );
-  border-radius: 1rem;
+  background: none;
 }

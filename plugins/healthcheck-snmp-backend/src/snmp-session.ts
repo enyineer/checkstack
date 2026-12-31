@@ -1,5 +1,11 @@
+import { isIPv6 } from "node:net";
+import {
+  LINK_LOCAL_AND_METADATA_CIDRS,
+  resolveAndValidateAddresses,
+} from "@checkstack/backend-api";
 import snmp, { type V3User, type Varbind } from "net-snmp";
-import type { RawSnmpVarbind } from "./snmp-varbind";
+import "./ber-guard";
+import { SnmpType, type RawSnmpVarbind } from "./snmp-varbind";
 import type { SnmpConfig } from "./schemas";
 
 /**
@@ -10,11 +16,36 @@ import type { SnmpConfig } from "./schemas";
  */
 export interface SnmpSession {
   get(oid: string): Promise<RawSnmpVarbind>;
+  /** Several OIDs, chunked so an agent's PDU size limit is respected. */
+  getMany(oids: string[]): Promise<RawSnmpVarbindWithOid[]>;
+  /** A subtree, stopping once more than `maxEntries` rows were seen. */
+  walk(args: {
+    oid: string;
+    maxEntries: number;
+  }): Promise<{ varbinds: RawSnmpVarbindWithOid[]; truncated: boolean }>;
   close(): void;
 }
 
+export interface RawSnmpVarbindWithOid extends RawSnmpVarbind {
+  oid: string;
+}
+
+/** OIDs per GET request: well below the PDU size every agent accepts. */
+const GET_CHUNK_SIZE = 10;
+
+/** SNMPv1 error status "noSuchName" (RFC 1157). */
+const NO_SUCH_NAME = 2;
+
+/** The OID an SNMPv1 agent says it does not have, from a failed GET. */
+function missingOid({ error }: { error: Error }): string | undefined {
+  if (!("status" in error) || error.status !== NO_SUCH_NAME) return undefined;
+  return /^NoSuchName: ([\d.]+)$/.exec(error.message)?.[1];
+}
+
 /** Builds an {@link SnmpSession} from validated strategy config (injectable for tests). */
-export type SnmpSessionFactory = (config: SnmpConfig) => SnmpSession;
+export type SnmpSessionFactory = (
+  config: SnmpConfig,
+) => SnmpSession | Promise<SnmpSession>;
 
 /**
  * The subset of a `net-snmp` `Session` this plugin consumes: a callback-style
@@ -26,6 +57,12 @@ export interface RawSnmpSession {
   get(
     oids: string[],
     callback: (error: Error | null, varbinds: Varbind[]) => void,
+  ): void;
+  subtree(
+    oid: string,
+    maxRepetitions: number,
+    feedCallback: (varbinds: Varbind[]) => boolean | void,
+    doneCallback: (error: Error | null) => void,
   ): void;
   on(event: "error", listener: (error: Error) => void): void;
   removeListener(event: "error", listener: (error: Error) => void): void;
@@ -93,6 +130,7 @@ export const defaultRawSnmpSessionFactory: RawSnmpSessionFactory = (config) => {
     timeout: config.timeout,
     retries: 0,
     version: toSnmpVersion(config.version),
+    transport: isIPv6(config.host) ? "udp6" : "udp4",
   } as const;
 
   return config.version === "3"
@@ -125,22 +163,96 @@ export function createSnmpSession({
   // Contain stray inbound errors so they cannot become an unhandled-error crash.
   session.on("error", swallowSessionError);
 
-  return {
-    get(oid: string): Promise<RawSnmpVarbind> {
-      return new Promise<RawSnmpVarbind>((resolve, reject) => {
-        session.get([oid], (error, varbinds) => {
-          if (error) {
-            reject(error);
-            return;
-          }
-          const varbind = varbinds[0];
-          if (!varbind) {
-            reject(new Error("SNMP GET returned no varbinds"));
-            return;
-          }
-          resolve({ type: varbind.type, value: varbind.value });
-        });
+  /**
+   * One GET. SNMPv1 has no per-value "not there": the agent fails the whole
+   * request and names the first OID it lacks. That OID is answered with
+   * noSuchObject, as v2c does, and the rest is asked again.
+   */
+  const getChunk = (oids: string[]): Promise<RawSnmpVarbindWithOid[]> =>
+    new Promise((resolve, reject) => {
+      session.get(oids, (error, varbinds) => {
+        if (!error) {
+          resolve(
+            varbinds.map((varbind) => ({
+              oid: varbind.oid,
+              type: varbind.type,
+              value: varbind.value,
+            })),
+          );
+          return;
+        }
+        const missing = missingOid({ error });
+        const index = oids.findIndex(
+          (oid) => oid.replace(/^\./, "") === missing,
+        );
+        if (index === -1) {
+          reject(error);
+          return;
+        }
+        const absent = {
+          oid: oids[index],
+          type: SnmpType.NoSuchObject,
+          value: null,
+        };
+        const rest = oids.toSpliced(index, 1);
+        if (rest.length === 0) {
+          resolve([absent]);
+          return;
+        }
+        getChunk(rest).then(
+          (others) => resolve(others.toSpliced(index, 0, absent)),
+          reject,
+        );
       });
+    });
+
+  return {
+    async getMany(oids: string[]): Promise<RawSnmpVarbindWithOid[]> {
+      const all: RawSnmpVarbindWithOid[] = [];
+      for (let index = 0; index < oids.length; index += GET_CHUNK_SIZE) {
+        all.push(...(await getChunk(oids.slice(index, index + GET_CHUNK_SIZE))));
+      }
+      return all;
+    },
+    walk({
+      oid,
+      maxEntries,
+    }: {
+      oid: string;
+      maxEntries: number;
+    }): Promise<{ varbinds: RawSnmpVarbindWithOid[]; truncated: boolean }> {
+      return new Promise((resolve, reject) => {
+        const varbinds: RawSnmpVarbindWithOid[] = [];
+        let truncated = false;
+        session.subtree(
+          oid,
+          Math.min(20, maxEntries + 1),
+          (batch) => {
+            for (const varbind of batch) {
+              if (varbinds.length >= maxEntries) {
+                // One more row than allowed exists: the walk is capped.
+                truncated = true;
+                return true;
+              }
+              varbinds.push({
+                oid: varbind.oid,
+                type: varbind.type,
+                value: varbind.value,
+              });
+            }
+            return false;
+          },
+          (error) => {
+            if (error) reject(error);
+            else resolve({ varbinds, truncated });
+          },
+        );
+      });
+    },
+    async get(oid: string): Promise<RawSnmpVarbind> {
+      const [varbind] = await getChunk([oid]);
+      if (!varbind) throw new Error("SNMP GET returned no varbinds");
+      return { type: varbind.type, value: varbind.value };
     },
     close(): void {
       session.removeListener("error", swallowSessionError);
@@ -153,5 +265,14 @@ export function createSnmpSession({
  * Default factory: builds a real, error-contained `net-snmp` session from
  * validated strategy config.
  */
-export const defaultSnmpSessionFactory: SnmpSessionFactory = (config) =>
-  createSnmpSession({ config });
+export const defaultSnmpSessionFactory: SnmpSessionFactory = async (config) => {
+  // Resolved and checked once; the datagrams go to that address. IPv4 first,
+  // as a UDP send reports no unreachable address to move on from.
+  const { addresses } = await resolveAndValidateAddresses({
+    host: config.host,
+    denyCidrs: LINK_LOCAL_AND_METADATA_CIDRS,
+    skipDenied: true,
+  });
+  const chosen = addresses.find((a) => a.family === 4) ?? addresses[0];
+  return createSnmpSession({ config: { ...config, host: chosen.address } });
+};

@@ -1,0 +1,11 @@
+import { definePluginMetadata } from "@checkstack/common";
+
+/**
+ * Plugin metadata of the {{pluginTitle}} plugin: the single source of truth
+ * for its plugin id. Everything the plugin contributes is stored under it
+ * (`{{pluginBaseName}}.<local id>`), so the id never changes once released.
+ */
+export const pluginMetadata = definePluginMetadata({
+  pluginId: "{{pluginBaseName}}",
+  title: "{{pluginTitle}}",
+});

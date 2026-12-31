@@ -38,7 +38,7 @@ export interface UseKeptPreviousResult<T> {
  * layout jump, and report whether the shown rows are stale so the consumer can
  * dim them.
  *
- * Generalises the keep-previous pattern in the healthcheck runs table: hold the
+ * Generalizes the keep-previous pattern in the healthcheck runs table: hold the
  * last non-empty `data` whenever `isFetching` produces a transient empty list,
  * and surface `isStale` for the dimming treatment.
  */

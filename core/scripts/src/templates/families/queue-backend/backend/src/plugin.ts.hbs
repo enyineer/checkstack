@@ -1,0 +1,70 @@
+import { z } from "zod";
+import { qualifyId, Versioned } from "@checkstack/common";
+import type {
+  CreateQueueArgs,
+  Queue,
+  QueueCapabilities,
+  QueuePlugin,
+} from "@checkstack/queue-api";
+import { MemoryQueue } from "./memory-queue";
+import { pluginMetadata } from "./plugin-metadata";
+
+/**
+ * The id the instance stores as its active backend: never change it. This
+ * extension point takes the full id, `<plugin id>.<name>`.
+ */
+export const BACKEND_ID = qualifyId({
+  pluginId: pluginMetadata.pluginId,
+  localId: "{{localName}}",
+});
+
+export const {{localNameCamel}}ConfigSchema = z.object({
+  concurrency: z
+    .number()
+    .int()
+    .min(1)
+    .max(1000)
+    .default(10)
+    .describe("How many jobs of a queue run at the same time"),
+  maxFinishedKept: z
+    .number()
+    .int()
+    .min(1)
+    .max(10_000)
+    .default(200)
+    .describe("How many completed and how many failed jobs stay visible"),
+});
+
+export type {{localNamePascal}}Config = z.infer<typeof {{localNameCamel}}ConfigSchema>;
+
+/**
+ * The queue backend. The platform decides from `capabilities` (never from the
+ * id) what to warn about and which features to offer: state them truthfully.
+ */
+export class {{localNamePascal}}QueuePlugin implements QueuePlugin<{{localNamePascal}}Config> {
+  id = BACKEND_ID;
+  label = "{{localTitle}}";
+  description = "Keeps jobs in the memory of this process";
+  icon = "MemoryStick" as const;
+  capabilities: QueueCapabilities = {
+    // Every pod has its own queue: safe for one instance only.
+    distributed: false,
+    persistent: false,
+    // The scheduled jobs of every plugin need this one.
+    recurring: true,
+    delay: true,
+    priority: true,
+  };
+  config = new Versioned({ version: 1, schema: {{localNameCamel}}ConfigSchema });
+
+  constructor(private readonly options: { timeScale?: number } = {}) {}
+
+  createQueue<T>({ name, config }: CreateQueueArgs<{{localNamePascal}}Config>): Queue<T> {
+    return new MemoryQueue<T>({
+      name,
+      concurrency: config.concurrency,
+      maxFinishedKept: config.maxFinishedKept,
+      timeScale: this.options.timeScale ?? 1,
+    });
+  }
+}

@@ -1,8 +1,8 @@
 # Kubernetes example: run Checkstack so the secure FAIL-CLOSED script sandbox
-# works out of the box, without setting anything to `unconfined` by hand.
+# works out of the box.
 #
 # The sandbox confines user scripts with ROOTLESS bubblewrap (unprivileged user
-# namespaces) under a NON-ROOT supervisor (uid 65532). Two runtime relaxations
+# namespaces) under a NON-ROOT supervisor (uid 65532). Four runtime settings
 # are required for the secure default to RUN rather than (correctly) refuse:
 #
 #  1. seccomp: the cluster default profile blocks the unprivileged
@@ -15,15 +15,33 @@
 #     safe here: the sandboxed script runs in a fresh PID+mount namespace as
 #     non-root and never sees the host /proc; the unmask only lets bwrap mount
 #     its own (verified: a script cannot read host process environ).
+#  3. appArmorProfile: Unconfined: on nodes with AppArmor (Ubuntu, Debian) the
+#     container runtime's default profile denies every mount, also the ones inside
+#     the sandbox's own namespace. It changes nothing on other nodes. The field
+#     needs Kubernetes 1.30; before that, use the annotation
+#     container.apparmor.security.beta.kubernetes.io/checkstack: unconfined
+#  4. hostUsers: false: the pod gets its own user namespace. Kubernetes rejects
+#     `procMount: Unmasked` in a pod without one. Needs containerd 2.0 or
+#     CRI-O 1.25 on the node.
 #
-# Step 1 - install the seccomp profile on every node at
+# Step 1 - create the Secret with the values Checkstack does not start without
+# (the names are the ones the Kubernetes installation guide uses), and set
+# BASE_URL below to the address people open in the browser:
+#   kubectl create secret generic checkstack-secrets \
+#     --from-literal=DATABASE_URL='postgresql://USER:PASSWORD@HOST:5432/checkstack' \
+#     --from-literal=ENCRYPTION_MASTER_KEY="$(openssl rand -hex 32)" \
+#     --from-literal=BETTER_AUTH_SECRET="$(openssl rand -base64 32)"
+# Keep a copy of ENCRYPTION_MASTER_KEY: stored secrets cannot be read without it.
+#
+# Step 2 - install the seccomp profile on every node at
 #   <kubelet-seccomp-root>/checkstack/checkstack-userns.json
 # (default kubelet seccomp root is /var/lib/kubelet/seccomp). Use your node
 # provisioning (DaemonSet, ignition, image bake) to drop
 # deploy/seccomp/checkstack-userns.json there.
 #
-# `procMount: Unmasked` requires the `ProcMountType` feature gate enabled on the
-# API server and kubelet. If you cannot enable it (or cannot install the seccomp
+# Kubernetes 1.33 and later allow `procMount: Unmasked` and `hostUsers: false` by
+# default. Older versions need the `ProcMountType` and `UserNamespacesSupport`
+# feature gates on the API server and kubelet. If you cannot enable them (or cannot install the seccomp
 # profile), set the global sandbox policy to `degrade` in the admin settings (an
 # explicit, audited operator decision) so runs use the portable subset.
 apiVersion: apps/v1
@@ -42,6 +60,9 @@ spec:
       labels:
         app: checkstack
     spec:
+      # REQUIRED: Kubernetes accepts `procMount: Unmasked` below only in a pod
+      # with its own user namespace.
+      hostUsers: false
       securityContext:
         # The bundled tuned profile, installed on the node under the kubelet
         # seccomp root. Tighter than Unconfined: it permits the userns + bwrap
@@ -58,8 +79,21 @@ spec:
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:
-                  name: checkstack-db
-                  key: url
+                  name: checkstack-secrets
+                  key: DATABASE_URL
+            - name: ENCRYPTION_MASTER_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: checkstack-secrets
+                  key: ENCRYPTION_MASTER_KEY
+            - name: BETTER_AUTH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: checkstack-secrets
+                  key: BETTER_AUTH_SECRET
+            # The public address, exactly as people open it in the browser.
+            - name: BASE_URL
+              value: "https://status.example.com"
           securityContext:
             # The supervisor already runs as non-root (uid 65532) in the image;
             # pin it here too so the script inherits non-root by construction.
@@ -68,8 +102,11 @@ spec:
             runAsGroup: 65532
             allowPrivilegeEscalation: false
             # REQUIRED: let bwrap mount a fresh /proc inside the namespace.
-            # Needs the ProcMountType feature gate. Safe in context (see header).
+            # Needs `hostUsers: false` above. Safe in context (see header).
             procMount: Unmasked
+            # REQUIRED on nodes with AppArmor: let bwrap mount at all.
+            appArmorProfile:
+              type: Unconfined
             capabilities:
               drop: ["ALL"]
           resources:

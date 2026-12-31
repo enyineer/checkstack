@@ -1,26 +1,33 @@
-import type {
-  PluginInstaller,
-  PluginInstallerRegistry,
-  PluginSource,
-  FetchedTarball,
-  PluginArtifactStore,
-} from "@checkstack/backend-api";
+import { createOwnedRegistry, type OwnedRegistry, type PluginInstaller, type FetchedTarball } from "@checkstack/backend-api";
+import { type PluginSource } from "@checkstack/common";
+import { type PluginInstallerRegistry, type PluginArtifactStore } from "@checkstack/backend-api/host";
 import { NpmPluginInstaller } from "./npm-installer";
 import { TarballPluginInstaller } from "./tarball-installer";
 import { GithubPluginInstaller } from "./github-installer";
-import { CatalogPluginInstaller } from "./catalog-installer";
+import { PluginInstallError } from "./plugin-install-error";
+
+/** The owner of the built-in installers (the host itself, not a plugin). */
+export const CORE_INSTALLER_OWNER = { pluginId: "core" } as const;
 
 /**
- * Composite registry that routes a `PluginSource` to its installer.
+ * Registry that routes a `PluginSource` to its installer, by the source's open
+ * `type` string.
  *
- * One instance is registered against `coreServices.pluginInstallerRegistry`
- * at boot. All plugin install/uninstall flows go through this — the
- * legacy single-method `PluginInstaller` is gone.
+ * One instance is registered against `hostServices.pluginInstallerRegistry`
+ * at boot with the built-ins (`npm`, `tarball`, `github`); plugins contribute
+ * more through `pluginInstallerExtensionPoint`. The install UI lists whatever
+ * is registered. The built-in ids are stored unqualified on installed plugin
+ * rows (`plugins.source.type`), so the registry id mode is "global" and the
+ * extension point qualifies a plugin's ids itself.
  */
 export class DefaultPluginInstallerRegistry
   implements PluginInstallerRegistry
 {
-  private readonly installers: Record<PluginSource["type"], PluginInstaller>;
+  private readonly installers: OwnedRegistry<PluginInstaller> =
+    createOwnedRegistry<PluginInstaller>({
+      name: "pluginmanager.installer",
+      idMode: "global", notNamespaced: "the extension point qualifies the id",
+    });
 
   constructor({
     runtimeDir,
@@ -29,18 +36,39 @@ export class DefaultPluginInstallerRegistry
     runtimeDir: string;
     artifactStore: PluginArtifactStore;
   }) {
-    this.installers = {
-      npm: new NpmPluginInstaller(runtimeDir),
-      tarball: new TarballPluginInstaller(runtimeDir, artifactStore),
-      github: new GithubPluginInstaller(runtimeDir),
-      catalog: new CatalogPluginInstaller(),
-    };
+    for (const installer of [
+      new NpmPluginInstaller(runtimeDir),
+      new TarballPluginInstaller(runtimeDir, artifactStore),
+      new GithubPluginInstaller(runtimeDir),
+    ]) {
+      this.register({ installer, owner: CORE_INSTALLER_OWNER });
+    }
+  }
+
+  register({
+    installer,
+    owner,
+  }: {
+    installer: PluginInstaller;
+    owner: { pluginId: string };
+  }): void {
+    this.installers.register({ owner, definition: installer });
+  }
+
+  list(): PluginInstaller[] {
+    return this.installers.list();
   }
 
   forSource(type: PluginSource["type"]): PluginInstaller {
-    const installer = this.installers[type];
+    const installer = this.installers.get(type);
     if (!installer) {
-      throw new Error(`No plugin installer registered for source type '${type}'`);
+      throw new PluginInstallError(
+        "NOT_FOUND",
+        `No plugin installer registered for source type '${type}'. Use one of: ${this.installers
+          .list()
+          .map((entry) => entry.id)
+          .join(", ")}.`,
+      );
     }
     return installer;
   }

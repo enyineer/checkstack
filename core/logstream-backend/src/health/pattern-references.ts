@@ -47,9 +47,9 @@ export function createReferencedPatternResolver({
   cacheTtlMs?: number;
 }): ResolveReferencedPatternIds {
   return (streamId: string) =>
-    cache.wrap(
-      `referenced-patterns:${streamId}`,
-      async () => {
+    cache.wrap({
+      key: `referenced-patterns:${streamId}`,
+      loader: async () => {
         const client = rpcClient.forPlugin(HealthCheckApi);
         const { configurations } = await client.getConfigurations();
         const referenced = new Set<string>();
@@ -69,8 +69,8 @@ export function createReferencedPatternResolver({
         }
         return [...referenced];
       },
-      { ttlMs: cacheTtlMs },
-    );
+      ttlMs: cacheTtlMs,
+    });
 }
 
 /**

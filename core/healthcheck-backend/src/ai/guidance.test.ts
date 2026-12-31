@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
+import { type RegisteredAiTool } from "@checkstack/ai-backend-api";
 import {
   createAiToolRegistry,
   createGuidanceRegistry,
-  type RegisteredAiTool,
 } from "@checkstack/ai-backend";
 import { buildHealthcheckAiTools } from "./register-ai-tools";
 import {
@@ -15,7 +15,8 @@ import {
 /** A foreign tool (owned by another plugin) the onboarding prose refers to. */
 function stub(name: string): RegisteredAiTool {
   return {
-    name,
+    id: name,
+    label: "Test tool",
     description: name,
     effect: "read",
     input: z.object({}),
@@ -35,6 +36,7 @@ function buildRegistry() {
     "catalog.createEnvironment",
     "catalog.setSystemEnvironments",
     "healthcheck.associateSystem",
+    "healthcheck.testNow",
   ]) {
     registry.register(stub(name));
   }
@@ -47,7 +49,7 @@ function buildGuidance() {
     resolveName: (name) => registry.resolveName(name),
   });
   for (const section of buildHealthcheckGuidance()) {
-    guidance.contribute(section);
+    guidance.register(section);
   }
   return guidance;
 }
@@ -66,7 +68,7 @@ describe("healthcheck guidance", () => {
   test("the onboarding section appears only when a setup tool is available", () => {
     const guidance = buildGuidance();
     const withSetup = guidance.buildGuidanceSections({
-      principalTools: [{ name: "healthcheck_propose" }],
+      principalTools: [{ id: "healthcheck_propose" }],
     });
     expect(withSetup.map((s) => s.title)).toEqual(["Setting up monitoring"]);
     expect(withSetup[0]?.body).toContain("healthcheck_propose");
@@ -74,18 +76,36 @@ describe("healthcheck guidance", () => {
     expect(withSetup[0]?.body).not.toContain("{{tool:");
 
     const readOnly = guidance.buildGuidanceSections({
-      principalTools: [{ name: "catalog_listSystems" }],
+      principalTools: [{ id: "catalog_listSystems" }],
     });
     expect(readOnly).toEqual([]);
   });
 
-  test("keeps the onboarding behaviour: prefer HTTP, assign in one step, environments", () => {
+  test("keeps the onboarding behavior: prefer HTTP, assign in one step, environments", () => {
     expect(ONBOARDING_TOOLS).toContain("healthcheck.propose");
     expect(ONBOARDING_INSTRUCTION).toContain("Prefer the HTTP strategy");
     expect(ONBOARDING_INSTRUCTION).toContain("healthcheck-http.request");
     expect(ONBOARDING_INSTRUCTION).toContain("assignToSystemId");
     expect(ONBOARDING_INSTRUCTION).toContain("stateThresholds");
     expect(ONBOARDING_INSTRUCTION).toContain("instead of cloning the system");
+    expect(ONBOARDING_INSTRUCTION).toContain("{{tool:healthcheck.testNow}}");
+    // Rule authoring: groups, severity, optional rules, match modes, types.
+    for (const phrase of [
+      "All of",
+      "Any of",
+      "None of",
+      '"degraded"',
+      "optional",
+      '"every", "any", "none" or "index"',
+      "expectedType",
+      "pick a value from the raw response",
+      // Check-level defaults with per-system overrides.
+      "assignmentDefaults",
+      "inherit",
+      "override",
+    ]) {
+      expect(ONBOARDING_INSTRUCTION).toContain(phrase);
+    }
     expect(shoutedWords(ONBOARDING_INSTRUCTION)).toEqual([]);
   });
 });

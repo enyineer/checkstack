@@ -21,12 +21,16 @@ function getPackageType(packageName) {
   if (packageName.endsWith("-frontend")) return "frontend";
   if (packageName.endsWith("-frontend-plugin")) return "frontend";
   if (packageName.endsWith("-backend")) return "backend";
+  // A backend's contract package: other backends import it, a browser never may.
+  if (packageName.endsWith("-backend-api")) return "backend";
   if (packageName.endsWith("-backend-plugin")) return "backend";
   if (packageName.startsWith("@checkstack/common")) return "common";
   if (packageName.startsWith("@checkstack/frontend")) return "frontend";
   if (packageName.startsWith("@checkstack/backend")) return "backend";
   if (packageName.startsWith("@checkstack/ui")) return "frontend"; // UI is frontend
-  if (packageName === "@checkstack/queue-api") return "backend"; // Queue API is backend
+  // The contracts of the queue and cache backends.
+  if (packageName === "@checkstack/queue-api") return "backend";
+  if (packageName === "@checkstack/cache-api") return "backend";
 
   // Core packages (can be used by everyone)
   if (packageName === "@checkstack/common") return "core";
@@ -123,6 +127,7 @@ function getImportedPackage(importSource) {
   return importSource;
 }
 
+/** @type {import("eslint").Rule.RuleModule} */
 export const enforceArchitectureDeps = {
   meta: {
     type: "problem",
@@ -150,52 +155,37 @@ export const enforceArchitectureDeps = {
     // Skip if source type is unknown
     if (sourceType === "unknown") return {};
 
+    /**
+     * @param {import("estree").Node} node the import to report on
+     * @param {unknown} importSource its specifier, when it is a literal
+     */
+    const check = (node, importSource) => {
+      if (typeof importSource !== "string") return;
+      const importedPackage = getImportedPackage(importSource);
+      if (isImportAllowed(sourceType, importedPackage)) return;
+      context.report({
+        node,
+        messageId: "invalidImport",
+        data: {
+          sourcePackage,
+          sourceType,
+          importedPackage,
+          depType: getPackageType(importedPackage),
+        },
+      });
+    };
+
     return {
-      ImportDeclaration(node) {
-        const importSource = node.source.value;
-        const importedPackage = getImportedPackage(importSource);
-
-        if (!isImportAllowed(sourceType, importedPackage)) {
-          const depType = getPackageType(importedPackage);
-          context.report({
-            node,
-            messageId: "invalidImport",
-            data: {
-              sourcePackage,
-              sourceType,
-              importedPackage,
-              depType,
-            },
-          });
-        }
-      },
-
-      // Also check dynamic imports
+      ImportDeclaration: (node) => check(node, node.source.value),
+      // `export { x } from "..."` and `export * from "..."` import it too.
+      ExportNamedDeclaration: (node) => check(node, node.source?.value),
+      ExportAllDeclaration: (node) => check(node, node.source.value),
+      ImportExpression: (node) => check(node, node.source.value),
       CallExpression(node) {
-        if (
-          node.callee.type === "Import" ||
-          (node.callee.type === "Identifier" && node.callee.name === "require")
-        ) {
-          const arg = node.arguments[0];
-          if (arg?.type === "Literal" && typeof arg.value === "string") {
-            const importSource = arg.value;
-            const importedPackage = getImportedPackage(importSource);
-
-            if (!isImportAllowed(sourceType, importedPackage)) {
-              const depType = getPackageType(importedPackage);
-              context.report({
-                node,
-                messageId: "invalidImport",
-                data: {
-                  sourcePackage,
-                  sourceType,
-                  importedPackage,
-                  depType,
-                },
-              });
-            }
-          }
+        if (node.callee.type !== "Identifier" || node.callee.name !== "require") {
+          return;
         }
+        check(node, node.arguments[0]?.value);
       },
     };
   },

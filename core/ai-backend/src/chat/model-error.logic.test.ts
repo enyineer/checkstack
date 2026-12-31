@@ -13,7 +13,10 @@ describe("formatModelError", () => {
     });
     const { userMessage, logDetail } = formatModelError({ error });
     expect(userMessage).toContain("HTTP 400");
-    expect(userMessage).toContain("invalid_prompt");
+    // The sentence of the body, not its JSON.
+    expect(userMessage).toBe(
+      "The AI connection answered with an error (HTTP 400): bad (invalid_prompt)",
+    );
     expect(logDetail.kind).toBe("APICallError");
     expect(logDetail.statusCode).toBe(400);
     expect(logDetail.responseBody).toContain("invalid_prompt");

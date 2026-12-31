@@ -1,11 +1,12 @@
 import { spawn, type Subprocess } from "bun";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { killDetachedChild, trackSubprocess } from "./tracked-subprocess";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { detectSandboxCapabilities } from "./script-sandbox/capabilities";
 import { readCappedOutput } from "./script-sandbox/capped-output";
+import { createEgressStaging } from "./script-sandbox/egress-staging";
 import { pickSafeEnv } from "./script-sandbox/env-guard";
-import { buildNetworkLayer } from "./script-sandbox/network";
 import { truncateCapturedOutput } from "./script-sandbox/output-truncation";
 import {
   FAIL_CLOSED_DOWNGRADE_REASON,
@@ -15,6 +16,7 @@ import {
   type EffectiveSandbox,
   SandboxUnavailableError,
 } from "./script-sandbox/report";
+import { launcherRefusal } from "./script-sandbox/rootless-egress";
 import { buildSpawnHardening } from "./script-sandbox/wrapper";
 
 /**
@@ -54,8 +56,19 @@ export interface ShellScriptRunResult {
   stderr: string;
   /** True if the timeout fired before the subprocess exited. */
   timedOut: boolean;
+  /**
+   * Set when the sandbox refused the run, so the script NEVER started: the
+   * reason. `exitCode` and `stderr` then say nothing about the script.
+   */
+  error?: string;
   /** True if captured output exceeded the sandbox `maxOutputBytes` cap and was trimmed. */
   outputTruncated?: boolean;
+  /**
+   * Something the script's author should know about how the run was started,
+   * e.g. that it did not start in the requested working directory. Not an
+   * error, and never part of `stdout` or `stderr`.
+   */
+  notice?: string;
   /**
    * What the OS-level sandbox actually enforced / degraded for this run.
    * Always present: the runner resolves the active GLOBAL policy itself and
@@ -98,6 +111,9 @@ export interface ShellScriptRunner {
   run(options: ShellScriptRunOptions): Promise<ShellScriptRunResult>;
 }
 
+const noticeOf = ({ workingDirectoryNotice }: { workingDirectoryNotice?: string }) =>
+  workingDirectoryNotice === undefined ? {} : { notice: workingDirectoryNotice };
+
 // =============================================================================
 // DEFAULT RUNNER
 // =============================================================================
@@ -108,12 +124,8 @@ export interface ShellScriptRunner {
  */
 export const defaultShellScriptRunner: ShellScriptRunner = {
   async run({ script, timeoutMs, cwd, env }) {
-    // Per-run dir for staging the network egress nftables ruleset, created
-    // lazily only if the resolved policy actually produces one (so an ordinary
-    // shell run pays no extra I/O). Cleaned up in `finally`.
-    let nftDir: string | undefined;
     // Per-run writable scratch dir. Required to ENGAGE the namespace wrapper
-    // (bwrap/nsjail): the wrapper is what delivers filesystem confinement, the
+    // (bwrap): the wrapper is what delivers filesystem confinement, the
     // network namespace, AND the privilege drop (`--uid`, the only mechanism
     // that actually drops since Bun.spawn ignores uid/gid). Without a scratch
     // dir the FS layer degrades, the wrapper never engages, and under the
@@ -137,28 +149,9 @@ export const defaultShellScriptRunner: ShellScriptRunner = {
     // degrades-and-surfaces (never hard-breaks) per the resolved
     // `onUnavailable`.
     const { policy, failedClosed } = await resolveActiveSandboxPolicy();
-    // Resolve the network decision up front (pure) to learn whether an nftables
-    // ruleset must be staged on disk. Avoids creating a temp dir for the common
-    // no-network run, and lets a fail-closed allowlist still build correctly
-    // (the ruleset is staged BEFORE the hardening build that fails-closed).
-    const netDecision = buildNetworkLayer({ policy: policy.network, caps });
-    let nftRulesetPath: string | undefined;
-    let rootlessLauncherPath: string | undefined;
+    const egress = await createEgressStaging({ policy, caps });
     let hardening;
     try {
-      if (
-        netDecision.kind === "namespaced" &&
-        netDecision.nftRuleset !== undefined
-      ) {
-        nftDir = await mkdtemp(path.join(tmpdir(), "checkstack-egress-"));
-        nftRulesetPath = path.join(nftDir, "egress.nft");
-        // The rootless slirp4netns path additionally needs a launcher script
-        // staged alongside the ruleset (the orchestration is not a plain argv
-        // prelude). Same temp dir.
-        if (netDecision.egressPath === "rootless") {
-          rootlessLauncherPath = path.join(nftDir, "rootless-egress.sh");
-        }
-      }
       // Stage a per-run scratch dir so the FS/network/privilege wrapper can
       // engage (see the `scratchDir` declaration). Only needed when the sandbox
       // is enabled; a disabled policy runs unwrapped exactly as before.
@@ -170,9 +163,8 @@ export const defaultShellScriptRunner: ShellScriptRunner = {
         caps,
         baseEnv: pickSafeEnv(),
         envOverrides: env,
-        ...(scratchDir === undefined ? {} : { filesystem: { scratchDir } }),
-        nftRulesetPath,
-        rootlessLauncherPath,
+        ...(scratchDir === undefined ? {} : { filesystem: { scratchDir, cwd } }),
+        nftRulesetPath: egress.nftRulesetPath,
         // Shell scripts exec `sh -c`, which IGNORES NODE_OPTIONS, so the per-run
         // JS-heap memory cap is NOT applied here. Leaving this false makes the
         // hardening builder surface an honest, non-fatal memory note (the
@@ -189,28 +181,19 @@ export const defaultShellScriptRunner: ShellScriptRunner = {
           reason: FAIL_CLOSED_DOWNGRADE_REASON,
         });
       }
-      if (hardening.nftRuleset !== undefined && nftRulesetPath !== undefined) {
-        await writeFile(nftRulesetPath, hardening.nftRuleset, "utf8");
-      }
-      if (
-        hardening.rootlessLauncher !== undefined &&
-        rootlessLauncherPath !== undefined
-      ) {
-        await writeFile(rootlessLauncherPath, hardening.rootlessLauncher, {
-          encoding: "utf8",
-          mode: 0o700,
-        });
-      }
+      await egress.write({ hardening });
     } catch (error) {
+      if (scratchDir !== undefined) {
+        await rm(scratchDir, { recursive: true, force: true }).catch(() => {});
+      }
+      await egress.dispose();
       if (error instanceof SandboxUnavailableError) {
-        if (nftDir !== undefined) {
-          await rm(nftDir, { recursive: true, force: true }).catch(() => {});
-        }
         return {
           exitCode: -1,
           stdout: "",
           stderr: error.message,
           timedOut: false,
+          error: error.message,
           sandbox: {
             requested: policy,
             enforced: {
@@ -225,9 +208,6 @@ export const defaultShellScriptRunner: ShellScriptRunner = {
           },
         };
       }
-      if (nftDir !== undefined) {
-        await rm(nftDir, { recursive: true, force: true }).catch(() => {});
-      }
       throw error;
     }
 
@@ -238,7 +218,7 @@ export const defaultShellScriptRunner: ShellScriptRunner = {
     const timeoutPromise = new Promise<never>((_, reject) => {
       timeoutHandle = setTimeout(() => {
         timedOut = true;
-        proc?.kill();
+        killDetachedChild({ proc });
         reject(new Error("Script execution timed out"));
       }, timeoutMs);
     });
@@ -249,23 +229,25 @@ export const defaultShellScriptRunner: ShellScriptRunner = {
       // substitution, etc. — i.e. behave like a real shell script
       // rather than a single argv vector. The sandbox may prepend an
       // rlimit prelude (e.g. `prlimit --cpu=... --`) to the argv.
-      proc = spawn({
+      proc = trackSubprocess(spawn({
         cmd: hardening.wrapCmd(["sh", "-c", script]),
         // Default the CWD to the per-run scratch dir so unconfined runs still
         // write temp files somewhere disposable; an explicit caller `cwd` wins.
-        // Under FS confinement the wrapper `--chdir`s into the scratch dir
-        // itself, so this only affects the non-wrapped path.
+        // Under FS confinement the wrapper `--chdir`s to the same folder, or to
+        // the scratch dir when the sandbox does not show it (see `notice`).
         cwd: cwd ?? scratchDir,
         env: hardening.env,
         // NOTE: we deliberately do NOT pass `uid`/`gid` to Bun.spawn. It is a
         // silent no-op on the shipped Bun versions (the drop is carried by the
         // namespace wrapper's `--uid`, or by inheritance from a non-root
-        // supervisor) AND a forward-compat hazard: a future Bun honouring it
+        // supervisor) AND a forward-compat hazard: a future Bun honoring it
         // would spawn the WRAPPER itself as the dropped id and break userns
         // creation. `hardening.uid` is observability-only. See wrapper.ts.
         stdout: "pipe",
         stderr: "pipe",
-      });
+        // Its own process group, so a timeout reaches everything it started.
+        detached: true,
+      }));
 
       // Bounded-buffering capture: count bytes off stdout/stderr against the
       // shared `maxOutputBytes` budget and kill + flag the child the moment it
@@ -280,7 +262,7 @@ export const defaultShellScriptRunner: ShellScriptRunner = {
               stdout: captureProc.stdout as ReadableStream<Uint8Array>,
               stderr: captureProc.stderr as ReadableStream<Uint8Array>,
               maxOutputBytes: hardening.maxOutputBytes,
-              onExceeded: () => captureProc.kill(),
+              onExceeded: () => killDetachedChild({ proc: captureProc }),
             }),
             captureProc.exited,
           ]),
@@ -295,13 +277,17 @@ export const defaultShellScriptRunner: ShellScriptRunner = {
         maxOutputBytes: hardening.maxOutputBytes,
       });
       const truncated = streamTruncated || trimTruncated;
+      const refusal =
+        egress.nftRulesetPath === undefined ? undefined : launcherRefusal({ exitCode, stderr });
 
       return {
         exitCode,
         stdout: stdout.trim(),
         stderr: stderr.trim(),
         timedOut: false,
+        ...(refusal === undefined ? {} : { error: `sandbox unavailable: ${refusal}` }),
         outputTruncated: truncated,
+        ...noticeOf(hardening),
         sandbox: hardening.effective,
       };
     } catch (error) {
@@ -311,6 +297,7 @@ export const defaultShellScriptRunner: ShellScriptRunner = {
           stdout: "",
           stderr: "Script execution timed out",
           timedOut: true,
+          ...noticeOf(hardening),
           sandbox: hardening.effective,
         };
       }
@@ -319,22 +306,16 @@ export const defaultShellScriptRunner: ShellScriptRunner = {
       if (timeoutHandle !== undefined) {
         clearTimeout(timeoutHandle);
       }
-      // Idempotent — no-op when the subprocess has already exited
-      // cleanly, but guarantees we never leave a runaway `sh` from
-      // an exception path.
-      proc?.kill();
+      // Also after a clean exit: without a PID namespace, programs the script
+      // left in the background would otherwise outlive the run.
+      killDetachedChild({ proc });
       // Remove the per-run scratch dir, if one was created.
       if (scratchDir !== undefined) {
         await rm(scratchDir, { recursive: true, force: true }).catch(() => {
           // Best-effort; the OS reaps anything left in /tmp.
         });
       }
-      // Remove the staged egress ruleset dir, if one was created.
-      if (nftDir !== undefined) {
-        await rm(nftDir, { recursive: true, force: true }).catch(() => {
-          // Best-effort; the OS reaps anything left in /tmp.
-        });
-      }
+      await egress.dispose();
     }
   },
 };

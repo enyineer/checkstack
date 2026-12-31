@@ -12,62 +12,43 @@
  * in a freshly created, self-cleaning schema.
  */
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
-import type { SafeDatabase } from "@checkstack/backend-api";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
+import {
+  isIntegrationEnabled,
+  withTestDb,
+  type TestDb,
+  type TestDbPool,
+} from "@checkstack/test-utils-backend";
 import * as schema from "./schema";
 import {
   createBetterAuthRateLimitStore,
   pruneExpiredBetterAuthRateLimits,
 } from "./better-auth-rate-limit-store";
 
-const PG_URL =
-  process.env.CHECKSTACK_IT_PG_URL ??
-  "postgres://postgres:postgres@localhost:5432/postgres";
+const migrationsFolder = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "drizzle",
+);
 
-const SCHEMA = `it_ba_ratelimit_${crypto.randomUUID().replace(/-/g, "")}`;
+type Pod = TestDbPool<typeof schema>;
 
-interface Pod {
-  pool: Pool;
-  db: SafeDatabase<typeof schema>;
-  end(): Promise<void>;
-}
-
-function makePod(): Pod {
-  const pool = new Pool({
-    connectionString: PG_URL,
-    options: `-c search_path=${SCHEMA}`,
-  });
-  const db = drizzle(pool, { schema }) as unknown as SafeDatabase<typeof schema>;
-  return { pool, db, end: () => pool.end() };
-}
-
-describe.skipIf(!process.env.CHECKSTACK_IT)(
+describe.skipIf(!isIntegrationEnabled())(
   "better-auth rate-limit store (shared Postgres)",
   () => {
-    let admin: Pool;
+    let testDb: TestDb<typeof schema>;
     let podA: Pod;
     let podB: Pod;
 
     beforeAll(async () => {
-      admin = new Pool({ connectionString: PG_URL });
-      await admin.query(`CREATE SCHEMA "${SCHEMA}"`);
-      await admin.query(
-        `CREATE TABLE "${SCHEMA}".better_auth_rate_limit (
-          key text PRIMARY KEY NOT NULL,
-          count integer NOT NULL DEFAULT 0,
-          last_request bigint NOT NULL DEFAULT 0
-        )`,
-      );
-      podA = makePod();
-      podB = makePod();
+      testDb = await withTestDb({ schema, migrationsFolder });
+      podA = testDb.openPool();
+      podB = testDb.openPool();
     });
 
     afterAll(async () => {
-      await podA?.end();
-      await podB?.end();
-      await admin.query(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
-      await admin.end();
+      await testDb?.dispose();
     });
 
     it("enforces one global counter across pods", async () => {
@@ -116,7 +97,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       // Earlier tests in this block share the same schema/table and leave rows
       // (with tiny `lastRequest` values) that prune would correctly sweep too.
       // Clear the table first so `deletedCount` reflects only this test's rows.
-      await admin.query(`DELETE FROM "${SCHEMA}".better_auth_rate_limit`);
+      await testDb.pool.query(`DELETE FROM better_auth_rate_limit`);
 
       const expiredKey = "prune-expired:/sign-in/email";
       const liveKey = "prune-live:/sign-in/email";
@@ -125,8 +106,8 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       // Seed historical rows directly because consume() timestamps requests
       // with the process clock; the prune operation itself is what this test
       // exercises.
-      await admin.query(
-        `INSERT INTO "${SCHEMA}".better_auth_rate_limit
+      await testDb.pool.query(
+        `INSERT INTO better_auth_rate_limit
           (key, count, last_request) VALUES
           ($1, $2, $3), ($4, $5, $6), ($7, $8, $9)`,
         [
@@ -149,8 +130,8 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       });
 
       expect(deletedCount).toBe(1);
-      const remaining = await admin.query<{ key: string }>(
-        `SELECT key FROM "${SCHEMA}".better_auth_rate_limit
+      const remaining = await testDb.pool.query<{ key: string }>(
+        `SELECT key FROM better_auth_rate_limit
          WHERE key = ANY($1::text[]) ORDER BY key`,
         [[expiredKey, liveKey, boundaryKey]],
       );

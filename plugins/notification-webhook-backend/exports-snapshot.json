@@ -1,0 +1,19 @@
+{
+  "package": "@checkstack/notification-webhook-backend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "WebhookConfig": "type",
+      "WebhookUserConfig": "type",
+      "createWebhookStrategy": "function",
+      "default": "const",
+      "webhookConfigSchemaV1": "const",
+      "webhookStrategy": "const",
+      "webhookUserConfigSchemaV1": "const"
+    },
+    "./plugin-metadata": {
+      "pluginMetadata": "const"
+    }
+  },
+  "patterns": []
+}

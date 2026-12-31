@@ -26,7 +26,7 @@ const FOREIGN_TOOLS = new Set([
 describe("automation tool descriptions", () => {
   test("refer to other tools by resolvable placeholders only", () => {
     const tools = buildAutomationAiTools();
-    const own = new Set(tools.map((tool) => tool.name));
+    const own = new Set(tools.map((tool) => tool.id));
     for (const tool of tools) {
       for (const ref of extractAiToolPlaceholders({ text: tool.description })) {
         expect(own.has(ref) || FOREIGN_TOOLS.has(ref)).toBe(true);

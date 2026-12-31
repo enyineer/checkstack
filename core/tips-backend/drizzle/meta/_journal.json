@@ -8,6 +8,20 @@
       "when": 1746316800000,
       "tag": "0000_initial_tips",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796838114646,
+      "tag": "0001_spooky_mordo",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796840765504,
+      "tag": "0002_rename_first_steps_chapter",
+      "breakpoints": true
     }
   ]
 }

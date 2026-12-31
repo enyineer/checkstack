@@ -3,52 +3,92 @@
 // script-context helper builders.
 
 import type { InferClient } from "@checkstack/common";
+import type { AiApi } from "@checkstack/ai-common";
 import type { AnnouncementApi } from "@checkstack/announcement-common";
 import type { AnomalyApi } from "@checkstack/anomaly-common";
+import type { ApiDocsApi } from "@checkstack/api-docs-common";
 import type { AuthApi } from "@checkstack/auth-common";
 import type { AutomationApi } from "@checkstack/automation-common";
+import type { BackstageApi } from "@checkstack/backstage-common";
 import type { CacheApi } from "@checkstack/cache-common";
 import type { CatalogApi } from "@checkstack/catalog-common";
 import type { CommandApi } from "@checkstack/command-common";
+import type { DashboardsApi } from "@checkstack/dashboards-common";
 import type { DependencyApi } from "@checkstack/dependency-common";
+import type { EmbedApi } from "@checkstack/embed-common";
 import type { GitOpsApi } from "@checkstack/gitops-common";
 import type { HealthCheckApi } from "@checkstack/healthcheck-common";
+import type { PushApi } from "@checkstack/healthcheck-push-common";
 import type { IncidentApi } from "@checkstack/incident-common";
 import type { IntegrationApi } from "@checkstack/integration-common";
+import type { LogstreamApi } from "@checkstack/logstream-common";
 import type { MaintenanceApi } from "@checkstack/maintenance-common";
+import type { MetricstreamApi } from "@checkstack/metricstream-common";
+import type { NavigationApi } from "@checkstack/navigation-common";
 import type { NotificationApi } from "@checkstack/notification-common";
+import type { OncallApi } from "@checkstack/oncall-common";
+import type { OutboundProxyApi } from "@checkstack/outbound-proxy-common";
 import type { PluginManagerApi } from "@checkstack/pluginmanager-common";
+import type { ProblemsApi } from "@checkstack/problems-common";
 import type { QueueApi } from "@checkstack/queue-common";
 import type { SatelliteApi } from "@checkstack/satellite-common";
 import type { ScriptPackagesApi } from "@checkstack/script-packages-common";
 import type { SecretsApi } from "@checkstack/secrets-common";
 import type { SloApi } from "@checkstack/slo-common";
+import type { StatusPageApi } from "@checkstack/status-page-common";
+import type { StorageApi } from "@checkstack/storage-common";
+import type { TelemetryApi } from "@checkstack/telemetry-common";
 import type { ThemeApi } from "@checkstack/theme-common";
 import type { TipsApi } from "@checkstack/tips-common";
+import type { TracestreamApi } from "@checkstack/tracestream-common";
+import type { TriageApi } from "@checkstack/triage-common";
+import type { UpdatesApi } from "@checkstack/updates-common";
+import type { UsageReportingApi } from "@checkstack/usage-reporting-common";
+import type { VoiceApi } from "@checkstack/voice-common";
 
 export interface CheckstackClient {
+  ai: InferClient<typeof AiApi>;
   announcement: InferClient<typeof AnnouncementApi>;
   anomaly: InferClient<typeof AnomalyApi>;
+  "api-docs": InferClient<typeof ApiDocsApi>;
   auth: InferClient<typeof AuthApi>;
   automation: InferClient<typeof AutomationApi>;
+  backstage: InferClient<typeof BackstageApi>;
   cache: InferClient<typeof CacheApi>;
   catalog: InferClient<typeof CatalogApi>;
   command: InferClient<typeof CommandApi>;
+  dashboards: InferClient<typeof DashboardsApi>;
   dependency: InferClient<typeof DependencyApi>;
+  embed: InferClient<typeof EmbedApi>;
   gitops: InferClient<typeof GitOpsApi>;
   healthcheck: InferClient<typeof HealthCheckApi>;
+  "healthcheck-push": InferClient<typeof PushApi>;
   incident: InferClient<typeof IncidentApi>;
   integration: InferClient<typeof IntegrationApi>;
+  logstream: InferClient<typeof LogstreamApi>;
   maintenance: InferClient<typeof MaintenanceApi>;
+  metricstream: InferClient<typeof MetricstreamApi>;
+  navigation: InferClient<typeof NavigationApi>;
   notification: InferClient<typeof NotificationApi>;
+  oncall: InferClient<typeof OncallApi>;
+  "outbound-proxy": InferClient<typeof OutboundProxyApi>;
   pluginmanager: InferClient<typeof PluginManagerApi>;
+  problems: InferClient<typeof ProblemsApi>;
   queue: InferClient<typeof QueueApi>;
   satellite: InferClient<typeof SatelliteApi>;
   "script-packages": InferClient<typeof ScriptPackagesApi>;
   secrets: InferClient<typeof SecretsApi>;
   slo: InferClient<typeof SloApi>;
+  statuspage: InferClient<typeof StatusPageApi>;
+  storage: InferClient<typeof StorageApi>;
+  telemetry: InferClient<typeof TelemetryApi>;
   theme: InferClient<typeof ThemeApi>;
   tips: InferClient<typeof TipsApi>;
+  tracestream: InferClient<typeof TracestreamApi>;
+  triage: InferClient<typeof TriageApi>;
+  updates: InferClient<typeof UpdatesApi>;
+  "usage-reporting": InferClient<typeof UsageReportingApi>;
+  voice: InferClient<typeof VoiceApi>;
 }
 
 export interface CreateCheckstackClientOptions {
@@ -60,37 +100,66 @@ export declare function createCheckstackClient(
   options: CreateCheckstackClientOptions,
 ): CheckstackClient;
 
+export { AiApi } from "@checkstack/ai-common";
 export { AnnouncementApi } from "@checkstack/announcement-common";
 export { AnomalyApi } from "@checkstack/anomaly-common";
+export { ApiDocsApi } from "@checkstack/api-docs-common";
 export { AuthApi } from "@checkstack/auth-common";
 export { AutomationApi } from "@checkstack/automation-common";
+export { BackstageApi } from "@checkstack/backstage-common";
 export { CacheApi } from "@checkstack/cache-common";
 export { CatalogApi } from "@checkstack/catalog-common";
 export { CommandApi } from "@checkstack/command-common";
+export { DashboardsApi } from "@checkstack/dashboards-common";
 export { DependencyApi } from "@checkstack/dependency-common";
+export { EmbedApi } from "@checkstack/embed-common";
 export { GitOpsApi } from "@checkstack/gitops-common";
 export { HealthCheckApi } from "@checkstack/healthcheck-common";
+export { PushApi } from "@checkstack/healthcheck-push-common";
 export { IncidentApi } from "@checkstack/incident-common";
 export { IntegrationApi } from "@checkstack/integration-common";
+export { LogstreamApi } from "@checkstack/logstream-common";
 export { MaintenanceApi } from "@checkstack/maintenance-common";
+export { MetricstreamApi } from "@checkstack/metricstream-common";
+export { NavigationApi } from "@checkstack/navigation-common";
 export { NotificationApi } from "@checkstack/notification-common";
+export { OncallApi } from "@checkstack/oncall-common";
+export { OutboundProxyApi } from "@checkstack/outbound-proxy-common";
 export { PluginManagerApi } from "@checkstack/pluginmanager-common";
+export { ProblemsApi } from "@checkstack/problems-common";
 export { QueueApi } from "@checkstack/queue-common";
 export { SatelliteApi } from "@checkstack/satellite-common";
 export { ScriptPackagesApi } from "@checkstack/script-packages-common";
 export { SecretsApi } from "@checkstack/secrets-common";
 export { SloApi } from "@checkstack/slo-common";
+export { StatusPageApi } from "@checkstack/status-page-common";
+export { StorageApi } from "@checkstack/storage-common";
+export { TelemetryApi } from "@checkstack/telemetry-common";
 export { ThemeApi } from "@checkstack/theme-common";
 export { TipsApi } from "@checkstack/tips-common";
+export { TracestreamApi } from "@checkstack/tracestream-common";
+export { TriageApi } from "@checkstack/triage-common";
+export { UpdatesApi } from "@checkstack/updates-common";
+export { UsageReportingApi } from "@checkstack/usage-reporting-common";
+export { VoiceApi } from "@checkstack/voice-common";
 
 // Script-authoring helpers (also available under the per-subpath exports).
-/** Result emitted by an inline health-check script. */
+/**
+ * Result emitted by an inline health-check script. Returning `true`, a
+ * number (used as `value`) or nothing also counts as success.
+ */
 interface HealthCheckScriptResult {
-  /** Whether the health check passed. */
+  /**
+   * Your verdict. `false` (or throwing) fails the run with `message`
+   * before any rule is checked; `true` hands the result to the rules.
+   */
   success: boolean;
-  /** Optional status message — surfaces in the run detail. */
+  /** Optional status message, shown on the run and assertable as "Message". */
   message?: string;
-  /** Optional numeric value — feeds the value chart + anomaly detection. */
+  /**
+   * Optional number, assertable as "Value" (e.g. "Value is less than
+   * 100") and plotted on the value chart. Non-numbers are ignored.
+   */
   value?: number;
 }
 
@@ -145,35 +214,45 @@ interface HealthCheckScriptContext {
   };
 }
 
-/** Result emitted by an inline integration script. */
+/** Result emitted by an automation script. */
 interface IntegrationScriptResult {
   /** External ID for tracking (e.g. ticket number, message ID). */
   id?: string;
-  /** Same as `id` — accepted for backwards compatibility. */
+  /** The same as "id". Scripts written before 1.0 return it, and they keep working. */
   externalId?: string;
 }
 
 /**
- * Runtime context exposed to inline integration scripts. `event.payload`
- * is typed from the event's payload schema so the fields it advertises
- * are autocompletable inside the script.
+ * Runtime context of an automation script. In the automation editor, the
+ * global `context` is typed more closely, from the automation's triggers.
  */
 interface IntegrationScriptContext {
-  /** The event being delivered. */
-  readonly event: {
-    /** Fully-qualified event ID, e.g. "incident.created". */
-    readonly eventId: string;
-    /** Strongly-typed event payload. */
-    readonly payload: Record<string, unknown>;
-    /** ISO-8601 timestamp of when the event was emitted. */
-    readonly timestamp: string;
-    /** Unique ID for this delivery attempt. */
-    readonly deliveryId: string;
-  };
-  /** Subscription that triggered this delivery. */
-  readonly subscription: {
+  /** The trigger that started this run. */
+  readonly trigger: {
+    /** Which of the automation's triggers fired. */
     readonly id: string;
-    readonly name: string;
+    /** Fully-qualified event ID, e.g. "incident.created". */
+    readonly event: string;
+    /** Who or what caused the event. */
+    readonly actor: {
+      readonly type: "system" | "user" | "application" | "service";
+      readonly id: string;
+      readonly name?: string;
+    };
+    /** The event's payload. */
+    readonly payload: Record<string, unknown>;
+  };
+  /** What earlier steps produced, by step id. */
+  readonly artifacts: Record<string, unknown>;
+  /** Variables set by earlier steps. */
+  readonly var: Record<string, unknown>;
+  /** The current iteration, inside a "repeat" block only. */
+  readonly repeat?: { readonly index: number; readonly item?: unknown };
+  /** This run. */
+  readonly automation: {
+    readonly runId: string;
+    readonly automationId: string;
+    readonly contextKey: string | null;
   };
 }
 

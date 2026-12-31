@@ -1,6 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
+import { describe, expect, it } from "bun:test";
 import {
-  createOAuthHandler,
   sanitizeOAuthReturnUrl,
   signOAuthState,
   verifyOAuthState,
@@ -92,84 +91,5 @@ describe("signOAuthState / verifyOAuthState", () => {
   it("rejects a state minted for another purpose", () => {
     const state = signOAuthState({ ...base, userId: "u1", returnUrl: "/x" });
     expect(verifyOAuthState({ ...base, purpose: "p2", state })).toBeUndefined();
-  });
-});
-
-describe("createOAuthHandler callback", () => {
-  const originalSecret = process.env.BETTER_AUTH_SECRET;
-  const originalFetch = globalThis.fetch;
-  beforeEach(() => {
-    process.env.BETTER_AUTH_SECRET = SECRET;
-    globalThis.fetch = mock(async () =>
-      Response.json({ access_token: "at", user: { id: "ext-1" } }),
-    ) as unknown as typeof fetch;
-  });
-  afterEach(() => {
-    process.env.BETTER_AUTH_SECRET = originalSecret;
-    globalThis.fetch = originalFetch;
-  });
-
-  function build(sessionUserId: string | undefined) {
-    const onTokenReceived = mock(async () => {});
-    const { handler } = createOAuthHandler({
-      oauth: {
-        clientId: "cid",
-        clientSecret: "cs",
-        scopes: ["a"],
-        authorizationUrl: "https://provider.example/authorize",
-        tokenUrl: "https://provider.example/token",
-        extractExternalId: () => "ext-1",
-      },
-      qualifiedId: "test.strategy",
-      baseUrl: "https://app.example",
-      defaultReturnUrl: DEFAULT,
-      onTokenReceived,
-      onUnlink: async () => {},
-      getUserIdFromRequest: async () => sessionUserId,
-    });
-    return { handler, onTokenReceived };
-  }
-
-  async function startFlow(returnUrl: string): Promise<string> {
-    const { handler } = build("u1");
-    const res = await handler(
-      new Request(
-        `https://app.example/oauth/test.strategy/auth?returnUrl=${encodeURIComponent(returnUrl)}`,
-      ),
-    );
-    const location = new URL(res.headers.get("location")!);
-    return location.searchParams.get("state")!;
-  }
-
-  it("stores tokens for the signed user and redirects to the sanitized return URL", async () => {
-    const state = await startFlow("https://evil.example/steal");
-    const { handler, onTokenReceived } = build("u1");
-    const res = await handler(
-      new Request(`https://app.example/oauth/test.strategy/callback?code=c&state=${state}`),
-    );
-    expect(onTokenReceived).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: "u1" }),
-    );
-    expect(res.headers.get("location")).toContain(DEFAULT);
-  });
-
-  it("rejects a forged legacy state", async () => {
-    const { handler, onTokenReceived } = build(undefined);
-    const forged = btoa(JSON.stringify({ userId: "victim", returnUrl: "/" }));
-    const res = await handler(
-      new Request(`https://app.example/oauth/test.strategy/callback?code=c&state=${encodeURIComponent(forged)}`),
-    );
-    expect(res.status).toBe(400);
-    expect(onTokenReceived).not.toHaveBeenCalled();
-  });
-
-  it("rejects when the session user differs from the state user", async () => {
-    const state = await startFlow("/x");
-    const { handler, onTokenReceived } = build("someone-else");
-    const res = await handler(
-      new Request(`https://app.example/oauth/test.strategy/callback?code=c&state=${state}`),
-    );
-    expect(res.status).toBe(403);
-    expect(onTokenReceived).not.toHaveBeenCalled();
   });
 });

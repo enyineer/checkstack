@@ -14,14 +14,17 @@
  * the HTTP push + scrape paths use.
  */
 
-import type { Logger, SafeDatabase } from "@checkstack/backend-api";
+import type { z } from "zod";
+import { Versioned } from "@checkstack/common";
+import type { SafeDatabase } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { IngestAuthenticator } from "@checkstack/ingest-utils";
 import {
   MetricstreamForwardBatchSchema,
   METRICSTREAM_TELEMETRY_KIND,
   wireDatapointToNormalized,
 } from "@checkstack/metricstream-common";
-import type { SatelliteCapabilityHandler } from "@checkstack/satellite-backend";
+import type { SatelliteCapabilityHandler } from "@checkstack/satellite-backend-api";
 import * as schema from "../schema";
 import type { MetricIngestSink } from "../sources/ingest-sink";
 import { addInTransitDrops } from "../storage/activity";
@@ -48,24 +51,16 @@ export function createMetricstreamForwardHandler({
   recordPushSeen?: (tokenId: string) => void;
   logger: Logger;
   now?: () => Date;
-}): SatelliteCapabilityHandler {
+}): SatelliteCapabilityHandler<z.infer<typeof MetricstreamForwardBatchSchema>> {
   async function handleTelemetryBatch({
     satelliteId,
     payload,
     droppedByGroup,
   }: {
     satelliteId: string;
-    payload: unknown;
+    payload: z.infer<typeof MetricstreamForwardBatchSchema>;
     droppedByGroup?: Record<string, number>;
   }): Promise<{ accepted: number; rejected: number; retryable?: boolean }> {
-    const parsed = MetricstreamForwardBatchSchema.safeParse(payload);
-    if (!parsed.success) {
-      logger.warn(
-        `metricstream: dropping malformed forwarded batch from satellite ${satelliteId}: ${parsed.error.message}`,
-      );
-      return { accepted: 0, rejected: 0, retryable: false };
-    }
-
     const observedAt = now();
     // Cache each token's verdict so a token that also appears in droppedByGroup
     // (but not necessarily in the payload) is verified at most once.
@@ -81,9 +76,16 @@ export function createMetricstreamForwardHandler({
       }
       return verdict;
     };
+    // Check every token before the first datapoint is accepted. A check can
+    // throw, the satellite then sends the whole batch again, and groups that
+    // were already accepted would be counted twice.
+    for (const group of payload) {
+      if (group.datapoints.length > 0) await verify(group.streamToken);
+    }
+
     let accepted = 0;
     let rejected = 0;
-    for (const group of parsed.data) {
+    for (const group of payload) {
       if (group.datapoints.length === 0) continue;
       const verdict = await verify(group.streamToken);
       if (!verdict.ok) {
@@ -104,24 +106,32 @@ export function createMetricstreamForwardHandler({
         now: observedAt,
       });
       accepted += outcome.accepted;
-      rejected += outcome.rejected;
+      rejected += outcome.rejected + outcome.invalid;
     }
 
     // Attribute each group's satellite in-transit drops to the EXACT stream that
     // lost data (the group key is the stream token). An unknown/revoked token
     // has no stream to charge, so its loss stays unattributed rather than being
-    // smeared across other streams.
+    // smeared across other streams. Best-effort: the batch is accepted by now, so
+    // a token that cannot be checked must not make the satellite send it again.
     for (const [streamToken, dropped] of Object.entries(droppedByGroup ?? {})) {
       if (dropped <= 0) continue;
-      const verdict = await verify(streamToken);
-      if (!verdict.ok) {
-        logger.debug(
-          `metricstream: satellite ${satelliteId} reported ${dropped} in-transit ` +
-            `drop(s) for an unresolvable stream token; not attributing`,
+      try {
+        const verdict = await verify(streamToken);
+        if (!verdict.ok) {
+          logger.debug(
+            `metricstream: satellite ${satelliteId} reported ${dropped} in-transit ` +
+              `drop(s) for an unresolvable stream token; not attributing`,
+          );
+          continue;
+        }
+        await recordInTransitDrop(verdict.resourceId, dropped);
+      } catch (error) {
+        logger.warn(
+          `metricstream: could not attribute ${dropped} in-transit drop(s) reported by ` +
+            `satellite ${satelliteId} (the batch itself is accepted): ${String(error)}`,
         );
-        continue;
       }
-      await recordInTransitDrop(verdict.resourceId, dropped);
     }
     return { accepted, rejected };
   }
@@ -144,7 +154,9 @@ export function createMetricstreamForwardHandler({
   }
 
   return {
-    kind: METRICSTREAM_TELEMETRY_KIND,
+    id: METRICSTREAM_TELEMETRY_KIND,
+    preVersioningKind: "metricstream",
+    payload: new Versioned({ version: 1, schema: MetricstreamForwardBatchSchema }),
     handleTelemetryBatch,
   };
 }

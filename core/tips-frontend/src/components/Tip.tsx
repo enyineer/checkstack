@@ -4,11 +4,15 @@ import {
   PopoverContent,
   PopoverTrigger,
   Button,
+  CancelButton,
   cn,
+  IconButton,
 } from "@checkstack/ui";
 import type { PluginMetadata } from "@checkstack/common";
 import { Lightbulb, X } from "lucide-react";
+import { useBannerShown } from "../hooks/shownBanners";
 import { useTipState } from "../hooks/useTipState";
+import { TipGateResolver, type TipGate } from "./TipGateResolver";
 
 export interface TipProps {
   /**
@@ -59,6 +63,20 @@ export interface TipProps {
 
   /** Optional className applied to the lightbulb button. */
   triggerClassName?: string;
+
+  /**
+   * Who the tip is for: the procedure of what it suggests, or
+   * `{ open: "<why everybody may see it>" }`. When the verdict is false the tip
+   * is hidden, or shows `readOnly` text when given. See {@link TipGate}.
+   */
+  gate: TipGate;
+
+  /**
+   * What a reader without the gate's access sees instead: same lightbulb, no
+   * action, wording for someone who can look but not change. Omit to hide the
+   * tip from them.
+   */
+  readOnly?: { title?: string; description?: React.ReactNode };
 }
 
 /**
@@ -77,7 +95,7 @@ export interface TipProps {
  * Soft closes (clicking outside the popover, Escape) just close the
  * popover for now — the lightbulb remains so the user can re-open it.
  */
-export const Tip: React.FC<TipProps> = ({
+const TipBody: React.FC<Omit<TipProps, "gate" | "readOnly">> = ({
   plugin,
   id,
   title,
@@ -90,6 +108,7 @@ export const Tip: React.FC<TipProps> = ({
   triggerClassName,
 }) => {
   const { isDismissed, isLoading, dismiss } = useTipState({ plugin, id });
+  const bannerShown = useBannerShown();
   const [open, setOpen] = useState(false);
 
   const handleDismiss = () => {
@@ -98,8 +117,9 @@ export const Tip: React.FC<TipProps> = ({
   };
 
   // While we don't yet know whether the tip has been dismissed, render
-  // only the underlying element to avoid a visible lightbulb flicker.
-  if (isLoading || isDismissed) {
+  // only the underlying element to avoid a visible lightbulb flicker. A page
+  // shows one tip at a time: the bulb waits until its banner is dismissed.
+  if (isLoading || isDismissed || bannerShown) {
     return <>{children}</>;
   }
 
@@ -108,16 +128,12 @@ export const Tip: React.FC<TipProps> = ({
       {children}
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <button
-            type="button"
-            aria-label={`Show tip: ${title}`}
-            className={cn(
-              "inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-warning/5 text-warning hover:bg-warning/10 hover:text-warning/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warning/40 transition-colors",
-              triggerClassName,
-            )}
-          >
-            <Lightbulb className="size-4" />
-          </button>
+          <IconButton
+            size="sm"
+            label={`Show tip: ${title}`}
+            icon={<Lightbulb />}
+            className={triggerClassName}
+          />
         </PopoverTrigger>
         <PopoverContent
           side={side}
@@ -128,20 +144,18 @@ export const Tip: React.FC<TipProps> = ({
             <div className="flex min-w-0 items-center gap-2">
               <span
                 aria-hidden
-                className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-warning/10 text-warning"
+                className="inline-flex size-6 shrink-0 items-center justify-center rounded border border-border bg-surface-inset text-muted-foreground"
               >
                 <Lightbulb className="size-3.5" />
               </span>
               <p className="text-sm font-semibold text-foreground">{title}</p>
             </div>
-            <button
-              type="button"
+            <IconButton
+              size="sm"
               onClick={handleDismiss}
-              aria-label="Don't show this tip again"
-              className="text-muted-foreground hover:text-foreground transition-colors"
-            >
-              <X className="size-4" />
-            </button>
+              label="Don't show this tip again"
+              icon={<X />}
+            />
           </div>
           {description && (
             <div className="mt-2 text-sm leading-relaxed text-muted-foreground">
@@ -161,12 +175,37 @@ export const Tip: React.FC<TipProps> = ({
                 {action.label}
               </Button>
             )}
-            <Button size="sm" variant="ghost" onClick={handleDismiss}>
+            <CancelButton size="sm" onClick={handleDismiss}>
               Got it
-            </Button>
+            </CancelButton>
           </div>
         </PopoverContent>
       </Popover>
     </span>
   );
 };
+
+/**
+ * The public tip: applies the optional `gate` (see {@link TipGate}) and then
+ * renders {@link TipBody}. Without a verdict yet, or when the reader may not do
+ * what the tip suggests, only the wrapped element is rendered.
+ */
+export const Tip: React.FC<TipProps> = ({ gate, readOnly, ...rest }) => (
+  <TipGateResolver gate={gate}>
+    {({ allowed, loading }) => {
+      if (loading) return <>{rest.children}</>;
+      if (allowed) return <TipBody {...rest} />;
+      if (readOnly) {
+        return (
+          <TipBody
+            {...rest}
+            title={readOnly.title ?? rest.title}
+            description={readOnly.description ?? rest.description}
+            action={undefined}
+          />
+        );
+      }
+      return <>{rest.children}</>;
+    }}
+  </TipGateResolver>
+);

@@ -1,12 +1,6 @@
+import { sandboxPolicySchema } from "@checkstack/common";
 import { afterEach, describe, expect, it } from "bun:test";
-import {
-  DEFAULT_SANDBOX_PROFILE,
-  mergeSandboxPolicy,
-  resolveDefaultSandboxProfile,
-  SANDBOX_GID_ENV,
-  SANDBOX_UID_ENV,
-  sandboxPolicySchema,
-} from "./policy";
+import { DEFAULT_SANDBOX_PROFILE, mergeSandboxPolicy, resolveDefaultSandboxProfile, SANDBOX_GID_ENV, SANDBOX_UID_ENV } from "./policy";
 
 describe("sandboxPolicySchema", () => {
   it("defaults enabled to true (D1: on-by-default)", () => {

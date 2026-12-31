@@ -1,4 +1,12 @@
-import { index, jsonb, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import {
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+} from "drizzle-orm/pg-core";
 import type {
   DashboardSettings,
   DashboardVisibility,
@@ -35,15 +43,32 @@ export const dashboards = pgTable(
 );
 
 /**
- * Home-dashboard choices. `scope` is `"global"` for the organization-wide
- * default or `"user:<userId>"` for one user's personal choice, so both levels
- * live in one shared table (every pod reads the same answer). Deleting a
- * dashboard drops every choice that pointed at it.
+ * Dashboards pinned to Home, below the triage list. `scope` is `"global"` for
+ * the organization-wide default pins or `"user:<userId>"` for one user's own
+ * pins (the same scoping as the old single home choice), ordered by
+ * `position`. Every pod reads the same shared rows. Deleting a dashboard drops
+ * every pin of it.
  */
-export const homeDashboards = pgTable("home_dashboards", {
+export const homeDashboardPins = pgTable(
+  "home_dashboard_pins",
+  {
+    scope: text("scope").notNull(),
+    dashboardId: text("dashboard_id")
+      .notNull()
+      .references(() => dashboards.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.scope, t.dashboardId] })],
+);
+
+/**
+ * One row per user scope that has its OWN pin list, even an empty one. It is
+ * what tells "unpinned everything" (an empty own list: Home shows no
+ * dashboard) apart from "never chose" (no row: Home shows the organization's
+ * default pins). Resetting to the default deletes the row and the pins.
+ */
+export const homePinLists = pgTable("home_pin_lists", {
   scope: text("scope").primaryKey(),
-  dashboardId: text("dashboard_id")
-    .notNull()
-    .references(() => dashboards.id, { onDelete: "cascade" }),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

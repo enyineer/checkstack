@@ -18,7 +18,7 @@ describe("stateFootprint", () => {
   });
 
   it("matches the panel and chart footprints so loading<->error<->empty don't shift", () => {
-    // EmptyState/ErrorState (panel) and the chart Skeleton variant must share a
+    // EmptyState (panel) and the chart Skeleton variant must share a
     // min-height; this guards the no-layout-shift contract.
     expect(stateFootprintClass("panel")).toBe(stateFootprintClass("chart"));
   });

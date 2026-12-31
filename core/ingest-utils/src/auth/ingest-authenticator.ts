@@ -23,6 +23,14 @@
  *      TTL) so a flood spread ACROSS pods is damped too: the first pod to see a
  *      hash records the miss, the others read it instead of re-querying.
  *
+ * Random tokens that are all different miss both layers, so at most {@link
+ * MAX_CONCURRENT_LOOKUPS} lookups run at a time and the rest wait for their turn:
+ * a flood takes a few connections of the shared pool, never all of them. A token
+ * this pod has accepted before goes ahead of the others, so a flood does not
+ * delay it when its cached verdict expires. At most {@link MAX_WAITING_LOOKUPS}
+ * other lookups wait; beyond that `verify` throws {@link TooManyLookupsError},
+ * and the sender is asked to come again.
+ *
  * > [!NOTE]
  * > TRADE-OFF: a token that is MINTED while its (previously unknown) hash sits in
  * > a negative cache may reject for up to {@link NEGATIVE_CACHE_TTL_MS}. The mint
@@ -38,6 +46,7 @@
 
 import { createCachedScope, type CachedScope } from "@checkstack/cache-utils";
 import type { CacheManager } from "@checkstack/cache-api";
+import { isBrandedInstance } from "@checkstack/common";
 import { constantTimeHexEqual } from "../token/source-token-kit";
 
 /** Key prefix for a cached ingest-token verdict, before the scope's plugin prefix. */
@@ -77,6 +86,38 @@ export const NEGATIVE_CACHE_MAX = 10_000;
 /** How long a negative (unknown-token) verdict is trusted, per pod and shared. */
 export const NEGATIVE_CACHE_TTL_MS = 30_000;
 
+/** Token lookups one pod runs at the same time, per plugin. */
+export const MAX_CONCURRENT_LOOKUPS = 4;
+/** Lookups of tokens this pod does not know that may wait at the same time. */
+export const MAX_WAITING_LOOKUPS = 1000;
+/** Accepted token hashes a pod remembers. Only the order of lookups uses them. */
+const MAX_KNOWN_TOKENS = 10_000;
+
+const TOO_MANY_LOOKUPS_ERROR_BRAND = Symbol.for("checkstack.ingest-utils.TooManyLookupsError");
+
+/**
+ * Too many unknown tokens wait to be looked up. It says nothing about the token,
+ * so never treat it as a wrong one: answer "try again later".
+ */
+export class TooManyLookupsError extends Error {
+  /** Recognized by `instanceof` across copies of this package. */
+  readonly [TOO_MANY_LOOKUPS_ERROR_BRAND] = true as const;
+
+  static [Symbol.hasInstance](value: unknown): boolean {
+    return isBrandedInstance({
+      self: this,
+      base: TooManyLookupsError,
+      brand: TOO_MANY_LOOKUPS_ERROR_BRAND,
+      value,
+    });
+  }
+
+  constructor() {
+    super("Too many tokens are waiting to be checked");
+    this.name = "TooManyLookupsError";
+  }
+}
+
 /** A token row resolved from a plugin's token table. */
 export interface IngestTokenRow {
   tokenId: string;
@@ -91,12 +132,15 @@ export type IngestAuthResult =
   | { ok: false; reason: "unknown" | "revoked" };
 
 export interface IngestAuthenticator {
-  /** Resolve a raw source token to its resource, or a rejection reason. */
+  /**
+   * Resolve a raw source token to its resource, or a rejection reason. Throws
+   * {@link TooManyLookupsError} when it cannot be checked now.
+   */
   verify(token: string): Promise<IngestAuthResult>;
   /**
-   * Evict a token hash from the negative caches (this pod's LRU + the shared
-   * miss entry). Intended for the API mint path if it ever needs a just-minted
-   * token to authenticate before the negative TTL elapses (see module doc).
+   * Evict what is remembered against a token hash: this pod's negative LRU, the
+   * shared miss entry and the cached verdict (which may say "revoked" for a
+   * source that was enabled again). For the mint path.
    * Optional so lightweight test/stub authenticators need not implement it; the
    * real authenticator from {@link createIngestAuthenticator} always does.
    */
@@ -174,6 +218,42 @@ export function createIngestAuthenticator({
   now?: () => number;
 }): IngestAuthenticator {
   const negativeCache = new NegativeTokenCache();
+  // Pod-local on purpose: a hint for the order of lookups, never a verdict.
+  const knownTokens = new Set<string>();
+  let running = 0;
+  const waitingKnown: (() => void)[] = [];
+  const waitingUnknown: (() => void)[] = [];
+
+  function rememberKnown(tokenHash: string): void {
+    knownTokens.delete(tokenHash);
+    knownTokens.add(tokenHash);
+    if (knownTokens.size <= MAX_KNOWN_TOKENS) return;
+    for (const oldest of knownTokens) {
+      knownTokens.delete(oldest);
+      break;
+    }
+  }
+
+  async function limitedLookup(tokenHash: string): Promise<IngestTokenRow | null> {
+    if (running >= MAX_CONCURRENT_LOOKUPS) {
+      const known = knownTokens.has(tokenHash);
+      if (!known && waitingUnknown.length >= MAX_WAITING_LOOKUPS) {
+        throw new TooManyLookupsError();
+      }
+      const waiting = known ? waitingKnown : waitingUnknown;
+      // Resolved by a lookup that ends and hands over its slot.
+      await new Promise<void>((resolve) => waiting.push(resolve));
+    } else {
+      running += 1;
+    }
+    try {
+      return await lookup(tokenHash);
+    } finally {
+      const next = waitingKnown.shift() ?? waitingUnknown.shift();
+      if (next) next();
+      else running -= 1;
+    }
+  }
 
   return {
     async verify(token) {
@@ -195,8 +275,9 @@ export function createIngestAuthenticator({
           return { ok: false, reason: "unknown" };
         }
 
-        const row = await lookup(tokenHash);
+        const row = await limitedLookup(tokenHash);
         if (!row) {
+          knownTokens.delete(tokenHash);
           negativeCache.add(tokenHash, nowMs);
           await safeSet(cache, missKey, true, NEGATIVE_CACHE_TTL_MS);
           return { ok: false, reason: "unknown" };
@@ -216,14 +297,19 @@ export function createIngestAuthenticator({
         await safeSet(cache, key, verdict, TOKEN_CACHE_TTL_MS);
       }
 
-      if (verdict.revoked) return { ok: false, reason: "revoked" };
+      if (verdict.revoked) {
+        knownTokens.delete(tokenHash);
+        return { ok: false, reason: "revoked" };
+      }
+      rememberKnown(tokenHash);
       return { ok: true, resourceId: verdict.resourceId, tokenId: verdict.tokenId };
     },
 
     async clearNegative(tokenHash) {
       negativeCache.delete(tokenHash);
       try {
-        await cache.provider.delete(ingestTokenMissKey(tokenHash));
+        await cache.provider.delete({ key: ingestTokenMissKey(tokenHash) });
+        await cache.provider.delete({ key: ingestTokenCacheKey(tokenHash) });
       } catch {
         // best-effort; the short TTL is the robust guarantee (see module doc)
       }
@@ -236,7 +322,7 @@ async function safeGet<T>(
   key: string,
 ): Promise<T | undefined> {
   try {
-    return await cache.provider.get<T>(key);
+    return await cache.provider.get<T>({ key });
   } catch {
     return undefined; // cache outage must never fail ingest
   }
@@ -249,7 +335,7 @@ async function safeSet(
   ttlMs: number,
 ): Promise<void> {
   try {
-    await cache.provider.set(key, value, ttlMs);
+    await cache.provider.set({ key, value, ttlMs });
   } catch {
     // ignore; a set failure just means the next request re-reads the DB
   }

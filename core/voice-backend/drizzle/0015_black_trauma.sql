@@ -1,0 +1,1 @@
+ALTER TABLE "speech_pod_installs" ADD COLUMN "packs" jsonb;

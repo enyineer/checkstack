@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Hono } from "hono";
 import type { PluginMetadata } from "@checkstack/common";
 import type { PublicHostMatch } from "@checkstack/backend-api";
-import { createPublicHostRegistry, resolveRequestHost } from "./registry";
+import { createPublicHostRegistry, matchPublicRequest } from "./registry";
 import { createHostRoutingMiddleware } from "./middleware";
 
 /**
@@ -32,19 +32,15 @@ let base: string;
 
 beforeAll(() => {
   const registry = createPublicHostRegistry();
-  registry.extensionPoint.registerResolver(
-    { resolve: async (host) => (host === PUBLIC ? MATCH : null) },
-    META,
-  );
+  registry.extensionPoint({ plugin: { pluginId: "status-page" } as never }).register(
+    { id: "custom-domains", label: "Test resolver", resolve: async ({ host }) => (host === PUBLIC ? MATCH : null) });
 
-  // Mirrors core/backend's matchPublicHost: honors X-Forwarded-Host (so a
-  // Host-rewriting edge proxy still routes the custom domain), primary/unknown
-  // hosts -> null.
-  const match = (c: { req: { header(n: string): string | undefined } }) => {
-    const host = resolveRequestHost((n) => c.req.header(n));
-    if (!host || host === PRIMARY) return Promise.resolve(null);
-    return registry.resolve(host);
-  };
+  const match = (c: { req: { header(n: string): string | undefined } }) =>
+    matchPublicRequest({
+      registry,
+      primaryHost: PRIMARY,
+      header: (name) => c.req.header(name),
+    });
 
   const app = new Hono();
   app.use(
@@ -57,10 +53,7 @@ beforeAll(() => {
   app.get("/api/config", async (c) => {
     const m = await match(c);
     if (m) {
-      // Mirrors requestOrigin: the origin is the CLIENT host (X-Forwarded-Host
-      // first), never the internal upstream Host.
-      const origin = resolveRequestHost((n) => c.req.header(n));
-      return c.json({ baseUrl: `https://${origin}`, publicHost: m.bootstrap });
+      return c.json({ baseUrl: `https://${m.rawHost}`, publicHost: m.match.bootstrap });
     }
     return c.json({ baseUrl: `https://${PRIMARY}` });
   });

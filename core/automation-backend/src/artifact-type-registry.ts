@@ -1,14 +1,15 @@
 import type { PluginMetadata } from "@checkstack/common";
-import { toJsonSchema } from "@checkstack/backend-api";
+import { createOwnedRegistry } from "@checkstack/backend-api";
+import { toJsonSchema } from "@checkstack/common";
 import type {
   ArtifactTypeDefinition,
   RegisteredArtifactType,
-} from "./action-types";
+} from "@checkstack/automation-backend-api";
 
 /**
  * Registry for artifact types — typed payloads that actions produce and
  * consume. Used by the dispatch engine to validate artifact `data` against
- * the declaring plugin's schema, and by the editor to surface field-aware
+ * the declaring plugin's schema (see `dispatch/artifact-validation.ts`), and by the editor to surface field-aware
  * intellisense for `artifacts.<type>.*` references.
  */
 export interface ArtifactTypeRegistry {
@@ -23,7 +24,12 @@ export interface ArtifactTypeRegistry {
 }
 
 export function createArtifactTypeRegistry(): ArtifactTypeRegistry {
-  const types = new Map<string, RegisteredArtifactType>();
+  // Ids are `<pluginId>.<localId>` ("prefix"): the contributor passes its local
+  // id. A duplicate throws naming both plugins; uninstall removes the entries.
+  const types = createOwnedRegistry<RegisteredArtifactType>({
+    name: "automation.artifactType",
+    idMode: "prefix",
+  });
 
   return {
     register<T>(
@@ -31,13 +37,17 @@ export function createArtifactTypeRegistry(): ArtifactTypeRegistry {
       pluginMetadata: PluginMetadata,
     ): void {
       const qualifiedId = `${pluginMetadata.pluginId}.${definition.id}`;
-      if (types.has(qualifiedId)) {
+      const jsonSchema = toJsonSchema(definition.schema.schema);
+      // An artifact is read as `artifacts.<actionId>.<name>.<field>` and
+      // stored as a JSON object, and the engine validates every produced
+      // artifact against this schema before recording it. A non-object
+      // schema (`z.unknown()`, a scalar) would make that check meaningless,
+      // so it fails boot rather than silently accepting anything.
+      if (jsonSchema.type !== "object") {
         throw new Error(
-          `Artifact type ${qualifiedId} already registered — likely a duplicate registration in ${pluginMetadata.pluginId}.`,
+          `Artifact type ${qualifiedId} must declare a zod object schema (z.object(...)); got JSON schema type ${JSON.stringify(jsonSchema.type ?? "unknown")}.`,
         );
       }
-
-      const jsonSchema = toJsonSchema(definition.schema);
 
       const registered: RegisteredArtifactType<T> = {
         ...definition,
@@ -46,11 +56,14 @@ export function createArtifactTypeRegistry(): ArtifactTypeRegistry {
         jsonSchema,
       };
 
-      types.set(qualifiedId, registered as RegisteredArtifactType);
+      types.register({
+        owner: pluginMetadata,
+        definition: registered as RegisteredArtifactType,
+      });
     },
 
     getArtifactTypes(): RegisteredArtifactType[] {
-      return [...types.values()];
+      return types.list();
     },
 
     getArtifactType(qualifiedId: string): RegisteredArtifactType | undefined {

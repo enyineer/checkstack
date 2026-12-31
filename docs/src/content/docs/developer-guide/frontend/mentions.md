@@ -82,9 +82,15 @@ status-page packages never learn what `"incident"` means:
 {
   id: "incidents",
   mentionType: INCIDENT_MENTION_TYPE, // from incident-common
+  detailKind: "incident", // the public detail page kind a resolved mention links to
   resolveDetail: async ({ id, config, ctx }) => { /* ... */ },
 }
 ```
+
+The backend echoes each resolved reference with the widget's `detailKind`, so the
+public renderer keeps no table of mention types: it links a reference only when
+the page confirmed it and has a detail page for the declared kind. A widget that
+declares a `mentionType` without a `detailKind` never links.
 
 > [!IMPORTANT]
 > Keep the widget's `mentionType` equal to the `*_MENTION_TYPE` constant its
@@ -94,7 +100,7 @@ status-page packages never learn what `"incident"` means:
 ### Notification bodies flatten mentions
 
 `checkstack:` is an internal scheme, and notification channels do not
-understand it: the email sanitiser drops the href and leaves a dead anchor,
+understand it: the email sanitizer drops the href and leaves a dead anchor,
 while Slack's mrkdwn emits `<checkstack:incident/123|Label>` and shows the
 internal URI to the recipient. So `sanitizeUpdateMessage` removes the link and
 keeps only the label, at the one point every channel's body flows through.
@@ -109,55 +115,87 @@ viewability-checked link once the reader opens it.
 The platform owns the contract; the plugin that owns the record type registers a
 provider. No plugin ever imports another.
 
-Register the routing half at module scope, so mentions resolve as soon as the
-plugin loads:
+Declare the routing half in the `mentions` field of `createFrontendPlugin`. The
+registry installs it when the plugin registers, so mentions resolve as soon as
+the plugin loads, and the plugin module needs no import-time call:
 
 ```ts
-import { registerMentionRoutes } from "@checkstack/frontend-api";
-
-registerMentionRoutes({
+export const incidentMention: PluginMention = {
   type: "incident", // STABLE - baked into every mention already written
-  displayName: "Incidents",
+  label: "Incidents",
   toRoute: ({ id }) =>
     resolveRoute(incidentRoutes.routes.detail, { incidentId: id }),
+};
+
+export default createFrontendPlugin({
+  metadata: pluginMetadata,
+  mentions: [incidentMention],
+  // routes, extensions...
 });
 ```
 
 Search needs data, and data needs React, so it is installed separately by a
-headless component mounted on an **app-level** slot:
+headless component mounted on an **app-level** slot. Pass it the same object as
+in `mentions`: a plugin can only answer for the types it declared itself.
 
 ```tsx
 export const IncidentMentionRegistrar = () => {
   const client = usePluginClient(IncidentApi);
-  // Closed records are INCLUDED - see "Ranking" below.
-  const { data } = client.listIncidents.useQuery({ includeResolved: true });
+  // Closed records are INCLUDED - see "Ranking" below. The list is paginated,
+  // so read every page (`useAllPagesQuery` never drops rows silently).
+  // It is gated on `listIncidents` itself, so it never fires for a caller who
+  // may not list incidents.
+  const incidents = useAllPagesQuery({
+    pluginId: IncidentApi.pluginId,
+    name: "listIncidents",
+    query: client.listIncidents,
+    filters: { includeResolved: true },
+  });
+  // Suggestions have a neutral fallback (no suggestions), so `readyData` is fine.
+  const items = readyData(incidents)?.items;
 
   useEffect(() => {
-    const candidates = (data?.incidents ?? []).map((incident) => ({
+    const candidates = (items ?? []).map((incident) => ({
       id: incident.id,
       label: incident.title,
       description: `Incident - ${incident.status}`,
       isActive: incident.status !== "resolved",
     }));
     setMentionSearch({
-      type: "incident",
+      mention: incidentMention,
       search: async ({ query }) => filterMentionCandidates({ candidates, query }),
     });
-  }, [data]);
+  }, [items]);
+
+  // Which of these ids may this viewer read? Without this, mentions of the
+  // type always render as plain text.
+  useEffect(() => {
+    setMentionResolve({
+      mention: incidentMention,
+      resolveRefs: async ({ ids }) => {
+        const { incidents } = await client.resolveIncidentRefs.call({ ids });
+        return incidents.map((incident) => incident.id);
+      },
+    });
+  }, [client]);
 
   return <></>;
 };
 ```
 
+Back `resolveRefs` with a batch procedure of your plugin that takes ids and
+returns only the readable ones. Do not derive it from the search list: that list
+is capped, so a record that is missing from it may still be readable.
+
 > [!WARNING]
-> Mount the registrar on `NavbarRightSlot` or another app-level slot, never on a
+> Mount the registrar on `ShellHeadlessSlot` (mounted once by the shell), never on a
 > per-row slot. A per-row slot mounts it once per visible row, turning one query
 > into one query per row.
 
 The search MUST only return records the caller may read. The suggestion list is
 an information channel of its own: offering a title the viewer is not allowed to
 see leaks it whether or not they pick it. Both built-in providers rely on their
-list procedure's `listKey` post-filter for this.
+list procedure's `listFilter` read scope for this.
 
 ### Ranking
 
@@ -186,11 +224,21 @@ with no lifecycle is not demoted below every other type's live records.
 ## Consuming it
 
 ```tsx
-const { onMentionSearch, resolveMention } = useMentions();
+const { onMentionSearch } = useMentions();
+const { resolveMention } = useMentionResolution({ documents: [description] });
 
-<MarkdownEditor value={message} onChange={setMessage} onMentionSearch={onMentionSearch} />
-<MarkdownBlock resolveMention={resolveMention}>{description}</MarkdownBlock>
+return (
+  <>
+    <MarkdownEditor value={message} onValueChange={setMessage} onMentionSearch={onMentionSearch} />
+    <MarkdownBlock resolveMention={resolveMention}>{description}</MarkdownBlock>
+  </>
+);
 ```
+
+Use `useMentions` for writing and `useMentionResolution` for rendering. The
+second asks the owning plugins which of the referenced records this viewer may
+read, in one request for all documents of the page, and links only those. Pass
+it every text the page renders (the description and each update).
 
 Pass `onMentionSearch` to every markdown field whose content is rendered with a
 `resolveMention` - descriptions as well as update messages. Omitting it does not
@@ -224,6 +272,34 @@ Derived, not stored, deliberately: a second copy of the relationships would mean
 two writers of the same fact, and an edit that removed a reference would leave
 the stored copy behind. The label comes from the authored link text, so listing
 a reference needs no lookup.
+
+## Test it
+
+Mount your registrar and search like the picker does:
+
+```tsx
+import "@checkstack/test-utils-frontend/setup";
+import { waitFor } from "@testing-library/react";
+import { expect, it } from "bun:test";
+import { mockApi, renderPlugin } from "@checkstack/test-utils-frontend";
+import { WidgetsApi } from "@acme/widgets-common";
+import widgetsPlugin from "./index";
+
+it("suggests a widget by its name", async () => {
+  const view = await renderPlugin({
+    plugin: widgetsPlugin,
+    extension: "widgets.mention-registrar",
+    apis: [
+      mockApi(WidgetsApi, {
+        listWidgets: async () => ({ items: [{ id: "w1", name: "Lobby" }], total: 1 }),
+      }),
+    ],
+  });
+  await waitFor(async () => {
+    expect(await view.searchMentions({ query: "lob" })).toMatchObject([{ label: "Lobby" }]);
+  });
+});
+```
 
 ## Current coverage
 

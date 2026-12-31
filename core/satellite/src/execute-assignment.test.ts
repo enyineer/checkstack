@@ -1,11 +1,12 @@
 import { describe, expect, test, mock } from "bun:test";
 import { z } from "zod";
-import { configString } from "@checkstack/backend-api";
+import { configString, migrationChain, Versioned } from "@checkstack/common";
 import type {
   HealthCheckRegistry,
   CollectorRegistry,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import type { SatelliteAssignment } from "@checkstack/satellite-common";
+import { ConnectionLostError } from "./connection-lost";
 import { executeAssignment } from "./execute-assignment";
 
 const logger = {
@@ -26,6 +27,7 @@ function makeRegistries(props?: {
     config: unknown;
   }) => Promise<{ result: Record<string, unknown>; error?: string }>;
   timings?: Record<string, number>;
+  onClose?: () => void;
 }): {
   healthCheckRegistry: HealthCheckRegistry;
   collectorRegistry: CollectorRegistry;
@@ -38,14 +40,18 @@ function makeRegistries(props?: {
   const healthCheckRegistry = {
     getStrategy: mock(() => ({
       id: "http",
-      config: {
-        schema: z.object({ url: configString({ "x-templatable": true }) }),
-      },
-      createClient: mock(async (config: unknown) => {
+      config: new Versioned({
+        version: 1,
+        schema: z.object({
+          url: configString({ "x-templatable": true }),
+          timeout: z.number().optional(),
+        }),
+      }),
+      createClient: mock(async ({ config }: { config: unknown }) => {
         connectedWith.value = config;
         return {
           client: { kind: "fake" },
-          close: () => {},
+          close: async () => props?.onClose?.(),
           ...(props?.timings ? { timings: props.timings } : {}),
         };
       }),
@@ -56,9 +62,26 @@ function makeRegistries(props?: {
     getCollector: mock(() => ({
       collector: {
         id: "probe",
-        config: {
-          schema: z.object({ path: configString({ "x-templatable": true }) }),
-        },
+        config: new Versioned({
+          version: 2,
+          schema: z.object({
+            path: configString({ "x-templatable": true }),
+            secretEnv: z.record(z.string(), z.string()).optional(),
+          }),
+          migrations: migrationChain<{
+            route?: string;
+            path?: string;
+            secretEnv?: Record<string, string>;
+          }>().step({
+            fromVersion: 1,
+            toVersion: 2,
+            description: "route is called path",
+            migrate: ({ route, path, ...rest }) => ({
+              ...rest,
+              path: path ?? route ?? "",
+            }),
+          }),
+        }),
         result: { schema: z.object({}) },
         execute: mock(async (params: { config: unknown }) => {
           collectorConfig.value = params.config;
@@ -158,6 +181,102 @@ describe("executeAssignment (satellite)", () => {
     });
 
     expect(result.status).toBe("unhealthy");
-    expect(result.result?.message).toContain("not found");
+    expect(result.result?.message).toContain('does not know the check type "http"');
+  });
+
+  test("reports a target that never answers at the check's timeout", async () => {
+    const onClose = mock(() => {});
+    const reg = makeRegistries({
+      collectorExecute: () => new Promise(() => {}),
+      onClose,
+    });
+    const result = await executeAssignment(
+      {
+        ...baseAssignment,
+        config: { ...baseAssignment.config, timeout: 50 },
+      },
+      environment,
+      deps,
+      { ...reg, logger },
+    );
+    expect(result.status).toBe("unhealthy");
+    expect(result.result?.message).toContain("timeout after 50ms");
+    expect(result.result?.metadata).toMatchObject({ connected: true });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  test("brings a config stored in an older shape to the current one", async () => {
+    const reg = makeRegistries();
+    await executeAssignment(
+      {
+        ...baseAssignment,
+        collectors: [{ id: "c1", collectorId: "probe", config: { route: "/old" } }],
+      },
+      environment,
+      deps,
+      { ...reg, logger },
+    );
+    expect(reg.collectorConfig.value).toEqual({ path: "/old" });
+  });
+
+  test("never hands a collector a config it does not understand", async () => {
+    const reg = makeRegistries();
+    const result = await executeAssignment(
+      {
+        ...baseAssignment,
+        collectors: [{ id: "c1", collectorId: "probe", config: { path: 1 } }],
+      },
+      environment,
+      deps,
+      { ...reg, logger },
+    );
+    expect(reg.collectorConfig.value).toBeUndefined();
+    expect(result.status).toBe("unhealthy");
+  });
+
+  describe("secret delivery", () => {
+    const withSecret: SatelliteAssignment = {
+      ...baseAssignment,
+      collectors: [
+        {
+          id: "c1",
+          collectorId: "probe",
+          config: { path: "/", secretEnv: { TOKEN: "${{ secrets.T }}" } },
+        },
+      ],
+    };
+
+    test("a lost connection is no verdict about the target", async () => {
+      const reg = makeRegistries();
+      const run = executeAssignment(
+        withSecret,
+        environment,
+        {
+          ...deps,
+          requestRunSecrets: () =>
+            Promise.reject(new ConnectionLostError("the secrets")),
+        },
+        { ...reg, logger },
+      );
+      await expect(run).rejects.toBeInstanceOf(ConnectionLostError);
+      expect(reg.connectedWith.value).toBeUndefined();
+    });
+
+    test("a refused secret fails its item, with the reason", async () => {
+      const reg = makeRegistries();
+      const result = await executeAssignment(
+        withSecret,
+        environment,
+        {
+          ...deps,
+          requestRunSecrets: () => Promise.reject(new Error("no such secret")),
+        },
+        { ...reg, logger },
+      );
+      expect(result.status).toBe("unhealthy");
+      expect(result.result?.metadata?.collectors).toMatchObject({
+        c1: { _collectorError: "no such secret" },
+      });
+    });
   });
 });

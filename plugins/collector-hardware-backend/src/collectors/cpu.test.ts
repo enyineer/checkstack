@@ -65,6 +65,46 @@ describe("CpuCollector", () => {
       expect(result.result.usagePercent).toBeLessThanOrEqual(100);
     });
 
+    it.each([
+      ["a host without /proc/stat", { exitCode: 1, stdout: "", stderr: "cat: /proc/stat: No such file or directory" }, "No such file or directory"],
+      ["counters that do not move", { exitCode: 0, stdout: "cpu 0 0 0 0 0 0 0 0 0 0", stderr: "" }, "Could not read the CPU usage"],
+    ])("fails when nothing was measured: %s", async (_name, output, expected) => {
+      const outcome = await new CpuCollector().execute({
+        config: { includeLoadAverage: true, includeCoreCount: true },
+        client: { exec: async () => output },
+        pluginId: "test",
+      });
+      expect(outcome.error).toContain(expected);
+    });
+
+    it("does not count guest time twice", async () => {
+      // 100 ticks passed: 50 busy (all of them guest), 50 idle.
+      const result = await new CpuCollector().execute({
+        config: { includeLoadAverage: false, includeCoreCount: false },
+        client: createMockClient({
+          stat1: { stdout: "cpu 0 0 0 0 0 0 0 0 0 0" },
+          stat2: { stdout: "cpu 50 0 0 50 0 0 0 0 50 0" },
+        }),
+        pluginId: "test",
+      });
+      expect(result.result.usagePercent).toBe(50);
+    });
+
+    it("reports an idle host's load of 0.00", async () => {
+      const result = await new CpuCollector().execute({
+        config: { includeLoadAverage: true, includeCoreCount: false },
+        client: createMockClient({
+          loadavg: { stdout: "0.00 0.00 0.00 1/100 1" },
+        }),
+        pluginId: "test",
+      });
+      expect(result.result).toMatchObject({
+        loadAvg1m: 0,
+        loadAvg5m: 0,
+        loadAvg15m: 0,
+      });
+    });
+
     it("should include load averages when configured", async () => {
       const collector = new CpuCollector();
       const client = createMockClient({
@@ -97,6 +137,34 @@ describe("CpuCollector", () => {
   });
 
   describe("mergeResult", () => {
+    it("leaves a run that measured nothing out of the average", () => {
+      const run = { id: "1", latencyMs: 100, timestamp: new Date() };
+      const failed = {
+        ...run,
+        status: "unhealthy" as const,
+        metadata: { usagePercent: 0, _collectorError: "command not found" },
+      };
+      const measured = { ...run, status: "healthy" as const, metadata: { usagePercent: 80 } };
+      const collector = new CpuCollector();
+      const first = collector.mergeResult({ existing: undefined, run: failed });
+      const second = collector.mergeResult({ existing: first, run: measured });
+      const merged = collector.mergeResult({ existing: second, run: failed });
+      expect(merged.avgUsagePercent.avg).toBe(80);
+      expect(merged.maxUsagePercent).toEqual({ _type: "minmax", min: 80, max: 80 });
+
+      // Only failed runs: the states stay marked as holding no value, also
+      // after the platform combined them with another such bucket.
+      const onlyFailed = collector.mergeResult({ existing: first, run: failed });
+      const combined = collector.aggregatedResult.mergeAggregatedStates({
+        a: first,
+        b: onlyFailed,
+      });
+      for (const state of [onlyFailed, combined]) {
+        expect(state.avgUsagePercent).toMatchObject({ _count: 0 });
+        expect(state.maxUsagePercent).toMatchObject({ _empty: true });
+      }
+    });
+
     it("should calculate average and max CPU usage", () => {
       const collector = new CpuCollector();
       const runs = [
@@ -118,8 +186,14 @@ describe("CpuCollector", () => {
         },
       ];
 
-      let aggregated = collector.mergeResult(undefined, runs[0]);
-      aggregated = collector.mergeResult(aggregated, runs[1]);
+      let aggregated = collector.mergeResult({
+        existing: undefined,
+        run: runs[0],
+      });
+      aggregated = collector.mergeResult({
+        existing: aggregated,
+        run: runs[1],
+      });
 
       expect(aggregated.avgUsagePercent.avg).toBe(50);
       expect(aggregated.maxUsagePercent.max).toBe(75);
@@ -133,7 +207,7 @@ describe("CpuCollector", () => {
       const collector = new CpuCollector();
 
       expect(collector.id).toBe("cpu");
-      expect(collector.displayName).toBe("CPU Metrics");
+      expect(collector.label).toBe("CPU metrics");
       expect(collector.supportedPlugins).toHaveLength(1);
     });
   });

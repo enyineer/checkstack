@@ -11,13 +11,19 @@
       "path": "../../core/common"
     },
     {
+      "path": "../../core/healthcheck-backend-api"
+    },
+    {
       "path": "../../core/healthcheck-common"
     },
     {
-      "path": "../../core/script-packages-backend"
+      "path": "../../core/script-packages-backend-api"
     },
     {
       "path": "../../core/secrets-common"
+    },
+    {
+      "path": "../../core/test-utils-backend"
     }
   ]
 }

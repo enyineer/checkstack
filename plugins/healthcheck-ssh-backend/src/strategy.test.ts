@@ -35,11 +35,13 @@ describe("SshHealthCheckStrategy", () => {
       const strategy = new SshHealthCheckStrategy(createMockClient());
 
       const connectedClient = await strategy.createClient({
-        host: "localhost",
-        port: 22,
-        username: "user",
-        password: "secret",
-        timeout: 5000,
+        config: {
+          host: "localhost",
+          port: 22,
+          username: "user",
+          password: "secret",
+          timeout: 5000,
+        },
       });
 
       expect(connectedClient.client).toBeDefined();
@@ -58,11 +60,13 @@ describe("SshHealthCheckStrategy", () => {
 
       await expect(
         strategy.createClient({
-          host: "localhost",
-          port: 22,
-          username: "user",
-          password: "secret",
-          timeout: 5000,
+          config: {
+            host: "localhost",
+            port: 22,
+            username: "user",
+            password: "secret",
+            timeout: 5000,
+          },
         }),
       ).rejects.toThrow("Connection refused");
     });
@@ -72,11 +76,13 @@ describe("SshHealthCheckStrategy", () => {
       const strategy = new SshHealthCheckStrategy(mockClient);
 
       const connectedClient = await strategy.createClient({
-        host: "ssh.prod.example.com",
-        port: 22,
-        username: "deploy",
-        password: "secret",
-        timeout: 5000,
+        config: {
+          host: "ssh.prod.example.com",
+          port: 22,
+          username: "deploy",
+          password: "secret",
+          timeout: 5000,
+        },
       });
 
       expect(mockClient.connect).toHaveBeenCalledWith(
@@ -98,11 +104,13 @@ describe("SshHealthCheckStrategy", () => {
 
       await expect(
         strategy.createClient({
-          host: "",
-          port: 22,
-          username: "user",
-          password: "secret",
-          timeout: 5000,
+          config: {
+            host: "",
+            port: 22,
+            username: "user",
+            password: "secret",
+            timeout: 5000,
+          },
         }),
       ).rejects.toThrow(/Rendered SSH connection fields are empty/);
       expect(mockClient.connect).not.toHaveBeenCalled();
@@ -114,11 +122,13 @@ describe("SshHealthCheckStrategy", () => {
 
       await expect(
         strategy.createClient({
-          host: "localhost",
-          port: 22,
-          username: "   ",
-          password: "secret",
-          timeout: 5000,
+          config: {
+            host: "localhost",
+            port: 22,
+            username: "   ",
+            password: "secret",
+            timeout: 5000,
+          },
         }),
       ).rejects.toThrow(/Rendered SSH connection fields are empty/);
       expect(mockClient.connect).not.toHaveBeenCalled();
@@ -137,7 +147,7 @@ describe("SshHealthCheckStrategy", () => {
     it("does not pin a host key when unset (stored configs keep working)", async () => {
       const mockClient = createMockClient();
       const strategy = new SshHealthCheckStrategy(mockClient);
-      const connected = await strategy.createClient(base);
+      const connected = await strategy.createClient({ config: base });
       const call = (mockClient.connect as ReturnType<typeof mock>).mock
         .calls[0]?.[0] as Record<string, unknown>;
       expect(call.hostKeyFingerprint).toBeUndefined();
@@ -149,8 +159,10 @@ describe("SshHealthCheckStrategy", () => {
       const strategy = new SshHealthCheckStrategy(mockClient);
       const fp = "SHA256:" + "A".repeat(43);
       const connected = await strategy.createClient({
-        ...base,
-        hostKeyFingerprint: fp,
+        config: {
+          ...base,
+          hostKeyFingerprint: fp,
+        },
       });
       expect(mockClient.connect).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -164,8 +176,10 @@ describe("SshHealthCheckStrategy", () => {
       const mockClient = createMockClient();
       const strategy = new SshHealthCheckStrategy(mockClient);
       const connected = await strategy.createClient({
-        ...base,
-        hostKeyFingerprint: "  ",
+        config: {
+          ...base,
+          hostKeyFingerprint: "  ",
+        },
       });
       const call = (mockClient.connect as ReturnType<typeof mock>).mock
         .calls[0]?.[0] as Record<string, unknown>;
@@ -177,7 +191,9 @@ describe("SshHealthCheckStrategy", () => {
       const mockClient = createMockClient();
       const strategy = new SshHealthCheckStrategy(mockClient);
       await expect(
-        strategy.createClient({ ...base, hostKeyFingerprint: "garbage" }),
+        strategy.createClient({
+          config: { ...base, hostKeyFingerprint: "garbage" },
+        }),
       ).rejects.toThrow(/Invalid SSH host key fingerprint/);
       expect(mockClient.connect).not.toHaveBeenCalled();
     });
@@ -186,7 +202,8 @@ describe("SshHealthCheckStrategy", () => {
       const mockClient = createMockClient();
       const strategy = new SshHealthCheckStrategy(mockClient);
       const controller = new AbortController();
-      const connected = await strategy.createClient(base, {
+      const connected = await strategy.createClient({
+        config: base,
         signal: controller.signal,
       });
       expect(mockClient.connect).toHaveBeenCalledWith(
@@ -202,11 +219,13 @@ describe("SshHealthCheckStrategy", () => {
         createMockClient({ exitCode: 0, stdout: "OK" }),
       );
       const connectedClient = await strategy.createClient({
-        host: "localhost",
-        port: 22,
-        username: "user",
-        password: "secret",
-        timeout: 5000,
+        config: {
+          host: "localhost",
+          port: 22,
+          username: "user",
+          password: "secret",
+          timeout: 5000,
+        },
       });
 
       // SSH transport client takes a string command
@@ -225,11 +244,13 @@ describe("SshHealthCheckStrategy", () => {
         createMockClient({ exitCode: 1, stderr: "Error" }),
       );
       const connectedClient = await strategy.createClient({
-        host: "localhost",
-        port: 22,
-        username: "user",
-        password: "secret",
-        timeout: 5000,
+        config: {
+          host: "localhost",
+          port: 22,
+          username: "user",
+          password: "secret",
+          timeout: 5000,
+        },
       });
 
       const result = await connectedClient.client.exec("exit 1");
@@ -271,8 +292,11 @@ describe("SshHealthCheckStrategy", () => {
         },
       ];
 
-      let aggregated = strategy.mergeResult(undefined, runs[0]);
-      aggregated = strategy.mergeResult(aggregated, runs[1]);
+      let aggregated = strategy.mergeResult({
+        existing: undefined,
+        run: runs[0],
+      });
+      aggregated = strategy.mergeResult({ existing: aggregated, run: runs[1] });
 
       expect(aggregated.avgConnectionTime.avg).toBe(75);
       expect(aggregated.successRate.rate).toBe(100);
@@ -294,7 +318,7 @@ describe("SshHealthCheckStrategy", () => {
         },
       };
 
-      const aggregated = strategy.mergeResult(undefined, run);
+      const aggregated = strategy.mergeResult({ existing: undefined, run });
 
       expect(aggregated.errorCount.count).toBe(1);
       expect(aggregated.successRate.rate).toBe(0);

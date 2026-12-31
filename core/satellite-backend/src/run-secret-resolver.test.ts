@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import type { SatelliteAssignment } from "@checkstack/satellite-common";
+import type { SatelliteAssignedCheck } from "@checkstack/satellite-backend-api/host";
 import type { SecretResolverService } from "@checkstack/secrets-backend";
 import { resolveSatelliteRunSecrets } from "./run-secret-resolver";
 
@@ -36,34 +36,30 @@ function fakeResolver(values: Record<string, string>): SecretResolverService {
 
 function assignment(
   configId: string,
-  collectors: SatelliteAssignment["collectors"],
-): SatelliteAssignment {
+  collectors: SatelliteAssignedCheck["collectors"],
+): SatelliteAssignedCheck {
   return {
     configId,
-    systemId: "sys-1",
     strategyId: "script",
     config: {},
     collectors,
-    intervalSeconds: 60,
   };
 }
 
 describe("resolveSatelliteRunSecrets", () => {
   it("resolves ONLY the collector's declared secretEnv from the assignment", async () => {
-    const assignments = [
-      assignment("config-1", [
+    const assigned = assignment("config-1", [
         {
           id: "col-1",
           collectorId: "inline-script",
           config: { secretEnv: { API_TOKEN: "${{ secrets.jira_token }}" } },
         },
-      ]),
-    ];
+      ]);
     const env = await resolveSatelliteRunSecrets({
       satelliteId: "sat-1",
       configId: "config-1",
       collectorId: "col-1",
-      getAssignmentsForSatellite: async () => assignments,
+      getAssignedCheck: async () => assigned,
       resolver: fakeResolver({ jira_token: "real-value", other: "nope" }),
     });
     expect(env).toEqual({ API_TOKEN: "real-value" });
@@ -75,45 +71,41 @@ describe("resolveSatelliteRunSecrets", () => {
         satelliteId: "sat-1",
         configId: "missing",
         collectorId: "col-1",
-        getAssignmentsForSatellite: async () => [],
+        getAssignedCheck: async () => undefined,
         resolver: fakeResolver({}),
       }),
-    ).rejects.toThrow(/No assignment/);
+    ).rejects.toThrow(/not assigned to this satellite/);
   });
 
   it("throws when the collector declares no secretEnv (least-privilege)", async () => {
-    const assignments = [
-      assignment("config-1", [
+    const assigned = assignment("config-1", [
         { id: "col-1", collectorId: "inline-script", config: {} },
-      ]),
-    ];
+      ]);
     await expect(
       resolveSatelliteRunSecrets({
         satelliteId: "sat-1",
         configId: "config-1",
         collectorId: "col-1",
-        getAssignmentsForSatellite: async () => assignments,
+        getAssignedCheck: async () => assigned,
         resolver: fakeResolver({}),
       }),
     ).rejects.toThrow(/no secretEnv/);
   });
 
   it("propagates a clear error when a required secret cannot resolve", async () => {
-    const assignments = [
-      assignment("config-1", [
+    const assigned = assignment("config-1", [
         {
           id: "col-1",
           collectorId: "inline-script",
           config: { secretEnv: { TOKEN: "${{ secrets.absent }}" } },
         },
-      ]),
-    ];
+      ]);
     await expect(
       resolveSatelliteRunSecrets({
         satelliteId: "sat-1",
         configId: "config-1",
         collectorId: "col-1",
-        getAssignmentsForSatellite: async () => assignments,
+        getAssignedCheck: async () => assigned,
         resolver: fakeResolver({}),
       }),
     ).rejects.toThrow(/Secret not found: absent/);

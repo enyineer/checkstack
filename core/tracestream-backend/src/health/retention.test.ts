@@ -1,6 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import { DEFAULT_TRACE_STREAM_CONFIG } from "@checkstack/tracestream-common";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { Storage } from "../storage";
 import { runHotSweepPass } from "./retention";
 

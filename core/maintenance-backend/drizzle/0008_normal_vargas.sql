@@ -1,0 +1,1 @@
+ALTER TABLE "maintenances" ADD COLUMN "rescheduled_at" timestamp;

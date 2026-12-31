@@ -6,7 +6,15 @@ import type {
   RecurringJobInfo,
   RecurringJobDetails,
 } from "@checkstack/queue-api";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, type Logger } from "@checkstack/common";
+import {
+  eraseWorker,
+  resolveJobNames,
+  type WorkerDefinition,
+  type WorkerHandle,
+  type WorkerRegistrar,
+} from "@checkstack/backend-api";
+import { createMockLogger } from "./mock-logger";
 
 /**
  * Creates a mock QueueManager for testing.
@@ -28,7 +36,7 @@ export function createMockQueueManager(): QueueManager {
     const consumers = new Map<
       string,
       {
-        handler: (job: QueueJob<T>) => Promise<void>;
+        handler: (job: QueueJob<T>) => Promise<unknown>;
         maxRetries: number;
       }
     >();
@@ -39,7 +47,7 @@ export function createMockQueueManager(): QueueManager {
     >();
 
     const mockQueue: Queue<T> = {
-      enqueue: async (data) => {
+      enqueue: async ({ data }) => {
         jobs.push(data);
         // Trigger all consumers (with error handling like real queue)
         for (const [_group, consumer] of consumers.entries()) {
@@ -48,6 +56,7 @@ export function createMockQueueManager(): QueueManager {
               id: `job-${Date.now()}`,
               data,
               timestamp: new Date(),
+              dueAt: new Date(),
               attempts: 0,
             });
           } catch (error) {
@@ -67,13 +76,22 @@ export function createMockQueueManager(): QueueManager {
         }
         return `job-${Date.now()}`;
       },
-      consume: async (handler, options) => {
+      consume: async ({ consumer: handler, options }) => {
         consumers.set(options.consumerGroup, {
           handler: async (job: QueueJob<T>) => await handler(job),
           maxRetries: options.maxRetries ?? 3,
         });
+        return {
+          close: async () => {
+            consumers.delete(options.consumerGroup);
+          },
+        };
       },
-      scheduleRecurring: async (data, options) => {
+      movePending: async () => 0,
+      importPending: async ({ job }) => {
+        await mockQueue.enqueue({ data: job.data });
+      },
+      scheduleRecurring: async ({ data, options }) => {
         recurringJobs.set(options.jobId, {
           data,
           // Store intervalSeconds if present (XOR pattern - one must be defined)
@@ -82,15 +100,15 @@ export function createMockQueueManager(): QueueManager {
         });
         return options.jobId;
       },
-      cancelRecurring: async (jobId) => {
+      cancelRecurring: async ({ jobId }) => {
         recurringJobs.delete(jobId);
       },
       listRecurringJobs: async () => {
         return [...recurringJobs.keys()];
       },
-      getRecurringJobDetails: async (
+      getRecurringJobDetails: async ({
         jobId,
-      ): Promise<RecurringJobDetails<T> | undefined> => {
+      }): Promise<RecurringJobDetails<T> | undefined> => {
         const job = recurringJobs.get(jobId);
         if (!job) return undefined;
         return {
@@ -100,14 +118,17 @@ export function createMockQueueManager(): QueueManager {
         };
       },
       getInFlightCount: async () => 0,
-      testConnection: async () => {
+      testConnection: async () => ({
         // Mock implementation - always succeeds
-      },
+        ok: true,
+        message: "The mock queue is ready.",
+      }),
       stop: async () => {
         consumers.clear();
       },
       getStats: async () => ({
         pending: jobs.length,
+        delayed: 0,
         processing: 0,
         completed: 0,
         failed: 0,
@@ -132,20 +153,40 @@ export function createMockQueueManager(): QueueManager {
       return mockQueue;
     },
     getActivePlugin: () => activePluginId,
+    getPlugins: () => [],
+    getPlugin: () => {},
     getActiveConfig: () => ({}),
-    setActiveBackend: async (pluginId: string): Promise<SwitchResult> => {
+    recordSkippedJob: () => {},
+    listSkippedJobs: async () => [],
+    getConfigView: async () => ({ config: {}, storedSecretFields: [] }),
+    setActiveBackend: async ({
+      pluginId,
+    }: {
+      pluginId: string;
+    }): Promise<SwitchResult> => {
       activePluginId = pluginId;
-      return { success: true, migratedRecurringJobs: 0, warnings: [] };
+      return {
+        success: true,
+        migratedRecurringJobs: 0,
+        movedJobs: 0,
+        warnings: [],
+      };
     },
-    getInFlightJobCount: async () => 0,
+    testBackend: async () => ({
+      ok: true,
+      message: "The mock queue is ready.",
+    }),
+    getActiveState: () => ({ status: "active", pluginId: activePluginId }),
     getAggregatedStats: async () => ({
       pending: 0,
+      delayed: 0,
       processing: 0,
       completed: 0,
       failed: 0,
       consumerGroups: 0,
       scope: "instance" as const,
     }),
+    labelJobs: () => {},
     listJobs: async () => ({ items: [], total: 0, hasMore: false }),
     listAllRecurringJobs: async (): Promise<RecurringJobInfo[]> => [],
     startPolling: () => {},
@@ -155,5 +196,47 @@ export function createMockQueueManager(): QueueManager {
       }
       queues.clear();
     },
+  };
+}
+
+/**
+ * A `registerWorker` for tests that call a function taking a `WorkerRegistrar`
+ * (such as a plugin's consumer setup). It subscribes the handler on the given
+ * queue manager under the worker's resolved queue and consumer group, so a test
+ * that captures `queue.consume` sees what `env.registerWorker` would register.
+ */
+export function createWorkerRegistrar({
+  pluginId,
+  queueManager,
+  logger = createMockLogger(),
+}: {
+  pluginId: string;
+  queueManager: QueueManager;
+  /** Receives the malformed-payload and handler-failure logs. */
+  logger?: Logger;
+}): WorkerRegistrar {
+  return <T>(worker: WorkerDefinition<T>): WorkerHandle<T> => {
+    const { queue: queueName, group } = resolveJobNames({
+      pluginId,
+      id: worker.id,
+      names: worker.names,
+    });
+    const queue = queueManager.getQueue<T>(queueName);
+    // The host's parse-then-handle, so a test sees what production runs.
+    const erased = eraseWorker({ definition: worker, queue: queueName });
+    void queueManager
+      .getQueue<unknown>(queueName)
+      .consume({ consumer: async (job) => {
+        await erased.run({ job, logger });
+      }, options: {
+        consumerGroup: group,
+        ...(worker.retries === undefined
+          ? {}
+          : { maxRetries: worker.retries }),
+      } });
+    return {
+      queue,
+      enqueue: ({ data, ...options }) => queue.enqueue({ data, options }),
+    };
   };
 }

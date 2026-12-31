@@ -1,15 +1,11 @@
 {
-  "extends": "@checkstack/tsconfig/base.json",
-  "compilerOptions": {
-    "outDir": "./dist",
-    "rootDir": "./src"
-  },
-  "include": [
-    "src*"
-  ],
+  "extends": "@checkstack/tsconfig/backend.json",
   "references": [
     {
-      "path": "../../core/auth-backend"
+      "path": "../../core/auth-backend-api"
+    },
+    {
+      "path": "../../core/auth-common"
     },
     {
       "path": "../../core/backend-api"

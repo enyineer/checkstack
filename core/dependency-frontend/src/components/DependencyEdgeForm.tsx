@@ -1,6 +1,19 @@
 import React from "react";
-import type { ImpactType } from "@checkstack/dependency-common";
-import { Label, Toggle } from "@checkstack/ui";
+import {
+  IMPACT_TYPE_LABELS,
+  ImpactTypeSchema,
+  type ImpactType,
+} from "@checkstack/dependency-common";
+import {
+  Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Toggle,
+  Panel,
+} from "@checkstack/ui";
 import { HealthCheckRulesEditor, type ScopeCell } from "./HealthCheckRulesEditor";
 
 interface Props {
@@ -25,7 +38,7 @@ interface Props {
 /**
  * Shared form fields for editing a dependency edge.
  * Used by both the list editor (DependencyEditor) and the map edge editor panel.
- * Renders: impact type select, multi-hop toggle, and health check rules editor.
+ * Renders: how bad a failure is, whether indirect failures count, and which checks count.
  */
 export const DependencyEdgeForm: React.FC<Props> = ({
   impactType,
@@ -40,38 +53,48 @@ export const DependencyEdgeForm: React.FC<Props> = ({
   // Unique per-instance id: this form renders multiple times (the add panel
   // plus one per editing row), so a static id would collide.
   const impactId = React.useId();
+  const impactHelpId = React.useId();
   return (
     <>
       <div className="space-y-2">
-        <Label htmlFor={impactId} required>
-          Impact
+        <Label id={impactId} required>
+          How bad is it when this fails?
         </Label>
-        <select
-          id={impactId}
-          className="w-full rounded-md border border-input bg-surface-inset px-3 py-2 text-sm"
+        <Select
           value={impactType}
-          onChange={(e) => onImpactTypeChange(e.target.value as ImpactType)}
+          onValueChange={(value) => {
+            const parsed = ImpactTypeSchema.safeParse(value);
+            if (parsed.success) onImpactTypeChange(parsed.data);
+          }}
         >
-          <option value="informational">Informational</option>
-          <option value="degraded">Degraded</option>
-          <option value="critical">Critical</option>
-        </select>
+          <SelectTrigger aria-labelledby={impactId} aria-describedby={impactHelpId}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {ImpactTypeSchema.options.map((option) => (
+              <SelectItem key={option} value={option}>
+                {IMPACT_TYPE_LABELS[option].label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <p id={impactHelpId} className="text-xs text-muted-foreground">
+          {IMPACT_TYPE_LABELS[impactType].description}
+        </p>
       </div>
-      <div className="flex items-center justify-between rounded-lg border border-border p-3">
+      <Panel className="flex items-center justify-between gap-3">
         <div className="space-y-0.5">
-          <Label>{compact ? "Multi-hop" : "Multi-hop propagation"}</Label>
+          <Label>Indirect failures count too</Label>
           <p className="text-xs text-muted-foreground">
-            {compact
-              ? "Cascade failures transitively."
-              : "Propagate status warnings through transitive dependency chains."}
+            Also warn when something the other system depends on fails.
           </p>
         </div>
         <Toggle
           checked={transitive}
           onCheckedChange={onTransitiveChange}
-          aria-label="Enable multi-hop propagation"
+          ariaLabel="Indirect failures count too"
         />
-      </div>
+      </Panel>
       <HealthCheckRulesEditor
         targetSystemId={targetSystemId}
         rules={healthCheckRules}

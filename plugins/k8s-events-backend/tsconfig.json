@@ -11,7 +11,7 @@
       "path": "../../core/k8s-events-common"
     },
     {
-      "path": "../../core/telemetry-backend"
+      "path": "../../core/telemetry-backend-api"
     },
     {
       "path": "../../core/telemetry-common"

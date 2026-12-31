@@ -160,8 +160,8 @@ describe("QueryCollector", () => {
         },
       ];
 
-      let aggregated = collector.mergeResult(undefined, runs[0]);
-      aggregated = collector.mergeResult(aggregated, runs[1]);
+      let aggregated = collector.mergeResult({ existing: undefined, run: runs[0] });
+      aggregated = collector.mergeResult({ existing: aggregated, run: runs[1] });
 
       expect(aggregated.avgExecutionTimeMs.avg).toBe(75);
       expect(aggregated.successRate.rate).toBe(100);
@@ -188,8 +188,8 @@ describe("QueryCollector", () => {
         },
       ];
 
-      let aggregated = collector.mergeResult(undefined, runs[0]);
-      aggregated = collector.mergeResult(aggregated, runs[1]);
+      let aggregated = collector.mergeResult({ existing: undefined, run: runs[0] });
+      aggregated = collector.mergeResult({ existing: aggregated, run: runs[1] });
 
       expect(aggregated.successRate.rate).toBe(50);
     });
@@ -200,7 +200,7 @@ describe("QueryCollector", () => {
       const collector = new QueryCollector();
 
       expect(collector.id).toBe("query");
-      expect(collector.displayName).toBe("SQL Query");
+      expect(collector.label).toBe("SQL query");
       expect(collector.allowMultiple).toBe(true);
       expect(collector.supportedPlugins).toHaveLength(1);
     });

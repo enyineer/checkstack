@@ -63,7 +63,6 @@ export const DocSummarySchema = z.object({
   title: z.string(),
   description: z.string().optional(),
 });
-export type DocSummary = z.infer<typeof DocSummarySchema>;
 
 export const ListDocsOutputSchema = z.object({
   /** Every page (optionally filtered by `section`), sorted by slug. */

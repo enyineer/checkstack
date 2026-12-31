@@ -1,14 +1,12 @@
 {
   "extends": "@checkstack/tsconfig/frontend.json",
   "include": [
-    "src"
+    "src",
+    "stories"
   ],
   "references": [
     {
       "path": "../ai-common"
-    },
-    {
-      "path": "../catalog-common"
     },
     {
       "path": "../common"
@@ -18,6 +16,12 @@
     },
     {
       "path": "../integration-common"
+    },
+    {
+      "path": "../test-utils-frontend"
+    },
+    {
+      "path": "../tips-common"
     },
     {
       "path": "../ui"

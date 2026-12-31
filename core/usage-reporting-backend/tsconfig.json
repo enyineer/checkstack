@@ -1,0 +1,29 @@
+{
+  "extends": "@checkstack/tsconfig/backend.json",
+  "include": [
+    "src"
+  ],
+  "references": [
+    {
+      "path": "../backend-api"
+    },
+    {
+      "path": "../common"
+    },
+    {
+      "path": "../drizzle-helper"
+    },
+    {
+      "path": "../outbound-proxy-backend-api"
+    },
+    {
+      "path": "../test-utils-backend"
+    },
+    {
+      "path": "../usage-reporting-backend-api"
+    },
+    {
+      "path": "../usage-reporting-common"
+    }
+  ]
+}

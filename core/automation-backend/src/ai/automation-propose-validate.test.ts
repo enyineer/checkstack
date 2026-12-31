@@ -7,6 +7,7 @@ import { describe, expect, mock, test } from "bun:test";
 import type { RpcClient } from "@checkstack/backend-api";
 import type { AutomationProposeInput } from "./automation-propose";
 import { collectProposeIssues } from "./automation-propose-validate";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 function makeInput(
   overrides: Partial<AutomationProposeInput> = {},
@@ -31,23 +32,26 @@ function fakeRpcClient({
   getBindableApplications = mock(() =>
     Promise.resolve([{ id: "app-ok", name: "OK", accessRules: ["*"] }]),
   ),
+  listTriggers = mock(() => Promise.resolve({ items: [] })),
   listActions = mock(() => Promise.resolve({ items: [] })),
   listConnectionSummaries = mock(() => Promise.resolve([])),
   resolveConnectionOptions = mock(() => Promise.resolve([])),
 }: {
   getBindableApplications?: ReturnType<typeof mock>;
+  listTriggers?: ReturnType<typeof mock>;
   listActions?: ReturnType<typeof mock>;
   listConnectionSummaries?: ReturnType<typeof mock>;
   resolveConnectionOptions?: ReturnType<typeof mock>;
 } = {}): RpcClient {
-  return {
+  return stubRpcClient({
     forPlugin: () => ({
       getBindableApplications,
+      listTriggers,
       listActions,
       listConnectionSummaries,
       resolveConnectionOptions,
     }),
-  } as unknown as RpcClient;
+  });
 }
 
 /** A create_issue action whose schema carries dynamic-option fields. */
@@ -208,7 +212,7 @@ describe("collectProposeIssues — connectionId", () => {
     const issue = issues.find(
       (i) => i.path.join(".") === "actions.0.config.connectionId",
     );
-    expect(issue?.message).toMatch(/unknown connectionId "made-up"/);
+    expect(issue?.message).toMatch(/references a connection that does not exist/);
   });
 
   test("accepts a known connectionId", async () => {
@@ -365,7 +369,7 @@ describe("collectProposeIssues — runAs action permissions", () => {
       rpcClient: ruleClient({ runAsRules: [] }),
     });
     const issue = issues.find((i) => i.path.join(".") === "actions.0.action");
-    expect(issue?.message).toMatch(/not permitted to run/);
+    expect(issue?.message).toMatch(/may not run/);
     expect(issue?.message).toMatch(/integration-jira\.create_issue\.manage/);
   });
 
@@ -377,8 +381,41 @@ describe("collectProposeIssues — runAs action permissions", () => {
       }),
     });
     expect(
-      issues.some((i) => /not permitted to run/.test(i.message)),
+      issues.some((i) => /may not run/.test(i.message)),
     ).toBe(false);
+  });
+
+  test("flags a trigger whose rule the runAs service account lacks", async () => {
+    const input = createIssueInput({ connectionId: "conn-x" });
+    const [trigger] = input.definition.triggers;
+    const check = (accessRules: string[]) =>
+      collectProposeIssues({
+        input,
+        rpcClient: fakeRpcClient({
+          getBindableApplications: mock(() =>
+            Promise.resolve([{ id: "app-ok", name: "Test", accessRules }]),
+          ),
+          listTriggers: mock(() =>
+            Promise.resolve({
+              items: [
+                {
+                  qualifiedId: trigger!.event,
+                  requiredAccessRules: ["integration-jira.search_issues.read"],
+                },
+              ],
+            }),
+          ),
+        }),
+      });
+    expect(await check(["integration-jira.search_issues.read"])).toEqual([]);
+    expect(await check([])).toEqual([
+      {
+        path: ["definition", "triggers", 0, "event"],
+        message: expect.stringMatching(
+          /may not receive .*integration-jira\.search_issues\.read/,
+        ),
+      },
+    ]);
   });
 
   test("a wildcard (admin) runAs satisfies any action rule", async () => {
@@ -387,7 +424,7 @@ describe("collectProposeIssues — runAs action permissions", () => {
       rpcClient: ruleClient({ runAsRules: ["*"] }),
     });
     expect(
-      issues.some((i) => /not permitted to run/.test(i.message)),
+      issues.some((i) => /may not run/.test(i.message)),
     ).toBe(false);
   });
 });

@@ -1,7 +1,9 @@
 import React from "react";
+import { flushSync } from "react-dom";
 import ReactDOM from "react-dom/client";
 import "./index.css";
-import { readBootstrap, type RuntimeConfig } from "@checkstack/frontend-api";
+import { type RuntimeConfig } from "@checkstack/frontend-api";
+import { fetchRuntimeConfigOnce, readBootstrap } from "@checkstack/frontend-api/host";
 import { isPublicPath } from "./public-path";
 
 /**
@@ -32,10 +34,8 @@ const root = ReactDOM.createRoot(document.querySelector("#root")!);
 
 async function fetchBootConfig(): Promise<RuntimeConfig | undefined> {
   try {
-    const res = await fetch("/api/config", { credentials: "include" });
-    if (!res.ok) return undefined;
-    // Trusted same-origin backend payload; mirrors RuntimeConfigProvider's cast.
-    return (await res.json()) as RuntimeConfig;
+    // Shared with RuntimeConfigProvider: one request per page load.
+    return await fetchRuntimeConfigOnce();
   } catch {
     // Network/parse failure: fall through to the admin app, whose
     // RuntimeConfigProvider surfaces a clear config error.
@@ -51,14 +51,22 @@ const isPublic =
   Boolean(config?.publicHost) ||
   isPublicPath(pathname, config?.publicPathPrefixes);
 
+// A public surface (status page) has no admin chrome: drop the boot shell's
+// sidebar and top bar while its bundle loads.
+if (isPublic) {
+  document.querySelector("#boot-splash")?.setAttribute("data-bare", "");
+}
+
 if (isPublic) {
   // Lean public bundle: never imports the admin app, its plugin loader, or the
   // @checkstack/ui barrel. It provides its own ThemeProvider/DensityProvider.
   const { PublicApp } = await import("./public-app.tsx");
-  root.render(
-    <React.StrictMode>
-      <PublicApp />
-    </React.StrictMode>,
+  flushSync(() =>
+    root.render(
+      <React.StrictMode>
+        <PublicApp />
+      </React.StrictMode>,
+    ),
   );
 } else {
   // Render the shell IMMEDIATELY; App lazy-loads local + remote plugins after
@@ -69,15 +77,17 @@ if (isPublic) {
   // provides its own ThemeProvider/DensityProvider, so this entry never pulls
   // the @checkstack/ui barrel into the bundle shared with the public path.
   const { default: App } = await import("./App.tsx");
-  root.render(
-    <React.StrictMode>
-      <App />
-    </React.StrictMode>,
+  flushSync(() =>
+    root.render(
+      <React.StrictMode>
+        <App />
+      </React.StrictMode>,
+    ),
   );
 }
 
 // Remove the inline boot splash (see index.html) now that the app has mounted.
-// createRoot's initial render commits synchronously, so the app is already in
-// the DOM underneath the overlay - removing it reveals the app with no blank
-// frame.
+// The render above is flushed synchronously, so the identical ShellSkeleton
+// (or the app) is already in the DOM underneath the overlay - removing it
+// reveals the same frame with no blank flash.
 document.querySelector("#boot-splash")?.remove();

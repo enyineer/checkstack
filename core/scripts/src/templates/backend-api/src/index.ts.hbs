@@ -1,0 +1,52 @@
+import { createExtensionPoint } from "@checkstack/backend-api";
+import { defineHook } from "@checkstack/common";
+import { {{pluginNamePascal}}ItemSchema } from "{{commonImport}}";
+import { z } from "zod";
+
+/**
+ * What another plugin contributes to {{pluginTitle}}. Keep this interface small
+ * and implementation-free: {{pluginTitle}}'s backend calls it, the contributing
+ * plugin implements it.
+ */
+export interface {{pluginNamePascal}}Contributor {
+  /** Your local id, e.g. `"items"`; {{pluginTitle}} sees `"my-plugin.items"`. */
+  id: string;
+  /** A one-line description of an item, shown next to it. */
+  describe(args: { itemId: string }): Promise<string>;
+}
+
+export interface {{pluginNamePascal}}ExtensionPoint {
+  register(contributor: {{pluginNamePascal}}Contributor): void;
+}
+
+/**
+ * Contribute to {{pluginTitle}}. The owning backend offers the point in its
+ * `register()`; contributors call `register` from their `init`, in any order.
+ */
+export const {{pluginNameCamel}}ExtensionPoint =
+  createExtensionPoint<{{pluginNamePascal}}ExtensionPoint>({
+    plugin: { pluginId: "{{pluginBaseName}}" },
+    id: "contributor",
+    description: "Contribute to {{pluginTitle}}.",
+    since: "{{version}}",
+    // Your backend receives the id qualified with the contributor's plugin id.
+    // A contributor's unit tests and `doctor` check that nobody uses one twice.
+    contributions: { register: { ids: "qualified" } },
+  });
+
+/**
+ * Hooks other plugins can subscribe to. Declared here (not in the backend) so a
+ * subscriber depends on this contract package, never on `{{scoped pluginBaseName}}-backend`.
+ * Your backend emits each one: see `createItem` in its `service.ts`.
+ */
+export const {{pluginNameCamel}}Hooks = {
+  itemCreated: defineHook({
+    plugin: { pluginId: "{{pluginBaseName}}" },
+    id: "item.created",
+    description: "An item was created.",
+    payload: z.object({ itemId: {{pluginNamePascal}}ItemSchema.shape.id }),
+    // Recorded in the transaction that creates the item, so it is never lost
+    // and never announces an item that was rolled back.
+    outbox: true,
+  }),
+} as const;

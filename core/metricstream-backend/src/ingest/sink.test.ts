@@ -18,6 +18,7 @@ function fakeFlushLoop(): FlushLoop & { calls: number } {
       loop.calls += 1;
     },
     start() {},
+    async drain() {},
     stop() {},
   };
   return loop;
@@ -74,7 +75,46 @@ describe("createMetricSink", () => {
     expect(sink.ingest({ streamId: "s1", datapoints: [] })).toEqual({
       accepted: 0,
       rejected: 0,
+      invalid: 0,
     });
     expect(flushLoop.calls).toBe(0);
+  });
+
+  it("keeps what cannot be stored away from the rest of the batch", () => {
+    const buffer = new IngestBuffer<BufferedDatapoint>({
+      estimateBytes: estimateDatapointBytes,
+    });
+    const sink = createMetricSink({
+      buffer,
+      flushLoop: fakeFlushLoop(),
+      flushThreshold: 100,
+    });
+    const exemplar = { traceId: "a".repeat(32), ts: new Date() };
+    const result = sink.ingest({
+      streamId: "s1",
+      datapoints: [
+        dp("nan", Number.NaN),
+        dp("infinite", Infinity),
+        dp("x".repeat(1025), 1),
+        dp("", 1),
+        {
+          ...dp("good\u0000", 1),
+          unit: "\uD83D",
+          labels: { "k\u0000": "v\uD83D" },
+          exemplars: [
+            { ...exemplar, value: Number.NaN },
+            { ...exemplar, value: 3 },
+          ],
+        },
+      ],
+    });
+    expect(result).toEqual({ accepted: 1, rejected: 0, invalid: 4 });
+    const [stored] = buffer.drain().get("s1") ?? [];
+    expect(stored?.datapoint).toMatchObject({
+      name: "good\uFFFD",
+      unit: "\uFFFD",
+      labels: { "k\uFFFD": "v\uFFFD" },
+      exemplars: [{ value: 3 }],
+    });
   });
 });

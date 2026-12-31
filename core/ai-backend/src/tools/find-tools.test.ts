@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 import type { AuthUser } from "@checkstack/backend-api";
 import type { AiTransport } from "@checkstack/ai-common";
-import type { RegisteredAiTool } from "../tool-registry";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import { createAiToolRegistry } from "../tool-registry";
 import { createAiToolResolver } from "../resolver";
 import { createFindToolsTool, FIND_TOOLS_TOOL_NAME } from "./find-tools";
@@ -13,7 +13,8 @@ function tool(
   extra: Partial<RegisteredAiTool> = {},
 ): RegisteredAiTool {
   return {
-    name,
+    id: name,
+    label: "Test tool",
     description,
     effect: "read",
     input: z.object({}),
@@ -54,7 +55,7 @@ function setup() {
       return resolver.resolveTools(p, { transport });
     },
   });
-  registry.register({ ...find, name: "ai.findTools" } as RegisteredAiTool);
+  registry.register({ ...find, id: "ai.findTools" } as RegisteredAiTool);
   return { find, calls };
 }
 

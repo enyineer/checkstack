@@ -1,0 +1,25 @@
+import { describe, expect, it } from "bun:test";
+import {
+  {{localNamePascal}}WidgetConfigSchema,
+  {{localNamePascal}}WidgetDtoSchema,
+  pluginMetadata,
+} from "./index";
+
+describe("{{pluginBaseName}} common", () => {
+  it("declares the plugin id once", () => {
+    expect(pluginMetadata.pluginId).toBe("{{pluginBaseName}}");
+  });
+
+  it("defaults an empty config so a new block is valid", () => {
+    expect({{localNamePascal}}WidgetConfigSchema.parse({})).toEqual({
+      headline: "",
+      message: "",
+    });
+  });
+
+  it("refuses a public DTO with a field outside the allow-list's bounds", () => {
+    expect(
+      {{localNamePascal}}WidgetDtoSchema.safeParse({ headline: "x".repeat(121), message: "" }).success,
+    ).toBe(false);
+  });
+});

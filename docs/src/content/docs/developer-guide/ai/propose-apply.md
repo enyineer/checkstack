@@ -3,14 +3,16 @@ title: Propose and apply
 description: The two-step propose to apply flow that gates every mutating AI tool behind a single-use token and a human, plus the tool-call audit log.
 ---
 
-Every AI tool declares an `effect`: `read`, `mutate`, or `destructive`. Read tools run directly. Mutating and destructive tools never run directly: they go through a transport-agnostic two-step flow where `propose` runs a dry-run and returns a single-use token, and `apply` consumes the token and commits. This is how the platform keeps a model from silently changing state, and it works identically in the in-app chat and over MCP.
+Every AI tool declares an `effect`: `read`, `mutate`, or `destructive`. Read tools run directly. In chat, mutating and destructive tools go through propose and apply: the user confirms a card. Over MCP, `tools/call` applies the change directly: the client asks its user, and the `writeTools` setting and the write scope of the token limit which tools exist. Both paths are audited and rate limited. This page describes the two steps: `propose` runs a dry-run and returns a single-use token, and `apply` consumes the token and commits.
 
 ## The two steps
 
 1. `propose(toolName, input)` resolves the tool, re-checks authorization against the tool's `requiredAccessRules`, and runs the tool's `dryRun`. The dry-run validates the input without mutating anything (it reuses the mature validation paths, e.g. the automation plugin's `validateDefinition` or the health-check plugin's `validateConfiguration`). On success it persists a `proposed` audit row and returns a proposal token plus a human-readable summary and the validated payload.
 2. `apply(token)` parses the token, fetches the proposal row, verifies the nonce in constant time, checks the TTL and status, re-checks authorization (the principal's rights may have changed since `propose`), then atomically transitions the row to `applied` and runs the tool's `execute`. `apply` executes ONLY the server-stored `proposedPayload` captured at `propose` time; it never accepts caller-supplied arguments. As a belt-and-suspenders guard the stored payload is re-parsed against the tool's input schema immediately before `execute`, so a payload that no longer satisfies an evolved schema is rejected rather than run.
 
-In chat, the summary and payload render a confirm card between the two steps. Over MCP, `propose` returns the token and the client calls `apply` as a follow-up (MCP client elicitation is not universal, so the token is the consent gate).
+An unattended run (the `ai_analyze` automation step) has no proposal. The tool executor runs a write's `dryRun` right before its `execute` there, so the same checks reject an invalid draft and the model reads its issues. Keep a `dryRun` free of side effects.
+
+In chat, the summary and payload render a confirm card between the two steps. An MCP client does not see them: its `tools/call` applies the change in one request (see [MCP server](/checkstack/developer-guide/ai/mcp-server/)).
 
 ```ts
 // Step 1 — never mutates.
@@ -36,7 +38,7 @@ In chat, a `ToolValidationError` is caught and fed back to the MODEL. Because th
 
 A confirm card is the opposite case: the proposal genuinely SUCCEEDED, so it stays a success result, and it carries a structured `status: "awaiting_operator"` field. The model keys on that state (rather than parsing the prose `note`) to know the proposal landed and it must stop re-proposing and wait for the operator's decision.
 
-Any plugin's proposable tool gets this behavior for free by throwing `ToolValidationError` (exported from `@checkstack/ai-backend`) from its `dryRun` when the model's input is semantically invalid.
+Any plugin's proposable tool gets this behavior for free by throwing `ToolValidationError` (exported from `@checkstack/ai-backend-api`) from its `dryRun` when the model's input is semantically invalid.
 
 ## The proposal token
 
@@ -53,7 +55,7 @@ A background sweep flips expired `proposed` rows to `expired`, keeping them as a
 
 ## The flagship flow: automation.propose
 
-`automation.propose` is a hand-authored tool that now lives in and registers from **automation-backend** via `aiToolExtensionPoint` (see [Registering tools](/checkstack/developer-guide/ai/registering-tools/)); `ai-backend` no longer owns it. The model authors a structured draft automation definition; the tool validates it against the live trigger and action registries (the automation plugin's `validateDefinition` dry-run) and returns the validated draft. It never creates an automation at `propose` time. A human reviews the draft (in chat, the confirm card deep-links into the collapsed-card automation editor seeded with the draft) and applies it; only then does `apply` call `createAutomation`.
+`automation.propose` is a hand-authored tool that lives in and registers from **automation-backend** via `aiToolExtensionPoint` (see [Registering tools](/checkstack/developer-guide/ai/registering-tools/)); `ai-backend` does not own it. The model authors a structured draft automation definition; the tool validates it against the live trigger and action registries (the automation plugin's `validateDefinition` dry-run) and returns the validated draft. It never creates an automation at `propose` time. A human reviews the draft (in chat, the confirm card deep-links into the collapsed-card automation editor seeded with the draft) and applies it; only then does `apply` call `createAutomation`.
 
 ```ts
 // effect: "mutate"; requiredAccessRules: ["automation.automation.manage"]
@@ -91,7 +93,7 @@ So an agent setting up several checks with custom thresholds needs one `healthch
 ```json
 {
   "name": "API status",
-  "strategyId": "http",
+  "strategyId": "healthcheck-http.http",
   "config": {},
   "intervalSeconds": 60,
   "collectors": [
@@ -100,21 +102,22 @@ So an agent setting up several checks with custom thresholds needs one `healthch
   "assignToSystemId": "<system uuid>",
   "stateThresholds": {
     "mode": "consecutive",
-    "healthy": { "minSuccessCount": 1 },
     "degraded": { "minFailureCount": 2 },
     "unhealthy": { "minFailureCount": 3 }
   },
+  "recoverySeconds": 600,
   "notificationPolicy": { "suppressDeEscalations": true }
 }
 ```
 
 The `dryRun` validates these options together with the configuration and reports every issue at once, each with a path and a fix:
 
-- `stateThresholds` or `notificationPolicy` without `assignToSystemId` is rejected, because there is no assignment to apply them to.
+- `stateThresholds`, `recoverySeconds` or `notificationPolicy` without `assignToSystemId` is rejected, because there is no assignment to apply them to.
 - A malformed shape (unknown `mode`, a count below 1, a `windowSize` outside 3-100) is rejected with the field path.
+- A `recoverySeconds` outside 60 (1 minute) to 86400 (24 hours) is rejected. Omit it for Automatic (about two runs, between 2 and 30 minutes).
 - A threshold that can never be reached is rejected: `degraded.minFailureCount` above `unhealthy.minFailureCount`, or a `window` mode failure count above `windowSize`.
 
-The confirm card lists the target system, the thresholds and the notification policy (or `default` when omitted), and the summary describes them in plain words.
+The confirm card lists the target system, the thresholds, the recovery time and the notification policy (or `default` when omitted), and the summary describes them in plain words.
 
 ## Full CRUD: update and delete tools
 
@@ -130,13 +133,34 @@ Beyond create, the assistant has update and delete tools for both resource types
 
 ## Always-visible changes: diffs and the applied card
 
-A change is always shown to the operator, in BOTH modes. An update tool's `dryRun` computes a before -> after field diff (`computeFieldDiff`) and returns it on the proposal preview; it threads through `ProposeResult` to the chat card. In approve mode the confirm card renders that diff (instead of the full payload) so the operator sees exactly what changes before approving. In auto mode the change auto-applies, but the result is NOT silent: the tool returns an `AutoAppliedResult` (`__applied: true`) carrying the same summary + diff, and the chat renders a read-only "Applied" card so the operator still sees what was created or changed. A create has no diff (the whole payload is new), so its card shows the created object.
+A change is always shown to the operator, in BOTH modes. An update tool's `dryRun` computes a before -> after field diff (`computeFieldDiff`) and returns it as `diff` on the proposal preview. The platform turns it into `changes`, rows of `{ label, before, after }` in the words of the tool's input schema (field titles, enum titles, durations, names instead of ids), and `ProposeResult` carries those to the chat card. Set `label` on a diff field whose `path` contains an id, and `schema` when the tool's input schema leaves the value open. In approve mode the confirm card shows those rows (instead of the full payload) so the operator sees exactly what changes before approving. In auto mode the change auto-applies, but the result is NOT silent: the tool returns an `AutoAppliedResult` (`__applied: true`) carrying the same summary + `changes`, and the chat renders a read-only "Applied" card so the operator still sees what was created or changed. A create has no diff (the whole payload is new), so its card shows readable rows of what will be created.
 
 ```ts
-// dryRun -> AiProposalPreview { summary, payload, diff? }
-// approve mode: ConfirmCardResult { __confirm, ..., diff? }  -> confirm card + diff
-// auto mode:    AutoAppliedResult { __applied, summary, result, diff? } -> read-only applied card
+// dryRun -> AiProposalPreview { summary, payload, diff?, details? }
+// approve mode: ConfirmCardResult { __confirm, ..., diff?, details } -> confirm card
+// auto mode:    AutoAppliedResult { __applied, summary, result, diff?, details } -> read-only applied card
 ```
+
+### Readable previews, raw JSON behind "Raw"
+
+A card never shows the raw payload by default: ids, internal strategy ids, an empty `config` and escaped YAML say nothing to a reviewer. Every proposal carries `details`, a list of `{ label, value, multiline? }` rows the card renders, and the raw payload sits behind a "Raw" toggle.
+
+- A tool that understands its draft supplies its own `details` from `dryRun`. `healthcheck.propose` lists the check's name, its type (the strategy label), the interval, each collector's settings (the real target, such as the request URL), the rules, and the system it is assigned to by name.
+- Every other mutate tool, including the ones projected from a contract's `meta.ai`, gets rows derived by the propose/apply service (`previewDetailsFor`): `buildPreviewDetails` from `@checkstack/ai-common` walks the payload with the tool's input JSON Schema, takes labels from the schema's titles (else humanized keys), enum labels from `x-enum-labels`, masks `x-secret` fields but keeps the name of a stored secret they refer to (`${{ secrets.NAME }}`), and shows names instead of ids. No card shows a record id, whether the tool is generated or hand-authored: the service names them as the calling user before anything is shown, and rewrites the tool's own summary and rows (see [Registering tools](/checkstack/developer-guide/ai/registering-tools/#name-the-records-on-the-confirm-card)).
+
+```ts
+return {
+  summary,
+  payload: draft,
+  details: [
+    { label: "Type", value: strategy.displayName },
+    { label: "HTTP request > URL", value: "https://checkout.example.test/healthz" },
+    { label: "Assigned to", value: "Checkout API" },
+  ],
+};
+```
+
+`healthcheck.propose` also rejects a draft that would validate but probe nothing (`draftTargetIssues`): a config key the strategy's current schema does not declare (strict validation migrates a draft as a v1 config, and a moved field such as the HTTP strategy's old `config.url` would be dropped silently) and a draft with no collector for a strategy whose every template starts with one.
 
 ## Authorization: every tool call runs as the originating user
 
@@ -150,7 +174,8 @@ Because the second layer re-enters as the user, a tool can never broaden access 
 Tools register from many plugins (see [Registering tools](/checkstack/developer-guide/ai/registering-tools/)) rather than from a single central spot in `ai-backend`, and every registered tool, wherever it is owned, falls into one category:
 
 - **Mutating tools** (`effect !== "read"`, e.g. `automation.propose`, `healthcheck.propose`/`.update`/`.delete`, `incident.create`/`.update`/`.delete`/`.addUpdate`/`.resolve`/`.addLink`/`.removeLink`, `maintenance.create`/`.update`/`.delete`/`.addUpdate`/`.close`/`.addLink`/`.removeLink`, `catalog.createSystem`/`.updateSystem`/`.deleteSystem`/`.createGroup`/`.updateGroup`/`.deleteGroup`/`.addSystemToGroup`/`.removeSystemFromGroup`) route through the propose/apply service, which re-checks `isAllowed` at both `propose` and `apply`, then runs `dryRun`/`execute` with the user-scoped client (so the underlying create/update/delete RPC enforces handler authz as the user). Each is owned by its plugin and registered via `aiToolExtensionPoint`. A `create`/`update`/`addUpdate`/`resolve`/`close`/`addLink` is `mutate`; a `delete`/`removeLink` is `destructive` (always confirm-gated). Update tools dry-run against the live record and surface a before -> after diff on the card.
-- **Composite read tools** (`getScriptContext`, `testScript`, `listCapabilities`, `getCapabilitySchema`, plus `ai-backend`'s own `ai.searchDocs` / `ai.getDoc` / `ai.probeUrl`) run their own `execute` with the user-scoped client; the resolver gate plus that user-scoped fan-out are the authorization authority.
+- **Tools that test something** (`testScript`, `ai.probeUrl`, `healthcheck.testNow`) store nothing, but are `mutate`: they contact an address or run code that the model wrote.
+- **Composite read tools** (`getScriptContext`, `listCapabilities`, `getCapabilitySchema`, plus `ai-backend`'s own `ai.searchDocs` / `ai.getDoc`) run their own `execute` with the user-scoped client; the resolver gate plus that user-scoped fan-out are the authorization authority.
 - **Projected read tools** (`incident.list` / `incident.get`, `healthcheck.status`, `anomaly.list`, `maintenance.list` / `maintenance.get`, `catalog.listSystems` / `catalog.listGroups`, `slo.listObjectives`, `dependency.list`) are auto-projected from their contracts' `ai` metadata; `ai-backend` re-syncs them in `afterPluginsReady` and on contract changes. Each carries its source procedure's own access rules and runs through the shared `executeTool` as the logged-in principal, so handler-side authz holds. Projected mutate/destructive tools get a generic zod-validating `dryRun`. (`catalog.listSystems` in particular lets the assistant resolve a system name to its id before creating an incident, maintenance, or health check.)
 
 This invariant is regression-guarded per owner. `ai-backend`'s own tools are covered by `core/ai-backend/src/tools/tool-set.e2e.test.ts` and `core/ai-backend/src/hardening/handler-authz.test.ts`, while each plugin tests the tools and projections it registers, so a tool offered to a principal who lacks its rules fails the suite rather than silently bypassing authz.
@@ -161,10 +186,12 @@ Every tool invocation across both transports writes an `ai_tool_calls` row, whic
 
 - `read` tools write a row with status `executed`.
 - `propose` writes a `proposed` row; `apply` transitions it to `applied`; a failed `execute` is recorded as `failed`; an unconsumed proposal ages to `expired`.
-- The row stores a SHA-256 `argsHash` of the canonical-JSON arguments, never the raw arguments (they may carry PII or secrets). The `proposedPayload` column holds the validated, ready-to-apply payload captured at `propose` time.
+- The row stores a SHA-256 `argsHash` of the canonical-JSON arguments, never the raw arguments (they may carry PII or secrets). The `proposedPayload` column holds the validated, ready-to-apply payload captured at `propose` time, encrypted with the platform key. It is cleared as soon as the proposal is applied, fails or expires.
+- Secrets in the arguments never reach the card, the audit row or the stored conversation. A field is a secret when the input schema marks it with `secret()`, when the schema of the plugin config it belongs to does, or, in a config no schema describes, when its name says so (`password`, `token`, `apiKey`). Mark every secret input of a procedure with `secret()`.
+- The result of an applied chat proposal is kept for one hour, so the turn after the card can use it. A failed `execute` sets the status `failed` with the error.
 - The proposer is recorded in `principalKind`/`principalId`. The principal that actually consumes the token at `apply` is recorded separately in `appliedByKind`/`appliedById`. These are normally identical, but a cross-principal apply is RECORDED rather than rejected: the single-use 256-bit token plus the live authorization re-check already hold the security invariant, so the audit log simply attributes the apply to the real applier instead of silently crediting the proposer.
 
-The platform emits an `ai.toolCalled` hook on the shared event bus for each call, carrying only metadata (`principalKind`, `principalId`, `transport`, `toolName`, `effect`, `status`) and never arguments or results. Subscribers react to the fact of a call, not its contents.
+The platform emits an `ai.tool.called` hook on the shared event bus for each call, carrying only metadata (`principalKind`, `principalId`, `transport`, `toolName`, `effect`, `status`) and never arguments or results. Subscribers react to the fact of a call, not its contents.
 
 ## Per-principal tool rate-limit budgets
 
@@ -176,7 +203,7 @@ await enforceToolBudget({ db, principal, max: 60, windowMs: 60_000 });
 // throws ToolBudgetExceededError when over budget
 ```
 
-Because the count is read from the same shared table every pod writes to, the cap holds across all pods. An in-memory per-pod limiter would let N pods each allow the cap (N times the intended limit), which a single-process test would never catch, so the limiter is Postgres-backed by design. This mirrors the Phase 2 DCR rate-limiter pattern. Over MCP an over-budget call returns a JSON-RPC rate-limited error (HTTP 429); in chat it surfaces as a friendly error in the stream.
+Because the count is read from the same shared table every pod writes to, the cap holds across all pods. An in-memory per-pod limiter would let N pods each allow the cap (N times the intended limit), which a single-process test would never catch, so the limiter is Postgres-backed by design. Over MCP an over-budget call returns a JSON-RPC rate-limited error (HTTP 429); in chat it surfaces as a friendly error in the stream.
 
 ## State and scale
 
@@ -184,6 +211,6 @@ The audit log, the proposal tokens, and the rate-limit budget counter all live i
 
 ## Related
 
-Proposable tools come from the [tool registry](/checkstack/developer-guide/ai/tool-registry/); the [internal chat](/checkstack/developer-guide/ai/chat/) renders the proposal as a confirm card and the [MCP server](/checkstack/developer-guide/ai/mcp-server/) returns it for a follow-up `apply`. The token lifecycle (single-use, expiry, constant-time nonce) is regression-guarded in `core/ai-backend/src/propose-apply/`, and the per-principal budget is verified cross-pod in `core/ai-backend/src/rate-limit/tool-budget.it.test.ts`. See the [AI platform overview](/checkstack/developer-guide/ai/) for the full security model.
+Proposable tools come from the [tool registry](/checkstack/developer-guide/ai/tool-registry/); the [internal chat](/checkstack/developer-guide/ai/chat/) renders the proposal as a confirm card and the [MCP server](/checkstack/developer-guide/ai/mcp-server/) applies the change directly. The token lifecycle (single-use, expiry, constant-time nonce) is regression-guarded in `core/ai-backend/src/propose-apply/`, and the per-principal budget is verified cross-pod in `core/ai-backend/src/rate-limit/tool-budget.it.test.ts`. See the [AI platform overview](/checkstack/developer-guide/ai/) for the full security model.
 
 In chat, the [permission mode](/checkstack/developer-guide/ai/permission-mode/) decides whether a `mutate` tool's proposal is auto-applied server-side (`auto`) or surfaced as a confirm card (`approve`). It reuses this exact apply path, so a destructive tool always requires a human apply regardless of the mode.

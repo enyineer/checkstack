@@ -2,6 +2,7 @@ import type { PluginMetadata } from "@checkstack/common";
 
 export const pluginMetadata: PluginMetadata = {
   pluginId: "k8s-events",
+  title: "Kubernetes events",
 };
 
 /** Local source-type id (qualified with the plugin id at registration). */

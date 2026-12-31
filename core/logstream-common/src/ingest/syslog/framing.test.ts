@@ -57,4 +57,18 @@ describe("SyslogFramer", () => {
     expect(second.reset).toBe(false);
     expect(second.messages).toEqual([body]);
   });
+
+  it("does not buffer a length prefix that never ends", () => {
+    const framer = new SyslogFramer();
+    const digits = enc("1".repeat(64 * 1024));
+    for (let i = 0; i < 320; i += 1) {
+      expect(framer.push(digits)).toEqual({ messages: [], reset: true });
+    }
+    // A prefix split over many reads is cut off just the same.
+    const slow = Array.from({ length: 9 }, () => framer.push(enc("1")).reset);
+    expect(slow).toEqual([...Array.from({ length: 8 }, () => false), true]);
+
+    const body = "<11>1 recovered";
+    expect(framer.push(enc(`${body.length} ${body}`)).messages).toEqual([body]);
+  });
 });

@@ -1,7 +1,6 @@
 import { describe, it, expect, mock } from "bun:test";
 import { createThemeRouter } from "./router";
-import { createMockRpcContext } from "@checkstack/backend-api";
-import { createMockDb } from "@checkstack/test-utils-backend";
+import { createMockRpcContext, createMockDb } from "@checkstack/test-utils-backend";
 import { call } from "@orpc/server";
 
 describe("Theme Router", () => {

@@ -14,9 +14,17 @@ import {
   hasCatalogFilters,
   catalogFacetIds,
   DEFAULT_VIEW_STATE,
-  NO_CATALOG_FILTERS,
   BROWSE_PARAM,
+  type CatalogFilters,
 } from "./browseState.logic";
+
+/** The unconstrained filters. */
+const NO_CATALOG_FILTERS: CatalogFilters = {
+  query: "",
+  group: null,
+  health: null,
+  tag: null,
+};
 
 /** Build a `params.get`-style reader from a plain record. */
 function reader(record: Record<string, string>) {

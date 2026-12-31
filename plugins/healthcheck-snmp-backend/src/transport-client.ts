@@ -1,4 +1,5 @@
-import type { TransportClient } from "@checkstack/common";
+import { defineTransportPlugin, type TransportClient } from "@checkstack/common";
+import { pluginMetadata } from "./plugin-metadata";
 
 /**
  * A single SNMP GET operation: which OID to read from the already-connected
@@ -6,9 +7,34 @@ import type { TransportClient } from "@checkstack/common";
  * strategy's `createClient`, so a request only carries the operation itself
  * (mirrors the Redis `RedisCommand` shape).
  */
-export interface SnmpRequest {
+export interface SnmpGetRequest {
+  operation?: "get";
   /** Object identifier to read, e.g. `1.3.6.1.2.1.1.3.0` (sysUpTime). */
   oid: string;
+}
+
+/** Read several OIDs in as few requests as the agent allows. */
+export interface SnmpGetManyRequest {
+  operation: "getMany";
+  oids: string[];
+}
+
+/** Walk a subtree. Stops (and reports `truncated`) after `maxEntries` rows. */
+export interface SnmpWalkRequest {
+  operation: "walk";
+  oid: string;
+  maxEntries: number;
+}
+
+export type SnmpRequest = SnmpGetRequest | SnmpGetManyRequest | SnmpWalkRequest;
+
+/** One OID of a multi-OID read or a walk, normalized and assertable. */
+export interface SnmpVarbindResult {
+  oid: string;
+  /** SNMP type name or exception sentinel (`noSuchInstance`, ...). */
+  valueType: string;
+  value?: number;
+  valueString: string;
 }
 
 /**
@@ -41,6 +67,10 @@ export interface SnmpResult {
   valueType: string;
   /** Round-trip time of the GET in milliseconds. */
   responseTimeMs: number;
+  /** `getMany` and `walk`: every returned OID, in agent order. */
+  varbinds?: SnmpVarbindResult[];
+  /** `walk`: the subtree had more rows than `maxEntries`. */
+  truncated?: boolean;
   /** Set ONLY when the probe could not complete (transport failure). */
   error?: string;
 }
@@ -49,3 +79,11 @@ export interface SnmpResult {
  * SNMP transport client for collector execution.
  */
 export type SnmpTransportClient = TransportClient<SnmpRequest, SnmpResult>;
+
+/**
+ * The SNMP strategy plugin, typed by its transport client. Collectors list
+ * it in `supportedPlugins`; the strategy declares it as its `transport`.
+ */
+export const snmpTransportPlugin = defineTransportPlugin<SnmpTransportClient>({
+  pluginMetadata,
+});

@@ -22,6 +22,18 @@ class FakeRawSession extends EventEmitter implements RawSnmpSession {
       { oid: "1.3.6.1.2.1.1.3.0", type: SnmpType.Integer, value: 7 },
     ]);
   }
+
+  subtree(
+    _oid: string,
+    _maxRepetitions: number,
+    feedCallback: (varbinds: Varbind[]) => boolean | void,
+    doneCallback: (error: Error | null) => void,
+  ): void {
+    feedCallback([
+      { oid: "1.3.6.1.2.1.1.3.0", type: SnmpType.Integer, value: 7 },
+    ]);
+    doneCallback(null);
+  }
 }
 
 const config = snmpConfigSchema.parse({ host: "127.0.0.1" });
@@ -67,5 +79,47 @@ describe("createSnmpSession error containment", () => {
     expect(varbind.value).toBe(7);
 
     session.close();
+  });
+});
+
+describe("an OID an SNMPv1 agent does not have", () => {
+  /** Answers like a v1 agent: the whole request fails, naming one OID. */
+  class V1Agent extends FakeRawSession {
+    override get(
+      oids: string[],
+      callback: Parameters<RawSnmpSession["get"]>[1],
+    ): void {
+      const missing = oids.find((oid) => oid.startsWith("1.9."));
+      if (missing) {
+        callback(
+          Object.assign(new Error(`NoSuchName: ${missing}`), { status: 2 }),
+          [],
+        );
+        return;
+      }
+      callback(
+        null,
+        oids.map((oid) => ({ oid, type: SnmpType.Integer, value: 7 })),
+      );
+    }
+  }
+  const open = () =>
+    createSnmpSession({ config, rawSessionFactory: () => new V1Agent() });
+
+  it("is noSuchObject, not a transport failure", async () => {
+    await expect(open().get("1.9.0")).resolves.toEqual({
+      type: SnmpType.NoSuchObject,
+      value: null,
+    });
+  });
+
+  it("does not take the other OIDs of the request with it", async () => {
+    const varbinds = await open().getMany(["1.1.0", "1.9.1", "1.2.0", "1.9.2"]);
+    expect(varbinds.map((v) => [v.oid, v.type])).toEqual([
+      ["1.1.0", SnmpType.Integer],
+      ["1.9.1", SnmpType.NoSuchObject],
+      ["1.2.0", SnmpType.Integer],
+      ["1.9.2", SnmpType.NoSuchObject],
+    ]);
   });
 });

@@ -7,20 +7,20 @@ import {
   type DistributionSlice,
   type LaidOutDistributionSlice,
 } from "./chart-math";
+import { ChartNoData } from "./ChartNoData";
 import { ChartTooltip } from "./ChartTooltip";
+import { SeriesFill, SeriesSwatch } from "./SeriesSwatch";
+import { OTHER_SERIES_STYLE, seriesStyle, type SeriesStyle } from "./chart-palette";
+import { formatNumber, formatShare } from "../../formatting/number";
 
-/** Categorical palette cycled across slices; "Other" is always muted. */
-const SLICE_FILLS = [
-  "hsl(var(--chart-1))",
-  "hsl(var(--chart-2))",
-  "hsl(var(--chart-3))",
-  "hsl(var(--chart-4))",
-  "hsl(var(--chart-5))",
-];
-
-function sliceFill({ slice, index }: { slice: LaidOutDistributionSlice; index: number }): string {
-  if (slice.id === DISTRIBUTION_OTHER_ID) return "hsl(var(--muted-foreground))";
-  return SLICE_FILLS[index % SLICE_FILLS.length];
+function sliceStyle({
+  slice,
+  index,
+}: {
+  slice: LaidOutDistributionSlice;
+  index: number;
+}): SeriesStyle {
+  return slice.id === DISTRIBUTION_OTHER_ID ? OTHER_SERIES_STYLE : seriesStyle({ index });
 }
 
 export interface DistributionBarProps {
@@ -29,6 +29,8 @@ export interface DistributionBarProps {
   maxSlices?: number;
   /** Format a slice's value for the legend/tooltip. Defaults to count + %. */
   formatValue?: (props: { value: number; fraction: number }) => string;
+  /** Show the legend under the bar. Defaults to true; false gives the bare bar (collapsed tiles). */
+  showLegend?: boolean;
   /** Bar height in px. Defaults to 12. */
   height?: number;
   /** Accessible label describing what is distributed. */
@@ -42,19 +44,20 @@ const defaultFormatValue = ({
 }: {
   value: number;
   fraction: number;
-}): string => `${value} (${Math.round(fraction * 100)}%)`;
+}): string => `${formatNumber(value)} (${formatShare({ fraction })})`;
 
 /**
  * Horizontal stacked distribution bar + legend: every segment sits on one
  * shared length scale so shares are directly comparable (unlike a pie).
- * Segments cycle the categorical chart palette; the synthetic "Other" tail is
- * always muted. Hover shows the shared `ChartTooltip`; the legend carries the
- * same values so nothing is hover-only.
+ * Segments use the shared categorical series palette ; the "Other (N)"
+ * tail is always the gray, striped `--chart-other`. Hover shows the shared
+ * `ChartTooltip`; the legend carries the same values so nothing is hover-only.
  */
 export const DistributionBar: React.FC<DistributionBarProps> = ({
   slices,
   maxSlices = 8,
   formatValue = defaultFormatValue,
+  showLegend = true,
   height = 12,
   ariaLabel,
   className,
@@ -70,18 +73,7 @@ export const DistributionBar: React.FC<DistributionBarProps> = ({
     useSliceHover({ slices: layout.slices });
 
   if (layout.slices.length === 0) {
-    return (
-      <div
-        role="img"
-        aria-label={`${ariaLabel}: no data`}
-        className={cn(
-          "flex items-center justify-center rounded-[var(--d-card-r)] bg-[hsl(var(--surface-inset))] px-3 py-4 text-sm text-muted-foreground",
-          className,
-        )}
-      >
-        No data
-      </div>
-    );
+    return <ChartNoData ariaLabel={ariaLabel} height={52} className={className} />;
   }
 
   const hovered = hoverIndex === null ? undefined : layout.slices[hoverIndex];
@@ -99,7 +91,7 @@ export const DistributionBar: React.FC<DistributionBarProps> = ({
       >
         <div
           className={cn(
-            "flex w-full overflow-hidden rounded-full bg-[hsl(var(--surface-inset))]",
+            "flex w-full overflow-hidden rounded-sm bg-[hsl(var(--surface-inset))]",
             !isLowPower && "animate-in fade-in duration-300",
           )}
           style={{ height }}
@@ -109,12 +101,22 @@ export const DistributionBar: React.FC<DistributionBarProps> = ({
               key={slice.id}
               style={{
                 width: `${(slice.fraction * 100).toFixed(3)}%`,
-                backgroundColor: sliceFill({ slice, index: i }),
+                // A tiny share stays visible.
+                minWidth: 3,
                 opacity: hoverIndex !== null && hoverIndex !== i ? 0.45 : 1,
               }}
-              className={cn(!isLowPower && "transition-opacity duration-100")}
+              // A hairline in the card color keeps neighboring slices apart.
+              className={cn(
+                "border-r border-card last:border-r-0",
+                !isLowPower && "transition-opacity duration-100",
+              )}
               title={`${slice.label}: ${formatValue({ value: slice.value, fraction: slice.fraction })}`}
-            />
+            >
+              <SeriesFill
+                color={sliceStyle({ slice, index: i }).color}
+                dash={sliceStyle({ slice, index: i }).dash}
+              />
+            </div>
           ))}
         </div>
         {hovered && (
@@ -130,6 +132,9 @@ export const DistributionBar: React.FC<DistributionBarProps> = ({
                 {
                   id: hovered.id,
                   label: hovered.label,
+                  filled: true,
+                  color: sliceStyle({ slice: hovered, index: hoverIndex ?? 0 }).color,
+                  dash: sliceStyle({ slice: hovered, index: hoverIndex ?? 0 }).dash,
                   value: formatValue({
                     value: hovered.value,
                     fraction: hovered.fraction,
@@ -140,21 +145,23 @@ export const DistributionBar: React.FC<DistributionBarProps> = ({
           </div>
         )}
       </div>
+      {showLegend && (
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
         {layout.slices.map((slice, i) => (
-          <li key={slice.id} className="flex items-center gap-1.5">
-            <span
-              className="h-2 w-2 shrink-0 rounded-full"
-              style={{ backgroundColor: sliceFill({ slice, index: i }) }}
-              aria-hidden
+          <li key={slice.id} className="flex min-w-0 max-w-full items-center gap-1.5">
+            <SeriesSwatch
+              filled
+              color={sliceStyle({ slice, index: i }).color}
+              dash={sliceStyle({ slice, index: i }).dash}
             />
-            <span className="text-muted-foreground">{slice.label}</span>
+            <span className="min-w-0 break-words text-muted-foreground">{slice.label}</span>
             <span className="font-medium tabular-nums">
               {formatValue({ value: slice.value, fraction: slice.fraction })}
             </span>
           </li>
         ))}
       </ul>
+      )}
     </div>
   );
 };

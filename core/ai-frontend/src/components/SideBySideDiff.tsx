@@ -8,12 +8,14 @@ type Kind = DiffLine["kind"];
 function lineBg({ side, kind }: { side: Side; kind: Kind }): string {
   if (kind === "equal") return "";
   if (side === "left") {
+    // ui-kit-allow: tinted-status-fill a diff's red/green line tint IS the content (paired with +/- markers and gutters)
     return kind === "added" ? "bg-muted/30" : "bg-destructive/10";
   }
+  // ui-kit-allow: tinted-status-fill a diff's red/green line tint IS the content (paired with +/- markers and gutters)
   return kind === "removed" ? "bg-muted/30" : "bg-success/10";
 }
 
-/** Line-number gutter text colour, matching the line tint. */
+/** Line-number gutter text color, matching the line tint. */
 function gutterText({ side, kind }: { side: Side; kind: Kind }): string {
   if (kind === "equal") return "text-muted-foreground/70";
   if (side === "left") {
@@ -38,6 +40,7 @@ function Segments({
   side: Side;
 }) {
   if (!segments) return null;
+  // ui-kit-allow: tinted-status-fill word-level diff highlight is the content, not decoration
   const strong = side === "left" ? "bg-destructive/30" : "bg-success/40";
   return (
     <>
@@ -81,6 +84,7 @@ function Code({
       <span aria-hidden className="w-2 shrink-0 select-none text-center opacity-70">
         {marker({ side, kind })}
       </span>
+      {/* ui-kit-allow: raw-pre diff line: a per-line <pre> inside the diff grid, not a code block */}
       <pre className="m-0 min-w-0 flex-1 whitespace-pre-wrap break-words">
         <Segments segments={segments} side={side} />
       </pre>

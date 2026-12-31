@@ -44,7 +44,7 @@ describe("sortEntitiesByDependency", () => {
     // System references Healthcheck — should come after it
     const system = makeEntity("System", "payment-service", {
       healthchecks: [
-        { ref: { kind: "Healthcheck", name: "db-check" } },
+        { ref: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "db-check" } },
       ],
     });
     const healthcheck = makeEntity("Healthcheck", "db-check");
@@ -62,10 +62,10 @@ describe("sortEntitiesByDependency", () => {
 
   it("handles a chain of dependencies (A → B → C)", () => {
     const a = makeEntity("Kind-A", "a", {
-      dep: { kind: "Kind-B", name: "b" },
+      dep: { apiVersion: "checkstack.dev/v1", kind: "Kind-B", name: "b" },
     });
     const b = makeEntity("Kind-B", "b", {
-      dep: { kind: "Kind-C", name: "c" },
+      dep: { apiVersion: "checkstack.dev/v1", kind: "Kind-C", name: "c" },
     });
     const c = makeEntity("Kind-C", "c");
 
@@ -78,7 +78,7 @@ describe("sortEntitiesByDependency", () => {
 
   it("ignores refs to entities not in the collected set", () => {
     const system = makeEntity("System", "my-sys", {
-      ext: { kind: "Healthcheck", name: "external-check" },
+      ext: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "external-check" },
     });
     const other = makeEntity("System", "other-sys");
 
@@ -95,10 +95,10 @@ describe("sortEntitiesByDependency", () => {
 
   it("throws on dependency cycles", () => {
     const a = makeEntity("Kind-A", "a", {
-      dep: { kind: "Kind-B", name: "b" },
+      dep: { apiVersion: "checkstack.dev/v1", kind: "Kind-B", name: "b" },
     });
     const b = makeEntity("Kind-B", "b", {
-      dep: { kind: "Kind-A", name: "a" },
+      dep: { apiVersion: "checkstack.dev/v1", kind: "Kind-A", name: "a" },
     });
 
     expect(() =>
@@ -112,7 +112,7 @@ describe("sortEntitiesByDependency", () => {
     const hc2 = makeEntity("Healthcheck", "hc-beta");
     const hc3 = makeEntity("Healthcheck", "hc-gamma");
     const sys = makeEntity("System", "my-sys", {
-      checks: [{ ref: { kind: "Healthcheck", name: "hc-beta" } }],
+      checks: [{ ref: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "hc-beta" } }],
     });
 
     const sorted = sortEntitiesByDependency({
@@ -132,7 +132,7 @@ describe("sortEntitiesByDependency", () => {
   it("does not treat self-references as dependencies", () => {
     // An entity referencing itself should not create a cycle
     const entity = makeEntity("System", "self-referencing", {
-      self: { kind: "System", name: "self-referencing" },
+      self: { apiVersion: "checkstack.dev/v1", kind: "System", name: "self-referencing" },
     });
 
     const sorted = sortEntitiesByDependency({ entities: [entity] });
@@ -160,7 +160,7 @@ describe("sortEntitiesByDependency — YAML edge cases", () => {
     const system = makeEntity("System", "payment-service", {
       description: "Payment processing",
       healthchecks: [
-        { ref: { kind: "Healthcheck", name: "payment-db-check" } },
+        { ref: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "payment-db-check" } },
       ],
     });
     const healthcheck = makeEntity("Healthcheck", "payment-db-check", {
@@ -188,9 +188,9 @@ describe("sortEntitiesByDependency — YAML edge cases", () => {
   it("handles a System with multiple cross-file Healthcheck refs", () => {
     const sys = makeEntity("System", "api-gateway", {
       healthchecks: [
-        { ref: { kind: "Healthcheck", name: "http-check" } },
-        { ref: { kind: "Healthcheck", name: "dns-check" } },
-        { ref: { kind: "Healthcheck", name: "tls-check" } },
+        { ref: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "http-check" } },
+        { ref: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "dns-check" } },
+        { ref: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "tls-check" } },
       ],
     });
     const hcHttp = makeEntity("Healthcheck", "http-check", {
@@ -233,12 +233,12 @@ describe("sortEntitiesByDependency — YAML edge cases", () => {
     });
     const sysA = makeEntity("System", "billing-service", {
       healthchecks: [
-        { ref: { kind: "Healthcheck", name: "shared-db-check" } },
+        { ref: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "shared-db-check" } },
       ],
     });
     const sysB = makeEntity("System", "inventory-service", {
       healthchecks: [
-        { ref: { kind: "Healthcheck", name: "shared-db-check" } },
+        { ref: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "shared-db-check" } },
       ],
     });
 
@@ -264,19 +264,19 @@ describe("sortEntitiesByDependency — YAML edge cases", () => {
     const hcA = makeEntity("Healthcheck", "server-a-check", {
       strategy: "http",
       collectors: [
-        { ref: { kind: "Collector", name: "hardware-cpu" } },
+        { ref: { apiVersion: "checkstack.dev/v1", kind: "Collector", name: "hardware-cpu" } },
       ],
     });
     const hcB = makeEntity("Healthcheck", "server-b-check", {
       strategy: "http",
       collectors: [
-        { ref: { kind: "Collector", name: "hardware-cpu" } },
+        { ref: { apiVersion: "checkstack.dev/v1", kind: "Collector", name: "hardware-cpu" } },
       ],
     });
     const sys = makeEntity("System", "cluster", {
       healthchecks: [
-        { ref: { kind: "Healthcheck", name: "server-a-check" } },
-        { ref: { kind: "Healthcheck", name: "server-b-check" } },
+        { ref: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "server-a-check" } },
+        { ref: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "server-b-check" } },
       ],
     });
 
@@ -307,7 +307,7 @@ describe("sortEntitiesByDependency — YAML edge cases", () => {
     });
     const sys = makeEntity("System", "dependent-sys", {
       healthchecks: [
-        { ref: { kind: "Healthcheck", name: "dep-check" } },
+        { ref: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "dep-check" } },
       ],
     });
 
@@ -329,13 +329,13 @@ describe("sortEntitiesByDependency — YAML edge cases", () => {
    */
   it("detects and reports a three-node cycle", () => {
     const a = makeEntity("System", "sys-a", {
-      dep: { kind: "System", name: "sys-b" },
+      dep: { apiVersion: "checkstack.dev/v1", kind: "System", name: "sys-b" },
     });
     const b = makeEntity("System", "sys-b", {
-      dep: { kind: "System", name: "sys-c" },
+      dep: { apiVersion: "checkstack.dev/v1", kind: "System", name: "sys-c" },
     });
     const c = makeEntity("System", "sys-c", {
-      dep: { kind: "System", name: "sys-a" },
+      dep: { apiVersion: "checkstack.dev/v1", kind: "System", name: "sys-a" },
     });
 
     expect(() =>
@@ -355,7 +355,7 @@ describe("sortEntitiesByDependency — YAML edge cases", () => {
         level2: {
           level3: {
             checks: [
-              { ref: { kind: "Healthcheck", name: "deeply-nested-hc" } },
+              { ref: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "deeply-nested-hc" } },
             ],
           },
         },
@@ -382,8 +382,8 @@ describe("sortEntitiesByDependency — YAML edge cases", () => {
     const hc = makeEntity("Healthcheck", "local-check");
     const sys = makeEntity("System", "mixed-refs", {
       healthchecks: [
-        { ref: { kind: "Healthcheck", name: "local-check" } },
-        { ref: { kind: "Healthcheck", name: "remote-check-not-in-batch" } },
+        { ref: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "local-check" } },
+        { ref: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "remote-check-not-in-batch" } },
       ],
     });
 
@@ -406,14 +406,14 @@ describe("sortEntitiesByDependency — YAML edge cases", () => {
   it("handles multiple independent dependency trees in one batch", () => {
     const hcA = makeEntity("Healthcheck", "hc-a");
     const sysA = makeEntity("System", "sys-a", {
-      healthchecks: [{ ref: { kind: "Healthcheck", name: "hc-a" } }],
+      healthchecks: [{ ref: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "hc-a" } }],
     });
     const hcB1 = makeEntity("Healthcheck", "hc-b1");
     const hcB2 = makeEntity("Healthcheck", "hc-b2");
     const sysB = makeEntity("System", "sys-b", {
       healthchecks: [
-        { ref: { kind: "Healthcheck", name: "hc-b1" } },
-        { ref: { kind: "Healthcheck", name: "hc-b2" } },
+        { ref: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "hc-b1" } },
+        { ref: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "hc-b2" } },
       ],
     });
     const standalone1 = makeEntity("System", "standalone-1");
@@ -466,7 +466,7 @@ describe("sortEntitiesByDependency — YAML edge cases", () => {
     });
     const sysMonitor = makeEntity("System", "monitor", {
       healthchecks: [
-        { ref: { kind: "Healthcheck", name: "monitor" } },
+        { ref: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "monitor" } },
       ],
     });
 

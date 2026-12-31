@@ -1,13 +1,13 @@
 import React, { useContext, useState, useCallback } from "react";
+import { MutationFeedbackContext } from "@checkstack/frontend-api";
 import { Toast } from "./Toast";
+import type { Tone } from "./tone";
 import { createRegisteredContext } from "../utils/registered-context";
-
-type ToastVariant = "default" | "success" | "error" | "warning" | "info";
 
 interface ToastItem {
   id: string;
   message: string;
-  variant: ToastVariant;
+  tone: Tone;
   duration?: number;
 }
 
@@ -40,11 +40,11 @@ export const selectVisibleToasts = <T,>({
 interface ToastContextValue {
   show: ({
     message,
-    variant,
+    tone,
     duration,
   }: {
     message: string;
-    variant?: ToastVariant;
+    tone?: Tone;
     duration?: number;
   }) => void;
   success: (message: string, duration?: number) => void;
@@ -79,15 +79,15 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({
   const show = useCallback(
     ({
       message,
-      variant = "default",
+      tone = "neutral",
       duration = 4000,
     }: {
       message: string;
-      variant?: ToastVariant;
+      tone?: Tone;
       duration?: number;
     }) => {
-      const id = `toast-${Date.now()}-${Math.random()}`;
-      const newToast: ToastItem = { id, message, variant, duration };
+      const id = `toast-${crypto.randomUUID()}`;
+      const newToast: ToastItem = { id, message, tone, duration };
       setToasts((prev) => [...prev, newToast]);
     },
     []
@@ -95,28 +95,28 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const success = useCallback(
     (message: string, duration?: number) => {
-      show({ message, variant: "success", duration });
+      show({ message, tone: "success", duration });
     },
     [show]
   );
 
   const error = useCallback(
     (message: string, duration?: number) => {
-      show({ message, variant: "error", duration });
+      show({ message, tone: "danger", duration });
     },
     [show]
   );
 
   const warning = useCallback(
     (message: string, duration?: number) => {
-      show({ message, variant: "warning", duration });
+      show({ message, tone: "warning", duration });
     },
     [show]
   );
 
   const info = useCallback(
     (message: string, duration?: number) => {
-      show({ message, variant: "info", duration });
+      show({ message, tone: "info", duration });
     },
     [show]
   );
@@ -132,19 +132,25 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({
     [show, success, error, warning, info]
   );
 
+  // The oRPC mutation wrapper (`useMutation({ toast })`) lives in
+  // frontend-api and cannot import this UI kit, so it reads this slice instead.
+  const feedback = React.useMemo(() => ({ success, error }), [success, error]);
+
   const { visible, overflowCount } = selectVisibleToasts({ toasts });
 
   return (
     <ToastContext.Provider value={value}>
-      {children}
+      <MutationFeedbackContext.Provider value={feedback}>
+        {children}
+      </MutationFeedbackContext.Provider>
       <div
-        className="fixed inset-x-4 bottom-4 z-[500] flex flex-col gap-2 pointer-events-none sm:inset-x-auto sm:bottom-auto sm:top-4 sm:right-4 sm:max-w-md"
+        className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-[500] flex flex-col gap-2 pointer-events-none sm:inset-x-auto sm:bottom-auto sm:top-[max(1rem,env(safe-area-inset-top))] sm:right-[max(1rem,env(safe-area-inset-right))] sm:max-w-md"
         aria-live="polite"
         aria-atomic="true"
       >
         {overflowCount > 0 && (
           <div className="pointer-events-none self-stretch sm:self-end">
-            <span className="inline-block rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground shadow-sm">
+            <span className="inline-block rounded border border-border bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
               +{overflowCount} more
             </span>
           </div>
@@ -154,7 +160,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({
             <Toast
               id={toast.id}
               message={toast.message}
-              variant={toast.variant}
+              tone={toast.tone}
               duration={toast.duration}
               onDismiss={dismissToast}
             />

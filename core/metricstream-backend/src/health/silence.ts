@@ -12,10 +12,12 @@
  * `silence_recovered`.
  */
 
-import type { SafeDatabase, Logger } from "@checkstack/backend-api";
+import type { SafeDatabase } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { desc, inArray } from "drizzle-orm";
 import type { ImportantEventType } from "@checkstack/metricstream-common";
 import * as schema from "../schema";
+import { whileStreamExists } from "../storage/ownership";
 import { metricStreamActivity, metricImportantEvents } from "../schema";
 import type { ImportantEventRecorder } from "../events/recorder";
 
@@ -117,9 +119,14 @@ export async function runSilenceDetection({
     try {
       await (recorder
         ? recorder.record(input)
-        : db
-            .insert(metricImportantEvents)
-            .values({ id: crypto.randomUUID(), createdAt: now, ...input }));
+        : whileStreamExists({
+            runner: db,
+            streamId: row.streamId,
+            write: (tx) =>
+              tx
+                .insert(metricImportantEvents)
+                .values({ id: crypto.randomUUID(), createdAt: now, ...input }),
+          }));
     } catch (error) {
       logger.warn(
         `metricstream silence detection failed for stream ${row.streamId}: ${String(error)}`,

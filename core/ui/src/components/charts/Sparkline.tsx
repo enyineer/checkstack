@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
 import { cn } from "../../utils";
+import type { Tone } from "../tone";
 import {
   extentOf,
   padRange,
@@ -8,15 +9,14 @@ import {
   type Range,
   type SeriesPoint,
 } from "./chart-math";
+import { breakAtGaps, POINT_MARK_RADIUS, pointMarks } from "./series-marks";
 
-/** Token tone for the sparkline stroke. */
-export type SparklineTone = "primary" | "ok" | "warn" | "down" | "muted";
-
-const toneStroke: Record<SparklineTone, string> = {
-  primary: "hsl(var(--primary))",
-  ok: "hsl(var(--status-ok))",
-  warn: "hsl(var(--status-warn))",
-  down: "hsl(var(--status-down))",
+const toneStroke: Record<Tone, string> = {
+  neutral: "hsl(var(--primary))",
+  info: "hsl(var(--status-info))",
+  success: "hsl(var(--status-ok))",
+  warning: "hsl(var(--status-warn))",
+  danger: "hsl(var(--status-down))",
   muted: "hsl(var(--muted-foreground))",
 };
 
@@ -32,8 +32,8 @@ export interface SparklineProps {
    * auto-scales to its own extent (and is NOT comparable across cells).
    */
   domain?: Range;
-  /** Token tone of the line. Defaults to `primary`. */
-  tone?: SparklineTone;
+  /** Token tone of the line. Default `neutral` (the primary color). */
+  tone?: Tone;
   /** Width in px. Defaults to 96 (word-sized). */
   width?: number;
   /** Height in px. Defaults to the `--d-spark-h` density token. */
@@ -68,7 +68,7 @@ function normalize(
 export const Sparkline: React.FC<SparklineProps> = ({
   values,
   domain,
-  tone = "primary",
+  tone = "neutral",
   width = 96,
   height,
   strokeWidth = 1.6,
@@ -77,43 +77,68 @@ export const Sparkline: React.FC<SparklineProps> = ({
 }) => {
   const points = useMemo(() => normalize(values), [values]);
 
-  const segments = useMemo(() => {
-    if (points.length === 0) return [];
+  const { segments, dots } = useMemo(() => {
+    const empty = { segments: [], dots: [] };
+    if (points.length === 0) return empty;
     const last = points.at(-1);
-    if (last === undefined) return [];
+    if (last === undefined) return empty;
     const xDomain: Range = {
       min: points[0].x,
       max: last.x,
     };
     const yRaw = domain ?? extentOf({ series: [points] });
-    if (yRaw === null) return [];
+    if (yRaw === null) return empty;
     const yDomain = domain ?? padRange({ range: yRaw, fraction: 0.15 });
     const box = { left: 1, top: 1, width: width - 2, height: 100 - 2 };
-    const projected = projectSeries({ points, xDomain, yDomain, box });
-    return toPolylineSegments({ projected });
+    const projected = projectSeries({
+      points: breakAtGaps({ points }),
+      xDomain,
+      yDomain,
+      box,
+    });
+    return {
+      segments: toPolylineSegments({ projected }).filter((run) => run.includes(" ")),
+      dots: pointMarks({ projected }),
+    };
   }, [points, domain, width]);
 
   return (
     <svg
       width={width}
       height={height}
-      viewBox={`0 0 ${width} 100`}
-      preserveAspectRatio="none"
       role="img"
       aria-label={ariaLabel}
       className={cn("inline-block align-middle", className)}
       style={height === undefined ? { height: "var(--d-spark-h)" } : undefined}
     >
-      {segments.map((p, i) => (
-        <polyline
-          key={i}
-          points={p}
-          fill="none"
-          stroke={toneStroke[tone]}
-          strokeWidth={(strokeWidth * 100) / Math.max(1, height ?? 28)}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          vectorEffect="non-scaling-stroke"
+      {/* Lines stretch to the height with an even stroke; dots are placed in
+          percent on the outer, unstretched svg, so they stay round. */}
+      <svg
+        width="100%"
+        height="100%"
+        viewBox={`0 0 ${width} 100`}
+        preserveAspectRatio="none"
+      >
+        {segments.map((p, i) => (
+          <polyline
+            key={i}
+            points={p}
+            fill="none"
+            stroke={toneStroke[tone]}
+            strokeWidth={strokeWidth}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            vectorEffect="non-scaling-stroke"
+          />
+        ))}
+      </svg>
+      {dots.map((dot) => (
+        <circle
+          key={dot.cx}
+          cx={`${(dot.cx / width) * 100}%`}
+          cy={`${dot.cy}%`}
+          r={POINT_MARK_RADIUS}
+          fill={toneStroke[tone]}
         />
       ))}
     </svg>

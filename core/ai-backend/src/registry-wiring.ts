@@ -1,10 +1,9 @@
-import type { PluginMetadata } from "@checkstack/common";
+import type { ExtensionPointFactory } from "@checkstack/backend-api";
+import { assertQualifiedBy } from "@checkstack/common";
 import type {
   AiGuidanceExtensionPoint,
   AiToolExtensionPoint,
-  SystemSignalsContributor,
-  SystemSignalsExtensionPoint,
-} from "./extension-points";
+} from "@checkstack/ai-backend-api";
 import type { AiToolRegistry } from "./tool-registry";
 import type { GuidanceRegistry } from "./guidance";
 
@@ -14,68 +13,60 @@ import type { GuidanceRegistry } from "./guidance";
  * production wiring (name qualification) is unit-testable without standing up a
  * full plugin environment.
  *
- * `registerTool` qualifies a hand-authored tool's name with the registering
- * plugin id (unless already qualified). Contract-projected tools do NOT come
- * through here: they are registered by `createContractToolSync` from the live
- * contract map.
+ * `register` qualifies a hand-authored tool's name with the registering plugin
+ * id. A name that is already dotted must be in the registering plugin's own
+ * namespace: a plugin cannot publish a tool as `healthcheck.x` (the model and
+ * the audit log attribute a tool to its namespace). Contract-projected tools do
+ * NOT come through here: they are registered by `createContractToolSync` from
+ * the live contract map.
  */
 export function createRegistryExtensionPoints({
   registry,
 }: {
   registry: AiToolRegistry;
 }): {
-  toolExtensionPoint: AiToolExtensionPoint;
+  toolExtensionPoint: ExtensionPointFactory<AiToolExtensionPoint>;
 } {
-  const toolExtensionPoint: AiToolExtensionPoint = {
-    registerTool: (tool, metadata: PluginMetadata) => {
-      const qualifiedName = tool.name.includes(".")
-        ? tool.name
-        : `${metadata.pluginId}.${tool.name}`;
-      registry.register({ ...tool, name: qualifiedName });
+  const toolExtensionPoint: ExtensionPointFactory<AiToolExtensionPoint> = ({
+    plugin,
+  }) => ({
+    // The host qualified the id (`contributions` of the extension point).
+    register: ({ aliases, ...tool }) => {
+      assertQualifiedBy({
+        id: tool.id,
+        pluginId: plugin.pluginId,
+        kind: "AI tool",
+      });
+      registry.register(
+        tool,
+        {
+          aliases: aliases ? [...aliases] : undefined,
+          owner: { pluginId: plugin.pluginId },
+        },
+      );
     },
-  };
+  });
   return { toolExtensionPoint };
 }
 
 /**
  * Build the {@link AiGuidanceExtensionPoint} implementation that feeds a
- * {@link GuidanceRegistry}. A contributed section id is qualified with the
- * contributing plugin id so two plugins can never collide.
+ * {@link GuidanceRegistry}. A contributed section id is in the
+ * contributing plugin's namespace, so two plugins can never collide.
  */
 export function createGuidanceExtensionPoint({
   guidance,
 }: {
   guidance: GuidanceRegistry;
-}): AiGuidanceExtensionPoint {
-  return {
-    contribute: (section, metadata: PluginMetadata) => {
-      guidance.contribute({
-        ...section,
-        id: section.id.includes(".")
-          ? section.id
-          : `${metadata.pluginId}.${section.id}`,
+}): ExtensionPointFactory<AiGuidanceExtensionPoint> {
+  return ({ plugin }) => ({
+    register: (section) => {
+      assertQualifiedBy({
+        id: section.id,
+        pluginId: plugin.pluginId,
+        kind: "AI guidance section",
       });
+      guidance.register(section, { pluginId: plugin.pluginId });
     },
-  };
-}
-
-/**
- * Build the {@link SystemSignalsExtensionPoint} implementation that accumulates
- * every registered contributor into a shared array. The returned
- * `contributors` array is the SAME reference the `system.issues` tool reads at
- * execute time, so contributors registered from any plugin's `init` are visible
- * to the tool by the time it runs.
- */
-export function createSystemSignalsExtensionPoint(): {
-  systemSignalsExtensionPoint: SystemSignalsExtensionPoint;
-  /** Every contributor registered via the point (populated lazily at init). */
-  contributors: SystemSignalsContributor[];
-} {
-  const contributors: SystemSignalsContributor[] = [];
-  const systemSignalsExtensionPoint: SystemSignalsExtensionPoint = {
-    contribute: (contributor) => {
-      contributors.push(contributor);
-    },
-  };
-  return { systemSignalsExtensionPoint, contributors };
+  });
 }

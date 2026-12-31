@@ -1,5 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import {
+  findTraceExtractionProblem,
   LogStreamConfigSchema,
   DEFAULT_LOG_STREAM_CONFIG,
   SearchEventsSchema,
@@ -122,5 +123,33 @@ describe("SeverityRulesSchema bounds", () => {
       (_, i) => ({ patternId: `p${i}`, band: "error" as const }),
     );
     expect(() => SeverityRulesSchema.parse({ patternOverrides: overrides })).toThrow();
+  });
+});
+
+describe("trace extraction rules", () => {
+  const withPattern = (bodyRegex: string) => ({ traceExtraction: { traceId: { bodyRegex } } });
+  const accepts = (bodyRegex: string) => LogStreamConfigSchema.safeParse(withPattern(bodyRegex)).success;
+
+  it("accept id patterns, whatever their repeats", () => {
+    for (const pattern of [
+      "trace[_-]?id[=:]\\s*([0-9a-fA-F-]{16,36})",
+      "(?<id>[0-9a-f]{32})",
+      ".*trace=([0-9a-f]+).*",
+      "(?:a|b)+=(\\w+)",
+    ]) {
+      expect(accepts(pattern)).toBe(true);
+    }
+  });
+
+  it("refuse a pattern that does not compile, has no group or a backreference", () => {
+    for (const pattern of ["(a", "trace=\\w+", "(a)\\1", "(?<x>a)\\k<x>"]) {
+      expect(accepts(pattern)).toBe(false);
+    }
+  });
+
+  it("read a stored pattern that is too big, which saving refuses", () => {
+    const config = LogStreamConfigSchema.parse(withPattern("(x{1,99999999})"));
+    expect(findTraceExtractionProblem({ rules: config.traceExtraction })).toContain("repeats too much");
+    expect(findTraceExtractionProblem({ rules: undefined })).toBeUndefined();
   });
 });

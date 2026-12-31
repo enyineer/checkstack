@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
+import type { Environment } from "@checkstack/catalog-common";
 import {
   buildUnobservableResult,
   buildUnobservableRun,
+  unobservableSlices,
   resolveSatelliteOnlyOutcome,
 } from "./satellite-liveness";
 
@@ -85,11 +87,25 @@ describe("buildUnobservableResult", () => {
 });
 
 describe("buildUnobservableRun", () => {
+  const unobservable = ({
+    environmentId,
+    satelliteIds = ["a"],
+  }: {
+    environmentId: string | null;
+    satelliteIds?: string[];
+  }) =>
+    buildUnobservableRun({
+      satelliteId: "a",
+      satelliteLabel: "eu-west",
+      environmentId,
+      satelliteIds,
+    });
+
   test("records DEGRADED, never unhealthy", () => {
     // Unhealthy would raise incident-grade alarms about services that may be
     // perfectly healthy, every time a satellite host reboots.
     expect(
-      buildUnobservableRun({ environmentId: null, satelliteIds: ["a"] }).status,
+      unobservable({ environmentId: null }).status,
     ).toBe("degraded");
   });
 
@@ -97,28 +113,37 @@ describe("buildUnobservableRun", () => {
     // The satellites would have reported for this exact slice, so the gap has
     // to be recorded there and not on the rollup.
     expect(
-      buildUnobservableRun({ environmentId: "env-1", satelliteIds: ["a"] })
+      unobservable({ environmentId: "env-1" })
         .environmentId,
     ).toBe("env-1");
     expect(
-      buildUnobservableRun({ environmentId: null, satelliteIds: ["a"] })
+      unobservable({ environmentId: null })
         .environmentId,
     ).toBeNull();
   });
 
-  test("attributes the run to the core, not to a satellite", () => {
-    // A satellite reported nothing - the core is what noticed the gap.
+  test("belongs to the silent satellite, in place of the run it did not send", () => {
+    // A satellite-only check is judged by its satellites' runs alone, so a run
+    // of the core would be stored and never counted.
+    expect(unobservable({ environmentId: null })).toMatchObject({
+      sourceId: "a",
+      sourceLabel: "eu-west",
+    });
+  });
+
+  test("names a satellite that never reported by its kind, never by its id", () => {
     expect(
-      buildUnobservableRun({ environmentId: null, satelliteIds: ["a"] })
-        .sourceLabel,
-    ).toBe("Local");
+      buildUnobservableRun({
+        satelliteId: "a",
+        satelliteLabel: undefined,
+        environmentId: null,
+        satelliteIds: ["a"],
+      }).sourceLabel,
+    ).toBe("Satellite");
   });
 
   test("carries the explanatory result payload", () => {
-    const run = buildUnobservableRun({
-      environmentId: null,
-      satelliteIds: ["a", "b"],
-    });
+    const run = unobservable({ environmentId: null, satelliteIds: ["a", "b"] });
 
     expect(run.result.satelliteOffline).toBe(true);
     expect(run.result.assignedSatelliteCount).toBe(2);
@@ -195,5 +220,97 @@ describe("resolveSatelliteOnlyOutcome - assignment changes must not fabricate a 
         onlineSatelliteIds: [],
       }),
     ).toBe("record-unobservable");
+  });
+});
+
+describe("unobservableSlices", () => {
+  const env = (id: string): Environment => ({
+    id,
+    name: id,
+    description: null,
+    systemIds: [],
+    metadata: {},
+    isDefault: false,
+    createdAt: new Date(0),
+    updatedAt: new Date(0),
+  });
+  const membership = [env("prod"), env("staging")];
+
+  test("one gap per assigned satellite, in the job's own environment", () => {
+    expect(
+      unobservableSlices({
+        satelliteIds: ["a", "b"],
+        satelliteEnvironmentIds: null,
+        environmentId: "prod",
+        environmentIds: null,
+        membership,
+      }),
+    ).toEqual([
+      { satelliteId: "a", environmentId: "prod" },
+      { satelliteId: "b", environmentId: "prod" },
+    ]);
+  });
+
+  test("a satellite that does not cover the environment leaves no gap there", () => {
+    expect(
+      unobservableSlices({
+        satelliteIds: ["a", "b"],
+        satelliteEnvironmentIds: { a: ["staging"] },
+        environmentId: "prod",
+        environmentIds: null,
+        membership,
+      }),
+    ).toEqual([{ satelliteId: "b", environmentId: "prod" }]);
+  });
+
+  test("a satellite running without an environment is recorded once, not per job", () => {
+    const forJob = (environmentId: string) =>
+      unobservableSlices({
+        satelliteIds: ["a"],
+        satelliteEnvironmentIds: { a: [] },
+        environmentId,
+        environmentIds: null,
+        membership,
+      });
+    expect(forJob("prod")).toEqual([{ satelliteId: "a", environmentId: null }]);
+    expect(forJob("staging")).toEqual([]);
+  });
+
+  test("the gap is still recorded when the catalog does not answer", () => {
+    expect(
+      unobservableSlices({
+        satelliteIds: ["a"],
+        satelliteEnvironmentIds: null,
+        environmentId: "prod",
+        environmentIds: null,
+        membership: undefined,
+      }),
+    ).toEqual([{ satelliteId: "a", environmentId: "prod" }]);
+  });
+
+  test("a system without environments has the one slice", () => {
+    expect(
+      unobservableSlices({
+        satelliteIds: ["a"],
+        satelliteEnvironmentIds: null,
+        environmentId: null,
+        environmentIds: null,
+        membership: [],
+      }),
+    ).toEqual([{ satelliteId: "a", environmentId: null }]);
+  });
+
+  test("a check whose environments the system left runs nowhere, so it leaves no gap", () => {
+    for (const environmentId of ["gone", null]) {
+      expect(
+        unobservableSlices({
+          satelliteIds: ["a"],
+          satelliteEnvironmentIds: null,
+          environmentId,
+          environmentIds: ["gone"],
+          membership,
+        }),
+      ).toEqual([]);
+    }
   });
 });

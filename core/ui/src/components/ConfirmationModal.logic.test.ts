@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { Info } from "lucide-react";
 import {
   confirmButtonVariant,
   confirmationVariantStyles,
@@ -10,31 +11,30 @@ describe("ConfirmationModal - confirm button variant mapping", () => {
     // The whole point of the rebuild: the confirm button must go through the
     // shared Button variant system, not a re-implemented class string, so a
     // token change to destructive buttons reaches every confirmation.
-    expect(confirmButtonVariant("danger")).toBe("destructive");
+    expect(confirmButtonVariant({ tone: "danger" })).toBe("destructiveSolid");
   });
 
   it("maps warning and info to the primary variant (no dedicated variants)", () => {
-    expect(confirmButtonVariant("warning")).toBe("primary");
-    expect(confirmButtonVariant("info")).toBe("primary");
+    expect(confirmButtonVariant({ tone: "warning" })).toBe("primary");
+    expect(confirmButtonVariant({ tone: "info" })).toBe("primary");
+  });
+
+  it("outlines the confirm button when staying is the main answer", () => {
+    for (const variant of ["danger", "warning", "info"] as const) {
+      expect(confirmButtonVariant({ tone: variant, mainAction: "cancel" })).toBe("destructive");
+    }
   });
 });
 
 describe("ConfirmationModal - variant styles use semantic tokens", () => {
   it("uses token classes (never hardcoded colors) for every variant", () => {
     for (const styles of Object.values(confirmationVariantStyles)) {
-      expect(styles.icon).toMatch(/text-(destructive|warning|info)/);
-      expect(styles.iconBg).toMatch(/bg-(destructive|warning|info)\/10/);
+      expect(styles.icon).toMatch(/text-(status-(down|degraded)-text|muted-foreground)/);
     }
   });
 
-  it("only warning and info carry a confirmClassName override", () => {
-    expect(confirmationVariantStyles.danger.confirmClassName).toBeUndefined();
-    expect(confirmationVariantStyles.warning.confirmClassName).toContain(
-      "bg-warning",
-    );
-    expect(confirmationVariantStyles.info.confirmClassName).toContain(
-      "bg-info",
-    );
+  it("never shows a check mark: nothing has happened yet", () => {
+    expect(confirmationVariantStyles.info.Icon).toBe(Info);
   });
 });
 

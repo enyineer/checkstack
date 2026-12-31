@@ -1,0 +1,16 @@
+{
+  "package": "@checkstack/gitops-gitlab-backend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "default": "const",
+      "deriveGitLabSourceUrl": "const",
+      "gitlabProviderForm": "const",
+      "gitlabProviderType": "const"
+    },
+    "./plugin-metadata": {
+      "pluginMetadata": "const"
+    }
+  },
+  "patterns": []
+}

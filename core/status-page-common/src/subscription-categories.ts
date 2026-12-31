@@ -1,93 +1,63 @@
 import { z } from "zod";
+import { qualifiedIdSchema } from "@checkstack/common";
 
 /**
- * The update CATEGORIES a status-page email subscriber can opt into. A single
- * fan-out notification maps to exactly one of these, derived from the source
- * plugin that published it (see {@link sourcePluginIdToCategory}):
+ * The update CATEGORIES a status-page email subscriber can opt into.
  *
- *  - `incident`     - incident created / updated / resolved.
- *  - `maintenance`  - scheduled-maintenance created / updated / completed.
- *  - `health`       - health-check / status changes.
+ * The platform keeps NO closed list: a category is declared by the plugin that
+ * owns the notifications (a widget's `subscriptionCategory`), qualified as
+ * `<pluginId>.<id>` (the incident plugin contributes `incident.incident`, the
+ * health-check plugin `healthcheck.health`). The qualified id is what a
+ * subscriber stores. A notification maps to the category whose owning plugin is
+ * the notification's source plugin, so no source-to-category table exists.
  *
  * A subscriber whose stored `categories` is non-null only receives fan-out for
  * the categories it lists; a NULL `categories` (legacy rows created before this
  * feature) means "every category" for backward compatibility.
  */
-export const SubscriptionCategorySchema = z.enum([
-  "incident",
-  "maintenance",
-  "health",
-]);
-export type SubscriptionCategory = z.infer<typeof SubscriptionCategorySchema>;
+export const SubscriptionCategoryIdSchema = qualifiedIdSchema;
+export type SubscriptionCategory = z.infer<typeof SubscriptionCategoryIdSchema>;
 
-/** Every category value, in display order. */
-export const SUBSCRIPTION_CATEGORIES: readonly SubscriptionCategory[] =
-  SubscriptionCategorySchema.options;
+/** A category as the public subscribe form and the admin list show it. */
+export const SubscriptionCategoryDescriptorSchema = z.object({
+  /** Qualified id, the value a subscriber stores. */
+  id: SubscriptionCategoryIdSchema,
+  /** Short, non-technical label. */
+  label: z.string(),
+  /** Whether a new subscription opts into it when the visitor does not choose. */
+  defaultEnabled: z.boolean(),
+});
+export type SubscriptionCategoryDescriptor = z.infer<
+  typeof SubscriptionCategoryDescriptorSchema
+>;
 
-/**
- * Categories a NEW subscription defaults to when the visitor does not choose:
- * incidents + scheduled maintenance ON, health/status changes OFF (they are the
- * noisiest and least relevant to a non-technical visitor).
- */
-export const DEFAULT_SUBSCRIPTION_CATEGORIES: readonly SubscriptionCategory[] = [
-  "incident",
-  "maintenance",
-];
-
-/** Short, non-technical labels for each category (public subscribe UI + admin). */
-export const SUBSCRIPTION_CATEGORY_LABELS: Record<SubscriptionCategory, string> =
-  {
-    incident: "Incidents",
-    maintenance: "Scheduled maintenance",
-    health: "Health & status changes",
-  };
-
-/**
- * Pure mapping from a notification's SOURCE plugin id (the subscription spec's
- * `ownerPlugin`, threaded through the audience event as `sourcePluginId`) to the
- * subscriber-facing {@link SubscriptionCategory}. Returns `null` for any source
- * that is not one of the three user-facing categories, so a scoped subscriber
- * never receives an uncategorized update while a legacy (NULL-categories)
- * subscriber still receives everything.
- *
- * Kept pure and dependency-free so it is unit-testable and shared by the backend
- * fan-out and (if needed) the frontend without either owning the mapping.
- */
-const CATEGORY_BY_SOURCE_PLUGIN: Readonly<Record<string, SubscriptionCategory>> =
-  {
-    incident: "incident",
-    maintenance: "maintenance",
-    healthcheck: "health",
-  };
-
-export function sourcePluginIdToCategory(
-  sourcePluginId: string,
-): SubscriptionCategory | null {
-  return CATEGORY_BY_SOURCE_PLUGIN[sourcePluginId] ?? null;
+/** The ids a NEW subscription defaults to among `available`. */
+export function defaultSubscriptionCategories({
+  available,
+}: {
+  available: readonly SubscriptionCategoryDescriptor[];
+}): string[] {
+  return available.filter((c) => c.defaultEnabled).map((c) => c.id);
 }
 
 /**
- * Membership set of valid category values, typed `ReadonlySet<string>` so
- * `.has(someString)` type-checks without a cast (a `Set<SubscriptionCategory>`
- * would only accept a `SubscriptionCategory` argument).
+ * Clamp a caller-supplied category list to the valid, deduped set drawn from
+ * `available`. Invalid values are silently dropped (never rejected -
+ * preserving the subscribe endpoint's constant response). When nothing valid
+ * remains (or the caller supplied nothing), falls back to
+ * {@link defaultSubscriptionCategories} so a new subscription always has a
+ * meaningful scope. Pure and side-effect free.
  */
-const VALID_CATEGORIES: ReadonlySet<string> = new Set(SUBSCRIPTION_CATEGORIES);
-
-/**
- * Clamp a caller-supplied category list to the valid, deduped set. Invalid
- * values are silently dropped (never rejected - preserving the subscribe
- * endpoint's constant response). When nothing valid remains (or the caller
- * supplied nothing), falls back to {@link DEFAULT_SUBSCRIPTION_CATEGORIES} so a
- * new subscription always has a meaningful scope. Pure and side-effect free.
- */
-export function clampSubscriptionCategories(
-  raw: readonly string[] | undefined,
-): SubscriptionCategory[] {
-  const valid = (raw ?? []).filter((c): c is SubscriptionCategory =>
-    VALID_CATEGORIES.has(c),
-  );
-  const deduped = [...new Set(valid)];
-  return deduped.length > 0 ? deduped : [...DEFAULT_SUBSCRIPTION_CATEGORIES];
+export function clampSubscriptionCategories({
+  raw,
+  available,
+}: {
+  raw: readonly string[] | undefined;
+  available: readonly SubscriptionCategoryDescriptor[];
+}): string[] {
+  const valid = new Set(available.map((c) => c.id));
+  const kept = [...new Set((raw ?? []).filter((c) => valid.has(c)))];
+  return kept.length > 0 ? kept : defaultSubscriptionCategories({ available });
 }
 
 /**

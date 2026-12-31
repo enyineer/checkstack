@@ -1,52 +1,28 @@
 /**
- * Pure, DOM-free display helpers for the notification-frontend premium
- * surfaces (inbox rows, delivery attempts, channel cards).
+ * Pure, DOM-free display helpers for the notification-frontend surfaces
+ * (inbox rows, delivery attempts, channel cards).
  *
- * These derive the visual classification (status-triad tone, formatted
+ * These derive the visual classification (Porcelain status, formatted
  * figures) shown by the cards and tables. They live here so the branch
  * logic can be unit-tested without rendering React, mirroring `slo-frontend`'s
  * `sloDisplay.logic.ts`.
  */
 
-import {
-  neutralToneStyle, pillToneStyles } from "@checkstack/ui";
+import type { StatusOrNeutral } from "@checkstack/common";
+import { formatClockTime, formatDate, formatDateTime } from "@checkstack/ui";
 import type { Notification } from "@checkstack/notification-common";
 
-/** The colorblind-safe status-triad stem a surface maps onto. */
-export type StatusTone = "ok" | "warn" | "down" | "neutral";
-
-/** Per-tone class sets for a status pill, its dot, and a left accent stripe. */
-export interface ToneStyle {
-  pill: string;
-  dot: string;
-  accent: string;
-}
-
-/**
- * Tone -> class sets, taken from the shared `pillToneStyles` table for the
- * triad. `neutral` is the recede tone for read/disabled rows.
- */
-export const toneStyles: Record<StatusTone, ToneStyle> = {
-  ok: pillToneStyles.ok,
-  warn: pillToneStyles.warn,
-  down: pillToneStyles.down,
-  // `neutral` is NOT a status tone - it is the absence of one - so the shared
-  // table has no entry for it. These are the muted classes the shared
-  // `StatusPill` uses for `tone="neutral"`, plus a border-toned accent stripe.
-  neutral: neutralToneStyle,
-};
-
-/** Human label shown on a notification importance pill, by importance. */
+/** Human label and Porcelain status shown on a notification importance badge. */
 export interface ImportancePresentation {
   label: string;
-  tone: StatusTone;
+  status: StatusOrNeutral;
 }
 
 /**
- * Map a notification's importance to its status-triad tone and label.
- * Preserves the existing semantics: critical -> down, warning -> warn,
- * everything else (info) -> ok. The labels match the prior Badge copy
- * ("Critical" / "Warning" / "Info") verbatim.
+ * Map a notification's importance to its Porcelain status and label:
+ * critical -> down, warning -> degraded, info -> neutral (the word alone, no
+ * glyph - "info" is not a health state). The labels match the prior Badge
+ * copy ("Critical" / "Warning" / "Info") verbatim.
  */
 export function presentImportance({
   importance,
@@ -55,31 +31,29 @@ export function presentImportance({
 }): ImportancePresentation {
   switch (importance) {
     case "critical": {
-      return { label: "Critical", tone: "down" };
+      return { label: "Critical", status: "down" };
     }
     case "warning": {
-      return { label: "Warning", tone: "warn" };
+      return { label: "Warning", status: "degraded" };
     }
     default: {
-      return { label: "Info", tone: "ok" };
+      return { label: "Info", status: "neutral" };
     }
   }
 }
 
 /**
- * Resolve the left accent-stripe tone for an inbox row. An unread row keeps
- * its importance tone so it stays scannable; a read row recedes to neutral
- * so the eye lands on what still needs attention.
+ * A moment or a range in the reader's display time zone: "Dec 22, 2:00 PM to
+ * 3:00 PM", with the second day when the range ends on another one.
  */
-export function inboxRowAccentTone({
-  importance,
-  isRead,
-}: {
-  importance: Notification["importance"];
-  isRead: boolean;
-}): StatusTone {
-  if (isRead) return "neutral";
-  return presentImportance({ importance }).tone;
+export function formatTimeRange({ start, end }: { start: string; end?: string }): string {
+  const from = formatDateTime(start);
+  if (end === undefined) return from;
+  const to =
+    formatDate(start) === formatDate(end)
+      ? formatClockTime({ value: end })
+      : formatDateTime(end);
+  return `${from} to ${to}`;
 }
 
 export interface DeliveryAttemptLike {

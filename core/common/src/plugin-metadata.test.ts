@@ -1,7 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import {
   pluginIdSchema,
-  assertValidPluginId,
   pluginCheckstackBlockSchema,
 } from "./plugin-metadata";
 
@@ -37,11 +36,6 @@ describe("pluginIdSchema", () => {
     ]) {
       expect(pluginIdSchema.safeParse(id).success).toBe(false);
     }
-  });
-
-  it("assertValidPluginId throws on a bad id and returns a good one", () => {
-    expect(assertValidPluginId("healthcheck-http")).toBe("healthcheck-http");
-    expect(() => assertValidPluginId('bad"id')).toThrow();
   });
 
   it("the install-time checkstack block validates pluginId charset", () => {

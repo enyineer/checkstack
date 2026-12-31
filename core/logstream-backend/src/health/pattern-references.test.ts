@@ -2,6 +2,7 @@ import { describe, it, expect } from "bun:test";
 import type { RpcClient } from "@checkstack/backend-api";
 import type { CachedScope } from "@checkstack/cache-utils";
 import { createReferencedPatternResolver } from "./pattern-references";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 /**
  * The referenced-pattern resolver drives BOTH retention (spare a referenced
@@ -13,7 +14,7 @@ import { createReferencedPatternResolver } from "./pattern-references";
 
 /** A pass-through cache: every `wrap` just runs the loader (no memoization). */
 const passThroughCache = {
-  wrap: <T>(_key: string, loader: () => Promise<T>) => loader(),
+  wrap: <T>({ key: _key, loader }: { key: string; loader: () => Promise<T> }) => loader(),
 } as unknown as CachedScope;
 
 interface FakeCollector {
@@ -28,13 +29,13 @@ interface FakeConfiguration {
 
 /** Build an RpcClient whose HealthCheckApi.getConfigurations returns `configs`. */
 function fakeRpcClient(configs: FakeConfiguration[]): RpcClient {
-  return {
+  return stubRpcClient({
     forPlugin: () => ({
       getConfigurations: async () => ({ configurations: configs }),
     }),
     // Only `forPlugin(...).getConfigurations()` is exercised; the rest of the
     // RpcClient surface is unused here.
-  } as unknown as RpcClient;
+  });
 }
 
 const STREAM = "stream-1";

@@ -1,9 +1,6 @@
 import { describe, it, expect } from "bun:test";
-import { ProtoWriter } from "@checkstack/otlp-wire";
-import {
-  decodeExportLogsServiceRequest,
-  MAX_OTLP_VALUE_DEPTH,
-} from "./otlp";
+import { MAX_OTLP_VALUE_DEPTH, ProtoWriter } from "@checkstack/otlp-wire";
+import { decodeExportLogsServiceRequest } from "./otlp";
 
 /**
  * Build a nested OTLP `AnyValue` `depth` levels deep. Level 0 is a scalar

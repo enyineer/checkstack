@@ -1,90 +1,115 @@
+import { createRegisteredContext } from "../utils/registered-context";
 import React from "react";
 import { cn } from "../utils";
+import type { Tone } from "./tone";
 
 /**
  * The single, shared alert/callout for the platform. One component, one look:
- * a depth surface (gradient + soft layered shadow) with a left status-accent
- * stripe and a toned icon chip, driven by `variant`. Body text stays in the
- * foreground so the color lands on the signal (stripe + chip + lead), not the
- * whole block. Compose with `AlertIcon` / `AlertContent` / `AlertTitle` /
+ * Porcelain: a flat opaque surface with a 1px border in the status color and
+ * a colored icon, driven by `tone`. The icon goes into `AlertIcon`, which colors
+ * it; an icon placed directly in `Alert` has no color (guard: `raw-alert-icon`). No gradient, no left stripe, no tinted
+ * fill. Body text stays in the foreground so the color lands on the signal
+ * (border + icon), not the whole block. Compose with `AlertIcon` / `AlertContent` / `AlertTitle` /
  * `AlertDescription`.
  */
-export type AlertVariant = "default" | "info" | "warning" | "success" | "error";
-
-interface AlertTone {
+interface AlertLook {
   /** Border tint. */
   border: string;
-  /** Left accent stripe fill. */
-  stripe: string;
   /** Icon chip background + foreground. */
   chip: string;
 }
 
-const toneByVariant: Record<AlertVariant, AlertTone> = {
-  default: {
-    border: "border-border/70",
-    stripe: "bg-border",
-    chip: "bg-surface-inset text-muted-foreground",
+const LOOK_BY_TONE: Record<Tone, AlertLook> = {
+  neutral: {
+    border: "border-border",
+    chip: "text-muted-foreground",
+  },
+  muted: {
+    border: "border-border",
+    chip: "text-muted-foreground",
   },
   info: {
-    border: "border-info/40",
-    stripe: "bg-info",
-    chip: "bg-info/10 text-info",
+    border: "border-border-strong",
+    chip: "text-muted-foreground",
   },
   warning: {
-    border: "border-status-warn/40",
-    stripe: "bg-status-warn",
-    chip: "bg-status-warn/10 text-status-warn",
+    border: "border-status-degraded",
+    chip: "text-status-degraded-text",
   },
   success: {
-    border: "border-status-ok/40",
-    stripe: "bg-status-ok",
-    chip: "bg-status-ok/10 text-status-ok",
+    border: "border-status-up",
+    chip: "text-status-up-text",
   },
-  error: {
-    border: "border-status-down/40",
-    stripe: "bg-status-down",
-    chip: "bg-status-down/10 text-status-down",
+  danger: {
+    border: "border-status-down",
+    chip: "text-status-down-text",
   },
 };
 
-/** Carries the active variant down to `AlertIcon` so it can tint its chip. */
-const AlertVariantContext = React.createContext<AlertVariant>("default");
+/** Carries the active tone down to `AlertIcon` so it can tint its chip. */
+const AlertToneContext = createRegisteredContext<Tone>(
+  "ui.AlertToneContext",
+  "neutral",
+);
 
 export interface AlertProps extends React.HTMLAttributes<HTMLDivElement> {
-  variant?: AlertVariant;
+  /** What the alert says. Default `neutral`. */
+  tone?: Tone;
   children: React.ReactNode;
 }
 
+/**
+ * The alert lays its children out in a row (icon, body, action). Text placed
+ * directly inside `Alert` would become one flex item PER text node and inline
+ * element, so a sentence with a link breaks into narrow columns. Every run of
+ * direct text and inline elements is therefore gathered into one
+ * `AlertContent`. The same goes for an `AlertTitle` or `AlertDescription`
+ * placed directly in `Alert`: side by side, a phone shows the title one word
+ * per line. Other element-only children keep their own layout.
+ */
+function layoutAlertChildren(children: React.ReactNode): React.ReactNode {
+  const items = React.Children.toArray(children);
+  const isText = (node: React.ReactNode) =>
+    (typeof node === "string" && node.trim() !== "") ||
+    typeof node === "number" ||
+    (React.isValidElement(node) &&
+      (node.type === AlertTitle || node.type === AlertDescription));
+  if (!items.some((node) => isText(node))) return children;
+  // A leading `AlertIcon` stays outside the body so it keeps its own column.
+  const isIcon = (node: React.ReactNode) =>
+    React.isValidElement(node) && node.type === AlertIcon;
+  const firstText = items.findIndex((node) => isText(node));
+  const firstBody = items
+    .slice(0, firstText)
+    .every((node) => isIcon(node))
+    ? firstText
+    : 0;
+  return (
+    <>
+      {items.slice(0, firstBody)}
+      <AlertContent className="text-sm">{items.slice(firstBody)}</AlertContent>
+    </>
+  );
+}
+
 export const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
-  ({ className, variant = "default", children, ...props }, ref) => {
-    const tone = toneByVariant[variant];
+  ({ className, tone = "neutral", children, ...props }, ref) => {
+    const look = LOOK_BY_TONE[tone];
     return (
-      <AlertVariantContext.Provider value={variant}>
+      <AlertToneContext.Provider value={tone}>
         <div
           ref={ref}
           role="alert"
           className={cn(
-            "relative w-full overflow-hidden rounded-[var(--d-card-r)] border bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_8px_24px_-14px_hsl(var(--foreground)/0.10)]",
-            tone.border,
+            "relative w-full overflow-hidden rounded-lg border bg-card p-[var(--d-pad)]",
+            look.border,
             className,
           )}
           {...props}
         >
-          {/* Status accent stripe: signal by hue + position, not color alone. */}
-          <span
-            className={cn("absolute inset-y-0 left-0 w-1", tone.stripe)}
-            aria-hidden
-          />
-          {/* `[&>svg]:shrink-0` guards the raw-icon usage (an icon passed as a
-              direct child instead of via `AlertIcon`): without it, flex shrinks
-              the icon horizontally when the body text is long, squishing it.
-              Icons wrapped in `AlertIcon` are already `shrink-0` and unaffected. */}
-          <div className="flex items-start gap-3 pl-2 [&>svg]:shrink-0">
-            {children}
-          </div>
+          <div className="flex items-start gap-3">{layoutAlertChildren(children)}</div>
         </div>
-      </AlertVariantContext.Provider>
+      </AlertToneContext.Provider>
     );
   },
 );
@@ -93,19 +118,19 @@ Alert.displayName = "Alert";
 
 /**
  * Icon slot: renders its child inside a tinted, rounded chip whose color
- * follows the parent `Alert`'s variant.
+ * follows the parent `Alert`'s tone.
  */
 export const AlertIcon = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>
 >(({ className, children, ...props }, ref) => {
-  const variant = React.useContext(AlertVariantContext);
+  const tone = React.useContext(AlertToneContext);
   return (
     <div
       ref={ref}
       className={cn(
-        "flex size-9 shrink-0 items-center justify-center rounded-full",
-        toneByVariant[variant].chip,
+        "flex size-5 shrink-0 items-center justify-center",
+        LOOK_BY_TONE[tone].chip,
         className,
       )}
       {...props}

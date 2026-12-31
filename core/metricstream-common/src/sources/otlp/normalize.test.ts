@@ -330,4 +330,37 @@ describe("normalizeOtlpMetrics", () => {
     expect(datapoints).toHaveLength(0);
     expect(rejected).toBe(1); // the nameless gauge's single point; the dataless metric has 0 points
   });
+
+  it("rejects values that are no finite number", () => {
+    const { datapoints, rejected } = normalizeOtlpMetrics({
+      now: new Date(),
+      payload: [
+        {
+          resource: {},
+          metrics: [
+            {
+              name: "hit_ratio",
+              data: {
+                kind: "gauge",
+                points: [Number.NaN, Infinity, 5].map((value) => ({
+                  attributes: {},
+                  timeUnixNano: 0n,
+                  value,
+                  exemplars: [Number.NaN, 5].map((sampled) => ({
+                    timeUnixNano: 0n,
+                    value: sampled,
+                    traceId: "a".repeat(32),
+                    spanId: "",
+                  })),
+                })),
+              },
+            },
+          ],
+        },
+      ],
+    });
+    expect(rejected).toBe(2);
+    expect(datapoints.map(({ value }) => value)).toEqual([5]);
+    expect(datapoints[0]?.exemplars?.map(({ value }) => value)).toEqual([5]);
+  });
 });

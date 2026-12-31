@@ -2,7 +2,7 @@ import { describe, expect, test, mock } from "bun:test";
 import { z } from "zod";
 import type { AuthUser } from "@checkstack/backend-api";
 import { createAiToolRegistry } from "../tool-registry";
-import type { RegisteredAiTool } from "../tool-registry";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import { createAiToolResolver } from "../resolver";
 import {
   createProposeApplyService,
@@ -98,6 +98,7 @@ function createFakeStore(now: () => Date): AiToolCallStore & {
       const updated: AiToolCallRow = {
         ...row,
         status: "applied",
+        proposedPayload: null,
         appliedAt: at,
         appliedByKind: applier.kind,
         appliedById: applier.id,
@@ -107,6 +108,16 @@ function createFakeStore(now: () => Date): AiToolCallStore & {
     },
     async getProposal(rowId) {
       return rows.get(rowId);
+    },
+    async finishProposal({ rowId, outcome }) {
+      const row = rows.get(rowId);
+      if (!row) return;
+      rows.set(
+        rowId,
+        outcome.ok
+          ? { ...row, resultSnapshot: outcome.resultSnapshot }
+          : { ...row, status: "failed", error: outcome.error },
+      );
     },
     async expireStaleProposals() {
       return 0;
@@ -128,7 +139,8 @@ function mutatingTool(): {
     created: input.value,
   }));
   const tool: RegisteredAiTool<{ value: string }, { created: string }> = {
-    name: "demo_mutate",
+    id: "demo_mutate",
+    label: "Test tool",
     description: "demo mutating tool",
     effect: "mutate",
     input: ManageInput,
@@ -180,6 +192,8 @@ function setup() {
   return { tool, execute, store, callbacks };
 }
 
+process.env.ENCRYPTION_MASTER_KEY = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
+
 describe("AUTO-mode mutate auto-apply path", () => {
   test("auto-applies server-side through the SAME propose/apply service (audited as applied)", async () => {
     const { tool, execute, store, callbacks } = setup();
@@ -207,6 +221,35 @@ describe("AUTO-mode mutate auto-apply path", () => {
     expect(applied[0]?.effect).toBe("mutate");
     expect(applied[0]?.appliedById).toBe("u1");
     expect(applied[0]?.id).toBe(result.toolCallId);
+  });
+
+  test("the same call twice in one step is applied once", async () => {
+    const { tool, execute, callbacks } = setup();
+    const call = { principal: allowed, tool, input: { value: "alpha" } };
+    const results = await Promise.all([
+      callbacks.autoApply(call),
+      callbacks.autoApply(call),
+    ]);
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(results.filter((result) => "__applied" in result)).toHaveLength(1);
+  });
+
+  test("the same call twice in one step shows one card", async () => {
+    const { tool, store, callbacks } = setup();
+    const call = { principal: allowed, tool, input: { value: "alpha" } };
+    await Promise.all([callbacks.propose(call), callbacks.propose(call)]);
+    expect(store.rows.size).toBe(1);
+  });
+
+  test("a call that failed may be tried again", async () => {
+    const { tool, execute, callbacks } = setup();
+    execute.mockImplementationOnce(async () => {
+      throw new Error("the target did not answer");
+    });
+    const call = { principal: allowed, tool, input: { value: "alpha" } };
+    await expect(callbacks.autoApply(call)).rejects.toThrow("did not answer");
+    const again = await callbacks.autoApply(call);
+    expect("__applied" in again).toBe(true);
   });
 
   test("re-checks authz: an unauthorized principal is refused (no apply, no execute)", async () => {

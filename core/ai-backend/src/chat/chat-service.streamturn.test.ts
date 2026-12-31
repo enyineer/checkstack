@@ -55,6 +55,7 @@ mock.module("ai", () => ({
     streamTextCalls.push({ system: args.system, messages: args.messages });
     lastOnFinish = args.onFinish;
     return {
+      consumeStream: async () => {},
       toUIMessageStreamResponse: (opts?: {
         onError?: (error: unknown) => string;
       }) => {
@@ -175,8 +176,8 @@ function makeService(
     updateConversation: async () => undefined,
     createConversation: async () => ({}) as never,
     listConversations: async () => [],
-    archiveConversation: async () => false,
     deleteConversation: async () => false,
+    restoreConversation: async () => false,
   };
   // db.insert(...).values(...) is awaited by recordSpend; capture the values.
   const db = {
@@ -196,12 +197,12 @@ function makeService(
     },
   };
   const service = createChatService({
-    resolver: { resolveTools: () => [] } as never,
+    resolver: { resolveTools: () => [], resolveToolsAsync: () => Promise.resolve([]) } as never,
     proposeApply: {
       describeProposal: async () => describeProposalResult,
     } as never,
     conversations: conversations as never,
-    // No always-inject memories in these tests -> empty preamble (no behaviour change).
+    // No always-inject memories in these tests -> empty preamble (no behavior change).
     memoryStore: {
       systemIdsWithMemories: async () => [],
       listAlwaysInject: async () =>
@@ -236,6 +237,38 @@ afterEach(() => {
 // ai-backend suite that runs after this file.
 afterAll(() => {
   mock.module("ai", () => ({ ...realAi }));
+});
+
+describe("streamTurn: Try again", () => {
+  // The double's stored transcript ends with the user message "hi".
+  const turn = {
+    principal,
+    conversationId: "conv-1",
+    connectionId: "ai.openai-compatible.c1",
+    forwardHeaders: {},
+    userText: "hi",
+  };
+  const userRows = (appended: Array<{ role: string }>) =>
+    appended.filter((row) => row.role === "user");
+
+  test("does not store the question a second time", async () => {
+    const { service, appended } = makeService(verdict("ON_TOPIC"));
+    await service.streamTurn({ ...turn, retry: true });
+    expect(userRows(appended)).toHaveLength(0);
+    expect(streamTextCalls).toHaveLength(1);
+  });
+
+  test("stores it when the failed turn never got that far", async () => {
+    const { service, appended } = makeService(verdict("ON_TOPIC"));
+    await service.streamTurn({ ...turn, userText: "another question", retry: true });
+    expect(userRows(appended)).toHaveLength(1);
+  });
+
+  test("a normal message is always stored, even when it repeats the last one", async () => {
+    const { service, appended } = makeService(verdict("ON_TOPIC"));
+    await service.streamTurn(turn);
+    expect(userRows(appended)).toHaveLength(1);
+  });
 });
 
 describe("streamTurn topical pre-classifier", () => {
@@ -434,7 +467,7 @@ describe("streamDecision (post-confirm-card acknowledgment)", () => {
 
     // The decision note is delivered to the model (server-derived summary).
     const serialized = JSON.stringify(streamTextCalls[0]?.messages);
-    expect(serialized).toContain("applied successfully");
+    expect(serialized).toContain("it has been carried out");
     expect(serialized).toContain("Create health check");
     expect(serialized).toContain("google-com-http");
 

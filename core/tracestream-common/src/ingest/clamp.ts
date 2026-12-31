@@ -38,7 +38,7 @@ export const MAX_SPAN_DURATION_MS = 7 * 24 * 60 * 60_000;
 export interface ClampedSpanTimes {
   /** Start snapped into the trust window (drives bucketing + the waterfall). */
   startTs: Date;
-  /** `end - clampedStart`, floored to 0 and capped at {@link MAX_SPAN_DURATION_MS}. */
+  /** `end - start` as sent, floored to 0 and capped at {@link MAX_SPAN_DURATION_MS}. */
   durationMs: number;
   /** True when start or duration was snapped to a bound. */
   clamped: boolean;
@@ -48,11 +48,15 @@ export interface ClampedSpanTimes {
  * Clamp a span's start into `[observedAt - MAX_PAST_LAG_MS, observedAt +
  * MAX_FUTURE_SKEW_MS]` and derive a sane duration from its end.
  *
+ * The duration comes from the times AS SENT: both are from the same clock, so
+ * however wrong that clock is, their difference is right. Only the place of the
+ * span on the timeline is corrected.
+ *
  * DROP-OR-CLAMP decision (documented): a NEGATIVE duration (end < start, from a
  * clock glitch) is CLAMPED to 0 and the span is KEPT, never dropped - dropping a
  * span for a clock skew tears a hole in the trace tree, which is worse than a
  * zero-width span in the waterfall. An invalid/`NaN` start snaps to `observedAt`;
- * an invalid/`NaN` end yields a 0 duration.
+ * an invalid/`NaN` start or end yields a 0 duration.
  */
 export function clampSpanTimes({
   startTs,
@@ -83,21 +87,11 @@ export function clampSpanTimes({
     start = rawStart;
   }
 
-  const rawEnd = endTs.getTime();
-  let durationMs: number;
-  if (Number.isFinite(rawEnd)) {
-    durationMs = rawEnd - start;
-    if (durationMs < 0) {
-      durationMs = 0;
-      clamped = true;
-    } else if (durationMs > MAX_SPAN_DURATION_MS) {
-      durationMs = MAX_SPAN_DURATION_MS;
-      clamped = true;
-    }
-  } else {
-    durationMs = 0;
-    clamped = true;
-  }
+  const sent = endTs.getTime() - rawStart;
+  const durationMs = Number.isFinite(sent)
+    ? Math.min(Math.max(sent, 0), MAX_SPAN_DURATION_MS)
+    : 0;
+  if (durationMs !== sent) clamped = true;
 
   return { startTs: new Date(start), durationMs, clamped };
 }

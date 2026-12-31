@@ -1,8 +1,9 @@
+import { unknownName } from "@checkstack/common";
 import type {
   SatelliteAssignment,
   SatelliteEnvironment,
 } from "@checkstack/satellite-common";
-import type { CollectorRunContext } from "@checkstack/backend-api";
+import type { CollectorRunContext } from "@checkstack/healthcheck-backend-api";
 
 /**
  * Build the curated, read-only run-context metadata exposed to collectors
@@ -13,7 +14,7 @@ import type { CollectorRunContext } from "@checkstack/backend-api";
  * does locally. An env-less run omits the block entirely, as the core does.
  *
  * The `configName` and `systemName` assignment fields are optional for
- * version-skew safety, so they fall back to the corresponding IDs when absent.
+ * version-skew safety, so they read "Unknown check" and "Unknown system" when absent.
  */
 export function buildRunContext({
   assignment,
@@ -25,12 +26,12 @@ export function buildRunContext({
   return {
     check: {
       id: assignment.configId,
-      name: assignment.configName ?? assignment.configId,
+      name: assignment.configName ?? unknownName({ thing: "check" }),
       intervalSeconds: assignment.intervalSeconds,
     },
     system: {
       id: assignment.systemId,
-      name: assignment.systemName ?? assignment.systemId,
+      name: assignment.systemName ?? unknownName({ thing: "system" }),
       metadata: assignment.systemMetadata ?? {},
     },
     ...(environment

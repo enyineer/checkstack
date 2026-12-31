@@ -1,5 +1,8 @@
 import { describe, expect, it, mock } from "bun:test";
-import { CertificateCollector } from "./certificate-collector";
+import {
+  CertificateCollector,
+  parseTlsProtocolVersion,
+} from "./certificate-collector";
 import type {
   TlsTransportClient,
   TlsCertificateInfo,
@@ -16,9 +19,10 @@ describe("CertificateCollector", () => {
         subject: response.subject ?? "CN=example.com",
         issuer: response.issuer ?? "CN=Let's Encrypt",
         validFrom: response.validFrom ?? "2024-01-01T00:00:00Z",
-        validTo: response.validTo ?? "2025-01-01T00:00:00Z",
+        validTo: response.validTo ?? "2999-01-01T00:00:00Z",
         daysUntilExpiry: response.daysUntilExpiry ?? 365,
         daysRemaining: response.daysRemaining ?? 365,
+        hostnameMatch: response.hostnameMatch,
         error: response.error,
       }),
     ),
@@ -61,18 +65,28 @@ describe("CertificateCollector", () => {
       expect(result.error).toBe("Connection refused");
     });
 
-    it("should mark expired certificate as invalid", async () => {
-      const collector = new CertificateCollector();
-      const client = createMockClient({ daysRemaining: 0 });
-
-      const result = await collector.execute({
+    it.each([
+      ["on its last day", { daysRemaining: 0 }, true],
+      ["expired", { daysRemaining: -1 }, false],
+      // Trust is its own field, so a rule on `valid` keeps its result.
+      ["not trusted", { daysRemaining: 90, isValid: false }, true],
+      ["for another host", { daysRemaining: 90, hostnameMatch: false }, true],
+    ])("judges `valid` of a certificate %s by its end date", async (_name, facts, valid) => {
+      const { result } = await new CertificateCollector().execute({
         config: {},
-        client,
+        client: createMockClient(facts),
         pluginId: "test",
       });
+      expect(result.valid).toBe(valid);
+    });
 
-      expect(result.result.valid).toBe(false);
-      expect(result.result.daysRemaining).toBe(0);
+    it("reports trust and self-signing", async () => {
+      const { result } = await new CertificateCollector().execute({
+        config: {},
+        client: createMockClient({ isValid: false, isSelfSigned: true }),
+        pluginId: "test",
+      });
+      expect(result).toMatchObject({ trusted: false, selfSigned: true });
     });
   });
 
@@ -112,8 +126,14 @@ describe("CertificateCollector", () => {
         },
       ];
 
-      let aggregated = collector.mergeResult(undefined, runs[0]);
-      aggregated = collector.mergeResult(aggregated, runs[1]);
+      let aggregated = collector.mergeResult({
+        existing: undefined,
+        run: runs[0],
+      });
+      aggregated = collector.mergeResult({
+        existing: aggregated,
+        run: runs[1],
+      });
 
       expect(aggregated.avgDaysRemaining.avg).toBe(45);
       expect(aggregated.validRate.rate).toBe(100);
@@ -154,8 +174,14 @@ describe("CertificateCollector", () => {
         },
       ];
 
-      let aggregated = collector.mergeResult(undefined, runs[0]);
-      aggregated = collector.mergeResult(aggregated, runs[1]);
+      let aggregated = collector.mergeResult({
+        existing: undefined,
+        run: runs[0],
+      });
+      aggregated = collector.mergeResult({
+        existing: aggregated,
+        run: runs[1],
+      });
 
       expect(aggregated.validRate.rate).toBe(50);
     });
@@ -166,9 +192,68 @@ describe("CertificateCollector", () => {
       const collector = new CertificateCollector();
 
       expect(collector.id).toBe("certificate");
-      expect(collector.displayName).toBe("TLS Certificate");
+      expect(collector.label).toBe("TLS certificate");
       expect(collector.allowMultiple).toBe(false);
       expect(collector.supportedPlugins).toHaveLength(1);
     });
+  });
+});
+
+describe("TLS protocol and hostname metrics", () => {
+  it("maps the negotiated protocol to a comparable version number", () => {
+    expect(parseTlsProtocolVersion({ protocol: "TLSv1.3" })).toBe(1.3);
+    expect(parseTlsProtocolVersion({ protocol: "TLSv1.2" })).toBe(1.2);
+    expect(parseTlsProtocolVersion({ protocol: "TLSv1.1" })).toBe(1.1);
+    expect(parseTlsProtocolVersion({ protocol: "TLSv1" })).toBe(1);
+    expect(parseTlsProtocolVersion({ protocol: "SSLv3" })).toBeUndefined();
+  });
+
+  it("forwards protocol, cipher and hostname match as metrics without an error", async () => {
+    const collector = new CertificateCollector();
+    const client: TlsTransportClient = {
+      exec: mock(() =>
+        Promise.resolve({
+          isValid: true,
+          isSelfSigned: false,
+          subject: "example.com",
+          issuer: "CA",
+          validFrom: "a",
+          validTo: "b",
+          daysUntilExpiry: 90,
+          daysRemaining: 90,
+          protocol: "TLSv1.0",
+          cipher: "AES128-SHA",
+          hostnameMatch: false,
+        }),
+      ),
+    };
+    const result = await collector.execute({ config: {}, client, pluginId: "t" });
+    // A legacy protocol and a name mismatch are metrics, never a failure.
+    expect(result.error).toBeUndefined();
+    expect(result.result.protocol).toBe("TLSv1.0");
+    expect(result.result.protocolVersion).toBe(1);
+    expect(result.result.cipher).toBe("AES128-SHA");
+    expect(result.result.hostnameMatch).toBe(false);
+  });
+
+  it("omits the metrics when the client reports none", async () => {
+    const collector = new CertificateCollector();
+    const client: TlsTransportClient = {
+      exec: mock(() =>
+        Promise.resolve({
+          isValid: true,
+          isSelfSigned: false,
+          subject: "s",
+          issuer: "i",
+          validFrom: "a",
+          validTo: "b",
+          daysUntilExpiry: 5,
+          daysRemaining: 5,
+        }),
+      ),
+    };
+    const result = await collector.execute({ config: {}, client, pluginId: "t" });
+    expect(result.result.protocol).toBeUndefined();
+    expect(result.result.hostnameMatch).toBeUndefined();
   });
 });

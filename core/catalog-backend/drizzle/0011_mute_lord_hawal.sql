@@ -1,0 +1,1 @@
+CREATE INDEX "systems_groups_group_idx" ON "systems_groups" USING btree ("group_id");

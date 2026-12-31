@@ -1,10 +1,9 @@
 import { describe, it, expect, beforeAll, afterAll } from "bun:test";
+import { registerHelpers } from "./utils/template";
+import { scaffoldPluginSet } from "./scaffold/scaffold-plugin";
 import {
-  copyTemplate,
-  prepareTemplateData,
-  registerHelpers,
-} from "./utils/template";
-import { installPackageMetadataSchema } from "@checkstack/common";
+  installPackageMetadataSchema,
+} from "@checkstack/common";
 import { execSync } from "node:child_process";
 import { rmSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -16,8 +15,11 @@ const TEST_BASE_NAME = "scaffoldtest";
 const TEST_SCAFFOLDS_DIR = "plugins/_test-scaffolds";
 
 // Plugin types to test - these have the most template complexity
-// Order matters: common must be scaffolded before frontend (frontend depends on common)
-const PLUGIN_TYPES = ["common", "backend", "frontend"] as const;
+// Order matters: common must be scaffolded before frontend (frontend depends on common),
+// and the backend-api contract before the backend that implements it.
+const PLUGIN_TYPES = ["common", "backend-api", "backend", "frontend"] as const;
+/** The types that run a dev server (the contract and common packages have no runtime). */
+const RUNTIME_TYPES = new Set<string>(["backend", "frontend"]);
 
 describe("CLI Template Scaffolding", () => {
   const rootDir = path.resolve(__dirname, "../../..");
@@ -29,7 +31,7 @@ describe("CLI Template Scaffolding", () => {
   // execSync ceiling. Without this the hook is aborted while the
   // subprocess is still running and every `it` in the suite shows up as
   // `(unnamed) [5006.01ms]` — the source of past CI flakes.
-  beforeAll(() => {
+  beforeAll(async () => {
     registerHelpers();
 
     // Clean up any previous test scaffolds
@@ -40,23 +42,15 @@ describe("CLI Template Scaffolding", () => {
     // Ensure the test scaffolds directory exists
     mkdirSync(scaffoldsDir, { recursive: true });
 
-    // Scaffold ALL plugins first (order matters for dependencies)
-    for (const pluginType of PLUGIN_TYPES) {
-      const templateData = prepareTemplateData({
-        baseName: TEST_BASE_NAME,
-        pluginType,
-        description: `Test ${pluginType} plugin for template validation`,
-      });
-
-      const templateDir = path.join(__dirname, "templates", pluginType);
-      const targetDir = path.join(scaffoldsDir, templateData.pluginName);
-
-      copyTemplate({
-        templateDir,
-        targetDir,
-        data: templateData,
-      });
-    }
+    // Scaffold the full plugin through the same composition `bun run create`
+    // uses (common -> backend -> frontend, bundle lists only real siblings).
+    await scaffoldPluginSet({
+      mode: { kind: "monorepo", rootDir, location: TEST_SCAFFOLDS_DIR },
+      baseName: TEST_BASE_NAME,
+      description: "Test plugin for template validation",
+      types: PLUGIN_TYPES,
+      io: { log: () => {}, warn: () => {} },
+    });
 
     // Run bun install ONCE after all plugins are scaffolded
     // This ensures workspace dependencies are resolved correctly
@@ -80,6 +74,43 @@ describe("CLI Template Scaffolding", () => {
       timeout: 60_000,
     });
   }, 120_000);
+
+  describe("doctor on a fresh scaffold", () => {
+    it("reports zero findings for the full plugin (common, backend, frontend)", async () => {
+      const { runDoctor } = await import("./doctor/doctor");
+      const report = await runDoctor({
+        dir: path.join(scaffoldsDir, `${TEST_BASE_NAME}-backend`),
+      });
+      // The backend's checkstack.bundle pulls in its common and frontend siblings.
+      expect(report.packages.map((pkg) => pkg.type).toSorted()).toEqual([
+        "backend",
+        "backend-api",
+        "common",
+        "frontend",
+      ]);
+      expect(report.findings).toEqual([]);
+    }, 120_000);
+
+    it("the scaffold's package.json leaves the plugin id to the code", () => {
+      for (const type of PLUGIN_TYPES) {
+        const pkg = JSON.parse(
+          readFileSync(
+            path.join(scaffoldsDir, `${TEST_BASE_NAME}-${type}`, "package.json"),
+            "utf8",
+          ),
+        ) as { checkstack: { pluginId?: string } };
+        expect(pkg.checkstack.pluginId).toBeUndefined();
+      }
+    });
+
+    it("plugin-pack validate-only passes on the scaffold (doctor runs inside it)", () => {
+      const output = execSync(
+        `bun run core/scripts/src/commands/plugin-pack.ts --validate-only --cwd ${TEST_SCAFFOLDS_DIR}/${TEST_BASE_NAME}-backend`,
+        { cwd: rootDir, stdio: "pipe", timeout: 120_000 },
+      ).toString();
+      expect(output).toContain("Plugin valid");
+    }, 150_000);
+  });
 
   for (const pluginType of PLUGIN_TYPES) {
     const pluginName = `${TEST_BASE_NAME}-${pluginType}`;
@@ -171,7 +202,11 @@ describe("CLI Template Scaffolding", () => {
         // surfaces here too.
         expect(result.data.name).toBe(`@checkstack/${pluginName}`);
         expect(result.data.checkstack.type).toBe(pluginType);
-        expect(result.data.checkstack.pluginId).toBe(TEST_BASE_NAME);
+        // The id lives in code (plugin-metadata.ts); plugin-pack writes it.
+        expect(result.data.checkstack.pluginId).toBeUndefined();
+        // It ships with the host it runs on, so it states no compatibility.
+        expect(result.data.checkstack.apiVersion).toBeUndefined();
+        expect(result.data.checkstack.engines).toBeUndefined();
         expect(result.data.author).toBeDefined();
         expect(result.data.license).toBe("Elastic-2.0");
       });
@@ -187,9 +222,9 @@ describe("CLI Template Scaffolding", () => {
         const pkg = JSON.parse(
           readFileSync(path.join(targetDir, "package.json"), "utf8"),
         ) as { devDependencies?: Record<string, string> };
-        if (pluginType === "common") {
-          // Common packages have no runtime, so the dev server makes no
-          // sense for them.
+        if (!RUNTIME_TYPES.has(pluginType)) {
+          // Common and contract packages have no runtime, so the dev server
+          // makes no sense for them.
           expect(pkg.devDependencies?.["@checkstack/dev-server"]).toBeUndefined();
         } else {
           expect(pkg.devDependencies?.["@checkstack/dev-server"]).toBeDefined();
@@ -205,13 +240,61 @@ describe("CLI Template Scaffolding", () => {
         // bunx re-resolves/caches by version and can run a stale copy, whereas
         // the local bin always matches the pinned devDependency.
         expect(pkg.scripts?.pack).toBe("checkstack-scripts plugin-pack");
-        if (pluginType !== "common") {
+        if (RUNTIME_TYPES.has(pluginType)) {
           // Backend/frontend templates pin the dev script to the
           // `checkstack-dev` bin (provided by `@checkstack/dev-server`,
           // which the template adds as a devDependency).
           expect(pkg.scripts?.dev).toBe("checkstack-dev");
         }
       });
+
+      if (pluginType === "backend-api") {
+        it("declares the contract type and imports only the allowed packages", () => {
+          const pkg = JSON.parse(
+            readFileSync(path.join(targetDir, "package.json"), "utf8"),
+          ) as { dependencies: Record<string, string> };
+          expect(Object.keys(pkg.dependencies).toSorted()).toEqual([
+            "@checkstack/backend-api",
+            "@checkstack/common",
+            `@checkstack/${TEST_BASE_NAME}-common`,
+            "zod",
+          ]);
+        });
+
+        it("exports an extension point, a contributor interface and a hook", () => {
+          const src = readFileSync(path.join(targetDir, "src", "index.ts"), "utf8");
+          expect(src).toContain("createExtensionPoint");
+          expect(src).toContain("defineHook");
+          expect(src).toContain("interface ScaffoldtestContributor");
+        });
+
+        it("passes the dependency-direction audit", async () => {
+          const { auditDependencyDirection } = await import("./doctor/dependencies");
+          const { readPackageManifest } = await import("./doctor/dependencies");
+          const manifest = readPackageManifest({ dir: targetDir });
+          expect(manifest).toBeDefined();
+          expect(auditDependencyDirection({ packages: [manifest!] })).toEqual([]);
+        });
+      }
+
+      if (pluginType === "backend") {
+        it("imports its contract from the -backend-api package and depends on it", () => {
+          const pkg = JSON.parse(
+            readFileSync(path.join(targetDir, "package.json"), "utf8"),
+          ) as {
+            dependencies: Record<string, string>;
+            checkstack: { bundle?: string[] };
+          };
+          expect(pkg.dependencies[`@checkstack/${TEST_BASE_NAME}-backend-api`]).toBe(
+            "workspace:*",
+          );
+          expect(pkg.checkstack.bundle).toContain(
+            `@checkstack/${TEST_BASE_NAME}-backend-api`,
+          );
+          const src = readFileSync(path.join(targetDir, "src", "index.ts"), "utf8");
+          expect(src).toContain(`from "@checkstack/${TEST_BASE_NAME}-backend-api"`);
+        });
+      }
 
       if (pluginType === "common") {
         // Regression guard (#251 Phase 3): the common package's
@@ -228,7 +311,7 @@ describe("CLI Template Scaffolding", () => {
             path.join(targetDir, "src", "plugin-metadata.ts"),
             "utf8",
           );
-          expect(metaSrc).toContain(`pluginId:\n"${TEST_BASE_NAME}"`);
+          expect(metaSrc).toContain(`pluginId: "${TEST_BASE_NAME}",`);
           expect(metaSrc).not.toContain(`"${TEST_BASE_NAME}-common"`);
         });
       }

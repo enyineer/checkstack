@@ -1,6 +1,6 @@
 // DOM setup FIRST: the package bunfig preloads this, but the ROOT runner does
 // not - importing it here (idempotent) makes the test pass in both contexts.
-import "@checkstack/test-utils-frontend/setup";
+import "@checkstack/test-dom-setup";
 import { describe, it, expect } from "bun:test";
 import React, { useRef, useState } from "react";
 import { render, act, waitFor } from "@testing-library/react";
@@ -87,9 +87,10 @@ function Harness({
   );
   return (
     <DynamicForm
+      onDefaultsFilled={setValue}
       schema={schema}
       value={value}
-      onChange={setValue}
+      onValueChange={setValue}
       optionsResolvers={resolvers}
       // Fingerprint of the EXTERNAL strategy selection this collector picker
       // depends on. Changing the stream changes this key.

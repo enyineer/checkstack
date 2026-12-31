@@ -8,7 +8,7 @@ import {
 } from "@checkstack/ui";
 import { Eye } from "lucide-react";
 import type { Environment } from "@checkstack/catalog-common";
-import { toPreviewOptions } from "./environment-preview.logic";
+import { toPreviewOptions } from "@checkstack/catalog-common";
 
 interface EnvironmentPreviewPickerProps {
   /** Environments to choose from (the system's, or all when no system applies). */
@@ -44,7 +44,7 @@ export const EnvironmentPreviewPicker: React.FC<
         value={selectedId ?? NONE}
         onValueChange={(value) => onSelect(value === NONE ? null : value)}
       >
-        <SelectTrigger className="h-7 w-[180px] text-xs">
+        <SelectTrigger controlSize="sm" className="w-[180px] text-xs">
           <SelectValue placeholder="No environment" />
         </SelectTrigger>
         <SelectContent>

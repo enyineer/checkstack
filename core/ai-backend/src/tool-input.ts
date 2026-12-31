@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { coerceDateValues, collectDateOffsetIssues } from "./chat/model-schema";
-import type { ToolValidationIssue } from "./propose-apply/validation-error";
+import type { ToolValidationIssue } from "@checkstack/ai-backend-api";
 
 export type ToolInputValidation =
   | { success: true; data: unknown }

@@ -2,64 +2,48 @@ import { describe, it, expect } from "bun:test";
 import type { MetricBucketPoint } from "@checkstack/metricstream-common";
 import {
   resolveGrain,
-  rollupBoundary,
-  partitionWindowAtBoundary,
   foldMetricPointsByHour,
   mergeMetricPoints,
   MINUTE_TIER_MAX_MS,
 } from "./buckets-merge";
+import { rollupBoundary } from "../storage";
 
 const HOUR = 3_600_000;
 
 describe("resolveGrain", () => {
-  it("honours an explicit grain", () => {
+  const boundary = new Date(0);
+  it("honors an explicit grain", () => {
     const from = new Date(0);
     const to = new Date(10 * HOUR);
-    expect(resolveGrain({ from, to, explicit: "minute" })).toBe("minute");
+    expect(resolveGrain({ from, to, explicit: "minute", boundary })).toBe("minute");
   });
 
   it("picks minute for a narrow window and hour for a wide one", () => {
     const from = new Date(0);
     expect(
-      resolveGrain({ from, to: new Date(MINUTE_TIER_MAX_MS) }),
+      resolveGrain({ from, to: new Date(MINUTE_TIER_MAX_MS), boundary }),
     ).toBe("minute");
     expect(
-      resolveGrain({ from, to: new Date(MINUTE_TIER_MAX_MS + 1) }),
+      resolveGrain({ from, to: new Date(MINUTE_TIER_MAX_MS + 1), boundary }),
     ).toBe("hour");
   });
-});
 
-describe("partitionWindowAtBoundary", () => {
-  const boundary = new Date(10 * HOUR);
-
-  it("splits a window straddling the boundary into coarse + fine", () => {
-    const { coarse, fine } = partitionWindowAtBoundary({
-      from: new Date(5 * HOUR),
-      to: new Date(15 * HOUR),
-      boundary,
+  it("answers in hours where the minutes are gone, whatever was wanted", () => {
+    const now = new Date(100 * HOUR);
+    const minutesFrom = new Date(52 * HOUR);
+    const window = (fromMs: number) => ({
+      from: new Date(fromMs),
+      to: new Date(fromMs + 2 * HOUR),
+      explicit: "minute" as const,
+      boundary: minutesFrom,
     });
-    expect(coarse).toEqual({ from: new Date(5 * HOUR), to: boundary });
-    expect(fine).toEqual({ from: boundary, to: new Date(15 * HOUR) });
-  });
-
-  it("returns only coarse for a fully-old window", () => {
-    const { coarse, fine } = partitionWindowAtBoundary({
-      from: new Date(0),
-      to: new Date(5 * HOUR),
-      boundary,
-    });
-    expect(coarse).toBeDefined();
-    expect(fine).toBeUndefined();
-  });
-
-  it("returns only fine for a fully-recent window", () => {
-    const { coarse, fine } = partitionWindowAtBoundary({
-      from: new Date(11 * HOUR),
-      to: new Date(15 * HOUR),
-      boundary,
-    });
-    expect(coarse).toBeUndefined();
-    expect(fine).toBeDefined();
+    expect(resolveGrain(window(20 * HOUR))).toBe("hour");
+    // A two-hour window that starts before the boundary, and "the last 48 hours"
+    // picked a few moments ago.
+    expect(resolveGrain(window(51 * HOUR))).toBe("hour");
+    expect(
+      resolveGrain({ ...window(52 * HOUR - 60_000), to: now }),
+    ).toBe("minute");
   });
 });
 
@@ -103,9 +87,10 @@ describe("foldMetricPointsByHour", () => {
 
   it("sums the per-series counter increase of the folded minutes", () => {
     const folded = foldMetricPointsByHour([
-      point(0, { increase: 40 }),
-      point(60_000, { increase: 2 }),
+      point(0, { increase: 40, increasePerSecond: 4 }),
+      point(60_000, { increase: 2, increasePerSecond: 0.5 }),
     ]);
+    expect(folded[0].increasePerSecond).toBe(4.5);
     expect(folded[0].increase).toBe(42);
   });
 });

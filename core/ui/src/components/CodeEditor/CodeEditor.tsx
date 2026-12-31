@@ -14,7 +14,7 @@ import {
   DialogTitle,
 } from "../Dialog";
 import { Skeleton } from "../Skeleton";
-import { usePerformance } from "../PerformanceProvider";
+import { IconButton } from "../IconButton";
 import { cn } from "../../utils";
 
 // Load the Monaco-backed editor chunk on demand WITHOUT React.lazy/Suspense.
@@ -31,6 +31,7 @@ import { cn } from "../../utils";
 // fine). The wrapper expects a stable, non-suspending parent. So we resolve the
 // chunk imperatively and render the wrapper only once it's loaded - a plain,
 // synchronous mount, exactly as the pre-#236 static import behaved.
+/** @perCopy the promise of the shared editor module. */
 let editorModulePromise: Promise<typeof import("./TypefoxEditor")> | undefined;
 const loadEditorModule = (): Promise<typeof import("./TypefoxEditor")> =>
   (editorModulePromise ??= import("./TypefoxEditor"));
@@ -52,8 +53,20 @@ const useTypefoxEditor = (): ComponentType<TypefoxEditorProps> | null => {
 };
 
 /**
+ * The edge of a text field around the editor: Monaco draws none itself, so the
+ * code stood on the page without a border. The ring follows focus in the code
+ * only, the Expand button beside it has its own. No `overflow-hidden`: the
+ * suggestion list hangs out of the editor. The 2px padding keeps Monaco's
+ * square corners inside the rounded edge.
+ */
+const EDITOR_FRAME = cn(
+  "rounded border border-input bg-card p-0.5 ring-offset-background",
+  "has-[[data-editor-body]:focus-within]:ring-2 has-[[data-editor-body]:focus-within]:ring-ring has-[[data-editor-body]:focus-within]:ring-offset-2",
+);
+
+/**
  * Placeholder shown while the Monaco chunk loads. A plain `Skeleton` block
- * (which already honours `usePerformance` / `isLowPower`) sized to the editor's
+ * (which already honors `usePerformance` / `isLowPower`) sized to the editor's
  * height, so the layout doesn't jump and low-power devices avoid a heavy
  * spinner.
  */
@@ -68,7 +81,7 @@ const EditorLoadingFallback = ({ minHeightPx }: { minHeightPx: number }) => (
  * Code editor with context-aware IntelliSense, template / shell completion, and
  * structural validation. See `CodeEditorProps`.
  *
- * Renders the inline editor with a subtle top-right "expand" affordance that
+ * Renders the inline editor with an "expand" button in the top right corner that
  * opens the SAME editor (same `value` / `onChange` / completion props) in a
  * large full-screen overlay for comfortably editing big scripts. Both the
  * inline and overlay editors are `TypefoxEditor` instances bound to the same
@@ -77,7 +90,7 @@ const EditorLoadingFallback = ({ minHeightPx }: { minHeightPx: number }) => (
 export const CodeEditor = ({
   id,
   value,
-  onChange,
+  onValueChange,
   language = "typescript",
   minHeight = "100px",
   readOnly,
@@ -96,7 +109,6 @@ export const CodeEditor = ({
   deferInit,
 }: CodeEditorProps) => {
   const [popoutOpen, setPopoutOpen] = useState(false);
-  const { isLowPower } = usePerformance();
   // Resolved Monaco editor component (null until its chunk loads). Loaded
   // imperatively rather than via React.lazy/Suspense - see loadEditorModule.
   const TypefoxEditor = useTypefoxEditor();
@@ -112,7 +124,7 @@ export const CodeEditor = ({
   // bound to the same `value` / `onChange`, keeping edits in sync.
   const sharedEditorProps: Omit<TypefoxEditorProps, "id" | "fillHeight"> = {
     value,
-    onChange,
+    onChange: onValueChange,
     language,
     minHeight: minHeightPx,
     readOnly,
@@ -132,30 +144,26 @@ export const CodeEditor = ({
   const dialogTitle = title ?? popoutTitle({ language });
 
   return (
-    <div className="relative">
-      {TypefoxEditor ? (
-        <TypefoxEditor id={editorId} {...sharedEditorProps} />
-      ) : (
-        <EditorLoadingFallback minHeightPx={minHeightPx} />
-      )}
+    <div className={cn("flex items-start", EDITOR_FRAME)}>
+      {/* The field's id, so a jump to its problem lands in the code. It takes
+          the focus itself until Monaco is there. */}
+      <div id={id} tabIndex={-1} data-editor-body className="min-w-0 flex-1 outline-none">
+        {TypefoxEditor ? (
+          <TypefoxEditor id={editorId} {...sharedEditorProps} />
+        ) : (
+          <EditorLoadingFallback minHeightPx={minHeightPx} />
+        )}
+      </div>
       {allowPopout && (
-        <button
-          type="button"
-          aria-label="Expand editor"
-          title="Expand editor"
+        // In the corner, but in its own column, never over the code: an
+        // overlay covered the end of lines 1-3 (visual QA 06-21).
+        <IconButton
+          label="Expand editor"
+          icon={<Maximize2 aria-hidden />}
+          size="sm"
+          className="m-0.5"
           onClick={() => setPopoutOpen(true)}
-          className={cn(
-            // Sits above the editor in the top-right corner. A faint background
-            // keeps the muted icon legible over code; hover emphasises it.
-            "absolute right-2 top-2 z-10 inline-flex h-7 w-7 items-center justify-center",
-            "rounded-md bg-background/70 text-muted-foreground",
-            !isLowPower && "backdrop-blur-sm",
-            "transition-colors hover:bg-accent hover:text-accent-foreground",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background",
-          )}
-        >
-          <Maximize2 className="h-4 w-4" />
-        </button>
+        />
       )}
       <Dialog open={popoutOpen} onOpenChange={setPopoutOpen}>
         {/* Tall flex column: override the default `overflow-y-auto` so the
@@ -172,12 +180,14 @@ export const CodeEditor = ({
               so there's no double-editor cost when closed. Distinct
               `${id}-popout` id => distinct model URI. */}
           {popoutOpen && TypefoxEditor && (
-            <div className="flex-1 min-h-0">
+            <div className={cn("min-h-0 flex-1", EDITOR_FRAME)}>
+              <div data-editor-body className="h-full">
               <TypefoxEditor
                 id={`${editorId}-popout`}
                 fillHeight
                 {...sharedEditorProps}
               />
+              </div>
             </div>
           )}
         </DialogContent>
@@ -197,12 +207,6 @@ export type {
 } from "./types";
 
 export {
-  generateTypeDefinitions,
-  type GenerateTypesOptions,
-} from "./generateTypeDefinitions";
-
-export {
   healthcheckScriptContext,
-  integrationScriptContext,
   type ScriptEditorContext,
 } from "./scriptContext";

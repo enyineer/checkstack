@@ -8,10 +8,29 @@ describe("buildDecisionNote", () => {
       toolName: "healthcheck.propose",
       summary: 'Create health check "google-com-http" running every 60s',
     });
-    expect(note).toContain("applied successfully");
-    expect(note).toContain("now live");
+    expect(note).toContain("it has been carried out");
     expect(note).toContain('Create health check "google-com-http"');
-    expect(note).toContain("Do not propose it again");
+    expect(note).toContain("Do not propose the same call again");
+  });
+
+  test("an applied test hands its result to the model, marked as outside data", () => {
+    const note = buildDecisionNote({
+      decision: "apply",
+      toolName: "healthcheck.testNow",
+      summary: "Run a health check now",
+      result: { verdict: "unhealthy", statusCode: 503 },
+    });
+    expect(note).toContain('"statusCode":503');
+    expect(note).toMatch(/<untrusted_data source="healthcheck.testNow">/);
+  });
+
+  test("a declined call has no result", () => {
+    const note = buildDecisionNote({
+      decision: "decline",
+      toolName: "healthcheck.testNow",
+      result: { statusCode: 503 },
+    });
+    expect(note).not.toContain("503");
   });
 
   test("decline note states nothing changed and asks what to adjust", () => {

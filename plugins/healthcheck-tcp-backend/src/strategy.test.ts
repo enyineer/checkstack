@@ -32,9 +32,11 @@ describe("TcpHealthCheckStrategy", () => {
       const strategy = new TcpHealthCheckStrategy(createMockSocket());
 
       const connectedClient = await strategy.createClient({
-        host: "localhost",
-        port: 80,
-        timeout: 5000,
+        config: {
+          host: "localhost",
+          port: 80,
+          timeout: 5000,
+        },
       });
 
       expect(connectedClient.client).toBeDefined();
@@ -51,9 +53,11 @@ describe("TcpHealthCheckStrategy", () => {
 
       await expect(
         strategy.createClient({
-          host: "localhost",
-          port: 12345,
-          timeout: 5000,
+          config: {
+            host: "localhost",
+            port: 12345,
+            timeout: 5000,
+          },
         }),
       ).rejects.toThrow("Connection refused");
     });
@@ -63,9 +67,11 @@ describe("TcpHealthCheckStrategy", () => {
     it("should return connected status for connect action", async () => {
       const strategy = new TcpHealthCheckStrategy(createMockSocket());
       const connectedClient = await strategy.createClient({
-        host: "localhost",
-        port: 80,
-        timeout: 5000,
+        config: {
+          host: "localhost",
+          port: 80,
+          timeout: 5000,
+        },
       });
 
       const result = await connectedClient.client.exec({ type: "connect" });
@@ -80,9 +86,11 @@ describe("TcpHealthCheckStrategy", () => {
         createMockSocket({ banner: "SSH-2.0-OpenSSH" }),
       );
       const connectedClient = await strategy.createClient({
-        host: "localhost",
-        port: 22,
-        timeout: 5000,
+        config: {
+          host: "localhost",
+          port: 22,
+          timeout: 5000,
+        },
       });
 
       const result = await connectedClient.client.exec({
@@ -123,7 +131,7 @@ describe("TcpHealthCheckStrategy", () => {
       const rendered = renderHost("{{ environment.host }}", {
         host: "db.prod.internal",
       });
-      const connectedClient = await strategy.createClient(rendered);
+      const connectedClient = await strategy.createClient({ config: rendered });
       expect(connectedClient.client).toBeDefined();
       connectedClient.close();
     });
@@ -133,7 +141,7 @@ describe("TcpHealthCheckStrategy", () => {
       // An env-less run resolves `{{ environment.host }}` to "" (strict:false).
       const rendered = renderHost("{{ environment.host }}", {});
       expect(rendered.host).toBe("");
-      await expect(strategy.createClient(rendered)).rejects.toThrow(
+      await expect(strategy.createClient({ config: rendered })).rejects.toThrow(
         /Rendered host is empty/,
       );
     });
@@ -141,7 +149,9 @@ describe("TcpHealthCheckStrategy", () => {
     it("throws a transport failure when the host renders whitespace-only", async () => {
       const strategy = new TcpHealthCheckStrategy(createMockSocket());
       await expect(
-        strategy.createClient({ host: "   ", port: 443, timeout: 5000 }),
+        strategy.createClient({
+          config: { host: "   ", port: 443, timeout: 5000 },
+        }),
       ).rejects.toThrow(/Rendered host is empty/);
     });
   });
@@ -174,8 +184,11 @@ describe("TcpHealthCheckStrategy", () => {
         },
       ];
 
-      let aggregated = strategy.mergeResult(undefined, runs[0]);
-      aggregated = strategy.mergeResult(aggregated, runs[1]);
+      let aggregated = strategy.mergeResult({
+        existing: undefined,
+        run: runs[0],
+      });
+      aggregated = strategy.mergeResult({ existing: aggregated, run: runs[1] });
 
       expect(aggregated.avgConnectionTime.avg).toBe(15);
       expect(aggregated.successRate.rate).toBe(100);
@@ -210,8 +223,11 @@ describe("TcpHealthCheckStrategy", () => {
         },
       ];
 
-      let aggregated = strategy.mergeResult(undefined, runs[0]);
-      aggregated = strategy.mergeResult(aggregated, runs[1]);
+      let aggregated = strategy.mergeResult({
+        existing: undefined,
+        run: runs[0],
+      });
+      aggregated = strategy.mergeResult({ existing: aggregated, run: runs[1] });
 
       expect(aggregated.successRate.rate).toBe(50);
       expect(aggregated.errorCount.count).toBe(1);
@@ -228,7 +244,11 @@ describe("TcpHealthCheckStrategy", () => {
         timeout: 5000,
         readBanner: true,
       });
-      expect(migrated).toEqual({ host: "example.com", port: 443, timeout: 5000 });
+      expect(migrated).toEqual({
+        host: "example.com",
+        port: 443,
+        timeout: 5000,
+      });
     });
 
     it("is idempotent: an already-current {host, port, timeout} blob is unchanged", async () => {
@@ -237,7 +257,11 @@ describe("TcpHealthCheckStrategy", () => {
         port: 5432,
         timeout: 3000,
       });
-      expect(migrated).toEqual({ host: "db.internal", port: 5432, timeout: 3000 });
+      expect(migrated).toEqual({
+        host: "db.internal",
+        port: 5432,
+        timeout: 3000,
+      });
     });
 
     it("passes through a v1 row that omitted readBanner (already v2-shaped)", async () => {

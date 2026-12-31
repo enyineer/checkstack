@@ -1,5 +1,9 @@
-import { createContext, useContext, useState, useEffect } from "react";
+import { sharedState } from "@checkstack/common";
+import { createRegisteredContext } from "./registered-context";
+import { useContext, useState, useEffect } from "react";
 import { readBootstrap } from "./bootstrap";
+import { backoffMs } from "./backoff";
+import type { AccessFailure } from "./core-apis";
 
 // =============================================================================
 // RUNTIME CONFIG TYPES
@@ -45,11 +49,65 @@ export interface RuntimeConfig {
 interface RuntimeConfigContextValue {
   config: RuntimeConfig | undefined;
   isLoading: boolean;
+  /** `BASE_URL` points to an address that does not answer: a setup mistake. */
   error: Error | undefined;
+  /**
+   * The server did not answer (it restarts, the network is down). The provider
+   * keeps asking, `isLoading` stays true and `retry` asks at once.
+   */
+  failure: AccessFailure | undefined;
 }
 
 // Module-level cache for synchronous access from non-React code
-let cachedConfig: RuntimeConfig | undefined;
+const runtimeConfig = sharedState<{
+  /** The answer, once there is one. */
+  cached: RuntimeConfig | undefined;
+  /** The one in-flight `/api/config` request of this page load. */
+  request: Promise<RuntimeConfig> | undefined;
+}>({
+  key: "frontend-api.runtimeConfig",
+  create: () => ({ cached: undefined, request: undefined }),
+});
+
+/** A config request without an answer counts as failed after this long. */
+const CONFIG_TIMEOUT_MS = 30_000;
+/** The longest wait between two tries to get the config. */
+const MAX_CONFIG_WAIT_MS = 30_000;
+
+
+/**
+ * Fetch `/api/config` ONCE per page load: the boot entry (`main.tsx`, to pick
+ * a bundle) and {@link RuntimeConfigProvider} (also run twice by StrictMode)
+ * share this request instead of sending three (UX re-check M13). A failed
+ * request is forgotten so a later call retries.
+ */
+export function fetchRuntimeConfigOnce(): Promise<RuntimeConfig> {
+  runtimeConfig.request ??= (async () => {
+    const response = await fetch("/api/config", {
+      credentials: "include",
+      signal: AbortSignal.timeout(CONFIG_TIMEOUT_MS),
+    });
+    if (!response.ok) {
+      throw Object.assign(
+        new Error(`Failed to fetch runtime config: ${response.status}`),
+        { status: response.status },
+      );
+    }
+    // Trusted same-origin backend payload.
+    return (await response.json()) as RuntimeConfig;
+  })();
+  const request = runtimeConfig.request;
+  request.catch(() => {
+    if (runtimeConfig.request === request) runtimeConfig.request = undefined;
+  });
+  return request;
+}
+
+/** Test seam: forget the shared request (each test boots a fresh page). */
+export function resetRuntimeConfigRequestForTests(): void {
+  runtimeConfig.request = undefined;
+  runtimeConfig.cached = undefined;
+}
 
 /**
  * Get the cached runtime config synchronously.
@@ -57,7 +115,7 @@ let cachedConfig: RuntimeConfig | undefined;
  * Use this for class-based APIs that can't use hooks.
  */
 export function getCachedRuntimeConfig(): RuntimeConfig | undefined {
-  return cachedConfig;
+  return runtimeConfig.cached;
 }
 
 /**
@@ -71,16 +129,19 @@ export function getCachedRuntimeConfig(): RuntimeConfig | undefined {
  * back to fetching `/api/config`.
  */
 function getSeededConfig(): RuntimeConfig | undefined {
-  if (cachedConfig) return cachedConfig;
+  if (runtimeConfig.cached) return runtimeConfig.cached;
   const boot = readBootstrap();
-  if (boot) cachedConfig = boot.config;
-  return cachedConfig;
+  if (boot) runtimeConfig.cached = boot.config;
+  return runtimeConfig.cached;
 }
 
-const RuntimeConfigContext = createContext<RuntimeConfigContextValue>({
+const RuntimeConfigContext = createRegisteredContext<RuntimeConfigContextValue>(
+  "frontend-api.RuntimeConfigContext",
+  {
   config: undefined,
   isLoading: true,
   error: undefined,
+  failure: undefined,
 });
 
 // =============================================================================
@@ -116,6 +177,10 @@ function getCurrentOrigin(): string | undefined {
  * Without the probe, all subsequent API calls silently fail with CORS/network
  * errors and the user sees an empty, unresponsive dashboard (issue #79).
  *
+ * A server that does not answer `/api/config` itself is something else: it is
+ * away for a moment. The provider then keeps asking with growing waits and
+ * reports `failure`, so the app starts by itself as soon as it is back.
+ *
  * Probe logic:
  * - If `baseUrl` matches the current page origin → trivially reachable, skip probe.
  * - Otherwise → HEAD-request `${baseUrl}/api/config` with a 5 s timeout.
@@ -142,8 +207,12 @@ export const RuntimeConfigProvider: React.FC<RuntimeConfigProviderProps> = ({
   );
   const [isLoading, setIsLoading] = useState(!seededReady);
   const [error, setError] = useState<Error | undefined>();
+  const [failure, setFailure] = useState<AccessFailure | undefined>();
 
   useEffect(() => {
+    let stopped = false;
+    let attempt = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     // Recompute readiness inside the effect (deterministic, no render-scope
     // capture) so this boot-once effect keeps an empty dependency list. A
     // same-origin seeded config is already in state — nothing to fetch.
@@ -155,12 +224,10 @@ export const RuntimeConfigProvider: React.FC<RuntimeConfigProviderProps> = ({
 
     const fetchConfig = async () => {
       try {
-        // Step 1: Fetch config from same-origin backend (always succeeds).
-        const response = await fetch("/api/config");
-        if (!response.ok) {
-          throw new Error(`Failed to fetch runtime config: ${response.status}`);
-        }
-        const data = (await response.json()) as RuntimeConfig;
+        // Step 1: Fetch config from same-origin backend (always succeeds),
+        // sharing the boot entry's request.
+        const data = await fetchRuntimeConfigOnce();
+        if (stopped) return;
 
         // Step 2: Validate the returned baseUrl is actually reachable.
         // We only need to probe when baseUrl differs from the current page
@@ -185,29 +252,45 @@ export const RuntimeConfigProvider: React.FC<RuntimeConfigProviderProps> = ({
               )
             );
             // Don't set config so the error screen renders.
+            setFailure(undefined);
+            setIsLoading(false);
             return;
           }
         }
 
-        cachedConfig = data;
+        runtimeConfig.cached = data;
         setConfig(data);
-      } catch (error_) {
-        console.error("RuntimeConfigProvider: Failed to load config", error_);
-        setError(
-          // eslint-disable-next-line no-restricted-syntax -- Needs Error object for state, not just message
-          error_ instanceof Error ? error_ : new Error(String(error_))
-        );
-        // Do NOT set a fallback — surface the error visibly.
-      } finally {
+        setFailure(undefined);
         setIsLoading(false);
+      } catch (error_) {
+        if (stopped) return;
+        console.error("RuntimeConfigProvider: Failed to load config", error_);
+        setFailure({
+          // eslint-disable-next-line no-restricted-syntax -- Needs Error object for state, not just message
+          error: error_ instanceof Error ? error_ : new Error(String(error_)),
+          retry: () => {
+            clearTimeout(timer);
+            void fetchConfig();
+          },
+        });
+        clearTimeout(timer);
+        timer = setTimeout(
+          () => void fetchConfig(),
+          Math.min(MAX_CONFIG_WAIT_MS, backoffMs({ attempt, baseMs: 1000 })),
+        );
+        attempt += 1;
       }
     };
 
     void fetchConfig();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
   }, []);
 
   return (
-    <RuntimeConfigContext.Provider value={{ config, isLoading, error }}>
+    <RuntimeConfigContext.Provider value={{ config, isLoading, error, failure }}>
       {children}
     </RuntimeConfigContext.Provider>
   );

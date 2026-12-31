@@ -1,0 +1,102 @@
+import { useState } from "react";
+import { userFacingErrorText } from "@checkstack/common";
+import {
+  Button,
+  Dialog,
+  DialogCancel,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  FormError,
+  SchemaForm,
+} from "@checkstack/ui";
+import {
+  create{{pluginNamePascal}}ItemForm,
+  type Create{{pluginNamePascal}}Item,
+} from "{{commonImport up=1}}";
+
+const FORM_ID = "{{pluginBaseName}}-create-item";
+
+/**
+ * "New item". The fields, their labels and their validation come from
+ * `create{{pluginNamePascal}}ItemForm`: the schema the API checks the input with.
+ */
+export const Create{{pluginNamePascal}}ItemDialog = ({
+  open,
+  onOpenChange,
+  creating,
+  onCreate,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  creating: boolean;
+  /** Rejects when the server refuses; the form then stays open with the reason. */
+  onCreate: (input: Create{{pluginNamePascal}}Item) => Promise<unknown>;
+}) => (
+  <Dialog open={open} onOpenChange={onOpenChange}>
+    <DialogContent anchor="top">
+      <DialogHeader>
+        <DialogTitle>New item</DialogTitle>
+        <DialogDescription>Adds an item to the list.</DialogDescription>
+      </DialogHeader>
+      {/* Mounted only while open, so every open starts empty. */}
+      {open && (
+        <CreateItemFields
+          creating={creating}
+          onCreate={onCreate}
+          onCancel={() => onOpenChange(false)}
+        />
+      )}
+    </DialogContent>
+  </Dialog>
+);
+
+const CreateItemFields = ({
+  creating,
+  onCreate,
+  onCancel,
+}: {
+  creating: boolean;
+  onCreate: (input: Create{{pluginNamePascal}}Item) => Promise<unknown>;
+  onCancel: () => void;
+}) => {
+  const [value, setValue] = useState<Record<string, unknown>>({});
+  const [error, setError] = useState<string>();
+
+  return (
+    <>
+      <div className="space-y-4">
+        <SchemaForm
+          form={create{{pluginNamePascal}}ItemForm}
+          value={value}
+          onValueChange={setValue}
+          idPrefix={FORM_ID}
+          saveBar="none"
+          formId={FORM_ID}
+          pending={creating}
+          onSubmit={async (parsed) => {
+            setError(undefined);
+            try {
+              await onCreate(parsed);
+            } catch (error_) {
+              setError(
+                userFacingErrorText({ error: error_, fallback: "Could not create the item." }),
+              );
+            }
+          }}
+        />
+        <FormError>{error}</FormError>
+      </div>
+      <DialogFooter>
+        <DialogCancel onClick={onCancel} disabled={creating}>
+          Cancel
+        </DialogCancel>
+        <Button type="submit" form={FORM_ID} disabled={creating}>
+          {creating ? "Creating..." : "Create item"}
+        </Button>
+      </DialogFooter>
+    </>
+  );
+};

@@ -22,6 +22,9 @@ const NINE = 0x39;
  * error and the connection buffer is reset to resynchronize. */
 export const MAX_SYSLOG_FRAME_BYTES = 5 * 1024 * 1024;
 
+/** Digits of a length prefix; every allowed length has fewer. */
+const MAX_LENGTH_DIGITS = 8;
+
 export interface FramerResult {
   messages: string[];
   /** True when a malformed frame forced a buffer reset (caller may log/count). */
@@ -82,10 +85,21 @@ export class SyslogFramer {
     | "incomplete"
     | "reset" {
     let i = 0;
-    while (i < this.buf.length && this.buf[i]! >= ZERO && this.buf[i]! <= NINE) {
+    while (
+      i <= MAX_LENGTH_DIGITS &&
+      i < this.buf.length &&
+      this.buf[i]! >= ZERO &&
+      this.buf[i]! <= NINE
+    ) {
       i += 1;
     }
     if (i === 0) return "reset";
+    if (i > MAX_LENGTH_DIGITS) {
+      // No length is this long. Waiting for its end would buffer all the
+      // digits a sender cares to send.
+      this.buf = new Uint8Array(0);
+      return "reset";
+    }
     if (i >= this.buf.length) return "incomplete"; // digits not yet terminated
     if (this.buf[i] !== SPACE) {
       // Malformed length prefix (digits not followed by a space). Drop the

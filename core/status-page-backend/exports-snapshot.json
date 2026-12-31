@@ -1,0 +1,10 @@
+{
+  "package": "@checkstack/status-page-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "default": "const"
+    }
+  },
+  "patterns": []
+}

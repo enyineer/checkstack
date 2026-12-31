@@ -178,7 +178,7 @@ describe("resolveOwners", () => {
 });
 
 describe("renderChangeset", () => {
-  it("emits patch bumps and an itemised dependency list", () => {
+  it("emits patch bumps and an itemized dependency list", () => {
     const md = renderChangeset({
       owners: ["@x/backend", "@x/ui"],
       changes: [{ name: "tar", from: "7.5.16", to: "7.5.19" }],
@@ -199,7 +199,7 @@ describe("expectedChangeset", () => {
     expect(owners).toEqual(["@x/app"]);
     expect(content).toContain('"@x/app": patch');
     expect(content).not.toContain('"@x/backend": patch');
-    // ...while the changed deps stay itemised in the body as the audit trail.
+    // ...while the changed deps stay itemized in the body as the audit trail.
     expect(content).toContain("- `tar` 7.5.16 -> 7.5.19");
     expect(content).toContain("- `fast-uri` 3.1.2 -> 3.1.3");
   });

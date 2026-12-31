@@ -1,26 +1,24 @@
 import { describe, expect, test } from "bun:test";
-import { access } from "@checkstack/common";
+import { defineAccessRule } from "@checkstack/common";
 import { collectAnonymousUsableRuleIds } from "./plugin-manager";
 
 // A fake contract is just a record of procedures; each procedure carries its
 // metadata under `~orpc.meta`, exactly like a real oRPC contract procedure.
-const proc = (userType: string, access_: ReturnType<typeof access>[]) => ({
+const proc = (userType: string, access_: ReturnType<typeof defineAccessRule>[]) => ({
   ["~orpc"]: { meta: { userType, access: access_ } },
 });
 
-const incidentRead = access("incident", "read", "", { pluginId: "incident" });
-const incidentManage = access("incident", "manage", "", {
-  pluginId: "incident",
-});
-const catalogRead = access("system", "read", "", { pluginId: "catalog" });
+const incidentRead = defineAccessRule({ plugin: { pluginId: "incident" }, label: "Incident", labelPlural: "Incidents", resource: "incident", level: "read", description: "" });
+const incidentManage = defineAccessRule({ plugin: { pluginId: "incident" }, label: "Incident", labelPlural: "Incidents", resource: "incident", level: "manage", description: "" });
+const catalogRead = defineAccessRule({ plugin: { pluginId: "catalog" }, label: "System", labelPlural: "Systems", resource: "system", level: "read", description: "" });
 
 describe("collectAnonymousUsableRuleIds", () => {
   test("includes rules required by a public procedure (qualified id)", () => {
     const contracts = [
       { getIncidents: proc("public", [incidentRead]) },
-      { getSystems: proc("public", [catalogRead]) },
+      { listSystems: proc("public", [catalogRead]) },
     ];
-    expect(collectAnonymousUsableRuleIds(contracts).sort()).toEqual([
+    expect(collectAnonymousUsableRuleIds({ contracts, registeredRules: [] }).sort()).toEqual([
       "catalog.system.read",
       "incident.incident.read",
     ]);
@@ -33,7 +31,7 @@ describe("collectAnonymousUsableRuleIds", () => {
         deleteIncident: proc("user", [incidentManage]),
       },
     ];
-    expect(collectAnonymousUsableRuleIds(contracts)).toEqual([]);
+    expect(collectAnonymousUsableRuleIds({ contracts, registeredRules: [] })).toEqual([]);
   });
 
   test("a rule on BOTH a public and an authenticated procedure is usable", () => {
@@ -44,7 +42,7 @@ describe("collectAnonymousUsableRuleIds", () => {
       },
     ];
     // read is usable (public); manage is not (only authenticated).
-    expect(collectAnonymousUsableRuleIds(contracts)).toEqual([
+    expect(collectAnonymousUsableRuleIds({ contracts, registeredRules: [] })).toEqual([
       "incident.incident.read",
     ]);
   });
@@ -56,6 +54,19 @@ describe("collectAnonymousUsableRuleIds", () => {
       // 'usable via grant' - they would never be consulted.
       { ping: proc("anonymous", [incidentRead]) },
     ];
-    expect(collectAnonymousUsableRuleIds(contracts)).toEqual([]);
+    expect(collectAnonymousUsableRuleIds({ contracts, registeredRules: [] })).toEqual([]);
+  });
+
+  test("includes a registered isPublic rule that only a handler checks", () => {
+    const registeredRules = [
+      { id: "dashboards.published.read", isPublic: true },
+      { id: "dashboards.dashboard.read" },
+    ];
+    expect(
+      collectAnonymousUsableRuleIds({
+        contracts: [{ getPublished: proc("public", []) }],
+        registeredRules,
+      }),
+    ).toEqual(["dashboards.published.read"]);
   });
 });

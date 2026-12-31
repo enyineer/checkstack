@@ -59,21 +59,74 @@ export class WarningEvaluationService {
     allDependencies: Dependency[];
     systemStatuses: Map<string, SystemStatus>;
   }): Map<string, DependencyWarning> {
-    const warnings = new Map<string, DependencyWarning>();
+    const edgesBySource = new Map<string, Dependency[]>();
+    for (const dep of allDependencies) {
+      const edges = edgesBySource.get(dep.sourceSystemId);
+      if (edges) edges.push(dep);
+      else edgesBySource.set(dep.sourceSystemId, [dep]);
+    }
 
-    for (const systemId of systemIds) {
-      const warning = this.evaluateSystem({
-        systemId,
-        allDependencies,
-        systemStatuses,
-        visited: new Set<string>(),
-      });
-
-      if (warning) {
-        warnings.set(systemId, warning);
+    // Every system is evaluated once, after the upstreams whose own warning it
+    // takes over (transitive edges). The number of paths does not matter.
+    const order: string[] = [];
+    const seen = new Set<string>();
+    const stack = systemIds.map((systemId) => ({ systemId, expanded: false }));
+    while (stack.length > 0) {
+      const { systemId, expanded } = stack.pop()!;
+      if (expanded) {
+        order.push(systemId);
+        continue;
+      }
+      if (seen.has(systemId)) continue;
+      seen.add(systemId);
+      stack.push({ systemId, expanded: true });
+      for (const dep of edgesBySource.get(systemId) ?? []) {
+        if (dep.transitive && !seen.has(dep.targetSystemId)) {
+          stack.push({ systemId: dep.targetSystemId, expanded: false });
+        }
       }
     }
 
+    const dependents = new Map<string, string[]>();
+    for (const systemId of order) {
+      for (const dep of edgesBySource.get(systemId) ?? []) {
+        if (!dep.transitive) continue;
+        const sources = dependents.get(dep.targetSystemId);
+        if (sources) sources.push(systemId);
+        else dependents.set(dep.targetSystemId, [systemId]);
+      }
+    }
+
+    // Should a cycle be stored anyway, its members are looked at again until
+    // nothing changes: states only get worse, so this ends.
+    const all = new Map<string, DependencyWarning>();
+    const queue = [...order];
+    const queued = new Set(queue);
+    for (let next = 0; next < queue.length; next++) {
+      const systemId = queue[next]!;
+      queued.delete(systemId);
+      const before = all.get(systemId)?.derivedState;
+      const warning = this.evaluateEdges({
+        systemId,
+        edges: edgesBySource.get(systemId) ?? [],
+        systemStatuses,
+        warnings: all,
+      });
+      if (!warning) continue;
+      all.set(systemId, warning);
+      if (warning.derivedState === before) continue;
+      for (const dependent of dependents.get(systemId) ?? []) {
+        if (queued.has(dependent)) continue;
+        queued.add(dependent);
+        queue.push(dependent);
+      }
+    }
+
+    const warnings = new Map<string, DependencyWarning>();
+    for (const systemId of systemIds) {
+      const warning = all.get(systemId);
+      if (warning) warnings.set(systemId, warning);
+    }
     return warnings;
   }
 
@@ -84,32 +137,34 @@ export class WarningEvaluationService {
     systemId,
     allDependencies,
     systemStatuses,
-    visited,
   }: {
     systemId: string;
     allDependencies: Dependency[];
     systemStatuses: Map<string, SystemStatus>;
-    visited: Set<string>;
   }): DependencyWarning | undefined {
-    // Cycle guard: prevent infinite loops in transitive evaluation
-    if (visited.has(systemId)) {
-      return undefined;
-    }
-    visited.add(systemId);
+    return this.evaluateWarnings({
+      systemIds: [systemId],
+      allDependencies,
+      systemStatuses,
+    }).get(systemId);
+  }
 
-    // Find all dependencies where this system is the source (downstream)
-    const upstreamDeps = allDependencies.filter(
-      (d) => d.sourceSystemId === systemId,
-    );
-
-    if (upstreamDeps.length === 0) {
-      return undefined;
-    }
-
+  /** A system's warning from its own edges and the warnings already known. */
+  private evaluateEdges({
+    systemId,
+    edges,
+    systemStatuses,
+    warnings,
+  }: {
+    systemId: string;
+    edges: Dependency[];
+    systemStatuses: Map<string, SystemStatus>;
+    warnings: Map<string, DependencyWarning>;
+  }): DependencyWarning | undefined {
     let worstDerivedState: DerivedState | undefined;
     const affectedUpstreams: DependencyWarning["affectedUpstreams"] = [];
 
-    for (const dep of upstreamDeps) {
+    for (const dep of edges) {
       const upstreamStatus = systemStatuses.get(dep.targetSystemId);
       if (!upstreamStatus) continue;
 
@@ -118,13 +173,7 @@ export class WarningEvaluationService {
 
       // For transitive dependencies, consider the upstream's own derived warnings
       if (dep.transitive) {
-        const upstreamWarning = this.evaluateSystem({
-          systemId: dep.targetSystemId,
-          allDependencies,
-          systemStatuses,
-          visited: new Set(visited), // Fresh copy to allow fan-out
-        });
-
+        const upstreamWarning = warnings.get(dep.targetSystemId);
         if (upstreamWarning) {
           // Promote the effective status based on upstream's worst warning
           effectiveStatus = this.promoteStatus({
@@ -169,7 +218,7 @@ export class WarningEvaluationService {
    * Evaluate the impact of a single dependency.
    *
    * - With NO scope cells: watch the target's overall rollup at the edge's
-   *   `impactType` (the default any-check/any-env behaviour). `effectiveOverall`
+   *   `impactType` (the default any-check/any-env behavior). `effectiveOverall`
    *   already folds in any transitive promotion.
    * - With scope cells: watch ONLY those `(check?, env?)` slices, each at its
    *   own severity, worst-wins. The overall status is intentionally ignored so

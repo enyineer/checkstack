@@ -18,12 +18,11 @@
  * (pending: move `parseOtlpMetricsJson` to `metricstream-common`).
  */
 
+import { BodyTooLargeError, readCappedBody } from "@checkstack/ingest-utils";
 import {
-  BodyTooLargeError,
   chunkTelemetryBatchItems,
   estimateTelemetryItemBytes,
-  readCappedBody,
-} from "@checkstack/ingest-utils";
+} from "@checkstack/ingest-utils/host";
 import {
   decodeExportMetricsServiceRequest,
   extractIngestToken,
@@ -54,8 +53,19 @@ interface Logger {
   debug: (msg: string) => void;
 }
 
-/** Flat ~48-byte proportional budget per datapoint (avoids O(payload) stringify). */
-const WIRE_DATAPOINT_BYTES = 48;
+/**
+ * Approximate the serialized bytes of one wire datapoint. Labels and exemplars
+ * make up most of it and vary by orders of magnitude, so they are measured;
+ * the constant covers the field names, the value and the timestamp.
+ */
+function wireDatapointBytes(
+  datapoint: SatelliteMetricBatchItem["datapoints"][number],
+): number {
+  let bytes = datapoint.name.length + 128;
+  bytes += JSON.stringify(datapoint.labels).length;
+  if (datapoint.exemplars) bytes += JSON.stringify(datapoint.exemplars).length;
+  return bytes;
+}
 
 /** Approximate the serialized bytes of one forwarded metric item. */
 export function estimateMetricItemBytes(item: unknown): number {
@@ -63,7 +73,7 @@ export function estimateMetricItemBytes(item: unknown): number {
   return estimateTelemetryItemBytes({
     streamToken: typed.streamToken,
     records: typed.datapoints,
-    perRecordBytes: () => WIRE_DATAPOINT_BYTES,
+    perRecordBytes: wireDatapointBytes,
   });
 }
 

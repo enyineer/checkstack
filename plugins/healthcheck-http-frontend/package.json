@@ -1,0 +1,45 @@
+{
+  "name": "@checkstack/healthcheck-http-frontend",
+  "version": "0.0.0",
+  "license": "Elastic-2.0",
+  "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "main": "src/index.tsx",
+  "checkstack": {
+    "type": "frontend",
+    "pluginId": "healthcheck-http"
+  },
+  "scripts": {
+    "typecheck": "tsgo -b",
+    "lint": "bun run lint:code",
+    "lint:code": "eslint . --max-warnings 0"
+  },
+  "dependencies": {
+    "@checkstack/common": "workspace:*",
+    "@checkstack/frontend-api": "workspace:*",
+    "@checkstack/healthcheck-common": "workspace:*",
+    "@checkstack/healthcheck-http-common": "workspace:*",
+    "@checkstack/secrets-frontend": "workspace:*",
+    "@checkstack/ui": "workspace:*",
+    "lucide-react": "^1.91.0",
+    "zod": "^4.2.1"
+  },
+  "peerDependencies": {
+    "react": "^19.2.0"
+  },
+  "devDependencies": {
+    "@checkstack/scripts": "workspace:*",
+    "@checkstack/test-utils-frontend": "workspace:*",
+    "@checkstack/tsconfig": "workspace:*",
+    "@storybook/react": "^10.5.9",
+    "@testing-library/react": "^16.3.2",
+    "@types/react": "^19.0.0",
+    "typescript": "^5.0.0"
+  },
+  "description": "Checkstack healthcheck-http-frontend plugin: the step editor for HTTP flow checks",
+  "author": {
+    "name": "Checkstack contributors"
+  }
+}

@@ -15,12 +15,8 @@
  * so a faithful replay cannot be reconstructed. Auto-seed is the only
  * context source (see the feature plan, open item g).
  */
-import {
-  defaultEsmScriptRunner,
-  defaultShellScriptRunner,
-  type EsmScriptRunner,
-  type ShellScriptRunner,
-} from "@checkstack/backend-api";
+
+import { defaultEsmScriptRunner, defaultShellScriptRunner, type EsmScriptRunner, type ShellScriptRunner } from "@checkstack/backend-api/sandbox";
 import { extractErrorMessage } from "@checkstack/common";
 import {
   buildTestSecretEnv,
@@ -258,23 +254,25 @@ export async function runCollectorScriptTest({
       if (res.timedOut) {
         return mask({
           stdout: res.stdout,
-          stderr: res.stderr,
+          stderr: [res.stderr, res.notice].filter(Boolean).join("\n"),
           exitCode: res.exitCode,
           durationMs,
           timedOut: true,
           error: "Script execution timed out",
         });
       }
+      // A non-zero exit is a COMPLETED run: the exit code is the assertable
+      // `exitCode` metric the rules grade, exactly like the real shell
+      // collector (see .claude/rules/healthcheck-collectors.md). Only a
+      // runner failure (the sandbox refused it, or a spawn error, caught below)
+      // or a timeout is an error.
       return mask({
         stdout: res.stdout,
-        stderr: res.stderr,
+        stderr: [res.stderr, res.notice].filter(Boolean).join("\n"),
         exitCode: res.exitCode,
         durationMs,
         timedOut: false,
-        error:
-          res.exitCode === 0
-            ? undefined
-            : `Shell script exited with code ${res.exitCode}`,
+        ...(res.error === undefined ? {} : { error: res.error }),
       });
     }
 

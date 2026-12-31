@@ -11,6 +11,8 @@ import type {
   PatternVariableWindow,
 } from "@checkstack/logstream-common";
 import { computeSecondsSinceLast } from "@checkstack/healthcheck-common";
+import { redactSecretTokens } from "../drain/masking";
+import type { PatternDetail } from "./reader";
 
 /** The window-metrics collector's per-run result (all numeric, assertable). */
 export interface WindowMetricsResult {
@@ -160,4 +162,43 @@ export function buildPatternMetric({
 /** Round to 2 decimals to keep rate metrics tidy for charts/assertions. */
 function round2(value: number): number {
   return Math.round(value * 100) / 100;
+}
+
+/** Longest latest-matching-line a run stores (the evidence, not the log). */
+export const MAX_EVIDENCE_LINE_CHARS = 500;
+
+/** The pattern-occurrence evidence fields (see the collector's result schema). */
+export interface PatternEvidence {
+  pattern?: string;
+  lastMatchedLine?: string;
+  lastMatchedAt?: string;
+}
+
+/**
+ * Which pattern a run read and the latest line it matched: credentials
+ * redacted, kept to {@link MAX_EVIDENCE_LINE_CHARS} characters. A pattern that
+ * never matched (a user pattern's sample is its own template) carries no line.
+ */
+export function patternEvidence({
+  detail,
+}: {
+  detail: PatternDetail | null;
+}): PatternEvidence {
+  if (!detail) return {};
+  const pattern = clipText({ text: detail.template, max: MAX_EVIDENCE_LINE_CHARS });
+  if (detail.totalCount <= 0) return { pattern };
+  const line = clipText({
+    text: redactSecretTokens({ text: detail.sampleBody }),
+    max: MAX_EVIDENCE_LINE_CHARS,
+  });
+  return {
+    pattern,
+    ...(line ? { lastMatchedLine: line } : {}),
+    lastMatchedAt: detail.lastSeenAt.toISOString(),
+  };
+}
+
+function clipText({ text, max }: { text: string; max: number }): string {
+  const trimmed = text.trim();
+  return trimmed.length > max ? `${trimmed.slice(0, max - 1)}…` : trimmed;
 }

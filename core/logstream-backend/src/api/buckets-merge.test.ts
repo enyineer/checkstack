@@ -2,23 +2,25 @@ import { describe, it, expect } from "bun:test";
 import {
   resolveGrain,
   rollupBoundary,
-  partitionWindowAtBoundary,
   sumSeverityPointsByHour,
   sumPatternPointsByHour,
   addSeverityTotals,
-  AUTO_MINUTE_MAX_MS,
   ZERO_SEVERITY_TOTALS,
+  AUTO_MINUTE_MAX_MS,
 } from "./buckets-merge";
 
 const at = (iso: string) => new Date(iso);
 
 describe("resolveGrain", () => {
-  it("honors an explicit grain regardless of width", () => {
+  const boundary = at("2025-12-30T00:00:00Z");
+
+  it("honors an explicit grain while the minutes are there", () => {
     expect(
       resolveGrain({
         from: at("2026-01-01T00:00:00Z"),
         to: at("2026-06-01T00:00:00Z"),
         explicit: "minute",
+        boundary,
       }),
     ).toBe("minute");
     expect(
@@ -26,73 +28,46 @@ describe("resolveGrain", () => {
         from: at("2026-01-01T00:00:00Z"),
         to: at("2026-01-01T00:01:00Z"),
         explicit: "hour",
+        boundary,
       }),
     ).toBe("hour");
+  });
+
+  it("answers in hours once the minutes are rolled up, even for a short window", () => {
+    const window = {
+      from: at("2025-12-01T10:00:00Z"),
+      to: at("2025-12-01T11:00:00Z"),
+      boundary,
+    };
+    expect(resolveGrain(window)).toBe("hour");
+    expect(resolveGrain({ ...window, explicit: "minute" })).toBe("hour");
   });
 
   it("auto-picks minute at/under the threshold and hour above it", () => {
     const from = at("2026-01-01T00:00:00Z");
     expect(
-      resolveGrain({ from, to: new Date(from.getTime() + AUTO_MINUTE_MAX_MS) }),
+      resolveGrain({
+        from,
+        to: new Date(from.getTime() + AUTO_MINUTE_MAX_MS),
+        boundary,
+      }),
     ).toBe("minute");
     expect(
       resolveGrain({
         from,
         to: new Date(from.getTime() + AUTO_MINUTE_MAX_MS + 1),
+        boundary,
       }),
     ).toBe("hour");
   });
 });
 
 describe("rollupBoundary", () => {
-  it("is `now - minuteRetentionHours` floored to the hour", () => {
+  it("is `now - minuteRetentionHours`", () => {
     const now = at("2026-01-02T05:37:12Z");
     expect(rollupBoundary({ now, minuteRetentionHours: 48 })).toEqual(
-      at("2025-12-31T05:00:00Z"),
+      at("2025-12-31T05:37:12Z"),
     );
-  });
-});
-
-describe("partitionWindowAtBoundary", () => {
-  const boundary = at("2026-01-02T00:00:00Z");
-
-  it("splits a window straddling the boundary into disjoint coarse+fine ranges", () => {
-    const { coarse, fine } = partitionWindowAtBoundary({
-      from: at("2026-01-01T00:00:00Z"),
-      to: at("2026-01-03T00:00:00Z"),
-      boundary,
-    });
-    expect(coarse).toEqual({
-      from: at("2026-01-01T00:00:00Z"),
-      to: boundary,
-    });
-    expect(fine).toEqual({ from: boundary, to: at("2026-01-03T00:00:00Z") });
-  });
-
-  it("returns only fine when the whole window is newer than the boundary", () => {
-    const { coarse, fine } = partitionWindowAtBoundary({
-      from: at("2026-01-02T06:00:00Z"),
-      to: at("2026-01-02T12:00:00Z"),
-      boundary,
-    });
-    expect(coarse).toBeNull();
-    expect(fine).toEqual({
-      from: at("2026-01-02T06:00:00Z"),
-      to: at("2026-01-02T12:00:00Z"),
-    });
-  });
-
-  it("returns only coarse when the whole window is older than the boundary", () => {
-    const { coarse, fine } = partitionWindowAtBoundary({
-      from: at("2026-01-01T00:00:00Z"),
-      to: at("2026-01-01T12:00:00Z"),
-      boundary,
-    });
-    expect(fine).toBeNull();
-    expect(coarse).toEqual({
-      from: at("2026-01-01T00:00:00Z"),
-      to: at("2026-01-01T12:00:00Z"),
-    });
   });
 });
 

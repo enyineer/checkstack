@@ -102,9 +102,11 @@ describe("container transport integration (real HTTP)", () => {
   it("inspects a running container end to end (status collector)", async () => {
     const strategy = new ContainerHealthCheckStrategy();
     const connected = await strategy.createClient({
-      endpoint,
-      container: "web",
-      timeout: TRANSPORT_TIMEOUT_MS,
+      config: {
+        endpoint,
+        container: "web",
+        timeout: TRANSPORT_TIMEOUT_MS,
+      },
     });
     try {
       const { result, error } = await new ContainerStatusCollector().execute({
@@ -130,9 +132,11 @@ describe("container transport integration (real HTTP)", () => {
   it("computes cpu/memory over the wire (stats collector)", async () => {
     const strategy = new ContainerHealthCheckStrategy();
     const connected = await strategy.createClient({
-      endpoint,
-      container: "web",
-      timeout: TRANSPORT_TIMEOUT_MS,
+      config: {
+        endpoint,
+        container: "web",
+        timeout: TRANSPORT_TIMEOUT_MS,
+      },
     });
     try {
       const { result, error } = await new ContainerStatsCollector().execute({
@@ -152,9 +156,11 @@ describe("container transport integration (real HTTP)", () => {
   it("reports an exited container as metrics, not a failure", async () => {
     const strategy = new ContainerHealthCheckStrategy();
     const connected = await strategy.createClient({
-      endpoint,
-      container: "db",
-      timeout: TRANSPORT_TIMEOUT_MS,
+      config: {
+        endpoint,
+        container: "db",
+        timeout: TRANSPORT_TIMEOUT_MS,
+      },
     });
     try {
       const { result, error } = await new ContainerStatusCollector().execute({
@@ -178,9 +184,11 @@ describe("container transport integration (real HTTP)", () => {
   it("reports a missing container as exists:false without throwing (real 404)", async () => {
     const strategy = new ContainerHealthCheckStrategy();
     const connected = await strategy.createClient({
-      endpoint,
-      container: "does-not-exist",
-      timeout: TRANSPORT_TIMEOUT_MS,
+      config: {
+        endpoint,
+        container: "does-not-exist",
+        timeout: TRANSPORT_TIMEOUT_MS,
+      },
     });
     try {
       const { result, error } = await new ContainerStatusCollector().execute({
@@ -201,9 +209,11 @@ describe("container transport integration (real HTTP)", () => {
     // Port 1 is not listening: a real connect failure -> transport failure.
     await expect(
       strategy.createClient({
-        endpoint: "http://localhost:1",
-        container: "web",
-        timeout: 500,
+        config: {
+          endpoint: "http://localhost:1",
+          container: "web",
+          timeout: 500,
+        },
       }),
     ).rejects.toThrow();
   });
@@ -228,9 +238,11 @@ describe("container transport integration (real unix socket)", () => {
   it("talks to the runtime over a unix socket (the mounted-proxy / rootless-podman path)", async () => {
     const strategy = new ContainerHealthCheckStrategy();
     const connected = await strategy.createClient({
-      endpoint: `unix://${socketPath}`,
-      container: "web",
-      timeout: TRANSPORT_TIMEOUT_MS,
+      config: {
+        endpoint: `unix://${socketPath}`,
+        container: "web",
+        timeout: TRANSPORT_TIMEOUT_MS,
+      },
     });
     try {
       const { result, error } = await new ContainerStatusCollector().execute({

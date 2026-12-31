@@ -73,8 +73,8 @@
  *     durableAccessors: string[],
  *   }
  *
- * Severity is wired as `warn` in `eslint.config.mjs`, NEVER `error`, per
- * `.claude/rules/code-style-guide.md` ("do NOT escalate warnings to errors").
+ * Severity is wired as `warn` in `eslint.config.mjs`, never `error`: it is a
+ * single-file check, not a sound cross-module analysis.
  */
 
 /** Only fire inside a backend plugin's source tree. */
@@ -163,6 +163,7 @@ function literalKind(objectExpression) {
     : undefined;
 }
 
+/** @type {import("eslint").Rule.RuleModule} */
 export const noPodLocalEntityState = {
   meta: {
     type: "suggestion",

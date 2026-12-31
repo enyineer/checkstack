@@ -6,7 +6,7 @@ export type SizeCapVerdict =
   | { level: "block"; message: string };
 
 function mb(bytes: number): string {
-  return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
+  return `${Number((bytes / (1024 * 1024)).toFixed(1))} MB`;
 }
 
 /**
@@ -23,17 +23,17 @@ export function evaluateSizeCap({
   if (totalSizeBytes > cap.blockBytes) {
     return {
       level: "block",
-      message: `Resolved package size ${mb(totalSizeBytes)} exceeds the ${mb(
+      message: `The packages need ${mb(totalSizeBytes)}, but the size limit is ${mb(
         cap.blockBytes,
-      )} block threshold. Remove packages or raise the cap.`,
+      )}. Remove packages or raise the limit.`,
     };
   }
   if (totalSizeBytes > cap.warnBytes) {
     return {
       level: "warn",
-      message: `Resolved package size ${mb(totalSizeBytes)} exceeds the ${mb(
+      message: `The packages need ${mb(totalSizeBytes)}, more than the ${mb(
         cap.warnBytes,
-      )} warning threshold.`,
+      )} you want to be warned about.`,
     };
   }
   return { level: "ok" };

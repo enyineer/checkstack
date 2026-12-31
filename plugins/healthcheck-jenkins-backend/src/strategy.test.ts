@@ -2,7 +2,13 @@ import { describe, expect, it, spyOn, afterEach } from "bun:test";
 import { JenkinsHealthCheckStrategy } from "./strategy";
 
 describe("JenkinsHealthCheckStrategy", () => {
-  const strategy = new JenkinsHealthCheckStrategy();
+  // Looked up per call, so the spies below apply.
+  const strategy = new JenkinsHealthCheckStrategy({
+    fetchImpl: Object.assign(
+      (...args: Parameters<typeof fetch>) => globalThis.fetch(...args),
+      { preconnect: fetch.preconnect },
+    ),
+  });
 
   afterEach(() => {
     spyOn(globalThis, "fetch").mockRestore();
@@ -11,10 +17,12 @@ describe("JenkinsHealthCheckStrategy", () => {
   describe("createClient", () => {
     it("should return a connected client with exec function", async () => {
       const connectedClient = await strategy.createClient({
-        baseUrl: "https://jenkins.example.com",
-        username: "admin",
-        apiToken: "api-token-123",
-        timeout: 5000,
+        config: {
+          baseUrl: "https://jenkins.example.com",
+          username: "admin",
+          apiToken: "api-token-123",
+          timeout: 5000,
+        },
       });
 
       expect(connectedClient.client).toBeDefined();
@@ -24,10 +32,12 @@ describe("JenkinsHealthCheckStrategy", () => {
 
     it("should allow closing the client without error", async () => {
       const connectedClient = await strategy.createClient({
-        baseUrl: "https://jenkins.example.com",
-        username: "admin",
-        apiToken: "api-token-123",
-        timeout: 5000,
+        config: {
+          baseUrl: "https://jenkins.example.com",
+          username: "admin",
+          apiToken: "api-token-123",
+          timeout: 5000,
+        },
       });
 
       expect(() => connectedClient.close()).not.toThrow();
@@ -38,10 +48,12 @@ describe("JenkinsHealthCheckStrategy", () => {
       // probe as a config error, not attempt a request against an empty URL.
       await expect(
         strategy.createClient({
-          baseUrl: "   ",
-          username: "admin",
-          apiToken: "api-token-123",
-          timeout: 5000,
+          config: {
+            baseUrl: "   ",
+            username: "admin",
+            apiToken: "api-token-123",
+            timeout: 5000,
+          },
         }),
       ).rejects.toThrow("Rendered baseUrl is invalid");
     });
@@ -51,10 +63,12 @@ describe("JenkinsHealthCheckStrategy", () => {
       // relative path (e.g. `/job/x`) must be rejected as a config error.
       await expect(
         strategy.createClient({
-          baseUrl: "/job/x",
-          username: "admin",
-          apiToken: "api-token-123",
-          timeout: 5000,
+          config: {
+            baseUrl: "/job/x",
+            username: "admin",
+            apiToken: "api-token-123",
+            timeout: 5000,
+          },
         }),
       ).rejects.toThrow("Rendered baseUrl is invalid");
     });
@@ -71,10 +85,12 @@ describe("JenkinsHealthCheckStrategy", () => {
       );
 
       const connectedClient = await strategy.createClient({
-        baseUrl: "https://jenkins.example.com",
-        username: "admin",
-        apiToken: "api-token-123",
-        timeout: 5000,
+        config: {
+          baseUrl: "https://jenkins.example.com",
+          username: "admin",
+          apiToken: "api-token-123",
+          timeout: 5000,
+        },
       });
 
       const result = await connectedClient.client.exec({
@@ -101,10 +117,12 @@ describe("JenkinsHealthCheckStrategy", () => {
       }) as unknown as typeof fetch);
 
       const connectedClient = await strategy.createClient({
-        baseUrl: "https://jenkins.example.com",
-        username: "admin",
-        apiToken: "api-token-123",
-        timeout: 5000,
+        config: {
+          baseUrl: "https://jenkins.example.com",
+          username: "admin",
+          apiToken: "api-token-123",
+          timeout: 5000,
+        },
       });
 
       await connectedClient.client.exec({
@@ -129,10 +147,12 @@ describe("JenkinsHealthCheckStrategy", () => {
       }) as unknown as typeof fetch);
 
       const connectedClient = await strategy.createClient({
-        baseUrl: "https://jenkins.example.com",
-        username: "admin",
-        apiToken: "api-token-123",
-        timeout: 5000,
+        config: {
+          baseUrl: "https://jenkins.example.com",
+          username: "admin",
+          apiToken: "api-token-123",
+          timeout: 5000,
+        },
       });
 
       await connectedClient.client.exec({ path: "/api/json" });
@@ -153,10 +173,12 @@ describe("JenkinsHealthCheckStrategy", () => {
       );
 
       const connectedClient = await strategy.createClient({
-        baseUrl: "https://jenkins.example.com",
-        username: "admin",
-        apiToken: "wrong-token",
-        timeout: 5000,
+        config: {
+          baseUrl: "https://jenkins.example.com",
+          username: "admin",
+          apiToken: "wrong-token",
+          timeout: 5000,
+        },
       });
 
       const result = await connectedClient.client.exec({ path: "/api/json" });
@@ -172,10 +194,12 @@ describe("JenkinsHealthCheckStrategy", () => {
       spyOn(globalThis, "fetch").mockRejectedValue(new Error("Network error"));
 
       const connectedClient = await strategy.createClient({
-        baseUrl: "https://jenkins.example.com",
-        username: "admin",
-        apiToken: "api-token-123",
-        timeout: 5000,
+        config: {
+          baseUrl: "https://jenkins.example.com",
+          username: "admin",
+          apiToken: "api-token-123",
+          timeout: 5000,
+        },
       });
 
       const result = await connectedClient.client.exec({ path: "/api/json" });
@@ -190,7 +214,7 @@ describe("JenkinsHealthCheckStrategy", () => {
 
   describe("mergeResult", () => {
     it("should calculate success rate from runs", () => {
-      const runs: Parameters<typeof strategy.mergeResult>[1][] = [
+      const runs: Parameters<typeof strategy.mergeResult>[0]["run"][] = [
         {
           status: "healthy" as const,
           latencyMs: 100,
@@ -208,9 +232,12 @@ describe("JenkinsHealthCheckStrategy", () => {
         },
       ];
 
-      let aggregated = strategy.mergeResult(undefined, runs[0]);
-      aggregated = strategy.mergeResult(aggregated, runs[1]);
-      aggregated = strategy.mergeResult(aggregated, runs[2]);
+      let aggregated = strategy.mergeResult({
+        existing: undefined,
+        run: runs[0],
+      });
+      aggregated = strategy.mergeResult({ existing: aggregated, run: runs[1] });
+      aggregated = strategy.mergeResult({ existing: aggregated, run: runs[2] });
 
       expect(aggregated.successRate.rate).toBe(67); // 2/3
       expect(aggregated.avgResponseTimeMs.avg).toBe(175); // (150+200)/2
@@ -223,7 +250,7 @@ describe("JenkinsHealthCheckStrategy", () => {
         latencyMs: 100,
         metadata: { connected: true, responseTimeMs: 150 },
       };
-      const aggregated = strategy.mergeResult(undefined, run);
+      const aggregated = strategy.mergeResult({ existing: undefined, run });
 
       expect(aggregated.successRate.rate).toBe(100);
       expect(aggregated.avgResponseTimeMs.avg).toBe(150);

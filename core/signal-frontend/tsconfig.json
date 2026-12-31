@@ -5,6 +5,9 @@
   ],
   "references": [
     {
+      "path": "../frontend-api"
+    },
+    {
       "path": "../signal-common"
     }
   ]

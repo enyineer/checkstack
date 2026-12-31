@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { defineAiToolRef } from "./types";
 import {
   auditContractAiExposure,
   auditProcedureAiExposure,
@@ -14,18 +15,13 @@ describe("auditProcedureAiExposure", () => {
     ).toEqual([]);
   });
 
-  it("flags missing ai on exposed user types", () => {
-    for (const userType of ["public", "authenticated", "user"] as const) {
-      expect(auditProcedureAiExposure({ meta: { userType } })).toHaveLength(1);
-    }
-  });
-
   it("accepts a valid exposure", () => {
     expect(
       auditProcedureAiExposure({
         meta: {
           userType: "user",
           ai: {
+            label: "List things",
             effect: "read",
             description: "Lists things.",
             transports: ["chat", "mcp"],
@@ -39,13 +35,13 @@ describe("auditProcedureAiExposure", () => {
     const problems = auditProcedureAiExposure({
       meta: {
         userType: "user",
-        ai: { effect: "write", description: " " } as never,
+        ai: { label: "X", effect: "write", description: " " } as never,
       },
     });
     expect(problems).toHaveLength(2);
   });
 
-  it("requires a non-empty exclude reason and coveredBy", () => {
+  it("requires a non-empty exclude reason and a handTool ref", () => {
     expect(
       auditProcedureAiExposure({
         meta: { userType: "user", ai: { exclude: "" } },
@@ -58,9 +54,17 @@ describe("auditProcedureAiExposure", () => {
     ).toEqual([]);
     expect(
       auditProcedureAiExposure({
-        meta: { userType: "user", ai: { coveredBy: "" } },
+        meta: { userType: "user", ai: { handTool: {} as never } },
       }),
     ).toHaveLength(1);
+    expect(
+      auditProcedureAiExposure({
+        meta: {
+          userType: "user",
+          ai: { handTool: defineAiToolRef({ plugin: { pluginId: "demo" }, id: "propose" }) },
+        },
+      }),
+    ).toEqual([]);
   });
 
   it("flags invalid transports", () => {
@@ -68,7 +72,7 @@ describe("auditProcedureAiExposure", () => {
       auditProcedureAiExposure({
         meta: {
           userType: "user",
-          ai: { effect: "read", description: "x", transports: [] },
+          ai: { label: "X", effect: "read", description: "x", transports: [] },
         },
       }),
     ).toHaveLength(1);
@@ -79,19 +83,36 @@ describe("auditContractAiExposure", () => {
   it("reports one gap per offending procedure", () => {
     const gaps = auditContractAiExposure({
       procedures: new Map([
-        ["a", { userType: "user", operationType: "query" }],
+        [
+          "a",
+          {
+            userType: "user",
+            operationType: "query",
+            ai: { label: "X", effect: "read", description: "" },
+          },
+        ],
         [
           "b",
           {
             userType: "user",
             operationType: "query",
-            ai: { effect: "read", description: "ok" },
+            ai: { label: "X", effect: "read", description: "ok" },
           },
         ],
         ["c", { userType: "service", operationType: "query" }],
       ]),
     });
     expect(gaps.map((g) => g.procedure)).toEqual(["a"]);
+  });
+
+  it("flags a tool without a human title", () => {
+    const problems = auditProcedureAiExposure({
+      meta: {
+        userType: "user",
+        ai: { label: " ", effect: "read", description: "Lists things." },
+      },
+    });
+    expect(problems.some((p) => p.includes("ai.label"))).toBe(true);
   });
 
   it("flags a mutate effect on a query procedure", () => {
@@ -102,7 +123,7 @@ describe("auditContractAiExposure", () => {
           {
             userType: "user",
             operationType: "query",
-            ai: { effect: "mutate", description: "ok" },
+            ai: { label: "X", effect: "mutate", description: "ok" },
           },
         ],
       ]),

@@ -36,9 +36,9 @@ export function createStreamConfigResolver({
 }): StreamConfigResolver {
   return {
     resolve(streamId) {
-      return cache.wrap(
-        streamConfigCacheKey(streamId),
-        async () => {
+      return cache.wrap({
+        key: streamConfigCacheKey(streamId),
+        loader: async () => {
           const [row] = await db
             .select({ config: logStreams.config })
             .from(logStreams)
@@ -51,8 +51,8 @@ export function createStreamConfigResolver({
             ...row.config,
           });
         },
-        { ttlMs: STREAM_CONFIG_CACHE_TTL_MS },
-      );
+        ttlMs: STREAM_CONFIG_CACHE_TTL_MS,
+      });
     },
   };
 }

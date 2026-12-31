@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import {
   compareSortValues,
-  filterRows,
+  listCount,
   rowMatchesSearch,
   toSortValue,
 } from "./helpers";
@@ -89,21 +89,11 @@ describe("rowMatchesSearch", () => {
   });
 });
 
-describe("filterRows", () => {
-  it("returns the same reference when there is nothing to filter", () => {
-    expect(filterRows({ rows, searchAccessors, query: "" })).toBe(rows);
-    expect(filterRows({ rows, searchAccessors: [], query: "x" })).toBe(rows);
-  });
-
-  it("filters to matching rows across columns", () => {
-    expect(
-      filterRows({ rows, searchAccessors, query: "platform" }).map(
-        (r) => r.name,
-      ),
-    ).toEqual(["Alpha service", "Gamma cron"]);
-  });
-
-  it("returns an empty array when nothing matches", () => {
-    expect(filterRows({ rows, searchAccessors, query: "zzz" })).toEqual([]);
+describe("listCount", () => {
+  const noun = { singular: "policy", plural: "policies" };
+  it("counts the rows, and says how many a filter hides", () => {
+    expect(listCount({ shown: 1, total: 1, noun })).toBe("1 policy");
+    expect(listCount({ shown: 3, total: 3, noun })).toBe("3 policies");
+    expect(listCount({ shown: 1, total: 1200, noun })).toBe("1 of 1,200 policies");
   });
 });

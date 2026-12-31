@@ -1,4 +1,4 @@
-import { access } from "@checkstack/common";
+import { defineAccessRule } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
 /**
@@ -9,13 +9,5 @@ export const apiDocsAccess = {
    * View API documentation.
    * Enabled for authenticated users by default.
    */
-  view: access("api-docs", "read", "View API Documentation", {
-    isDefault: true,
-    pluginId: pluginMetadata.pluginId,
-  }),
+  view: defineAccessRule({ plugin: pluginMetadata, resource: "api-docs", label: "API documentation", labelPlural: "API documentation", level: "read", description: "View API Documentation" }),
 };
-
-/**
- * All access rules for registration with the plugin system.
- */
-export const apiDocsAccessRules = [apiDocsAccess.view];

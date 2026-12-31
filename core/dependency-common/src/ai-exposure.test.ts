@@ -36,7 +36,7 @@ describe("dependency-common AI exposure", () => {
     const known = new Set<string>();
     for (const key of Object.keys(procedures)) {
       const ai = metaOf(key).ai;
-      if (ai && "effect" in ai) known.add(ai.name ?? `${PLUGIN_ID}.${key}`);
+      if (ai && "effect" in ai) known.add(ai.id ?? `${PLUGIN_ID}.${key}`);
     }
     for (const key of Object.keys(procedures)) {
       const ai = metaOf(key).ai;
@@ -54,11 +54,11 @@ describe("dependency-common AI exposure", () => {
   });
 
   it("keeps the established tool name", () => {
-    expect(exposed("getAllDependencies").name).toBe("dependency.list");
+    expect(exposed("listDependencies").id).toBe("dependency.list");
   });
 
   it("exposes create/update as mutate and delete as destructive", () => {
-    expect(exposed("getDependencies").effect).toBe("read");
+    expect(exposed("listSystemDependencies").effect).toBe("read");
     expect(exposed("createDependency").effect).toBe("mutate");
     expect(exposed("updateDependency").effect).toBe("mutate");
     expect(exposed("deleteDependency").effect).toBe("destructive");

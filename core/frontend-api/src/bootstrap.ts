@@ -10,7 +10,7 @@ export interface FrontendBootstrap {
   /** Same payload `/api/config` returns. */
   config: RuntimeConfig;
   /** Same payload `/api/plugins` returns: remote (installed) frontend plugins. */
-  enabledPlugins: { name: string; path: string }[];
+  enabledPlugins: { name: string; path: string; version: string }[];
 }
 
 /** The global the injected script writes and the frontend reads. */

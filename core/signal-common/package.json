@@ -1,6 +1,7 @@
 {
   "name": "@checkstack/signal-common",
   "version": "0.3.4",
+  "description": "Contract of live updates: how a plugin defines a signal and who receives it.",
   "license": "Elastic-2.0",
   "type": "module",
   "sideEffects": [
@@ -9,6 +10,9 @@
   "exports": {
     ".": {
       "import": "./src/index.ts"
+    },
+    "./host": {
+      "import": "./src/host.ts"
     }
   },
   "dependencies": {
@@ -26,6 +30,7 @@
     "lint:code": "eslint . --max-warnings 0"
   },
   "checkstack": {
-    "type": "common"
+    "type": "common",
+    "publicApi": true
   }
 }

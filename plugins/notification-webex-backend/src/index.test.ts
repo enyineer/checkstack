@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, mock, spyOn } from "bun:test";
-import type { Logger } from "@checkstack/backend-api";
+import { secret, type Logger } from "@checkstack/common";
 
 // Re-export for testing since we can't import directly from index.ts without side effects
 // We'll test the schemas and strategy logic indirectly through the provider
@@ -38,10 +38,10 @@ describe("Webex Notification Strategy", () => {
     // Import schemas inline to avoid plugin initialization side effects
     it("validates admin config - requires bot token", async () => {
       const { z } = await import("zod");
-      const { configString } = await import("@checkstack/backend-api");
+      const { configString } = await import("@checkstack/common");
 
       const webexConfigSchemaV1 = z.object({
-        botToken: configString({ "x-secret": true }).describe(
+        botToken: secret().describe(
           "Webex Bot Access Token",
         ),
       });
@@ -271,7 +271,7 @@ describe("Webex Notification Strategy", () => {
     });
 
     it("builds markdown with action link", () => {
-      const title = "Incident Created";
+      const title = "Incident created";
       const body = "A new incident has been reported.";
       const action = {
         label: "View Incident",
@@ -284,7 +284,7 @@ describe("Webex Notification Strategy", () => {
       markdown += `\n\n${body}`;
       markdown += `\n\n[${action.label}](${action.url})`;
 
-      expect(markdown).toContain("🚨 **Incident Created**");
+      expect(markdown).toContain("🚨 **Incident created**");
       expect(markdown).toContain("A new incident has been reported.");
       expect(markdown).toContain(
         "[View Incident](https://example.com/incident/123)",

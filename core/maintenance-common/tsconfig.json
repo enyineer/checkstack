@@ -18,6 +18,15 @@
     },
     {
       "path": "../signal-common"
+    },
+    {
+      "path": "../status-page-common"
+    },
+    {
+      "path": "../tips-common"
+    },
+    {
+      "path": "../triage-common"
     }
   ]
 }

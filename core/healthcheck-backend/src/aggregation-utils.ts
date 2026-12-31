@@ -1,7 +1,7 @@
 import type {
   CollectorRegistry,
   HealthCheckRegistry,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   ASSERTIONS_AGG_KEY,
   AssertionOutcomeSchema,
@@ -89,11 +89,18 @@ export function calculateLatencyStats(latencies: number[]): LatencyStats {
   }
 
   const sum = latencies.reduce((a, b) => a + b, 0);
+  // Not spread into Math.min / Math.max: a long list exceeds the call stack.
+  let min = Infinity;
+  let max = -Infinity;
+  for (const latency of latencies) {
+    min = Math.min(min, latency);
+    max = Math.max(max, latency);
+  }
   return {
     latencySumMs: sum,
     avgLatencyMs: Math.round(sum / latencies.length),
-    minLatencyMs: Math.min(...latencies),
-    maxLatencyMs: Math.max(...latencies),
+    minLatencyMs: min,
+    maxLatencyMs: max,
     p95LatencyMs: calculatePercentile(latencies, 95),
   };
 }
@@ -151,11 +158,11 @@ export function aggregateCollectorData(
         data;
 
       // Call mergeResult to incrementally aggregate
-      const merged = registered.collector.mergeResult(existing, {
+      const merged = registered.collector.mergeResult({ existing, run: {
         status: run.status as "healthy" | "unhealthy" | "degraded",
         latencyMs: run.latencyMs,
         metadata: collectorMetadata,
-      });
+      } });
 
       aggregatedByUuid.set(uuid, {
         collectorId,
@@ -280,8 +287,7 @@ export function mergeAggregatedBucketResults(params: {
           merged === undefined
             ? data
             : registeredStrategy.aggregatedResult.mergeAggregatedStates(
-                merged,
-                data,
+                { a: merged, b: data },
               );
       }
       if (merged) {
@@ -350,8 +356,7 @@ export function mergeAggregatedBucketResults(params: {
         merged === undefined
           ? stateData
           : registered.collector.aggregatedResult.mergeAggregatedStates(
-              merged,
-              stateData,
+              { a: merged, b: stateData },
             );
     }
 
@@ -394,6 +399,8 @@ export interface NormalizedBucket {
   degradedCount: number;
   unhealthyCount: number;
   latencySumMs: number | undefined;
+  /** Runs that recorded a latency, the divisor of the average. */
+  latencyCount: number;
   minLatencyMs: number | undefined;
   maxLatencyMs: number | undefined;
   p95LatencyMs: number | undefined;
@@ -411,123 +418,90 @@ const TIER_PRIORITY: Record<NormalizedBucket["sourceTier"], number> = {
 };
 
 /**
- * Merge buckets from different tiers, preferring most granular data.
- * For overlapping time periods, uses priority: raw > hourly > daily.
- *
- * IMPORTANT: Raw buckets always take precedence over hourly/daily aggregates,
- * even when the aggregate bucket starts earlier. This ensures fresh raw data
- * is never blocked by stale pre-computed aggregates.
+ * How many runs of a stored aggregate recorded a latency. A row without the
+ * count can only have counted all of its runs.
  */
-export function mergeTieredBuckets(params: {
-  rawBuckets: NormalizedBucket[];
-  hourlyBuckets: NormalizedBucket[];
-  dailyBuckets: NormalizedBucket[];
-}): NormalizedBucket[] {
-  const { rawBuckets, hourlyBuckets, dailyBuckets } = params;
+export function latencySampleCount({
+  latencyCount,
+  latencySumMs,
+  runCount,
+}: {
+  latencyCount: number | null | undefined;
+  latencySumMs: number | null | undefined;
+  runCount: number;
+}): number {
+  return latencyCount ?? (latencySumMs == null ? 0 : runCount);
+}
 
-  if (
-    rawBuckets.length === 0 &&
-    hourlyBuckets.length === 0 &&
-    dailyBuckets.length === 0
-  ) {
-    return [];
-  }
+const TIER_MS = { hourly: 60 * 60 * 1000, daily: 24 * 60 * 60 * 1000 };
 
-  // Two-pass approach:
-  // 1. First, collect all time ranges covered by raw data (highest priority)
-  // 2. Then, add hourly/daily buckets only for gaps not covered by raw data
+interface TierSeries {
+  environmentId: string | null;
+  sourceId: string | null;
+}
 
-  // Build a sorted list of raw bucket time ranges for efficient lookup
-  const rawTimeRanges = rawBuckets
-    .map((b) => ({
-      start: b.bucketStart.getTime(),
-      end: b.bucketEndMs,
-    }))
-    .toSorted((a, b) => a.start - b.start);
+/**
+ * Decide which source each time span is read from, so that every run is counted
+ * exactly once.
+ *
+ * The hourly and daily summaries hold every run since it was made (an hour is
+ * moved into its day, never copied), raw runs only the newest ones. Per series
+ * and summarized span, the raw runs are used when all of them are still stored,
+ * and the summaries otherwise. Raw runs no summary covers are always used.
+ */
+export function selectTieredData<
+  R extends TierSeries & { timestamp: Date },
+  A extends TierSeries & {
+    bucketStart: Date;
+    bucketSize: "hourly" | "daily";
+    runCount: number;
+  },
+>({
+  rawRuns,
+  aggregates,
+}: {
+  rawRuns: R[];
+  aggregates: A[];
+}): { rawRuns: R[]; aggregates: A[] } {
+  const seriesKey = ({ environmentId, sourceId }: TierSeries) =>
+    JSON.stringify([environmentId, sourceId]);
+  const rawBySeries = Map.groupBy(rawRuns, seriesKey);
+  const dropped = new Set<R>();
+  const kept: A[] = [];
 
-  // Merge overlapping raw time ranges into continuous coverage
-  const rawCoverage: Array<{ start: number; end: number }> = [];
-  for (const range of rawTimeRanges) {
-    if (rawCoverage.length === 0) {
-      rawCoverage.push({ ...range });
-    } else {
-      const last = rawCoverage.at(-1)!;
-      // If this range overlaps or is adjacent to the last, extend it
-      if (range.start <= last.end) {
-        last.end = Math.max(last.end, range.end);
+  for (const [series, rows] of Map.groupBy(aggregates, seriesKey)) {
+    // Summaries that overlap in time describe one span together.
+    const spans: { start: number; end: number; runCount: number; rows: A[] }[] = [];
+    for (const row of rows.toSorted((a, b) => a.bucketStart.getTime() - b.bucketStart.getTime())) {
+      const start = row.bucketStart.getTime();
+      const end = start + TIER_MS[row.bucketSize];
+      const last = spans.at(-1);
+      if (last && start < last.end) {
+        last.end = Math.max(last.end, end);
+        last.runCount += row.runCount;
+        last.rows.push(row);
       } else {
-        rawCoverage.push({ ...range });
+        spans.push({ start, end, runCount: row.runCount, rows: [row] });
       }
+    }
+
+    const runs = (rawBySeries.get(series) ?? []).toSorted(
+      (a, b) => a.timestamp.getTime() - b.timestamp.getTime(),
+    );
+    let next = 0;
+    for (const span of spans) {
+      while (next < runs.length && runs[next].timestamp.getTime() < span.start) next++;
+      const inSpan: R[] = [];
+      while (next < runs.length && runs[next].timestamp.getTime() < span.end) {
+        inSpan.push(runs[next++]);
+      }
+      if (inSpan.length >= span.runCount) continue;
+      for (const run of inSpan) dropped.add(run);
+      kept.push(...span.rows);
     }
   }
 
-  // Helper: check if a bucket has ANY overlap with raw data
-  // Two ranges overlap if: start1 < end2 AND start2 < end1
-  const doesBucketOverlapWithRaw = (bucket: NormalizedBucket): boolean => {
-    const bucketStart = bucket.bucketStart.getTime();
-    const bucketEnd = bucket.bucketEndMs;
-
-    for (const range of rawCoverage) {
-      // Check for overlap: ranges overlap if they intersect
-      if (bucketStart < range.end && range.start < bucketEnd) {
-        return true;
-      }
-      // Optimization: if raw range starts after bucket ends, no more overlaps possible
-      if (range.start >= bucketEnd) {
-        break;
-      }
-    }
-    return false;
-  };
-
-  // Start with all raw buckets (they always take precedence)
-  const result: NormalizedBucket[] = [...rawBuckets];
-
-  // Add hourly buckets that don't overlap with raw data
-  for (const bucket of hourlyBuckets) {
-    if (!doesBucketOverlapWithRaw(bucket)) {
-      result.push(bucket);
-    }
-  }
-
-  // Add daily buckets that don't overlap with raw or hourly data
-  // Build hourly coverage to check against
-  const hourlyTimeRanges = hourlyBuckets
-    .map((b) => ({
-      start: b.bucketStart.getTime(),
-      end: b.bucketEndMs,
-    }))
-    .toSorted((a, b) => a.start - b.start);
-
-  // Helper: check if a bucket has ANY overlap with hourly data
-  const doesBucketOverlapWithHourly = (bucket: NormalizedBucket): boolean => {
-    const bucketStart = bucket.bucketStart.getTime();
-    const bucketEnd = bucket.bucketEndMs;
-
-    for (const range of hourlyTimeRanges) {
-      if (bucketStart < range.end && range.start < bucketEnd) {
-        return true;
-      }
-      if (range.start >= bucketEnd) {
-        break;
-      }
-    }
-    return false;
-  };
-
-  for (const bucket of dailyBuckets) {
-    if (
-      !doesBucketOverlapWithRaw(bucket) &&
-      !doesBucketOverlapWithHourly(bucket)
-    ) {
-      result.push(bucket);
-    }
-  }
-
-  // Sort final result by bucket start time
-  result.sort((a, b) => a.bucketStart.getTime() - b.bucketStart.getTime());
-
-  return result;
+  return { rawRuns: rawRuns.filter((run) => !dropped.has(run)), aggregates: kept };
 }
 
 /**
@@ -563,6 +537,7 @@ export function combineBuckets(params: {
       degradedCount: 0,
       unhealthyCount: 0,
       latencySumMs: undefined,
+      latencyCount: 0,
       minLatencyMs: undefined,
       maxLatencyMs: undefined,
       p95LatencyMs: undefined,
@@ -578,6 +553,7 @@ export function combineBuckets(params: {
   let unhealthyCount = 0;
   let latencySumMs = 0;
   let hasLatencyData = false;
+  let latencyCount = 0;
 
   const minValues: number[] = [];
   const maxValues: number[] = [];
@@ -594,6 +570,7 @@ export function combineBuckets(params: {
     healthyCount += bucket.healthyCount;
     degradedCount += bucket.degradedCount;
     unhealthyCount += bucket.unhealthyCount;
+    latencyCount += bucket.latencyCount;
 
     if (bucket.latencySumMs !== undefined) {
       latencySumMs += bucket.latencySumMs;
@@ -634,6 +611,7 @@ export function combineBuckets(params: {
     degradedCount,
     unhealthyCount,
     latencySumMs: hasLatencyData ? latencySumMs : undefined,
+    latencyCount,
     minLatencyMs: minValues.length > 0 ? Math.min(...minValues) : undefined,
     maxLatencyMs: maxValues.length > 0 ? Math.max(...maxValues) : undefined,
     // Use max of p95s as conservative upper-bound approximation

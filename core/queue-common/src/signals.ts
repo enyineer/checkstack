@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { createSignal } from "@checkstack/signal-common";
-import { LagSeveritySchema } from "./schemas";
 import { pluginMetadata } from "./plugin-metadata";
 
 /**
@@ -8,10 +7,9 @@ import { pluginMetadata } from "./plugin-metadata";
  * Frontend listens to update lag warning UI in real-time.
  */
 export const QUEUE_LAG_CHANGED = createSignal({
-  pluginMetadata,
-  event: "lag.changed",
-  payloadSchema: z.object({
-    pending: z.number(),
-    severity: LagSeveritySchema,
-  }),
+  plugin: pluginMetadata,
+  id: "lag.changed",
+  scope: "plugin",
+  // Says only that the lag changed: every signed-in browser receives it.
+  payloadSchema: z.object({}),
 });

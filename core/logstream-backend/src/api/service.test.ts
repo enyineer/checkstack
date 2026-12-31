@@ -1,17 +1,13 @@
 import { describe, it, expect, mock } from "bun:test";
-import type {
-  SafeDatabase,
-  Logger,
-  RpcClient,
-} from "@checkstack/backend-api";
-import type { TelemetrySourceLifecycle } from "@checkstack/telemetry-backend";
+import type { SafeDatabase, RpcClient } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
+import type { TelemetrySourceLifecycle } from "@checkstack/telemetry-backend-api";
 import {
   DEFAULT_LOG_STREAM_CONFIG,
   logstreamResourceTypes,
 } from "@checkstack/logstream-common";
 import {
   createLogstreamService,
-  escapeLikePattern,
   nextCursorFor,
   assembleStreamSummaries,
 } from "./service";
@@ -25,10 +21,13 @@ import {
   logSeverityHourly,
   logPatternHourly,
   logPatterns,
+  logPatternVariableBuckets,
+  logPatternVariableHourly,
   logImportantEvents,
   logStreamActivity,
   logStreamSystemLinks,
 } from "../schema";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 // =============================================================================
 // Test doubles
@@ -75,7 +74,7 @@ function recordingRpcClient(): {
   relationDeletes: Array<{ objectType: string; objectId: string }>;
 } {
   const relationDeletes: Array<{ objectType: string; objectId: string }> = [];
-  const rpcClient = {
+  const rpcClient = stubRpcClient({
     forPlugin: () => ({
       deleteObjectRelations: async (input: {
         objectType: string;
@@ -84,7 +83,7 @@ function recordingRpcClient(): {
         relationDeletes.push(input);
       },
     }),
-  } as unknown as RpcClient;
+  });
   return { rpcClient, relationDeletes };
 }
 
@@ -105,14 +104,6 @@ function recordingSourceLifecycle(): {
 // =============================================================================
 // Pure helpers
 // =============================================================================
-
-describe("escapeLikePattern", () => {
-  it("escapes LIKE metacharacters so the term matches literally", () => {
-    expect(escapeLikePattern("100%_done")).toBe("100\\%\\_done");
-    expect(escapeLikePattern("a\\b")).toBe("a\\\\b");
-    expect(escapeLikePattern("plain text")).toBe("plain text");
-  });
-});
 
 describe("nextCursorFor", () => {
   const evt = (id: string, ts: string) =>
@@ -210,6 +201,10 @@ describe("updateStream", () => {
         },
       }),
     };
+    // `updateStream` writes + announces in ONE transaction: run it on the same stub.
+    Object.assign(fakeDb, {
+      transaction: (fn: (t: typeof fakeDb) => Promise<unknown>) => fn(fakeDb),
+    });
     const service = createLogstreamService({
       db: asDb(fakeDb),
       storage: noopStorage,
@@ -219,7 +214,7 @@ describe("updateStream", () => {
     const result = await service.updateStream({
       id: "stream-1",
       body: { config: { maxRawPerMinute: 42 } },
-    });
+    }, { emitHook: async () => {} });
 
     // The unspecified knob (infoSampleRate) is preserved; the new one applied.
     const merged = setValues?.config as { infoSampleRate: number; maxRawPerMinute: number };
@@ -247,8 +242,9 @@ describe("deleteStream", () => {
         },
       }),
       delete: (table: unknown) => ({
-        where: async () => {
+        where: () => {
           deletedTables.push(table);
+          return Object.assign(Promise.resolve(), { returning: async () => [{ id: "stream-1" }] });
         },
       }),
     };
@@ -261,7 +257,7 @@ describe("deleteStream", () => {
       logger: mockLogger(),
     });
 
-    await service.deleteStream({ id: "stream-1" });
+    await service.deleteStream({ id: "stream-1" }, { emitHook: async () => {} });
 
     // Every stream-scoped child table AND the stream row are deleted. The push
     // SOURCES bound to the stream are NOT touched - the telemetry platform owns
@@ -274,18 +270,22 @@ describe("deleteStream", () => {
         logSeverityHourly,
         logPatternHourly,
         logPatterns,
+        logPatternVariableBuckets,
+        logPatternVariableHourly,
         logImportantEvents,
         logStreamActivity,
         logStreamSystemLinks,
         logStreams,
       ]),
     );
+    // The stream row first, so a write on another pod finds no stream.
+    expect(deletedTables[0]).toBe(logStreams);
   });
 
   it("deletes the stream's team grants via auth after the cascade", async () => {
     const tx = {
       select: () => ({ from: () => chain([]) }),
-      delete: () => ({ where: async () => {} }),
+      delete: () => ({ where: () => Object.assign(Promise.resolve(), { returning: async () => [{ id: "stream-1" }] }) }),
     };
     const fakeDb = {
       transaction: (fn: (t: typeof tx) => Promise<unknown>) => fn(tx),
@@ -298,7 +298,7 @@ describe("deleteStream", () => {
       rpcClient,
     });
 
-    await service.deleteStream({ id: "stream-1" });
+    await service.deleteStream({ id: "stream-1" }, { emitHook: async () => {} });
 
     // The stream's ReBAC grants are cleared under the SAME qualified type the
     // access rule keys grants on (logstream.stream), for this stream id.
@@ -310,7 +310,7 @@ describe("deleteStream", () => {
   it("still deletes the stream when no rpcClient is wired (grant cleanup skipped)", async () => {
     const tx = {
       select: () => ({ from: () => chain([]) }),
-      delete: () => ({ where: async () => {} }),
+      delete: () => ({ where: () => Object.assign(Promise.resolve(), { returning: async () => [{ id: "stream-1" }] }) }),
     };
     const fakeDb = {
       transaction: (fn: (t: typeof tx) => Promise<unknown>) => fn(tx),
@@ -323,14 +323,14 @@ describe("deleteStream", () => {
     });
 
     // No rpcClient: the delete succeeds and the missing-client case is warned.
-    await service.deleteStream({ id: "stream-1" });
+    await service.deleteStream({ id: "stream-1" }, { emitHook: async () => {} });
     expect(logger.warn).toHaveBeenCalled();
   });
 
   it("cascades the deletion to bound telemetry sources with the logs signal", async () => {
     const tx = {
       select: () => ({ from: () => chain([]) }),
-      delete: () => ({ where: async () => {} }),
+      delete: () => ({ where: () => Object.assign(Promise.resolve(), { returning: async () => [{ id: "stream-1" }] }) }),
     };
     const fakeDb = {
       transaction: (fn: (t: typeof tx) => Promise<unknown>) => fn(tx),
@@ -343,7 +343,7 @@ describe("deleteStream", () => {
       sourceLifecycle,
     });
 
-    await service.deleteStream({ id: "stream-1" });
+    await service.deleteStream({ id: "stream-1" }, { emitHook: async () => {} });
 
     // The platform is told to strip this stream's binding from every source.
     expect(streamDeletes).toEqual([{ signal: "logs", streamId: "stream-1" }]);
@@ -352,7 +352,7 @@ describe("deleteStream", () => {
   it("still deletes the stream when the source cascade throws (warns, does not rethrow)", async () => {
     const tx = {
       select: () => ({ from: () => chain([]) }),
-      delete: () => ({ where: async () => {} }),
+      delete: () => ({ where: () => Object.assign(Promise.resolve(), { returning: async () => [{ id: "stream-1" }] }) }),
     };
     const fakeDb = {
       transaction: (fn: (t: typeof tx) => Promise<unknown>) => fn(tx),
@@ -371,7 +371,7 @@ describe("deleteStream", () => {
     });
 
     // The stream deletion already succeeded, so a failing cascade is logged.
-    await service.deleteStream({ id: "stream-1" });
+    await service.deleteStream({ id: "stream-1" }, { emitHook: async () => {} });
     expect(logger.warn).toHaveBeenCalled();
   });
 });
@@ -415,7 +415,11 @@ describe("searchEvents", () => {
       },
     ];
     const fakeDb = {
-      select: () => ({ from: () => chain(rows) }),
+      transaction: (run: (tx: unknown) => Promise<unknown>) =>
+        run({
+          execute: async () => ({ rows: [] }),
+          select: () => ({ from: () => chain(rows) }),
+        }),
     };
     const service = createLogstreamService({
       db: asDb(fakeDb),

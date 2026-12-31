@@ -1,17 +1,14 @@
 import React, { useState } from "react";
 import {
   Button,
+  DeleteIconButton,
+  FormError,
   Input,
   Label,
-  useToast,
-  toastSuccess,
-  toastError,
   LoadingSpinner,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
+  Panel,
+  QueryErrorState,
+  ResourcePicker,
   Tabs,
   TabPanel,
 } from "@checkstack/ui";
@@ -19,26 +16,26 @@ import {
   usePluginClient,
   useApi,
   accessApiRef,
+  readyData,
 } from "@checkstack/frontend-api";
 import { CatalogApi, type SystemContact } from "@checkstack/catalog-common";
 import { AuthApi, authAccess } from "@checkstack/auth-common";
-import { User, Mail, Trash2, Plus } from "lucide-react";
+import { User, Mail, Plus } from "lucide-react";
+import { userFacingErrorText, doneText } from "@checkstack/common";
+import {
+  contactFormErrors,
+  pageOfUsers,
+  USER_PAGE_SIZE,
+} from "./contact-email.logic";
 
 interface ContactsEditorProps {
   systemId: string;
-}
-
-interface UserDto {
-  id: string;
-  name: string;
-  email: string;
 }
 
 export const ContactsEditor: React.FC<ContactsEditorProps> = ({ systemId }) => {
   const catalogClient = usePluginClient(CatalogApi);
   const authClient = usePluginClient(AuthApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
 
   // Check if user can search users
   const { allowed: canSearchUsers, loading: accessLoading } =
@@ -49,6 +46,8 @@ export const ContactsEditor: React.FC<ContactsEditorProps> = ({ systemId }) => {
   const [mailboxEmail, setMailboxEmail] = useState("");
   const [label, setLabel] = useState("");
   const [activeTab, setActiveTab] = useState("mailbox");
+  // Inline errors (never toast-only): revealed once the person tries to add.
+  const [attempted, setAttempted] = useState<"user" | "mailbox" | undefined>();
 
   // Update active tab when permission loading completes
   React.useEffect(() => {
@@ -58,48 +57,46 @@ export const ContactsEditor: React.FC<ContactsEditorProps> = ({ systemId }) => {
   }, [accessLoading, canSearchUsers]);
 
   // Fetch existing contacts
-  const {
-    data: contacts = [],
-    isLoading: contactsLoading,
-    refetch: refetchContacts,
-  } = catalogClient.getSystemContacts.useQuery({ systemId });
+  const contactsRead = catalogClient.listSystemContacts.useGatedQuery({
+    systemId,
+  });
+  // The list renders only from a ready read; a failure shows an error below
+  // (never an empty list), so this fallback only feeds the picker's exclusions.
+  const contacts: SystemContact[] = readyData(contactsRead) ?? [];
+  const contactsLoading = contactsRead.state === "loading";
 
-  // Fetch users for selection (only if user has permission)
-  const { data: users = [] } = authClient.getUsers.useQuery(
-    {},
-    { enabled: canSearchUsers },
-  );
-
-  // Add contact mutation
+  // Add contact mutation. A failure is shown inline under the add button.
   const addContactMutation = catalogClient.addSystemContact.useMutation({
+    toast: { ok: doneText({ thing: "Contact", done: "added" }) },
     onSuccess: () => {
-      toastSuccess(toast, "Contact added successfully");
       setSelectedUserId("");
       setMailboxEmail("");
       setLabel("");
-      void refetchContacts();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to add contact", error);
+      setAttempted(undefined);
     },
   });
 
   // Remove contact mutation
   const removeContactMutation = catalogClient.removeSystemContact.useMutation({
-    onSuccess: () => {
-      toastSuccess(toast, "Contact removed");
-      void refetchContacts();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to remove contact", error);
-    },
+    toast: { ok: doneText({ thing: "Contact", done: "removed" }), fail: "Could not remove the contact" },
   });
 
+  const formErrors = contactFormErrors({
+    userId: selectedUserId,
+    email: mailboxEmail,
+  });
+  const userError = attempted === "user" ? formErrors.user : undefined;
+  const emailError = attempted === "mailbox" ? formErrors.email : undefined;
+  const addError = addContactMutation.error
+    ? userFacingErrorText({
+        error: addContactMutation.error,
+        fallback: "Could not add the contact.",
+      })
+    : undefined;
+
   const handleAddUserContact = () => {
-    if (!selectedUserId) {
-      toast.error("Please select a user");
-      return;
-    }
+    setAttempted("user");
+    if (formErrors.user) return;
 
     addContactMutation.mutate({
       systemId,
@@ -110,16 +107,8 @@ export const ContactsEditor: React.FC<ContactsEditorProps> = ({ systemId }) => {
   };
 
   const handleAddMailboxContact = () => {
-    if (!mailboxEmail.trim()) {
-      toast.error("Please enter an email address");
-      return;
-    }
-
-    // Basic email validation
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mailboxEmail.trim())) {
-      toast.error("Please enter a valid email address");
-      return;
-    }
+    setAttempted("mailbox");
+    if (formErrors.email) return;
 
     addContactMutation.mutate({
       systemId,
@@ -133,22 +122,47 @@ export const ContactsEditor: React.FC<ContactsEditorProps> = ({ systemId }) => {
     removeContactMutation.mutate({ id: contactId, systemId });
   };
 
-  // Filter out users who are already contacts
+  // Users already on this system are never offered again.
   const existingUserIds = new Set(
     contacts
       .filter((c): c is SystemContact & { type: "user" } => c.type === "user")
       .map((c) => c.userId),
   );
-  const availableUsers = (users as UserDto[]).filter(
-    (u) => !existingUserIds.has(u.id),
+  const existingKey = [...existingUserIds].toSorted().join(" ");
+
+  // Searchable user picker: the directory is searched on the server a page at
+  // a time (never loaded whole), and a picked user's label is remembered for
+  // display.
+  const pickedNames = React.useRef(new Map<string, string>());
+  const searchUsers = React.useCallback(
+    async ({ query, offset }: { query: string; offset: number }) => {
+      const users = await authClient.getUsers.call({
+        query: query || undefined,
+        limit: Math.min(offset + USER_PAGE_SIZE + 1 + existingUserIds.size, 500),
+      });
+      const page = pageOfUsers({ users, excludeIds: existingUserIds, offset });
+      for (const item of page.items) pickedNames.current.set(item.id, item.name);
+      return page;
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the id list, not the Set identity
+    [authClient, existingKey],
+  );
+  const resolvePickedUsers = React.useCallback(
+    async (ids: string[]) =>
+      ids.map((id) => ({
+        id,
+        name: pickedNames.current.get(id) ?? null,
+        accessible: true,
+      })),
+    [],
   );
 
   // Build tab items
   const tabItems = [];
   if (canSearchUsers) {
-    tabItems.push({ id: "user", label: "Add User" });
+    tabItems.push({ id: "user", label: "Add user" });
   }
-  tabItems.push({ id: "mailbox", label: "Add Mailbox" });
+  tabItems.push({ id: "mailbox", label: "Add mailbox" });
 
   if (contactsLoading || accessLoading) {
     return (
@@ -163,9 +177,17 @@ export const ContactsEditor: React.FC<ContactsEditorProps> = ({ systemId }) => {
       {/* No own heading: the editor is hosted by the "Manage contacts"
           dialog, whose DialogTitle already names the surface. */}
 
+      {contactsRead.state === "error" && (
+        <QueryErrorState
+          error={contactsRead.error}
+          resource="contacts"
+          onRetry={() => void contactsRead.refetch()}
+        />
+      )}
+
       {/* Existing Contacts List */}
       {contacts.length > 0 && (
-        <div className="border rounded-lg divide-y">
+        <div className="border rounded-lg divide-y bg-card">
           {contacts.map((contact) => (
             <div
               key={contact.id}
@@ -180,7 +202,7 @@ export const ContactsEditor: React.FC<ContactsEditorProps> = ({ systemId }) => {
                 <div>
                   <span className="text-sm">
                     {contact.type === "user"
-                      ? (contact.userName ?? contact.userId)
+                      ? (contact.userName ?? "Unknown user")
                       : contact.email}
                   </span>
                   {contact.label && (
@@ -190,14 +212,15 @@ export const ContactsEditor: React.FC<ContactsEditorProps> = ({ systemId }) => {
                   )}
                 </div>
               </div>
-              <Button
-                variant="ghost"
-                size="sm"
+              <DeleteIconButton
+                label={`Remove ${
+                  contact.type === "user"
+                    ? (contact.userName ?? "Unknown user")
+                    : contact.email
+                }`}
                 onClick={() => handleRemoveContact(contact.id)}
                 disabled={removeContactMutation.isPending}
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
+              />
             </div>
           ))}
         </div>
@@ -210,38 +233,35 @@ export const ContactsEditor: React.FC<ContactsEditorProps> = ({ systemId }) => {
       )}
 
       {/* Add Contact Section */}
-      <div className="border rounded-lg p-4 space-y-4">
+      <Panel padding="lg" className="space-y-4">
         <Tabs
           items={tabItems}
-          activeTab={activeTab}
-          onTabChange={setActiveTab}
+          value={activeTab}
+          onValueChange={setActiveTab}
         />
 
         {canSearchUsers && (
           <TabPanel id="user" activeTab={activeTab} className="space-y-3 pt-3">
             <div className="space-y-2">
-              <Label htmlFor="user-select">Platform User</Label>
-              <Select value={selectedUserId} onValueChange={setSelectedUserId}>
-                <SelectTrigger id="user-select">
-                  <SelectValue placeholder="Select a user" />
-                </SelectTrigger>
-                <SelectContent>
-                  {availableUsers.length === 0 ? (
-                    <SelectItem value="_none" disabled>
-                      No available users
-                    </SelectItem>
-                  ) : (
-                    availableUsers.map((user) => (
-                      <SelectItem key={user.id} value={user.id}>
-                        {user.name} ({user.email})
-                      </SelectItem>
-                    ))
-                  )}
-                </SelectContent>
-              </Select>
+              <Label htmlFor="user-select" required>
+                User
+              </Label>
+              <ResourcePicker
+                id="user-select"
+                noun="user"
+                value={selectedUserId || null}
+                onValueChange={(next) =>
+                  setSelectedUserId(typeof next === "string" ? next : "")
+                }
+                search={searchUsers}
+                resolveSelected={resolvePickedUsers}
+                invalid={Boolean(userError)}
+                ariaDescribedBy={userError ? "user-select-error" : undefined}
+              />
+              <FormError id="user-select-error">{userError}</FormError>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="user-label">Label (optional)</Label>
+              <Label htmlFor="user-label" optional>Label</Label>
               <Input
                 id="user-label"
                 placeholder="e.g., Primary, On-Call"
@@ -251,28 +271,33 @@ export const ContactsEditor: React.FC<ContactsEditorProps> = ({ systemId }) => {
             </div>
             <Button
               onClick={handleAddUserContact}
-              disabled={!selectedUserId || addContactMutation.isPending}
+              disabled={addContactMutation.isPending}
               size="sm"
             >
               <Plus className="h-4 w-4 mr-1" />
-              Add User Contact
+              Add user contact
             </Button>
           </TabPanel>
         )}
 
         <TabPanel id="mailbox" activeTab={activeTab} className="space-y-3 pt-3">
           <div className="space-y-2">
-            <Label htmlFor="mailbox-email">Email Address</Label>
+            <Label htmlFor="mailbox-email" required>
+              Email address
+            </Label>
             <Input
               id="mailbox-email"
               type="email"
               placeholder="team@example.com"
               value={mailboxEmail}
               onChange={(e) => setMailboxEmail(e.target.value)}
+              aria-invalid={emailError ? true : undefined}
+              aria-describedby={emailError ? "mailbox-email-error" : undefined}
             />
+            <FormError id="mailbox-email-error">{emailError}</FormError>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="mailbox-label">Label (optional)</Label>
+            <Label htmlFor="mailbox-label" optional>Label</Label>
             <Input
               id="mailbox-label"
               placeholder="e.g., Support, Escalation"
@@ -282,14 +307,15 @@ export const ContactsEditor: React.FC<ContactsEditorProps> = ({ systemId }) => {
           </div>
           <Button
             onClick={handleAddMailboxContact}
-            disabled={!mailboxEmail.trim() || addContactMutation.isPending}
+            disabled={addContactMutation.isPending}
             size="sm"
           >
             <Plus className="h-4 w-4 mr-1" />
-            Add Mailbox Contact
+            Add mailbox contact
           </Button>
         </TabPanel>
-      </div>
+        <FormError>{addError}</FormError>
+      </Panel>
     </div>
   );
 };

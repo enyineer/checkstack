@@ -1,6 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import type { CachedScope } from "@checkstack/cache-utils";
-import type { TelemetryPushTokenInvalidatedPayload } from "@checkstack/telemetry-backend";
+import type { TelemetryPushTokenInvalidatedPayload } from "@checkstack/telemetry-backend-api";
 import type { IngestAuthenticator } from "./auth";
 import { ingestTokenCacheKey } from "../api/token-cache";
 import { ingestTokenMissKey } from "./auth";
@@ -31,7 +31,7 @@ function recordingAuth(): { auth: IngestAuthenticator; cleared: string[] } {
 function recordingCache(): { cache: CachedScope; invalidated: string[] } {
   const invalidated: string[] = [];
   const cache = {
-    invalidate: async (key: string) => {
+    invalidate: async ({ key }: { key: string }) => {
       invalidated.push(key);
     },
   } as unknown as CachedScope;

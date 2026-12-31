@@ -3,18 +3,20 @@
  * `ckls_` token from the `Authorization: Bearer` or `X-Checkstack-Token` header
  * and verify it. Returns the resolved stream + token, or a ready 401 Response.
  *
- * A cheap per-IP PRE-authentication limiter (see {@link PreAuthRateLimiter})
- * sheds an unauthenticated flood before it can turn every request into a DB
- * token lookup: once an IP exceeds its auth-failure budget in the current
- * minute, further requests short-circuit to 429 without touching the DB. The
- * limiter is a per-pod, in-memory singleton by default (matching the pod-local
- * design of the ingest rate limiter); tests inject their own instance.
+ * The token is verified FIRST. The per-IP limiter (see {@link PreAuthRateLimiter})
+ * only decides how a request without a valid token is refused, so senders that
+ * share an address with a misconfigured one keep sending. It is a per-pod,
+ * in-memory singleton by default; tests inject their own instance.
  */
 
+import {
+  clientIpForLimits,
+  trustedProxyHopsFromEnv,
+} from "@checkstack/auth-backend-api";
 import { extractIngestToken } from "@checkstack/logstream-common";
 import type { IngestAuthenticator } from "../auth";
 import { PreAuthRateLimiter } from "../rate-limit";
-import { rateLimited, unauthorized } from "./respond";
+import { rateLimited, refuseUnauthenticated, TooManyLookupsError } from "@checkstack/ingest-utils";
 
 export type AuthenticatedSource = { streamId: string; tokenId: string };
 
@@ -24,21 +26,6 @@ export type AuthenticatedSource = { streamId: string; tokenId: string };
  * not per handler. Pod-local by design (see module doc).
  */
 const sharedPreAuthLimiter = new PreAuthRateLimiter();
-
-/**
- * Best-effort client IP for the pre-auth limiter key. Mirrors the platform
- * precedent (`core/auth-backend`'s DCR rate-limit key): trust the first
- * `X-Forwarded-For` hop, then `X-Real-IP`, else a constant bucket. A spoofed
- * header only lets an attacker spread its OWN flood across more buckets; the
- * limiter's IP map is size-bounded so that cannot exhaust memory.
- */
-function clientIpOf(request: Request): string {
-  return (
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "unknown"
-  );
-}
 
 export async function authenticateRequest({
   request,
@@ -51,28 +38,32 @@ export async function authenticateRequest({
   preAuthLimiter?: PreAuthRateLimiter;
   now?: () => Date;
 }): Promise<AuthenticatedSource | Response> {
-  const ip = clientIpOf(request);
-  const at = now();
-
-  // Short-circuit an IP that has already exhausted its failure budget BEFORE
-  // any DB token lookup can happen.
-  const limit = preAuthLimiter.check({ ip, now: at });
-  if (limit.blocked) return rateLimited(limit.retryAfterSeconds);
+  const refuse = (reason: string) =>
+    refuseUnauthenticated({
+      limiter: preAuthLimiter,
+      ip: clientIpForLimits({
+        headers: request.headers,
+        trustedProxyHops: trustedProxyHopsFromEnv(),
+      }),
+      now: now(),
+      reason,
+    });
 
   const token = extractIngestToken({
     authorization: request.headers.get("authorization"),
     checkstackToken: request.headers.get("x-checkstack-token"),
   });
-  if (!token) {
-    preAuthLimiter.recordFailure({ ip, now: at });
-    return unauthorized("missing ckls_ source token");
-  }
+  if (!token) return refuse("missing ckls_ source token");
 
-  const verdict = await auth.verify(token);
-  if (!verdict.ok) {
-    preAuthLimiter.recordFailure({ ip, now: at });
-    return unauthorized(unauthorizedMessage(verdict.reason));
+  let verdict;
+  try {
+    verdict = await auth.verify(token);
+  } catch (error) {
+    // The token was not checked: the sender comes again, nothing counts as wrong.
+    if (error instanceof TooManyLookupsError) return rateLimited(1);
+    throw error;
   }
+  if (!verdict.ok) return refuse(unauthorizedMessage(verdict.reason));
   return { streamId: verdict.streamId, tokenId: verdict.tokenId };
 }
 

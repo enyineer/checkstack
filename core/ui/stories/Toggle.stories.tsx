@@ -18,7 +18,7 @@ const InteractiveToggle = () => {
       <Toggle
         checked={checked}
         onCheckedChange={setChecked}
-        aria-label="Enable feature"
+        ariaLabel="Enable feature"
       />
       <span className="text-sm">{checked ? "Enabled" : "Disabled"}</span>
     </div>
@@ -37,7 +37,31 @@ export const Disabled: Story = {
       onCheckedChange={() => {
         /* readonly */
       }}
-      aria-label="Read-only toggle"
+      ariaLabel="Read-only toggle"
     />
+  ),
+};
+
+/**
+ * One that cannot be moved is only an outline, so it never looks like one that
+ * is off. Its thumb still says whether it is on.
+ */
+export const DisabledOnAndOff: Story = {
+  render: () => (
+    <div className="flex items-center gap-3">
+      <Toggle checked disabled onCheckedChange={() => {}} ariaLabel="On, locked" />
+      <Toggle checked={false} disabled onCheckedChange={() => {}} ariaLabel="Off, locked" />
+      <Toggle checked={false} onCheckedChange={() => {}} ariaLabel="Off" />
+    </div>
+  ),
+};
+
+/** On is cobalt and off is gray, in both themes. Green is kept for health. */
+export const OnAndOff: Story = {
+  render: () => (
+    <div className="flex items-center gap-3">
+      <Toggle checked onCheckedChange={() => {}} ariaLabel="On" />
+      <Toggle checked={false} onCheckedChange={() => {}} ariaLabel="Off" />
+    </div>
   ),
 };

@@ -1,11 +1,13 @@
-import type { ConfigService } from "../config-service";
 import {
-  mergeSandboxPolicy,
-  resolveDefaultSandboxProfile,
+  defineSettings,
+  resourceLimitsSchema,
   sandboxPolicySchema,
   type SandboxPolicy,
-  type SandboxPolicyInput,
-} from "./policy";
+  sandboxPolicyUpdateSchema,
+  type SandboxPolicyUpdate,
+} from "@checkstack/common";
+import type { SettingsService } from "../config-service";
+import { mergeSandboxPolicy, resolveDefaultSandboxProfile } from "./policy";
 
 /**
  * Durable, cluster-wide global default sandbox policy (plan §5.8).
@@ -38,8 +40,22 @@ import {
  */
 export const GLOBAL_SANDBOX_DEFAULT_CONFIG_ID = "script-sandbox:global-default";
 
-/** Schema version for the stored policy (bump + add a migration on change). */
-export const GLOBAL_SANDBOX_DEFAULT_VERSION = 1;
+/**
+ * The stored global default as a settings definition: an INTERNAL store (no
+ * procedures: the script-packages plugin serves its own `getSandboxPolicy` /
+ * `setSandboxPolicy` because the write merges a partial layered override over
+ * the host's safe default and relays the result to satellites). `default` is
+ * the bare schema default; the EFFECTIVE default for a row that was never
+ * saved is the host profile ({@link resolveDefaultSandboxProfile}), which is
+ * why readers use `settings.find`, not `settings.get`. Version bump + a
+ * `migrations` entry on any stored-shape change.
+ */
+export const globalSandboxDefaultSettings = defineSettings({
+  id: GLOBAL_SANDBOX_DEFAULT_CONFIG_ID,
+  version: 1,
+  schema: sandboxPolicySchema,
+  default: sandboxPolicySchema.parse({}),
+});
 
 /**
  * Read the durable global default sandbox policy, falling back to the shipped
@@ -51,50 +67,52 @@ export const GLOBAL_SANDBOX_DEFAULT_VERSION = 1;
  * `mergeSandboxPolicy`.
  */
 export async function readGlobalSandboxDefault({
-  configService,
+  settings,
 }: {
-  configService: ConfigService;
+  settings: SettingsService;
 }): Promise<SandboxPolicy> {
-  const stored = await configService.get<SandboxPolicy>(
-    GLOBAL_SANDBOX_DEFAULT_CONFIG_ID,
-    sandboxPolicySchema,
-    GLOBAL_SANDBOX_DEFAULT_VERSION,
-  );
+  const stored = await settings.find(globalSandboxDefaultSettings);
   // No row yet → the shipped safe default (with the dedicated UID/GID seeded
   // from this host's env). On-by-default holds even on an empty settings table.
   return stored ?? resolveDefaultSandboxProfile();
 }
 
+/** An explicit `undefined` is a field left out. */
+const definedOnly = (value: object) =>
+  Object.fromEntries(Object.entries(value).filter(([, entry]) => entry !== undefined));
+
 /**
  * Persist the global default sandbox policy.
  *
- * The input is treated as a PARTIAL override merged over the shipped safe
- * default profile ({@link resolveDefaultSandboxProfile} via
- * {@link mergeSandboxPolicy}), so an admin loosening a single layer (e.g. just
+ * The input is a PARTIAL change merged over the policy in force (the stored one,
+ * else the shipped safe default) via {@link mergeSandboxPolicy}, so an admin loosening a single layer (e.g. just
  * `{ resources: { memoryBytes } }`) does NOT silently reset the unspecified
  * layers (filesystem → off, privilege → inherit, ...) cluster-wide. Only the
- * fields the admin actually set change; everything else keeps the safe default.
- * Use `{ enabled: false }` to globally opt out.
+ * fields the admin actually set change; everything else keeps its value.
+ * A limit set to `null` is removed. Use `{ enabled: false }` to globally opt out.
  */
 export async function writeGlobalSandboxDefault({
-  configService,
+  settings,
   policy,
 }: {
-  configService: ConfigService;
-  policy: SandboxPolicyInput;
+  settings: SettingsService;
+  policy: SandboxPolicyUpdate;
 }): Promise<SandboxPolicy> {
-  // Validate the partial first (bounds + .strict), then overlay only the
-  // provided fields onto the safe default so unspecified layers are preserved.
-  sandboxPolicySchema.parse(policy);
-  const resolved = mergeSandboxPolicy({
-    base: resolveDefaultSandboxProfile(),
-    override: policy,
-  });
-  await configService.set<SandboxPolicy>(
-    GLOBAL_SANDBOX_DEFAULT_CONFIG_ID,
-    sandboxPolicySchema,
-    GLOBAL_SANDBOX_DEFAULT_VERSION,
-    resolved,
+  // Validate the change first (bounds + .strict), then overlay only the
+  // provided fields onto the policy in force so unspecified layers are preserved.
+  const { resources: limits = {}, ...layers } = sandboxPolicyUpdateSchema.parse(policy);
+  const current = await readGlobalSandboxDefault({ settings });
+  const resources = resourceLimitsSchema.parse(
+    Object.fromEntries(
+      Object.entries({ ...current.resources, ...definedOnly(limits) }).filter(
+        ([, limit]) => limit !== null,
+      ),
+    ),
   );
+  const resolved = mergeSandboxPolicy({
+    base: { ...current, resources },
+    override: layers,
+  });
+  await settings.set({ def: globalSandboxDefaultSettings, value: resolved });
   return resolved;
 }

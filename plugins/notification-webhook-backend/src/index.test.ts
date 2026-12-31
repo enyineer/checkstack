@@ -1,5 +1,5 @@
 import { describe, it, expect, mock } from "bun:test";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { createWebhookStrategy } from "./index";
 import { SIGNATURE_HEADER, TIMESTAMP_HEADER } from "./signing";
 
@@ -62,8 +62,8 @@ describe("Webhook strategy egress", () => {
     const result = await strategy.send(
       makeContext({ url: "http://169.254.169.254/latest/meta-data" }),
     );
-    expect(result.success).toBe(false);
-    expect(result.error).toContain("private/internal/reserved");
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain("blocked for safety");
     expect(calls).toHaveLength(0);
   });
 
@@ -80,7 +80,7 @@ describe("Webhook strategy egress", () => {
     const result = await strategy.send(
       makeContext({ url: "https://hooks.example.com/in", signingSecret: "s" }),
     );
-    expect(result.success).toBe(true);
+    expect(result.ok).toBe(true);
     expect(calls).toHaveLength(1);
     expect(calls[0]?.url).toBe("https://hooks.example.com/in");
     expect(calls[0]?.init?.method).toBe("POST");
@@ -107,7 +107,7 @@ describe("Webhook strategy egress", () => {
     const result = await strategy.send(
       makeContext({ url: "https://93.184.216.34/hook" }),
     );
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(result.error).toStartWith("Failed to send Webhook notification:");
     expect(result.error).toContain("redirect");
     expect(calls).toHaveLength(1);
@@ -131,7 +131,7 @@ describe("Webhook strategy egress", () => {
     const result = await strategy.send(
       makeContext({ url: "https://rebind.example/hook" }),
     );
-    expect(result.success).toBe(false);
+    expect(result.ok).toBe(false);
     expect(lookups).toBe(2);
     expect(calls).toHaveLength(0);
   });

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { PluginMetadata } from "@checkstack/common";
 import type { PublicHostMatch } from "@checkstack/backend-api";
 import { createPublicHostRegistry } from "./registry";
-import { createCorsOriginResolver } from "./cors";
+import { createCorsOriginResolver, isSocketOriginAllowed } from "./cors";
 
 /**
  * Unit coverage for the dynamic CORS `origin` decision. This is the actual
@@ -23,10 +23,8 @@ const MATCH: PublicHostMatch = {
 
 function makeResolver() {
   const registry = createPublicHostRegistry();
-  registry.extensionPoint.registerResolver(
-    { resolve: async (host) => (host === PUBLIC ? MATCH : null) },
-    META,
-  );
+  registry.extensionPoint({ plugin: { pluginId: "status-page" } as never }).register(
+    { id: "custom-domains", label: "Test resolver", resolve: async ({ host }) => (host === PUBLIC ? MATCH : null) });
   return createCorsOriginResolver({
     staticOrigins: STATIC,
     primaryHost: PRIMARY,
@@ -92,5 +90,47 @@ describe("createCorsOriginResolver", () => {
       registry: createPublicHostRegistry(),
     });
     expect(await resolve("https://admin.fake.test")).toBeNull();
+  });
+});
+
+describe("isSocketOriginAllowed", () => {
+  const allowed = (headers: Record<string, string>) =>
+    isSocketOriginAllowed({
+      header: (name) => headers[name],
+      resolveCorsOrigin: makeResolver(),
+    });
+
+  test("admits a client that is no browser", async () => {
+    expect(await allowed({ host: PRIMARY })).toBe(true);
+  });
+
+  test("admits what the HTTP API admits: BASE_URL, the dev server, a custom domain", async () => {
+    // Behind a proxy the backend sees its internal address as the host.
+    for (const origin of [...STATIC, `https://${PUBLIC}`]) {
+      expect(await allowed({ host: "backend:3000", origin })).toBe(true);
+    }
+  });
+
+  test("admits a page served from the address it connects to", async () => {
+    expect(await allowed({ host: "10.0.0.5:3000", origin: "http://10.0.0.5:3000" })).toBe(true);
+    expect(
+      await allowed({
+        host: "backend:3000",
+        "x-forwarded-host": "alias.fake.test",
+        origin: "https://alias.fake.test",
+      }),
+    ).toBe(true);
+  });
+
+  test("refuses every other page, also on a sibling subdomain or another port", async () => {
+    for (const origin of [
+      "https://other.example.net",
+      "https://wiki.fake.test",
+      `https://${PRIMARY}:8443`,
+      "null",
+      "",
+    ]) {
+      expect(await allowed({ host: PRIMARY, origin })).toBe(false);
+    }
   });
 });

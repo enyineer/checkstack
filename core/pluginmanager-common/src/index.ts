@@ -1,33 +1,32 @@
 export { pluginMetadata } from "./plugin-metadata";
 export { pluginManagerRoutes } from "./routes";
-export { pluginManagerAccess, pluginManagerAccessRules } from "./access";
+export * from "./access";
 export {
   pluginManagerContract,
   PluginManagerApi,
-  type PluginManagerContract,
 } from "./rpc-contract";
 // Re-export source types from `@checkstack/common` so consumers only need
 // one import for the contract + its inputs/outputs.
-export {
-  pluginSourceSchema,
-  type PluginSource,
-  type NpmPluginSource,
-  type TarballPluginSource,
-  type GithubPluginSource,
-  type CatalogPluginSource,
-} from "@checkstack/common";
 
 export {
   compatibilityIssueSchema,
   installPreviewSchema,
+  installChangeSchema,
+  pluginInstanceStateSchema,
   uninstallPreviewSchema,
   installedPluginSchema,
   installEventSchema,
+  pluginDataConflictSchema,
+  type PluginDataConflict,
+  installSourceSchema,
+  type InstallSource,
   installEventActionEnum,
   installEventPhaseEnum,
   installEventStatusEnum,
   type CompatibilityIssue,
   type InstallPreview,
+  type InstallChange,
+  type PluginInstanceState,
   type UninstallPreview,
   type InstalledPlugin,
   type InstallEvent,
@@ -35,3 +34,13 @@ export {
   type InstallEventPhase,
   type InstallEventStatus,
 } from "./schemas";
+export * from "./status-kind";
+export { pluginManagerSettingsPage } from "./settings";
+export {
+  groupPackagesByFeature,
+  packageKindLabel,
+  pluginIdFromPackageName,
+  pluginTitle,
+  versionText,
+  type PluginFeature,
+} from "./plugin-features";

@@ -1,11 +1,22 @@
+import {
+  installProcessErrorHandlers,
+  registerSandboxPolicyProvider,
+} from "@checkstack/backend-api/host";
 import type { SatelliteAssignment } from "@checkstack/satellite-common";
-import { registerSandboxPolicyProvider } from "@checkstack/backend-api";
-import { resolveScriptPackagesDir } from "@checkstack/script-packages-backend";
+
+import { scriptPackageRootRef } from "@checkstack/script-packages-backend-api";
+import {
+  createScriptPackageRootService,
+  resolveScriptPackagesDir,
+} from "@checkstack/script-packages-backend";
+import { ConnectionLostError } from "./connection-lost";
 import { SatelliteClient } from "./satellite-client";
 import { SatelliteSandboxPolicyCache } from "./sandbox-policy-cache";
 import { Scheduler } from "./scheduler";
-import { loadStrategies } from "./strategy-loader";
+import { loadStrategies, provideService } from "./strategy-loader";
+import { collectStrategyReadiness } from "./strategy-readiness";
 import { executeAssignment } from "./execute-assignment";
+import { handleTestRun } from "./test-run";
 import { SatelliteScriptPackages } from "./satellite-script-packages";
 import { TelemetryClient } from "./telemetry-client";
 import { AgentCapabilityRegistry } from "./capability-config-registry";
@@ -88,6 +99,17 @@ logger.info("Loading health check strategies...");
 
 const { healthCheckRegistry, collectorRegistry } = await loadStrategies({
   logger,
+  services: [
+    provideService({
+      ref: scriptPackageRootRef,
+      impl: createScriptPackageRootService({
+        storeRoot: resolveScriptPackagesDir(),
+        hostLabel: "satellite",
+        // Read when a script runs, long after `scriptPackages` below exists.
+        configuredHash: async () => scriptPackages.configuredHash,
+      }),
+    }),
+  ],
 });
 
 // =============================================================================
@@ -128,6 +150,12 @@ const client = new SatelliteClient({
   version: VERSION,
   logger,
   ...(telemetryEnabled ? { capabilities } : {}),
+  // What this host can run (e.g. whether it has a browser), reported with every
+  // authenticate/heartbeat. NOT a capability: it never turns telemetry on.
+  strategyReadiness: () =>
+    collectStrategyReadiness({
+      strategies: healthCheckRegistry.getStrategiesWithMeta(),
+    }),
   onAssignments: (assignments: SatelliteAssignment[]) => {
     scheduler.updateAssignments(assignments);
   },
@@ -150,8 +178,15 @@ const client = new SatelliteClient({
   onCapabilityConfig: (input) => {
     capabilityRegistry?.handleCapabilityConfig(input);
   },
+  onTestRun: (message) => {
+    // "Test now": run once, answer, persist nothing.
+    void handleTestRun({
+      message,
+      runtime: { healthCheckRegistry, collectorRegistry, logger },
+    }).then((answer) => client.sendTestResult(answer));
+  },
   onDisconnect: () => {
-    scheduler.stop();
+    // Checks keep running: their results wait in the buffer.
     // Requeue in-flight batches + reset the credit window for the next socket.
     telemetryClient?.onDisconnected();
   },
@@ -171,7 +206,7 @@ const scriptPackages = new SatelliteScriptPackages({
 
 const scheduler = new Scheduler({
   logger,
-  onExecute: async ({ assignment, environment }) => {
+  onExecute: async ({ assignment, environment }, { isSuperseded }) => {
     try {
       const result = await executeAssignment(
         assignment,
@@ -182,8 +217,20 @@ const scheduler = new Scheduler({
         },
         { healthCheckRegistry, collectorRegistry, logger },
       );
-      client.sendResult(result);
+      if (isSuperseded()) {
+        logger.debug(
+          `Discarded a result of ${assignment.configId}: the check changed while it ran`,
+        );
+      } else {
+        client.sendResult(result);
+      }
     } catch (error) {
+      if (error instanceof ConnectionLostError) {
+        logger.info(
+          `Skipped a run of ${assignment.configId}: ${error.message}`,
+        );
+        return "skipped";
+      }
       logger.error(
         `Failed to execute ${assignment.configId}: ${String(error)}`,
       );
@@ -206,6 +253,7 @@ const scheduler = new Scheduler({
         },
       });
     }
+    return "done";
   },
 });
 
@@ -250,21 +298,21 @@ const telemetryReceivers =
 // Start the connection
 void client.connect();
 
-// Graceful shutdown
-process.on("SIGTERM", () => {
-  logger.info("Received SIGTERM, shutting down...");
+const shutDown = (exitCode: number) => {
   scheduler.stop();
   telemetryReceivers?.stop();
   telemetryClient?.stop();
   client.disconnect();
-  process.exit(0);
-});
+  // eslint-disable-next-line unicorn/no-process-exit -- the end of the shutdown
+  process.exit(exitCode);
+};
 
-process.on("SIGINT", () => {
-  logger.info("Received SIGINT, shutting down...");
-  scheduler.stop();
-  telemetryReceivers?.stop();
-  telemetryClient?.stop();
-  client.disconnect();
-  process.exit(0);
-});
+for (const signalName of ["SIGTERM", "SIGINT"] as const) {
+  process.on(signalName, () => {
+    logger.info(`Received ${signalName}, shutting down...`);
+    shutDown(0);
+  });
+}
+
+// Only now: an error while the satellite starts must still end it.
+installProcessErrorHandlers({ logger, onFatal: () => shutDown(1) });

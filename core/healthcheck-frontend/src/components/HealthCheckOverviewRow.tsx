@@ -1,15 +1,14 @@
 import React from "react";
-import { cn } from "@checkstack/ui";
+import { RowButton, cn, formatDateTime, formatRelativeTime } from "@checkstack/ui";
 import { EnvironmentPill, SourcePill } from "./EnvironmentPill";
 import { HealthCheckSparkline } from "./HealthCheckSparkline";
 import { HealthStatusPill } from "./HealthStatusPill";
 import {
   countHealthy,
-  pausedToTone,
-  statusToLabel,
-  statusToTone,
-  toneStyles,
-  type StatusTone,
+  pausedToKind,
+  checkStatusWord,
+  statusToKind,
+  kindStyles,
 } from "./healthcheckDisplay.logic";
 import type {
   StateThresholds,
@@ -44,7 +43,7 @@ export interface HealthCheckOverviewItem {
   environmentId?: string | null;
   /**
    * Human-readable env name for an env-scoped row. The overview fetches the
-   * system's `getSystemEnvironments` and resolves the env id → name here so
+   * system's `listSystemEnvironments` and resolves the env id → name here so
    * each row carries a stable operator-facing label.
    */
   environmentName?: string;
@@ -71,28 +70,12 @@ export interface HealthCheckOverviewItem {
 }
 
 /**
- * Compact relative time formatter that prevents layout shift.
- * Returns fixed-width strings like "< 1m", "5m", "2h", "3d".
- */
-export function formatCompactTime(date: Date | undefined): string {
-  if (!date) return "—";
-  const seconds = Math.floor((Date.now() - date.getTime()) / 1000);
-  if (seconds < 60) return "< 1m";
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h`;
-  const days = Math.floor(hours / 24);
-  return `${days}d`;
-}
-
-/**
  * Compact "since when has this been failing" label derived from the last
  * successful run. `undefined` timestamp means the row has never succeeded.
  */
 export function formatLastHealthy(date: Date | undefined): string {
-  if (!date) return "Never healthy";
-  return `Healthy until ${formatCompactTime(date)} ago`;
+  if (!date) return "Never passed";
+  return `Up until ${formatRelativeTime(date)}`;
 }
 
 /**
@@ -104,24 +87,30 @@ export function formatLastHealthy(date: Date | undefined): string {
 export const HealthCheckOverviewRow: React.FC<{
   item: HealthCheckOverviewItem;
   onSelect: (item: HealthCheckOverviewItem) => void;
-}> = ({ item, onSelect }) => {
-  const tone = statusToTone({ status: item.state });
+  /**
+   * The row sits under its check's group header: the environment (and
+   * source) is the row's title, the check name is not repeated.
+   */
+  grouped?: boolean;
+}> = ({ item, onSelect, grouped = false }) => {
+  const kind = statusToKind({ status: item.state });
   const historyLength = item.recentStatusHistory.length;
   const healthyCount = countHealthy({ history: item.recentStatusHistory });
-  // A paused check is dormant — render a "Paused" pill (unknown tone) instead
+  // A paused check is dormant — render a "Paused" pill (nodata) instead
   // of the run-evaluated status, since its stale runs are not a meaningful
   // current verdict. The accent stripe and the healthy/total figure +
   // sparkline still reflect the pre-pause history for context.
-  const displayTone = item.paused
-    ? (pausedToTone({ paused: true }) as StatusTone)
-    : tone;
+  const displayKind = item.paused
+    ? pausedToKind({ paused: true })
+    : kind;
   const displayLabel = item.paused
     ? "Paused"
-    : statusToLabel({ status: item.state });
+    : checkStatusWord({ status: item.state });
   // An env-scoped row carries the env name as a pill next to the check name.
   // `null` is the env-less slice; `undefined` is the single-row rollup (no
   // pill). A non-null env with no resolved name has been deleted from the
   // catalog, so it reads as "Removed environment" rather than a raw id.
+  const recentRuns = item.recentStatusHistory.map((status) => ({ status }));
   const envScoped =
     item.environmentId !== undefined && item.environmentId !== null;
   const envLabel =
@@ -129,15 +118,15 @@ export const HealthCheckOverviewRow: React.FC<{
       ? "No environment"
       : (item.environmentName ?? "Removed environment");
   return (
-    <button
-      className="group relative flex w-full items-center gap-3 py-3 pl-5 pr-4 text-left transition-colors hover:bg-surface-inset"
+    <RowButton
+      className="py-3 pl-5 pr-4 font-normal"
       onClick={() => onSelect(item)}
     >
       {/* Status accent stripe: status by position + hue. */}
       <span
         className={cn(
           "absolute inset-y-0 left-0 w-1",
-          toneStyles[displayTone].accent,
+          kindStyles[displayKind].accent,
         )}
         aria-hidden
       />
@@ -145,28 +134,49 @@ export const HealthCheckOverviewRow: React.FC<{
       {/* Status pill + check name (with env pill when scoped) */}
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="truncate text-sm font-medium text-foreground">
-            {item.name}
-          </span>
-          {envScoped && <EnvironmentPill label={envLabel} />}
+          {grouped && (envScoped || item.environmentId === null) ? (
+            <EnvironmentPill label={envLabel} />
+          ) : (
+            <>
+              <span className="truncate text-sm font-medium text-foreground">
+                {item.name}
+              </span>
+              {envScoped && <EnvironmentPill label={envLabel} />}
+            </>
+          )}
           {item.sourceLabel && <SourcePill label={item.sourceLabel} />}
         </div>
         <HealthStatusPill
-          tone={displayTone}
+          status={displayKind}
           label={displayLabel}
           className="self-start"
         />
+        {/* Phone: the figures that the wide layout shows in columns. */}
+        {historyLength > 0 && (
+          <span className="text-xs tabular-nums text-muted-foreground sm:hidden">
+            {healthyCount}/{historyLength} passed
+            {item.lastRunAt
+              ? ` · last run ${formatRelativeTime(item.lastRunAt)}`
+              : ""}
+          </span>
+        )}
+        {/* Phone: the recent runs too, the wide layout shows them on the right. */}
+        {historyLength > 0 && (
+          <div className="md:hidden">
+            <HealthCheckSparkline runs={recentRuns} />
+          </div>
+        )}
         {/* Since-when indicator: for a live, currently-unhealthy/degraded row,
-            surface when it was last healthy so operators see how long it has
+            surface when it last passed so operators see how long it has
             been failing without opening the drawer. Hidden for healthy/paused
             rows (nothing to explain) and for orphaned slices (no longer live). */}
         {!item.paused && !item.isOrphaned && item.state !== "healthy" && (
           <span
-            className="text-[11px] leading-none text-muted-foreground"
+            className="text-xs leading-none text-muted-foreground"
             title={
               item.lastSuccessfulRunAt
-                ? `Last healthy run: ${item.lastSuccessfulRunAt.toLocaleString()}`
-                : "No successful run recorded yet"
+                ? `Last passed run: ${formatDateTime(item.lastSuccessfulRunAt)}`
+                : "No run has passed yet"
             }
           >
             {formatLastHealthy(item.lastSuccessfulRunAt)}
@@ -180,8 +190,8 @@ export const HealthCheckOverviewRow: React.FC<{
           <span className="text-lg font-semibold leading-none tabular-nums text-foreground">
             {healthyCount}/{historyLength}
           </span>
-          <span className="mt-0.5 block text-[10px] uppercase tracking-wide text-muted-foreground">
-            healthy
+          <span className="mt-0.5 block text-xs text-muted-foreground">
+            passed
           </span>
         </div>
       )}
@@ -189,18 +199,24 @@ export const HealthCheckOverviewRow: React.FC<{
       {/* Sparkline */}
       {historyLength > 0 && (
         <div className="hidden shrink-0 md:block">
-          <HealthCheckSparkline
-            runs={item.recentStatusHistory.map((status) => ({
-              status,
-            }))}
-          />
+          <HealthCheckSparkline runs={recentRuns} />
         </div>
       )}
 
       {/* Last run — compact fixed-width to prevent shift */}
-      <span className="hidden w-10 shrink-0 text-right text-xs tabular-nums text-muted-foreground md:block">
-        {formatCompactTime(item.lastRunAt)}
+      <span
+        className="hidden w-16 shrink-0 text-right tabular-nums md:block"
+        title={
+          item.lastRunAt
+            ? `Last run ${formatRelativeTime(item.lastRunAt)}`
+            : "No run yet"
+        }
+      >
+        <span className="block text-xs text-foreground">
+          {item.lastRunAt ? formatRelativeTime(item.lastRunAt) : "No run"}
+        </span>
+        <span className="mt-0.5 block text-xs text-muted-foreground">last run</span>
       </span>
-    </button>
+    </RowButton>
   );
 };

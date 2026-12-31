@@ -57,12 +57,12 @@ export const FirstStep: Story = {
 };
 
 // Hook-using demos are extracted into real components so they satisfy the
-// rules-of-hooks lint (a story `render` arrow is not recognised as a component).
+// rules-of-hooks lint (a story `render` arrow is not recognized as a component).
 function NavigableBackDemo() {
   const [active, setActive] = useState(3);
   return (
     <div className="max-w-2xl">
-      <Stepper steps={steps} activeStep={active} onStepSelect={setActive} />
+      <Stepper steps={steps} activeStep={active} onActiveStepChange={setActive} />
       <p className="mt-6 text-sm text-muted-foreground">
         Completed steps are clickable - jump back to step {active + 1}.
       </p>
@@ -77,7 +77,7 @@ function InteractiveDemo() {
       <Stepper
         steps={steps}
         activeStep={stepper.activeStep}
-        onStepSelect={stepper.goTo}
+        onActiveStepChange={stepper.goTo}
       />
       <div className="flex justify-between gap-2">
         <Button
@@ -103,4 +103,15 @@ export const NavigableBack: Story = {
 export const Interactive: Story = {
   name: "Interactive (useStepper)",
   render: () => <InteractiveDemo />,
+};
+
+/** Four steps at 320 px: the labels wrap inside their own column. */
+export const Phone: Story = {
+  args: { steps, activeStep: 1 },
+  globals: { viewport: { value: "phone" } },
+  render: (args) => (
+    <div className="max-w-[320px]">
+      <Stepper {...args} />
+    </div>
+  ),
 };

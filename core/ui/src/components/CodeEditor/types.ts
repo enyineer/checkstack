@@ -97,7 +97,7 @@ export interface CodeEditorProps {
   /** Current value of the editor. */
   value: string;
   /** Callback when the value changes. */
-  onChange: (value: string) => void;
+  onValueChange: (value: string) => void;
   /** Language for syntax highlighting. */
   language?: CodeEditorLanguage;
   /** Minimum height of the editor, as a CSS length (e.g. "240px"). */

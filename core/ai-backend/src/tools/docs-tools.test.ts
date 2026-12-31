@@ -9,6 +9,8 @@ import { DOCS_INDEX, type DocsIndexEntry } from "../generated/docs-index";
 import { clampToolResult } from "../chat/result-clamp.logic";
 import { createAiToolRegistry } from "../tool-registry";
 import { createAiToolResolver } from "../resolver";
+import { aiToolExtensionPoint } from "@checkstack/ai-backend-api";
+import { contributionHandle } from "@checkstack/backend-api";
 import { createRegistryExtensionPoints } from "../registry-wiring";
 import { pluginMetadata as aiPluginMetadata } from "@checkstack/ai-common";
 import {
@@ -19,6 +21,7 @@ import {
   createListDocsTool,
   createSearchDocsTool,
 } from "./docs-tools";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 const FIXTURE_INDEX: DocsIndexEntry[] = [
   {
@@ -47,11 +50,11 @@ const PRINCIPAL = userWith(["ai.chat.read"]);
 
 // The docs tools read the bundled docs index, never the RPC client, so a
 // never-called stub satisfies the user-scoped `rpcClient` arg of `execute`.
-const rpcClient = {
+const rpcClient = stubRpcClient({
   forPlugin: () => {
     throw new Error("docs tools must not call the RPC client");
   },
-} as unknown as RpcClient;
+});
 
 describe("ai.searchDocs tool", () => {
   test("returns DocHit[] validating the wire schema", async () => {
@@ -124,7 +127,7 @@ describe("ai.searchDocs tool", () => {
     expect(out.note).toMatch(/listDocs/);
   });
 
-  test("honours the limit cap", async () => {
+  test("honors the limit cap", async () => {
     const tool = createSearchDocsTool({ index: FIXTURE_INDEX });
     const out = await tool.execute({
       input: { query: "docs the assistant health", limit: 1 },
@@ -234,30 +237,40 @@ describe("ai.listDocs tool", () => {
 describe("docs tools registration + resolution", () => {
   test("both qualify to ai.* and a chat user sees them", () => {
     const registry = createAiToolRegistry();
-    const { toolExtensionPoint } = createRegistryExtensionPoints({ registry });
+    const { toolExtensionPoint: createTool } = createRegistryExtensionPoints({ registry });
+    const toolExtensionPoint = contributionHandle({
+      point: aiToolExtensionPoint,
+      handle: createTool({ plugin: aiPluginMetadata }),
+      plugin: aiPluginMetadata,
+    });
     for (const tool of createDocsTools({ index: FIXTURE_INDEX })) {
-      toolExtensionPoint.registerTool(tool, aiPluginMetadata);
+      toolExtensionPoint.register(tool);
     }
     const resolver = createAiToolResolver({ registry });
 
     const names = resolver
       .resolveTools(userWith(["ai.chat.read"]))
-      .map((t) => t.name)
+      .map((t) => t.id)
       .sort();
     expect(names).toEqual(["ai_getDoc", "ai_listDocs", "ai_searchDocs"]);
   });
 
   test("a principal without ai.chat.read sees neither docs tool", () => {
     const registry = createAiToolRegistry();
-    const { toolExtensionPoint } = createRegistryExtensionPoints({ registry });
+    const { toolExtensionPoint: createTool } = createRegistryExtensionPoints({ registry });
+    const toolExtensionPoint = contributionHandle({
+      point: aiToolExtensionPoint,
+      handle: createTool({ plugin: aiPluginMetadata }),
+      plugin: aiPluginMetadata,
+    });
     for (const tool of createDocsTools({ index: FIXTURE_INDEX })) {
-      toolExtensionPoint.registerTool(tool, aiPluginMetadata);
+      toolExtensionPoint.register(tool);
     }
     const resolver = createAiToolResolver({ registry });
 
     const names = resolver
       .resolveTools(userWith(["incident.incident.read"]))
-      .map((t) => t.name);
+      .map((t) => t.id);
     expect(names).toEqual([]);
   });
 

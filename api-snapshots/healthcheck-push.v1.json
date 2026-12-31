@@ -1,0 +1,252 @@
+{
+  "pluginId": "healthcheck-push",
+  "procedures": {
+    "createEndpoint": {
+      "input": {
+        "properties": {
+          "configId": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "environmentId": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "systemId": {
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "required": [
+          "configId",
+          "systemId",
+          "environmentId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "path"
+        ],
+        "type": "object"
+      }
+    },
+    "listEndpoints": {
+      "input": {
+        "properties": {
+          "configId": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "systemId": {
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "required": [
+          "configId",
+          "systemId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "endpoints": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "environmentId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "environmentName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "hasToken": {
+                  "type": "boolean"
+                },
+                "lastPingAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "lastPingStatus": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "ok",
+                        "fail"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "lastStartAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "nextDeadline": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "state": {
+                  "enum": [
+                    "no-endpoint",
+                    "waiting",
+                    "ok",
+                    "failed",
+                    "running",
+                    "late"
+                  ],
+                  "type": "string"
+                },
+                "tokenCreatedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "environmentId",
+                "environmentName",
+                "hasToken",
+                "tokenCreatedAt",
+                "lastPingAt",
+                "lastPingStatus",
+                "lastStartAt",
+                "nextDeadline",
+                "state"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "expectStartPing": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "expectStartPing",
+          "endpoints"
+        ],
+        "type": "object"
+      }
+    },
+    "revokeEndpoint": {
+      "input": {
+        "properties": {
+          "configId": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "environmentId": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "systemId": {
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "required": [
+          "configId",
+          "systemId",
+          "environmentId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "rotateEndpoint": {
+      "input": {
+        "properties": {
+          "configId": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "environmentId": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "systemId": {
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "required": [
+          "configId",
+          "systemId",
+          "environmentId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "path"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "version": 1
+}

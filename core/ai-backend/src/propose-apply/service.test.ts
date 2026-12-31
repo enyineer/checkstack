@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
+import { field, secret, whenInput } from "@checkstack/common";
 import type { AuthUser, RpcClient } from "@checkstack/backend-api";
 import { createAiToolRegistry } from "../tool-registry";
-import type { RegisteredAiTool } from "../tool-registry";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import { createAiToolResolver } from "../resolver";
 import {
   createProposeApplyService,
@@ -11,6 +12,7 @@ import {
 import { generateProposalNonce } from "./token";
 import type { AiToolCallStore } from "./store";
 import type { AiToolCallRow } from "../schema";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 /**
  * In-memory `AiToolCallStore` that faithfully mimics the atomic single-use
@@ -101,6 +103,7 @@ function createFakeStore(now: () => Date): AiToolCallStore & {
       const updated: AiToolCallRow = {
         ...row,
         status: "applied",
+        proposedPayload: null,
         appliedAt: at,
         appliedByKind: applier.kind,
         appliedById: applier.id,
@@ -110,6 +113,16 @@ function createFakeStore(now: () => Date): AiToolCallStore & {
     },
     async getProposal(rowId) {
       return rows.get(rowId);
+    },
+    async finishProposal({ rowId, outcome }) {
+      const row = rows.get(rowId);
+      if (!row) return;
+      rows.set(
+        rowId,
+        outcome.ok
+          ? { ...row, resultSnapshot: outcome.resultSnapshot }
+          : { ...row, status: "failed", error: outcome.error },
+      );
     },
     async expireStaleProposals(at = now()) {
       let n = 0;
@@ -135,7 +148,8 @@ function mutatingTool(
 ): RegisteredAiTool<{ value: string }, { created: string }> {
   let executed = 0;
   const tool: RegisteredAiTool<{ value: string }, { created: string }> = {
-    name: "demo_mutate",
+    id: "demo_mutate",
+    label: "Test tool",
     description: "demo mutating tool",
     effect: "mutate",
     input: ManageInput,
@@ -167,11 +181,11 @@ const notAllowed: AuthUser = {
 
 // The demo tool's dryRun/execute ignore the RPC client, so a never-called stub
 // satisfies the user-scoped `rpcClient` arg threaded through propose/apply.
-const rpcClient = {
+const rpcClient = stubRpcClient({
   forPlugin: () => {
     throw new Error("demo tool must not call the RPC client");
   },
-} as unknown as RpcClient;
+});
 
 function setup(tool: RegisteredAiTool, clock = () => new Date()) {
   const registry = createAiToolRegistry();
@@ -193,6 +207,8 @@ function setup(tool: RegisteredAiTool, clock = () => new Date()) {
   return { registry, resolver, store, service };
 }
 
+process.env.ENCRYPTION_MASTER_KEY = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
+
 describe("propose/apply lifecycle (matrix #11)", () => {
   test("a valid token applies exactly once; a second apply is rejected", async () => {
     const tool = mutatingTool();
@@ -213,6 +229,43 @@ describe("propose/apply lifecycle (matrix #11)", () => {
     await expect(
       service.apply({ principal: allowed, token: proposal.token }),
     ).rejects.toMatchObject({ code: "consumed" });
+  });
+
+  test("an update is described in plain words, not in field paths", async () => {
+    const { service } = setup(
+      mutatingTool({
+        input: z.object({
+          body: z.object({ runEvery: field.duration({ label: "Runs every", storedAs: "s" }) }),
+        }),
+        dryRun: async ({ input }) => ({
+          summary: "Update it",
+          payload: input,
+          diff: [{ path: "runEvery", before: 60, after: 120 }],
+        }),
+      }),
+    );
+    const proposal = await service.propose({
+      principal: allowed,
+      toolName: "demo_mutate",
+      input: { body: { runEvery: 120 } },
+      transport: "chat",
+    });
+    expect(proposal.changes).toEqual([
+      { label: "Runs every", before: "1 minute", after: "2 minutes" },
+    ]);
+  });
+
+  test("refuses a call that repeats the mask of a secret as its value", async () => {
+    const { service, store } = setup(mutatingTool());
+    await expect(
+      service.propose({
+        principal: allowed,
+        toolName: "demo_mutate",
+        input: { value: "[REDACTED]" },
+        transport: "chat",
+      }),
+    ).rejects.toMatchObject({ issues: [{ path: ["value"] }] });
+    expect(store.rows.size).toBe(0);
   });
 
   test("an expired token is rejected", async () => {
@@ -328,6 +381,143 @@ describe("propose does NOT mutate (matrix #12)", () => {
   });
 });
 
+describe("secrets in the arguments", () => {
+  const setSecret = (over?: Partial<RegisteredAiTool>): RegisteredAiTool => ({
+    id: "demo_setSecret",
+    label: "Set a secret",
+    description: "sets a secret",
+    effect: "destructive",
+    input: z.object({ name: z.string(), value: secret().min(1) }),
+    requiredAccessRules: ["demo.demo.manage"],
+    dryRun: async ({ input }) => ({ summary: "Replace PROD_DB", payload: input }),
+    execute: async ({ input }) => ({ received: input }),
+    ...over,
+  });
+  const input = { name: "PROD_DB", value: "hunter2-prod" };
+
+  test("neither the card nor the stored row shows the value, and the tool still gets it", async () => {
+    const { service, store } = setup(setSecret());
+    const proposal = await service.propose({
+      principal: allowed,
+      toolName: "demo_setSecret",
+      input,
+      transport: "chat",
+    });
+    expect(JSON.stringify(proposal)).not.toContain("hunter2");
+    expect(JSON.stringify([...store.rows.values()])).not.toContain("hunter2");
+
+    const applied = await service.apply({ principal: allowed, token: proposal.token });
+    expect(applied.result).toEqual({ received: input });
+    expect(JSON.stringify([...store.rows.values()])).not.toContain("hunter2");
+  });
+
+  test("the card names the stored secret a value refers to, whatever stands next to it", async () => {
+    const { service } = setup(
+      setSecret({
+        input: z.object({
+          token: secret(),
+          config: z.record(z.string(), z.unknown()),
+        }),
+      }),
+    );
+    const { details, payload } = await service.propose({
+      principal: allowed,
+      toolName: "demo_setSecret",
+      input: {
+        token: "x${{ secrets.PROD_DB }}",
+        config: { password: "y${{ secrets.CI }}", apiKey: "abc" },
+      },
+      transport: "chat",
+    });
+    expect(details.map((row) => row.value)).toEqual([
+      "(secret, hidden)${{ secrets.PROD_DB }}",
+      "[REDACTED]${{ secrets.CI }}",
+      "[REDACTED]",
+    ]);
+    expect(payload).toEqual({
+      token: "[REDACTED]${{ secrets.PROD_DB }}",
+      config: { password: "[REDACTED]${{ secrets.CI }}", apiKey: "[REDACTED]" },
+    });
+  });
+
+  test("a call that fails is recorded as failed, without the value", async () => {
+    const { service, store } = setup(
+      setSecret({
+        execute: async () => {
+          throw new Error("the store refused hunter2-prod");
+        },
+      }),
+    );
+    const proposal = await service.propose({
+      principal: allowed,
+      toolName: "demo_setSecret",
+      input,
+      transport: "chat",
+    });
+    await expect(
+      service.apply({ principal: allowed, token: proposal.token }),
+    ).rejects.toThrow();
+    const row = store.rows.get(proposal.toolCallId);
+    expect(row?.status).toBe("failed");
+    expect(row?.error).toContain("the store refused");
+    expect(row?.error).not.toContain("hunter2");
+  });
+
+  test("a proposal stored by an older version can still be applied", async () => {
+    const { service, store } = setup(setSecret());
+    const proposal = await service.propose({
+      principal: allowed,
+      toolName: "demo_setSecret",
+      input,
+      transport: "chat",
+    });
+    const row = store.rows.get(proposal.toolCallId);
+    if (!row) throw new Error("no row");
+    store.rows.set(row.id, { ...row, proposedPayload: input });
+    const applied = await service.apply({ principal: allowed, token: proposal.token });
+    expect(applied.result).toEqual({ received: input });
+  });
+});
+
+describe("the outcome of an applied chat proposal", () => {
+  test("is kept for the turn that follows the card", async () => {
+    const { service } = setup(mutatingTool());
+    const proposal = await service.propose({
+      principal: allowed,
+      toolName: "demo_mutate",
+      input: { value: "alpha" },
+      transport: "chat",
+      conversationId: "conv-1",
+    });
+    await service.apply({ principal: allowed, token: proposal.token });
+    const described = await service.describeProposal({ token: proposal.token });
+    expect(described?.result).toEqual({ created: "alpha" });
+  });
+});
+
+describe("the effect of one call", () => {
+  test("the card and the audit row carry the raised effect", async () => {
+    const { service, store } = setup(
+      mutatingTool({
+        destructiveWhen: whenInput({
+          schema: ManageInput,
+          is: ({ value }) => value === "all",
+        }),
+      }),
+    );
+    for (const [value, effect] of [["one", "mutate"], ["all", "destructive"]] as const) {
+      const proposal = await service.propose({
+        principal: allowed,
+        toolName: "demo_mutate",
+        input: { value },
+        transport: "chat",
+      });
+      expect(proposal.effect).toBe(effect);
+      expect(store.rows.get(proposal.toolCallId)?.effect).toBe(effect);
+    }
+  });
+});
+
 describe("audit rows (matrix #13)", () => {
   test("propose writes a proposed row; apply transitions it to applied", async () => {
     const tool = mutatingTool();
@@ -341,15 +531,15 @@ describe("audit rows (matrix #13)", () => {
     const proposedRow = store.rows.get(proposal.toolCallId);
     expect(proposedRow?.status).toBe("proposed");
     // The audit row stores a SHA-256 of the args, never the raw args. (The
-    // separate `proposedPayload` holds the VALIDATED apply payload by design —
-    // it is what `apply` commits — but the inbound args themselves are only
-    // ever represented as the hash.)
+    // separate `proposedPayload` holds the validated apply payload, encrypted
+    // and only until the proposal is used.)
     expect(proposedRow?.argsHash).toMatch(/^[0-9a-f]{64}$/);
     expect(proposedRow).not.toHaveProperty("args");
     expect(proposedRow).not.toHaveProperty("rawArgs");
 
     await service.apply({ principal: allowed, token: proposal.token });
     expect(store.rows.get(proposal.toolCallId)?.status).toBe("applied");
+    expect(store.rows.get(proposal.toolCallId)?.proposedPayload).toBeNull();
   });
 
   test("apply records WHO applied, not the proposer (P3 review item 1)", async () => {

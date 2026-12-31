@@ -1,8 +1,6 @@
 import { describe, it, expect } from "bun:test";
-import {
-  entityEnvelopeSchema,
-  CHECKSTACK_API_VERSION,
-} from "./entity-envelope";
+import { entityEnvelopeSchema } from "./entity-envelope";
+import { CHECKSTACK_API_VERSION } from "./namespace";
 
 describe("entityEnvelopeSchema", () => {
   it("accepts a valid entity envelope", () => {

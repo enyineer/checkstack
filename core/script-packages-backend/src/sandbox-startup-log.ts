@@ -1,12 +1,12 @@
+import { type SandboxPolicy } from "@checkstack/common";
 import {
   assessSandboxHostReadiness,
   detectSandboxCapabilities,
   formatSandboxReadinessBanner,
-  logSandboxCapabilitiesAtStartup,
   type SandboxCapabilities,
   type SandboxLogger,
-  type SandboxPolicy,
-} from "@checkstack/backend-api";
+} from "@checkstack/backend-api/sandbox";
+import { logSandboxCapabilitiesAtStartup } from "@checkstack/backend-api/host";
 
 /**
  * The startup logger surface this module needs: the narrow {@link SandboxLogger}
@@ -34,7 +34,7 @@ export interface SandboxStartupLogger extends SandboxLogger {
  * plugin init order is topologically derived from runtime service-provider
  * edges (NOT npm package deps) — the script plugins consume no service that
  * `script-packages` provides, so nothing forces `script-packages` to init
- * first. When a script plugin initialised first, the route was absent and the
+ * first. When a script plugin initialized first, the route was absent and the
  * self-loop POST returned `404 Not Found`, producing the noisy
  * "Could not log script sandbox capabilities at startup: Error: Not Found"
  * warnings. Reading in-process removes that ordering dependency, removes the

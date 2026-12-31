@@ -1,8 +1,10 @@
 import type { ScopedQueryRunner } from "@checkstack/backend-api";
 import { eq, inArray, sql } from "drizzle-orm";
+import { rateAfterFlushSql } from "@checkstack/telemetry-backend-api";
 import * as schema from "../../schema";
 import { traceStreamActivity } from "../../schema";
 import type { ActivityStore, TraceStreamActivity } from "../ports";
+import { whileStreamExists } from "./ownership";
 
 type Runner = ScopedQueryRunner<typeof schema>;
 
@@ -11,41 +13,56 @@ export function createActivityStore({ runner }: { runner: Runner }): ActivitySto
     async touch({
       streamId,
       receivedAt,
-      rateEstimate,
+      received,
       droppedSpans = 0,
       droppedTraces = 0,
     }) {
-      await runner
-        .insert(traceStreamActivity)
-        .values({
-          streamId,
-          lastReceivedAt: receivedAt,
-          approxSpansPerMinute: Math.round(rateEstimate),
-          droppedSpansCount: droppedSpans,
-          droppedTracesCount: droppedTraces,
-        })
-        .onConflictDoUpdate({
-          target: [traceStreamActivity.streamId],
-          set: {
-            lastReceivedAt: sql`greatest(${traceStreamActivity.lastReceivedAt}, excluded.last_received_at)`,
-            approxSpansPerMinute: sql`excluded.approx_spans_per_minute`,
-            droppedSpansCount: sql`${traceStreamActivity.droppedSpansCount} + excluded.dropped_spans_count`,
-            droppedTracesCount: sql`${traceStreamActivity.droppedTracesCount} + excluded.dropped_traces_count`,
-          },
-        });
+      await whileStreamExists({
+        runner,
+        streamId,
+        write: (tx) =>
+          tx
+            .insert(traceStreamActivity)
+            .values({
+              streamId,
+              lastReceivedAt: receivedAt,
+              approxSpansPerMinute: received,
+              droppedSpansCount: droppedSpans,
+              droppedTracesCount: droppedTraces,
+            })
+            .onConflictDoUpdate({
+              target: [traceStreamActivity.streamId],
+              set: {
+                lastReceivedAt: sql`greatest(${traceStreamActivity.lastReceivedAt}, excluded.last_received_at)`,
+                approxSpansPerMinute: rateAfterFlushSql({
+                  rate: traceStreamActivity.approxSpansPerMinute,
+                  lastFlushAt: traceStreamActivity.lastReceivedAt,
+                  flushAt: sql`excluded.last_received_at`,
+                  received: sql`excluded.approx_spans_per_minute`,
+                }),
+                droppedSpansCount: sql`${traceStreamActivity.droppedSpansCount} + excluded.dropped_spans_count`,
+                droppedTracesCount: sql`${traceStreamActivity.droppedTracesCount} + excluded.dropped_traces_count`,
+              },
+            }),
+      });
     },
 
     async addInTransitDrops({ streamId, dropped }) {
       if (!Number.isFinite(dropped) || dropped <= 0) return;
-      await runner
-        .insert(traceStreamActivity)
-        .values({ streamId, droppedInTransitCount: dropped })
-        .onConflictDoUpdate({
-          target: [traceStreamActivity.streamId],
-          set: {
-            droppedInTransitCount: sql`${traceStreamActivity.droppedInTransitCount} + excluded.dropped_in_transit_count`,
-          },
-        });
+      await whileStreamExists({
+        runner,
+        streamId,
+        write: (tx) =>
+          tx
+            .insert(traceStreamActivity)
+            .values({ streamId, droppedInTransitCount: dropped })
+            .onConflictDoUpdate({
+              target: [traceStreamActivity.streamId],
+              set: {
+                droppedInTransitCount: sql`${traceStreamActivity.droppedInTransitCount} + excluded.dropped_in_transit_count`,
+              },
+            }),
+      });
     },
 
     async read({ streamId }) {
@@ -58,7 +75,7 @@ export function createActivityStore({ runner }: { runner: Runner }): ActivitySto
       return {
         streamId: row.streamId,
         lastReceivedAt: row.lastReceivedAt,
-        approxSpansPerMinute: Number(row.approxSpansPerMinute),
+        approxSpansPerMinute: Math.round(row.approxSpansPerMinute),
         droppedSpansCount: Number(row.droppedSpansCount),
         droppedTracesCount: Number(row.droppedTracesCount),
         droppedInTransitCount: Number(row.droppedInTransitCount),

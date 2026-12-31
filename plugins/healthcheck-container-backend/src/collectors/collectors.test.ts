@@ -76,13 +76,19 @@ describe("ContainerStatusCollector", () => {
   });
 
   it("aggregates running rate and average restart count", () => {
-    const first = collector.mergeResult(undefined, {
-      status: "healthy",
-      metadata: { exists: true, running: true, restartCount: 2 },
+    const first = collector.mergeResult({
+      existing: undefined,
+      run: {
+        status: "healthy",
+        metadata: { exists: true, running: true, restartCount: 2 },
+      },
     });
-    const second = collector.mergeResult(first, {
-      status: "unhealthy",
-      metadata: { exists: true, running: false, restartCount: 4 },
+    const second = collector.mergeResult({
+      existing: first,
+      run: {
+        status: "unhealthy",
+        metadata: { exists: true, running: false, restartCount: 4 },
+      },
     });
     expect(second.runningRate.rate).toBe(50);
     expect(second.avgRestartCount.avg).toBe(3);

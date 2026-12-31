@@ -1,0 +1,115 @@
+{
+  "title": "Admin console with API key",
+  "steps": [
+    {
+      "type": "navigate",
+      "url": "https://admin.example.com/settings/api",
+      "assertedEvents": [
+        {
+          "type": "navigation",
+          "url": "https://admin.example.com/settings/api",
+          "title": "API settings"
+        }
+      ]
+    },
+    {
+      "type": "click",
+      "target": "main",
+      "selectors": [
+        [
+          "[data-testid=\"api-key-input\"]"
+        ],
+        [
+          "#api-key"
+        ]
+      ],
+      "offsetX": 4,
+      "offsetY": 4
+    },
+    {
+      "type": "change",
+      "value": "sk_example_NOT_A_REAL_KEY_000000",
+      "selectors": [
+        [
+          "[data-testid=\"api-key-input\"]"
+        ],
+        [
+          "#api-key"
+        ]
+      ],
+      "target": "main"
+    },
+    {
+      "type": "click",
+      "target": "main",
+      "selectors": [
+        [
+          "xpath///*[@id=\"save\"]"
+        ]
+      ],
+      "offsetX": 4,
+      "offsetY": 4
+    },
+    {
+      "type": "customStep",
+      "name": "mark",
+      "parameters": {}
+    },
+    {
+      "type": "emulateNetworkConditions",
+      "download": 1000,
+      "upload": 500,
+      "latency": 50
+    },
+    {
+      "type": "click",
+      "target": "https://payments.example.net/frame",
+      "frame": [
+        0
+      ],
+      "selectors": [
+        [
+          "aria/Pay now[role=\"button\"]"
+        ],
+        [
+          "#pay"
+        ]
+      ],
+      "offsetX": 1,
+      "offsetY": 1
+    },
+    {
+      "type": "click",
+      "target": "main",
+      "selectors": [
+        [
+          "#app",
+          "#shadow-host",
+          "button.confirm"
+        ]
+      ],
+      "offsetX": 2,
+      "offsetY": 2
+    },
+    {
+      "type": "waitForElement",
+      "target": "main",
+      "selectors": [
+        [
+          "text/Saved"
+        ]
+      ],
+      "operator": ">=",
+      "count": 1,
+      "visible": true
+    },
+    {
+      "type": "navigate",
+      "url": "chrome://settings"
+    },
+    {
+      "type": "close",
+      "target": "main"
+    }
+  ]
+}

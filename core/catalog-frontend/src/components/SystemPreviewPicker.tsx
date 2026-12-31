@@ -54,7 +54,7 @@ export const SystemPreviewPicker: React.FC<SystemPreviewPickerProps> = ({
         value={selectedId ?? NONE}
         onValueChange={(value) => onSelect(value === NONE ? null : value)}
       >
-        <SelectTrigger className="h-7 w-[180px] text-xs">
+        <SelectTrigger controlSize="sm" className="w-[180px] text-xs">
           <SelectValue placeholder="No system" />
         </SelectTrigger>
         <SelectContent>

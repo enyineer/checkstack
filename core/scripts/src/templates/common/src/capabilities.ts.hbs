@@ -1,0 +1,28 @@
+import { defineCapabilities } from "@checkstack/common";
+
+import { {{pluginNameCamel}}Access } from "./access";
+import { pluginMetadata } from "./plugin-metadata";
+
+/**
+ * What an admin can grant to a role, in words people read. Every access rule
+ * belongs to a capability; `level` decides which built-in roles get it (`view`
+ * the Viewer, `edit` the Editor, `admin` only the Administrator).
+ */
+export const {{pluginNameCamel}}Capabilities = defineCapabilities({
+  plugin: pluginMetadata,
+  capabilities: {
+    view: {
+      title: "View {{pluginBaseName}} items",
+      description: "See the {{pluginBaseName}} items and their details.",
+      level: "view",
+      rules: [{{pluginNameCamel}}Access.read],
+    },
+    manage: {
+      title: "Manage {{pluginBaseName}} items",
+      description: "Create, change and delete {{pluginBaseName}} items.",
+      level: "edit",
+      rules: [{{pluginNameCamel}}Access.manage],
+      requires: ["view"],
+    },
+  },
+});

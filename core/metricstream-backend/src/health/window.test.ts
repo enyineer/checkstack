@@ -1,7 +1,7 @@
 import { describe, it, expect } from "bun:test";
 import type { SeriesCumulativePoint, SeriesWindowAggregate } from "../storage";
 import {
-  sumCumulativeIncrease,
+  measureCumulativeCounter,
   computeCounterRate,
   buildMetricWindowResult,
 } from "./window";
@@ -11,7 +11,11 @@ import {
 // exercises the metric-specific folds + result assembly over them.
 const MINUTE = 60_000;
 
-describe("sumCumulativeIncrease (reset detection)", () => {
+describe("measureCumulativeCounter", () => {
+  /** The increase over a window longer than all points. */
+  const sumCumulativeIncrease = (points: SeriesCumulativePoint[]) =>
+    measureCumulativeCounter({ points, windowSeconds: 86_400 }).increase;
+
   const p = (
     seriesId: string,
     minute: number,
@@ -56,6 +60,54 @@ describe("sumCumulativeIncrease (reset detection)", () => {
 
   it("reports 0 for a single point (no interval to measure)", () => {
     expect(sumCumulativeIncrease([p("a", 0, 500)])).toBe(0);
+  });
+
+  const at = (seconds: number, last: number, seriesId = "a"): SeriesCumulativePoint => ({
+    seriesId,
+    bucketStart: new Date(Math.floor(seconds / 60) * MINUTE),
+    last,
+    lastTs: new Date(seconds * 1000),
+  });
+
+  it("measures one window back from the newest sample", () => {
+    // 10/s, a sample every minute. With the running minute's sample already in,
+    // three points are read: still one window's worth, not two.
+    const points = [at(40, 0), at(100, 600), at(160, 1200)];
+    expect(measureCumulativeCounter({ points, windowSeconds: 60 })).toEqual({
+      increase: 600,
+      ratePerSecond: 10,
+    });
+  });
+
+  it("accepts a sample that came a little early", () => {
+    const points = [at(40, 0), at(100, 600), at(159, 1190)];
+    expect(measureCumulativeCounter({ points, windowSeconds: 60 })).toEqual({
+      increase: 590,
+      ratePerSecond: 10,
+    });
+  });
+
+  it("divides by the real time between samples further apart than the window", () => {
+    const points = [at(0, 0), at(300, 3000)];
+    expect(measureCumulativeCounter({ points, windowSeconds: 60 })).toEqual({
+      increase: 3000,
+      ratePerSecond: 10,
+    });
+  });
+
+  it("adds up series that report at different times", () => {
+    const points = [
+      at(0, 0),
+      at(300, 3000),
+      at(40, 0, "b"),
+      at(100, 60, "b"),
+      // First seen now: nothing to compare with.
+      at(100, 9000, "c"),
+    ];
+    expect(measureCumulativeCounter({ points, windowSeconds: 60 })).toEqual({
+      increase: 3060,
+      ratePerSecond: 11,
+    });
   });
 });
 

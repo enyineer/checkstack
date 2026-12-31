@@ -3,8 +3,8 @@ import type { Theme } from "@checkstack/ui";
 /**
  * The three theme modes, in the order they are presented.
  *
- * `system` is labelled "Auto" in the UI: users think of it as "match my
- * device", not as a third colour. The stored value stays `system` because that
+ * `system` is labeled "Auto" in the UI: users think of it as "match my
+ * device", not as a third color. The stored value stays `system` because that
  * is what the backend and `ThemeProvider` have always persisted - renaming it
  * would orphan every existing preference.
  */

@@ -249,7 +249,10 @@ function parseSdElement(element: string): {
   while (i < element.length && element[i] !== " ") i += 1;
   const id = element.slice(0, i);
   const params: Record<string, string> = {};
-  const paramRe = /([A-Za-z0-9._@-]+)="((?:\\.|[^"\\])*)"/g;
+  // `(?<![...])`: a name only starts at the start of its run. A start inside
+  // a run fails exactly when the run's own start does, so this only skips the
+  // quadratic retries on a long run with no `="` after it.
+  const paramRe = /(?<![A-Za-z0-9._@-])([A-Za-z0-9._@-]+)="((?:\\.|[^"\\])*)"/g;
   let match: RegExpExecArray | null;
   while ((match = paramRe.exec(element.slice(i))) !== null) {
     params[match[1]!] = unescapeSdValue(match[2]!);

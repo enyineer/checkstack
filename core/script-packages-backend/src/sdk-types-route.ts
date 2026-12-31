@@ -1,4 +1,5 @@
-import type { AuthService, Logger } from "@checkstack/backend-api";
+import type { AuthService } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import {
   parseSdkTypesPath,
   SDK_TYPES_PATH_PREFIX,

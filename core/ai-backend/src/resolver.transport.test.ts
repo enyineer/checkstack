@@ -1,12 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 import type { AuthUser } from "@checkstack/backend-api";
-import { createAiToolRegistry, type RegisteredAiTool } from "./tool-registry";
+import { type RegisteredAiTool } from "@checkstack/ai-backend-api";
+import { createAiToolRegistry } from "./tool-registry";
 import { createAiToolResolver } from "./resolver";
 
 function tool(name: string, extra: Partial<RegisteredAiTool> = {}): RegisteredAiTool {
   return {
-    name,
+    id: name,
+    label: "Test tool",
     description: name,
     effect: "read",
     input: z.object({}),
@@ -26,15 +28,15 @@ describe("resolver transport filtering", () => {
     const resolver = createAiToolResolver({ registry });
 
     expect(
-      resolver.resolveTools(principal, { transport: "chat" }).map((t) => t.name),
+      resolver.resolveTools(principal, { transport: "chat" }).map((t) => t.id),
     ).toEqual(["ai_askOperator", "incident_list"]);
     expect(
-      resolver.resolveTools(principal, { transport: "mcp" }).map((t) => t.name),
+      resolver.resolveTools(principal, { transport: "mcp" }).map((t) => t.id),
     ).toEqual(["incident_list"]);
     // No transport given: no transport filtering (introspection / admin views).
     expect(resolver.resolveTools(principal)).toHaveLength(2);
 
-    const askOperator = registry.getTool("ai_askOperator") as RegisteredAiTool;
+    const askOperator = registry.findTool("ai_askOperator") as RegisteredAiTool;
     expect(
       resolver.isAllowed({ principal, tool: askOperator, transport: "mcp" }),
     ).toBe(false);

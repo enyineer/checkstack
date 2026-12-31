@@ -7,9 +7,8 @@ import {
   bindingsToArray,
   buildStreamOptions,
   fromStreamValue,
-  hasAtLeastOneBinding,
   initialBindingSelection,
-  NOT_ROUTED_VALUE,
+  NOT_KEPT_VALUE,
   signalLabel,
   toStreamValue,
 } from "./binding-editor.logic";
@@ -62,11 +61,11 @@ describe("signalLabel", () => {
 });
 
 describe("stream value round-trip", () => {
-  it("maps null to the not-routed sentinel and back", () => {
-    expect(toStreamValue(null)).toBe(NOT_ROUTED_VALUE);
-    expect(toStreamValue(undefined)).toBe(NOT_ROUTED_VALUE);
+  it("maps null to the not-kept sentinel and back", () => {
+    expect(toStreamValue(null)).toBe(NOT_KEPT_VALUE);
+    expect(toStreamValue(undefined)).toBe(NOT_KEPT_VALUE);
     expect(toStreamValue("s1")).toBe("s1");
-    expect(fromStreamValue(NOT_ROUTED_VALUE)).toBeNull();
+    expect(fromStreamValue(NOT_KEPT_VALUE)).toBeNull();
     expect(fromStreamValue("s1")).toBe("s1");
   });
 });
@@ -129,23 +128,6 @@ describe("bindingsToArray", () => {
   });
 });
 
-describe("hasAtLeastOneBinding", () => {
-  it("is false when nothing is routed and true once one signal binds", () => {
-    expect(
-      hasAtLeastOneBinding({
-        descriptor: multiSignal,
-        selection: { logs: null, metrics: null },
-      }),
-    ).toBe(false);
-    expect(
-      hasAtLeastOneBinding({
-        descriptor: multiSignal,
-        selection: { logs: null, metrics: "m" },
-      }),
-    ).toBe(true);
-  });
-});
-
 describe("buildStreamOptions", () => {
   const bindable = [
     { id: "s1", name: "Payments" },
@@ -163,7 +145,7 @@ describe("buildStreamOptions", () => {
     const options = buildStreamOptions({ bindable, selectedId: "gone" });
     expect(options).toContainEqual({
       value: "gone",
-      label: "Currently bound stream",
+      label: "The current stream",
       synthetic: true,
     });
     expect(options).toHaveLength(3);

@@ -21,29 +21,57 @@ import type {
 import { combineWindowAggregates } from "../storage/buckets";
 
 /**
- * Sum the read-time INCREASE of a cumulative counter across every matching
- * series over the window. Points are ordered by series then bucket; within one
- * series, successive cumulative `last` values are differenced. A DECREASE marks
- * a counter RESET (a restart / rollover): the post-reset value is itself the
- * increment (`delta = next.last`), never a negative number. Only positive
- * deltas contribute, so the total is monotonic. Returns 0 for a series with
- * fewer than two points (no interval to measure).
+ * How much of the window may be missing between the two samples compared. Senders
+ * are not exact: a sample due every 60 s arrives after 59.8 s too.
  */
-export function sumCumulativeIncrease(points: SeriesCumulativePoint[]): number {
+const SAMPLE_JITTER = 0.1;
+
+/** Reset-aware increase over one series' points, oldest first. */
+function sumIncrease(points: SeriesCumulativePoint[]): number {
   let increase = 0;
-  let prevSeriesId: string | null = null;
-  let prevLast = 0;
-  for (const point of points) {
-    if (point.seriesId !== prevSeriesId) {
-      // First point of a new series: establishes the baseline, no increment.
-      prevSeriesId = point.seriesId;
-      prevLast = point.last;
-      continue;
-    }
-    increase += point.last < prevLast ? point.last : point.last - prevLast;
-    prevLast = point.last;
+  for (const [index, { last }] of points.entries()) {
+    const previous = points[index - 1]?.last ?? last;
+    // A DECREASE marks a RESET (a restart / rollover): the counter started again
+    // at 0, so the value after it is itself the increase.
+    increase += last < previous ? last : last - previous;
   }
   return increase;
+}
+
+/**
+ * Increase and rate of a cumulative counter, summed over every matching series.
+ *
+ * A counter only says something BETWEEN two samples, and samples do not arrive
+ * when a check runs. So per series the window ends at its newest sample and
+ * starts at the newest sample that is a window older, which may lie before the
+ * window (`points` starts with it, see `readCumulativePoints`). Samples further
+ * apart than the window cover a longer time: the rate divides by THAT time.
+ *
+ * A series first seen inside the window has no such sample. Its first value is
+ * the baseline, not an increase: the counter may be older than the stream.
+ *
+ * Points are ordered by series, then time.
+ */
+export function measureCumulativeCounter({
+  points,
+  windowSeconds,
+}: {
+  points: SeriesCumulativePoint[];
+  windowSeconds: number;
+}): { ratePerSecond: number; increase: number } {
+  const total = { ratePerSecond: 0, increase: 0 };
+  const bySeries = Map.groupBy(points, (point) => point.seriesId);
+  for (const series of bySeries.values()) {
+    const newestMs = series.at(-1)?.lastTs.getTime() ?? 0;
+    const ages = series.map(({ lastTs }) => (newestMs - lastTs.getTime()) / 1000);
+    const start = ages.findLastIndex(
+      (age) => age >= windowSeconds * (1 - SAMPLE_JITTER),
+    );
+    const increase = sumIncrease(series.slice(Math.max(0, start)));
+    total.increase += increase;
+    total.ratePerSecond += increase / (ages[start] ?? windowSeconds);
+  }
+  return total;
 }
 
 /**
@@ -54,10 +82,7 @@ export function sumCumulativeIncrease(points: SeriesCumulativePoint[]): number {
  * - DELTA counters: the window's summed per-interval increments
  *   (`aggregate.deltaSum`) ARE the increase; rate divides by the window.
  * - CUMULATIVE counters: the increase is the reset-aware sum of successive
- *   cumulative diffs (`sumCumulativeIncrease`).
- *
- * The rate denominator is the COMPLETE-minute window (`windowMinutes * 60`), so
- * a partial in-progress minute cannot deflate the elapsed time.
+ *   cumulative diffs (see {@link measureCumulativeCounter}).
  */
 export function computeCounterRate({
   metricType,
@@ -73,13 +98,16 @@ export function computeCounterRate({
   windowMinutes: number;
 }): { ratePerSecond: number; increase: number } {
   if (metricType !== "counter") return { ratePerSecond: 0, increase: 0 };
-  const increase =
-    counterKind === "delta"
-      ? aggregate.deltaSum
-      : sumCumulativeIncrease(cumulativePoints);
   const windowSeconds = Math.max(1, windowMinutes) * 60;
+  const { increase, ratePerSecond } =
+    counterKind === "delta"
+      ? {
+          increase: aggregate.deltaSum,
+          ratePerSecond: aggregate.deltaSum / windowSeconds,
+        }
+      : measureCumulativeCounter({ points: cumulativePoints, windowSeconds });
   return {
-    ratePerSecond: round4(increase / windowSeconds),
+    ratePerSecond: round4(ratePerSecond),
     increase: round4(increase),
   };
 }

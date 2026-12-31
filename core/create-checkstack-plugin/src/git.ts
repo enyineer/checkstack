@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 
 /**
- * Initialise a git repo in `dir` and make an initial commit.
+ * Initialize a git repo in `dir` and make an initial commit.
  *
  * Runs in the thin CLI shell only (never the shared engine), so the
  * in-monorepo `create` path is unaffected. Failures are non-fatal: a
@@ -29,11 +29,11 @@ export function initGitRepo({
     const result = spawnSync("git", args, { cwd: dir, stdio: "ignore" });
     if (result.status !== 0) {
       warn(
-        `Skipped git setup (${label} failed). Initialise git manually if you want version control.`,
+        `Skipped git setup (${label} failed). Initialize git manually if you want version control.`,
       );
       return false;
     }
   }
-  log("Initialised a git repository with an initial commit.");
+  log("Initialized a git repository with an initial commit.");
   return true;
 }

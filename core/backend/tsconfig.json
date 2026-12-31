@@ -5,6 +5,12 @@
   ],
   "references": [
     {
+      "path": "../../plugins/queue-bullmq-backend"
+    },
+    {
+      "path": "../../plugins/queue-memory-backend"
+    },
+    {
       "path": "../api-docs-common"
     },
     {
@@ -15,6 +21,9 @@
     },
     {
       "path": "../cache-api"
+    },
+    {
+      "path": "../cache-utils"
     },
     {
       "path": "../common"
@@ -29,6 +38,9 @@
       "path": "../queue-api"
     },
     {
+      "path": "../secrets-common"
+    },
+    {
       "path": "../signal-backend"
     },
     {
@@ -36,6 +48,9 @@
     },
     {
       "path": "../test-utils-backend"
+    },
+    {
+      "path": "../updates-backend-api"
     }
   ]
 }

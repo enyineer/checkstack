@@ -1,3 +1,4 @@
+import { mintToolName, testPluginMetadata } from "@checkstack/common";
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 import { definePluginMetadata } from "@checkstack/common";
@@ -8,12 +9,13 @@ import {
   createRegistryExtensionPoints,
 } from "./registry-wiring";
 import { createGuidanceRegistry } from "./guidance";
-import type { RegisteredAiTool } from "./tool-registry";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 
 function handAuthoredTool(): RegisteredAiTool {
   return {
-    // Unqualified name - the extension point must qualify it with the plugin id.
-    name: "propose",
+    // The host qualifies the plugin's local id before the point sees it.
+    id: "automation.propose",
+    label: "Test tool",
     description: "Propose an automation from natural language.",
     effect: "mutate",
     input: z.object({ prompt: z.string() }),
@@ -23,45 +25,54 @@ function handAuthoredTool(): RegisteredAiTool {
 }
 
 describe("createRegistryExtensionPoints (end-to-end registration)", () => {
-  test("registerTool qualifies an unqualified name, registered provider-safe", () => {
+  test("registers a tool under its provider-safe name", () => {
     const registry = createAiToolRegistry();
-    const { toolExtensionPoint } = createRegistryExtensionPoints({ registry });
+    const { toolExtensionPoint: createTool } = createRegistryExtensionPoints({ registry });
 
-    toolExtensionPoint.registerTool(
-      handAuthoredTool(),
-      definePluginMetadata({ pluginId: "automation" }),
-    );
+    createTool({ plugin: definePluginMetadata(testPluginMetadata({ pluginId: "automation" })) }).register(handAuthoredTool());
 
-    // Qualified to `automation.propose`, then normalized to the provider-safe
+    // `automation.propose` is normalized to the provider-safe
     // name set (the "." the provider rejects becomes "_").
-    expect(registry.hasTool("automation_propose")).toBe(true);
-    expect(registry.getTool("automation_propose")?.effect).toBe("mutate");
+    expect(registry.hasTool(mintToolName("automation_propose"))).toBe(true);
+    expect(registry.findTool("automation_propose")?.effect).toBe("mutate");
     // The dotted form is NOT a key (the provider would never send it).
-    expect(registry.hasTool("automation.propose")).toBe(false);
+    expect(registry.hasTool(mintToolName("automation.propose"))).toBe(false);
   });
 
-  test("registerTool leaves an already-qualified name unchanged (modulo sanitization)", () => {
+  test("registerTool rejects a tool named inside another plugin's namespace", () => {
     const registry = createAiToolRegistry();
-    const { toolExtensionPoint } = createRegistryExtensionPoints({ registry });
+    const { toolExtensionPoint: createTool } = createRegistryExtensionPoints({ registry });
 
-    toolExtensionPoint.registerTool(
-      { ...handAuthoredTool(), name: "automation.propose" },
-      definePluginMetadata({ pluginId: "different" }),
-    );
+    expect(() =>
+      createTool({ plugin: definePluginMetadata(testPluginMetadata({ pluginId: "rogue" })) }).register({ ...handAuthoredTool(), id: "healthcheck.propose" }),
+    ).toThrow(/namespace of plugin 'healthcheck'/);
+    expect(registry.getTools()).toHaveLength(0);
+  });
 
-    expect(registry.hasTool("automation_propose")).toBe(true);
-    expect(registry.hasTool("different_automation_propose")).toBe(false);
+  test("registerTool keeps a renamed tool resolvable through its aliases", () => {
+    const registry = createAiToolRegistry();
+    const { toolExtensionPoint: createTool } = createRegistryExtensionPoints({ registry });
+
+    createTool({ plugin: definePluginMetadata(testPluginMetadata({ pluginId: "automation" })) }).register({ ...handAuthoredTool(), aliases: ["automation.draft"] });
+
+    expect(registry.resolveName("automation.draft")).toBe(mintToolName("automation_propose"));
+  });
+
+  test("registerTool throws when two plugins claim one tool name, naming both", () => {
+    const registry = createAiToolRegistry();
+    const { toolExtensionPoint: createTool } = createRegistryExtensionPoints({ registry });
+    createTool({ plugin: definePluginMetadata(testPluginMetadata({ pluginId: "automation" })) }).register(handAuthoredTool());
+    expect(() =>
+      createTool({ plugin: definePluginMetadata(testPluginMetadata({ pluginId: "automation" })) }).register(handAuthoredTool()),
+    ).toThrow(/automation/);
   });
 
   // Belt-and-suspenders: every registered tool carries a VALID effect. The
   // permission-mode gating keys on it.
   test("every registered tool has a valid effect", () => {
     const registry = createAiToolRegistry();
-    const { toolExtensionPoint } = createRegistryExtensionPoints({ registry });
-    toolExtensionPoint.registerTool(
-      handAuthoredTool(),
-      definePluginMetadata({ pluginId: "automation" }),
-    );
+    const { toolExtensionPoint: createTool } = createRegistryExtensionPoints({ registry });
+    createTool({ plugin: definePluginMetadata(testPluginMetadata({ pluginId: "automation" })) }).register(handAuthoredTool());
     for (const tool of registry.getTools()) {
       expect(AiToolEffectSchema.safeParse(tool.effect).success).toBe(true);
     }
@@ -69,17 +80,30 @@ describe("createRegistryExtensionPoints (end-to-end registration)", () => {
 });
 
 describe("createGuidanceExtensionPoint", () => {
-  test("qualifies an unqualified section id with the contributing plugin", () => {
+  test("rejects a section id inside another plugin's namespace", () => {
     const guidance = createGuidanceRegistry({ resolveName: (name) => name });
-    const point = createGuidanceExtensionPoint({ guidance });
+    const createPoint = createGuidanceExtensionPoint({ guidance });
+    expect(() =>
+      createPoint({ plugin: definePluginMetadata(testPluginMetadata({ pluginId: "rogue" })) }).register({
+        id: "healthcheck.onboarding",
+        label: "Onboarding",
+        body: "text",
+        tools: [],
+      }),
+    ).toThrow(/namespace of plugin 'healthcheck'/);
+  });
 
-    point.contribute(
-      { id: "onboarding", title: "Onboarding", body: "text", tools: [] },
-      definePluginMetadata({ pluginId: "healthcheck" }),
-    );
-
+  test("orders sections by `order` then id and resolves a translatable title", () => {
+    const guidance = createGuidanceRegistry({ resolveName: (name) => name });
+    const createPoint = createGuidanceExtensionPoint({ guidance });
+    const point = createPoint({ plugin: definePluginMetadata(testPluginMetadata({ pluginId: "demo" })) });
+    point.register({ id: "demo.z-first", label: "Z", body: "z", tools: ["t"], order: 1 });
+    point.register({ id: "demo.a-last", label: "A", body: "a", tools: ["t"] });
     expect(guidance.getSections().map((s) => s.id)).toEqual([
-      "healthcheck.onboarding",
+      "demo.z-first",
+      "demo.a-last",
     ]);
+    const built = guidance.buildGuidanceSections({ principalTools: [{ id: "t" }] });
+    expect(built.map((s) => s.title)).toEqual(["Z", "A"]);
   });
 });

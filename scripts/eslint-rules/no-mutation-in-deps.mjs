@@ -17,6 +17,7 @@ const HOOKS_WITH_DEPS = new Set([
   "useImperativeHandle",
 ]);
 
+/** @type {import("eslint").Rule.RuleModule} */
 export const noMutationInDeps = {
   meta: {
     type: "problem",

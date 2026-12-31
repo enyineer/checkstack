@@ -1,0 +1,2 @@
+ALTER TABLE "incident_updates" ADD COLUMN "source_key" text;--> statement-breakpoint
+CREATE UNIQUE INDEX "incident_updates_source_key_uq" ON "incident_updates" USING btree ("incident_id","source_key") WHERE source_key IS NOT NULL;

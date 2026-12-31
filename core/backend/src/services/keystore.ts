@@ -1,9 +1,9 @@
+import { createAdvisoryLockService } from "@checkstack/backend-api/host";
 import { generateKeyPair, exportJWK, importJWK, type JWK } from "jose";
 import { db, lockPool } from "../db";
 import { jwtKeys } from "../schema";
 import { eq, and, isNull, desc, lt } from "drizzle-orm";
 import { rootLogger } from "../logger";
-import { createAdvisoryLockService } from "@checkstack/backend-api";
 
 const logger = rootLogger.child({ service: "KeyStore" });
 

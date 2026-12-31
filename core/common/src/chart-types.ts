@@ -37,6 +37,17 @@ export type CategoricalAnomalyDirection = "dominance";
 /**
  * Base metadata for all health check result schema fields.
  */
+/**
+ * The band multipliers of the anomaly sensitivity scale, from the most
+ * alerts (0.5: a narrow band) to the fewest (3: a wide band). A field's
+ * `x-anomaly-sensitivity` default is one of them, and every sensitivity
+ * level people pick maps to exactly one.
+ */
+export const ANOMALY_SENSITIVITY_MULTIPLIERS = [0.5, 0.7, 1, 1.5, 2, 2.5, 3] as const;
+
+/** One step of the anomaly sensitivity scale, as a band multiplier. */
+export type AnomalySensitivityMultiplier = (typeof ANOMALY_SENSITIVITY_MULTIPLIERS)[number];
+
 export interface BaseHealthResultMeta {
   /** Human-readable label for the chart (defaults to field name) */
   "x-chart-label"?: string;
@@ -50,12 +61,31 @@ export interface BaseHealthResultMeta {
    */
   "x-ephemeral"?: boolean;
   /**
+   * Keep this ephemeral field OUT of the run capture shown in the runs viewer.
+   * For fields that only exist so rules can read them (a flow's raw per-step
+   * responses, which the collector already summarizes in a masked, size-capped
+   * trace field).
+   */
+  "x-uncaptured"?: boolean;
+  /**
+   * An ephemeral STRING field holding a JSON array of images (`[{ label,
+   * mimeType, base64, width, height }]`). The core captures each as an image
+   * section of the run's capture (size-capped, kept like any capture: failing
+   * runs and the last healthy run), then strips the field. Used by the browser
+   * check for per-step screenshots.
+   */
+  "x-capture-images"?: boolean;
+  /**
    * Sensitivity multiplier for this field (default: 1.0).
    * Higher values = fewer alerts (wider threshold).
    * Lower values = more alerts (tighter threshold).
    * Applied as: threshold = μ ± (3σ × sensitivity)
+   *
+   * One of {@link ANOMALY_SENSITIVITY_MULTIPLIERS}: each is one level of the
+   * sensitivity scale people pick from, so the editor shows a plugin's
+   * default as the level it is.
    */
-  "x-anomaly-sensitivity"?: number;
+  "x-anomaly-sensitivity"?: AnomalySensitivityMultiplier;
   /**
    * Override the default confirmation window for this field.
    * Number of consecutive anomalous data points required before an alert is raised.
@@ -138,15 +168,6 @@ export interface ChartMetaAnomalyCategorical extends BaseHealthResultMeta {
   "x-anomaly-min-absolute-delta"?: never;
   "x-anomaly-min-relative-delta"?: never;
 }
-
-/**
- * Union of the two anomaly-enabled variants. Kept for back-compat with
- * existing callers — new code should narrow against the discriminated
- * union directly via `x-anomaly-direction`.
- */
-export type ChartMetaAnomalyEnabled =
-  | ChartMetaAnomalyNumeric
-  | ChartMetaAnomalyCategorical;
 
 /**
  * Metadata for a field that exposes a chart but explicitly disables anomaly detection.

@@ -2,7 +2,7 @@ import {
   RefreshIntervalSchema,
   TimeExpressionSchema,
   type TimeRange,
-} from "@checkstack/dashboards-common";
+} from "@checkstack/common";
 
 /**
  * Dashboard view state lives in the URL (`?from=now-6h&to=now&refresh=30`) so
@@ -15,7 +15,11 @@ export interface DashboardUrlState {
   viewPanel?: string;
 }
 
-export function readUrlState({ params }: { params: URLSearchParams }): DashboardUrlState {
+export function readUrlState({
+  params,
+}: {
+  params: URLSearchParams;
+}): DashboardUrlState {
   const state: DashboardUrlState = {};
   const from = TimeExpressionSchema.safeParse(params.get("from") ?? "");
   const to = TimeExpressionSchema.safeParse(params.get("to") ?? "");
@@ -45,9 +49,9 @@ export function writeUrlState({
     next.set("from", state.timeRange.from);
     next.set("to", state.timeRange.to);
   }
+  // "Off" (0) is written too: a missing value means the dashboard's default.
   if (state.refreshSeconds !== undefined) {
-    if (state.refreshSeconds > 0) next.set("refresh", String(state.refreshSeconds));
-    else next.delete("refresh");
+    next.set("refresh", String(state.refreshSeconds));
   }
   if ("viewPanel" in state) {
     if (state.viewPanel) next.set("viewPanel", state.viewPanel);

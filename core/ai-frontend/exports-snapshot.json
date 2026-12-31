@@ -1,0 +1,17 @@
+{
+  "package": "@checkstack/ai-frontend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "AssistantContextBlock": "interface",
+      "AssistantRequest": "interface",
+      "SystemMemoryButtonProps": "interface",
+      "clearAssistantRequest": "function",
+      "default": "const",
+      "getPendingAssistantRequest": "function",
+      "loadSystemMemoryButton": "const",
+      "useOpenAssistant": "function"
+    }
+  },
+  "patterns": []
+}

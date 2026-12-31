@@ -32,7 +32,10 @@ export function useMeasuredWidth(): UseMeasuredWidthResult {
     if (el === null) return;
     const measure = () => {
       // Round so sub-pixel resize jitter can't churn re-renders.
-      const w = Math.round(el.getBoundingClientRect().width);
+      // The layout width: the client rect also counts a CSS zoom or scale of a
+      // parent (a wall screen has both), and a chart drawn that wide is cut
+      // off. Environments without layout (tests) only have the rect.
+      const w = el.offsetWidth || Math.round(el.getBoundingClientRect().width);
       if (w > 0) setWidth(w);
     };
     measure();

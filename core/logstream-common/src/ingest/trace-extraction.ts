@@ -12,8 +12,15 @@
  */
 
 import {
+  compileUserPattern,
+  type LinearRegex,
+  type PatternBudget,
+  PatternLimitError,
+} from "@checkstack/common";
+import {
   MAX_EXTRACTED_TRACE_ID_LENGTH,
   TRACE_EXTRACTION_BODY_SLICE,
+  TRACE_EXTRACTION_FLUSH_STEPS,
   type TraceExtractionFieldRule,
   type TraceExtractionRules,
 } from "../schemas";
@@ -21,7 +28,7 @@ import {
 /** A field rule with its body regex compiled once (or null if it can't compile). */
 interface CompiledFieldRule {
   attributePaths: string[];
-  bodyRegex: RegExp | null;
+  bodyRegex: LinearRegex | null;
 }
 
 /**
@@ -32,14 +39,17 @@ interface CompiledFieldRule {
 export interface CompiledTraceExtraction {
   traceId: CompiledFieldRule | null;
   spanId: CompiledFieldRule | null;
+  /** What the body regexes may still cost in this flush. */
+  budget: PatternBudget;
+  /** Lines whose body regex did not run to its end because of the budget. */
+  linesOverBudget: number;
 }
 
 /**
  * Compile a stream's {@link TraceExtractionRules} once. Returns `null` when
  * neither field has a usable rule (no attribute paths and no compilable regex),
- * so a caller can cheaply skip extraction entirely. A `bodyRegex` that fails to
- * compile at apply time is treated as absent (the schema validates it at parse,
- * but a persisted config is still guarded here).
+ * so a caller can cheaply skip extraction entirely. A stored `bodyRegex` that
+ * cannot be used is treated as absent.
  */
 export function compileTraceExtraction(
   rules: TraceExtractionRules | undefined,
@@ -48,7 +58,12 @@ export function compileTraceExtraction(
   const traceId = compileFieldRule(rules.traceId);
   const spanId = compileFieldRule(rules.spanId);
   if (!traceId && !spanId) return null;
-  return { traceId, spanId };
+  return {
+    traceId,
+    spanId,
+    budget: { steps: TRACE_EXTRACTION_FLUSH_STEPS },
+    linesOverBudget: 0,
+  };
 }
 
 function compileFieldRule(
@@ -56,16 +71,9 @@ function compileFieldRule(
 ): CompiledFieldRule | null {
   if (!rule) return null;
   const attributePaths = rule.attributePaths ?? [];
-  let bodyRegex: RegExp | null = null;
-  if (rule.bodyRegex) {
-    try {
-      bodyRegex = new RegExp(rule.bodyRegex);
-    } catch {
-      // A non-compiling rule is treated as absent (defensive; the schema
-      // already validates compilation + a capture group at parse time).
-      bodyRegex = null;
-    }
-  }
+  const bodyRegex = rule.bodyRegex
+    ? (compileUserPattern({ pattern: rule.bodyRegex }).regex ?? null)
+    : null;
   if (attributePaths.length === 0 && !bodyRegex) return null;
   return { attributePaths, bodyRegex };
 }
@@ -100,12 +108,14 @@ export function applyTraceExtraction({
     traceId: resolveId({
       carried: traceId,
       rule: compiled?.traceId ?? null,
+      compiled,
       attributes,
       body,
     }),
     spanId: resolveId({
       carried: spanId,
       rule: compiled?.spanId ?? null,
+      compiled,
       attributes,
       body,
     }),
@@ -115,11 +125,13 @@ export function applyTraceExtraction({
 function resolveId({
   carried,
   rule,
+  compiled,
   attributes,
   body,
 }: {
   carried: string | undefined;
   rule: CompiledFieldRule | null;
+  compiled: CompiledTraceExtraction | null;
   attributes: Record<string, unknown> | undefined;
   body: string;
 }): string | undefined {
@@ -129,19 +141,21 @@ function resolveId({
   // carried id that normalizes to nothing is treated as absent so a rule may
   // still fill it.
   if (normalizedCarried !== undefined) return normalizedCarried;
-  return extractField({ rule, attributes, body });
+  return extractField({ rule, compiled, attributes, body });
 }
 
 function extractField({
   rule,
+  compiled,
   attributes,
   body,
 }: {
   rule: CompiledFieldRule | null;
+  compiled: CompiledTraceExtraction | null;
   attributes: Record<string, unknown> | undefined;
   body: string;
 }): string | undefined {
-  if (!rule) return undefined;
+  if (!rule || !compiled) return undefined;
 
   // Attribute paths first: the first path whose value is a string wins.
   for (const path of rule.attributePaths) {
@@ -151,21 +165,23 @@ function extractField({
     }
   }
 
-  // Then the body regex, run against at most the leading slice. The slice bounds
-  // the LINEAR scan cost on a huge line; it does NOT bound catastrophic
-  // backtracking (which is exponential in match-attempt length, independent of
-  // slice size). Backtracking safety is enforced UPSTREAM when the rule is saved
-  // (see `regex-safety.ts` / `assessRegexSafety`); `compileFieldRule`'s
-  // try/catch only guards a persisted rule that no longer compiles.
+  // Then the body regex, run against at most the leading slice and within what
+  // is left of the flush's budget.
   if (rule.bodyRegex) {
-    const slice =
-      body.length > TRACE_EXTRACTION_BODY_SLICE
-        ? body.slice(0, TRACE_EXTRACTION_BODY_SLICE)
-        : body;
-    const match = rule.bodyRegex.exec(slice);
-    const captured = match?.[1];
-    if (typeof captured === "string") {
-      return normalizeTraceId(captured);
+    if (compiled.budget.steps <= 0) {
+      compiled.linesOverBudget += 1;
+      return undefined;
+    }
+    try {
+      const match = rule.bodyRegex.exec({
+        text: body.slice(0, TRACE_EXTRACTION_BODY_SLICE),
+        budget: compiled.budget,
+      });
+      const captured = match?.[1];
+      if (typeof captured === "string") return normalizeTraceId(captured);
+    } catch (error) {
+      if (!(error instanceof PatternLimitError)) throw error;
+      compiled.linesOverBudget += 1;
     }
   }
 

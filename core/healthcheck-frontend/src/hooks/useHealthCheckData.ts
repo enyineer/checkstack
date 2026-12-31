@@ -8,17 +8,16 @@ import { HealthCheckApi } from "../api";
 import {
   healthCheckAccess,
   healthCheckResourceTypes,
-  HEALTH_CHECK_RUN_COMPLETED,
 } from "@checkstack/healthcheck-common";
 import {
   catalogAccess,
   catalogResourceTypes,
 } from "@checkstack/catalog-common";
-import { useSignal } from "@checkstack/signal-frontend";
+import { useRollingRange } from "./useRollingRange";
 import type {
   HealthCheckDiagramSlotContext,
   TypedAggregatedBucket,
-} from "../slots";
+} from "@checkstack/healthcheck-common";
 
 interface UseHealthCheckDataProps {
   systemId: string;
@@ -58,6 +57,10 @@ interface UseHealthCheckDataResult {
   accessLoading: boolean;
   /** Bucket interval in seconds */
   bucketIntervalSeconds: number | undefined;
+  /** The history read failed (never shown as "no data"). */
+  error: Error | undefined;
+  /** Re-run the history read. */
+  refetch: () => void;
 }
 
 /**
@@ -116,37 +119,35 @@ export function useHealthCheckData({
   // Always use aggregated data with fixed target points.
   // Realtime refetches happen via SignalAutoInvalidator (auto-invalidates
   // `[["healthcheck"]]` on HEALTH_CHECK_RUN_COMPLETED).
-  const { data: aggregatedData, isLoading } =
-    healthCheckClient.getDetailedAggregatedHistory.useQuery(
+  const historyRead =
+    healthCheckClient.getDetailedAggregatedHistory.useGatedQuery(
       {
         systemId,
         configurationId,
         startDate: dateRange.startDate,
         endDate: dateRange.endDate,
         sourceFilter,
-        environmentId: environmentId ?? undefined,
+        // `null` is the slice without an environment, not "every environment".
+        environmentId,
         targetPoints: 500,
       },
       {
         enabled: !!systemId && !!configurationId && hasAccess && !accessLoading,
         // Keep previous data visible during refetch to prevent layout shift
-        placeholderData: (prev) => prev,
+        keepPrevious: true,
       },
     );
+  const aggregatedData =
+    historyRead.state === "ready" ? historyRead.data : undefined;
+  const isLoading = historyRead.state === "loading";
 
   // For rolling presets, we still need an explicit signal handler to advance
   // the endDate alongside cache invalidation — this is UI state (date range),
   // not cache, so auto-invalidation is not enough.
-  useSignal(HEALTH_CHECK_RUN_COMPLETED, ({ systemId: changedId }) => {
-    if (
-      changedId === systemId &&
-      hasAccess &&
-      !accessLoading &&
-      isRollingPreset &&
-      onDateRangeRefresh
-    ) {
-      onDateRangeRefresh(new Date());
-    }
+  useRollingRange({
+    systemId,
+    enabled: hasAccess && !accessLoading && isRollingPreset,
+    onAdvance: (now) => onDateRangeRefresh?.(now),
   });
 
   // Transform aggregated buckets
@@ -173,6 +174,7 @@ export function useHealthCheckData({
       systemId,
       configurationId,
       strategyId,
+      environmentId,
       buckets: aggregatedBuckets,
     };
   }, [
@@ -181,6 +183,7 @@ export function useHealthCheckData({
     systemId,
     configurationId,
     strategyId,
+    environmentId,
     aggregatedBuckets,
   ]);
 
@@ -207,5 +210,7 @@ export function useHealthCheckData({
     hasAccess,
     accessLoading,
     bucketIntervalSeconds: aggregatedData?.bucketIntervalSeconds,
+    error: historyRead.state === "error" ? historyRead.error : undefined,
+    refetch: () => void historyRead.refetch(),
   };
 }

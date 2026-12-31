@@ -1,9 +1,16 @@
+import { z } from "zod";
+import {
+  createBoundedFetch,
+  createGuardedFetch,
+  LINK_LOCAL_AND_METADATA_CIDRS,
+} from "@checkstack/backend-api";
 import path from "node:path";
-import { z } from "@checkstack/backend-api";
+
 import type {
   ContainerInspectData,
   ContainerStatsData,
 } from "@checkstack/healthcheck-container-common";
+import { trimTrailingSlashes } from "@checkstack/common";
 
 // ============================================================================
 // CONTAINER RUNTIME REST API CLIENT
@@ -36,7 +43,28 @@ export type ContainerFetch = (
   init: ContainerFetchInit,
 ) => Promise<Response>;
 
-const defaultFetch: ContainerFetch = (url, init) => fetch(url, init);
+/** The guarded fetch only logs at debug; a check has no log sink for that. */
+const silentLogger = {
+  debug: () => {},
+  info: () => {},
+  warn: () => {},
+  error: () => {},
+};
+
+// http(s) endpoints go through the egress guard (no cloud-metadata or
+// link-local address, checked on every redirect hop). A unix socket is local.
+// Both limit the size of an answer.
+const guardedFetch = createGuardedFetch({
+      logger: silentLogger,
+      denyCidrs: LINK_LOCAL_AND_METADATA_CIDRS,
+      skipDenied: true,
+      // As many as the native client follows.
+      maxRedirects: 20,
+    });
+const socketFetch = createBoundedFetch();
+
+export const defaultContainerFetch: ContainerFetch = (url, init) =>
+  init.unix === undefined ? guardedFetch(url, init) : socketFetch(url, init);
 
 /**
  * Resolve an operator-supplied endpoint into a base URL + optional unix socket
@@ -51,7 +79,7 @@ export function resolveEndpoint(endpoint: string): {
 } {
   const trimmed = endpoint.trim();
   if (/^https?:\/\//i.test(trimmed)) {
-    return { baseUrl: trimmed.replace(/\/+$/, "") };
+    return { baseUrl: trimTrailingSlashes(trimmed) };
   }
   const socketPath = trimmed.startsWith("unix://")
     ? trimmed.slice("unix://".length)
@@ -189,7 +217,13 @@ const statsResponseSchema = z.object({
     .object({
       usage: z.number().optional(),
       limit: z.number().optional(),
-      stats: z.object({ cache: z.number().optional() }).optional(),
+      stats: z
+        .object({
+          total_inactive_file: z.number().optional(),
+          inactive_file: z.number().optional(),
+          cache: z.number().optional(),
+        })
+        .optional(),
     })
     .optional(),
 });
@@ -226,15 +260,28 @@ export function computeCpuPercent(stats: StatsResponse): number | undefined {
 }
 
 /**
- * Distil a stats response into the assertable memory/cpu metrics. Cache is
- * subtracted from usage where the runtime reports it (matching `docker stats`).
+ * The part of the reported usage that is page cache the kernel can take back at
+ * any time. Same choice as `docker stats`: `total_inactive_file` on cgroup v1,
+ * `inactive_file` on cgroup v2. `cache` covers engines that report only that.
+ */
+function reclaimableBytes(stats: StatsResponse): number {
+  const memory = stats.memory_stats?.stats;
+  return memory?.total_inactive_file ?? memory?.inactive_file ?? memory?.cache ?? 0;
+}
+
+/**
+ * Distil a stats response into the assertable memory/cpu metrics. Reclaimable
+ * page cache does not count as used memory (matching `docker stats`).
  */
 export function distillStats(stats: StatsResponse): ContainerStatsData {
   const cpuPercent = computeCpuPercent(stats);
   const rawUsage = stats.memory_stats?.usage;
-  const cache = stats.memory_stats?.stats?.cache ?? 0;
+  const reclaimable = reclaimableBytes(stats);
+  // Like `docker stats`, a value that cannot be a part of the usage is ignored.
   const memoryUsageBytes =
-    rawUsage === undefined ? undefined : Math.max(0, rawUsage - cache);
+    rawUsage !== undefined && reclaimable < rawUsage
+      ? rawUsage - reclaimable
+      : rawUsage;
   const memoryLimitBytes = stats.memory_stats?.limit;
   const memoryPercent =
     memoryUsageBytes !== undefined &&
@@ -266,7 +313,7 @@ export function createRuntimeApi({
   endpoint,
   container,
   timeoutMs,
-  fetchImpl = defaultFetch,
+  fetchImpl = defaultContainerFetch,
   socketAllowlist = readContainerSocketAllowlist(),
   maxResponseBytes = CONTAINER_MAX_RESPONSE_BYTES,
   signal,

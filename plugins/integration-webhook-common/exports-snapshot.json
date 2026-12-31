@@ -1,0 +1,17 @@
+{
+  "package": "@checkstack/integration-webhook-common",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "WEBHOOK_FAILURE_THRESHOLD": "const",
+      "createWebhookEndpointSubject": "const",
+      "pluginMetadata": "const",
+      "webhookDeliveryAlertType": "const",
+      "webhookDeliveryCollapseKey": "const",
+      "webhookDeliveryProblem": "const",
+      "webhookEndpointOf": "function",
+      "webhookProblemMessages": "const"
+    }
+  },
+  "patterns": []
+}

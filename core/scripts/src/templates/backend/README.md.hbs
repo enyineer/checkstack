@@ -8,8 +8,7 @@ Backend plugin for {{pluginNamePascal}}. Implements the oRPC contract with datab
 - `src/router.ts` - oRPC router implementation
 - `src/service.ts` - Business logic layer
 - `src/schema.ts` - Drizzle database schema
-- `drizzle.config.ts` - Drizzle Kit configuration
-- `migrations/` - Database migrations (generated)
+- `drizzle/` - Database migrations (generated, append-only)
 
 ## Development
 
@@ -18,14 +17,10 @@ Backend plugin for {{pluginNamePascal}}. Implements the oRPC contract with datab
 After modifying `src/schema.ts`:
 
 ```bash
-bun run drizzle-kit generate
+bun run generate
 ```
 
-### Run Migration
-
-```bash
-bun run drizzle-kit migrate
-```
+The shared `checkstack-migrate-generate` config reads `src/schema.ts` and writes to `drizzle/`. The platform applies pending migrations when the plugin loads; never edit a migration that already exists, add a new one.
 
 ### Type Check
 

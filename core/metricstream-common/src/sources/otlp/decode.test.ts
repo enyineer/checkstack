@@ -186,4 +186,31 @@ describe("decodeExportMetricsServiceRequest", () => {
     expect(payload[0].metrics[0].name).toBe("g");
     expect(payload[0].metrics[0].data?.kind).toBe("gauge");
   });
+
+  it("leaves out points that carry no value", () => {
+    const point = ({ flagsField, flags }: { flagsField: number; flags: number }) =>
+      new ProtoWriter().fixed64(4, 10n).uint(flagsField, flags).finish();
+    const metric = ({ field, flagsField }: { field: number; flagsField: number }) =>
+      new ProtoWriter()
+        .string(1, "m")
+        .bytes(
+          field,
+          new ProtoWriter()
+            .bytes(1, point({ flagsField, flags: 1 }))
+            .bytes(1, point({ flagsField, flags: 0 }))
+            .finish(),
+        )
+        .finish();
+    const scope = new ProtoWriter()
+      .bytes(2, metric({ field: 5, flagsField: 8 })) // gauge
+      .bytes(2, metric({ field: 7, flagsField: 8 })) // sum
+      .bytes(2, metric({ field: 9, flagsField: 10 })) // histogram
+      .bytes(2, metric({ field: 11, flagsField: 8 })) // summary
+      .finish();
+    const request = new ProtoWriter()
+      .bytes(1, new ProtoWriter().bytes(2, scope).finish())
+      .finish();
+    const [resource] = decodeExportMetricsServiceRequest(request);
+    expect(resource?.metrics.map(({ data }) => data?.points.length)).toEqual([1, 1, 1, 1]);
+  });
 });

@@ -1,0 +1,49 @@
+{
+  "package": "@checkstack/pluginmanager-common",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "CompatibilityIssue": "type",
+      "InstallChange": "type",
+      "InstallEvent": "type",
+      "InstallEventAction": "type",
+      "InstallEventPhase": "type",
+      "InstallEventStatus": "type",
+      "InstallPreview": "type",
+      "InstallSource": "type",
+      "InstalledPlugin": "type",
+      "PluginDataConflict": "type",
+      "PluginFeature": "interface",
+      "PluginInstanceState": "type",
+      "PluginManagerApi": "const",
+      "UninstallPreview": "type",
+      "compatibilityIssueSchema": "const",
+      "groupPackagesByFeature": "function",
+      "installChangeSchema": "const",
+      "installEventActionEnum": "const",
+      "installEventPhaseEnum": "const",
+      "installEventSchema": "const",
+      "installEventStatusEnum": "const",
+      "installEventStatusToKind": "function",
+      "installPreviewSchema": "const",
+      "installSourceSchema": "const",
+      "installedPluginSchema": "const",
+      "packageKindLabel": "function",
+      "pluginDataConflictSchema": "const",
+      "pluginIdFromPackageName": "function",
+      "pluginInstanceStateSchema": "const",
+      "pluginManagerAccess": "const",
+      "pluginManagerContract": "const",
+      "pluginManagerRoutes": "const",
+      "pluginManagerSettingsPage": "const",
+      "pluginMetadata": "const",
+      "pluginTitle": "function",
+      "uninstallPreviewSchema": "const",
+      "versionText": "function"
+    },
+    "./host": {
+      "pluginmanagerCapabilities": "const"
+    }
+  },
+  "patterns": []
+}

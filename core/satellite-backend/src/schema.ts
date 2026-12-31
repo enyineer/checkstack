@@ -25,6 +25,24 @@ export const satellites = pgTable("satellites", {
    * and assignment gating. Empty for a satellite that never advertised any.
    */
   capabilities: jsonb("capabilities").$type<string[]>().default([]).notNull(),
+  /**
+   * What each strategy that declares a readiness last reported (qualified
+   * strategy id to `{ ready }` / `{ ready: false, reason }`), e.g. whether this
+   * host has a browser. Deliberately NOT part of `capabilities`: advertising a
+   * capability switches the agent's telemetry client on. Durable here (not pod
+   * memory) so every pod answers the assignment check the same way. Empty
+   * until the agent reports (an older agent never does: unknown, not ready).
+   */
+  strategyReadiness: jsonb("strategy_readiness")
+    .$type<
+      Record<
+        string,
+        | { ready: true; label?: string }
+        | { ready: false; reason: string; label?: string }
+      >
+    >()
+    .default({})
+    .notNull(),
   /** Bcrypt hash of the satellite's API token */
   tokenHash: text("token_hash").notNull(),
   /**
@@ -69,5 +87,20 @@ export const satellites = pgTable("satellites", {
   lastConnectionEvent: text("last_connection_event", {
     enum: ["connected", "disconnected", "heartbeat_lost"],
   }),
+  /**
+   * When `lastConnectionEvent` was last written. A clean disconnect clears
+   * `lastHeartbeatAt`, so this is what tells the heartbeat monitor how long a
+   * disconnected satellite has been gone: once it stayed away past its
+   * offline threshold, it is reported offline like a silent one.
+   */
+  lastConnectionEventAt: timestamp("last_connection_event_at"),
+  /**
+   * The WebSocket connection (a random id per authenticated socket) that wrote
+   * the latest `connected` edge. A `disconnected` edge is applied only when it
+   * comes from that same connection, so a late close of an OLD socket on
+   * another pod (a rolling deploy: the satellite already reconnected
+   * elsewhere) cannot mark a connected satellite as disconnected.
+   */
+  connectionId: text("connection_id"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });

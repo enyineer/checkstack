@@ -4,6 +4,8 @@ import { eq } from "drizzle-orm";
 import {
   withTestDb,
   isIntegrationEnabled,
+  createMockLogger,
+  createMockSignalService,
   type TestDb,
 } from "@checkstack/test-utils-backend";
 import { DEFAULT_METRIC_STREAM_CONFIG } from "@checkstack/metricstream-common";
@@ -12,7 +14,8 @@ import { createStorage, computeSeriesId, floorToMinute, floorToHour } from "../s
 import { createDbReader, loadStreamHandle } from "./reader";
 import { MetricWindowCollector } from "./metric-window-collector";
 import type { MetricStreamHealthClient } from "./strategy";
-import { runStreamRetention } from "./retention";
+import { rollupStreamMinuteBuckets, runStreamRetention } from "./retention";
+import { createMetricFlusher } from "../ingest/flush";
 
 const MIGRATIONS = path.join(import.meta.dir, "..", "..", "drizzle");
 const STREAM = "stream-health-it";
@@ -23,11 +26,10 @@ const NOW = new Date(BASE.getTime() + 150_000); // 12:02:30
 /** Build the collector client the strategy would hand over, for a stream. */
 async function buildClient(
   db: TestDb<typeof schema>["db"],
-  now: () => Date = () => NOW,
 ): Promise<MetricStreamHealthClient> {
   const handle = await loadStreamHandle({ db, streamId: STREAM });
   if (!handle) throw new Error("stream not found");
-  const reader = createDbReader({ db, storage: createStorage({ db }), handle, now });
+  const reader = createDbReader({ db, storage: createStorage({ db }), handle });
   return {
     streamId: STREAM,
     reader,
@@ -221,6 +223,91 @@ describe.skipIf(!isIntegrationEnabled())("metricstream health (integration)", ()
     expect(result!.increase).toBe(390);
     // rate = 390 / 86400s, rounded to 4 decimals by the collector.
     expect(result!.ratePerSecond).toBe(0.0045);
+  });
+
+  describe("counter rate through the real flush", () => {
+    const START = new Date("2026-06-01T12:00:00.000Z").getTime();
+    const PER_SECOND = 10;
+
+    /** 10 per second, sampled every `everySeconds` from second 40 on. */
+    async function sendCounter({
+      everySeconds,
+      untilSeconds,
+    }: {
+      everySeconds: number;
+      untilSeconds: number;
+    }) {
+      const { db } = test;
+      const flusher = createMetricFlusher({
+        db,
+        storage: createStorage({ db }),
+        recorder: {
+          record: async (input) => ({ ...input, id: "x", detail: null, createdAt: new Date() }),
+        },
+        signalService: createMockSignalService(),
+        configResolver: { resolve: async () => DEFAULT_METRIC_STREAM_CONFIG },
+        logger: createMockLogger(),
+      });
+      const items = [];
+      for (let second = 40; second <= untilSeconds; second += everySeconds) {
+        items.push({
+          streamId: STREAM,
+          datapoint: {
+            name: "errors_total",
+            type: "counter" as const,
+            counterKind: "cumulative" as const,
+            labels: {},
+            value: 1_000_000 + second * PER_SECOND,
+            ts: new Date(START + second * 1000),
+          },
+        });
+      }
+      await flusher.flushDrained(new Map([[STREAM, items]]));
+    }
+
+    async function check({ second, windowSeconds }: { second: number; windowSeconds: number }) {
+      const collector = new MetricWindowCollector({ now: () => new Date(START + second * 1000) });
+      const { result } = await collector.execute({
+        config: {
+          metricName: "errors_total",
+          labelFilters: [],
+          windowSeconds,
+          denominatorLabelFilters: [],
+        },
+        client: await buildClient(test.db),
+        pluginId: "metricstream",
+      });
+      return { rate: result!.ratePerSecond, increase: result!.increase };
+    }
+
+    it("does not depend on when in the minute the check runs", async () => {
+      // Checks at 12:10:10 (this minute's sample is missing) and 12:10:50.
+      await sendCounter({ everySeconds: 60, untilSeconds: 580 });
+      expect(await check({ second: 610, windowSeconds: 60 })).toEqual({ rate: 10, increase: 600 });
+      expect(await check({ second: 610, windowSeconds: 300 })).toEqual({ rate: 10, increase: 3000 });
+      await sendCounter({ everySeconds: 60, untilSeconds: 640 });
+      expect(await check({ second: 650, windowSeconds: 60 })).toEqual({ rate: 10, increase: 600 });
+      expect(await check({ second: 650, windowSeconds: 300 })).toEqual({ rate: 10, increase: 3000 });
+    });
+
+    it("reads the rate of a counter sampled less often than the window", async () => {
+      await sendCounter({ everySeconds: 300, untilSeconds: 940 });
+      expect((await check({ second: 970, windowSeconds: 60 })).rate).toBe(10);
+    });
+
+    it("finds the value before the window in the hourly tier", async () => {
+      const { db } = test;
+      await sendCounter({ everySeconds: 60, untilSeconds: 7200 });
+      const now = START + 7210 * 1000;
+      await rollupStreamMinuteBuckets({
+        db,
+        streamId: STREAM,
+        minuteCutoff: new Date(START + 5400 * 1000),
+      });
+      // The window starts where the minutes do.
+      const { rate } = await check({ second: (now - START) / 1000, windowSeconds: 1800 });
+      expect(rate).toBe(10);
+    });
   });
 
   it("matches only series carrying every exact label filter", async () => {

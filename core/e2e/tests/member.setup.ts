@@ -7,22 +7,22 @@ import { MEMBER_USER, MEMBER_STORAGE_STATE } from "./support/auth";
  * produces a plain, NON-admin member). Persists the member's better-auth session
  * to `MEMBER_STORAGE_STATE` for the permissions spec to reuse via `storageState`.
  *
- * Registration goes through the PUBLIC `/auth/register` credential flow, which a
- * fresh instance allows by default (`allowRegistration` defaults to true). On
+ * Registration goes through the PUBLIC `/auth/register` credential flow, which
+ * `auth.setup.ts` opened (a new installation starts with it closed). On
  * success the page does a full navigation to "/", landing logged in.
  */
 setup("register a non-admin member", async ({ page }) => {
   await page.goto("/auth/register");
 
   await expect(
-    page.getByRole("heading", { name: "Create your account" }),
+    page.getByRole("heading", { name: "Sign up" }),
   ).toBeVisible({ timeout: 30_000 });
 
   await page.locator("#name").fill(MEMBER_USER.name);
   await page.locator("#email").fill(MEMBER_USER.email);
   await page.locator("#password").fill(MEMBER_USER.password);
 
-  await page.getByRole("button", { name: "Create Account" }).click();
+  await page.getByRole("button", { name: "Create account" }).click();
 
   // On success RegisterPage navigates to "/" (full reload to refresh the navbar
   // session). Assert the durable authenticated signal: the dashboard with the

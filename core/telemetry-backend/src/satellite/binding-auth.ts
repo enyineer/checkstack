@@ -30,10 +30,10 @@
 import { ORPCError } from "@orpc/server";
 import type { RpcClient } from "@checkstack/backend-api";
 import { SatelliteApi } from "@checkstack/satellite-common";
-import { TELEMETRY_PULL_CAPABILITY_KIND } from "@checkstack/telemetry-common";
+import { TELEMETRY_PULL_ADVERTISED_CAPABILITY } from "@checkstack/telemetry-common";
 
 /** The capability a satellite advertises when it can run telemetry pulls. */
-export const SATELLITE_TELEMETRY_PULL_CAPABILITY = TELEMETRY_PULL_CAPABILITY_KIND;
+export const SATELLITE_TELEMETRY_PULL_CAPABILITY = TELEMETRY_PULL_ADVERTISED_CAPABILITY;
 
 /**
  * Verify the caller may bind a pull source to `satelliteId`, using a client

@@ -1,7 +1,7 @@
 /**
  * Custom ESLint rule: no-unguarded-animation
  *
- * Forcing function for `.agent/rules/performance.md`: expensive visual effects
+ * Forcing function for `.claude/rules/performance.md`: expensive visual effects
  * (CSS animations, backdrop blurs, entry/exit transitions) MUST degrade on
  * low-power devices by being gated behind `usePerformance().isLowPower`. Nothing
  * else enforces this today, so new unguarded effects slip in silently.
@@ -9,8 +9,7 @@
  * Severity is intentionally `warn` in `eslint.config.mjs` and MUST NEVER be
  * escalated to `error` (and never via `--max-warnings 0`): a sound static proof
  * of a runtime guard is impossible, so this is an informational tripwire that
- * biases toward FEW false positives, not a CI gate. See
- * `.agent/rules/code-style-guide.md` ("do NOT escalate warnings to errors").
+ * biases toward FEW false positives, not a CI gate.
  *
  * It fires only inside frontend source (`core/*-frontend/src`,
  * `plugins/*-frontend/src`, `core/ui/src`). Storybook stories and test files are
@@ -168,17 +167,18 @@ function isPreciselyGuarded(literalNode, guards) {
   return false;
 }
 
+/** @type {import("eslint").Rule.RuleModule} */
 export const noUnguardedAnimation = {
   meta: {
     type: "suggestion",
     docs: {
       description:
-        "Warn on Tailwind animation/blur classes that are not gated behind usePerformance().isLowPower (performance degradation, .agent/rules/performance.md).",
+        "Warn on Tailwind animation/blur classes that are not gated behind usePerformance().isLowPower (performance degradation, .claude/rules/performance.md).",
       recommended: false,
     },
     messages: {
       unguardedAnimation:
-        "'{{token}}' is not guarded by 'isLowPower'. Gate animation/blur classes behind usePerformance().isLowPower (see .agent/rules/performance.md), e.g. `!isLowPower && \"{{token}}\"`. If this effect is cheap/always-on, add it to this rule's 'allowedClasses' option.",
+        "'{{token}}' is not guarded by 'isLowPower'. Gate animation/blur classes behind usePerformance().isLowPower (see .claude/rules/performance.md), e.g. `!isLowPower && \"{{token}}\"`. If this effect is cheap/always-on, add it to this rule's 'allowedClasses' option.",
     },
     schema: [
       {

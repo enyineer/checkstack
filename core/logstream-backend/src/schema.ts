@@ -29,6 +29,9 @@ export const logStreams = pgTable("log_streams", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   description: text("description"),
+  // Catalog environment the stream belongs to (a bare id: environments live in
+  // the catalog plugin's schema, so no FK). NULL = every environment.
+  environmentId: text("environment_id"),
   config: jsonb("config").$type<LogStreamConfig>().notNull(),
   createdAt: timestamp("created_at", { withTimezone: true })
     .defaultNow()
@@ -301,7 +304,8 @@ export const logStreamActivity = pgTable("log_stream_activity", {
   streamId: text("stream_id").primaryKey(),
   lastReceivedAt: timestamp("last_received_at", { withTimezone: true }),
   lastFlushAt: timestamp("last_flush_at", { withTimezone: true }),
-  approxRatePerMinute: bigint("approx_rate_per_minute", { mode: "number" })
+  /** Fractions matter: see `rateAfterFlushSql`. */
+  approxRatePerMinute: doublePrecision("approx_rate_per_minute")
     .notNull()
     .default(0),
   silenceEventAt: timestamp("silence_event_at", { withTimezone: true }),

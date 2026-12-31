@@ -1,23 +1,18 @@
-import { useRef, useState } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { useRef } from "react";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
+import { useStreamSettingsPart } from "@checkstack/telemetry-frontend";
 import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-  CardFooter,
   Input,
   Label,
   Button,
+  DeleteIconButton,
   Select,
   SelectTrigger,
   SelectValue,
   SelectContent,
   SelectItem,
-  useToast,
-  toastError,
-  useInitOnceForKey,
+  useEditorForm,
+  SettingsSection,
 } from "@checkstack/ui";
 import {
   LogstreamApi,
@@ -25,7 +20,7 @@ import {
   type LogStream,
   type SeverityBand,
 } from "@checkstack/logstream-common";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus } from "lucide-react";
 import { severityBandLabel } from "../lib/severity-tone";
 import { truncatePatternLabel } from "../health-options-resolvers";
 import {
@@ -84,9 +79,9 @@ function BandSelect({
 
 /**
  * Per-stream severity remapping. Two editors folded into one card:
- * - value map: re-band a raw source severity value (for apps that log at the
+ * - by level: re-band a raw source severity value (for apps that log at the
  *   "wrong" level, e.g. errors emitted at INFO);
- * - pattern overrides: re-band every line of a chosen pattern.
+ * - by pattern: re-band every line of a chosen pattern.
  * Both persist into the stream's `config.severityRules` via the shared
  * `updateStream` merge; clearing every row stores an empty object so a previous
  * mapping is removed. Gated on the contract-derived `updateStream` verdict.
@@ -96,62 +91,69 @@ export function SeverityRulesSection({
   canManage,
 }: SeverityRulesSectionProps) {
   const client = usePluginClient(LogstreamApi);
-  const toast = useToast();
-  const [form, setForm] = useState<SeverityRulesFormState>(() =>
-    severityRulesToForm(stream.config.severityRules),
-  );
+  // Seeded once per stream id: a background refetch never clobbers edits.
+  const editor = useEditorForm<LogStream, SeverityRulesFormState>({
+    data: stream,
+    key: (s) => s.id,
+    toForm: (s) => severityRulesToForm(s.config.severityRules),
+    initial: severityRulesToForm(stream.config.severityRules),
+  });
+  const { form, setForm } = editor;
   // Fresh ids for rows added after the initial seed (which uses index ids).
   const nextId = useRef(0);
   const mintId = (prefix: string) => `${prefix}-new-${nextId.current++}`;
 
-  useInitOnceForKey(stream, stream.id, (s) =>
-    setForm(severityRulesToForm(s.config.severityRules)),
-  );
-
-  const { data: patterns } = client.listPatterns.useQuery({
+  // Picker options only: an unread list offers no patterns to choose.
+  const patternsRead = client.listPatterns.useGatedQuery({
     streamId: stream.id,
     limit: 500,
   });
+  const patterns = readyData(patternsRead);
 
   const updateMutation = client.updateStream.useGatedMutation({
+    toast: { fail: "Could not save the severity rules" },
     gateInput: { id: stream.id },
-    onSuccess: () => toast.success("Severity rules saved"),
-    onError: (error) => toastError(toast, "Failed to save severity rules", error),
   });
 
-  const disabled = !canManage || updateMutation.isPending;
+  const { pending } = useStreamSettingsPart({
+    id: "severity",
+    dirty: editor.dirty,
+    canSave: canManage,
+    reset: editor.reset,
+    // `{}` (not undefined) clears any previously-saved rules, since the config
+    // merge replaces the key with whatever we send.
+    save: () =>
+      editor.submit((value) =>
+        updateMutation.mutateAsync({
+          id: stream.id,
+          body: { config: { severityRules: formToSeverityRules(value) ?? {} } },
+        }),
+      ),
+  });
+  const disabled = !canManage || pending;
 
   const setValueMap = (rows: ValueMapRow[]) =>
     setForm((f) => ({ ...f, valueMap: rows }));
   const setOverrides = (rows: PatternOverrideRow[]) =>
     setForm((f) => ({ ...f, patternOverrides: rows }));
 
-  const handleSave = () => {
-    // `{}` (not undefined) clears any previously-saved rules, since the config
-    // merge replaces the key with whatever we send.
-    updateMutation.mutate({
-      id: stream.id,
-      body: { config: { severityRules: formToSeverityRules(form) ?? {} } },
-    });
-  };
-
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Severity rules</CardTitle>
-        <CardDescription>
-          Fix mislabeled severities for this stream. Use a value mapping when your
-          app logs at the wrong level (for example, errors emitted at INFO, or a
-          framework that uses WARNING instead of warn). Use a pattern override to
-          re-band every line of one pattern. Matching is case-insensitive.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6">
+    <SettingsSection
+      id="severity-rules"
+      title="Change the severity"
+      description={
+        <>
+          Use this when an app logs at the wrong level, for example errors as
+          INFO.
+        </>
+      }
+    >
+      <div className="space-y-6">
         <div className="space-y-2">
-          <Label>Value mapping</Label>
+          <Label>By level</Label>
           <p className="text-xs text-muted-foreground">
-            Map a raw source severity value (like <code>INFO</code> or{" "}
-            <code>emerg</code>) to the band it should count as.
+            Every line the app sends with this level. Upper and lower case are the
+            same.
           </p>
           <div className="space-y-2">
             {form.valueMap.map((row) => (
@@ -159,8 +161,8 @@ export function SeverityRulesSection({
                 <Input
                   value={row.value}
                   disabled={disabled}
-                  placeholder="Source value (e.g. INFO)"
-                  aria-label="Source severity value"
+                  placeholder="INFO"
+                  aria-label="Level in the log line"
                   className="min-w-0 flex-1"
                   onChange={(e) =>
                     setValueMap(
@@ -176,7 +178,7 @@ export function SeverityRulesSection({
                 <BandSelect
                   value={row.band}
                   disabled={disabled}
-                  ariaLabel="Mapped band"
+                  ariaLabel="Counts as"
                   onChange={(band) =>
                     setValueMap(
                       form.valueMap.map((r) =>
@@ -185,24 +187,20 @@ export function SeverityRulesSection({
                     )
                   }
                 />
-                <Button
+                <DeleteIconButton
                   type="button"
-                  variant="ghost"
-                  size="icon"
                   disabled={disabled}
-                  aria-label="Remove mapping"
+                  label="Remove"
                   onClick={() =>
                     setValueMap(form.valueMap.filter((r) => r.id !== row.id))
                   }
-                >
-                  <Trash2 className="size-4" />
-                </Button>
+                />
               </div>
             ))}
           </div>
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             disabled={disabled}
             onClick={() =>
@@ -213,21 +211,20 @@ export function SeverityRulesSection({
             }
           >
             <Plus className="size-4" />
-            Add mapping
+            Add a level
           </Button>
         </div>
 
         <div className="space-y-2">
-          <Label>Pattern overrides</Label>
+          <Label>By pattern</Label>
           <p className="text-xs text-muted-foreground">
-            Force every line of a specific pattern to a band, regardless of its
-            source severity.
+            Every line of one pattern, whatever level it was sent with.
           </p>
           <div className="space-y-2">
             {form.patternOverrides.map((row) => (
               <div key={row.id} className="flex items-center gap-2">
                 <Select
-                  value={row.patternId || undefined}
+                  value={row.patternId || null}
                   disabled={disabled}
                   onValueChange={(patternId) =>
                     setOverrides(
@@ -254,12 +251,12 @@ export function SeverityRulesSection({
                   </SelectContent>
                 </Select>
                 <span className="shrink-0 text-xs text-muted-foreground">
-                  becomes
+                  counts as
                 </span>
                 <BandSelect
                   value={row.band}
                   disabled={disabled}
-                  ariaLabel="Override band"
+                  ariaLabel="Counts as"
                   onChange={(band) =>
                     setOverrides(
                       form.patternOverrides.map((r) =>
@@ -268,26 +265,22 @@ export function SeverityRulesSection({
                     )
                   }
                 />
-                <Button
+                <DeleteIconButton
                   type="button"
-                  variant="ghost"
-                  size="icon"
                   disabled={disabled}
-                  aria-label="Remove override"
+                  label="Remove"
                   onClick={() =>
                     setOverrides(
                       form.patternOverrides.filter((r) => r.id !== row.id),
                     )
                   }
-                >
-                  <Trash2 className="size-4" />
-                </Button>
+                />
               </div>
             ))}
           </div>
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             disabled={disabled}
             onClick={() =>
@@ -298,17 +291,10 @@ export function SeverityRulesSection({
             }
           >
             <Plus className="size-4" />
-            Add override
+            Add a pattern
           </Button>
         </div>
-      </CardContent>
-      {canManage && (
-        <CardFooter className="justify-end">
-          <Button type="button" onClick={handleSave} disabled={disabled}>
-            {updateMutation.isPending ? "Saving..." : "Save severity rules"}
-          </Button>
-        </CardFooter>
-      )}
-    </Card>
+      </div>
+    </SettingsSection>
   );
 }

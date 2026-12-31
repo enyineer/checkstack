@@ -11,7 +11,7 @@
       "path": "../cache-utils"
     },
     {
-      "path": "../otlp-wire"
+      "path": "../common"
     }
   ]
 }

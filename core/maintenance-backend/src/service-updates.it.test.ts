@@ -11,24 +11,31 @@
  * skipped in the default `bun test` run, matching the other *.it.test.ts here.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
-import type { SafeDatabase } from "@checkstack/backend-api";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
+import {
+  isIntegrationEnabled,
+  withTestDb,
+  type TestDb,
+} from "@checkstack/test-utils-backend";
+import type { Pool } from "pg";
 import * as schema from "./schema";
 import { MaintenanceService } from "./service";
 
-const PG_URL =
-  process.env.CHECKSTACK_IT_PG_URL ??
-  "postgres://postgres:postgres@localhost:5432/postgres";
-const SCHEMA = "maintenance_it_updates";
+const migrationsFolder = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "drizzle",
+);
 
-let admin: Pool;
+let testDb: TestDb<typeof schema>;
 let pool: Pool;
 let service: MaintenanceService;
 
 async function insertMaintenance(id: string, status: string): Promise<void> {
   await pool.query(
-    `INSERT INTO "${SCHEMA}".maintenances (id, status) VALUES ($1, $2)`,
+    `INSERT INTO maintenances (id, title, status, start_at, end_at)
+     VALUES ($1, 'it', $2, now(), now() + interval '1 hour')`,
     [id, status],
   );
 }
@@ -40,7 +47,7 @@ async function insertUpdate(row: {
   createdAt: string;
 }): Promise<void> {
   await pool.query(
-    `INSERT INTO "${SCHEMA}".maintenance_updates
+    `INSERT INTO maintenance_updates
        (id, maintenance_id, message, status_change, created_at)
      VALUES ($1, $2, $3, $4, $5)`,
     [row.id, row.maintenanceId, "msg", row.statusChange, row.createdAt],
@@ -49,7 +56,7 @@ async function insertUpdate(row: {
 
 async function headerStatus(id: string): Promise<string> {
   const res = await pool.query(
-    `SELECT status FROM "${SCHEMA}".maintenances WHERE id = $1`,
+    `SELECT status FROM maintenances WHERE id = $1`,
     [id],
   );
   return res.rows[0]?.status as string;
@@ -62,7 +69,7 @@ async function updateRow(id: string): Promise<{
 }> {
   const res = await pool.query(
     `SELECT message, edited_at, edit_history
-       FROM "${SCHEMA}".maintenance_updates WHERE id = $1`,
+       FROM maintenance_updates WHERE id = $1`,
     [id],
   );
   const row = res.rows[0];
@@ -77,54 +84,62 @@ async function updateRow(id: string): Promise<{
   };
 }
 
-describe.skipIf(!process.env.CHECKSTACK_IT)(
+describe.skipIf(!isIntegrationEnabled())(
   "MaintenanceService edit/delete status re-derivation (shared Postgres)",
   () => {
     beforeAll(async () => {
-      admin = new Pool({ connectionString: PG_URL });
-      await admin.query(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
-      await admin.query(`CREATE SCHEMA "${SCHEMA}"`);
-      // Minimal DDL: only the columns edit/delete touch. `status` is text (not
-      // the enum); `start_at`/`end_at` are not referenced by these paths.
-      await admin.query(
-        `CREATE TABLE "${SCHEMA}".maintenances (
-          id text PRIMARY KEY,
-          status text NOT NULL DEFAULT 'scheduled',
-          updated_at timestamp NOT NULL DEFAULT now()
-        )`,
-      );
-      await admin.query(
-        `CREATE TABLE "${SCHEMA}".maintenance_updates (
-          id text PRIMARY KEY,
-          maintenance_id text NOT NULL,
-          message text NOT NULL,
-          status_change text,
-          visibility text NOT NULL DEFAULT 'public',
-          created_at timestamp NOT NULL DEFAULT now(),
-          edited_at timestamp,
-          edit_history jsonb NOT NULL DEFAULT '[]'::jsonb,
-          created_by text
-        )`,
-      );
-      pool = new Pool({
-        connectionString: PG_URL,
-        options: `-c search_path=${SCHEMA}`,
-      });
-      const db = drizzle(pool, {
-        schema,
-      }) as unknown as SafeDatabase<typeof schema>;
+      testDb = await withTestDb({ schema, migrationsFolder });
+      pool = testDb.pool;
+      const db = testDb.db;
       service = new MaintenanceService(db);
     });
 
     afterAll(async () => {
-      await pool?.end();
-      await admin.query(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
-      await admin.end();
+      await testDb?.dispose();
     });
 
     beforeEach(async () => {
-      await pool.query(`TRUNCATE "${SCHEMA}".maintenances`);
-      await pool.query(`TRUNCATE "${SCHEMA}".maintenance_updates`);
+      await pool.query(`TRUNCATE maintenances, maintenance_updates CASCADE`);
+    });
+
+    const HOUR = 3_600_000;
+    const fromNow = (ms: number) => new Date(Date.now() + ms);
+    const running = async (id: string) => {
+      await insertMaintenance(id, "in_progress");
+      await pool.query(
+        `UPDATE maintenances SET suppress_notifications = true WHERE id = $1`,
+        [id],
+      );
+      await pool.query(
+        `INSERT INTO maintenance_systems (maintenance_id, system_id) VALUES ($1, $2)`,
+        [id, `sys-${id}`],
+      );
+    };
+
+    it("a running window moved to next week stops holding back alerts", async () => {
+      await running("m");
+      expect(await service.hasActiveMaintenanceWithSuppression("sys-m")).toBe(true);
+      const updated = await service.updateMaintenance({
+        id: "m",
+        startAt: fromNow(168 * HOUR),
+        endAt: fromNow(170 * HOUR),
+      });
+      expect(updated?.status).toBe("scheduled");
+      expect(await headerStatus("m")).toBe("scheduled");
+      expect(await service.hasActiveMaintenanceWithSuppression("sys-m")).toBe(false);
+      expect(await service.getMaintenancesToStart()).toEqual([]);
+      // The timeline agrees, so a later edit of it does not start the window.
+      const detail = await service.getMaintenance("m");
+      expect(detail?.updates[0]).toMatchObject({ statusChange: "scheduled" });
+    });
+
+    it("a finished window that ends later runs again", async () => {
+      await running("m");
+      await service.closeMaintenance("m");
+      expect(await service.hasActiveMaintenanceWithSuppression("sys-m")).toBe(false);
+      await service.updateMaintenance({ id: "m", endAt: fromNow(3 * HOUR) });
+      expect(await service.hasActiveMaintenanceWithSuppression("sys-m")).toBe(true);
+      expect((await service.getMaintenancesToStart()).map((m) => m.id)).toEqual(["m"]);
     });
 
     it("deleting the LATEST status-bearing update re-derives the header", async () => {
@@ -309,6 +324,29 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         createdAt: new Date("2026-01-01T02:00:00Z"),
       });
       expect(await headerStatus("m")).toBe("scheduled");
+    });
+
+    it("an update recorded late carries the time it happened, never one in the future", async () => {
+      await insertMaintenance("m", "scheduled");
+      const late = await service.addUpdate({
+        maintenanceId: "m",
+        message: "Maintenance started automatically",
+        statusChange: "in_progress",
+        occurredAt: new Date("2026-01-01T01:00:00Z"),
+      });
+      const res = await pool.query(
+        `SELECT created_at, edited_at FROM maintenance_updates WHERE id = $1`,
+        [late.id],
+      );
+      expect((res.rows[0].created_at as Date).toISOString()).toBe("2026-01-01T01:00:00.000Z");
+      expect(res.rows[0].edited_at).toBeNull();
+
+      const future = await service.addUpdate({
+        maintenanceId: "m",
+        message: "x",
+        occurredAt: new Date(Date.now() + 86_400_000),
+      });
+      expect(future.createdAt.getTime()).toBeLessThanOrEqual(Date.now() + 5000);
     });
   },
 );

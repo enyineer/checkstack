@@ -64,6 +64,27 @@
       "when": 1783607705175,
       "tag": "0008_soft_captain_stacy",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796709048142,
+      "tag": "0009_bouncy_tomorrow_man",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796977465281,
+      "tag": "0010_sensitivity_levels",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798684680177,
+      "tag": "0011_stored_settings_v1",
+      "breakpoints": true
     }
   ]
 }

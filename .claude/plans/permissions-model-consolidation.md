@@ -11,11 +11,11 @@
 > **Goal:** keep the (correct) access-control *engine* but stop expressing one
 > idea — "who may touch this?" — five different ways. Reduce the concept count an
 > admin must hold from ~13 to a small, nameable set, make the safe path the
-> default for plugin authors, and preserve the product behaviour
+> default for plugin authors, and preserve the product behavior
 > (readable-by-default, private opt-in) exactly.
 
 Self-contained handoff. Current-state claims carry `file:line` anchors. The plan
-honours `.claude/rules/*` — no `any`, zod for validation, typed object args,
+honors `.claude/rules/*` — no `any`, zod for validation, typed object args,
 `isLowPower` guards on animations, look-and-feel parity with sibling pages,
 per-package beta-minor changesets, append-only migrations, same-PR docs.
 
@@ -37,7 +37,7 @@ team-scoping branch.
 - **#1 grant-gating divergence → admin-only.** Granting/revoking a team's access
   to a resource stays a pure `auth.teams.manage` action (matches the
   implemented + tested code). Correct the docs that wrongly claim it also needs
-  manage on the resource. **Docs-only change, no behaviour change.**
+  manage on the resource. **Docs-only change, no behavior change.**
 - **#2 loaded-gun default → removed.** Drop the rule-level `idParam: "systemId"`
   baked into `incidentAccess.incident` and `catalogAccess.system`, after proving
   every consumer declares its own per-proc `instanceAccess`. Add a boot guard so
@@ -127,9 +127,9 @@ Evidence it is *accidental*, not inherent:
   (`rpc.ts:357-398`) — the docs admit "three independent create paths"
   (`docs/.../concepts/teams-and-access.md:91`). A `creator` relation on a
   type-level object collapses this.
-- `team_manager` is the same "subject has relation on object" shape modelled a
+- `team_manager` is the same "subject has relation on object" shape modeled a
   fourth way as bespoke imperative checks.
-- `canRead`/`canManage` is a denormalised 2-bit enum forcing
+- `canRead`/`canManage` is a denormalized 2-bit enum forcing
   `action === "manage" ? canManage : canRead` branching at every call site
   (`router.ts:2043`, `:2106`, `:2169`).
 
@@ -184,7 +184,7 @@ shape (`listKey` is an array of `{id}`, `recordKey` keys are object-ids), wrong
 
 **Keep (essential):** two orthogonal questions (verbs via roles, scope via
 grants); team as the grant *subject*; readable-by-default + private opt-in as the
-*behaviour*; the notion of a single owning team.
+*behavior*; the notion of a single owning team.
 
 **Collapse (accidental):** the five distinct encodings in §2.1. The target is one
 relation primitive `(object, relation, subject)` with relations carrying built-in
@@ -219,7 +219,7 @@ One table of `(object, relation, subject)` tuples. `object` =
 subject-set)` — exactly the two S2S primitives we already need.
 
 - **What disappears:** `resource_access_settings`/`teamOnly` (privacy =
-  presence/absence of a `public#viewer` tuple, materialised at create time where
+  presence/absence of a `public#viewer` tuple, materialized at create time where
   `setResourceOwner` already runs, `rpc.ts:433-440`); `resource_create_grant`
   (folds into `creator` tuples on `type:*`) and its RPC trio; optionally
   `team_manager` (a `manager` relation on `team:id`) and `assertTeamManagementAccess`.
@@ -270,7 +270,7 @@ keep the existing guard that auto-disables it when the last grant is removed
 Extend `ResourceManagedBy` so the resource side answers *who, by name* can change
 a resource (resolve team grants → member users/applications). Add a per-team view
 on the Teams page that lists the team's resource grants (currently only counted by
-`TeamResourceGrantsSummary`). Read-only; reuses existing S2S reads. Honour
+`TeamResourceGrantsSummary`). Read-only; reuses existing S2S reads. Honor
 `isLowPower` (no animated expanders). **This is the largest Tier 0 item — scope it
 to a read-only resolver, not an editor.**
 
@@ -363,7 +363,7 @@ In `validateContractInstanceAccess` (`plugin-loader.ts`):
 
 Collapse the resource-access layer (NOT roles/access-rules, NOT team_manager)
 onto one relation-tuple table, expose a generic tuple API, and preserve today's
-behaviour exactly.
+behavior exactly.
 
 ### 8.1 Schema — `relation_tuple`
 

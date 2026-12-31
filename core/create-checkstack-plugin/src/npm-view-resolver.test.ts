@@ -1,6 +1,7 @@
 import { describe, it, expect } from "bun:test";
 import {
   createNpmViewResolver,
+  isPackageMissing,
   buildNpmViewArgs,
   type NpmViewRunner,
 } from "./npm-view-resolver";
@@ -22,13 +23,13 @@ describe("buildNpmViewArgs", () => {
   it("queries <pkg>@<tag> version with the default latest tag", () => {
     expect(
       buildNpmViewArgs({ packageName: "@checkstack/common" }),
-    ).toEqual(["view", "@checkstack/common@latest", "version"]);
+    ).toEqual(["pm", "view", "@checkstack/common@latest", "version"]);
   });
 
   it("threads a custom version tag", () => {
     expect(
       buildNpmViewArgs({ packageName: "@checkstack/common", versionTag: "next" }),
-    ).toEqual(["view", "@checkstack/common@next", "version"]);
+    ).toEqual(["pm", "view", "@checkstack/common@next", "version"]);
   });
 
   it("threads a custom registry", () => {
@@ -38,6 +39,7 @@ describe("buildNpmViewArgs", () => {
         registry: "http://localhost:4873",
       }),
     ).toEqual([
+      "pm",
       "view",
       "@checkstack/common@latest",
       "version",
@@ -136,5 +138,20 @@ describe("createNpmViewResolver", () => {
         workspaceRange: "workspace:*",
       }),
     ).rejects.toThrow(/npm view exited/);
+  });
+});
+
+describe("isPackageMissing", () => {
+  it("tells an absent package from a failed lookup", () => {
+    expect(
+      isPackageMissing({
+        output:
+          "404 Not Found: https://registry.npmjs.org/@a%2fb\n\n - '@a/b@latest' does not exist in this registry",
+      }),
+    ).toBe(true);
+    expect(isPackageMissing({ output: "ConnectionRefused: view request failed to send" })).toBe(false);
+    expect(
+      isPackageMissing({ output: 'error: Package "react" with tag "x" not found, but package exists' }),
+    ).toBe(false);
   });
 });

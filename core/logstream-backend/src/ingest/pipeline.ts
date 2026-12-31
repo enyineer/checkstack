@@ -17,14 +17,15 @@ import {
   DEFAULT_LOG_STREAM_CONFIG,
   LOGSTREAM_ACTIVITY,
   worstBand as worseOf,
+  type IngestedLine,
   type LogStreamConfig,
   type RecordImportantEventInput,
   type SeverityBand,
 } from "@checkstack/logstream-common";
+import { countLabel, type Logger } from "@checkstack/common";
 import {
   withScopedTransaction,
   type SafeDatabase,
-  type Logger,
 } from "@checkstack/backend-api";
 import type { SignalService } from "@checkstack/signal-common";
 import * as schema from "../schema";
@@ -33,11 +34,16 @@ import type { DrainEngine } from "../drain/engine";
 import type { ImportantEventRecorder } from "../events/recorder";
 import type { OnIngestFlush } from "../health/setup";
 import type { LogDeriveTap } from "./derive-tap";
-import { createFlushLoop } from "@checkstack/ingest-utils";
+import {
+  createFlushLoop,
+  storableRecord,
+  storableText,
+  writeBatch,
+} from "@checkstack/ingest-utils";
 import { IngestBuffer } from "./buffer";
 import { RateLimiter } from "./rate-limit";
 import { IngestCountersRegistry, ingestCounters } from "./counters";
-import { writeFlush, detectSpike, type FlushPlan } from "./flush";
+import { writeFlush, detectSpike, flushParts, type FlushPlan } from "./flush";
 import {
   createInProcessFlushExecutor,
   type FlushExecutor,
@@ -49,6 +55,7 @@ const ACTIVITY_DEBOUNCE_MS = 2000;
 const DEFAULT_RETRY_BACKOFF_MS = 100;
 /** How often (per stream) to re-resolve the healthcheck-referenced protected set. */
 const PROTECTED_REFRESH_INTERVAL_MS = 60_000;
+const SLOW_EXTRACTION_WARN_INTERVAL_MS = 60_000;
 
 /**
  * Resolve the pattern ids a stream's healthcheck collectors reference, so the
@@ -71,7 +78,7 @@ export interface IngestPipeline {
   /** Admit normalized lines for a stream (rate-limit + buffer). */
   ingest(input: {
     streamId: string;
-    lines: import("@checkstack/logstream-common").IngestedLine[];
+    lines: IngestedLine[];
     config: LogStreamConfig;
     /**
      * The push SOURCE id the request authenticated as, when it came through a
@@ -85,6 +92,8 @@ export interface IngestPipeline {
   }): IngestResult;
   /** Run one flush cycle now (also used by the size trigger + timer). */
   flushNow(): Promise<void>;
+  /** Flush everything still buffered (shutdown). */
+  drain(): Promise<void>;
   /** Start the periodic flush timer. */
   start(): void;
   /** Stop the timer (test cleanup / shutdown). */
@@ -95,6 +104,20 @@ interface ActivityState {
   lastBroadcast: number;
   linesDelta: number;
   worst: SeverityBand;
+}
+
+/** A line the database can store, whatever its sender put into the texts. */
+function storableLine(line: IngestedLine): IngestedLine {
+  return {
+    ...line,
+    body: storableText(line.body),
+    severityText:
+      line.severityText === undefined ? undefined : storableText(line.severityText),
+    attributes: line.attributes ? storableRecord(line.attributes) : undefined,
+    resource: line.resource ? storableRecord(line.resource) : undefined,
+    traceId: line.traceId === undefined ? undefined : storableText(line.traceId),
+    spanId: line.spanId === undefined ? undefined : storableText(line.spanId),
+  };
 }
 
 export function createIngestPipeline({
@@ -170,6 +193,7 @@ export function createIngestPipeline({
   const rateLimiter = new RateLimiter();
   const streamConfigs = new Map<string, LogStreamConfig>();
   const activity = new Map<string, ActivityState>();
+  const slowExtractionWarnedAt = new Map<string, number>();
   // Per-stream protected-set refresh bookkeeping. `lastAttemptMs` bounds the
   // resolver call to once per interval; `lastIds` is the most recent resolved
   // set (retained so an executor reset can re-push it WITHOUT re-resolving);
@@ -186,7 +210,11 @@ export function createIngestPipeline({
 
   // The timer + single-inflight flush skeleton is the shared ingest-utils
   // mechanism; this pipeline keeps its drain/worker-specific runCycle on top.
-  const loop = createFlushLoop({ runCycle, intervalMs: flushIntervalMs });
+  const loop = createFlushLoop({
+    runCycle,
+    hasPending: () => buffer.size > 0,
+    intervalMs: flushIntervalMs,
+  });
 
   function ingest({
     streamId,
@@ -204,7 +232,11 @@ export function createIngestPipeline({
       now: at,
     });
     const admitted = limit.allowed === lines.length ? lines : lines.slice(0, limit.allowed);
-    const push = buffer.push({ streamId, lines: admitted });
+    // Every source ends up here, so this is where texts become storable.
+    const push = buffer.push({
+      streamId,
+      lines: admitted.map((line) => storableLine(line)),
+    });
 
     counters.addReceived(streamId, push.accepted);
     const dropped = limit.rejected + push.rejected;
@@ -230,9 +262,28 @@ export function createIngestPipeline({
     }
   }
 
+  /** Say (at most once a minute per stream) that its trace-id pattern is too slow. */
+  function warnSlowExtraction({
+    streamId,
+    lines,
+    at,
+  }: {
+    streamId: string;
+    lines: number;
+    at: Date;
+  }): void {
+    if (lines === 0) return;
+    const last = slowExtractionWarnedAt.get(streamId);
+    if (last !== undefined && at.getTime() - last < SLOW_EXTRACTION_WARN_INTERVAL_MS) return;
+    slowExtractionWarnedAt.set(streamId, at.getTime());
+    logger.warn(
+      `logstream: the trace id pattern of stream ${streamId} is too slow; ${countLabel({ count: lines, singular: "line was", plural: "lines were" })} stored without an extracted id. Make the pattern more specific.`,
+    );
+  }
+
   async function flushStream(
     streamId: string,
-    lines: import("@checkstack/logstream-common").IngestedLine[],
+    lines: IngestedLine[],
   ): Promise<void> {
     const startMs = performance.now();
     const flushAt = now();
@@ -253,33 +304,41 @@ export function createIngestPipeline({
         lines,
         config,
         now: flushAt,
-        flushIntervalMs,
       });
     } catch (error) {
       logger.error(
-        `logstream: prepareFlush failed for ${streamId}, dropping ${lines.length} lines: ${String(error)}`,
+        `logstream: prepareFlush failed for ${streamId}, dropping ${countLabel({ count: lines.length, singular: "line" })}: ${String(error)}`,
       );
       counters.addDropped(streamId, lines.length);
       return;
     }
 
-    try {
-      await runWrite(plan, flushAt);
-    } catch {
-      await sleep(retryBackoffMs);
-      try {
-        await runWrite(plan, flushAt);
-      } catch (error) {
-        logger.error(
-          `logstream: flush write failed twice for ${streamId}, dropping ${plan.linesClassified} lines: ${String(error)}`,
-        );
-        counters.addDropped(streamId, plan.linesClassified);
-        return;
-      }
+    const parts = flushParts(plan);
+    const { dropped, error } = await writeBatch({
+      items: parts,
+      retryDelaysMs: [retryBackoffMs],
+      write: (some) =>
+        withScopedTransaction({
+          db,
+          run: (tx) =>
+            writeFlush({ tx, plan, parts: some, storage, now: flushAt }),
+        }),
+    });
+    if (dropped.length > 0) {
+      const countsLost = dropped.some((part) => part.kind === "counts");
+      const lost = countsLost
+        ? plan.linesClassified
+        : dropped.filter((part) => part.kind === "event").length;
+      logger.error(
+        `logstream: flush write failed for ${streamId}, dropping ${countLabel({ count: lost, singular: "line" })}: ${String(error)}`,
+      );
+      counters.addDropped(streamId, lost);
+      if (countsLost) return;
     }
 
     counters.recordFlush(streamId, performance.now() - startMs);
     if (plan.droppedByCap > 0) counters.addDropped(streamId, plan.droppedByCap);
+    warnSlowExtraction({ streamId, lines: plan.linesOverExtractionBudget, at: flushAt });
 
     // Spike detection reads run AFTER the write commits, in their own read
     // transaction, so their SELECTs never lengthen the write's lock hold.
@@ -374,12 +433,6 @@ export function createIngestPipeline({
     state.appliedKey = key;
   }
 
-  function runWrite(plan: FlushPlan, flushAt: Date): Promise<void> {
-    return withScopedTransaction(db, (tx) =>
-      writeFlush({ tx, plan, storage, now: flushAt }),
-    );
-  }
-
   async function detectSpikePostCommit(
     plan: FlushPlan,
     flushAt: Date,
@@ -388,9 +441,10 @@ export function createIngestPipeline({
       return [];
     }
     try {
-      const spike = await withScopedTransaction(db, (tx) =>
-        detectSpike({ runner: tx, plan, storage, now: flushAt }),
-      );
+      const spike = await withScopedTransaction({
+        db,
+        run: (tx) => detectSpike({ runner: tx, plan, storage, now: flushAt }),
+      });
       return spike ? [spike] : [];
     } catch (error) {
       logger.warn(
@@ -416,16 +470,12 @@ export function createIngestPipeline({
     const atMs = at.getTime();
     if (atMs - state.lastBroadcast < ACTIVITY_DEBOUNCE_MS) return;
 
-    const payload = {
-      streamId,
-      linesDelta: state.linesDelta,
-      worstBand: state.worst,
-    };
+    const payload = { streamId };
     state.lastBroadcast = atMs;
     state.linesDelta = 0;
     state.worst = "trace";
     void signalService
-      .broadcast(LOGSTREAM_ACTIVITY, payload)
+      .broadcast({ signal: LOGSTREAM_ACTIVITY, payload })
       .catch((error: unknown) =>
         logger.warn(`logstream: activity broadcast failed: ${String(error)}`),
       );
@@ -434,12 +484,8 @@ export function createIngestPipeline({
   return {
     ingest,
     flushNow: loop.flushNow,
+    drain: loop.drain,
     start: loop.start,
     stop: loop.stop,
   };
-}
-
-function sleep(ms: number): Promise<void> {
-  if (ms <= 0) return Promise.resolve();
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }

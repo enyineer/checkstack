@@ -1,0 +1,13 @@
+{
+  "package": "@checkstack/embed-backend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "RegisteredWidget": "interface",
+      "WidgetRegistry": "interface",
+      "createWidgetRegistry": "function",
+      "default": "const"
+    }
+  },
+  "patterns": []
+}

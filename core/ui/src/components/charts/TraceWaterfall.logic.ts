@@ -1,3 +1,5 @@
+import { assignSeriesStyles, type SeriesStyle } from "./chart-palette";
+import { formatDuration } from "@checkstack/common";
 /**
  * Pure geometry/tree helpers for the {@link TraceWaterfall} component.
  *
@@ -68,12 +70,13 @@ export function toMs(ts: Date | number): number {
  * Build the hierarchical trace tree from a flat span set.
  *
  * Roots are spans with no parent OR whose `parentSpanId` is not present in the
- * set: such ORPHANS are promoted to the root level (documented behaviour - there
+ * set: such ORPHANS are promoted to the root level (documented behavior - there
  * is no visible synthetic node, they simply render at depth 0). Children are
  * ordered by start time (ties broken by spanId for stability). A `visited` guard
  * makes the walk safe against duplicate spanIds and parent/child cycles; any
  * span trapped in a cycle with no path from a root is appended as a root so it
- * is never silently dropped.
+ * is never silently dropped. The walks use a list instead of recursion: a chain
+ * of 10,000 steps is deeper than the call stack.
  *
  * All spans share ONE time axis: `leftFraction`/`widthFraction` are computed
  * against the trace's `[startMs, endMs]` extent, so a bar's horizontal position
@@ -126,7 +129,7 @@ export function buildTraceTree({
   const visited = new Set<string>();
   let placed = 0;
 
-  const buildNode = (span: WaterfallSpan, depth: number): TraceTreeNode => {
+  const placeNode = (span: WaterfallSpan, depth: number): TraceTreeNode => {
     visited.add(span.spanId);
     placed += 1;
     const spanStart = toMs(span.startTs);
@@ -137,10 +140,6 @@ export function buildTraceTree({
     const rawWidth = duration / denom;
     const maxWidth = 1 - leftFraction;
     const widthFraction = Math.min(maxWidth, Math.max(0, rawWidth));
-    const kids = (childrenOf.get(span.spanId) ?? [])
-      .filter((c) => !visited.has(c.spanId))
-      .toSorted(byStart)
-      .map((c) => buildNode(c, depth + 1));
     return {
       span,
       spanId: span.spanId,
@@ -150,16 +149,30 @@ export function buildTraceTree({
       leftFraction,
       widthFraction,
       isError: span.statusCode === "error",
-      children: kids,
+      children: [],
     };
   };
 
-  const roots = rootSpans.toSorted(byStart).map((s) => buildNode(s, 0));
+  const buildSubtree = (span: WaterfallSpan): TraceTreeNode => {
+    const root = placeNode(span, 0);
+    const open = [root];
+    for (let node = open.pop(); node; node = open.pop()) {
+      const { depth } = node;
+      node.children = (childrenOf.get(node.spanId) ?? [])
+        .filter((child) => !visited.has(child.spanId))
+        .toSorted(byStart)
+        .map((child) => placeNode(child, depth + 1));
+      for (const child of node.children) open.push(child);
+    }
+    return root;
+  };
+
+  const roots = rootSpans.toSorted(byStart).map((s) => buildSubtree(s));
 
   // Any span caught in a parent/child cycle (never reached from a root) is
   // surfaced as a root rather than dropped.
   for (const s of byId.values()) {
-    if (!visited.has(s.spanId)) roots.push(buildNode(s, 0));
+    if (!visited.has(s.spanId)) roots.push(buildSubtree(s));
   }
   roots.sort((a, b) => byStart(a.span, b.span));
 
@@ -181,6 +194,22 @@ export interface WaterfallRow {
   isError: boolean;
 }
 
+/** Every node of the trees in display order; `skipChildren` leaves a subtree out. */
+function* walkTree({
+  roots,
+  skipChildren = () => false,
+}: {
+  roots: ReadonlyArray<TraceTreeNode>;
+  skipChildren?: (node: TraceTreeNode) => boolean;
+}): Generator<TraceTreeNode> {
+  const open = roots.toReversed();
+  for (let node = open.pop(); node; node = open.pop()) {
+    yield node;
+    if (skipChildren(node)) continue;
+    for (const child of node.children.toReversed()) open.push(child);
+  }
+}
+
 /**
  * Depth-first pre-order flatten of the tree into the rows currently visible,
  * skipping the subtrees of collapsed nodes. Producing a flat array is what lets
@@ -195,65 +224,113 @@ export function flattenVisibleRows({
   collapsed: ReadonlySet<string>;
 }): WaterfallRow[] {
   const rows: WaterfallRow[] = [];
-  const walk = (node: TraceTreeNode): void => {
+  const isHidden = (node: TraceTreeNode) => collapsed.has(node.spanId);
+  for (const node of walkTree({ roots, skipChildren: isHidden })) {
     const hasChildren = node.children.length > 0;
-    const isCollapsed = hasChildren && collapsed.has(node.spanId);
     rows.push({
       spanId: node.spanId,
       span: node.span,
       depth: node.depth,
       hasChildren,
-      collapsed: isCollapsed,
+      collapsed: hasChildren && isHidden(node),
       startMs: node.startMs,
       endMs: node.endMs,
       leftFraction: node.leftFraction,
       widthFraction: node.widthFraction,
       isError: node.isError,
     });
-    if (!isCollapsed) {
-      for (const child of node.children) walk(child);
-    }
-  };
-  for (const root of roots) walk(root);
+  }
   return rows;
 }
 
 /**
- * Format a span duration for the waterfall's duration column and axis. Unlike
- * the coarse `formatDuration`, this keeps sub-second precision (spans are often
- * microseconds-to-milliseconds): a real sub-millisecond span reads as "<1 ms"
- * rather than a bare "0", millisecond spans keep whole ms, and second-plus
- * spans get one decimal so "1.4 s" stays honest.
+ * Format a span duration for the waterfall's duration column and axis: the
+ * shared `formatDuration` with sub-second precision (spans are often
+ * microseconds-to-milliseconds): a real sub-millisecond span reads as "<1ms"
+ * rather than a bare "0", millisecond spans keep whole ms, and sub-minute
+ * spans get one decimal so "1.4s" stays honest.
  */
 export function formatSpanDuration(ms: number): string {
-  if (!Number.isFinite(ms) || ms < 0) return "0 ms";
-  if (ms === 0) return "0 ms";
-  if (ms < 1) return "<1 ms";
-  if (ms < 1000) return `${Math.round(ms)} ms`;
-  if (ms < 60_000) return `${(ms / 1000).toFixed(ms < 10_000 ? 2 : 1)} s`;
-  // Round to whole seconds FIRST so 119.5s becomes "2m 0s", never "1m 60s".
-  const totalSeconds = Math.round(ms / 1000);
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return `${minutes}m ${seconds}s`;
+  const length = Number.isFinite(ms) ? Math.max(0, ms) : 0;
+  return formatDuration({ ms: length, style: "compact", fractional: true });
 }
 
-/** Size of the deterministic service-color palette (matches `--chart-1..5`). */
-export const SERVICE_PALETTE_SIZE = 5;
+/** Below this width (px) the waterfall uses its phone columns. */
+const NARROW_PX = 560;
+/** Room one time label needs on the axis, px. */
+const AXIS_LABEL_PX = 66;
+
+/** How the waterfall splits its width, in px of the whole component. */
+export interface WaterfallColumns {
+  /** CSS grid columns, shared by the axis header and every row. */
+  template: string;
+  /** Width left for the bars. */
+  lanePx: number;
+}
 
 /**
- * Deterministic palette index [0, {@link SERVICE_PALETTE_SIZE}) for a service
- * name, so the same service always gets the same color lane across renders and
- * across traces. `null`/empty names return `null` (rendered with a muted lane).
+ * The columns at a given width. On a phone the step names get the most room: a
+ * name cut to "POST /api/v..." says less than a shorter bar does.
  */
-export function serviceColorIndex(serviceName: string | null | undefined): number | null {
-  if (!serviceName) return null;
-  // djb2 - small, stable, no dependency.
-  let hash = 5381;
-  for (let i = 0; i < serviceName.length; i += 1) {
-    hash = (hash * 33) ^ (serviceName.codePointAt(i) ?? 0);
+export function waterfallColumns({ width }: { width: number }): WaterfallColumns {
+  const padding = 16;
+  if (width < NARROW_PX) {
+    const duration = 58;
+    const lane = Math.max(64, Math.round((width - padding - duration) * 0.3));
+    return { template: `minmax(0, 1fr) ${lane}px ${duration}px`, lanePx: lane - 16 };
   }
-  return Math.abs(hash) % SERVICE_PALETTE_SIZE;
+  const name = Math.max(180, width * 0.36);
+  return {
+    template: "minmax(180px, 36%) 1fr 76px",
+    lanePx: Math.max(1, width - padding - name - 76 - 16),
+  };
+}
+
+/** One label on the time axis of a trace. */
+export interface WaterfallTick {
+  fraction: number;
+  label: string;
+}
+
+/**
+ * Time labels for the axis: as many as the lane has room for (5, 3 or 2), and
+ * never the same text twice. A trace of no length has one moment, so one label.
+ */
+export function waterfallTicks({
+  totalMs,
+  lanePx,
+  formatMs,
+}: {
+  totalMs: number;
+  lanePx: number;
+  formatMs: (ms: number) => string;
+}): WaterfallTick[] {
+  if (!(totalMs > 0)) return [{ fraction: 0, label: formatMs(0) }];
+  const steps = lanePx >= AXIS_LABEL_PX * 5 ? 4 : lanePx >= AXIS_LABEL_PX * 3 ? 2 : 1;
+  const end = formatMs(totalMs);
+  const seen = new Set<string>([end]);
+  const ticks: WaterfallTick[] = [];
+  for (let i = 0; i < steps; i += 1) {
+    const label = formatMs((totalMs * i) / steps);
+    if (seen.has(label)) continue;
+    seen.add(label);
+    ticks.push({ fraction: i / steps, label });
+  }
+  return [...ticks, { fraction: 1, label: end }];
+}
+
+/**
+ * The style of every service in a trace. Names are taken in sorted order, so no
+ * two services of a trace share a style and traces with the same services look
+ * the same. (A hash of the name gave three of five services one color.)
+ */
+export function serviceStyles({
+  spans,
+}: {
+  spans: ReadonlyArray<Pick<WaterfallSpan, "serviceName">>;
+}): Map<string, SeriesStyle> {
+  const names = new Set(spans.flatMap((s) => (s.serviceName ? [s.serviceName] : [])));
+  return assignSeriesStyles({ ids: [...names].toSorted() });
 }
 
 /**
@@ -267,10 +344,8 @@ export function collectParentSpanIds({
   roots: ReadonlyArray<TraceTreeNode>;
 }): string[] {
   const ids: string[] = [];
-  const walk = (node: TraceTreeNode): void => {
+  for (const node of walkTree({ roots })) {
     if (node.children.length > 0) ids.push(node.spanId);
-    for (const child of node.children) walk(child);
-  };
-  for (const root of roots) walk(root);
+  }
   return ids;
 }

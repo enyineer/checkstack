@@ -1,13 +1,22 @@
-import { spawn } from "bun";
-import { mkdir, writeFile, rm } from "node:fs/promises";
+import { cp, mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import type { PackageSpec } from "@checkstack/script-packages-common";
-import type { Resolver, ResolvedPackage } from "./install-service";
+import type {
+  Resolution,
+  ResolvedPackage,
+  Resolver,
+} from "./install-service";
 import { buildDependencies, buildStorePackageJson } from "./lockfile";
 import { renderNpmrc, type NpmrcInput } from "./npmrc";
-import { parseBunLock } from "./parse-bun-lock";
+import { runBun, writeBunProject } from "./bun-command";
+import { readBunLock } from "./parse-bun-lock";
+import { registryUrlForName } from "./registry-client";
 import { packEntries } from "./cache-archive";
-import { findCacheEntry, findManifestSidecars } from "./cache-layout";
+import {
+  findCacheEntry,
+  findManifestSidecars,
+  type CacheEntryLocation,
+} from "./cache-layout";
 
 /**
  * Concrete central-install {@link Resolver}.
@@ -32,10 +41,37 @@ export interface CentralResolverOptions {
   registry: NpmrcInput;
 }
 
-function bunfigDisableAutoInstall(): string {
-  // Disable Bun auto-install so a missing package fails fast instead of
-  // silently fetching at import time on hosts (matches reconcile behavior).
-  return '[install]\nauto = "disable"\n';
+/**
+ * Pack one cache entry with its registry metadata files. An entry whose name
+ * only fits the registry it came from is packed under its portable name.
+ */
+async function packCacheEntry({
+  cacheDir,
+  stagingDir,
+  name,
+  location,
+}: {
+  cacheDir: string;
+  stagingDir: string;
+  name: string;
+  location: CacheEntryLocation;
+}): Promise<Uint8Array> {
+  // Hosts running an earlier version still look versions up in these files.
+  const sidecars = await findManifestSidecars({ cacheDir, name });
+  const entryNames = [location.portableRelPath, ...sidecars];
+  if (location.portableRelPath === location.relPath) {
+    return packEntries({ parentDir: cacheDir, entryNames });
+  }
+  await rm(stagingDir, { recursive: true, force: true });
+  const sources = [location.relPath, ...sidecars];
+  for (const [index, source] of sources.entries()) {
+    await cp(
+      path.join(cacheDir, source),
+      path.join(stagingDir, entryNames[index] ?? source),
+      { recursive: true },
+    );
+  }
+  return packEntries({ parentDir: stagingDir, entryNames });
 }
 
 export function createCentralResolver(
@@ -48,7 +84,7 @@ export function createCentralResolver(
     }: {
       packages: PackageSpec[];
       ignoreScripts: boolean;
-    }): Promise<ResolvedPackage[]> {
+    }): Promise<Resolution> {
       const { scratchDir, cacheDir, registry } = options;
 
       // No enabled packages → `bun install` writes no `bun.lock`, so reading
@@ -56,44 +92,26 @@ export function createCentralResolver(
       // resolved set: an empty manifest yields totalSizeBytes 0 and a
       // deterministic empty-lockfile hash, ending the install in `ready`/0 MB.
       if (Object.keys(buildDependencies(packages)).length === 0) {
-        return [];
+        return { packages: [], bunLock: null };
       }
 
       await rm(scratchDir, { recursive: true, force: true });
-      await mkdir(scratchDir, { recursive: true });
       await mkdir(cacheDir, { recursive: true });
 
-      // From the moment the token-bearing `.npmrc` is written, the scratch
-      // dir MUST be removed on every exit path - success OR throw - so the
-      // plaintext registry token never lingers on disk (a throw between
-      // install and pack would otherwise leak it until the next resolve).
-      await writeFile(
-        path.join(scratchDir, "package.json"),
-        buildStorePackageJson(packages),
-      );
-      await writeFile(path.join(scratchDir, ".npmrc"), renderNpmrc(registry));
-      await writeFile(
-        path.join(scratchDir, "bunfig.toml"),
-        bunfigDisableAutoInstall(),
-      );
-
       try {
-        // Plain `bun install` (no --no-save) so `bun.lock` is written - it's
-        // the manifest source. The scratch dir is throwaway, so saving is fine.
-        const installArgs = ["install"];
-        if (ignoreScripts) installArgs.push("--ignore-scripts");
-
-        const proc = spawn({
-          cmd: [process.execPath, ...installArgs],
-          cwd: scratchDir,
-          env: { ...process.env, BUN_INSTALL_CACHE_DIR: cacheDir },
-          stdout: "pipe",
-          stderr: "pipe",
+        // From the moment the token-bearing `.npmrc` is written, the scratch
+        // dir MUST be removed on every exit path - success OR throw - so the
+        // plaintext registry token never lingers on disk.
+        await writeBunProject({
+          dir: scratchDir,
+          packageJson: buildStorePackageJson(packages),
+          npmrc: renderNpmrc(registry),
         });
-        const [stderr, exitCode] = await Promise.all([
-          new Response(proc.stderr).text(),
-          proc.exited,
-        ]);
+        const { stderr, exitCode } = await runBun({
+          args: ["install", ...(ignoreScripts ? ["--ignore-scripts"] : [])],
+          cwd: scratchDir,
+          cacheDir,
+        });
         if (exitCode !== 0) {
           // Never include the .npmrc / token; only Bun's own stderr.
           throw new Error(
@@ -101,46 +119,35 @@ export function createCentralResolver(
           );
         }
 
-        const lockText = await Bun.file(
-          path.join(scratchDir, "bun.lock"),
-        ).text();
-        const manifest = parseBunLock(lockText);
-
+        const lock = readBunLock(
+          await Bun.file(path.join(scratchDir, "bun.lock")).text(),
+        );
         const resolved: ResolvedPackage[] = [];
-        for (const entry of manifest) {
-          const loc = await findCacheEntry({
+        for (const { entry, required } of lock.packages) {
+          const location = await findCacheEntry({
             cacheDir,
             name: entry.name,
             version: entry.version,
+            registryUrl: registryUrlForName({ name: entry.name, registry }),
           });
-          if (!loc) {
+          if (!location) {
+            // The lockfile lists the builds for every system; Bun downloads
+            // only the one for this system, and hosts skip the others too.
+            if (!required) continue;
             throw new Error(
               `Resolved ${entry.name}@${entry.version} but its cache entry was not found; cannot publish blob.`,
             );
           }
-          // Bundle the package's registry manifest-cache sidecar(s) into the
-          // blob: Bun >= 1.4 needs them to resolve versions during
-          // `bun install --offline` on hosts (absent on older Bun - the blob
-          // then simply stays entry-dir-only, as before). Sidecars live at
-          // the cache ROOT (also for scoped packages, whose entry dir sits
-          // under `<cacheDir>/@scope/`), so the tar's cwd is the cache dir
-          // and the entry is expressed relative to it.
-          const sidecars = await findManifestSidecars({
+          const blob = await packCacheEntry({
             cacheDir,
+            stagingDir: path.join(scratchDir, ".pack"),
             name: entry.name,
-          });
-          const entryRelPath = path.relative(
-            cacheDir,
-            path.join(loc.parentDir, loc.entryName),
-          );
-          const blob = await packEntries({
-            parentDir: cacheDir,
-            entryNames: [entryRelPath, ...sidecars],
+            location,
           });
           resolved.push({ entry, blob });
         }
 
-        return resolved;
+        return { packages: resolved, bunLock: lock.portable };
       } finally {
         // Best-effort: a cleanup failure must not mask the original outcome.
         await rm(scratchDir, { recursive: true, force: true }).catch(() => {});

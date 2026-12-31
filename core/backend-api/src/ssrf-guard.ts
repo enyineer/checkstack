@@ -28,6 +28,7 @@
  * @module
  */
 
+import { isBrandedInstance } from "@checkstack/common";
 import { isIP } from "node:net";
 import { lookup } from "node:dns/promises";
 import { ALWAYS_BLOCKED_CIDRS } from "./script-sandbox/network";
@@ -39,17 +40,55 @@ import { ALWAYS_BLOCKED_CIDRS } from "./script-sandbox/network";
  */
 export const DEFAULT_EGRESS_DENY_CIDRS: readonly string[] = ALWAYS_BLOCKED_CIDRS;
 
+/**
+ * Link-local and cloud metadata addresses only. For checks that monitor private
+ * networks: IPv6 unique-local addresses are private hosts, like RFC1918, so
+ * only the metadata addresses among them are refused.
+ */
+export const LINK_LOCAL_AND_METADATA_CIDRS: readonly string[] = [
+  "169.254.0.0/16",
+  "fe80::/10",
+  // AWS and GCP instance metadata over IPv6.
+  "fd00:ec2::254/128",
+  "fd20:ce::254/128",
+];
+
+const SSRF_BLOCKED_ERROR_BRAND = Symbol.for("checkstack.backend-api.SsrfBlockedError");
+
 /** Error thrown when a target resolves to a denied egress destination. */
 export class SsrfBlockedError extends Error {
-  constructor(
-    readonly host: string,
-    readonly blockedIp: string,
-    readonly cidr: string,
-  ) {
+  /** Recognized by `instanceof` across copies of this package. */
+  readonly [SSRF_BLOCKED_ERROR_BRAND] = true as const;
+
+  static [Symbol.hasInstance](value: unknown): boolean {
+    return isBrandedInstance({
+      self: this,
+      base: SsrfBlockedError,
+      brand: SSRF_BLOCKED_ERROR_BRAND,
+      value,
+    });
+  }
+
+  readonly host: string;
+  readonly blockedIp: string;
+  readonly cidr: string;
+
+  constructor({
+    host,
+    blockedIp,
+    cidr,
+  }: {
+    host: string;
+    blockedIp: string;
+    cidr: string;
+  }) {
     super(
       `Refusing to connect to ${host}: resolved IP ${blockedIp} is in the ` +
         `denied egress range ${cidr} (cloud-metadata/link-local by default).`,
     );
+    this.host = host;
+    this.blockedIp = blockedIp;
+    this.cidr = cidr;
     this.name = "SsrfBlockedError";
   }
 }
@@ -255,10 +294,13 @@ export function ipInCidr(ip: string, cidr: ParsedCidr): boolean {
  * the default list is well-formed and operator-supplied entries that don't
  * parse simply do not block - they never accidentally allow something).
  */
-export function findBlockingCidr(
-  ip: string,
-  denyCidrs: readonly string[],
-): string | null {
+export function findBlockingCidr({
+  ip,
+  denyCidrs,
+}: {
+  ip: string;
+  denyCidrs: readonly string[];
+}): string | null {
   for (const raw of denyCidrs) {
     const parsed = parseCidr(raw);
     if (parsed === null) continue;
@@ -311,10 +353,16 @@ export async function resolveAndValidateAddresses({
   host,
   denyCidrs = DEFAULT_EGRESS_DENY_CIDRS,
   lookupFn = systemLookup,
+  skipDenied = false,
 }: {
   host: string;
   denyCidrs?: readonly string[];
   lookupFn?: LookupFn;
+  /**
+   * Leave denied addresses of a name out instead of refusing the name, when it
+   * has others. Only for a caller that connects to the returned addresses.
+   */
+  skipDenied?: boolean;
 }): Promise<ResolvedAddresses> {
   // Strip IPv6 brackets if the URL carried them (`[::1]`).
   const bareHost = host.startsWith("[") && host.endsWith("]")
@@ -323,9 +371,9 @@ export async function resolveAndValidateAddresses({
 
   const literalFamily = isIP(bareHost);
   if (literalFamily !== 0) {
-    const blocking = findBlockingCidr(bareHost, denyCidrs);
+    const blocking = findBlockingCidr({ ip: bareHost, denyCidrs });
     if (blocking !== null) {
-      throw new SsrfBlockedError(host, bareHost, blocking);
+      throw new SsrfBlockedError({ host, blockedIp: bareHost, cidr: blocking });
     }
     return {
       host,
@@ -339,16 +387,26 @@ export async function resolveAndValidateAddresses({
   }
 
   // Reject if ANY resolved address is denied (rebind/confusion guard).
+  const allowed: typeof records = [];
+  let denied: SsrfBlockedError | undefined;
   for (const record of records) {
-    const blocking = findBlockingCidr(record.address, denyCidrs);
-    if (blocking !== null) {
-      throw new SsrfBlockedError(host, record.address, blocking);
+    const blocking = findBlockingCidr({ ip: record.address, denyCidrs });
+    if (blocking === null) {
+      allowed.push(record);
+      continue;
     }
+    denied = new SsrfBlockedError({
+      host,
+      blockedIp: record.address,
+      cidr: blocking,
+    });
+    if (!skipDenied) throw denied;
   }
+  if (denied && allowed.length === 0) throw denied;
 
   return {
     host,
-    addresses: records.map((record) => ({
+    addresses: allowed.map((record) => ({
       address: record.address,
       family: isIP(record.address) === 4 ? 4 : 6,
     })),

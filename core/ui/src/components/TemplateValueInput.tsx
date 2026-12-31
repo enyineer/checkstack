@@ -205,12 +205,57 @@ export function containsTemplateDelimiters(value: string): boolean {
   return TEMPLATE_DELIMITER_RE.test(value);
 }
 
+/**
+ * The fix for {@link containsTemplateDelimiters}: drop `{{` / `}}` (and the
+ * spaces just inside them) so `{{ trigger.payload.x }} == 1` becomes
+ * `trigger.payload.x == 1`.
+ */
+export function stripTemplateDelimiters(value: string): string {
+  // `}}` and the whitespace before it, removed by splitting: the equivalent
+  // `/\s*\}\}/g` rescans every whitespace run (quadratic on long runs).
+  const pieces = value.replaceAll(/\{\{\s*/g, "").split("}}");
+  return pieces
+    .map((piece, index) => (index < pieces.length - 1 ? piece.trimEnd() : piece))
+    .join("")
+    .trim();
+}
+
 /** Inline error shown when an expression field wrongly contains `{{ }}`. */
 export const EXPRESSION_DELIMITER_ERROR =
   "Expressions reference fields directly. Remove the {{ }} template delimiters (e.g. artifacts.find.issue_search.found != true).";
 
 /** Muted hint shown on focus so authors know an expression takes no `{{ }}`. */
-const EXPRESSION_HINT = "Reference fields directly, without {{ }}.";
+export const EXPRESSION_HINT = "Type a field path, no {{ }}.";
+
+/** The literal delimiter pair kept together when a caption wraps. */
+const DELIMITER_PAIR = "{{ }}";
+
+/**
+ * Render caption text so the `{{ }}` pair is one unbreakable `<code>` chunk.
+ * Without it a narrow column wraps between `{{` and `}}`, which reads as two
+ * unrelated fragments.
+ */
+export function CaptionWithDelimiters({
+  text,
+}: {
+  text: string;
+}): React.ReactElement {
+  const parts = text.split(DELIMITER_PAIR);
+  return (
+    <>
+      {parts.map((part, index) => (
+        <React.Fragment key={index}>
+          {index > 0 && (
+            <code className="whitespace-nowrap rounded bg-muted px-1 font-mono">
+              {DELIMITER_PAIR}
+            </code>
+          )}
+          {part}
+        </React.Fragment>
+      ))}
+    </>
+  );
+}
 
 export interface TemplateValueInputProps {
   /** DOM id forwarded to the underlying input. */
@@ -218,7 +263,7 @@ export interface TemplateValueInputProps {
   /** Current value. */
   value: string;
   /** Called whenever the value changes. */
-  onChange: (value: string) => void;
+  onValueChange: (value: string) => void;
   /** Placeholder text. */
   placeholder?: string;
   /**
@@ -244,6 +289,24 @@ export interface TemplateValueInputProps {
   disabled?: boolean;
   /** Forwarded to the input. */
   autoFocus?: boolean;
+  /** Accessible name of the input when no `<label>` points at it. */
+  ariaLabel?: string;
+  /**
+   * Receives the underlying input element, so a caller can read the caret or
+   * selection (an "Insert variable" button writes at the caret).
+   */
+  inputRef?: React.Ref<HTMLInputElement>;
+  /** Lets an "Insert variable" button beside the label open the list at the caret. */
+  actionsRef?: React.Ref<TemplateValueInputActions>;
+  /** The form shows a problem at this field. */
+  invalid?: boolean;
+  /** Id of the text that describes the input (its error message). */
+  ariaDescribedBy?: string;
+}
+
+export interface TemplateValueInputActions {
+  /** Write an opening `{{ ` at the caret and offer the variables. */
+  insertVariable: () => void;
 }
 
 /**
@@ -263,7 +326,7 @@ export interface TemplateValueInputProps {
 export const TemplateValueInput: React.FC<TemplateValueInputProps> = ({
   id,
   value,
-  onChange,
+  onValueChange,
   placeholder,
   mode = "template",
   templateProperties,
@@ -271,9 +334,14 @@ export const TemplateValueInput: React.FC<TemplateValueInputProps> = ({
   className,
   disabled,
   autoFocus,
+  ariaLabel,
+  inputRef: externalRef,
+  actionsRef,
+  invalid = false,
+  ariaDescribedBy,
 }) => {
   const [focused, setFocused] = React.useState(false);
-  const inputRef = React.useRef<HTMLInputElement>(null);
+  const inputRef = React.useRef<HTMLInputElement | null>(null);
   const popupRef = React.useRef<HTMLDivElement>(null);
   const itemRefs = React.useRef<Array<HTMLButtonElement | null>>([]);
   const [showPopup, setShowPopup] = React.useState(false);
@@ -316,7 +384,7 @@ export const TemplateValueInput: React.FC<TemplateValueInputProps> = ({
 
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const newValue = event.target.value;
-    onChange(newValue);
+    onValueChange(newValue);
     refresh(newValue, event.target.selectionStart ?? newValue.length);
   };
 
@@ -356,7 +424,7 @@ export const TemplateValueInput: React.FC<TemplateValueInputProps> = ({
       value.slice(0, result.replaceStart) +
       item.insertText +
       value.slice(result.replaceEnd);
-    onChange(newValue);
+    onValueChange(newValue);
     const caret =
       result.replaceStart + item.insertText.length + (item.caretOffset ?? 0);
     setShowPopup(false);
@@ -368,6 +436,23 @@ export const TemplateValueInput: React.FC<TemplateValueInputProps> = ({
       refresh(newValue, caret);
     }, 0);
   };
+
+  React.useImperativeHandle(actionsRef, () => ({
+    insertVariable: () => {
+      const input = inputRef.current;
+      const start = input?.selectionStart ?? value.length;
+      const end = input?.selectionEnd ?? start;
+      const opening = "{{ ";
+      const newValue = value.slice(0, start) + opening + value.slice(end);
+      onValueChange(newValue);
+      const caret = start + opening.length;
+      setTimeout(() => {
+        inputRef.current?.focus();
+        inputRef.current?.setSelectionRange(caret, caret);
+        refresh(newValue, caret);
+      }, 0);
+    },
+  }));
 
   const items = result?.items ?? [];
 
@@ -467,9 +552,13 @@ export const TemplateValueInput: React.FC<TemplateValueInputProps> = ({
   const showHint = mode === "expression" && focused && !syntaxError;
 
   return (
-    <div className={`relative flex-1 ${className ?? ""}`.trim()}>
+    <div className={`relative w-full min-w-0 flex-1 ${className ?? ""}`.trim()}>
       <Input
-        ref={inputRef}
+        ref={(element) => {
+          inputRef.current = element;
+          if (typeof externalRef === "function") externalRef(element);
+          else if (externalRef) externalRef.current = element;
+        }}
         id={id}
         value={value}
         onChange={handleChange}
@@ -481,8 +570,13 @@ export const TemplateValueInput: React.FC<TemplateValueInputProps> = ({
         placeholder={placeholder}
         disabled={disabled}
         autoFocus={autoFocus}
-        invalid={Boolean(syntaxError)}
-        aria-describedby={syntaxError || showHint ? captionId : undefined}
+        aria-label={ariaLabel}
+        invalid={invalid || Boolean(syntaxError)}
+        aria-describedby={
+          [ariaDescribedBy, syntaxError || showHint ? captionId : undefined]
+            .filter(Boolean)
+            .join(" ") || undefined
+        }
         role="combobox"
         aria-autocomplete="list"
         aria-expanded={showPopup && items.length > 0}
@@ -492,13 +586,13 @@ export const TemplateValueInput: React.FC<TemplateValueInputProps> = ({
         <div
           ref={popupRef}
           style={{ maxHeight: placement.maxHeight }}
-          className={`absolute z-50 min-w-full w-max max-w-[min(32rem,calc(100vw-2rem))] overflow-y-auto rounded-md border border-border bg-popover shadow-lg ${
+          className={`absolute z-50 min-w-full w-max max-w-[min(32rem,calc(100vw-2rem))] overflow-y-auto rounded-md border border-border bg-popover shadow-float ${
             placement.openUp ? "bottom-full mb-1" : "top-full mt-1"
           } ${placement.alignRight ? "right-0" : "left-0"}`}
         >
           <div className="p-1">
             {result?.heading && (
-              <p className="px-2 pt-1 text-[10px] uppercase tracking-wide text-muted-foreground/70">
+              <p className="px-2 pt-1 text-xs text-muted-foreground">
                 {result.heading}
               </p>
             )}
@@ -511,7 +605,7 @@ export const TemplateValueInput: React.FC<TemplateValueInputProps> = ({
                 type="button"
                 title={[item.label, item.detail, item.description]
                   .filter(Boolean)
-                  .join("  —  ")}
+                  .join("  -  ")}
                 onMouseDown={(event) => {
                   event.preventDefault();
                   applyItem(item);
@@ -539,11 +633,12 @@ export const TemplateValueInput: React.FC<TemplateValueInputProps> = ({
           </div>
           {/* The highlighted item's description (e.g. where an artifact
               comes from, or what a payload field means) - visible without
-              hovering, pinned below the list while it scrolls. */}
+              hovering, pinned below the list while it scrolls.
+              shell-sticky-ok: pins inside the list */}
           {items[selectedIndex]?.description && (
             <p
               data-testid="template-completion-description"
-              className="sticky bottom-0 border-t border-border bg-popover px-3 py-1.5 text-[11px] leading-snug text-muted-foreground whitespace-normal"
+              className="sticky bottom-0 border-t border-border bg-popover px-3 py-1.5 text-xs leading-snug text-muted-foreground whitespace-normal"
             >
               {items[selectedIndex]?.description}
             </p>
@@ -552,12 +647,21 @@ export const TemplateValueInput: React.FC<TemplateValueInputProps> = ({
       )}
       {syntaxError ? (
         <p id={captionId} role="alert" className="mt-1 text-xs text-destructive">
-          {syntaxError}
+          <CaptionWithDelimiters text={syntaxError} />{" "}
+          {!disabled && (
+            <button
+              type="button"
+              className="font-medium underline underline-offset-2 hover:no-underline"
+              onClick={() => onValueChange(stripTemplateDelimiters(value))}
+            >
+              Remove them for me
+            </button>
+          )}
         </p>
       ) : (
         showHint && (
           <p id={captionId} className="mt-1 text-xs text-muted-foreground">
-            {EXPRESSION_HINT}
+            <CaptionWithDelimiters text={EXPRESSION_HINT} />
           </p>
         )
       )}

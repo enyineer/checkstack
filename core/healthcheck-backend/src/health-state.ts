@@ -1,9 +1,10 @@
 import { and, desc, eq, gte, isNull } from "drizzle-orm";
 import type { SystemHealthStatus } from "@checkstack/healthcheck-common";
-import type { Logger, SafeDatabase } from "@checkstack/backend-api";
-import type { InferClient } from "@checkstack/common";
+import type { SafeDatabase } from "@checkstack/backend-api";
+import type { InferClient, Logger } from "@checkstack/common";
 import { MaintenanceApi } from "@checkstack/maintenance-common";
 import { healthCheckAggregates, healthCheckRuns } from "./schema";
+import { latencySampleCount } from "./aggregation-utils";
 import * as schema from "./schema";
 import {
   countStateTransitionsInWindow,
@@ -222,6 +223,7 @@ export async function computeWindowedMetrics({
       runCount: healthCheckAggregates.runCount,
       healthyCount: healthCheckAggregates.healthyCount,
       latencySumMs: healthCheckAggregates.latencySumMs,
+      latencyCount: healthCheckAggregates.latencyCount,
       p95LatencyMs: healthCheckAggregates.p95LatencyMs,
     })
     .from(healthCheckAggregates)
@@ -241,6 +243,7 @@ export function aggregateWindowedMetrics(
     runCount: number;
     healthyCount: number;
     latencySumMs: number | null;
+    latencyCount?: number | null;
     p95LatencyMs: number | null;
   }>,
 ): {
@@ -261,7 +264,7 @@ export function aggregateWindowedMetrics(
     totalHealthy += b.healthyCount;
     if (b.latencySumMs != null) {
       latencySum += b.latencySumMs;
-      latencyRuns += b.runCount;
+      latencyRuns += latencySampleCount({ ...b, latencyCount: b.latencyCount });
     }
     if (b.p95LatencyMs != null) {
       maxP95 = maxP95 == null ? b.p95LatencyMs : Math.max(maxP95, b.p95LatencyMs);

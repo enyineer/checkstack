@@ -5,21 +5,35 @@
  * runs editor config tests with a counting (non-writing) sink.
  *
  * RLAC note: the caller's grant on the source instance is enforced by
- * `autoAuthMiddleware` from the contract's `instanceAccess` (idParam / listKey /
+ * `autoAuthMiddleware` from the contract's `instanceAccess` (id / listFilter /
  * create / typeScoped). This service adds the SECOND authorization the platform
  * cannot express in a contract: manage on every bound stream, via the owning
  * sink's `assertBindable`. It never re-checks the source grant.
  */
 
+import type {
+  TelemetryPushEndpoint,
+  TelemetrySourceLifecycle,
+} from "@checkstack/telemetry-backend-api";
 import { ORPCError } from "@orpc/server";
 import { and, desc, eq, sql } from "drizzle-orm";
-import { extractErrorMessage, isSecretClearSentinel } from "@checkstack/common";
-import type {
-  AuthUser,
-  EventBus,
-  Logger,
-  RpcClient,
-  SafeDatabase,
+import { z } from "zod";
+import {
+  egressErrorText,
+  extractErrorMessage,
+  isSecretClearSentinel,
+  resolveText,
+  type ReadScope,
+  type Logger,
+} from "@checkstack/common";
+import {
+  emitResourceLifecycle,
+  type AuthUser,
+  type EmitHookFn,
+  type EventBus,
+  type RpcClient,
+  type SafeDatabase,
+  type ScopedTransaction,
 } from "@checkstack/backend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import { createSourceTokenKit, type SourceTokenKit } from "@checkstack/ingest-utils";
@@ -28,10 +42,12 @@ import {
   TELEMETRY_SOURCE_CHANGED,
   telemetryResourceTypes,
   type BindableStream,
+  type PushEndpointDescriptor,
   type CreateTelemetrySource,
   type PushInfo,
   type SourceBinding,
   type SourceTypeDescriptor,
+  TELEMETRY_SIGNALS,
   type TelemetrySignal,
   type TelemetrySource,
   type TestSourceConfigResult,
@@ -40,32 +56,34 @@ import {
 } from "@checkstack/telemetry-common";
 import * as schema from "./schema";
 import { telemetrySources, type TelemetrySourceRow } from "./schema";
-import {
-  telemetryPushTokenInvalidatedHook,
-  telemetrySourceReconcileHook,
-} from "./events";
+import { telemetrySourceReconcileHook } from "./events";
+import { telemetryHooks } from "@checkstack/telemetry-backend-api";
 import {
   listSecretFields,
+  readConfigWithReferences,
   stripSecretsForRead,
   partitionSecretsForWrite,
   type SourceSecretStore,
 } from "./secrets";
+import { assertSourceSecretUse, type StoredSourceConfig } from "./source-secret-access";
+import { runBounded } from "./run-bounded";
 import { createCountingSink } from "./bound-sink";
-import { createGuardedFetch, type GuardedLookupFn } from "@checkstack/backend-api";
+import {
+  createGuardedFetch,
+  readScopeSql,
+  type GuardedLookupFn,
+  notFound,
+} from "@checkstack/backend-api";
 import { clampInterval } from "./reconciler";
 import { webhookPath } from "./webhooks";
 import type { SatelliteBindingAuthorizer } from "./satellite/binding-auth";
-import {
-  toSourceTypeDescriptor,
-  type RegisteredTelemetrySourceType,
-  type TelemetrySinkRegistry,
-  type TelemetrySourceRegistry,
-} from "./extension-points";
+import { toSourceTypeDescriptor, type RegisteredTelemetrySourceType, type TelemetrySinkRegistry, type TelemetrySourceRegistry } from "./extension-points";
 
 /** Default per-run budget for the editor config-test dry run. */
 export const CONFIG_TEST_TIMEOUT_MS = 10_000;
 
 type Db = SafeDatabase<typeof schema>;
+type Tx = ScopedTransaction<typeof schema>;
 
 /** Post-CRUD reconcile hooks (wired to the pull reconciler in setup). */
 export interface SourceReconcileHooks {
@@ -85,29 +103,14 @@ export interface SatelliteConfigPush {
   notifyConfigChanged(input: { satelliteId: string }): void;
 }
 
-/**
- * The narrow source-lifecycle surface a SIGNAL-OWNING plugin consumes (via
- * `telemetrySourceLifecycleRef`) to keep source bindings coherent when it
- * deletes a stream. Dependency direction is preserved: the stream plugin
- * imports the platform and calls IN; the platform never imports a stream plugin.
- */
-export interface TelemetrySourceLifecycle {
-  /**
-   * React to a stream being deleted in the owning plugin: every source bound to
-   * `{ signal, streamId }` has that binding stripped. A source left with NO
-   * bindings is fully deleted (secret cleanup, unschedule, reconcile broadcast,
-   * push-token "revoked"); a source that keeps other bindings is persisted with
-   * the reduced set and its cached push verdict is evicted ("revoked"), since
-   * the removed binding may be embedded in a warm pod's cached verdict.
-   *
-   * Idempotent and best-effort-safe: a `streamId` matching no source is a no-op,
-   * and it is safe to call AFTER the stream row itself is already gone (the
-   * platform only touches its own `telemetry_sources` rows).
-   */
-  handleStreamDeleted(input: {
-    signal: TelemetrySignal;
-    streamId: string;
-  }): Promise<void>;
+/** Resolve a push type's translatable endpoint labels for the wire. */
+function resolvePushEndpoints(
+  endpoints: readonly TelemetryPushEndpoint[],
+): PushEndpointDescriptor[] {
+  return endpoints.map((endpoint) => ({
+    ...endpoint,
+    label: resolveText(endpoint.label),
+  }));
 }
 
 export interface TelemetryService extends TelemetrySourceLifecycle {
@@ -133,15 +136,18 @@ export interface TelemetryService extends TelemetrySourceLifecycle {
     streamId?: string;
     signal?: TelemetrySignal;
     sourceTypeId?: string;
+    /** The caller's read scope: applied in the query. Absent = trusted internal read. */
+    scope?: ReadScope;
   }): Promise<{ sources: TelemetrySource[] }>;
   /**
-   * List the streams the caller may BIND for a signal (binding editor picker).
+   * List the streams the caller may BIND for a signal, or for every signal
+   * when none is given (binding editor picker, names on confirm cards).
    * Delegates to the signal's sink, which filters by its own access rules;
    * yields an empty list when no sink is registered or the sink has not adopted
    * the optional lister yet.
    */
   listBindableStreams(input: {
-    signal: TelemetrySignal;
+    signal?: TelemetrySignal;
     user: AuthUser | undefined;
   }): Promise<{ streams: BindableStream[] }>;
   rotateWebhookSecret(input: { id: string }): Promise<WebhookInfo>;
@@ -161,6 +167,8 @@ export interface TelemetryService extends TelemetrySourceLifecycle {
     sourceTypeId: string;
     config: Record<string, unknown>;
     sourceId?: string;
+    /** The caller: decides which secrets the test may send where. */
+    user: AuthUser | undefined;
   }): Promise<TestSourceConfigResult>;
   /**
    * Enabled instances bound to a satellite, for the satellite pull-capability
@@ -177,6 +185,12 @@ export interface TelemetryService extends TelemetrySourceLifecycle {
 // =============================================================================
 
 /** Reject a binding for a signal the type cannot emit. */
+/** An `EmitHookFn` over the plugin-bound event bus. */
+function busEmitter({ eventBus }: { eventBus: Pick<EventBus, "emit"> }): EmitHookFn {
+  return ({ hook, payload, tx }) =>
+    eventBus.emit({ hook, payload, ...(tx ? { tx } : {}) });
+}
+
 export function assertSignalsSubset({
   type,
   bindings,
@@ -223,6 +237,53 @@ export async function assertBindingsAuthorized({
   }
 }
 
+/**
+ * A derive source copies the records of its INPUT stream into the bound ones,
+ * so the caller must be able to manage that stream too. Asked of the stream's
+ * owner, like a binding.
+ */
+export async function assertInputStreamAuthorized({
+  type,
+  config,
+  bindings,
+  stored,
+  sinkRegistry,
+  user,
+}: {
+  type: RegisteredTelemetrySourceType;
+  /** The parsed config about to be saved. */
+  config: Record<string, unknown>;
+  /** The bindings about to be saved. */
+  bindings: SourceBinding[];
+  /**
+   * What is saved. The same input stream into the same streams, or fewer, was
+   * authorized before; a new output stream shows the records to other people.
+   */
+  stored?: { config: Record<string, unknown>; bindings: SourceBinding[] };
+  sinkRegistry: TelemetrySinkRegistry;
+  user: AuthUser | undefined;
+}): Promise<void> {
+  if (!type.derive) return;
+  const streamId = type.derive.getInputStreamId(config);
+  const addsOutput = bindings.some(
+    (binding) =>
+      !stored?.bindings.some(
+        (b) => b.signal === binding.signal && b.streamId === binding.streamId,
+      ),
+  );
+  if (stored && !addsOutput) {
+    const before = type.config.safeValidate(stored.config);
+    if (before.success && type.derive.getInputStreamId(before.data) === streamId) {
+      return;
+    }
+  }
+  await assertBindingsAuthorized({
+    bindings: [{ signal: type.derive.fromSignal, streamId }],
+    sinkRegistry,
+    user,
+  });
+}
+
 // =============================================================================
 // SERVICE
 // =============================================================================
@@ -239,9 +300,11 @@ export function createTelemetryService({
   assertSatelliteBindable,
   satellitePush,
   rpcClient,
+  onSourceDeleted,
   logger,
   now = () => new Date(),
   lookupFn,
+  configTestTimeoutMs = CONFIG_TEST_TIMEOUT_MS,
 }: {
   db: Db;
   sourceRegistry: TelemetrySourceRegistry;
@@ -269,12 +332,18 @@ export function createTelemetryService({
    * it; when absent, grant cleanup is skipped with a warning.
    */
   rpcClient?: RpcClient;
+  /** Called once a source is purged (its problems go with it). Must not throw. */
+  onSourceDeleted?: (args: { sourceId: string }) => Promise<void>;
   logger: Logger;
   now?: () => Date;
   /** DNS resolver seam for guarded fetch in the config test (tests inject). */
   lookupFn?: GuardedLookupFn;
+  /** Longest run of a config test (tests shorten it). */
+  configTestTimeoutMs?: number;
 }): TelemetryService {
   const secretStore = internalSecretsStore;
+  const toDto = (row: TelemetrySourceRow): TelemetrySource =>
+    mapRow({ row, type: sourceRegistry.get(row.sourceTypeId) });
 
   /**
    * One {@link SourceTokenKit} per push token prefix, built lazily and memoized
@@ -293,7 +362,7 @@ export function createTelemetryService({
 
   /**
    * Emit the cross-pod push-token invalidation hook so every endpoint owner's
-   * ingest-auth caches converge (see {@link telemetryPushTokenInvalidatedHook}).
+   * ingest-auth caches converge (see {@link telemetryHooks.pushTokenInvalidated}).
    * Best-effort: a bus failure is logged and never fails the mutation; the 60s
    * positive-cache TTL bounds the stale window if the event is lost.
    */
@@ -304,7 +373,7 @@ export function createTelemetryService({
     reason: "minted" | "revoked";
   }): Promise<void> {
     try {
-      await eventBus?.emit(telemetryPushTokenInvalidatedHook, input);
+      await eventBus?.emit({ hook: telemetryHooks.pushTokenInvalidated, payload: input });
     } catch (error) {
       logger.warn(
         `telemetry: failed to emit push-token invalidation (${input.reason}) for ${input.sourceId}: ${String(error)}`,
@@ -322,6 +391,24 @@ export function createTelemetryService({
     return type;
   }
 
+  /** A saved config as {@link assertSourceSecretUse} compares a write with it. */
+  async function storedForSecretCheck({
+    type,
+    config,
+    sourceId,
+  }: {
+    type: RegisteredTelemetrySourceType;
+    config: Record<string, unknown>;
+    sourceId: string;
+  }): Promise<StoredSourceConfig> {
+    return readConfigWithReferences({
+      storedConfig: config,
+      sourceId,
+      secretFields: listSecretFields(type.config.schema),
+      secretStore,
+    });
+  }
+
   async function loadRowOrThrow(id: string): Promise<TelemetrySourceRow> {
     const [row] = await db
       .select()
@@ -329,18 +416,76 @@ export function createTelemetryService({
       .where(eq(telemetrySources.id, id))
       .limit(1);
     if (!row) {
-      throw new ORPCError("NOT_FOUND", { message: "Source not found" });
+      throw notFound({ what: "Source" });
     }
     return row;
   }
 
-  async function broadcastChanged(
-    sourceId: string,
-    reason: "created" | "updated" | "deleted",
-  ): Promise<void> {
+  /**
+   * Record the generic `core.resource.<reason>` lifecycle event (ids only)
+   * THROUGH `tx`, the transaction doing the source write, so the outbox row
+   * commits or rolls back with it. Call it as the LAST statement of the write
+   * transaction. Every create / update / delete / token rotation / stream-unbind
+   * funnels through here, so no write path can forget the lifecycle event.
+   * `changedFields` names what an `updated` touched.
+   */
+  async function recordLifecycle({
+    tx,
+    sourceId,
+    reason,
+    changedFields,
+  }: {
+    tx: Tx;
+    sourceId: string;
+    reason: "created" | "updated" | "deleted";
+    changedFields?: readonly string[];
+  }): Promise<void> {
+    if (!eventBus) return;
+    const emitHook = busEmitter({ eventBus });
+    if (reason === "created") {
+      await emitResourceLifecycle({
+        emitHook,
+        event: "created",
+        resourceType: telemetryResourceTypes.source,
+        ids: [sourceId],
+        tx,
+      });
+    } else if (reason === "updated") {
+      await emitResourceLifecycle({
+        emitHook,
+        event: "updated",
+        resourceType: telemetryResourceTypes.source,
+        ids: [sourceId],
+        changedFields,
+        tx,
+      });
+    } else {
+      await emitResourceLifecycle({
+        emitHook,
+        event: "deleted",
+        resourceType: telemetryResourceTypes.source,
+        ids: [sourceId],
+        tx,
+      });
+    }
+  }
+
+  /**
+   * Announce a COMMITTED source write to the non-outbox consumers: the frontend
+   * signal and the cross-pod reconcile request. Runs AFTER the write
+   * transaction commits (the lifecycle event itself is recorded inside it, see
+   * {@link recordLifecycle}).
+   */
+  async function broadcastChanged({
+    sourceId,
+    reason,
+  }: {
+    sourceId: string;
+    reason: "created" | "updated" | "deleted";
+  }): Promise<void> {
     // Frontend-facing signal (query invalidation).
     try {
-      await signalService.broadcast(TELEMETRY_SOURCE_CHANGED, { sourceId });
+      await signalService.broadcast({ signal: TELEMETRY_SOURCE_CHANGED, payload: { sourceId } });
     } catch (error) {
       logger.warn(
         `telemetry: failed to broadcast source_changed for ${sourceId}: ${String(error)}`,
@@ -349,7 +494,7 @@ export function createTelemetryService({
     // Backend cross-pod path (listener convergence). Best-effort: a manager's
     // own boot reconcile is the backstop if the bus is delayed.
     try {
-      await eventBus?.emit(telemetrySourceReconcileHook, { sourceId, reason });
+      await eventBus?.emit({ hook: telemetrySourceReconcileHook, payload: { sourceId, reason } });
     } catch (error) {
       logger.warn(
         `telemetry: failed to emit source-changed hook for ${sourceId}: ${String(error)}`,
@@ -376,9 +521,12 @@ export function createTelemetryService({
    * exact same teardown path.
    */
   async function purgeSource(existing: TelemetrySourceRow): Promise<void> {
-    await db
-      .delete(telemetrySources)
-      .where(eq(telemetrySources.id, existing.id));
+    await db.transaction(async (tx) => {
+      await tx
+        .delete(telemetrySources)
+        .where(eq(telemetrySources.id, existing.id));
+      await recordLifecycle({ tx, sourceId: existing.id, reason: "deleted" });
+    });
     try {
       await secretStore.clearAll({
         config: existing.config,
@@ -393,7 +541,7 @@ export function createTelemetryService({
       );
     }
     await reconcile.unscheduleSource({ sourceId: existing.id });
-    await broadcastChanged(existing.id, "deleted");
+    await broadcastChanged({ sourceId: existing.id, reason: "deleted" });
     // Delete the source's team relations so no grant orphans remain. Idempotent
     // (deletes every tuple for the object; a second call is a no-op), so it is
     // safe on BOTH the RPC delete path and the stream-deletion cascade.
@@ -409,6 +557,7 @@ export function createTelemetryService({
       });
     }
     notifySatellites([existing.satelliteId]);
+    await onSourceDeleted?.({ sourceId: existing.id });
   }
 
   /**
@@ -446,12 +595,20 @@ export function createTelemetryService({
     existing: TelemetrySourceRow,
     remaining: SourceBinding[],
   ): Promise<void> {
-    await db
-      .update(telemetrySources)
-      .set({ bindings: remaining, updatedAt: now() })
-      .where(eq(telemetrySources.id, existing.id));
+    await db.transaction(async (tx) => {
+      await tx
+        .update(telemetrySources)
+        .set({ bindings: remaining, updatedAt: now() })
+        .where(eq(telemetrySources.id, existing.id));
+      await recordLifecycle({
+        tx,
+        sourceId: existing.id,
+        reason: "updated",
+        changedFields: ["bindings"],
+      });
+    });
     await reconcile.scheduleSource({ sourceId: existing.id });
-    await broadcastChanged(existing.id, "updated");
+    await broadcastChanged({ sourceId: existing.id, reason: "updated" });
     if (existing.pushTokenHash) {
       await emitPushTokenInvalidated({
         sourceTypeId: existing.sourceTypeId,
@@ -483,14 +640,28 @@ export function createTelemetryService({
         user,
       });
 
+      assertSourceSecretUse({
+        user,
+        schema: type.config.schema,
+        stored: undefined,
+        incoming: input.config,
+      });
+
       const id = crypto.randomUUID();
-      const secretFields = listSecretFields(type.configSchema);
+      const secretFields = listSecretFields(type.config.schema);
       const { configToStore, toStore } = partitionSecretsForWrite({
         incomingConfig: input.config,
         secretFields,
         sourceId: id,
       });
       const parsedConfig = parseConfig({ type, config: configToStore });
+      await assertInputStreamAuthorized({
+        type,
+        config: parsedConfig,
+        bindings: input.bindings,
+        sinkRegistry,
+        user,
+      });
 
       const intervalSeconds = resolveInterval({
         type,
@@ -513,10 +684,10 @@ export function createTelemetryService({
         webhookSecretHash = generated.tokenHash;
         webhookSecretPrefix = generated.tokenPrefix;
         webhook = { path: webhookPath(id), secret: generated.secret };
-        // A signature-verifying type needs the RAW secret as the HMAC key, so
-        // store it encrypted at rest (hash-only storage cannot key an HMAC).
+        // A type that verifies signatures needs the RAW secret as the key, so
+        // store it encrypted at rest (a hash cannot verify a signature).
         // Plain-secret types keep hash-only storage.
-        if (type.webhook.signature) {
+        if (needsRawWebhookSecret(type)) {
           await secretStore.setWebhookSecret({
             sourceId: id,
             secret: generated.secret,
@@ -536,13 +707,14 @@ export function createTelemetryService({
         });
         pushTokenHash = generated.tokenHash;
         pushTokenPrefix = generated.tokenPrefix;
-        push = { token: generated.secret, endpoints: type.push.endpoints };
+        push = { token: generated.secret, endpoints: resolvePushEndpoints(type.push.endpoints) };
       }
 
       await secretStore.apply({ sourceId: id, toStore, toClear: [] });
 
       const createdAt = now();
-      const [row] = await db
+      const row = await db.transaction(async (tx) => {
+        const [inserted] = await tx
         .insert(telemetrySources)
         .values({
           id,
@@ -562,14 +734,17 @@ export function createTelemetryService({
           updatedAt: createdAt,
         })
         .returning();
-      if (!row) {
-        throw new ORPCError("INTERNAL_SERVER_ERROR", {
-          message: "Failed to create source",
-        });
-      }
+        if (!inserted) {
+          throw new ORPCError("INTERNAL_SERVER_ERROR", {
+            message: "Failed to create source",
+          });
+        }
+        await recordLifecycle({ tx, sourceId: id, reason: "created" });
+        return inserted;
+      });
 
       await reconcile.scheduleSource({ sourceId: id });
-      await broadcastChanged(id, "created");
+      await broadcastChanged({ sourceId: id, reason: "created" });
       // A freshly-minted push token: clear any negative cache on every pod so a
       // shipper using it immediately is not shadowed by a miss ("minted" maps to
       // a `clearNegative`, a safe no-op even if the instance starts disabled).
@@ -583,7 +758,7 @@ export function createTelemetryService({
       }
       notifySatellites([satelliteId]);
       const [enriched] = await enrichBindingStreamNames({
-        sources: [mapRow(row)],
+        sources: [toDto(row)],
         sinkRegistry,
         logger,
       });
@@ -609,16 +784,36 @@ export function createTelemetryService({
 
       // Config: replace, but keep omitted secrets and clear explicit-null ones.
       let nextConfig = existing.config;
+      let secretChanges: Pick<
+        ReturnType<typeof partitionSecretsForWrite>,
+        "toStore" | "toClear"
+      > = { toStore: [], toClear: [] };
       if (body.config) {
-        const secretFields = listSecretFields(type.configSchema);
+        const secretFields = listSecretFields(type.config.schema);
+        assertSourceSecretUse({
+          user,
+          schema: type.config.schema,
+          stored: await storedForSecretCheck({ type, config: existing.config, sourceId: id }),
+          incoming: body.config,
+        });
         const { configToStore, toStore, toClear } = partitionSecretsForWrite({
           incomingConfig: body.config,
           storedConfig: existing.config,
           secretFields,
           sourceId: id,
         });
-        nextConfig = parseConfig({ type, config: configToStore });
-        await secretStore.apply({ sourceId: id, toStore, toClear });
+        nextConfig = parseConfig({ type, config: configToStore, stored: existing.config });
+        secretChanges = { toStore, toClear };
+      }
+      if (body.config || body.bindings) {
+        await assertInputStreamAuthorized({
+          type,
+          config: nextConfig,
+          bindings: body.bindings ?? existing.bindings,
+          stored: existing,
+          sinkRegistry,
+          user,
+        });
       }
 
       const intervalSeconds =
@@ -640,7 +835,18 @@ export function createTelemetryService({
         });
       }
 
-      const [row] = await db
+      // Only once every check passed: a refused save must not change a secret.
+      await secretStore.apply({
+        sourceId: id,
+        toStore: secretChanges.toStore,
+        toClear: [],
+      });
+
+      const changedFields = Object.entries(body)
+        .filter(([, value]) => value !== undefined)
+        .map(([field]) => field);
+      const row = await db.transaction(async (tx) => {
+        const [updated] = await tx
         .update(telemetrySources)
         .set({
           name: body.name ?? existing.name,
@@ -657,12 +863,32 @@ export function createTelemetryService({
         })
         .where(eq(telemetrySources.id, id))
         .returning();
-      if (!row) {
-        throw new ORPCError("NOT_FOUND", { message: "Source not found" });
+        if (!updated) {
+          throw notFound({ what: "Source" });
+        }
+        await recordLifecycle({
+          tx,
+          sourceId: id,
+          reason: "updated",
+          changedFields,
+        });
+        return updated;
+      });
+      // After the row stopped naming them, so a failed save keeps them.
+      try {
+        await secretStore.apply({
+          sourceId: id,
+          toStore: [],
+          toClear: secretChanges.toClear,
+        });
+      } catch (error) {
+        logger.warn(
+          `telemetry: failed to remove unused secrets of source ${id}: ${extractErrorMessage(error)}`,
+        );
       }
 
       await reconcile.scheduleSource({ sourceId: id });
-      await broadcastChanged(id, "updated");
+      await broadcastChanged({ sourceId: id, reason: "updated" });
       // Push-token cache coherence for the CURRENT hash. Two independent causes,
       // both eviction-driven (a cached ingest verdict embeds the bound streamId):
       //   - BINDINGS changed (re-bind stream A->B, fix empty bindings): the warm
@@ -701,7 +927,7 @@ export function createTelemetryService({
       // Re-push to BOTH the old and new satellite on a move (either may be null).
       notifySatellites([existing.satelliteId, satelliteId]);
       const [enriched] = await enrichBindingStreamNames({
-        sources: [mapRow(row)],
+        sources: [toDto(row)],
         sinkRegistry,
         logger,
       });
@@ -740,7 +966,7 @@ export function createTelemetryService({
 
     async getSource({ id }) {
       const [enriched] = await enrichBindingStreamNames({
-        sources: [mapRow(await loadRowOrThrow(id))],
+        sources: [toDto(await loadRowOrThrow(id))],
         sinkRegistry,
         logger,
       });
@@ -752,14 +978,19 @@ export function createTelemetryService({
         .select()
         .from(telemetrySources)
         .where(
-          input?.sourceTypeId
-            ? eq(telemetrySources.sourceTypeId, input.sourceTypeId)
-            : undefined,
+          and(
+            input?.sourceTypeId
+              ? eq(telemetrySources.sourceTypeId, input.sourceTypeId)
+              : undefined,
+            input?.scope
+              ? readScopeSql({ scope: input.scope, column: telemetrySources.id })
+              : undefined,
+          ),
         )
         .orderBy(desc(telemetrySources.createdAt));
 
       const filtered = rows
-        .map((row) => mapRow(row))
+        .map((row) => toDto(row))
         .filter((source) => matchesBindingFilter({ source, input }));
       // ONE describeStreams call per signal across the WHOLE filtered set.
       const sources = await enrichBindingStreamNames({
@@ -781,11 +1012,16 @@ export function createTelemetryService({
           ),
         )
         .orderBy(desc(telemetrySources.createdAt));
-      return { sources: rows.map((row) => mapRow(row)) };
+      return { sources: rows.map((row) => toDto(row)) };
     },
 
     async listBindableStreams({ signal, user }) {
-      return resolveBindableStreams({ sinkRegistry, signal, user, logger });
+      const lists = await Promise.all(
+        (signal ? [signal] : TELEMETRY_SIGNALS).map((of) =>
+          resolveBindableStreams({ sinkRegistry, signal: of, user, logger }),
+        ),
+      );
+      return { streams: lists.flatMap(({ streams }) => streams) };
     },
 
     async rotateWebhookSecret({ id }) {
@@ -797,20 +1033,30 @@ export function createTelemetryService({
         });
       }
       const generated = webhookKit.generateToken({ resourceId: id });
-      await db
-        .update(telemetrySources)
-        .set({
-          webhookSecretHash: generated.tokenHash,
-          webhookSecretPrefix: generated.tokenPrefix,
-          updatedAt: now(),
-        })
-        .where(eq(telemetrySources.id, id));
-      // Rotate the encrypted HMAC key too, so signatures minted from the old
-      // secret stop verifying (signature-verifying types only).
-      if (type.webhook.signature) {
+      await db.transaction(async (tx) => {
+        await tx
+          .update(telemetrySources)
+          .set({
+            webhookSecretHash: generated.tokenHash,
+            webhookSecretPrefix: generated.tokenPrefix,
+            // An error without failed runs was about the old secret.
+            lastError: sql`CASE WHEN ${telemetrySources.consecutiveFailures} > 0 THEN ${telemetrySources.lastError} END`,
+            updatedAt: now(),
+          })
+          .where(eq(telemetrySources.id, id));
+        await recordLifecycle({
+          tx,
+          sourceId: id,
+          reason: "updated",
+          changedFields: ["webhookSecret"],
+        });
+      });
+      // Rotate the encrypted key too, so signatures made with the old secret
+      // stop verifying (types that verify signatures only).
+      if (needsRawWebhookSecret(type)) {
         await secretStore.setWebhookSecret({ sourceId: id, secret: generated.secret });
       }
-      await broadcastChanged(id, "updated");
+      await broadcastChanged({ sourceId: id, reason: "updated" });
       return { path: webhookPath(id), secret: generated.secret };
     },
 
@@ -826,14 +1072,22 @@ export function createTelemetryService({
       const generated = pushKitFor(type.push.tokenPrefix).generateToken({
         resourceId: id,
       });
-      await db
-        .update(telemetrySources)
-        .set({
-          pushTokenHash: generated.tokenHash,
-          pushTokenPrefix: generated.tokenPrefix,
-          updatedAt: now(),
-        })
-        .where(eq(telemetrySources.id, id));
+      await db.transaction(async (tx) => {
+        await tx
+          .update(telemetrySources)
+          .set({
+            pushTokenHash: generated.tokenHash,
+            pushTokenPrefix: generated.tokenPrefix,
+            updatedAt: now(),
+          })
+          .where(eq(telemetrySources.id, id));
+        await recordLifecycle({
+          tx,
+          sourceId: id,
+          reason: "updated",
+          changedFields: ["pushToken"],
+        });
+      });
       // Revoke the OLD hash first (consumers evict its positive verdict + miss
       // marker), then mint the NEW one (consumers clear the negative cache).
       // This does NOT make the old token stop verifying instantly: warm pods
@@ -854,8 +1108,8 @@ export function createTelemetryService({
         tokenHash: generated.tokenHash,
         reason: "minted",
       });
-      await broadcastChanged(id, "updated");
-      return { token: generated.secret, endpoints: type.push.endpoints };
+      await broadcastChanged({ sourceId: id, reason: "updated" });
+      return { token: generated.secret, endpoints: resolvePushEndpoints(type.push.endpoints) };
     },
 
     async resolveRunnableConfig({ sourceId, sourceTypeId, config }) {
@@ -863,7 +1117,7 @@ export function createTelemetryService({
       return resolveRunnableConfig({ type, config, sourceId, secretStore });
     },
 
-    async runConfigTest({ sourceTypeId, config, sourceId }) {
+    async runConfigTest({ sourceTypeId, config, sourceId, user }) {
       const type = sourceRegistry.get(sourceTypeId);
       if (!type) {
         return { supported: false, ok: false, message: "Unknown source type" };
@@ -875,6 +1129,21 @@ export function createTelemetryService({
           message: "This source type has no pull connection test",
         };
       }
+
+      const row = sourceId ? await loadRowOrThrow(sourceId) : undefined;
+      if (row && row.sourceTypeId !== sourceTypeId) {
+        throw new ORPCError("BAD_REQUEST", {
+          message: "This source is of another type. Test it with its own type.",
+        });
+      }
+      assertSourceSecretUse({
+        user,
+        schema: type.config.schema,
+        stored:
+          row &&
+          (await storedForSecretCheck({ type, config: row.config, sourceId: row.id })),
+        incoming: config,
+      });
 
       // A cleared secret arrives as the SECRET_CLEAR_SENTINEL (the frontend's
       // "clear this field" signal). Drop those entries and remember them so a
@@ -891,36 +1160,29 @@ export function createTelemetryService({
         }
         effectiveConfig[key] = value;
       }
-      // Merge stored secrets ONLY for omitted keys when testing an existing
-      // source (the caller's manage grant on it is verified in the router).
-      // Fields the caller explicitly cleared are excluded from resolution, so
-      // their stored secret is neither pulled from the store nor merged back in.
-      if (sourceId) {
-        const [row] = await db
-          .select({ config: telemetrySources.config })
-          .from(telemetrySources)
-          .where(eq(telemetrySources.id, sourceId))
-          .limit(1);
-        if (row) {
-          const storedForMerge: Record<string, unknown> = {};
-          for (const [key, value] of Object.entries(row.config)) {
-            if (!clearedSecretFields.has(key)) storedForMerge[key] = value;
-          }
-          const resolvedStored = await secretStore.resolve({
-            config: storedForMerge,
-            sourceId,
-          });
-          for (const [key, value] of Object.entries(resolvedStored)) {
-            if (effectiveConfig[key] === undefined) {
-              effectiveConfig[key] = value;
-            }
+      // Fill what the caller left out from the stored source. A blank secret
+      // keeps the stored one, as in a save; a field the caller cleared is
+      // neither read from the store nor filled in again.
+      if (row) {
+        const storedForMerge = Object.fromEntries(
+          Object.entries(row.config).filter(([key]) => !clearedSecretFields.has(key)),
+        );
+        const resolvedStored = await secretStore.resolve({
+          config: storedForMerge,
+          sourceId: row.id,
+        });
+        const secretFields = new Set(listSecretFields(type.config.schema));
+        for (const [key, value] of Object.entries(resolvedStored)) {
+          const sent = effectiveConfig[key];
+          if (sent === undefined || (sent === "" && secretFields.has(key))) {
+            effectiveConfig[key] = value;
           }
         }
       }
 
       let parsedConfig: unknown;
       try {
-        parsedConfig = type.configSchema.parse(effectiveConfig);
+        parsedConfig = type.config.validate(effectiveConfig);
       } catch (error) {
         return { supported: true, ok: false, message: safeMessage(error) };
       }
@@ -930,18 +1192,19 @@ export function createTelemetryService({
         logger,
         ...(lookupFn === undefined ? {} : { lookupFn }),
       });
-      const controller = new AbortController();
-      const timer = setTimeout(
-        () => controller.abort(),
-        CONFIG_TEST_TIMEOUT_MS,
-      );
+      const { pull } = type;
       try {
-        await type.pull.execute({
-          config: parsedConfig,
-          sink,
-          fetch: fetchImpl,
-          logger,
-          abortSignal: controller.signal,
+        await runBounded({
+          timeoutMs: configTestTimeoutMs,
+          timeoutMessage: `Connection test timed out after ${configTestTimeoutMs}ms`,
+          run: async (abortSignal) =>
+            pull.execute({
+              config: parsedConfig,
+              sink,
+              fetch: fetchImpl,
+              logger,
+              abortSignal,
+            }),
         });
         const counts = getCounts();
         // The contract's `recordCounts` is a full per-signal record; fill
@@ -951,14 +1214,14 @@ export function createTelemetryService({
           metrics: counts.metrics ?? 0,
           traces: counts.traces ?? 0,
         };
-        return { supported: true, ok: true, recordCounts };
+        return {
+          supported: true,
+          ok: true,
+          message: "Connection ok.",
+          recordCounts,
+        };
       } catch (error) {
-        const message = controller.signal.aborted
-          ? `Connection test timed out after ${CONFIG_TEST_TIMEOUT_MS}ms`
-          : safeMessage(error);
-        return { supported: true, ok: false, message };
-      } finally {
-        clearTimeout(timer);
+        return { supported: true, ok: false, message: safeMessage(error) };
       }
     },
   };
@@ -989,6 +1252,14 @@ function resolveInterval({
   });
 }
 
+/**
+ * A type that verifies signatures (`signature` or its own `verify`) needs the
+ * webhook secret itself. Every other type is checked against the stored hash.
+ */
+function needsRawWebhookSecret(type: RegisteredTelemetrySourceType): boolean {
+  return Boolean(type.webhook?.signature || type.webhook?.verify);
+}
+
 /** Reject a satellite binding on a type that does not support satellites. */
 function assertSatelliteAllowed({
   type,
@@ -1008,14 +1279,20 @@ function assertSatelliteAllowed({
 function parseConfig({
   type,
   config,
+  stored,
 }: {
   type: RegisteredTelemetrySourceType;
   config: Record<string, unknown>;
+  /** The stored config of an edited source: its values may stay above a tightened limit. */
+  stored?: Record<string, unknown>;
 }): Record<string, unknown> {
-  const result = type.configSchema.safeParse(config);
-  if (!result.success) {
+  let parsed: unknown;
+  try {
+    parsed = type.config.validateUpdate({ data: config, stored });
+  } catch (error) {
+    if (!(error instanceof z.ZodError)) throw error;
     throw new ORPCError("BAD_REQUEST", {
-      message: `Invalid source config: ${result.error.issues
+      message: `Invalid source config: ${error.issues
         .map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`)
         .join("; ")}`,
     });
@@ -1024,7 +1301,7 @@ function parseConfig({
   // config is always a JSON object persisted to the jsonb column; narrow it for
   // storage. (Unavoidable cast: the registry stores config schemas signal- and
   // config-erased.)
-  return result.data as Record<string, unknown>;
+  return parsed as Record<string, unknown>;
 }
 
 /**
@@ -1045,7 +1322,7 @@ export async function resolveRunnableConfig({
   secretStore: SourceSecretStore;
 }): Promise<unknown> {
   const resolved = await secretStore.resolve({ config, sourceId });
-  return parseConfig({ type, config: resolved });
+  return parseConfig({ type, config: resolved, stored: resolved });
 }
 
 /**
@@ -1203,11 +1480,18 @@ export async function listSatelliteBoundSourceRows({
     .orderBy(desc(telemetrySources.createdAt));
 }
 
-/** Map a row to the read DTO, stripping secret markers. */
-export function mapRow(row: TelemetrySourceRow): TelemetrySource {
+/** Map a row to the read DTO, stripping its secrets (`type`: its registered source type). */
+export function mapRow({
+  row,
+  type,
+}: {
+  row: TelemetrySourceRow;
+  type: Pick<RegisteredTelemetrySourceType, "config"> | undefined;
+}): TelemetrySource {
   const { config, storedSecretFields } = stripSecretsForRead({
     storedConfig: row.config,
     sourceId: row.id,
+    secretFields: type ? listSecretFields(type.config.schema) : undefined,
   });
   return {
     id: row.id,
@@ -1233,7 +1517,7 @@ export function mapRow(row: TelemetrySourceRow): TelemetrySource {
 
 /**
  * Order-independent equality of two binding sets (at most one binding per
- * signal, so a `signal streamId` key set comparison is exact). Used to
+ * signal, so a `signal`, NUL, `streamId` key set comparison is exact). Used to
  * detect a binding change on update so the push-token verdict is evicted.
  */
 export function sourceBindingsEqual(
@@ -1243,7 +1527,7 @@ export function sourceBindingsEqual(
   if (a.length !== b.length) return false;
   const key = (list: SourceBinding[]) =>
     list
-      .map((x) => `${x.signal} ${x.streamId}`)
+      .map((x) => `${x.signal}\u0000${x.streamId}`)
       .toSorted()
       .join("|");
   return key(a) === key(b);
@@ -1270,6 +1554,6 @@ function matchesBindingFilter({
 function safeMessage(error: unknown): string {
   // The message is the source/guard's own text (e.g. "connection refused",
   // "scheme not allowed"); it never contains config values.
-  const message = extractErrorMessage(error);
+  const message = egressErrorText({ error });
   return message.length > 0 ? message : "Connection test failed";
 }

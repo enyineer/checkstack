@@ -20,12 +20,12 @@
 
 import type {
   SafeDatabase,
-  Logger,
   RpcService,
   EventBus,
   HookUnsubscribe,
   InstanceRuntime,
 } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { CacheManager } from "@checkstack/cache-api";
 import type { CachedScope } from "@checkstack/cache-utils";
 import type { SignalService } from "@checkstack/signal-common";
@@ -35,13 +35,14 @@ import {
   createIngestTokenCache,
   ingestTokenCacheKey,
   ingestTokenMissKey,
+  MAX_COMPRESSED_BYTES,
   type IngestAuthenticator,
 } from "@checkstack/ingest-utils";
 import {
-  telemetryPushTokenInvalidatedHook,
+  telemetryHooks,
   type PushTokenVerifier,
   type TelemetryPushTokenInvalidatedPayload,
-} from "@checkstack/telemetry-backend";
+} from "@checkstack/telemetry-backend-api";
 import { pluginMetadata } from "@checkstack/tracestream-common";
 import type * as schema from "../schema";
 import type { Storage } from "../storage";
@@ -54,7 +55,7 @@ import { createStreamConfigResolver, type StreamConfigResolver } from "./stream-
 import { createIngestPipeline, type IngestPipeline } from "./pipeline";
 import { createOtlpTracesHandler } from "./endpoints/otlp";
 import { createNativeTracesHandler } from "./endpoints/native";
-import type { SatelliteCapabilityHandler } from "@checkstack/satellite-backend";
+import type { SatelliteCapabilityHandler } from "@checkstack/satellite-backend-api";
 import { createTracestreamSatelliteCapabilityHandler } from "../satellite/handler";
 
 export interface RegisterIngestDeps {
@@ -132,12 +133,12 @@ export async function applyPushTokenInvalidation({
   // revoked: the positive verdict lives only in the shared cache (no pod-local
   // positive LRU), so a shared delete reaches every pod at once.
   try {
-    await cache.provider.delete(ingestTokenCacheKey(tokenHash));
+    await cache.provider.delete({ key: ingestTokenCacheKey(tokenHash) });
   } catch {
     // best-effort; the 60s positive TTL bounds the stale window.
   }
   try {
-    await cache.provider.delete(ingestTokenMissKey(tokenHash));
+    await cache.provider.delete({ key: ingestTokenMissKey(tokenHash) });
   } catch {
     // best-effort; the short negative TTL is the robust guarantee.
   }
@@ -197,13 +198,17 @@ export function registerIngest(deps: RegisterIngestDeps): IngestHandle {
   });
   pipeline.start();
 
-  rpc.registerHttpHandler(
-    createOtlpTracesHandler({ auth, configResolver, pipeline, recordSeen, logger }),
-    "/v1/traces",
+  rpc.registerHttpHandler({
+    handler: createOtlpTracesHandler({ auth, configResolver, pipeline, recordSeen, logger }),
+    path: "/v1/traces",
+    maxBodyBytes: MAX_COMPRESSED_BYTES,
+  }
   );
-  rpc.registerHttpHandler(
-    createNativeTracesHandler({ auth, configResolver, pipeline, recordSeen, logger }),
-    "/ingest",
+  rpc.registerHttpHandler({
+    handler: createNativeTracesHandler({ auth, configResolver, pipeline, recordSeen, logger }),
+    path: "/ingest",
+    maxBodyBytes: MAX_COMPRESSED_BYTES,
+  }
   );
 
   const satelliteCapabilityHandler = createTracestreamSatelliteCapabilityHandler({
@@ -220,15 +225,14 @@ export function registerIngest(deps: RegisterIngestDeps): IngestHandle {
   // leaves the TTL backstops in place rather than failing init.
   let unsubscribeInvalidation: HookUnsubscribe | null = null;
   void eventBus
-    .subscribe(
-      pluginMetadata.pluginId,
-      telemetryPushTokenInvalidatedHook,
-      async (payload: TelemetryPushTokenInvalidatedPayload) => {
+    .subscribe({
+      hook: telemetryHooks.pushTokenInvalidated,
+      listener: async (payload: TelemetryPushTokenInvalidatedPayload) => {
         if (payload.sourceTypeId !== TRACESTREAM_PUSH_SOURCE_TYPE_ID) return;
         await applyPushTokenInvalidation({ payload, auth, cache });
       },
-      { mode: "broadcast" },
-    )
+      options: { mode: "broadcast" },
+    })
     .then((unsubscribe: HookUnsubscribe) => {
       unsubscribeInvalidation = unsubscribe;
     })
@@ -249,7 +253,7 @@ export function registerIngest(deps: RegisterIngestDeps): IngestHandle {
       stopped = true;
       // Final drain so the last buffered spans are persisted, then stop the timer.
       try {
-        await pipeline.flushNow();
+        await pipeline.drain();
       } catch (error) {
         logger.warn(`tracestream: final flush on teardown failed: ${String(error)}`);
       }

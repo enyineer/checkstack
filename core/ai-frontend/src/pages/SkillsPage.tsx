@@ -1,5 +1,7 @@
 import React from "react";
-import { Lightbulb, Plus, Pencil, Trash2, X } from "lucide-react";
+import { Lightbulb, Plus } from "lucide-react";
+import { Link } from "react-router";
+import { doneText, resolveRoute } from "@checkstack/common";
 import {
   usePluginClient,
   accessApiRef,
@@ -9,315 +11,133 @@ import {
 import {
   AiApi,
   aiAccess,
+  aiRoutes,
   type AiSkill,
-  type AiSkillTarget,
-  type CreateSkillInput,
 } from "@checkstack/ai-common";
 import {
   PageLayout,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
+  ActionIcon,
   Button,
   Badge,
-  Input,
   Label,
-  Textarea,
-  Checkbox,
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogDescription,
   DialogFooter,
-  LoadingSpinner,
-  QueryErrorState,
   EmptyState,
-  ConfirmationModal,
-  useToast,
-  toastError,
+  useConfirm,
   cn,
+  QueryBoundary,
+  ClickableCard,
+  CodeBlock,
+  Panel,
 } from "@checkstack/ui";
-
-const TARGETS: { value: AiSkillTarget; label: string }[] = [
-  { value: "chat", label: "Chat assistant" },
-  { value: "ai_analyze", label: "AI Analyze action" },
-];
-
-interface SkillFormState {
-  name: string;
-  description: string;
-  targets: AiSkillTarget[];
-  systemPrompt: string;
-  promptTemplate: string;
-}
-
-const EMPTY_FORM: SkillFormState = {
-  name: "",
-  description: "",
-  targets: ["chat"],
-  systemPrompt: "",
-  promptTemplate: "",
-};
-
-function toInput(form: SkillFormState): CreateSkillInput {
-  return {
-    name: form.name.trim(),
-    description: form.description.trim(),
-    targets: form.targets,
-    systemPrompt: form.systemPrompt.trim() || undefined,
-    promptTemplate: form.promptTemplate.trim() || undefined,
-  };
-}
+import { skillTargetLabel } from "../lib/skill-editor.logic";
 
 const SkillsContent: React.FC = () => {
   const client = usePluginClient(AiApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
 
   const { allowed: canRead, loading: accessLoading } = accessApi.useAccess(
     aiAccess.skillRead,
   );
-  const { allowed: canCreate } = accessApi.useAccess(aiAccess.skillCreate);
+  // One rule covers create, edit and delete (the handler still limits edit and
+  // delete to the skill's author).
   const { allowed: canManage } = accessApi.useAccess(aiAccess.skillManage);
 
-  const query = client.listSkills.useQuery();
-  const skills = query.data?.skills ?? [];
+  const query = client.listSkills.useGatedQuery();
 
-  const [form, setForm] = React.useState<SkillFormState | undefined>();
-  const [editingId, setEditingId] = React.useState<string | undefined>();
-  const [pendingDelete, setPendingDelete] = React.useState<AiSkill | undefined>();
+  const confirm = useConfirm();
   // The skill whose full details (prompts, output fields) are open in a modal.
   const [viewing, setViewing] = React.useState<AiSkill | undefined>();
 
-  const createMutation = client.createSkill.useMutation({
-    onSuccess: () => {
-      toast.success("Skill created");
-      setForm(undefined);
-    },
-    onError: (e) => toastError(toast, "Failed to create skill", e),
-  });
-  const updateMutation = client.updateSkill.useMutation({
-    onSuccess: () => {
-      toast.success("Skill updated");
-      setForm(undefined);
-      setEditingId(undefined);
-    },
-    onError: (e) => toastError(toast, "Failed to update skill", e),
-  });
   const deleteMutation = client.deleteSkill.useMutation({
-    onSuccess: () => {
-      toast.success("Skill deleted");
-      setPendingDelete(undefined);
-    },
-    onError: (e) => toastError(toast, "Failed to delete skill", e),
+    toast: { ok: doneText({ thing: "Skill", done: "deleted" }), fail: "Could not delete the skill" },
   });
-
-  const startCreate = () => {
-    setEditingId(undefined);
-    setForm({ ...EMPTY_FORM });
-  };
-  const startEdit = (skill: AiSkill) => {
-    setEditingId(skill.id);
-    setForm({
+  const requestDelete = async (skill: AiSkill) => {
+    const confirmed = await confirm.confirmDelete({
+      type: "skill",
       name: skill.name,
-      description: skill.description,
-      targets: skill.targets,
-      systemPrompt: skill.systemPrompt ?? "",
-      promptTemplate: skill.promptTemplate ?? "",
+      loses: "The assistant can no longer use it.",
     });
+    if (confirmed) deleteMutation.mutate({ id: skill.id });
   };
-  const toggleTarget = (target: AiSkillTarget) => {
-    setForm((f) =>
-      f
-        ? {
-            ...f,
-            targets: f.targets.includes(target)
-              ? f.targets.filter((t) => t !== target)
-              : [...f.targets, target],
-          }
-        : f,
-    );
-  };
-  const submit = () => {
-    if (!form) return;
-    if (!form.name.trim() || !form.description.trim() || form.targets.length === 0) {
-      toast.error("Name, description, and at least one target are required.");
-      return;
-    }
-    if (editingId) {
-      updateMutation.mutate({ id: editingId, ...toInput(form) });
-    } else {
-      createMutation.mutate(toInput(form));
-    }
-  };
-
-  const saving = createMutation.isPending || updateMutation.isPending;
 
   return (
     <PageLayout
-      title="AI skills"
-      subtitle="Reusable prompt templates for the chat assistant and the AI Analyze action. Builtin skills ship with the platform; you can publish your own for everyone to use."
-      icon={Lightbulb}
+      title="Assistant skills"
+      subtitle="Ready-made texts for the assistant and for the AI analysis step of an automation. Some come with Checkstack; you can add your own for everyone."
       loading={accessLoading}
       allowed={canRead}
-      actions={
-        canCreate && !form ? (
-          <Button size="sm" onClick={startCreate}>
-            <Plus className="mr-1 h-4 w-4" />
-            New skill
+      createAction={
+        canManage ? (
+          <Button asChild>
+            <Link to={resolveRoute(aiRoutes.routes.createSkill)}>
+              <Plus className="mr-1 h-4 w-4" />
+              New skill
+            </Link>
           </Button>
         ) : undefined
       }
     >
       <div className="space-y-4">
-        {form && (
-          <Card>
-            <CardHeader className="flex-row items-center justify-between space-y-0">
-              <CardTitle className="text-base">
-                {editingId ? "Edit skill" : "New skill"}
-              </CardTitle>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setForm(undefined);
-                  setEditingId(undefined);
-                }}
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-1">
-                <Label>Name</Label>
-                <Input
-                  value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  placeholder="Incident commander"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label>Description</Label>
-                <Input
-                  value={form.description}
-                  onChange={(e) =>
-                    setForm({ ...form, description: e.target.value })
-                  }
-                  placeholder="What this skill is for and when to use it"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label>Targets</Label>
-                <div className="flex gap-4">
-                  {TARGETS.map((t) => (
-                    <label
-                      key={t.value}
-                      className="flex items-center gap-2 text-sm"
-                    >
-                      <Checkbox
-                        checked={form.targets.includes(t.value)}
-                        onCheckedChange={() => toggleTarget(t.value)}
-                      />
-                      {t.label}
-                    </label>
-                  ))}
-                </div>
-              </div>
-              <div className="space-y-1">
-                <Label>System prompt</Label>
-                <Textarea
-                  rows={4}
-                  value={form.systemPrompt}
-                  onChange={(e) =>
-                    setForm({ ...form, systemPrompt: e.target.value })
-                  }
-                  placeholder="Guidance folded into the system prompt when this skill is active."
-                />
-              </div>
-              <div className="space-y-1">
-                <Label>Starter prompt (optional)</Label>
-                <Textarea
-                  rows={3}
-                  value={form.promptTemplate}
-                  onChange={(e) =>
-                    setForm({ ...form, promptTemplate: e.target.value })
-                  }
-                  placeholder="Seeded into the composer / analyze prompt to help the operator start."
-                />
-              </div>
-              <div className="flex justify-end gap-2">
-                <Button onClick={submit} disabled={saving}>
-                  {editingId ? "Save changes" : "Create skill"}
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {query.isLoading ? (
-          <div className="p-6">
-            <LoadingSpinner />
-          </div>
-        ) : query.isError ? (
-          <QueryErrorState error={query.error} onRetry={() => query.refetch()} />
-        ) : skills.length === 0 ? (
-          <EmptyState
+        <QueryBoundary
+          query={query}
+          kind="cards"
+          empty={<EmptyState
             icon={<Lightbulb className="h-8 w-8 text-muted-foreground" />}
             title="No skills yet"
-            description="Publish a reusable prompt so you and your teammates can start from it in chat or the AI Analyze action."
-          />
-        ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
-            {skills.map((skill) => {
+            description="Write a text once, and everyone can start from it in the assistant or in an automation."
+          />}
+          isEmpty={(data) => data.skills.length === 0}
+        >
+          {(data) => (<div className="grid gap-3 sm:grid-cols-2">
+            {data.skills.map((skill) => {
               const builtin = skill.source === "builtin";
               return (
-                <div key={skill.id} className="group h-full">
-                  <button
-                    type="button"
-                    onClick={() => setViewing(skill)}
-                    className="relative flex h-full w-full flex-col gap-3 overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] text-left shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)] transition-all duration-200 group-hover:-translate-y-0.5 group-hover:border-primary/40 group-hover:shadow-xl group-hover:shadow-primary/10"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                          <Lightbulb className="h-4 w-4" />
-                        </span>
-                        <span className="truncate text-base font-semibold leading-snug">
-                          {skill.name}
-                        </span>
-                      </div>
-                      <span
-                        className={cn(
-                          "inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-xs font-medium",
-                          builtin
-                            ? "bg-surface-inset text-muted-foreground"
-                            : "bg-primary/10 text-primary",
-                        )}
-                      >
-                        {builtin ? "Builtin" : "User"}
+                <ClickableCard
+                  key={skill.id}
+                  ariaLabel={`Open ${skill.name}`}
+                  onActivate={() => setViewing(skill)}
+                  className="flex h-full min-w-0 flex-col gap-3 rounded-lg border border-border bg-card p-4 hover:border-border-strong"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="flex size-8 shrink-0 items-center justify-center rounded border border-border bg-surface-inset text-foreground">
+                        <Lightbulb className="h-4 w-4" />
+                      </span>
+                      <span className="truncate text-base font-semibold leading-snug">
+                        {skill.name}
                       </span>
                     </div>
-                    <p className="line-clamp-2 text-sm text-muted-foreground">
-                      {skill.description}
-                    </p>
-                    <div className="mt-auto flex flex-wrap gap-1.5">
-                      {skill.targets.map((t) => (
-                        <span
-                          key={t}
-                          className="inline-flex items-center rounded-full bg-surface-inset px-2 py-0.5 text-xs text-muted-foreground"
-                        >
-                          {t === "chat" ? "Chat" : "Analyze"}
-                        </span>
-                      ))}
-                    </div>
-                  </button>
-                </div>
+                    <Badge
+                      variant={builtin ? "secondary" : "outline"}
+                      className={cn("shrink-0", builtin && "text-muted-foreground")}
+                    >
+                      {builtin ? "Built-in" : "Custom"}
+                    </Badge>
+                  </div>
+                  <p className="line-clamp-2 text-sm text-muted-foreground">
+                    {skill.description}
+                  </p>
+                  <div className="mt-auto flex flex-wrap gap-1.5">
+                    {skill.targets.map((t) => (
+                      <Badge
+                        key={t}
+                        variant="secondary"
+                        className="font-normal text-muted-foreground"
+                      >
+                        {skillTargetLabel({ target: t })}
+                      </Badge>
+                    ))}
+                  </div>
+                </ClickableCard>
               );
             })}
-          </div>
-        )}
+          </div>)}
+        </QueryBoundary>
       </div>
 
       {/* Skill details: full prompts + output fields. Edit/Delete (user skills)
@@ -335,47 +155,56 @@ const SkillsContent: React.FC = () => {
                   <Badge
                     variant={viewing.source === "builtin" ? "outline" : "secondary"}
                   >
-                    {viewing.source === "builtin" ? "Builtin" : "User"}
+                    {viewing.source === "builtin" ? "Built-in" : "Custom"}
                   </Badge>
                 </div>
                 <DialogDescription>{viewing.description}</DialogDescription>
               </DialogHeader>
-              <div className="max-h-[60vh] space-y-4 overflow-y-auto text-sm">
+              <div className="max-h-[60dvh] space-y-4 overflow-y-auto text-sm">
                 <div className="space-y-1">
-                  <Label>Targets</Label>
+                  <Label>Offered in</Label>
                   <div className="flex gap-1">
                     {viewing.targets.map((t) => (
                       <Badge key={t} variant="outline" className="font-normal">
-                        {t === "chat" ? "Chat assistant" : "AI Analyze action"}
+                        {skillTargetLabel({ target: t })}
                       </Badge>
                     ))}
                   </div>
                 </div>
                 {viewing.systemPrompt && (
                   <div className="space-y-1">
-                    <Label>System prompt</Label>
-                    <pre className="whitespace-pre-wrap rounded-md bg-surface-inset p-3 text-xs">
-                      {viewing.systemPrompt}
-                    </pre>
+                    <Label>Instructions for the AI</Label>
+                    <CodeBlock
+                      code={viewing.systemPrompt}
+                      ariaLabel="Instructions for the AI"
+                      maxHeight="none"
+                      wrap
+                    />
                   </div>
                 )}
                 {viewing.promptTemplate && (
                   <div className="space-y-1">
-                    <Label>Starter prompt</Label>
-                    <pre className="whitespace-pre-wrap rounded-md bg-surface-inset p-3 text-xs">
-                      {viewing.promptTemplate}
-                    </pre>
+                    <Label>Starter message</Label>
+                    <CodeBlock
+                      code={viewing.promptTemplate}
+                      ariaLabel="Starter message"
+                      maxHeight="none"
+                      wrap
+                    />
                   </div>
                 )}
                 {viewing.suggestedOutputFields &&
                   viewing.suggestedOutputFields.length > 0 && (
                     <div className="space-y-1">
-                      <Label>Suggested output fields (AI Analyze)</Label>
+                      <Label>Suggested results (AI analysis step)</Label>
                       <ul className="space-y-1">
                         {viewing.suggestedOutputFields.map((f) => (
-                          <li
+                          <Panel
+                            as="li"
                             key={f.key}
-                            className="rounded-md border border-border/70 bg-surface-inset px-3 py-2"
+                            surface="inset"
+                            padding="none"
+                            className="px-3 py-2"
                           >
                             <span className="font-mono">{f.key}</span>{" "}
                             <Badge variant="outline" className="font-normal">
@@ -384,7 +213,7 @@ const SkillsContent: React.FC = () => {
                             <p className="text-muted-foreground">
                               {f.description}
                             </p>
-                          </li>
+                          </Panel>
                         ))}
                       </ul>
                     </div>
@@ -392,25 +221,22 @@ const SkillsContent: React.FC = () => {
               </div>
               {viewing.source === "user" && canManage && (
                 <DialogFooter>
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      const target = viewing;
-                      setViewing(undefined);
-                      startEdit(target);
-                    }}
-                  >
-                    <Pencil className="mr-1 h-4 w-4" />
-                    Edit
+                  <Button asChild variant="secondary">
+                    <Link
+                      to={resolveRoute(aiRoutes.routes.editSkill, { skillId: viewing.id })}
+                    >
+                      <ActionIcon kind="edit" className="mr-1 h-4 w-4" />
+                      Edit
+                    </Link>
                   </Button>
                   <Button
                     variant="destructive"
                     onClick={() => {
-                      setPendingDelete(viewing);
+                      void requestDelete(viewing);
                       setViewing(undefined);
                     }}
                   >
-                    <Trash2 className="mr-1 h-4 w-4" />
+                    <ActionIcon kind="delete" className="mr-1 h-4 w-4" />
                     Delete
                   </Button>
                 </DialogFooter>
@@ -419,19 +245,6 @@ const SkillsContent: React.FC = () => {
           )}
         </DialogContent>
       </Dialog>
-
-      <ConfirmationModal
-        isOpen={Boolean(pendingDelete)}
-        onClose={() => setPendingDelete(undefined)}
-        title="Delete skill"
-        message={`Delete "${pendingDelete?.name}"? This cannot be undone.`}
-        confirmText="Delete"
-        variant="danger"
-        isLoading={deleteMutation.isPending}
-        onConfirm={() => {
-          if (pendingDelete) deleteMutation.mutate({ id: pendingDelete.id });
-        }}
-      />
     </PageLayout>
   );
 };

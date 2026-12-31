@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # Re-check weekly: a new Checkstack release can break a plugin that did not change.
+  schedule:
+    - cron: "0 6 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      # Actions are pinned by commit SHA (the comment names the tag). Update them
+      # deliberately, or let Renovate / Dependabot propose the bump.
+      - name: Check out
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: latest
+
+      - name: Install
+        run: bun install
+
+      # Static checks of the plugin's package.json files, manifest and layout.
+      - name: Doctor
+        run: bun run doctor
+
+      # Verifies every @checkstack/* symbol the plugin imports still exists in the
+      # installed Checkstack packages (each ships an exports-snapshot.json).
+      - name: Compatibility with the Checkstack host
+        run: bun run compat
+
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Lint
+        run: bun run lint
+
+      - name: Test
+        run: bun run test

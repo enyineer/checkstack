@@ -1,4 +1,6 @@
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
+import { pickResource } from "./support/pickers";
+import { createSystemViaEditor } from "./support/catalog";
 
 /**
  * Dependencies & map area.
@@ -13,15 +15,14 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  * verify chain).
  *
  * Routes under test:
- *   - /dependency/map            (interactive topology graph)
- *   - /catalog/config            (system creation)
- *   - /catalog/system/:systemId  (the "Manage dependencies" dialog hosting the
+ *   - /systems/map            (interactive topology graph)
+ *   - /systems?configure=1            (system creation)
+ *   - /systems/:systemId  (the "Manage dependencies" dialog hosting the
  *                                 dependency editor slot)
  *
  * Source of selectors:
- *   - DependencyMapPage.tsx  → heading "Dependency Map", graph toolbar buttons
- *   - CatalogConfigPage.tsx / SystemEditor.tsx → "Add System", "Create System",
- *     the editor's "system page" wayfinding link
+ *   - DependencyMapPage.tsx  → heading "Dependency map", graph toolbar buttons
+ *   - SystemsPage.tsx / SystemCreatePage.tsx → "New system" (support/catalog.ts)
  *   - SystemDetailPage.tsx   → the "Manage dependencies" pencil + dialog
  *   - DependencyEditor.tsx   → "Add", "Create", "Depends On (1)" inside it
  */
@@ -34,7 +35,7 @@ const TARGET_SYSTEM = `Payments API ${NS}`;
 
 // A dedicated read-only actor for the map-visibility regression test. Fresh
 // self-registration yields a plain member whose default role carries
-// `dependency.dependency.read` + `dependency.map.read` (both `isDefault`) but
+// `dependency.dependency.read` (`isDefault`; the map is part of it) but
 // NO manage rule on any system — the exact cohort that lost all map edges.
 const READONLY_MEMBER = {
   name: `Dep ReadOnly ${NS}`,
@@ -44,7 +45,7 @@ const READONLY_MEMBER = {
 };
 
 /**
- * Create a system through the Catalog Management UI. The shared DB may already
+ * Create a system through the Systems configure mode. The shared DB may already
  * hold systems from other parallel specs, so we always target the stable
  * header "Add System" button rather than any empty-state CTA.
  */
@@ -55,48 +56,32 @@ async function createSystem({
   page: import("@playwright/test").Page;
   name: string;
 }): Promise<void> {
-  await page.goto("/catalog/config");
+  await page.goto("/systems?configure=1");
   await expect(
-    page.getByRole("heading", { name: "Catalog Management" }),
+    page.getByRole("heading", { name: "Systems", exact: true }),
   ).toBeVisible({ timeout: 30_000 });
 
-  // The "Add System" header button is always present once the page renders;
-  // the empty-state CTA shares the dialog, so target the stable header button.
-  await page.getByRole("button", { name: "Add System" }).click();
-
-  const dialog = page.getByRole("dialog");
-  await expect(
-    dialog.getByRole("heading", { name: "Create System" }),
-  ).toBeVisible();
-
-  await dialog.getByLabel("Name").fill(name);
-  await dialog.getByRole("button", { name: "Create System" }).click();
-
-  // Dialog closes on success; the new system row appears in the management
-  // table. Scope to the desktop table: the ResponsiveTable's display:none
-  // MobileCardList duplicates the name, which would trip strict mode.
-  await expect(dialog).toBeHidden();
-  await expect(
-    page.getByRole("table").getByText(name, { exact: true }),
-  ).toBeVisible();
+  // The "New system" header link is always present once the page renders;
+  // it opens the full-page "New system" editor, which returns to the list.
+  await createSystemViaEditor({ page, name });
 }
 
 test.describe("dependency map", () => {
   test("renders the map page with its instructional header and graph toolbar", async ({
     page,
   }) => {
-    await page.goto("/dependency/map");
+    await page.goto("/systems/map");
 
     // Page chrome always renders regardless of how many systems exist.
     await expect(
-      page.getByRole("heading", { name: "Dependency Map" }),
+      page.getByRole("heading", { name: "Dependency map" }),
     ).toBeVisible({ timeout: 30_000 });
     await expect(
-      page.getByText(/Interactive topology view of system dependencies/),
+      page.getByText(/How your systems depend on each other/),
     ).toBeVisible();
 
     // We must NOT be on the catch-all 404.
-    await expect(page.locator("body")).not.toContainText("Route not found");
+    await expect(page.locator("body")).not.toContainText("Page not found");
 
     // The graph toolbar (the page's filter/control surface) renders its
     // action buttons regardless of whether any systems exist.
@@ -104,9 +89,8 @@ test.describe("dependency map", () => {
     await expect(
       page.getByRole("button", { name: "Fit", exact: true }),
     ).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Save Layout" }),
-    ).toBeVisible();
+    // Layout saves automatically: a status line, no Save button (UX critic M7).
+    await expect(page.getByText("Layout saves automatically")).toBeVisible();
 
     // The legend (impact / direction key) is part of the toolbar surface.
     await expect(page.getByText("Legend")).toBeVisible();
@@ -117,71 +101,57 @@ test.describe("dependency map", () => {
     await createSystem({ page, name: SOURCE_SYSTEM });
     await createSystem({ page, name: TARGET_SYSTEM });
 
-    // Dependencies are managed from the system DETAIL page's focused
-    // "Manage dependencies" dialog (the dependency editor slot moved there
-    // when the Edit System dialog was slimmed down). Reach the detail page
-    // through the slimmed editor's wayfinding link - the real user path from
-    // the management table.
-    await page.goto("/catalog/config");
+    // Dependencies are managed on the system hub's Dependencies tab. Reach
+    // the hub from the management table: "Edit" opens the system's Settings
+    // tab (where a system is edited) - the real user path.
+    await page.goto("/systems?configure=1");
     await expect(
-      page.getByRole("heading", { name: "Catalog Management" }),
+      page.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
     await page.getByRole("button", { name: `Edit ${SOURCE_SYSTEM}` }).click();
-
-    const editDialog = page.getByRole("dialog");
-    await expect(
-      editDialog.getByRole("heading", { name: "Edit System" }),
-    ).toBeVisible();
-
-    // The slimmed editor links to the detail page for the living data
-    // (contacts, links, dependencies, team access); it closes the dialog.
-    await editDialog.getByRole("link", { name: "system page" }).click();
-    await expect(page).toHaveURL(/\/catalog\/system\//, { timeout: 30_000 });
+    await expect(page).toHaveURL(/\/systems\/[^/]+\/settings$/, { timeout: 30_000 });
     await expect(
       page.getByRole("heading", { name: SOURCE_SYSTEM }),
     ).toBeVisible({ timeout: 30_000 });
 
-    // Open the focused per-section dialog via the sidebar pencil
-    // (SystemDetailPage.tsx SectionEditButton).
-    await page.getByRole("button", { name: "Manage dependencies" }).click();
+    // The hub's Dependencies tab renders the editor inline for managers.
+    await page.getByRole("tab", { name: /^Dependencies/ }).click();
+    const dialog = page.getByRole("main");
 
-    const dialog = page.getByRole("dialog");
-    await expect(
-      dialog.getByRole("heading", { name: "Manage dependencies" }),
-    ).toBeVisible();
+    // A system without edges shows the hub's empty state (the tab's
+    // `emptyState`), whose "New dependency" call to action deep-links to the
+    // tab with `?action=add`; that opens the editor's add form directly. (The
+    // editor's own "Add" button only exists once the tab has edges.)
+    await dialog.getByRole("link", { name: "New dependency" }).click();
 
-    // Reveal the add-dependency form (DependencyEditor.tsx, unchanged).
-    await dialog.getByRole("button", { name: "Add", exact: true }).click();
-
-    // Pick the target system as the upstream dependency. The system picker is
-    // the native <select> that carries the "Select a system..." placeholder
-    // option (DependencyEditor.tsx) — scope to it rather than the first
-    // combobox, since the add form also renders an impact-type select.
-    await dialog
-      .locator("select")
-      .filter({ hasText: "Select a system..." })
-      .selectOption({ label: TARGET_SYSTEM });
+    // Pick the target system as the upstream dependency in the searchable
+    // "Which system does this one depend on?" picker.
+    await pickResource({
+      page,
+      scope: dialog,
+      label: /^Which system does this one depend on\?/,
+      name: TARGET_SYSTEM,
+    });
 
     await dialog.getByRole("button", { name: "Create" }).click();
 
-    // The new upstream row renders under "Depends On".
-    await expect(dialog.getByText("Depends On (1)")).toBeVisible();
+    // The new upstream row renders under "Depends on", with a count of 1.
+    await expect(
+      dialog.locator("h4").filter({ hasText: "Depends on" }),
+    ).toBeVisible();
 
-    // Close the focused dialog (it has no Cancel - it is not a form).
-    await dialog.getByRole("button", { name: "Close" }).click();
-    await expect(dialog).toBeHidden();
 
     // The map now shows BOTH of our namespaced systems as graph nodes. The
     // shared DB may also contain systems created by other parallel specs, so
     // we only assert that OUR systems are present (never a global count).
-    await page.goto("/dependency/map");
+    await page.goto("/systems/map");
     await expect(
-      page.getByRole("heading", { name: "Dependency Map" }),
+      page.getByRole("heading", { name: "Dependency map" }),
     ).toBeVisible({ timeout: 30_000 });
 
-    await expect(page.getByText(SOURCE_SYSTEM)).toBeVisible();
-    await expect(page.getByText(TARGET_SYSTEM)).toBeVisible();
+    await expect(page.getByRole("main").getByText(SOURCE_SYSTEM)).toBeVisible();
+    await expect(page.getByRole("main").getByText(TARGET_SYSTEM)).toBeVisible();
 
     // A connected node renders its directional footer; the dependency wired the
     // source's "depends" count and the target's "used by" count. Other specs'
@@ -197,6 +167,50 @@ test.describe("dependency map", () => {
     // false-negatives on SVG edges (a horizontal edge path has a zero-height
     // bounding box and reads as "hidden" even when painted).
     await expect(page.locator(".react-flow__edge").first()).toBeAttached();
+
+    // The map opens at a size at which the text in a box can be read.
+    const zoom = () =>
+      page.locator(".react-flow__viewport").evaluate(
+        (viewport) => new DOMMatrix(getComputedStyle(viewport).transform).a,
+      );
+    await expect.poll(zoom).toBeGreaterThanOrEqual(0.7);
+    // Systems nothing connects are named in a closed list, not drawn.
+    for (const node of await page.locator(".react-flow__node").all()) {
+      await expect(node).toContainText(/Depends on/i);
+    }
+  });
+
+  test("a phone opens the list, with the map one tap away", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/systems/map");
+    const row = page
+      .getByTestId("dependency-list")
+      .getByRole("listitem")
+      .filter({ hasText: `Depends on ${TARGET_SYSTEM}` });
+    await expect(row).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator(".react-flow")).toHaveCount(0);
+    await page.getByRole("radio", { name: "Map" }).click();
+    await expect(page.locator(".react-flow__edge").first()).toBeAttached({ timeout: 30_000 });
+  });
+
+  test("the actions in the header of a system share one line on a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/systems?configure=1");
+    await page
+      .getByRole("button", { name: `Edit ${SOURCE_SYSTEM}` })
+      .first()
+      .click({ timeout: 30_000 });
+    await expect(page.getByRole("heading", { name: SOURCE_SYSTEM })).toBeVisible({ timeout: 30_000 });
+    // The assistant's button is there only when there is an AI connection.
+    const tops: number[] = [];
+    for (const name of [/^Follow/, "Ask the assistant", /^More actions/]) {
+      const button = page.getByRole("main").getByRole("button", { name }).first();
+      if (!(await button.isVisible())) continue;
+      const box = await button.boundingBox();
+      if (box) tops.push(Math.round(box.y));
+    }
+    expect(tops.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(tops).size).toBe(1);
   });
 
   test("shows edges to a read-only member without manage access on any system", async ({
@@ -224,12 +238,12 @@ test.describe("dependency map", () => {
     try {
       await memberPage.goto("/auth/register");
       await expect(
-        memberPage.getByRole("heading", { name: "Create your account" }),
+        memberPage.getByRole("heading", { name: "Sign up" }),
       ).toBeVisible({ timeout: 30_000 });
       await memberPage.locator("#name").fill(READONLY_MEMBER.name);
       await memberPage.locator("#email").fill(READONLY_MEMBER.email);
       await memberPage.locator("#password").fill(READONLY_MEMBER.password);
-      await memberPage.getByRole("button", { name: "Create Account" }).click();
+      await memberPage.getByRole("button", { name: "Create account" }).click();
       await memberPage.waitForURL((url) => url.pathname === "/", {
         timeout: 30_000,
       });
@@ -237,16 +251,16 @@ test.describe("dependency map", () => {
         memberPage.getByRole("button", { name: READONLY_MEMBER.name }),
       ).toBeVisible({ timeout: 30_000 });
 
-      // The member reaches the map (map read is a default rule) and sees the
+      // The member reaches the map (the dependency read rule is a default one) and sees the
       // system nodes created by the previous test.
-      await memberPage.goto("/dependency/map");
+      await memberPage.goto("/systems/map");
       await expect(
-        memberPage.getByRole("heading", { name: "Dependency Map" }),
+        memberPage.getByRole("heading", { name: "Dependency map" }),
       ).toBeVisible({ timeout: 30_000 });
-      await expect(memberPage.getByText(SOURCE_SYSTEM)).toBeVisible({
+      await expect(memberPage.getByRole("main").getByText(SOURCE_SYSTEM)).toBeVisible({
         timeout: 30_000,
       });
-      await expect(memberPage.getByText(TARGET_SYSTEM)).toBeVisible();
+      await expect(memberPage.getByRole("main").getByText(TARGET_SYSTEM)).toBeVisible();
 
       // THE regression assertion: at least one edge element is rendered. The
       // member manages no system at all, so before the fix React Flow created

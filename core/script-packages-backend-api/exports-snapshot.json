@@ -1,0 +1,13 @@
+{
+  "package": "@checkstack/script-packages-backend-api",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "ScriptPackageRoot": "type",
+      "ScriptPackageRootService": "interface",
+      "ScriptPackageSet": "type",
+      "scriptPackageRootRef": "const"
+    }
+  },
+  "patterns": []
+}

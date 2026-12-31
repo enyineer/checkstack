@@ -6,6 +6,7 @@ import type {
   InstallerLock,
 } from "./install-state-store";
 
+const LOCK = "the lockfile";
 const entry: ManifestEntry = { name: "a", version: "1.0.0", integrity: "sha-a" };
 
 function fakeState(): {
@@ -20,6 +21,7 @@ function fakeState(): {
         status: "idle",
         lockfileHash: null,
         manifest: [],
+        bunLock: null,
         totalSizeBytes: 0,
         lastInstalledAt: null,
         errorMessage: null,
@@ -75,10 +77,14 @@ function baseDeps(
   const deps: InstallControllerDeps = {
     installState: store,
     installerLock: makeSharedInstallerLock(calls),
-    resolver: { resolve: async () => [{ entry, blob: new Uint8Array(10) }] },
+    resolver: {
+      resolve: async () => ({
+        packages: [{ entry, blob: new Uint8Array(10) }],
+        bunLock: LOCK,
+      }),
+    },
     blobStore: {
-      id: "postgres",
-      has: async () => false,
+      find: async () => undefined,
       put: async () => {},
     },
     blobIndex: { record: async () => {} },
@@ -90,7 +96,6 @@ function baseDeps(
       warnBytes: 150 * 1024 * 1024,
       blockBytes: 300 * 1024 * 1024,
     }),
-    isMigrationInFlight: async () => false,
     emitChanged: async ({ lockfileHash }) => void emitted.push(lockfileHash),
     ...overrides,
   };
@@ -108,13 +113,6 @@ describe("runInstallNow", () => {
     expect(emitted).toHaveLength(1);
   });
 
-  test("refuses while a storage migration is in flight", async () => {
-    const { deps } = baseDeps({ isMigrationInFlight: async () => true });
-    const out = await runInstallNow(deps);
-    expect(out.started).toBe(false);
-    expect(out.reason).toMatch(/migration/i);
-  });
-
   test("refuses when the installer lock is held by another instance", async () => {
     const emitted: string[] = [];
     // Model "another instance holds it": pre-acquire the shared token so the
@@ -127,7 +125,7 @@ describe("runInstallNow", () => {
       void emitted.push(lockfileHash);
     const out = await runInstallNow(deps);
     expect(out.started).toBe(false);
-    expect(out.reason).toMatch(/another instance/i);
+    expect(out.reason).toMatch(/another server/i);
     expect(emitted).toHaveLength(0);
   });
 
@@ -145,7 +143,10 @@ describe("runInstallNow", () => {
     const slowResolver = {
       resolve: async () => {
         await new Promise((r) => setTimeout(r, 10));
-        return [{ entry, blob: new Uint8Array(10) }];
+        return {
+          packages: [{ entry, blob: new Uint8Array(10) }],
+          bunLock: LOCK,
+        };
       },
     };
 
@@ -161,7 +162,7 @@ describe("runInstallNow", () => {
     const refused = [outA, outB].filter((o) => !o.started);
     expect(started).toHaveLength(1);
     expect(refused).toHaveLength(1);
-    expect(refused[0]!.reason).toMatch(/another instance/i);
+    expect(refused[0]!.reason).toMatch(/another server/i);
 
     // The winner recorded installing → ready exactly once; the loser never
     // touched its install state (no installing/ready) and never emitted.
@@ -178,14 +179,15 @@ describe("runInstallNow", () => {
   test("blocks + records error when over the size cap", async () => {
     const { deps, emitted, stateCalls } = baseDeps({
       resolver: {
-        resolve: async () => [
-          { entry, blob: new Uint8Array(400 * 1024 * 1024) },
-        ],
+        resolve: async () => ({
+          packages: [{ entry, blob: new Uint8Array(400 * 1024 * 1024) }],
+          bunLock: LOCK,
+        }),
       },
     });
     const out = await runInstallNow(deps);
     expect(out.started).toBe(false);
-    expect(out.reason).toMatch(/exceeds/i);
+    expect(out.reason).toContain("size limit is 300 MB");
     expect(stateCalls.some((c) => c.startsWith("error:"))).toBe(true);
     expect(stateCalls).toContain("released");
     expect(emitted).toHaveLength(0);

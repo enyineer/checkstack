@@ -42,7 +42,7 @@ describe("createAiToolCallStore", () => {
       toolName: "demo.mutate",
       effect: "mutate",
       argsHash: "h".repeat(64),
-      proposedPayload: { value: "x" },
+      proposedPayload: "sealed",
       now,
     });
 

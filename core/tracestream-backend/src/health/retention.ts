@@ -6,7 +6,7 @@
  * the DB, so any pod may run any pass.
  */
 
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { Storage } from "../storage";
 import { computeRetentionCutoffs } from "../storage";
 import { SWEEP_BATCH } from "./constants";
@@ -103,6 +103,7 @@ export async function runCleanupPass({
   logger: Logger;
   now?: Date;
 }): Promise<void> {
+  await storage.deleteOrphanedStreamData();
   for (const { streamId, config } of await storage.streams.listPolicies()) {
     const cutoffs = computeRetentionCutoffs({ config, now });
     try {

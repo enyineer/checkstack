@@ -54,3 +54,14 @@ describe("parseTypeAcquisitionPath", () => {
     expect(parseTypeAcquisitionPath("")).toBeUndefined();
   });
 });
+
+describe("specifiers that are not package names", () => {
+  test.each(["..", "../..", "%2E%2E", "a/b", "@scope/..", "/etc", ".hidden"])(
+    "rejects %s",
+    (specifier) => {
+      expect(
+        parseTypeAcquisitionPath(`/abc123/${encodeURIComponent(specifier)}`),
+      ).toBeUndefined();
+    },
+  );
+});

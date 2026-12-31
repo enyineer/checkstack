@@ -1,24 +1,35 @@
 import React from "react";
-import { Check, Plus, Trash2, X } from "lucide-react";
+import { HelpButton, HelpLabel } from "./HelpLabel";
+import { Check, Plus } from "lucide-react";
 import {
-  Badge,
   Button,
   Input,
   Label,
   Select,
   SelectContent,
+  Textarea,
   SelectItem,
   SelectTrigger,
   SelectValue,
   TemplateValueInput,
   type TemplateCompletionProvider,
-} from "@checkstack/ui";
-import type { AutomationDefinition } from "@checkstack/automation-common";
-import { useVariableScope } from "./registry-context";
-import {
   createFieldCompletionProvider,
   type CompletionField,
-} from "./template-completion";
+  Chip,
+  FormError,
+  SegmentedControl,
+  cn,
+  DeleteIconButton,
+} from "@checkstack/ui";
+import type { AutomationDefinition } from "@checkstack/automation-common";
+import { useAutomationRegistry, useVariableScope } from "./registry-context";
+import {
+  describePreviewResult,
+  evaluateFilterAgainstSample,
+  filterSampleFor,
+  flattenSampleValues,
+  sampleEventPayload,
+} from "./filter-preview.logic";
 import {
   EMPTY_FILTER_MODEL,
   OPERATOR_META,
@@ -97,23 +108,50 @@ export const TriggerFilterField: React.FC<TriggerFilterFieldProps> = ({
     definition,
     path: ROOT_PATH,
   });
-  const fields = React.useMemo<CompletionField[]>(
+  const { triggers, exampleScope } = useAutomationRegistry();
+  const payloadSchema = triggers.find((t) => t.qualifiedId === event)
+    ?.payloadSchema;
+  // The editor's shared example data: the picked (or latest) run's payload
+  // when that run came from this trigger, else the schema example.
+  const sample = React.useMemo(
     () =>
-      templateProperties.map((p) => ({
+      filterSampleFor({
+        event,
+        scope: exampleScope,
+        schemaPayload: sampleEventPayload(payloadSchema),
+      }),
+    [event, exampleScope, payloadSchema],
+  );
+  const samplePayload = sample.payload;
+  // Show an example value next to each payload field in the field picker, so
+  // `trigger.payload.status` reads as `... e.g. "open"` instead of a bare path.
+  const fields = React.useMemo<CompletionField[]>(() => {
+    const samples = flattenSampleValues(samplePayload);
+    return templateProperties.map((p) => {
+      const sample = samples.get(p.path);
+      return {
         path: p.path,
         templateRef: p.templateRef ?? p.path,
         type: p.type ?? "unknown",
-        description: p.description,
+        description: sample
+          ? [p.description, `Example: ${sample}`].filter(Boolean).join(" ")
+          : p.description,
         enumValues: p.enumValues,
-      })),
-    [templateProperties],
-  );
+      };
+    });
+  }, [templateProperties, samplePayload]);
   return (
     <TriggerFilterEditor
       id={id}
       value={value}
       onChange={onChange}
       fields={fields}
+      sample={{
+        event,
+        payload: samplePayload,
+        label: sample.label,
+        key: sample.key,
+      }}
       expressionCompletion={expressionCompletion}
       disabled={disabled}
     />
@@ -128,6 +166,18 @@ export interface TriggerFilterEditorProps {
   fields: CompletionField[];
   /** Staged bare-expression completion for the raw expression mode. */
   expressionCompletion: TemplateCompletionProvider;
+  /**
+   * Example event to test the filter against. Omit to hide the "Test with a
+   * sample event" panel.
+   */
+  sample?: {
+    event: string;
+    payload: Record<string, unknown>;
+    /** Where the example comes from ("From the run at ..."). */
+    label?: string;
+    /** Changes when the example data does; drops the author's edit. */
+    key?: string;
+  };
   disabled?: boolean;
 }
 
@@ -142,6 +192,7 @@ export const TriggerFilterEditor: React.FC<TriggerFilterEditorProps> = ({
   onChange,
   fields,
   expressionCompletion,
+  sample,
   disabled,
 }) => {
   // The first render's parse seeds local state; later external changes are
@@ -198,42 +249,26 @@ export const TriggerFilterEditor: React.FC<TriggerFilterEditorProps> = ({
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <Label className="text-xs" htmlFor={`${id}-expression`}>
+        <HelpLabel helpId="trigger.filter" htmlFor={`${id}-expression`}>
           Filter
-        </Label>
-        <div
-          role="group"
-          aria-label="Filter editor mode"
-          className="flex items-center gap-1"
-        >
-          <Button
-            type="button"
-            size="sm"
-            variant={mode === "builder" ? "secondary" : "ghost"}
-            className="h-7 px-2 text-xs"
-            aria-pressed={mode === "builder"}
-            disabled={disabled || !builderAvailable}
-            title={
-              builderAvailable
+        </HelpLabel>
+        <SegmentedControl
+          size="sm"
+          ariaLabel="Filter editor mode"
+          value={mode}
+          onValueChange={switchMode}
+          options={[
+            {
+              value: "builder",
+              label: "Conditions",
+              disabled: disabled || !builderAvailable,
+              title: builderAvailable
                 ? "Build the filter from conditions"
-                : "This expression can't be shown as conditions"
-            }
-            onClick={() => switchMode("builder")}
-          >
-            Conditions
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={mode === "expression" ? "secondary" : "ghost"}
-            className="h-7 px-2 text-xs"
-            aria-pressed={mode === "expression"}
-            disabled={disabled}
-            onClick={() => switchMode("expression")}
-          >
-            Expression
-          </Button>
-        </div>
+                : "This expression can't be shown as conditions",
+            },
+            { value: "expression", label: "Expression", disabled },
+          ]}
+        />
       </div>
 
       {mode === "builder" ? (
@@ -249,8 +284,8 @@ export const TriggerFilterEditor: React.FC<TriggerFilterEditorProps> = ({
           <TemplateValueInput
             id={`${id}-expression`}
             value={value ?? ""}
-            onChange={(next) => emit(next)}
-            placeholder='trigger.payload.severity == "high"'
+            onValueChange={(next) => emit(next)}
+            placeholder='e.g. trigger.payload.severity == "high"'
             mode="expression"
             completionProvider={expressionCompletion}
             disabled={disabled}
@@ -259,6 +294,113 @@ export const TriggerFilterEditor: React.FC<TriggerFilterEditorProps> = ({
             <p className="text-xs text-muted-foreground">
               {parsedCurrent.reason}
             </p>
+          )}
+        </div>
+      )}
+      {sample && (
+        <FilterSamplePreview
+          key={`${sample.event}|${sample.key ?? ""}`}
+          id={id}
+          expression={value}
+          event={sample.event}
+          initialPayload={sample.payload}
+          sourceLabel={sample.label}
+        />
+      )}
+    </div>
+  );
+};
+
+/**
+ * Collapsible "Test with a sample event": an editable example payload and a
+ * live verdict (would this event fire the trigger?). Nothing runs and nothing
+ * is saved. The payload is seeded from the editor's example data (a real run
+ * of this trigger, else the trigger's schema) and re-seeded when the trigger
+ * event or the example data changes.
+ */
+const FilterSamplePreview: React.FC<{
+  id: string;
+  expression: string | undefined;
+  event: string;
+  initialPayload: Record<string, unknown>;
+  sourceLabel?: string;
+}> = ({ id, expression, event, initialPayload, sourceLabel }) => {
+  const [open, setOpen] = React.useState(false);
+  const seeded = React.useMemo(
+    () => JSON.stringify(initialPayload, undefined, 2),
+    [initialPayload],
+  );
+  // Until the author edits, the text follows the schema-seeded example; the
+  // edit is dropped when the trigger event changes (the parent re-keys us).
+  const [edited, setEdited] = React.useState<string | undefined>();
+  const text = edited ?? seeded;
+  const setText = setEdited;
+  const result = React.useMemo(
+    () =>
+      open
+        ? evaluateFilterAgainstSample({ expression, event, payloadText: text })
+        : undefined,
+    [open, expression, event, text],
+  );
+  return (
+    <div className="space-y-2">
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        className="h-7 px-2 text-xs"
+        aria-expanded={open}
+        aria-controls={`${id}-sample`}
+        onClick={() => setOpen((o) => !o)}
+      >
+        {open ? "Hide sample event" : "Test with a sample event"}
+      </Button>
+      {open && (
+        <div
+          id={`${id}-sample`}
+          className="space-y-2 rounded-md border border-border bg-surface-inset p-2"
+        >
+          <div className="flex items-center gap-1">
+            <Label className="text-xs" htmlFor={`${id}-sample-payload`}>
+              Example event (JSON)
+            </Label>
+            <HelpButton helpId="test.sampleEvent" subject="Sample event" />
+          </div>
+          {sourceLabel && (
+            <p className="text-xs text-muted-foreground">{sourceLabel}</p>
+          )}
+          <Textarea
+            id={`${id}-sample-payload`}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            spellCheck={false}
+            className="min-h-32 font-mono text-xs"
+          />
+          {result && (
+            result.kind === "match" ||
+            result.kind === "no-match" ||
+            result.kind === "empty" ? (
+              <p
+                role="status"
+                data-testid="filter-sample-result"
+                data-result={result.kind}
+                className={cn(
+                  "text-xs",
+                  result.kind === "match" ? "text-success" : "text-muted-foreground",
+                )}
+              >
+                {describePreviewResult(result)}
+              </p>
+            ) : (
+              <FormError
+                role="status"
+                data-testid="filter-sample-result"
+                data-result={result.kind}
+                className="text-xs"
+              >
+                {describePreviewResult(result)}
+              </FormError>
+            )
           )}
         </div>
       )}
@@ -295,7 +437,7 @@ const FilterBuilder: React.FC<{
     });
 
   return (
-    <div className="space-y-2 rounded-md border border-border bg-card p-2">
+    <div className="@container space-y-2 rounded-md border border-border bg-card p-2">
       {model.conditions.length === 0 ? (
         <p className="text-xs text-muted-foreground">
           No conditions - the trigger fires for every event.
@@ -311,8 +453,8 @@ const FilterBuilder: React.FC<{
               }
               disabled={disabled}
             >
-              <SelectTrigger
-                className="h-7 w-20 text-xs"
+              <SelectTrigger controlSize="sm"
+                className="w-20 text-xs"
                 aria-label="Combine conditions with"
               >
                 <SelectValue />
@@ -416,12 +558,16 @@ const FilterConditionRow: React.FC<{
   const { arity } = OPERATOR_META[condition.operator];
 
   return (
-    <div className="flex flex-wrap items-start gap-2">
-      <div className="min-w-48 flex-[2]">
+    // Container-query grid: the field path gets the widest column and the row
+    // stacks (field, operator, value) when the sheet / card is narrow, so a
+    // long path like `trigger.payload.status` is never clipped and the hint
+    // under it never wraps inside a sliver.
+    <div className="grid grid-cols-1 items-start gap-2 @xl:grid-cols-[minmax(0,2fr)_10.5rem_minmax(0,1.3fr)_auto]">
+      <div className="min-w-0">
         <TemplateValueInput
           id={`${id}-field`}
           value={condition.field}
-          onChange={onFieldChange}
+          onValueChange={onFieldChange}
           placeholder="Pick a field"
           mode="expression"
           completionProvider={fieldProvider}
@@ -442,7 +588,7 @@ const FilterConditionRow: React.FC<{
         disabled={disabled}
       >
         <SelectTrigger
-          className="h-10 w-40 text-xs"
+          className="w-full text-xs"
           aria-label="Operator"
           id={`${id}-operator`}
         >
@@ -457,7 +603,7 @@ const FilterConditionRow: React.FC<{
         </SelectContent>
       </Select>
       {arity !== "none" && (
-        <div className="min-w-40 flex-[2]">
+        <div className="min-w-0">
           {arity === "single" ? (
             <SingleValueInput
               id={`${id}-value`}
@@ -480,16 +626,11 @@ const FilterConditionRow: React.FC<{
         </div>
       )}
       {!disabled && (
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          className="h-10 w-10 shrink-0"
-          aria-label="Remove condition"
+        <DeleteIconButton
+          label="Remove condition"
+          className="h-10 w-10 justify-self-end @xl:col-start-4"
           onClick={onRemove}
-        >
-          <Trash2 className="h-4 w-4" />
-        </Button>
+        />
       )}
     </div>
   );
@@ -535,7 +676,7 @@ const SingleValueInput: React.FC<{
         }
         disabled={disabled}
       >
-        <SelectTrigger className="h-10 text-xs" id={id} aria-label="Value">
+        <SelectTrigger className="text-xs" id={id} aria-label="Value">
           <SelectValue placeholder="Pick a value" />
         </SelectTrigger>
         <SelectContent>
@@ -584,7 +725,7 @@ const MultiValueInput: React.FC<{
               key={literalKey(option)}
               type="button"
               size="sm"
-              variant={selected ? "primary" : "outline"}
+              variant={selected ? "primary" : "secondary"}
               className="h-7 gap-1 px-2 font-mono text-xs"
               aria-pressed={selected}
               disabled={disabled}
@@ -634,23 +775,15 @@ const MultiValueInput: React.FC<{
       {values.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {values.map((v) => (
-            <Badge
+            <Chip
               key={literalKey(v)}
-              variant="outline"
-              className="gap-1 font-mono text-[11px]"
+              onRemove={
+                disabled ? undefined : () => onChange(values.filter((x) => x !== v))
+              }
+              removeLabel={`Remove ${literalLabel(v)}`}
             >
               {literalLabel(v)}
-              {!disabled && (
-                <button
-                  type="button"
-                  aria-label={`Remove ${literalLabel(v)}`}
-                  className="rounded-sm hover:text-destructive"
-                  onClick={() => onChange(values.filter((x) => x !== v))}
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              )}
-            </Badge>
+            </Chip>
           ))}
         </div>
       )}

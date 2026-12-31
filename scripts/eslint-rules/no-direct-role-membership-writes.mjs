@@ -28,6 +28,7 @@
  */
 const WRITE_METHODS = new Set(["insert", "update", "delete"]);
 
+/** @type {import("eslint").Rule.RuleModule} */
 export const noDirectRoleMembershipWrites = {
   meta: {
     type: "problem",

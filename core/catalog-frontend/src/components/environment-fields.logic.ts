@@ -8,17 +8,13 @@
  * happy-dom).
  */
 
+/**
+ * One editable custom-field row: the shape of the shared key-value editor
+ * (`KeyValueEditor` from `@checkstack/ui`, the renderer of `field.keyValue`).
+ */
 export interface CustomFieldRow {
-  /** Stable client-side id so React keys survive reordering/removal. */
-  rowId: string;
   key: string;
   value: string;
-}
-
-let rowCounter = 0;
-function nextRowId(): string {
-  rowCounter += 1;
-  return `field-${rowCounter}`;
 }
 
 /**
@@ -31,7 +27,6 @@ export function metadataToRows(
 ): CustomFieldRow[] {
   if (!metadata) return [];
   return Object.entries(metadata).map(([key, value]) => ({
-    rowId: nextRowId(),
     key,
     value: stringifyValue(value),
   }));
@@ -46,25 +41,29 @@ function stringifyValue(value: unknown): string {
   return JSON.stringify(value);
 }
 
-/** Create a fresh empty row (for the "add field" action). */
-export function emptyRow(): CustomFieldRow {
-  return { rowId: nextRowId(), key: "", value: "" };
-}
-
 /**
  * Collapse editable rows back into a metadata record. Rows with a blank
  * (after-trim) key are dropped. On duplicate keys, the LAST row wins
  * (consistent with how a JS object literal resolves duplicate keys).
- * Keys are trimmed; values are kept verbatim.
+ *
+ * A row whose text still reads like the `stored` value of its key keeps that
+ * value and its type: a number stays a number, an object an object. An edited
+ * row is text. Keys are trimmed.
  */
 export function rowsToMetadata(
   rows: ReadonlyArray<CustomFieldRow>,
-): Record<string, string> {
-  const out: Record<string, string> = {};
+  stored?: Record<string, unknown> | null,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
   for (const row of rows) {
     const key = row.key.trim();
     if (key === "") continue;
-    out[key] = row.value;
+    const unchanged =
+      stored !== null &&
+      stored !== undefined &&
+      Object.hasOwn(stored, key) &&
+      stringifyValue(stored[key]) === row.value;
+    out[key] = unchanged ? stored[key] : row.value;
   }
   return out;
 }

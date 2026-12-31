@@ -6,12 +6,12 @@
  * here - the plugin's own maintenance is registered separately in index.ts).
  */
 
+import type { RpcClient } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type {
-  Logger,
-  HealthCheckRegistry,
-  CollectorRegistry,
-  RpcClient,
-} from "@checkstack/backend-api";
+  HealthCheckStrategyExtensionPoint,
+  HealthCheckCollectorExtensionPoint,
+} from "@checkstack/healthcheck-backend-api";
 import type { QueueManager } from "@checkstack/queue-api";
 import type { CacheManager } from "@checkstack/cache-api";
 import { createCachedScope } from "@checkstack/cache-utils";
@@ -62,22 +62,22 @@ export function registerHealthIntegration({
   queueManager,
   cacheManager,
   logger,
-  healthCheckRegistry,
-  collectorRegistry,
+  strategies,
+  collectors,
   rpcClient,
 }: {
   storage: Storage;
   queueManager: QueueManager;
   cacheManager: CacheManager;
   logger: Logger;
-  healthCheckRegistry: HealthCheckRegistry;
-  collectorRegistry: CollectorRegistry;
+  strategies: HealthCheckStrategyExtensionPoint;
+  collectors: HealthCheckCollectorExtensionPoint;
   rpcClient?: RpcClient;
 }): HealthIntegration {
   // 1. Strategy + collectors (immediate).
-  healthCheckRegistry.register(new TraceStreamHealthStrategy({ storage }));
-  collectorRegistry.register(new TraceWindowCollector());
-  collectorRegistry.register(new OperationLatencyCollector());
+  strategies.register(new TraceStreamHealthStrategy({ storage }));
+  collectors.register(new TraceWindowCollector());
+  collectors.register(new OperationLatencyCollector());
 
   // 2. Fast-path evaluation trigger. Requires the cross-plugin RPC client.
   if (!rpcClient) {
@@ -99,7 +99,7 @@ export function registerHealthIntegration({
   const healthQueue =
     queueManager.getQueue<HealthCheckJobPayload>(HEALTH_CHECK_QUEUE);
   const enqueueRun: EnqueueRun = async ({ payload, jobId }) => {
-    await healthQueue.enqueue(payload, { jobId });
+    await healthQueue.enqueue({ data: payload, options: { jobId } });
   };
   const onIngestFlush = createFastPath({
     resolveAssignments,

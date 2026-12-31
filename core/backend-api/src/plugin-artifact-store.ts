@@ -45,11 +45,21 @@ export interface PluginArtifactStore {
     | undefined
   >;
 
-  /** Delete artifacts for a plugin (all versions). Used on uninstall. */
-  delete(input: { pluginName: string }): Promise<void>;
+  /**
+   * Keep a file an administrator uploaded, until it is installed (or a day has
+   * passed). It is kept apart from the packages of installed plugins: uploading
+   * a file never touches what a running plugin is restored from.
+   */
+  storeUpload(input: { version: string; tarball: Uint8Array }): Promise<{
+    artifactId: string;
+    contentHash: string;
+  }>;
 
-  /** Delete artifacts for a whole bundle. */
-  deleteByBundle(input: { bundleId: string }): Promise<void>;
+  /**
+   * Delete a plugin's artifacts: all of them (uninstall), or all but one
+   * version (after an upgrade).
+   */
+  delete(input: { pluginName: string; exceptVersion?: string }): Promise<void>;
 
   /** Hard cap (in bytes) the store will accept. Used for UI feedback. */
   readonly maxArtifactSize: number;

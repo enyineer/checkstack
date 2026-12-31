@@ -89,7 +89,7 @@ export class InMemoryCache implements CacheProvider {
     }
   }
 
-  async get<T>(key: string): Promise<T | undefined> {
+  async get<T>({ key }: { key: string }): Promise<T | undefined> {
     const entry = this.store.get(key);
     if (!entry) {
       this.missCount++;
@@ -106,7 +106,15 @@ export class InMemoryCache implements CacheProvider {
     return entry.value as T;
   }
 
-  async set<T>(key: string, value: T, ttlMs?: number): Promise<void> {
+  async set<T>({
+    key,
+    value,
+    ttlMs,
+  }: {
+    key: string;
+    value: T;
+    ttlMs?: number;
+  }): Promise<void> {
     // If replacing, drop the old entry's bytes first.
     this.removeEntry(key);
 
@@ -124,11 +132,11 @@ export class InMemoryCache implements CacheProvider {
     this.byteSize += byteSize;
   }
 
-  async delete(key: string): Promise<void> {
+  async delete({ key }: { key: string }): Promise<void> {
     this.removeEntry(key);
   }
 
-  async deleteByPrefix(prefix: string): Promise<number> {
+  async deleteByPrefix({ prefix }: { prefix: string }): Promise<number> {
     let removed = 0;
     for (const key of this.store.keys()) {
       if (key.startsWith(prefix)) {
@@ -139,7 +147,7 @@ export class InMemoryCache implements CacheProvider {
     return removed;
   }
 
-  async has(key: string): Promise<boolean> {
+  async has({ key }: { key: string }): Promise<boolean> {
     const entry = this.store.get(key);
     if (!entry) return false;
 
@@ -176,9 +184,9 @@ export class InMemoryCache implements CacheProvider {
   }
 
   /**
-   * Stop the sweep timer. Call during shutdown.
+   * Stop the sweep timer. Called when the backend is switched or on shutdown.
    */
-  stop(): void {
+  async close(): Promise<void> {
     if (this.sweepTimer) {
       clearInterval(this.sweepTimer);
       this.sweepTimer = undefined;

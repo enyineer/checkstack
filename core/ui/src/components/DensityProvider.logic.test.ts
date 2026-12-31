@@ -31,7 +31,7 @@ describe("density - resolveDensity", () => {
     );
   });
 
-  it("honours an explicit fallback over the default", () => {
+  it("honors an explicit fallback over the default", () => {
     expect(resolveDensity({ value: "garbage", fallback: "compact" })).toBe(
       "compact",
     );

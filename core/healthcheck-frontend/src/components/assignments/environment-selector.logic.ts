@@ -23,86 +23,38 @@ export function modeFromEnvironmentIds(
   return "specific";
 }
 
-/**
- * Compute the `environmentIds` wire value to persist for a chosen mode.
- *
- * For "specific", `selectedIds` is used verbatim (empty selection under
- * "specific" is NOT auto-coerced to "none" here — the component keeps the
- * mode explicit and `selectedIds` empty; callers/UI should require at least
- * one selection before this is treated as a meaningful "specific" set).
- */
-export function environmentIdsForMode({
-  mode,
-  selectedIds,
-}: {
-  mode: EnvironmentSelectorMode;
-  selectedIds: string[];
-}): string[] | null {
-  switch (mode) {
-    case "all": {
-      return null;
-    }
-    case "none": {
-      return [];
-    }
-    case "specific": {
-      return selectedIds;
-    }
-  }
+export interface SelectableEnvironment {
+  id: string;
+  name: string;
+  systemIds: ReadonlyArray<string>;
 }
 
 /**
- * What the Environments subsection of the execution panel should render.
- * - "empty"    : the system belongs to no environment; show an empty-state
- *                instead of the (meaningless) mode selector.
- * - "selector" : show the All/Specific/None mode selector, pre-derived to the
- *                `mode` matching the stored `environmentIds` wire value.
+ * Where a check runs on one system, for the systems table. A selection that
+ * matches none of the system's environments does not run at all, so it says so.
+ * An environment missing from `environments` was deleted or is hidden from the
+ * reader; the table cannot tell which, so it only calls it unknown.
  */
-export type EnvironmentSectionView =
-  | { kind: "empty" }
-  | { kind: "selector"; mode: EnvironmentSelectorMode };
-
-/**
- * Decide how the Environments subsection renders for the current system.
- *
- * When the system has zero environments the All/Specific/None modes are
- * meaningless (only "run once with no environment" applies), so the selector
- * collapses to an empty-state. Otherwise the stored `environmentIds` wire value
- * drives the active mode.
- *
- * The empty-state only appears once the environments query has actually
- * resolved (`settled`): while it is still loading, or if it errored, the
- * selector stays visible. The All/Specific/None mode is derived from the stored
- * `environmentIds`, not from the fetched list, so collapsing to the empty-state
- * on a transient or failed fetch would wrongly hide the control (and its stored
- * fan-out mode) instead of reflecting a genuinely env-less system.
- */
-export function environmentSectionView({
-  environments,
+export function describeEnvironmentSelection({
   environmentIds,
-  settled,
+  systemId,
+  environments,
 }: {
-  environments: { id: string }[];
-  environmentIds: string[] | null | undefined;
-  settled: boolean;
-}): EnvironmentSectionView {
-  if (settled && environments.length === 0) return { kind: "empty" };
-  return { kind: "selector", mode: modeFromEnvironmentIds(environmentIds) };
-}
-
-/**
- * Toggle one environment id in a "specific" selection, returning the new
- * sorted-stable list (membership order is the caller's concern; this just
- * adds/removes preserving existing order).
- */
-export function toggleEnvironmentId({
-  selectedIds,
-  environmentId,
-}: {
-  selectedIds: string[];
-  environmentId: string;
-}): string[] {
-  return selectedIds.includes(environmentId)
-    ? selectedIds.filter((id) => id !== environmentId)
-    : [...selectedIds, environmentId];
+  environmentIds: string[] | null;
+  systemId: string;
+  environments: ReadonlyArray<SelectableEnvironment>;
+}): string {
+  if (environmentIds === null) {
+    const count = environments.filter(({ systemIds }) => systemIds.includes(systemId)).length;
+    return count === 0 ? "No environments" : `All (${count})`;
+  }
+  if (environmentIds.length === 0) return "None";
+  const selected = environmentIds.map((id) =>
+    environments.find((environment) => environment.id === id),
+  );
+  const names = selected.map((environment) => environment?.name ?? "Unknown environment").join(", ");
+  const runsNowhere = selected.every(
+    (environment) => environment !== undefined && !environment.systemIds.includes(systemId),
+  );
+  return runsNowhere ? `Does not run: the system is not in ${names}` : names;
 }

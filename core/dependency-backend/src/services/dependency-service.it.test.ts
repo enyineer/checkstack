@@ -6,7 +6,7 @@
  * `createDependency` / `updateDependency` collapsed into ONE multi-row insert,
  * and `saveNodePositions`' delete-then-N-inserts collapsed into a single
  * multi-row insert under one transaction. The suite asserts the rows actually
- * written match the pre-rewrite behaviour (every rule / position persisted,
+ * written match the pre-rewrite behavior (every rule / position persisted,
  * replace-all semantics intact) and that `createDependency`'s wrapped
  * cycle-detection still rejects a would-be cycle.
  *
@@ -231,6 +231,86 @@ describe.skipIf(!isIntegrationEnabled())(
         await service.saveNodePositions({ userId, positions: [] });
         expect(await service.getNodePositions(userId)).toHaveLength(0);
       });
+    });
+
+    describe("inTransaction (atomic with an outbox event)", () => {
+      it("commits the write, then announces links changed once", async () => {
+        const announced: string[] = [];
+        const own = new DependencyService(testDb.db, {
+          onLinksChanged: async () => {
+            announced.push("links");
+          },
+        });
+        const source = `sys-${crypto.randomUUID()}`;
+        const target = `sys-${crypto.randomUUID()}`;
+        const created = await own.inTransaction({
+          run: async ({ store }) => {
+            const edge = await store.createDependency({
+              sourceSystemId: source,
+              targetSystemId: target,
+              impactType: "degraded",
+              transitive: false,
+              healthCheckRules: [],
+            });
+            // Held back until the transaction commits.
+            expect(announced).toEqual([]);
+            return edge;
+          },
+        });
+        expect(announced).toEqual(["links"]);
+        expect(await own.getDependencyById(created.id)).toBeDefined();
+      });
+
+      it("a failure after the write rolls the edge back and announces nothing", async () => {
+        const announced: string[] = [];
+        const own = new DependencyService(testDb.db, {
+          onLinksChanged: async () => {
+            announced.push("links");
+          },
+        });
+        const source = `sys-${crypto.randomUUID()}`;
+        const target = `sys-${crypto.randomUUID()}`;
+        await expect(
+          own.inTransaction({
+            run: async ({ store }) => {
+              await store.createDependency({
+                sourceSystemId: source,
+                targetSystemId: target,
+                impactType: "degraded",
+                transitive: false,
+                healthCheckRules: [],
+              });
+              throw new Error("boom after write");
+            },
+          }),
+        ).rejects.toThrow("boom after write");
+        expect(announced).toEqual([]);
+        const rows = await testDb.db
+          .select()
+          .from(schema.dependencies)
+          .where(eq(schema.dependencies.sourceSystemId, source));
+        expect(rows).toHaveLength(0);
+      });
+    });
+
+    it("rejects the second of two concurrent edges that close a cycle", async () => {
+      for (let round = 0; round < 5; round++) {
+        const a = `sys-${crypto.randomUUID()}`;
+        const b = `sys-${crypto.randomUUID()}`;
+        const create = (sourceSystemId: string, targetSystemId: string) =>
+          service.inTransaction({
+            run: ({ store }) =>
+              store.createDependency({
+                sourceSystemId,
+                targetSystemId,
+                impactType: "degraded",
+                transitive: false,
+                healthCheckRules: [],
+              }),
+          });
+        const results = await Promise.allSettled([create(a, b), create(b, a)]);
+        expect(results.map((r) => r.status).toSorted()).toEqual(["fulfilled", "rejected"]);
+      }
     });
   },
 );

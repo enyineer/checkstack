@@ -3,11 +3,13 @@ import {
   type AuthUser,
   type RpcClient,
 } from "@checkstack/backend-api";
+import { aiToolCallsCounter } from "./usage-counter";
 import type { AiTransport } from "@checkstack/ai-common";
 import type { AiToolResolver } from "./resolver";
-import type { RegisteredAiTool } from "./tool-registry";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import { validateToolInput } from "./tool-input";
-import { ToolValidationError } from "./propose-apply/validation-error";
+import { ToolValidationError } from "@checkstack/ai-backend-api";
+import { maskedValueIssues } from "./redact-input";
 import { clampToolResult } from "./chat/result-clamp.logic";
 
 /**
@@ -93,6 +95,22 @@ export function shapeResultForModel({
     .value;
 }
 
+/** Refuse a write that would store the mask of a secret instead of the secret. */
+export function assertNoMaskedValues({
+  tool,
+  input,
+}: {
+  tool: Pick<RegisteredAiTool, "id">;
+  input: unknown;
+}): void {
+  const issues = maskedValueIssues(input);
+  if (issues.length === 0) return;
+  throw new ToolValidationError({
+    message: `Invalid arguments for ${tool.id}.`,
+    issues,
+  });
+}
+
 /**
  * Run one tool call as `principal`. Refuses (throws {@link ToolExecutionError})
  * a service principal, a tool not offered on `transport`, and a tool the
@@ -123,25 +141,35 @@ export async function executeTool({
   if (tool.transports && !tool.transports.includes(transport)) {
     throw new ToolExecutionError(
       "transport_not_allowed",
-      `Tool "${tool.name}" is not available over ${transport}.`,
+      `Tool "${tool.id}" is not available over ${transport}.`,
     );
   }
-  if (!resolver.isAllowed({ principal, tool, transport })) {
-    throw new ToolExecutionError("forbidden", `Forbidden: ${tool.name}`);
+  if (!(await resolver.isAllowedAsync({ principal, tool, transport }))) {
+    throw new ToolExecutionError("forbidden", `Forbidden: ${tool.id}`);
   }
 
   let validInput = input;
   if (validateInput) {
     const validated = validateToolInput({ schema: tool.input, input });
     if (!validated.success) {
-      throw new ToolValidationError(
-        `Invalid arguments for ${tool.name}.`,
-        validated.issues,
-      );
+      throw new ToolValidationError({
+        message: `Invalid arguments for ${tool.id}.`,
+        issues: validated.issues,
+      });
     }
     validInput = validated.data;
   }
+  if (tool.effect !== "read") assertNoMaskedValues({ tool, input: validInput });
 
+  // Opt-in usage reporting: the tool NAME only (a closed vocabulary), never
+  // the arguments or the result.
+  aiToolCallsCounter.current?.increment({ label: tool.id });
+  // Chat and MCP propose first, which runs the dry run. An unattended run has
+  // no proposal, so the same checks run here and reject the call with their
+  // issues before anything is written.
+  if (transport === "automation" && tool.effect !== "read" && tool.dryRun) {
+    await tool.dryRun({ input: validInput, principal, rpcClient, transport });
+  }
   const output = await tool.execute({
     input: validInput,
     principal,

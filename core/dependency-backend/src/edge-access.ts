@@ -8,7 +8,7 @@ import {
  * Handler-enforced dependency-edge authorization that no declarative
  * `instanceAccess` mode can express. Pinned by `edge-access.test.ts`.
  *
- * 1. update / delete are authorized (parentScope) by MANAGE on the
+ * 1. update / delete are authorized (parent) by MANAGE on the
  *    caller-supplied `systemId`, but act on the edge `id`. The edge MUST belong
  *    to that system as its SOURCE, or a manager of system A could edit any edge
  *    by pairing its id with A (IDOR).
@@ -69,6 +69,28 @@ export async function readableEndpointIds({
   });
 }
 
+/**
+ * The edges a caller may derive dependency WARNINGS from: both endpoints
+ * readable. Warnings are evaluated over this subset only, so an upstream the
+ * caller cannot read never shows up in `affectedUpstreams` (its name would
+ * leak) and never drives the derived state (its health would leak). One
+ * batched readability check over every endpoint.
+ */
+export async function edgesVisibleToCaller<
+  T extends { sourceSystemId: string; targetSystemId: string },
+>({
+  user,
+  auth,
+  edges,
+}: {
+  user: CatalogAccessCaller;
+  auth: CatalogAccessAuth;
+  edges: T[];
+}): Promise<T[]> {
+  const readable = await readableEndpointIds({ user, auth, edges });
+  return filterEdgesToReadable({ edges, readable });
+}
+
 /** Whether the caller may READ the target system of a new edge. */
 export async function canReadTargetSystem({
   user,
@@ -86,4 +108,39 @@ export async function canReadTargetSystem({
     ids: [targetSystemId],
   });
   return readable.has(targetSystemId);
+}
+
+/** Outcome of the target-system gate of a new edge. */
+export type TargetSystemVerdict = "ok" | "not-found" | "forbidden";
+
+/**
+ * The target-system gate of `createDependency`. An edge inherits team access
+ * through BOTH of its systems (configuration kind: changing it needs the Editor
+ * role on every one), so the creator must be able to MANAGE the target, not
+ * just see it, or they would create an edge they cannot edit afterwards. The
+ * source is already gated by the contract's `parent` (manage).
+ *
+ * - target not readable by the caller: `not-found` (no oracle for hidden ids)
+ * - readable but not manageable: `forbidden`
+ */
+export async function authorizeTargetSystem({
+  user,
+  auth,
+  targetSystemId,
+}: {
+  user: CatalogAccessCaller;
+  auth: CatalogAccessAuth;
+  targetSystemId: string;
+}): Promise<TargetSystemVerdict> {
+  if (!(await canReadTargetSystem({ user, auth, targetSystemId }))) {
+    return "not-found";
+  }
+  const manageable = await filterCatalogIdsForCaller({
+    user,
+    auth,
+    kind: "system",
+    action: "manage",
+    ids: [targetSystemId],
+  });
+  return manageable.has(targetSystemId) ? "ok" : "forbidden";
 }

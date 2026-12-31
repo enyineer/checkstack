@@ -1,8 +1,10 @@
 import { describe, it, expect, mock } from "bun:test";
-import type { Logger, RpcClient } from "@checkstack/backend-api";
-import type { TelemetrySourceLifecycle } from "@checkstack/telemetry-backend";
+import type { RpcClient } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
+import type { TelemetrySourceLifecycle } from "@checkstack/telemetry-backend-api";
 import { createTracestreamService } from "./service";
 import type { Storage } from "../storage";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 // =============================================================================
 // Test doubles
@@ -18,11 +20,15 @@ function mockLogger(): Logger {
   };
 }
 
-/** Minimal storage stub: `deleteStream` only touches these two ports. */
+/** Minimal storage stub: `deleteStream` only touches these ports. */
 function fakeStorage(): Storage {
+  const streams = { delete: async () => true };
   return {
-    streams: { delete: async () => {} },
+    streams,
     deleteStreamData: async () => {},
+    withWriteTransaction: async (
+      fn: (ports: { tx: object; streams: typeof streams }) => Promise<unknown>,
+    ) => fn({ tx: {}, streams }),
   } as unknown as Storage;
 }
 
@@ -32,7 +38,7 @@ function recordingRpcClient(): {
   relationDeletes: Array<{ objectType: string; objectId: string }>;
 } {
   const relationDeletes: Array<{ objectType: string; objectId: string }> = [];
-  const rpcClient = {
+  const rpcClient = stubRpcClient({
     forPlugin: () => ({
       deleteObjectRelations: async (input: {
         objectType: string;
@@ -41,7 +47,7 @@ function recordingRpcClient(): {
         relationDeletes.push(input);
       },
     }),
-  } as unknown as RpcClient;
+  });
   return { rpcClient, relationDeletes };
 }
 
@@ -72,7 +78,7 @@ describe("deleteStream", () => {
       rpcClient,
     });
 
-    await service.deleteStream({ id: "stream-1" });
+    await service.deleteStream({ id: "stream-1" }, { emitHook: async () => {} });
 
     expect(relationDeletes).toEqual([
       { objectType: "tracestream.stream", objectId: "stream-1" },
@@ -87,7 +93,7 @@ describe("deleteStream", () => {
       sourceLifecycle,
     });
 
-    await service.deleteStream({ id: "stream-1" });
+    await service.deleteStream({ id: "stream-1" }, { emitHook: async () => {} });
 
     expect(streamDeletes).toEqual([{ signal: "traces", streamId: "stream-1" }]);
   });
@@ -105,7 +111,7 @@ describe("deleteStream", () => {
       sourceLifecycle,
     });
 
-    await service.deleteStream({ id: "stream-1" });
+    await service.deleteStream({ id: "stream-1" }, { emitHook: async () => {} });
     expect(logger.warn).toHaveBeenCalled();
   });
 
@@ -116,7 +122,7 @@ describe("deleteStream", () => {
       logger,
     });
 
-    await service.deleteStream({ id: "stream-1" });
+    await service.deleteStream({ id: "stream-1" }, { emitHook: async () => {} });
     expect(logger.warn).toHaveBeenCalled();
   });
 });

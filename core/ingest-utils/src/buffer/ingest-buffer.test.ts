@@ -189,6 +189,26 @@ describe("IngestBuffer dropOldest mode", () => {
     expect(buffer.keySize("b")).toBe(1);
   });
 
+  it("keeps the new item of a key whose only buffered item it evicts", () => {
+    const buffer = new IngestBuffer<Item>({
+      estimateBytes,
+      globalCap: 5,
+      dropOldest: true,
+    });
+    buffer.push({ key: "quiet", items: [{ body: "q1" }] });
+    buffer.push({ key: "busy", items: items(4) });
+
+    const push = buffer.push({ key: "quiet", items: [{ body: "q2" }] });
+
+    expect(push.droppedByKey).toEqual({ quiet: 1 });
+    expect(buffer.size).toBe(5);
+    expect(buffer.keySize("quiet")).toBe(1);
+    const chunk = buffer.drainChunk({ maxItems: 100, maxBytes: 1_000_000 });
+    expect(chunk.map((item) => item.body)).toEqual(["l0", "l1", "l2", "l3", "q2"]);
+    expect(buffer.size).toBe(0);
+    expect(buffer.byteSize).toBe(0);
+  });
+
   it("omits droppedByKey when nothing was evicted", () => {
     const buffer = new IngestBuffer<Item>({
       estimateBytes,

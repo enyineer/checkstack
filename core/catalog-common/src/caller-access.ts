@@ -1,6 +1,5 @@
-import { qualifyAccessRuleId } from "@checkstack/common";
+import { isRuleGranted } from "@checkstack/common";
 import { catalogAccess, catalogResourceTypes } from "./access";
-import { pluginMetadata } from "./plugin-metadata";
 
 /**
  * The calling principal, structurally typed so this helper stays a pure leaf
@@ -19,7 +18,7 @@ export interface CatalogAccessAuth {
     userType: "user" | "application";
     objectType: string;
     objectIds: string[];
-    action: "read" | "manage";
+    action: "read" | "operate" | "manage";
     hasGlobalAccess: boolean;
   }): Promise<string[]>;
   /** Ids of the type that are NOT team-private (anonymous privacy filter). */
@@ -41,7 +40,7 @@ const RULES = {
  * edges, SLO lists, incident / maintenance system additions) delegate here
  * instead of re-deriving the rule.
  *
- * Semantics mirror the `instanceAccess.listKey` post-filter:
+ * Semantics mirror the `instanceAccess.listFilter` post-filter:
  * - service: every id (trusted backend-to-backend call).
  * - anonymous: every NON-private id when the anonymous role holds the rule,
  *   else none (anonymous callers hold no team grants, so a team-private object
@@ -50,7 +49,8 @@ const RULES = {
  *   team grant; team-private objects stay hidden from global-rule holders who
  *   are not on a granted team).
  *
- * Fails CLOSED: an auth-service error yields an empty set.
+ * An auth-service error is thrown: an empty set would read as "there is
+ * nothing here".
  */
 export async function filterCatalogIdsForCaller({
   user,
@@ -70,36 +70,32 @@ export async function filterCatalogIdsForCaller({
   if (user?.type === "service") return new Set(unique);
 
   const rule = RULES[kind][action];
-  const qualifiedRuleId = qualifyAccessRuleId(pluginMetadata, rule);
+  const qualifiedRuleId = rule.qualifiedId;
 
-  try {
-    if (!user) {
-      const anonymousRules = await auth.getAnonymousAccessRules();
-      const hasGlobal =
-        anonymousRules.includes("*") ||
-        anonymousRules.includes(qualifiedRuleId);
-      if (!hasGlobal) return new Set();
-      return new Set(
-        await auth.filterPublicObjectIds({
-          objectType: catalogResourceTypes[kind],
-          objectIds: unique,
-        }),
-      );
-    }
-    const rules = user.accessRules ?? [];
-    const accessible = await auth.listAccessibleObjectIds({
-      userId: user.id,
-      userType: user.type,
-      objectType: catalogResourceTypes[kind],
-      objectIds: unique,
-      action,
-      hasGlobalAccess: rules.includes("*") || rules.includes(qualifiedRuleId),
+  if (!user) {
+    const anonymousRules = await auth.getAnonymousAccessRules();
+    const hasGlobal = isRuleGranted({
+      granted: anonymousRules,
+      rule: qualifiedRuleId,
     });
-    return new Set(accessible);
-  } catch {
-    // SECURITY: fail closed.
-    return new Set();
+    if (!hasGlobal) return new Set();
+    return new Set(
+      await auth.filterPublicObjectIds({
+        objectType: catalogResourceTypes[kind],
+        objectIds: unique,
+      }),
+    );
   }
+  const rules = user.accessRules ?? [];
+  const accessible = await auth.listAccessibleObjectIds({
+    userId: user.id,
+    userType: user.type,
+    objectType: catalogResourceTypes[kind],
+    objectIds: unique,
+    action,
+    hasGlobalAccess: isRuleGranted({ granted: rules, rule: qualifiedRuleId }),
+  });
+  return new Set(accessible);
 }
 
 /** System ids present in `next` that were not in `previous`. */
@@ -169,5 +165,5 @@ export function callerHasGlobalRule({
   if (!user) return false;
   if (user.type === "service") return true;
   const rules = user.accessRules ?? [];
-  return rules.includes("*") || rules.includes(qualifiedRuleId);
+  return isRuleGranted({ granted: rules, rule: qualifiedRuleId });
 }

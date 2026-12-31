@@ -101,8 +101,14 @@ describe("CommandCollector", () => {
         },
       ];
 
-      let aggregated = collector.mergeResult(undefined, runs[0]);
-      aggregated = collector.mergeResult(aggregated, runs[1]);
+      let aggregated = collector.mergeResult({
+        existing: undefined,
+        run: runs[0],
+      });
+      aggregated = collector.mergeResult({
+        existing: aggregated,
+        run: runs[1],
+      });
 
       expect(aggregated.avgResponseTimeMs.avg).toBe(10);
       expect(aggregated.successRate.rate).toBe(100);
@@ -129,8 +135,14 @@ describe("CommandCollector", () => {
         },
       ];
 
-      let aggregated = collector.mergeResult(undefined, runs[0]);
-      aggregated = collector.mergeResult(aggregated, runs[1]);
+      let aggregated = collector.mergeResult({
+        existing: undefined,
+        run: runs[0],
+      });
+      aggregated = collector.mergeResult({
+        existing: aggregated,
+        run: runs[1],
+      });
 
       expect(aggregated.successRate.rate).toBe(50);
     });
@@ -141,7 +153,7 @@ describe("CommandCollector", () => {
       const collector = new CommandCollector();
 
       expect(collector.id).toBe("command");
-      expect(collector.displayName).toBe("Redis Command");
+      expect(collector.label).toBe("Redis command");
       expect(collector.allowMultiple).toBe(true);
       expect(collector.supportedPlugins).toHaveLength(1);
     });

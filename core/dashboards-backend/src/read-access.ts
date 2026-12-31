@@ -1,15 +1,12 @@
 import {
-  filterCatalogIdsForCaller,
   type CatalogAccessAuth,
   type CatalogAccessCaller,
 } from "@checkstack/catalog-common";
-import { qualifyAccessRuleId } from "@checkstack/common";
+import { isRuleGranted } from "@checkstack/common";
 import {
   dashboardsAccess,
   dashboardsResourceTypes,
-  pluginMetadata,
-  type DashboardVisibility,
-} from "@checkstack/dashboards-common";
+  type DashboardVisibility } from "@checkstack/dashboards-common";
 
 /** The caller facts a visibility decision needs. */
 export interface DashboardViewer {
@@ -18,7 +15,10 @@ export interface DashboardViewer {
   hasReadRule: boolean;
   /** Holds `dashboards.dashboard.manage` (or `*`): sees every dashboard. */
   hasManageRule: boolean;
-  /** Holds `dashboards.published.read` (anonymous public viewing). */
+  /**
+   * May open public dashboards: holds `dashboards.published.read`, itself or
+   * through the Anonymous role (a signed-out visitor could open them anyway).
+   */
   hasPublishedRule: boolean;
   /** Role ids of a signed-in user. */
   roles: readonly string[];
@@ -33,10 +33,11 @@ export interface DashboardViewer {
  * - `team`: nobody else.
  * - `authenticated`: signed-in users and applications with the read rule.
  * - `roles`: signed-in users with the read rule and one of `visibleRoleIds`.
- * - `public`: the above plus anonymous visitors with the published rule.
+ * - `public`: the above plus anyone with the published rule, signed in or not.
  *
- * The catalog-system check (when the dashboard has a system) is applied on top
- * by {@link filterDashboardsForCaller}.
+ * Privacy through the dashboard's system (a dashboard of a team-private system
+ * is hidden from anyone without a team role) is applied on top by
+ * {@link filterDashboardsForCaller}, from the platform's inheritance decision.
  */
 export function canViewDashboard({
   viewer,
@@ -67,7 +68,7 @@ export function canViewDashboard({
       );
     }
     case "public": {
-      return signedInReader || (viewer.kind === "anonymous" && viewer.hasPublishedRule);
+      return signedInReader || viewer.hasPublishedRule;
     }
   }
 }
@@ -86,9 +87,9 @@ export async function toDashboardViewer({
   user: CatalogAccessCaller;
   auth: CatalogAccessAuth;
 }): Promise<DashboardViewer> {
-  const readRule = qualifyAccessRuleId(pluginMetadata, dashboardsAccess.dashboard.read);
-  const manageRule = qualifyAccessRuleId(pluginMetadata, dashboardsAccess.dashboard.manage);
-  const publishedRule = qualifyAccessRuleId(pluginMetadata, dashboardsAccess.published);
+  const readRule = dashboardsAccess.dashboard.read.qualifiedId;
+  const manageRule = dashboardsAccess.dashboard.manage.qualifiedId;
+  const publishedRule = dashboardsAccess.published.qualifiedId;
   if (user?.type === "service") {
     return { kind: "service", hasReadRule: true, hasManageRule: true, hasPublishedRule: true, roles: [] };
   }
@@ -98,17 +99,24 @@ export async function toDashboardViewer({
       kind: "anonymous",
       hasReadRule: false,
       hasManageRule: false,
-      hasPublishedRule: anon.includes("*") || anon.includes(publishedRule),
+      hasPublishedRule: isRuleGranted({ granted: anon, rule: publishedRule }),
       roles: [],
     };
   }
   const rules = user.accessRules ?? [];
-  const has = (rule: string) => rules.includes("*") || rules.includes(rule);
+  const has = (rule: string) => isRuleGranted({ granted: rules, rule });
+  // Signing in never takes away what a signed-out visitor may open.
+  const hasPublishedRule =
+    has(publishedRule) ||
+    isRuleGranted({
+      granted: await auth.getAnonymousAccessRules(),
+      rule: publishedRule,
+    });
   return {
     kind: user.type === "user" ? "user" : "application",
     hasReadRule: has(readRule),
     hasManageRule: has(manageRule),
-    hasPublishedRule: has(publishedRule),
+    hasPublishedRule,
     roles: rolesOf(user),
   };
 }
@@ -124,20 +132,16 @@ async function grantedDashboardIds({
   ids: string[];
 }): Promise<Set<string>> {
   if (!user || user.type === "service" || ids.length === 0) return new Set();
-  try {
-    return new Set(
-      await auth.listAccessibleObjectIds({
-        userId: user.id,
-        userType: user.type,
-        objectType: dashboardsResourceTypes.dashboard,
-        objectIds: [...new Set(ids)],
-        action: "read",
-        hasGlobalAccess: false,
-      }),
-    );
-  } catch {
-    return new Set();
-  }
+  return new Set(
+    await auth.listAccessibleObjectIds({
+      userId: user.id,
+      userType: user.type,
+      objectType: dashboardsResourceTypes.dashboard,
+      objectIds: [...new Set(ids)],
+      action: "read",
+      hasGlobalAccess: false,
+    }),
+  );
 }
 
 type VisibleRow = {
@@ -148,10 +152,66 @@ type VisibleRow = {
 };
 
 /**
+ * Ids the platform lets the caller reach at all, ignoring the dashboard's own
+ * `visibility`: the auth backend's decision for `dashboards.dashboard` read,
+ * which already folds in the privacy of the dashboard's system (a dashboard of
+ * a team-private system is closed to a global reader who holds no team role,
+ * and to anonymous visitors). Registered as an inheritance edge, so there is no
+ * per-plugin system-readability filter here. A signed-in caller without the
+ * read rule also reaches the public rows a signed-out visitor reaches. An auth
+ * error is thrown.
+ */
+async function platformReachableIds({
+  user,
+  auth,
+  viewer,
+  rows,
+}: {
+  user: CatalogAccessCaller;
+  auth: CatalogAccessAuth;
+  viewer: DashboardViewer;
+  rows: readonly VisibleRow[];
+}): Promise<Set<string>> {
+  const unique = [...new Set(rows.map((row) => row.id))];
+  if (unique.length === 0 || viewer.kind === "service") return new Set(unique);
+  if (!user) {
+    return new Set(
+      await auth.filterPublicObjectIds({
+        objectType: dashboardsResourceTypes.dashboard,
+        objectIds: unique,
+      }),
+    );
+  }
+  if (user.type === "service") return new Set(unique);
+  const hasGlobalAccess = viewer.hasReadRule || viewer.hasManageRule;
+  const publicIds = rows
+    .filter((row) => row.visibility === "public")
+    .map((row) => row.id);
+  const [own, asVisitor] = await Promise.all([
+    auth.listAccessibleObjectIds({
+      userId: user.id,
+      userType: user.type,
+      objectType: dashboardsResourceTypes.dashboard,
+      objectIds: unique,
+      action: "read",
+      hasGlobalAccess,
+    }),
+    hasGlobalAccess || !viewer.hasPublishedRule || publicIds.length === 0
+      ? []
+      : auth.filterPublicObjectIds({
+          objectType: dashboardsResourceTypes.dashboard,
+          objectIds: publicIds,
+        }),
+  ]);
+  return new Set([...own, ...asVisitor]);
+}
+
+/**
  * Narrow dashboards (or summaries) to those the caller may view: allowed by
- * {@link canViewDashboard} AND, for a system dashboard, on a catalog system the
- * caller can read (so dashboards of team-private systems never leak). Global
- * dashboards need no system check. Fails closed.
+ * {@link canViewDashboard} AND reachable in the platform's decision, which
+ * hides dashboards of team-private systems (the dashboard inherits its system's
+ * privacy). Global dashboards have no system and are only subject to their own
+ * visibility. An auth error is thrown, never shown as "no dashboards".
  */
 export async function filterDashboardsForCaller<T extends VisibleRow>({
   user,
@@ -163,42 +223,66 @@ export async function filterDashboardsForCaller<T extends VisibleRow>({
   rows: T[];
 }): Promise<T[]> {
   if (rows.length === 0) return rows;
-  const [viewer, granted, systems] = await Promise.all([
+  const ids = rows.map((r) => r.id);
+  const [viewer, granted] = await Promise.all([
     toDashboardViewer({ user, auth }),
-    grantedDashboardIds({ user, auth, ids: rows.map((r) => r.id) }),
-    filterCatalogIdsForCaller({
-      user,
-      auth,
-      kind: "system",
-      ids: rows.flatMap((r) => (r.systemId === null ? [] : [r.systemId])),
-    }),
+    grantedDashboardIds({ user, auth, ids }),
   ]);
+  const reachable = await platformReachableIds({ user, auth, viewer, rows });
   return rows.filter(
     (r) =>
-      (r.systemId === null || systems.has(r.systemId)) &&
+      reachable.has(r.id) &&
       canViewDashboard({ viewer, dashboard: r, hasTeamGrant: granted.has(r.id) }),
   );
 }
 
 /**
- * Pick the caller's home dashboard: their own choice when they can still view
- * it, else the organization-wide one when viewable, else none (the built-in
- * default). `readable` holds the subset of the two choices that passed
- * {@link filterDashboardsForCaller}. Pinned by `read-access.test.ts`.
+ * The dashboards on the caller's Home, in pin order: their own list when they
+ * have one (an EMPTY own list wins too: they unpinned everything, so Home
+ * shows no dashboard rather than the default), else the organization's
+ * default pins, else none. `readable` holds the pinned dashboards that passed
+ * {@link filterDashboardsForCaller}; any other pin is skipped. Pinned by
+ * `read-access.test.ts`.
  */
-export function resolveHomeDashboard<T extends { id: string }>({
-  userChoiceId,
-  globalChoiceId,
+export function resolveHomePins<T extends { id: string }>({
+  userList,
+  globalIds,
   readable,
 }: {
-  userChoiceId: string | null;
-  globalChoiceId: string | null;
-  readable: T[];
-}): { source: "user" | "global" | "default"; dashboard: T | null } {
+  /** The user's own ordered pins; null when they never made a list. */
+  userList: readonly string[] | null;
+  /** The organization's default pins, ordered. */
+  globalIds: readonly string[];
+  readable: readonly T[];
+}): { source: "user" | "global" | "none"; dashboards: T[]; globalDashboards: T[] } {
   const byId = new Map(readable.map((d) => [d.id, d]));
-  const mine = userChoiceId ? byId.get(userChoiceId) : undefined;
-  if (mine) return { source: "user", dashboard: mine };
-  const org = globalChoiceId ? byId.get(globalChoiceId) : undefined;
-  if (org) return { source: "global", dashboard: org };
-  return { source: "default", dashboard: null };
+  const pick = (ids: readonly string[]): T[] =>
+    ids.flatMap((id) => {
+      const dashboard = byId.get(id);
+      return dashboard ? [dashboard] : [];
+    });
+  const globalDashboards = pick(globalIds);
+  if (userList !== null) {
+    return { source: "user", dashboards: pick(userList), globalDashboards };
+  }
+  if (globalDashboards.length > 0) {
+    return { source: "global", dashboards: globalDashboards, globalDashboards };
+  }
+  return { source: "none", dashboards: [], globalDashboards };
+}
+
+/**
+ * The requested pin ids the caller may NOT pin: missing or not viewable
+ * (`readable` is the subset that passed {@link filterDashboardsForCaller}).
+ * Empty means the whole list may be pinned.
+ */
+export function unpinnableDashboardIds({
+  requestedIds,
+  readable,
+}: {
+  requestedIds: readonly string[];
+  readable: readonly { id: string }[];
+}): string[] {
+  const ok = new Set(readable.map((d) => d.id));
+  return [...new Set(requestedIds)].filter((id) => !ok.has(id));
 }

@@ -1,6 +1,7 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, it, expect, mock, beforeEach, afterAll } from "bun:test";
 import { PluginManager } from "./plugin-manager";
-import { coreServices, os, createBackendPlugin } from "@checkstack/backend-api";
+import { coreServices, createBackendPlugin } from "@checkstack/backend-api";
 import { Hono } from "hono";
 import { createMockDbModule } from "@checkstack/test-utils-backend";
 import { createMockLoggerModule } from "@checkstack/test-utils-backend";
@@ -54,17 +55,15 @@ describe("oRPC router registration + mounting wiring", () => {
   });
 
   it("registers a plugin router + contract into the shared maps the API handler reads", async () => {
-    const authRouter = os.router({
-      accessRules: os.handler(async () => ({ accessRules: ["test-perm"] })),
-    });
-    const contract = { accessRules: {} };
+    const authRouter = {};
+    const contract = {};
 
     // Resolve the rpc service scoped to the `auth` plugin and register the
     // router — exactly how a plugin does it during init().
     const rpcService = await pluginManager
       .getRegistry()
-      .get(coreServices.rpc, { pluginId: "auth" });
-    rpcService.registerRouter(authRouter, contract);
+      .get(coreServices.rpc, testPluginMetadata({ pluginId: "auth" }));
+    rpcService.registerRouter({ router: authRouter, contract });
 
     // The contract MUST land in the shared registry the API route handler
     // (and OpenAPI generation) consumes, keyed by the plugin id —
@@ -74,20 +73,21 @@ describe("oRPC router registration + mounting wiring", () => {
   });
 
   it("mounts the /api/:pluginId/* route so a registered plugin reaches the handler (not a Hono 404)", async () => {
-    const authRouter = os.router({
-      accessRules: os.handler(async () => ({ accessRules: ["test-perm"] })),
-    });
+    const authRouter = {};
     const rpcService = await pluginManager
       .getRegistry()
-      .get(coreServices.rpc, { pluginId: "auth" });
-    rpcService.registerRouter(authRouter, { accessRules: {} });
-    pluginManager.registerCorePluginMetadata({ pluginId: "auth" });
+      .get(coreServices.rpc, testPluginMetadata({ pluginId: "auth" }));
+    rpcService.registerRouter({
+      router: authRouter,
+      contract: {},
+    });
+    pluginManager.registerCorePluginMetadata(testPluginMetadata({ pluginId: "auth" }));
 
     // At least one (manual) plugin is required for loadPlugins to proceed
     // past its "no plugins" early-return and actually mount the
     // `/api/:pluginId/*` route.
     const noopPlugin = createBackendPlugin({
-      metadata: { pluginId: "noop" },
+      metadata: testPluginMetadata({ pluginId: "noop" }),
       register: () => {},
     });
     await pluginManager.loadPlugins(app, [noopPlugin], { skipDiscovery: true });
@@ -99,7 +99,7 @@ describe("oRPC router registration + mounting wiring", () => {
     // the proof we want: the route is mounted and the request reached the
     // handler. (A regression that fails to mount the route would surface as
     // a Hono 404 here instead.)
-    const reached = await app.request("/api/auth/accessRules", {
+    const reached = await app.request("/api/auth/getMyAccessRules", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: "{}",

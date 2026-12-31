@@ -5,7 +5,7 @@ import type { SeedDb } from "./db.ts";
 /**
  * One seeded in-app notification card. `systemIndex` picks which representative
  * system (from `notificationSystems`) the card is about, so its subject chip
- * deep-links to a real seeded system and colours by that system's health.
+ * deep-links to a real seeded system and colors by that system's health.
  */
 interface InboxCard {
   title: string;
@@ -27,22 +27,22 @@ interface InboxCard {
  */
 const CARDS: InboxCard[] = [
   {
-    title: "Checkout API is unhealthy",
+    title: "Checkout API is down",
     body: "Health checks for **checkout-api** started failing 34 minutes ago. A major incident is open and linked.",
     importance: "critical",
     systemIndex: 0,
     status: "unhealthy",
     isRead: false,
-    action: { label: "View incident", url: "/incident/config" },
+    action: { label: "View incident", url: "/incidents" },
   },
   {
-    title: "SLO burn rate high on payments",
-    body: "**payments-service** is burning error budget fast - projected to breach its 30d target within the hour at the current rate.",
+    title: "SLO at risk: payments",
+    body: "**payments-service** loses allowed downtime too fast. At this rate it misses its 30 day target within the hour.",
     importance: "warning",
     systemIndex: 1,
     status: "degraded",
     isRead: false,
-    action: { label: "Open SLO", url: "/slo/" },
+    action: { label: "Open SLO", url: "/slos" },
   },
   {
     title: "Anomaly detected: latency",
@@ -59,7 +59,7 @@ const CARDS: InboxCard[] = [
     systemIndex: 2,
     status: "healthy",
     isRead: true,
-    action: { label: "View maintenance", url: "/maintenance/config" },
+    action: { label: "View maintenance", url: "/maintenance" },
   },
   {
     title: "Search latency recovered",
@@ -106,7 +106,7 @@ export async function seedNotificationInbox({
           kind: "catalog.system",
           id: system.id,
           name: system.name,
-          url: `/catalog/system/${system.id}`,
+          url: `/systems/${system.id}`,
           status: card.status,
         },
       ],

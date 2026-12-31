@@ -1,0 +1,12 @@
+import { describe, expect, it } from "bun:test";
+import { pluginMetadata, {{localNameCamel}}WidgetSpec } from "./index";
+
+describe("{{pluginBaseName}} common", () => {
+  it("declares the plugin id once", () => {
+    expect(pluginMetadata.pluginId).toBe("{{pluginBaseName}}");
+  });
+
+  it("qualifies the widget id with the plugin id", () => {
+    expect({{localNameCamel}}WidgetSpec.id).toBe("{{pluginBaseName}}.{{localName}}");
+  });
+});

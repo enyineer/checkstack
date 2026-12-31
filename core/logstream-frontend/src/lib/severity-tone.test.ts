@@ -34,12 +34,12 @@ describe("severityBandToTone", () => {
 
 describe("severityBandToStackTone", () => {
   it("folds bands into the three visible stacks", () => {
-    expect(severityBandToStackTone("fatal")).toBe("down");
-    expect(severityBandToStackTone("error")).toBe("down");
-    expect(severityBandToStackTone("warn")).toBe("warn");
-    expect(severityBandToStackTone("info")).toBe("ok");
-    expect(severityBandToStackTone("debug")).toBe("unknown");
-    expect(severityBandToStackTone("trace")).toBe("unknown");
+    expect(severityBandToStackTone("fatal")).toBe("danger");
+    expect(severityBandToStackTone("error")).toBe("danger");
+    expect(severityBandToStackTone("warn")).toBe("warning");
+    expect(severityBandToStackTone("info")).toBe("success");
+    expect(severityBandToStackTone("debug")).toBe("muted");
+    expect(severityBandToStackTone("trace")).toBe("muted");
   });
 });
 
@@ -50,7 +50,7 @@ describe("severityBandIcon / severityBandLabel", () => {
     }
   });
 
-  it("capitalises the band label", () => {
+  it("capitalizes the band label", () => {
     const cases: Record<SeverityBand, string> = {
       trace: "Trace",
       debug: "Debug",
@@ -66,18 +66,18 @@ describe("severityBandIcon / severityBandLabel", () => {
 });
 
 describe("importantEventVisual", () => {
-  it("returns an icon, tone and label for every event type", () => {
+  it("returns an icon, status and label for every event type", () => {
     for (const type of IMPORTANT_EVENT_TYPES) {
       const v = importantEventVisual(type);
       expect(v.icon).toBeTruthy();
-      expect(v.tone).toBeTruthy();
+      expect(v.status).toBeTruthy();
       expect(v.label.length).toBeGreaterThan(0);
     }
   });
 
-  it("tones a recovery as ok and a spike as error", () => {
-    expect(importantEventVisual("silence_recovered").tone).toBe("ok");
-    expect(importantEventVisual("spike").tone).toBe("error");
-    expect(importantEventVisual("silence").tone).toBe("warn");
+  it("marks a recovery as up and a spike as down", () => {
+    expect(importantEventVisual("silence_recovered").status).toBe("up");
+    expect(importantEventVisual("spike").status).toBe("down");
+    expect(importantEventVisual("silence").status).toBe("degraded");
   });
 });

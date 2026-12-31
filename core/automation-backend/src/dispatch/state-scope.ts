@@ -16,11 +16,27 @@
  * `uses_state` escape hatch. The resolved set is bounded; truncation is
  * logged, never silent.
  */
-import type { Logger } from "@checkstack/backend-api";
-import { extractErrorMessage, type InferClient } from "@checkstack/common";
-import type { HealthCheckApi } from "@checkstack/healthcheck-common";
-
-type HealthCheckClient = InferClient<typeof HealthCheckApi>;
+import type { RpcClient } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
+import { extractErrorMessage } from "@checkstack/common";
+import { subjectFromScope } from "@checkstack/automation-common";
+import type { AutomationHealthStateProvider as HealthStateProvider } from "@checkstack/automation-backend-api/host";
+import {
+  collectOutcomeConditions,
+  OUTCOME_SCOPE_ROOT,
+  outcomeConditionKey,
+  resolveOutcomeSnapshots,
+  type OutcomeConditionBody,
+  type OutcomeConditionDeps,
+  type OutcomeConditionSnapshot,
+} from "../outcomes/outcome-conditions";
+import {
+  runAsProblems,
+  type RunAsAccess,
+  type TargetReader,
+} from "@checkstack/automation-backend-api";
+import { readableHealthIds } from "./run-as";
+import type { DispatchDeps, LoadedAutomation } from "./types";
 
 /**
  * Hard cap on systems resolved per evaluation. `uses_state` is already
@@ -59,7 +75,7 @@ export interface ScopeHealthNamespace {
  * Map a wire `HealthStateResponse` (Date fields, camelCase) into the
  * snake_case, ISO-string shape templates read. ISO strings (not Date
  * objects) so the duration filters (`older_than`, `duration_since`)
- * receive parseable values and snapshots serialise cleanly.
+ * receive parseable values and snapshots serialize cleanly.
  */
 function toScopeState(state: {
   status: string;
@@ -98,7 +114,7 @@ function toScopeState(state: {
 export interface EnrichScopeArgs {
   /** The mutable scope to fold `health` into. Returned for convenience. */
   scope: Record<string, unknown>;
-  client: HealthCheckClient | undefined;
+  client: HealthStateProvider | undefined;
   logger: Logger;
   /** Resolved trigger context key — treated as the implicit system id. */
   contextKey: string | null;
@@ -110,6 +126,8 @@ export interface EnrichScopeArgs {
    * (60) applies when omitted.
    */
   transitionWindowMinutes?: number;
+  /** The run's service account; only the systems it may read are resolved. */
+  runAsAccess: RunAsAccess | undefined;
 }
 
 /**
@@ -117,7 +135,9 @@ export interface EnrichScopeArgs {
  * `uses_state` ids and fold it into `scope.health`. One batched
  * `getBulkHealthState` call. Fail-open: a missing client or a provider
  * error yields an empty `health` namespace and a warn-log — a
- * healthcheck outage never wedges unrelated automations.
+ * healthcheck outage never wedges unrelated automations. Only a failed read of
+ * the service account's access throws: the caller's event is then retried
+ * instead of being judged on state that merely looks unknown.
  *
  * Environment-aware (Phase 3b): a `health` id resolved here may be either the
  * bare `"<systemId>"` (the system ROLLUP) or `"<systemId>::<environmentId>"`
@@ -143,8 +163,15 @@ export interface EnrichScopeArgs {
 export async function enrichScopeWithState(
   args: EnrichScopeArgs,
 ): Promise<Record<string, unknown>> {
-  const { scope, client, logger, contextKey, usesState, transitionWindowMinutes } =
-    args;
+  const {
+    scope,
+    client,
+    logger,
+    contextKey,
+    usesState,
+    transitionWindowMinutes,
+    runAsAccess,
+  } = args;
 
   // Build the bounded, de-duplicated id set: implicit context system first.
   const ids: string[] = [];
@@ -173,9 +200,15 @@ export async function enrichScopeWithState(
     resolveIds = ids.slice(0, MAX_RESOLVED_SYSTEMS);
   }
 
+  const readableIds = await readableHealthIds({ ids: resolveIds, runAsAccess });
+  if (readableIds.length === 0) {
+    scope.health = emptyNamespace;
+    return scope;
+  }
+
   try {
     const { states } = await client.getBulkHealthState({
-      systemIds: resolveIds,
+      systemIds: readableIds,
       transitionWindowMinutes,
     });
     const systems: Record<string, ScopeHealthState> = {};
@@ -249,6 +282,10 @@ export interface EnrichScopeWithEntitiesArgs {
   refs: ReadonlyArray<EntityRef>;
   /** Resolve a `getMany` resolver for a kind, or undefined if unknown. */
   resolverFor: (kind: string) => EntityKindResolver | undefined;
+  /** What reading an entity needs, by its kind's declaration. */
+  readRequirements: DispatchDeps["entityReadRequirements"];
+  /** The run's service account; an entity it may not read stays unresolved. */
+  runAsAccess: RunAsAccess | undefined;
 }
 
 /** Read the `state` namespace off scope, creating it if absent. */
@@ -277,7 +314,8 @@ function stateNamespace(
  * the total resolved set is bounded by {@link MAX_RESOLVED_SYSTEMS} (the
  * runtime backstop). A kind with no resolver, or a resolver error, is
  * fail-open: the kind is left absent and a warn is logged — one kind's
- * outage never wedges unrelated automations.
+ * outage never wedges unrelated automations. A failed read of the service
+ * account's access throws, as in {@link enrichScopeWithState}.
  *
  * This folds ONLY `scope.state.<kind>.<id>`. The rich `scope.health.*`
  * condition snapshot is owned exclusively by `enrichScopeWithState` (the
@@ -287,7 +325,8 @@ function stateNamespace(
 export async function enrichScopeWithEntities(
   args: EnrichScopeWithEntitiesArgs,
 ): Promise<Record<string, unknown>> {
-  const { scope, logger, refs, resolverFor } = args;
+  const { scope, logger, refs, resolverFor, readRequirements, runAsAccess } =
+    args;
   const state = stateNamespace(scope);
 
   // Group de-duplicated ids per kind, bounded overall.
@@ -323,21 +362,198 @@ export async function enrichScopeWithEntities(
       );
       continue;
     }
+    let resolved: Awaited<ReturnType<EntityKindResolver>>;
     try {
-      const resolved = await resolver(ids);
-      const kindBucket = state[kind] ?? {};
-      for (const [id, entityState] of Object.entries(resolved)) {
-        kindBucket[id] = entityState;
-      }
-      state[kind] = kindBucket;
+      resolved = await resolver(ids);
     } catch (error) {
       logger.warn(
         `enrichScopeWithEntities: failed to resolve kind "${kind}": ${
           extractErrorMessage(error)
         }`,
       );
+      continue;
     }
+    const kindBucket = state[kind] ?? {};
+    for (const [id, entityState] of Object.entries(resolved)) {
+      const requires = readRequirements?.({
+        kind,
+        id,
+        state: entityState,
+        deleted: false,
+      });
+      if (!requires) {
+        logger.warn(
+          `enrichScopeWithEntities: kind "${kind}" does not declare who may read it (readRequires); leaving it unresolved`,
+        );
+        break;
+      }
+      const problems = await runAsProblems({ runAsAccess, requires });
+      if (problems.length > 0) {
+        logger.debug(
+          `enrichScopeWithEntities: leaving ${kind} ${id} unresolved: ${problems.join(" ")}`,
+        );
+        // A value read earlier in the run must not outlive the access.
+        delete kindBucket[id];
+        continue;
+      }
+      kindBucket[id] = entityState;
+    }
+    state[kind] = kindBucket;
   }
 
   return scope;
+}
+
+// ─── Outcome condition enrichment ─────────────────────────────────────────
+//
+// An outcome condition ("System is in maintenance" for a target, any / all,
+// optionally for a duration) needs the target resolved, the outcome's
+// instances enumerated and their durable state read: all async. It is
+// resolved here, wherever the other enrichers run, and folded into
+// `scope.outcomes[<key>]` (see outcomes/outcome-conditions.ts); the sync
+// evaluator only reads that snapshot. Every read goes through the target
+// providers and the kind's durable `read`, so it answers the same on every
+// pod; nothing is cached between evaluations.
+
+export interface EnrichScopeWithOutcomesArgs {
+  /** The mutable scope to fold `outcomes.<key>` into. Returned for convenience. */
+  scope: Record<string, unknown>;
+  logger: Logger;
+  /** The outcome conditions to resolve (deduplicated by key). */
+  conditions: ReadonlyArray<OutcomeConditionBody>;
+  /** Registries; absent = outcome conditions are not available here. */
+  outcomeDeps: OutcomeConditionDeps | undefined;
+  /** The run-as principal's reader; resolved only when there is work. */
+  reader: () => Promise<TargetReader | undefined>;
+  entityResolverFor: ((kind: string) => EntityKindResolver | undefined) | undefined;
+  now?: Date;
+}
+
+/** Read the `outcomes` namespace off scope, creating it if absent. */
+function outcomesNamespace(
+  scope: Record<string, unknown>,
+): Record<string, OutcomeConditionSnapshot> {
+  const existing = scope[OUTCOME_SCOPE_ROOT];
+  if (typeof existing === "object" && existing !== null && !Array.isArray(existing)) {
+    return existing as Record<string, OutcomeConditionSnapshot>;
+  }
+  const fresh: Record<string, OutcomeConditionSnapshot> = {};
+  scope[OUTCOME_SCOPE_ROOT] = fresh;
+  return fresh;
+}
+
+/**
+ * Resolve the given outcome conditions and fold their snapshots into
+ * `scope.outcomes`. A no-op without conditions. Never throws: a condition
+ * that cannot be resolved gets a snapshot with `error`, which makes the
+ * evaluator throw (fail closed) and the explainer say why.
+ */
+export async function enrichScopeWithOutcomes(
+  args: EnrichScopeWithOutcomesArgs,
+): Promise<Record<string, unknown>> {
+  const { scope, logger, conditions, outcomeDeps, entityResolverFor } = args;
+  if (conditions.length === 0) return scope;
+  const now = args.now ?? new Date();
+  const namespace = outcomesNamespace(scope);
+  // `{ subject: true }` targets resolve to the run's subject, read from the
+  // scope (seeded at run start, updated by `set_subject`), so every caller
+  // (run start, resume, gate, wait_until, explain) gets it without threading.
+  const subject = subjectFromScope(scope);
+
+  if (!outcomeDeps) {
+    for (const body of conditions) {
+      namespace[outcomeConditionKey(body, { subject })] = {
+        outcomeId: body.id,
+        label: body.id,
+        evaluatedAt: now.toISOString(),
+        error: "Outcome conditions are not available here.",
+        total: 0,
+        holdingCount: 0,
+        notHolding: [],
+        notHoldingCount: 0,
+        systemCount: 0,
+        hiddenSystemCount: 0,
+        instanceCount: 0,
+        missingCount: 0,
+        membership: [],
+        issues: [],
+      };
+    }
+    return scope;
+  }
+
+  let reader: TargetReader | undefined;
+  try {
+    reader = await args.reader();
+  } catch (error) {
+    logger.warn(
+      `enrichScopeWithOutcomes: could not build the run-as reader; outcome conditions fail closed: ${extractErrorMessage(error)}`,
+    );
+  }
+  const snapshots = await resolveOutcomeSnapshots({
+    conditions,
+    deps: outcomeDeps,
+    reader,
+    entityResolverFor,
+    logger,
+    subject,
+    now,
+  });
+  Object.assign(namespace, snapshots);
+  return scope;
+}
+
+/**
+ * The run-as reader of an automation: its `runAs` service account through
+ * `rpcClientForApplication`. Undefined without a service account (outcome
+ * conditions then fail closed, like actions refuse to run).
+ */
+export function runAsTargetReader({
+  runAs,
+  rpcClientForApplication,
+}: {
+  runAs: string | null;
+  rpcClientForApplication: ((applicationId: string) => Promise<RpcClient>) | undefined;
+}): () => Promise<TargetReader | undefined> {
+  return async () => {
+    if (!runAs || !rpcClientForApplication) return;
+    return { rpcClient: await rpcClientForApplication(runAs) };
+  };
+}
+
+/**
+ * Dispatch-side convenience: resolve the outcome conditions of an automation
+ * (every one in its definition, or the given ones) with its run-as reader.
+ */
+export async function enrichRunScopeWithOutcomes({
+  scope,
+  deps,
+  automation,
+  conditions,
+  now,
+}: {
+  scope: Record<string, unknown>;
+  deps: Pick<
+    DispatchDeps,
+    "logger" | "outcomeConditions" | "rpcClientForApplication" | "entityResolverFor"
+  >;
+  automation: Pick<LoadedAutomation, "definition" | "runAs">;
+  /** Default: every outcome condition reachable in the definition. */
+  conditions?: ReadonlyArray<OutcomeConditionBody>;
+  now?: Date;
+}): Promise<Record<string, unknown>> {
+  return enrichScopeWithOutcomes({
+    scope,
+    logger: deps.logger,
+    conditions:
+      conditions ??
+      collectOutcomeConditions(automation.definition).map((found) => found.body),
+    outcomeDeps: deps.outcomeConditions,
+    reader: runAsTargetReader({
+      runAs: automation.runAs,
+      rpcClientForApplication: deps.rpcClientForApplication,
+    }),
+    entityResolverFor: deps.entityResolverFor,
+    now,
+  });
 }

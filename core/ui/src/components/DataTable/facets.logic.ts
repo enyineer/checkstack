@@ -13,7 +13,7 @@
  */
 
 import { compareSortValues, rowMatchesSearch } from "./helpers";
-import type { StatusPillTone } from "../status-tone";
+import type { StatusKind } from "@checkstack/common";
 
 /**
  * The "no constraint" selection for a facet.
@@ -34,19 +34,19 @@ export interface DataTableFacetOption {
   label: string;
   /**
    * Semantic hue for this option when the facet renders as `pills`, drawn from
-   * the shared status tones.
+   * the one status model (`StatusKind`).
    *
    * Reserved for a dimension that genuinely IS a status: on a health surface,
    * green "Healthy" and red "Failing" are the product's vocabulary, and a
    * selected "Failing" that looks identical to a selected "Healthy" throws that
-   * away. The hand-rolled pill group this replaced carried exactly this colour,
+   * away. The hand-rolled pill group this replaced carried exactly this color,
    * and a shared control that cannot express it is one a team forks again.
    *
    * Leave it unset everywhere else - a neutral selected state is correct for a
-   * dimension like "enabled/disabled" or a run's trigger, and colouring those
-   * would dilute the tones that mean something.
+   * dimension like "enabled/disabled" or a run's trigger, and coloring those
+   * would dilute the statuses that mean something.
    */
-  tone?: StatusPillTone;
+  status?: StatusKind;
 }
 
 /**
@@ -69,7 +69,11 @@ export interface DataTableFacetControl {
    * URL-safe (`status`, `severity`, `visibility`).
    */
   id: string;
-  /** Human label, e.g. `"Severity"`. Also drives the unconstrained option. */
+  /**
+   * What the filter narrows by, as a noun in the singular: `"Severity"`. The
+   * control words the rest from it ("Any severity", "Filter by severity").
+   * "All" is only for a scope switch ("All environments").
+   */
   label: string;
   /** Selectable values, in display order. */
   options: readonly DataTableFacetOption[];
@@ -86,13 +90,8 @@ export interface DataTableFacetControl {
    * widening the list.
    */
   disabled?: boolean;
-  /** Tooltip explaining WHY the control is disabled. */
+  /** WHY the control is disabled, shown next to it. */
   disabledReason?: string;
-  /**
-   * Label for the unconstrained option. Defaults to `Any <label lowercased>`,
-   * e.g. `"Any severity"`.
-   */
-  anyLabel?: string;
   /**
    * How to render the control.
    *
@@ -103,10 +102,13 @@ export interface DataTableFacetControl {
    *   from seeing at a glance (enabled/disabled, a run status). Use it
    *   sparingly: a dozen pills is a worse dropdown.
    *
-   * Both variants share the same state, sentinel and URL round-trip, so the
+   * - `"search"` - a dropdown with a search field. Right for a list a reader
+   *   would have to scroll (every check type, every system).
+   *
+   * All variants share the same state, sentinel and URL round-trip, so the
    * choice is purely presentational.
    */
-  kind?: "select" | "pills";
+  kind?: "select" | "pills" | "search";
   /** Extra classes for the select trigger (typically a width). */
   triggerClassName?: string;
 }
@@ -139,7 +141,7 @@ export interface DataTableColumnFilter<TData> {
   filterValue?: (row: TData) => string;
   /**
    * The options to offer. Omit and they are DERIVED from the distinct values
-   * present in the data, labelled by the raw value and sorted.
+   * present in the data, labeled by the raw value and sorted.
    *
    * Declare them when the raw values are not what a person should read
    * (`authenticated` -> "Authenticated only"), when the order carries meaning
@@ -148,20 +150,18 @@ export interface DataTableColumnFilter<TData> {
    */
   filterOptions?: readonly DataTableFacetOption[];
   /** Control shape; see {@link DataTableFacetControl.kind}. */
-  filterKind?: "select" | "pills";
+  filterKind?: "select" | "pills" | "search";
   /**
    * Label for the control. Defaults to the column's `header` when that is a
    * plain string, and to its `id` otherwise - so a column whose header is an
    * icon or an element needs this.
    */
   filterLabel?: string;
-  /** Label for the unconstrained option; see {@link DataTableFacetControl.anyLabel}. */
-  filterAnyLabel?: string;
 }
 
 /**
  * The distinct values a column's accessor yields over the given rows, sorted
- * and labelled by the raw value.
+ * and labeled by the raw value.
  *
  * Derived from the FULL row set the table was handed, never from what is
  * currently visible: reading them off the filtered rows would let selecting one
@@ -215,7 +215,6 @@ export function columnDerivedFacets<TData>({
         (typeof column.header === "string" ? column.header : column.id),
       options: column.filterOptions ?? deriveFacetOptions({ rows, value }),
       kind: column.filterKind,
-      anyLabel: column.filterAnyLabel,
       value,
     });
   }
@@ -239,7 +238,7 @@ export const EMPTY_TABLE_FILTERS: DataTableFilterState = {
   facets: {},
 };
 
-/** The selection for a facet, normalised to the sentinel when unset. */
+/** The selection for a facet, normalized to the sentinel when unset. */
 export function selectedFacetValue(
   state: DataTableFilterState,
   facetId: string,
@@ -257,14 +256,34 @@ export function isFacetConstrained(value: string | undefined): boolean {
  * a page tell "no rows match" apart from "there is nothing here yet".
  */
 export function hasActiveTableFilters(state: DataTableFilterState): boolean {
-  if (state.query.trim().length > 0) return true;
-  return Object.values(state.facets).some((value) => isFacetConstrained(value));
+  const { search, filters } = activeNarrowing({ state });
+  return search || filters;
+}
+
+/** What narrows a list right now, so a button can name what it clears. */
+export interface ActiveNarrowing {
+  search: boolean;
+  filters: boolean;
+}
+
+/** The {@link ActiveNarrowing} of a list's filter state. */
+export function activeNarrowing({ state }: { state: DataTableFilterState }): ActiveNarrowing {
+  return {
+    search: state.query.trim().length > 0,
+    filters: Object.values(state.facets).some((value) => isFacetConstrained(value)),
+  };
+}
+
+/** "Clear search", "Clear filters" or "Clear search and filters". */
+export function clearNarrowingLabel({ search, filters }: ActiveNarrowing): string {
+  if (search && filters) return "Clear search and filters";
+  return search ? "Clear search" : "Clear filters";
 }
 
 /**
  * Set one facet's selection. Choosing the unconstrained sentinel REMOVES the
  * key rather than storing it, so an unconstrained state always deep-equals
- * {@link EMPTY_TABLE_FILTERS} and serialises to no URL parameter at all.
+ * {@link EMPTY_TABLE_FILTERS} and serializes to no URL parameter at all.
  */
 export function withFacetValue(
   state: DataTableFilterState,
@@ -299,6 +318,7 @@ export function withQuery(
  * into a request.
  *
  * ```ts
+ * const filters = useDataTableFilters({ facetIds: ["status"] });
  * const status = parsedFacetValue({
  *   filters: filters.state,
  *   facetId: "status",
@@ -329,7 +349,7 @@ export function parsedFacetValue<TValue>({
  * selection, it does not silently widen one that arrived on a shared link.
  *
  * Returns the SAME array reference when nothing is constrained, so a table with
- * idle filters does not invalidate downstream memoisation on every render.
+ * idle filters does not invalidate downstream memoization on every render.
  */
 export function applyTableFilters<TData>({
   rows,

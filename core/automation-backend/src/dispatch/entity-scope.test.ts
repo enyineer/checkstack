@@ -1,5 +1,7 @@
 import { describe, it, expect } from "bun:test";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
+import { systemRule } from "./run-as";
+import { fakeRunAsAccess } from "@checkstack/automation-backend-api/testing";
 import {
   enrichScopeWithEntities,
   MAX_RESOLVED_SYSTEMS,
@@ -56,6 +58,8 @@ describe("enrichScopeWithEntities", () => {
       scope,
       logger: noopLogger,
       refs: [{ kind: "incident", id: "inc-1" }],
+      readRequirements: () => [],
+      runAsAccess: fakeRunAsAccess(),
       resolverFor,
     });
     const state = scope.state as Record<
@@ -81,6 +85,8 @@ describe("enrichScopeWithEntities", () => {
         { kind: "incident", id: "inc-2" },
         { kind: "incident", id: "inc-1" }, // duplicate
       ],
+      readRequirements: () => [],
+      runAsAccess: fakeRunAsAccess(),
       resolverFor,
     });
     expect(calls.incident).toEqual([["inc-1", "inc-2"]]);
@@ -99,6 +105,8 @@ describe("enrichScopeWithEntities", () => {
       scope,
       logger: noopLogger,
       refs: [{ kind: "incident", id: "inc-1" }],
+      readRequirements: () => [],
+      runAsAccess: fakeRunAsAccess(),
       resolverFor,
     });
     const state = scope.state as Record<
@@ -120,6 +128,8 @@ describe("enrichScopeWithEntities", () => {
       scope,
       logger,
       refs: [{ kind: "unknownkind", id: "x" }],
+      readRequirements: () => [],
+      runAsAccess: fakeRunAsAccess(),
       resolverFor,
     });
     expect(warnings.some((w) => w.includes("no resolver for kind"))).toBe(true);
@@ -137,6 +147,8 @@ describe("enrichScopeWithEntities", () => {
       scope,
       logger,
       refs: [{ kind: "incident", id: "inc-1" }],
+      readRequirements: () => [],
+      runAsAccess: fakeRunAsAccess(),
       resolverFor,
     });
     expect(warnings.some((w) => w.includes("failed to resolve kind"))).toBe(true);
@@ -151,9 +163,54 @@ describe("enrichScopeWithEntities", () => {
     const { calls, resolverFor } = makeResolvers({ incident });
     const { logger, warnings } = collectingLogger();
     const scope: Record<string, unknown> = {};
-    await enrichScopeWithEntities({ scope, logger, refs, resolverFor });
+    await enrichScopeWithEntities({
+      scope,
+      logger,
+      refs,
+      resolverFor,
+      readRequirements: () => [],
+      runAsAccess: fakeRunAsAccess(),
+    });
     expect(calls.incident![0]!.length).toBe(MAX_RESOLVED_SYSTEMS);
     expect(warnings.some((w) => w.includes("cap reached"))).toBe(true);
+  });
+
+  it("leaves out what the service account may not read, also a value read before", async () => {
+    const { resolverFor } = makeResolvers({
+      window: { "w-1": { open: true }, "w-2": { open: true } },
+    });
+    const { logger } = collectingLogger();
+    const scope: Record<string, unknown> = {
+      state: { window: { "w-2": { open: false } } },
+    };
+    await enrichScopeWithEntities({
+      scope,
+      logger,
+      refs: [
+        { kind: "window", id: "w-1" },
+        { kind: "window", id: "w-2" },
+      ],
+      resolverFor,
+      readRequirements: ({ id }) => [{ rule: systemRule("read"), ids: [id] }],
+      runAsAccess: fakeRunAsAccess({ accessRules: [], roles: { "catalog.system:w-1": "read" } }),
+    });
+    expect(scope.state).toEqual({ window: { "w-1": { open: true } } });
+  });
+
+  it("leaves a kind unresolved that does not say who may read it", async () => {
+    const { resolverFor } = makeResolvers({ window: { "w-1": { open: true } } });
+    const { logger, warnings } = collectingLogger();
+    const scope: Record<string, unknown> = {};
+    await enrichScopeWithEntities({
+      scope,
+      logger,
+      refs: [{ kind: "window", id: "w-1" }],
+      resolverFor,
+      readRequirements: () => undefined,
+      runAsAccess: fakeRunAsAccess(),
+    });
+    expect(scope.state).toEqual({ window: {} });
+    expect(warnings.some((w) => w.includes("readRequires"))).toBe(true);
   });
 
   it("preserves an existing scope.state namespace", async () => {
@@ -167,6 +224,8 @@ describe("enrichScopeWithEntities", () => {
       scope,
       logger: noopLogger,
       refs: [{ kind: "incident", id: "inc-1" }],
+      readRequirements: () => [],
+      runAsAccess: fakeRunAsAccess(),
       resolverFor,
     });
     const state = scope.state as Record<string, Record<string, unknown>>;

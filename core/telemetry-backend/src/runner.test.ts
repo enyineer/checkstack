@@ -1,15 +1,11 @@
+import { Versioned } from "@checkstack/common";
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
 import { createMockLogger } from "@checkstack/test-utils-backend";
 import { createPullRunner, truncateError, type PullRunRow, type PullRunStore } from "./runner";
 import type { SourceSecretStore } from "./secrets";
-import {
-  defineTelemetrySourceType,
-  type RegisteredTelemetrySourceType,
-  type TelemetryPullContext,
-  type TelemetrySinkRegistry,
-  type TelemetrySourceRegistry,
-} from "./extension-points";
+import { type RegisteredTelemetrySourceType, type TelemetrySinkRegistry, type TelemetrySourceRegistry } from "./extension-points";
+import { defineTelemetrySourceType, type TelemetryPullContext } from "@checkstack/telemetry-backend-api";
 
 const passthroughSecrets: SourceSecretStore = {
   apply: async () => {},
@@ -45,10 +41,10 @@ function registryFor(
   const type: RegisteredTelemetrySourceType = {
     ...defineTelemetrySourceType({
       id: "poller",
-      displayName: "Poller",
+      label: "Poller",
       description: "",
       signals: ["logs"],
-      configSchema,
+      config: new Versioned({ version: 1, schema: configSchema }),
       pull: {
         defaultIntervalSeconds: 60,
         minIntervalSeconds: 30,
@@ -80,6 +76,7 @@ function registryFor(
   };
   return {
     register: () => {},
+    onRemoved: () => {},
     get: (id) => (id === "p.poller" ? type : undefined),
     list: () => [type],
   };
@@ -176,6 +173,43 @@ describe("createPullRunner", () => {
     expect(calls.failures[0]).toContain("timed out");
   });
 
+  it("records a timeout even when the run ignores the abort", async () => {
+    const { store, calls } = fakeStore(row);
+    const runner = createPullRunner({
+      store,
+      sourceRegistry: registryFor(() => new Promise(() => {})),
+      sinkRegistry: emptySinkRegistry,
+      secretStore: passthroughSecrets,
+      logger: createMockLogger(),
+      timeoutMs: 5,
+    });
+    await runner.run({ sourceId: "src-1" });
+    expect(calls.failures).toEqual(["pull run timed out after 5ms"]);
+  });
+
+  it("skips a fire while the previous run of the source is still going", async () => {
+    const { store, calls } = fakeStore(row);
+    const gate = Promise.withResolvers<void>();
+    let started = 0;
+    const runner = createPullRunner({
+      store,
+      sourceRegistry: registryFor(() => {
+        started += 1;
+        return gate.promise;
+      }),
+      sinkRegistry: emptySinkRegistry,
+      secretStore: passthroughSecrets,
+      logger: createMockLogger(),
+    });
+    const first = runner.run({ sourceId: "src-1" });
+    await runner.run({ sourceId: "src-1" });
+    gate.resolve();
+    await first;
+    expect(started).toBe(1);
+    await runner.run({ sourceId: "src-1" });
+    expect(calls.success).toBe(2);
+  });
+
   it("skips a disabled / gone / satellite-bound source", async () => {
     const disabled = { ...row, enabled: false };
     const { store, calls } = fakeStore(disabled);
@@ -227,7 +261,7 @@ describe("createPullRunner", () => {
     expect(hookCalls.failure).toEqual([
       {
         consecutiveFailures: 1,
-        error: "Error: connection refused",
+        error: "connection refused",
         sourceName: "Prod poller",
       },
     ]);

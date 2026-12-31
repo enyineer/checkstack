@@ -11,8 +11,9 @@
  * Handler errors never leak internals: a thrown handler maps to a bare 500.
  */
 
+import { PUSH_SEEN_STAMP_THROTTLE_MS } from "./push-tokens";
 import { createHmac, timingSafeEqual } from "node:crypto";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import {
   constantTimeHexEqual,
   PreAuthRateLimiter,
@@ -21,11 +22,12 @@ import {
 } from "@checkstack/ingest-utils";
 import type { SourceBinding } from "@checkstack/telemetry-common";
 import { createBoundSink } from "./bound-sink";
-import type {
-  TelemetrySinkRegistry,
-  TelemetrySourceRegistry,
-  WebhookSignatureDescriptor,
-} from "./extension-points";
+import type { TelemetrySinkRegistry, TelemetrySourceRegistry } from "./extension-points";
+import {
+  clientIpForLimits,
+  trustedProxyHopsFromEnv,
+} from "@checkstack/auth-backend-api";
+import type { WebhookSignatureDescriptor } from "@checkstack/telemetry-backend-api";
 
 /** Path prefix (within the telemetry plugin namespace) the handler mounts at. */
 export const TELEMETRY_WEBHOOK_PATH_PREFIX = "/hooks";
@@ -56,12 +58,16 @@ export interface WebhookSourceRow {
   bindings: SourceBinding[];
   enabled: boolean;
   webhookSecretHash: string | null;
+  /** Set while the source shows an error; an accepted delivery ends it. */
+  lastError: string | null;
 }
 
 /** Seams the handler is built over (DB-backed in setup, faked in tests). */
 export interface WebhookHandlerDeps {
   /** Load an instance by id, or null when unknown. */
   loadSource(sourceId: string): Promise<WebhookSourceRow | null>;
+  /** Record an accepted delivery: it stamps the run time and ends errors. */
+  recordDelivery(input: { sourceId: string; at: Date }): Promise<void>;
   sourceRegistry: TelemetrySourceRegistry;
   sinkRegistry: TelemetrySinkRegistry;
   /** Resolve a stored config's markers to plaintext and parse it for the seam. */
@@ -96,8 +102,8 @@ export interface WebhookHandlerDeps {
   rateLimiter: RateLimiter;
   /**
    * Pod-local limiter for FAILED verifications, keyed per (source, client IP).
-   * Bounds an unauthenticated flood without touching the legitimate sender's
-   * budget. Defaults to a fresh {@link PreAuthRateLimiter} per handler.
+   * Tells an unauthenticated flood to back off without touching the legitimate
+   * sender. Defaults to a fresh {@link PreAuthRateLimiter} per handler.
    */
   failureLimiter?: PreAuthRateLimiter;
   /** Per-instance delivery budget per minute. */
@@ -117,6 +123,7 @@ export function createWebhookHandler(
 ): (request: Request) => Promise<Response> {
   const {
     loadSource,
+    recordDelivery,
     sourceRegistry,
     sinkRegistry,
     resolveRunnableConfig,
@@ -135,6 +142,24 @@ export function createWebhookHandler(
   // HMAC key, so the warn fires ONCE per source per process instead of on every
   // delivery. Purely a log/write dedupe; the durable condition lives on the row.
   const missingKeyNotified = new Set<string>();
+  /** Last time this pod stamped a delivery per source (write throttle). */
+  const lastStampMs = new Map<string, number>();
+
+  async function stampDelivery(row: WebhookSourceRow): Promise<void> {
+    const at = now();
+    const last = lastStampMs.get(row.id) ?? 0;
+    if (row.lastError === null && at.getTime() - last < PUSH_SEEN_STAMP_THROTTLE_MS) {
+      return;
+    }
+    lastStampMs.set(row.id, at.getTime());
+    try {
+      await recordDelivery({ sourceId: row.id, at });
+    } catch (error) {
+      logger.warn(
+        `telemetry: could not record a delivery to source ${row.id}: ${String(error)}`,
+      );
+    }
+  }
 
   return async (request) => {
     if (request.method !== "POST") return status(405);
@@ -149,17 +174,19 @@ export function createWebhookHandler(
     if (!type) return status(404);
     if (!type.webhook) return status(405);
 
-    // Failed-verification limiter (pod-local), keyed per (source, client IP).
-    // Checked BEFORE verification so a guessing flood is shed cheaply, but it
-    // only ever counts FAILURES - a sender presenting the right secret never
-    // trips it, and a flood from one client never blocks another.
-    const failureKey = `${sourceId}|${clientIpOf(request)}`;
-    const failureVerdict = failureLimiter.check({ ip: failureKey, now: now() });
-    if (failureVerdict.blocked) {
-      return tooManyRequests(failureVerdict.retryAfterSeconds);
-    }
+    // Verification comes first, for every delivery. The limiter (pod-local, per
+    // source and address) only decides how a FAILED one is answered, so a sender
+    // with the right secret is never refused for an address it shares.
     const unauthorized = (code: number): Response => {
-      failureLimiter.recordFailure({ ip: failureKey, now: now() });
+      const ip = clientIpForLimits({
+        headers: request.headers,
+        trustedProxyHops: trustedProxyHopsFromEnv(),
+      });
+      if (ip === undefined) return status(code);
+      const failure = { ip: `${sourceId}|${ip}`, now: now() };
+      const { blocked, retryAfterSeconds } = failureLimiter.check(failure);
+      if (blocked) return tooManyRequests(retryAfterSeconds);
+      failureLimiter.recordFailure(failure);
       return status(code);
     };
 
@@ -170,7 +197,8 @@ export function createWebhookHandler(
     // signature path so the handler can still read it.
     let handlerRequest = request;
     const signature = type.webhook.signature;
-    if (signature) {
+    const customVerify = type.webhook.verify;
+    if (signature || customVerify) {
       const key = await resolveWebhookSecret(sourceId);
       // No stored HMAC key means we cannot verify - fail closed (401). This is
       // the break-until-rotate case: a type that gained a signature descriptor
@@ -181,10 +209,12 @@ export function createWebhookHandler(
         if (!missingKeyNotified.has(sourceId)) {
           missingKeyNotified.add(sourceId);
           const message =
-            `webhook signature verification unavailable: no stored HMAC key for ` +
-            `source ${sourceId} (type ${row.sourceTypeId}). Rotate the webhook ` +
-            `secret to enable signature verification.`;
-          logger.warn(`telemetry: ${message}`);
+            "Deliveries are refused: their signature cannot be checked, because " +
+            "this source has no usable webhook secret. Replace the webhook " +
+            "secret, and enter the new one at the sender.";
+          logger.warn(
+            `telemetry: source ${sourceId} (type ${row.sourceTypeId}): ${message}`,
+          );
           await markSignatureUnverifiable({ sourceId, message }).catch(
             (error: unknown) => {
               logger.warn(
@@ -201,7 +231,27 @@ export function createWebhookHandler(
       // by accumulating with a running cap, not by trusting the header.
       const body = await readBodyWithCap({ request, maxBytes: maxBodyBytes });
       if (body === null) return unauthorized(413);
-      if (!verifyWebhookSignature({ signature, request, body, key, now: now() })) {
+      if (customVerify) {
+        // The contributor's own verification (vendor schemes the descriptor
+        // cannot express). A throw is a rejection, never a 500 that would leak
+        // the failure mode to an unauthenticated caller.
+        let accepted = false;
+        try {
+          accepted = await customVerify({
+            request,
+            secret: key,
+            rawBody: body.toString("utf8"),
+          });
+        } catch (error) {
+          logger.warn(
+            `telemetry: webhook verify threw for source ${sourceId}: ${String(error)}`,
+          );
+        }
+        if (!accepted) return unauthorized(401);
+      } else if (
+        signature &&
+        !verifyWebhookSignature({ signature, request, body, key, now: now() })
+      ) {
         return unauthorized(401);
       }
       handlerRequest = new Request(request.url, {
@@ -219,8 +269,7 @@ export function createWebhookHandler(
 
     // Per-instance soft delivery budget (pod-local). Applied AFTER verification
     // so only authenticated deliveries spend it: an attacker without the secret
-    // cannot exhaust a real source's budget (the failure limiter above bounds
-    // their flood instead).
+    // cannot exhaust a real source's budget.
     const admission = rateLimiter.admit({
       key: sourceId,
       count: 1,
@@ -252,7 +301,12 @@ export function createWebhookHandler(
     });
 
     try {
-      return await type.webhook.handle({ config, sink, logger }, handlerRequest);
+      const response = await type.webhook.handle(
+        { config, sink, logger },
+        handlerRequest,
+      );
+      if (response.ok) await stampDelivery(row);
+      return response;
     } catch (error) {
       logger.warn(
         `telemetry: webhook handler threw for source ${sourceId}: ${String(error)}`,
@@ -306,21 +360,6 @@ async function readBodyWithCap({
     chunks.push(value);
   }
   return Buffer.concat(chunks);
-}
-
-/**
- * Best-effort client IP for the failed-verification limiter key. Mirrors the
- * platform precedent used by the push ingest endpoints (first `X-Forwarded-For`
- * hop, then `X-Real-IP`, else a constant bucket). A spoofed header only lets an
- * attacker spread its OWN failures across more buckets; the limiter's key map is
- * size-bounded, so that cannot exhaust memory.
- */
-function clientIpOf(request: Request): string {
-  return (
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip") ||
-    "unknown"
-  );
 }
 
 /** Parse the trailing `<sourceId>` segment from a webhook request URL. */

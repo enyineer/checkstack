@@ -1,40 +1,77 @@
 import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
-import { cva, type VariantProps } from "class-variance-authority";
-import { cn } from "../utils";
+import { cva } from "class-variance-authority";
+import { cn, focusRing, linkClass, touchTarget, touchTargetSmall } from "../utils";
 
-const buttonVariants = cva(
-  "inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
+/**
+ * Porcelain buttons. `primary` is the ink-filled button and there should be
+ * ONE per view (a review rule, not enforceable statically); everything else
+ * is a bordered `secondary` or a borderless `ghost`. `destructive` is an
+ * outlined red button; the filled red `destructiveSolid` belongs only inside a
+ * confirmation dialog. 4px radius, 32px default height, cobalt focus ring.
+ * Every size but `inline` gives a finger at least 44 by 44 px; the box of `sm`
+ * is 32px of it, the rest is an invisible area around it.
+ */
+const buttonClasses = cva(
+  [
+    "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded text-sm font-medium transition-colors disabled:pointer-events-none disabled:opacity-50",
+    // The button's `gap` is the one icon-to-label space: callers' legacy
+    // `mr-2` / `ml-2` on a direct child icon must not double it.
+    "[&>svg]:!m-0",
+    focusRing,
+  ],
   {
     variants: {
       variant: {
         primary: "bg-primary text-primary-foreground hover:bg-primary/90",
         secondary:
-          "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        outline:
-          "border border-input bg-transparent hover:bg-accent hover:text-accent-foreground",
-        ghost: "hover:bg-accent hover:text-accent-foreground",
+          "border border-border-strong bg-card text-foreground hover:bg-hover",
+        ghost: "text-foreground hover:bg-hover",
         destructive:
+          "border border-status-down bg-card text-status-down-text hover:bg-hover",
+        destructiveSolid:
           "bg-destructive text-destructive-foreground hover:bg-destructive/90",
-        link: "text-primary underline-offset-4 hover:underline",
+        link: linkClass,
       },
       size: {
-        default: "h-10 px-4 py-2",
-        sm: "h-9 rounded-md px-3",
-        lg: "h-11 rounded-md px-8",
-        icon: "h-10 w-10",
+        sm: `h-7 px-2.5 text-xs ${touchTargetSmall}`,
+        md: `h-8 px-3 ${touchTarget}`,
+        lg: `h-9 px-4 ${touchTarget}`,
+        icon: `size-8 ${touchTarget}`,
+        // No box of its own: for a link-style button INSIDE a sentence
+        // ("... could not be loaded. Retry"). Inherits the font size and wraps
+        // with the surrounding text instead of forcing a 32px line. With an
+        // icon child it becomes inline-flex so the icon and label align.
+        inline:
+          "inline h-auto whitespace-normal rounded-sm p-0 text-[length:inherit] align-baseline has-[>svg]:inline-flex",
       },
     },
     defaultVariants: {
       variant: "primary",
-      size: "default",
+      size: "md",
     },
   }
 );
 
+/** The look of a {@link Button}. */
+export interface ButtonLook {
+  variant?: "primary" | "secondary" | "ghost" | "destructive" | "destructiveSolid" | "link";
+  size?: "sm" | "md" | "lg" | "icon" | "inline";
+}
+
+/**
+ * The class names of a {@link Button}, for an element that must look like one
+ * but cannot be one.
+ */
+const buttonVariants = ({
+  variant,
+  size,
+  className,
+}: ButtonLook & { className?: string } = {}): string =>
+  buttonClasses({ variant, size, className });
+
 export interface ButtonProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement>,
-    VariantProps<typeof buttonVariants> {
+  extends React.ButtonHTMLAttributes<HTMLButtonElement>, ButtonLook {
   asChild?: boolean;
 }
 

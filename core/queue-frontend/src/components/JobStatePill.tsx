@@ -1,16 +1,11 @@
-import { StatusPill } from "@checkstack/ui";
+import type { JobStateDto } from "@checkstack/queue-common";
+import { StatusBadge } from "@checkstack/ui";
+import { JOB_STATE_LABEL } from "./queueWording.logic";
 
 /**
- * A job's State in the jobs table and mobile cards.
- *
- * The queue surfaces only generic lifecycle states (pending / recurring), none
- * of which is good or bad, so this stays the shared NEUTRAL pill rather than
- * inventing a per-state colour encoding. It used to hand-roll the chip at a
- * softer opacity than the shared neutral, which made the same "carries no
- * signal" idea look like two different things on one page.
+ * A job's state in the job list. Waiting or planned is neither good nor bad, so
+ * it stays a neutral word instead of an own color.
  */
-export const JobStatePill = ({ label }: { label: string }) => (
-  <StatusPill tone="neutral" size="sm" className="capitalize">
-    {label}
-  </StatusPill>
+export const JobStatePill = ({ state }: { state: JobStateDto }) => (
+  <StatusBadge size="sm" status="neutral" label={JOB_STATE_LABEL[state]} />
 );

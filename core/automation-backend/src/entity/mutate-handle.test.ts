@@ -17,6 +17,7 @@
  *   - run-originated writes are masked;
  *   - `get` / `getMany` route to the plugin `read`.
  */
+import { entityKind } from "@checkstack/common";
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
 import { SYSTEM_ACTOR } from "@checkstack/common";
@@ -75,7 +76,7 @@ function setup(opts?: { secretValues?: string[]; runId?: string }) {
   const plugin = fakePluginStore();
   // PLUGIN-BACKED kind: `read` points at the plugin's own map.
   const handle = createEntityHandle<Satellite>({
-    kind: "satellite-connection",
+    kind: entityKind("satellite-connection"),
     schema: satelliteSchema,
     store,
     emitter,
@@ -163,6 +164,26 @@ describe("Model B mutate — prev snapshotted BEFORE apply", () => {
     expect(events[0]!.prev).toEqual({ status: "online", region: "eu" });
     expect(events[0]!.next).toEqual({ status: "offline", region: "eu" });
     expect(events[0]!.changedFields).toEqual(["status"]);
+  });
+});
+
+describe("Model B mutate — the caller knows the previous state", () => {
+  it("compares with it, also when the store already holds the new state", async () => {
+    const { events, handle, plugin } = setup();
+    plugin.put("sat-1", { status: "offline", region: "eu" });
+    const settle = (previous: Satellite | undefined) =>
+      handle.mutate({
+        id: "sat-1",
+        previous: () => Promise.resolve(previous),
+        apply: () => Promise.resolve(plugin.rows.get("sat-1")!),
+      });
+    await settle({ status: "online", region: "eu" });
+    expect(events).toHaveLength(1);
+    expect(events[0]!.prev).toEqual({ status: "online", region: "eu" });
+    expect(events[0]!.next).toEqual({ status: "offline", region: "eu" });
+    // Nothing known: the state before the write is read as usual.
+    await settle(undefined);
+    expect(events).toHaveLength(1);
   });
 });
 
@@ -310,7 +331,7 @@ describe("Model B — masking run-originated writes", () => {
     secretRegistry.register("run-1", ["s3cr3t"]);
     const rows = new Map<string, WithMetadata>();
     const handle = createEntityHandle<WithMetadata>({
-      kind: "catalog-system",
+      kind: entityKind("catalog-system"),
       schema: metadataSchema,
       store,
       emitter,
@@ -451,7 +472,7 @@ describe("Model B — transition helpers over plugin-backed state", () => {
       id: "sat-1",
       apply: () => Promise.resolve(plugin.put("sat-1", { status: "offline", region: "eu" })),
     });
-    const since = await handle.inStateSince("sat-1", "status");
+    const since = await handle.inStateSince({ id: "sat-1", field: "status" });
     expect(since?.toISOString()).toBe("2026-01-01T01:00:00.000Z");
   });
 
@@ -463,7 +484,7 @@ describe("Model B — transition helpers over plugin-backed state", () => {
       id: "sat-1",
       apply: () => Promise.resolve(plugin.put("sat-1", { status: "online", region: "eu" })),
     });
-    const ms = await handle.inStateForMs("sat-1", "status");
+    const ms = await handle.inStateForMs({ id: "sat-1", field: "status" });
     expect(ms).toBeGreaterThanOrEqual(4_000);
   });
 

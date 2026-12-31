@@ -1,46 +1,33 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, useGlobalScope, usePluginClient } from "@checkstack/frontend-api";
 import {
   ChartCard,
   TimeSeriesChart,
-  DateRangeFilter,
-  Input,
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectItem,
   EmptyState,
+  QueryErrorState,
   Skeleton,
-  formatNumber,
+  formatMetricUnitValue,
   usePerformance,
   useToast,
-  type DateRange,
   type TimeSeries,
 } from "@checkstack/ui";
 import { LineChart } from "lucide-react";
-import { MetricstreamApi } from "@checkstack/metricstream-common";
+import {
+  MetricstreamApi,
+  mapMetricUnit,
+  seriesLimitNotice,
+} from "@checkstack/metricstream-common";
 import {
   TracestreamApi,
-  buildViewTraceHref,
+  buildSignalsTraceHref,
 } from "@checkstack/tracestream-common";
-import { useDebouncedValue } from "@checkstack/ui";
 import { toMetricSeries, hasMetricSamples } from "../lib/metric-series";
 import { ExemplarLane } from "./ExemplarLane";
+import { MetricCombobox, type MetricChoice } from "./MetricCombobox";
 
 export interface MetricQuickChartProps {
   streamId: string;
-}
-
-const PICKER_LIMIT = 200;
-
-function last6h(): DateRange {
-  const endDate = new Date();
-  return {
-    startDate: new Date(endDate.getTime() - 6 * 60 * 60 * 1000),
-    endDate,
-  };
 }
 
 /**
@@ -56,50 +43,65 @@ export function MetricQuickChart({ streamId }: MetricQuickChartProps) {
   const navigate = useNavigate();
   const toast = useToast();
   const { isLowPower } = usePerformance();
-  const [range, setRange] = useState<DateRange>(last6h);
-  const [search, setSearch] = useState("");
-  const [metricName, setMetricName] = useState<string | undefined>();
-  const debouncedSearch = useDebouncedValue(search, 250);
+  const { start, end } = useGlobalScope().resolved;
+  const [metric, setMetric] = useState<MetricChoice | undefined>();
+  const metricName = metric?.name;
 
   // Exemplar -> trace jump-off: on marker click, resolve which stream holds the
   // trace, then deep-link into its waterfall (or toast when it was not
   // sampled/retained). The lookup is keyed on the traceId, so switching markers
   // never navigates with a stale match.
   const [pendingTraceId, setPendingTraceId] = useState<string | null>(null);
-  const { data: traceMatches } = traceClient.findTraceById.useQuery(
+  const traceRead = traceClient.findTraceById.useGatedQuery(
     { traceId: pendingTraceId ?? "" },
     { enabled: pendingTraceId !== null },
   );
+  const traceFailed = traceRead.state === "error";
+  const traceDenied = traceRead.state === "denied";
+  const traceMatches = readyData(traceRead);
   useEffect(() => {
-    if (pendingTraceId === null || traceMatches === undefined) return;
+    if (pendingTraceId === null) return;
+    // A failed or denied lookup must not read as "not sampled".
+    if (traceFailed) {
+      toast.error("The trace lookup failed. Try again.");
+      setPendingTraceId(null);
+      return;
+    }
+    if (traceDenied) {
+      toast.info("You do not have access to traces.");
+      setPendingTraceId(null);
+      return;
+    }
+    if (traceMatches === undefined) return;
     const match = traceMatches.matches[0];
     if (match) {
-      navigate(buildViewTraceHref({ streamId: match.id, traceId: pendingTraceId }));
+      navigate(
+        buildSignalsTraceHref({
+          streamId: match.id,
+          traceId: pendingTraceId,
+          startTs: match.summary.startTs,
+          endTs: match.summary.lastSpanAt,
+        }),
+      );
     } else {
       toast.info(
-        "No trace found for this exemplar. It may not have been sampled or has expired.",
+        "The trace of this value was not kept, or it is too old.",
       );
     }
     setPendingTraceId(null);
-  }, [pendingTraceId, traceMatches, navigate, toast]);
+  }, [pendingTraceId, traceFailed, traceDenied, traceMatches, navigate, toast]);
 
-  const { data: names, isLoading: namesLoading } =
-    client.listMetricNames.useQuery({
+  const bucketsRead = client.getMetricBuckets.useGatedQuery(
+    {
       streamId,
-      query: debouncedSearch.trim() || undefined,
-      limit: PICKER_LIMIT,
-    });
-
-  const { data: buckets, isLoading: bucketsLoading } =
-    client.getMetricBuckets.useQuery(
-      {
-        streamId,
-        metricName: metricName ?? "",
-        from: range.startDate,
-        to: range.endDate,
-      },
-      { enabled: !!metricName },
-    );
+      metricName: metricName ?? "",
+      from: start,
+      to: end,
+    },
+    // Keep the last chart while the range moves on: it must not flash.
+    { enabled: !!metricName, keepPrevious: true },
+  );
+  const buckets = readyData(bucketsRead);
 
   const avgSeries: TimeSeries = useMemo(
     () => ({
@@ -109,13 +111,13 @@ export function MetricQuickChart({ streamId }: MetricQuickChartProps) {
         ? toMetricSeries({
             points: buckets.points,
             grain: buckets.grain,
-            from: range.startDate,
-            to: range.endDate,
+            from: start,
+            to: end,
             field: "avg",
           })
         : [],
     }),
-    [buckets, range],
+    [buckets, start, end],
   );
 
   const maxSeries: TimeSeries = useMemo(
@@ -126,84 +128,83 @@ export function MetricQuickChart({ streamId }: MetricQuickChartProps) {
         ? toMetricSeries({
             points: buckets.points,
             grain: buckets.grain,
-            from: range.startDate,
-            to: range.endDate,
+            from: start,
+            to: end,
             field: "max",
           })
         : [],
     }),
-    [buckets, range],
+    [buckets, start, end],
   );
 
   const hasData = hasMetricSamples(avgSeries.points);
+  const metricUnit = metric?.unit;
 
   return (
     <ChartCard
-      title="Metric explorer"
+      title="Metric over time"
       actions={
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          {/* Metric-picking controls wrap together as one unit... */}
-          <div className="flex flex-wrap items-center gap-2">
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search metrics..."
-              className="h-9 w-44"
-            />
-            <Select value={metricName} onValueChange={setMetricName}>
-              <SelectTrigger className="h-9 w-56">
-                <SelectValue placeholder="Select a metric" />
-              </SelectTrigger>
-              <SelectContent>
-                {(names?.names ?? []).map((m) => (
-                  <SelectItem key={m.name} value={m.name}>
-                    {m.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          {/* ...and the time-range filter wraps to its own line when tight, so
-              both custom datetime pickers stay reachable. */}
-          <DateRangeFilter value={range} onChange={setRange} />
-        </div>
+        <MetricCombobox
+          streamId={streamId}
+          value={metricName ?? null}
+          onChange={setMetric}
+          className="w-full sm:w-64"
+        />
       }
     >
       {metricName ? (
-        bucketsLoading ? (
-          <Skeleton variant="chart" />
-        ) : hasData ? (
+        bucketsRead.state === "error" ? (
+          <QueryErrorState
+            error={bucketsRead.error}
+            resource="metric values"
+            onRetry={() => void bucketsRead.refetch()}
+          />
+        ) : bucketsRead.state === "ready" ? hasData ? (
           <>
             <TimeSeriesChart
               primary={avgSeries}
               secondary={maxSeries}
               ariaLabel={`${metricName} average and max over time`}
-              formatY={(v) => formatNumber(v)}
+              formatY={(value) =>
+                formatMetricUnitValue({ value, unit: metricUnit ?? undefined })
+              }
               // Same 192px footprint as the `chart` Skeleton / EmptyState, so
               // swapping between the three states never shifts the layout.
               height={192}
+              maxValue={metricUnit === "%" ? 100 : undefined}
+              unit={mapMetricUnit({ unit: metricUnit, metricName })}
+              renderBelow={({ left }) => (
+                <ExemplarLane
+                  plotLeft={left}
+                  exemplars={buckets?.exemplars ?? []}
+                  from={start}
+                  to={end}
+                  onSelect={setPendingTraceId}
+                  pendingTraceId={pendingTraceId}
+                  isLowPower={isLowPower}
+                />
+              )}
             />
-            <ExemplarLane
-              exemplars={buckets?.exemplars ?? []}
-              from={range.startDate}
-              to={range.endDate}
-              onSelect={setPendingTraceId}
-              pendingTraceId={pendingTraceId}
-              isLowPower={isLowPower}
-            />
+            {buckets?.seriesLimit !== undefined && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                {seriesLimitNotice({ seriesLimit: buckets.seriesLimit })}
+              </p>
+            )}
           </>
         ) : (
           <EmptyState
-            title="No samples in this range"
-            description="This metric has no data in the selected time range. Widen the range or check that the source is sending."
+            title="No values in this time range"
+            description="Choose a longer time range at the top, or check that the source sends this metric."
             footprint="chart"
           />
+        ) : (
+          <Skeleton variant="chart" />
         )
       ) : (
         <EmptyState
           icon={<LineChart className="h-6 w-6" />}
-          title={namesLoading ? "Loading metrics..." : "Pick a metric to chart"}
-          description="Search and select one of this stream's metrics to see its windowed average and peak."
+          title="Pick a metric to chart"
+          description="Choose one of this stream's metrics to see its average and peak over the selected time."
           footprint="chart"
         />
       )}

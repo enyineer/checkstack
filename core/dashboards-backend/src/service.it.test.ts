@@ -74,7 +74,7 @@ describe.skipIf(!isIntegrationEnabled())("DashboardService (real Postgres)", () 
       createdBy: null,
     });
     expect((await service.listForSystem({ systemId: "sys-2" })).length).toBe(1);
-    expect(await service.deleteForSystem({ systemId: "sys-1" })).toBe(2);
+    expect(await service.deleteForSystem({ systemId: "sys-1" })).toHaveLength(2);
     expect(await service.listForSystem({ systemId: "sys-1" })).toEqual([]);
     expect((await service.list()).map((d) => d.systemId)).toEqual(["sys-2"]);
   });
@@ -88,5 +88,43 @@ describe.skipIf(!isIntegrationEnabled())("DashboardService (real Postgres)", () 
       "100% uptime",
     ]);
     expect(await service.search({ query: "_", limit: 5 })).toEqual([]);
+  });
+
+  it("inTransaction: commits the write and announces links once; a later failure rolls it back", async () => {
+    const announced: string[] = [];
+    const own = new DashboardService(testDb.db, {
+      onLinksChanged: async () => {
+        announced.push("links");
+      },
+    });
+    const created = await own.inTransaction({
+      run: async ({ store }) => {
+        const row = await store.create({
+          input: CreateDashboardInputSchema.parse({ systemId: "sys-tx", title: "Tx ok" }),
+          createdBy: null,
+        });
+        // Held back until the transaction commits.
+        expect(announced).toEqual([]);
+        return row;
+      },
+    });
+    expect(announced).toEqual(["links"]);
+    expect(await own.get({ id: created.id })).toBeDefined();
+
+    await expect(
+      own.inTransaction({
+        run: async ({ store }) => {
+          await store.create({
+            input: CreateDashboardInputSchema.parse({ systemId: "sys-tx", title: "Tx rolled back" }),
+            createdBy: null,
+          });
+          throw new Error("boom after write");
+        },
+      }),
+    ).rejects.toThrow("boom after write");
+    expect(announced).toEqual(["links"]);
+    expect((await own.listForSystem({ systemId: "sys-tx" })).map((d) => d.title)).toEqual([
+      "Tx ok",
+    ]);
   });
 });

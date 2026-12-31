@@ -56,7 +56,7 @@ export const dependencies = pgTable(
  *
  * When a dependency has ANY cells, only those slices are watched (they replace
  * the whole-system watch). With NO cells, the edge watches the target's overall
- * rollup at the edge's `impactType` (the default any-check/any-env behaviour).
+ * rollup at the edge's `impactType` (the default any-check/any-env behavior).
  */
 export const dependencyHealthCheckRules = pgTable(
   "dependency_health_check_rules",

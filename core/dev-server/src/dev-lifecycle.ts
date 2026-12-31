@@ -32,8 +32,13 @@ export interface Spawner {
 }
 
 export interface LifecycleHooks {
-  /** Called when the child exits naturally (not as part of a restart). */
+  /**
+   * The child exited on its own (not as part of a restart or a shutdown): a
+   * syntax error, a failed boot, a crash. `restart()` starts it again.
+   */
   onNaturalExit: (code: number | null) => void;
+  /** A child was started (the first one, or after a restart or a crash). */
+  onSpawn?: () => void;
 }
 
 export interface BackendLifecycleOptions {
@@ -51,7 +56,11 @@ export interface BackendLifecycleOptions {
 export interface BackendLifecycle {
   /** Start the child for the first time. */
   start: () => void;
-  /** Trigger a restart (SIGTERM + respawn). Idempotent during a restart. */
+  /**
+   * The plugin changed: replace the running child (SIGTERM, then respawn), or
+   * start a new one when the last one stopped with an error. Saving twice
+   * during a restart is one restart.
+   */
   restart: () => void;
   /** Forward a shutdown signal to the child. Marks the lifecycle as done. */
   shutdown: (signal: NodeJS.Signals) => void;
@@ -67,14 +76,15 @@ export function createBackendLifecycle({
   hardKillDelayMs = 5000,
 }: BackendLifecycleOptions): BackendLifecycle {
   let child: ChildHandle | undefined;
+  let started = false;
   let restarting = false;
   let shuttingDown = false;
   let hardKillHandle: unknown;
 
-  const start = () => {
-    if (child) return; // start() must be called only once outside a restart
+  const spawnChild = () => {
     onLog(`▶ Starting backend (${spawnArgs.command} ${spawnArgs.args.join(" ")})`);
     child = spawner.spawn(spawnArgs);
+    hooks.onSpawn?.();
     child.onExit((code, signal) => {
       child = undefined;
       // The hard-kill timer is no longer relevant once the child is
@@ -86,9 +96,7 @@ export function createBackendLifecycle({
       if (shuttingDown) return;
       if (restarting) {
         restarting = false;
-        // Recursive call into start() is safe: child is undefined here
-        // and the function early-returns when it's not.
-        spawnAfterRestart();
+        spawnChild();
         return;
       }
       onLog(
@@ -98,32 +106,19 @@ export function createBackendLifecycle({
     });
   };
 
-  // Same as `start()` but issued during a restart, so logging differs
-  // and the early-return is bypassed (child has just been cleared).
-  const spawnAfterRestart = () => {
-    onLog(`▶ Starting backend (${spawnArgs.command} ${spawnArgs.args.join(" ")})`);
-    child = spawner.spawn(spawnArgs);
-    child.onExit((code, signal) => {
-      child = undefined;
-      if (hardKillHandle !== undefined) {
-        clearHardKillTimer(hardKillHandle);
-        hardKillHandle = undefined;
-      }
-      if (shuttingDown) return;
-      if (restarting) {
-        restarting = false;
-        spawnAfterRestart();
-        return;
-      }
-      onLog(
-        `Backend exited (code=${code ?? "null"}, signal=${signal ?? "none"})`,
-      );
-      hooks.onNaturalExit(code);
-    });
+  const start = () => {
+    if (started) return;
+    started = true;
+    spawnChild();
   };
 
   const restart = () => {
-    if (!child || restarting || shuttingDown) return;
+    if (!started || restarting || shuttingDown) return;
+    if (!child) {
+      onLog("♻ Plugin source changed — starting the backend again...");
+      spawnChild();
+      return;
+    }
     restarting = true;
     onLog("♻ Plugin source changed — restarting backend...");
     child.kill("SIGTERM");

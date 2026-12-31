@@ -1,3 +1,5 @@
+import { DEFAULT_MAX_RESPONSE_BYTES, withBoundedBody } from "./response-cap";
+import type { Logger } from "@checkstack/common";
 /**
  * SSRF-guarded `fetch` for outbound requests to attacker-influenced URLs (a
  * config-derived vendor API, a metrics endpoint, a user-supplied target).
@@ -35,13 +37,37 @@
  *   stays on native `fetch` for HTTP/2 and its timing model).
  */
 
+import { isBrandedInstance } from "@checkstack/common";
 import {
   resolveAndValidateAddresses,
   DEFAULT_EGRESS_DENY_CIDRS,
+  SsrfBlockedError,
 } from "./ssrf-guard";
-import { pinnedHttpRequest, type PinnedAddress } from "./pinned-http-transport";
+import {
+  pinnedHttpRequest,
+  type PinnedAddress,
+  type PinnedTlsOptions,
+} from "./pinned-http-transport";
+import { z } from "zod";
 import { proxyEnvAppliesTo, type ProxyEnv } from "./egress-proxy-env";
-import type { Logger } from "./types";
+import { resolveOutboundCa } from "./outbound-tls-trust";
+
+const tlsInitSchema = z.object({
+  tls: z
+    .object({
+      ca: z.union([z.string(), z.array(z.string())]).optional(),
+      cert: z.string().optional(),
+      key: z.string().optional(),
+      rejectUnauthorized: z.boolean().optional(),
+    })
+    .optional(),
+});
+
+/** The `tls` settings of a request init (Bun's `fetch` extension), if any. */
+function tlsOfInit(init: RequestInit): PinnedTlsOptions | undefined {
+  const parsed = tlsInitSchema.safeParse(init);
+  return parsed.success ? parsed.data.tls : undefined;
+}
 
 /** Schemes a guarded fetch may request. */
 const ALLOWED_SCHEMES = new Set(["http:", "https:"]);
@@ -51,8 +77,22 @@ export type GuardedLookupFn = (
   hostname: string,
 ) => Promise<Array<{ address: string; family: number }>>;
 
+const GUARDED_FETCH_ERROR_BRAND = Symbol.for("checkstack.backend-api.GuardedFetchError");
+
 /** Error thrown for a request the guard refuses to issue. */
 export class GuardedFetchError extends Error {
+  /** Recognized by `instanceof` across copies of this package. */
+  readonly [GUARDED_FETCH_ERROR_BRAND] = true as const;
+
+  static [Symbol.hasInstance](value: unknown): boolean {
+    return isBrandedInstance({
+      self: this,
+      base: GuardedFetchError,
+      brand: GUARDED_FETCH_ERROR_BRAND,
+      value,
+    });
+  }
+
   constructor(message: string) {
     super(message);
     this.name = "GuardedFetchError";
@@ -67,18 +107,24 @@ export function createGuardedFetch({
   logger,
   denyCidrs = DEFAULT_EGRESS_DENY_CIDRS,
   lookupFn,
+  skipDenied = false,
   maxRedirects = 5,
+  maxResponseBytes = DEFAULT_MAX_RESPONSE_BYTES,
   fetchImpl,
   proxyEnv,
 }: {
   logger: Logger;
   denyCidrs?: readonly string[];
   lookupFn?: GuardedLookupFn;
+  /** See `resolveAndValidateAddresses`. */
+  skipDenied?: boolean;
   /**
    * Maximum redirects to follow, re-validating each hop. `0` means "do not
    * follow" - the first 3xx response is returned as-is.
    */
   maxRedirects?: number;
+  /** Most of an answer that may be read (default 32 MiB). */
+  maxResponseBytes?: number;
   /**
    * Issue each hop with this `fetch` instead of the pinned transport. The host
    * is still pre-flight validated per hop, but `fetchImpl` re-resolves DNS, so
@@ -96,7 +142,7 @@ export function createGuardedFetch({
    * Issue ONE hop. Pinned to the validated `addresses` unless the caller
    * injected `fetchImpl` or an env egress proxy applies (see the module note).
    */
-  const issueHop = ({
+  const issueHop = async ({
     url,
     parsed,
     init,
@@ -110,18 +156,40 @@ export function createGuardedFetch({
     if (fetchImpl !== undefined) {
       return fetchImpl(url, { ...init, redirect: "manual" });
     }
+    // The platform's extra trusted certificates (Settings > Outbound network),
+    // resolved per request so a change applies on every pod without a restart.
+    // A CA the caller states itself takes precedence.
+    const callerTls = tlsOfInit(init);
+    const platformCa =
+      parsed.protocol === "https:" && callerTls?.ca === undefined
+        ? await resolveOutboundCa()
+        : undefined;
+    const tls: PinnedTlsOptions | undefined =
+      platformCa === undefined
+        ? callerTls
+        : { ...callerTls, ca: [...platformCa] };
     if (
       proxyEnvAppliesTo({
         url: parsed,
         ...(proxyEnv === undefined ? {} : { env: proxyEnv }),
       })
     ) {
-      return fetch(url, { ...init, redirect: "manual" });
+      return fetch(url, {
+        ...init,
+        redirect: "manual",
+        ...(tls === undefined ? {} : ({ tls } as object)),
+      });
     }
-    return pinnedHttpRequest({ url, init, addresses, denyCidrs });
+    return pinnedHttpRequest({
+      url,
+      init,
+      addresses,
+      denyCidrs,
+      ...(tls === undefined ? {} : { tls }),
+    });
   };
 
-  const guarded = async (
+  const follow = async (
     input: RequestInfo | URL,
     init?: RequestInit,
   ): Promise<Response> => {
@@ -147,12 +215,26 @@ export function createGuardedFetch({
         ({ addresses } = await resolveAndValidateAddresses({
           host: parsed.hostname,
           denyCidrs,
+          skipDenied,
           ...(lookupFn === undefined ? {} : { lookupFn }),
         }));
       } catch (error) {
-        throw new GuardedFetchError(
-          `refusing to fetch ${parsed.hostname}: ${String(error)}`,
-        );
+        // Behind an egress proxy the proxy resolves the name, which may be one
+        // this host cannot look up. A denied address is still refused.
+        const leftToProxy =
+          skipDenied &&
+          !(error instanceof SsrfBlockedError) &&
+          fetchImpl === undefined &&
+          proxyEnvAppliesTo({
+            url: parsed,
+            ...(proxyEnv === undefined ? {} : { env: proxyEnv }),
+          });
+        if (!leftToProxy) {
+          throw new GuardedFetchError(
+            `refusing to fetch ${parsed.hostname}: ${String(error)}`,
+          );
+        }
+        addresses = [];
       }
 
       const response = await issueHop({
@@ -199,6 +281,12 @@ export function createGuardedFetch({
   // The global `fetch` type is a callable with extra members (`.preconnect`) in
   // recent lib.dom typings; a caller only ever invokes it, so exposing the call
   // signature is sufficient.
+  const guarded = async (input: RequestInfo | URL, init?: RequestInit) =>
+    withBoundedBody({
+      response: await follow(input, init),
+      maxBytes: maxResponseBytes,
+    });
+
   return guarded as unknown as typeof fetch;
 }
 

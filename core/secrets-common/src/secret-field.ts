@@ -3,8 +3,7 @@ import { z } from "zod";
 /**
  * Valid characters for a secret name: must start with a letter, then
  * letters, digits, underscores, and hyphens. This is the canonical
- * definition for the whole platform — the legacy copy in
- * `@checkstack/gitops-common` mirrors this regex (kept in sync).
+ * definition for the whole platform.
  *
  * Must stay in sync with the capture group in {@link SECRET_TEMPLATE_REGEX}.
  */
@@ -31,8 +30,8 @@ export type SecretName = z.infer<typeof secretNameSchema>;
  * a single string are matched.
  *
  * @example
- * "${{ secrets.DB_PASS }}" → captures "DB_PASS"
- * "postgres://u:${{ secrets.PASS }}@${{ secrets.HOST }}/db" → "PASS", "HOST"
+ * "${{ secrets.DB_PASS }}"; // captures "DB_PASS"
+ * "postgres://u:${{ secrets.PASS }}@${{ secrets.HOST }}/db"; // captures "PASS", "HOST"
  */
 export const SECRET_TEMPLATE_REGEX =
   /\$\{\{\s*secrets\.([a-zA-Z0-9_-]+)\s*\}\}/g;
@@ -55,6 +54,49 @@ export const secretTemplateSchema = z.string().regex(
 export function isSecretReference(value: string): boolean {
   SECRET_TEMPLATE_REGEX.lastIndex = 0;
   return SECRET_TEMPLATE_REGEX.test(value);
+}
+
+/**
+ * The parts of a text: every `${{ secrets.NAME }}` on its own, and what stands
+ * between them. Joined again they are the text.
+ */
+export function splitSecretReferences(
+  value: string,
+): Array<{ text: string; isReference: boolean }> {
+  // With a capture group around it, the separator is every second item.
+  return value
+    .split(/(\$\{\{\s*secrets\.[a-zA-Z0-9_-]+\s*\}\})/)
+    .map((text, index) => ({ text, isReference: index % 2 === 1 }));
+}
+
+/** An auth scheme in front of a value; it says how a secret is sent, not what it is. */
+const AUTH_SCHEME = /^(?:bearer|basic|token)$/i;
+
+/**
+ * Hide the literal text of a secret value and keep every `${{ secrets.NAME }}`
+ * in it readable, so whoever reads it sees WHICH stored secret is used. Text next
+ * to a reference may be a secret itself, so all of it is hidden except white
+ * space and an auth scheme in front. `literals` are the texts that were hidden.
+ */
+export function maskAroundSecretReferences({
+  value,
+  mask,
+}: {
+  value: string;
+  mask: string;
+}): { text: string; literals: string[] } {
+  const literals: string[] = [];
+  const parts = splitSecretReferences(value);
+  const text = parts
+    .map((part, index) => {
+      const literal = part.text.trim();
+      if (part.isReference || literal === "" || literal === mask) return part.text;
+      if (index === 0 && parts.length > 1 && AUTH_SCHEME.test(literal)) return part.text;
+      literals.push(literal);
+      return mask;
+    })
+    .join("");
+  return { text, literals };
 }
 
 // ── Config-secret extraction markers ────────────────────────────────────────

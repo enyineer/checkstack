@@ -37,6 +37,7 @@ export function createDefaultFilterRegistry(): FilterRegistry {
   registry.register("truncate", filterTruncate);
   registry.register("length", filterLength);
   registry.register("json", filterJson);
+  registry.register("urlencode", filterUrlEncode);
   registry.register("iso", filterIso);
   registry.register("date", filterDate);
   registry.register("join", filterJoin);
@@ -90,6 +91,12 @@ function filterLength(value: unknown): unknown {
 
 function filterJson(value: unknown): unknown {
   return JSON.stringify(value);
+}
+
+/** For a value inside a URL or a form-data body. */
+function filterUrlEncode(value: unknown): unknown {
+  if (value === null || value === undefined) return value;
+  return encodeURIComponent(typeof value === "object" ? JSON.stringify(value) : String(value));
 }
 
 function filterIso(value: unknown): unknown {
@@ -220,7 +227,7 @@ function filterOlderThan(value: unknown, thresholdMs: unknown): unknown {
 }
 
 /**
- * Centralised truthiness rule. Mirrors JavaScript's notion plus: empty
+ * Centralized truthiness rule. Mirrors JavaScript's notion plus: empty
  * string is falsy, empty arrays are falsy, empty plain objects are falsy.
  * Exported so the renderer can share the same rule with filters.
  */

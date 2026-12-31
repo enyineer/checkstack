@@ -1,0 +1,1 @@
+ALTER TABLE "trace_streams" ADD COLUMN "environment_id" text;

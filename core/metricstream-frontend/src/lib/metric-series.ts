@@ -105,8 +105,3 @@ export function toMetricSeries({
 export function hasMetricSamples(points: ReadonlyArray<SeriesPoint>): boolean {
   return points.some((p) => p.y !== null && p.y !== undefined);
 }
-
-/** The bucket width (ms) for a grain - exported for callers that annotate spans. */
-export function metricGrainSpanMs(grain: BucketGrain): number {
-  return GRAIN_MS[grain];
-}

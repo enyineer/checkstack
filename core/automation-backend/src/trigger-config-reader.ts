@@ -12,44 +12,65 @@
  * answer is identical on every pod and reflects a create / edit / disable
  * immediately (no per-pod subscription bookkeeping that would only refresh at
  * boot).
+ *
+ * A trigger that declares `requiredAccessRules` is only reported while the
+ * automation's service account holds them: nothing is read from a connection
+ * on behalf of an automation that may not receive it.
  */
+import type {
+  AutomationTriggerConfigReader,
+  EnabledTriggerConfig,
+  RunAsAccess,
+} from "@checkstack/automation-backend-api";
 import type { AutomationStore } from "./automation-store";
-
-/** One trigger declaration of an enabled automation. */
-export interface EnabledTriggerConfig {
-  automationId: string;
-  /** The trigger's operator-assigned id, when set. */
-  triggerId?: string;
-  /** Fully qualified trigger event id (e.g. `integration-jira.issue_created`). */
-  event: string;
-  /** The raw stored trigger config - parse it with the trigger's own schema. */
-  config: Record<string, unknown> | undefined;
-}
-
-export interface AutomationTriggerConfigReader {
-  /**
-   * Every trigger declaration of an enabled automation whose `event` is one of
-   * `eventIds`.
-   */
-  listEnabledTriggerConfigs(args: {
-    eventIds: ReadonlyArray<string>;
-  }): Promise<EnabledTriggerConfig[]>;
-}
+import type { TriggerRegistry } from "./trigger-registry";
 
 export function createTriggerConfigReader({
   automationStore,
+  triggerRegistry,
+  resolveRunAsAccess,
 }: {
   automationStore: Pick<AutomationStore, "listEnabled">;
+  triggerRegistry: Pick<TriggerRegistry, "getTrigger">;
+  /** Undefined when the service account no longer exists. */
+  resolveRunAsAccess: (id: string) => Promise<RunAsAccess | undefined>;
 }): AutomationTriggerConfigReader {
+  /** A failed lookup throws: "could not check" is not "stop watching". */
+  const mayReceive = async ({
+    event,
+    runAs,
+    accounts,
+  }: {
+    event: string;
+    runAs: string | null | undefined;
+    accounts: Map<string, Promise<RunAsAccess | undefined>>;
+  }): Promise<boolean> => {
+    const rules = triggerRegistry.getTrigger(event)?.requiredAccessRules ?? [];
+    if (rules.length === 0) return true;
+    if (!runAs) return false;
+    const account = accounts.get(runAs) ?? resolveRunAsAccess(runAs);
+    accounts.set(runAs, account);
+    const access = await account;
+    return (
+      access !== undefined &&
+      rules.every((rule) => access.holdsRule({ rule: rule.qualifiedId }))
+    );
+  };
+
   return {
     async listEnabledTriggerConfigs({ eventIds }) {
       if (eventIds.length === 0) return [];
       const wanted = new Set(eventIds);
       const automations = await automationStore.listEnabled();
       const result: EnabledTriggerConfig[] = [];
+      const accounts = new Map<string, Promise<RunAsAccess | undefined>>();
       for (const automation of automations) {
         for (const trigger of automation.definition.triggers) {
           if (!wanted.has(trigger.event)) continue;
+          const { runAs } = automation;
+          if (!(await mayReceive({ event: trigger.event, runAs, accounts }))) {
+            continue;
+          }
           result.push({
             automationId: automation.id,
             triggerId: trigger.id,

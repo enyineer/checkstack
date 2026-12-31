@@ -53,7 +53,7 @@ export const PROBE_DENY_CIDRS: readonly string[] = [
 /** True when an IP literal is private/reserved and must NOT be probed. */
 export function isPrivateIp(ip: string): boolean {
   const bare = ip.startsWith("[") && ip.endsWith("]") ? ip.slice(1, -1) : ip;
-  return findBlockingCidr(bare, PROBE_DENY_CIDRS) !== null;
+  return findBlockingCidr({ ip: bare, denyCidrs: PROBE_DENY_CIDRS }) !== null;
 }
 
 /** The validated, safe-to-fetch parse of a probe URL. */

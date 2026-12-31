@@ -217,6 +217,59 @@ export function stripMdx(body: string): string {
   return kept.join("\n").replaceAll(/\n{3,}/g, "\n\n").trim();
 }
 
+function isSpace(char: string): boolean {
+  return /\s/.test(char);
+}
+
+function isTerminator(char: string): boolean {
+  return /[\n\r\u2028\u2029]/.test(char);
+}
+
+/**
+ * The trimmed text of an ATX heading line with `minLevel`..`maxLevel` hashes:
+ * the capture of `/^#{min,max}\s+(.+?)\s*#*\s*$/` + `.trim()`, computed in
+ * linear time (that regex's lazy text and the optional closing `#`s backtrack
+ * polynomially). `undefined` when the line is not such a heading.
+ */
+export function parseAtxHeading({
+  line,
+  minLevel,
+  maxLevel,
+}: {
+  line: string;
+  minLevel: number;
+  maxLevel: number;
+}): string | undefined {
+  let hashes = 0;
+  while (line.charAt(hashes) === "#") hashes++;
+  if (hashes < minLevel || hashes > maxLevel) return undefined;
+  let spaceEnd = hashes;
+  while (spaceEnd < line.length && isSpace(line.charAt(spaceEnd))) spaceEnd++;
+  if (spaceEnd === hashes) return undefined;
+  // The longest suffix matching `\s*#*\s*$` starts at `closing`.
+  let closing = line.length;
+  while (closing > 0 && isSpace(line.charAt(closing - 1))) closing--;
+  while (closing > 0 && line.charAt(closing - 1) === "#") closing--;
+  while (closing > 0 && isSpace(line.charAt(closing - 1))) closing--;
+  // The regex tries the text start from the end of the greedy `\s+` backwards;
+  // the lazy text ends at the closing suffix (or after one character).
+  // The text (`.`) cannot contain a line terminator: track the first one at or
+  // after `start`.
+  let terminator = line.length;
+  for (let index = spaceEnd; index < line.length; index++) {
+    if (isTerminator(line.charAt(index))) {
+      terminator = index;
+      break;
+    }
+  }
+  for (let start = spaceEnd; start > hashes; start--) {
+    if (isTerminator(line.charAt(start))) terminator = start;
+    const end = Math.max(start + 1, closing);
+    if (end <= line.length && terminator >= end) return line.slice(start, end).trim();
+  }
+  return undefined;
+}
+
 /** Extracts ATX heading texts (`##`..`######`) from a (frontmatter-stripped) body. */
 export function extractHeadings(body: string): string[] {
   const headings: string[] = [];
@@ -227,8 +280,8 @@ export function extractHeadings(body: string): string[] {
       continue;
     }
     if (inFence) continue;
-    const m = /^(#{2,6})\s+(.+?)\s*#*\s*$/.exec(line);
-    if (m) headings.push((m[2] ?? "").trim());
+    const text = parseAtxHeading({ line, minLevel: 2, maxLevel: 6 });
+    if (text !== undefined) headings.push(text);
   }
   return headings;
 }
@@ -236,8 +289,8 @@ export function extractHeadings(body: string): string[] {
 /** Extracts the first H1 (`# ...`) text, if any, from a body. */
 function firstH1(body: string): string | undefined {
   for (const line of body.split("\n")) {
-    const m = /^#\s+(.+?)\s*#*\s*$/.exec(line);
-    if (m) return (m[1] ?? "").trim();
+    const text = parseAtxHeading({ line, minLevel: 1, maxLevel: 1 });
+    if (text !== undefined) return text;
   }
   return undefined;
 }

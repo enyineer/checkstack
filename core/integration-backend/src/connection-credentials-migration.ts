@@ -20,8 +20,18 @@
  * copy reads back identically.
  */
 import { z } from "zod";
-import type { ConfigService, Logger } from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import {
+  healStoredConfigs,
+  type AdvisoryLockService,
+  type ConfigService,
+} from "@checkstack/backend-api";
+import {
+  extractErrorMessage,
+  migrationChain,
+  secret,
+  Versioned,
+  type Logger,
+} from "@checkstack/common";
 import type {
   SecretResolverService,
   InternalSecretsService,
@@ -31,18 +41,69 @@ import {
   inflateConnectionCredentials,
 } from "./connection-credentials";
 
-const BACKUP_VERSION = 1;
+const BACKUP_PREFIX = "integration_connection_credbackup_";
 
 /** Backup ConfigService key for a connection's pre-migration raw config. */
-function backupKey(providerId: string, connectionId: string): string {
+export function credentialBackupKey({
+  providerId,
+  connectionId,
+}: {
+  providerId: string;
+  connectionId: string;
+}): string {
   const sanitized = providerId.replaceAll(".", "_");
-  return `integration_connection_credbackup_${sanitized}_${connectionId}`;
+  return `${BACKUP_PREFIX}${sanitized}_${connectionId}`;
 }
 
-const BackupSchema = z.object({
-  config: z.record(z.string(), z.unknown()),
-  migratedAt: z.coerce.date(),
+/** Version 1: the raw config, INLINE CREDENTIALS INCLUDED, in the clear. */
+interface CredentialBackupV1 {
+  config: Record<string, unknown>;
+  migratedAt: string | Date;
+}
+
+/**
+ * Version 2: the raw config as one encrypted value. The provider's schema may
+ * change or be gone by the time a backup is needed, so the backup does not
+ * depend on it to know what is secret.
+ */
+export const backupConfig = new Versioned({
+  version: 2,
+  schema: z.object({
+    config: secret(),
+    migratedAt: z.coerce.date(),
+  }),
+  migrations: migrationChain<CredentialBackupV1>().step({
+    fromVersion: 1,
+    toVersion: 2,
+    description: "Encrypt the backed-up connection config",
+    migrate: (v1) => ({ ...v1, config: JSON.stringify(v1.config) }),
+  }),
 });
+
+/**
+ * Encrypt every backup an older release wrote in the clear, also those of a
+ * provider that is not installed anymore (reading a row migrates it).
+ */
+export async function encryptCredentialBackups({
+  configService,
+  advisoryLock,
+  logger,
+}: {
+  configService: ConfigService;
+  advisoryLock: Pick<AdvisoryLockService, "tryAcquire">;
+  logger: Pick<Logger, "debug">;
+}): Promise<void> {
+  const ids = await configService.list();
+  await healStoredConfigs({
+    owner: "integration",
+    configService,
+    configs: ids
+      .filter((id) => id.startsWith(BACKUP_PREFIX))
+      .map((id) => ({ id, config: backupConfig })),
+    advisoryLock,
+    logger,
+  });
+}
 
 export interface ConnectionForMigration {
   providerId: string;
@@ -102,16 +163,13 @@ export async function migrateConnectionCredentials(params: {
   for (const conn of connections) {
     try {
       // 1. Back up the original raw config (idempotent — only once).
-      const bKey = backupKey(conn.providerId, conn.connectionId);
-      const existingBackup = await configService.get(
-        bKey,
-        BackupSchema,
-        BACKUP_VERSION,
-      );
+      const bKey = credentialBackupKey(conn);
+      const existingBackup = await configService.get({ id: bKey, config: backupConfig });
       if (!existingBackup) {
-        await configService.set(bKey, BackupSchema, BACKUP_VERSION, {
-          config: conn.config,
-          migratedAt: new Date(),
+        await configService.set({
+          id: bKey,
+          config: backupConfig,
+          data: { config: JSON.stringify(conn.config), migratedAt: new Date() },
         });
       }
 
@@ -177,6 +235,9 @@ export async function migrateConnectionCredentials(params: {
     logger.info(
       `Connection credential migration: ${result.migrated} migrated, ${result.skipped} skipped, ${result.failed} failed (of ${result.total}).`,
     );
+  }
+  if (result.failed > 0) {
+    throw new Error(`the credentials of ${result.failed} connection(s) are left`);
   }
   return result;
 }

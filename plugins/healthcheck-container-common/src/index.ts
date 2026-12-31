@@ -9,3 +9,4 @@ export type {
   ContainerStatsData,
   ContainerTransportClient,
 } from "./transport";
+export { containerTransportPlugin } from "./transport";

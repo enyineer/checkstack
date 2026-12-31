@@ -2,9 +2,10 @@
   "$schema": "https://unpkg.com/syncpack@15.3.1/dist/schema.json",
   "versionGroups": [
     {
-      "label": "Dev TUI (ink 7) requires React 19 - exempt from the unified React range",
-      "dependencies": ["react", "@types/react"],
-      "packages": ["@checkstack/scripts"],
+      "label": "The one version this repository installs; the packages declare the range they work with",
+      "dependencies": ["react", "react-dom"],
+      "packages": ["checkstack-monorepo"],
+      "dependencyTypes": ["overrides", "resolutions"],
       "isIgnored": true
     },
     {

@@ -1,6 +1,7 @@
 import { describe, expect, test, mock } from "bun:test";
 import type { AuthUser, RpcClient } from "@checkstack/backend-api";
 import { createAutomationUpdateTool } from "./automation-update";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 const principal: AuthUser = {
   type: "user",
@@ -31,7 +32,7 @@ function fakeRpcClient(overrides: Record<string, ReturnType<typeof mock>>): {
     ...overrides,
   };
   return {
-    rpcClient: { forPlugin: () => fns } as unknown as RpcClient,
+    rpcClient: stubRpcClient({ forPlugin: () => fns }),
     fns,
   };
 }
@@ -39,7 +40,7 @@ function fakeRpcClient(overrides: Record<string, ReturnType<typeof mock>>): {
 describe("automation.update tool", () => {
   test("declares mutate effect + the manage rule", () => {
     const tool = createAutomationUpdateTool();
-    expect(tool.name).toBe("automation.update");
+    expect(tool.id).toBe("automation.update");
     expect(tool.effect).toBe("mutate");
     expect(tool.requiredAccessRules).toEqual(["automation.automation.manage"]);
   });

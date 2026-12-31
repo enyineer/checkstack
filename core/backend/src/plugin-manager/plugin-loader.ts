@@ -1,260 +1,147 @@
 import path from "node:path";
-import fs from "node:fs";
 import type { Hono } from "hono";
-import { z } from "zod";
-import { eq, and } from "drizzle-orm";
-import type { SafeDatabase } from "@checkstack/backend-api";
+import { eq, and, asc, inArray } from "drizzle-orm";
+import { coreHooks, coreServices, type BackendPlugin } from "@checkstack/backend-api";
+import { hostServices, type HostEventBus } from "@checkstack/backend-api/host";
 import {
-  coreServices,
-  BackendPlugin,
-  AfterPluginsReadyContext,
-  DatabaseDeps,
-  ServiceRef,
-  Deps,
-  ResolvedDeps,
-  coreHooks,
-  HookSubscribeOptions,
-  RpcContext,
-} from "@checkstack/backend-api";
-import type { AccessRule, InstanceAccessConfig } from "@checkstack/common";
-import { extractErrorMessage, ACCESS_MODE_KEYS } from "@checkstack/common";
-import { getPluginSchemaName } from "@checkstack/drizzle-helper";
+  extractErrorMessage,
+  pluginErrorCodeOf,
+  type AccessRule,
+  type PluginErrorCode,
+} from "@checkstack/common";
+import {
+  BACKEND_PLUGIN_TYPES,
+  corePluginMetadata,
+  isFirstPartyPackage,
+  pluginError,
+} from "@checkstack/common/host";
+import type { QueueManager } from "@checkstack/queue-api";
 import { rootLogger } from "../logger";
-import type { ServiceRegistry } from "../services/service-registry";
+import { readPackageName } from "../utils/dev-plugin-paths";
+import { runtimePackageDir } from "../services/plugin-installers/runtime-package-dir";
 import { plugins } from "../schema";
-import { stripPublicSchemaFromMigrations } from "../utils/strip-public-schema";
-import { runPluginMigrations } from "../utils/run-plugin-migrations";
-import { adminPool } from "../db";
 import {
   discoverLocalPlugins,
   syncPluginsToDatabase,
 } from "../utils/plugin-discovery";
-import { verifyAndBackfillArtifactDigest } from "../services/plugin-installers/reload-verification";
-import type { InitCallback, PendingInit } from "./types";
-import { sortPlugins } from "./dependency-sorter";
+import { createApiRouteHandler, createRestRouteHandler, registerApiRoute, registerRestRoute } from "./api-router";
+import { importBackendModule } from "./backend-module";
+import { bootstrapRuntimePlugins } from "./bootstrap-runtime-plugins";
+import { recordDeclaredPluginIds, recordPluginId } from "./declared-plugin-ids";
+import { createPackageMigrationsReader } from "../services/plugin-installers/package-migrations";
+import { PluginCycleError, sortPlugins } from "./dependency-sorter";
 import {
-  createApiRouteHandler,
-  createRestRouteHandler,
-  registerApiRoute,
-  registerRestRoute,
-} from "./api-router";
-import type { ExtensionPointManager } from "./extension-points";
-import { Router } from "@orpc/server";
-import { AnyContractRouter } from "@orpc/contract";
-import type { PluginMetadata } from "@checkstack/common";
-import { createScopedDb } from "../utils/scoped-db";
+  findIncompatiblePlugins,
+  findUnsatisfiedPlugins,
+  type SkippedPlugin,
+} from "./host-compatibility";
+import { collectClientEdges } from "./plugin-clients";
+import {
+  assertIdsFree,
+  displacedError,
+  isBuiltinPluginId,
+  takenIdError,
+} from "./plugin-identity";
+import {
+  announce,
+  contractIssuesOf,
+  initPlugin,
+  migratePlugin,
+  startPlugin,
+  type PhaseHost,
+} from "./plugin-phases";
+import { registerPlugin, type PluginHostState } from "./register-plugin";
+import type { PendingInit } from "./types";
 
-export interface PluginLoaderDeps {
-  registry: ServiceRegistry;
-  pluginRpcRouters: Map<string, unknown>;
-  pluginHttpHandlers: Map<string, (req: Request) => Promise<Response>>;
-  extensionPointManager: ExtensionPointManager;
-  registeredAccessRules: (AccessRule & { pluginId: string })[];
-  getAllAccessRules: () => AccessRule[];
-  getAnonymousUsableAccessRuleIds: () => string[];
-  getResourceKinds: () => {
-    resourceType: string;
-    label: string;
-    pluginId: string;
-    createCapable: boolean;
-  }[];
-  db: SafeDatabase<Record<string, unknown>>;
-  /**
-   * Map of pluginId -> PluginMetadata for request-time context injection.
-   */
-  pluginMetadataRegistry: Map<string, PluginMetadata>;
-  /**
-   * Map of pluginId -> cleanup handlers (stored in registration order, executed LIFO)
-   */
-  cleanupHandlers: Map<string, Array<() => Promise<void>>>;
-  /**
-   * Map of pluginId -> contract for OpenAPI generation.
-   */
-  pluginContractRegistry: Map<string, AnyContractRouter>;
+export { registerPlugin } from "./register-plugin";
+
+export interface PluginLoaderDeps extends PluginHostState {
+  /** Receives the topological init order once it is known (for shutdown ordering). */
+  onInitOrder?: (sortedIds: string[]) => void;
   /**
    * Called once `/api/:pluginId/*` is added to the root router and Phase 2
    * (per-plugin init) is about to start. From this point on, plugin RPC
-   * routers come online incrementally as each plugin initializes — so
-   * self-referencing HTTP calls (e.g. RPC made from `afterPluginsReady`)
-   * can be allowed through the boot-time request gate without deadlocking.
+   * routers come online incrementally as each plugin initializes, so
+   * self-referencing HTTP calls (RPC made from `afterPluginsReady`) can be
+   * allowed through the boot-time request gate without deadlocking.
    */
   onApiRouteRegistered?: () => void;
-}
-
-/**
- * Resolves a human-identifiable name for a plugin module so diagnostics never
- * render the opaque literal "unknown". Prefers the declared `pluginId`, then
- * the package name from the database/discovery row, then the on-disk path.
- */
-function resolvePluginIdentifier({
-  backendPlugin,
-  pluginName,
-  pluginPath,
-}: {
-  backendPlugin: BackendPlugin | undefined;
-  pluginName?: string;
-  pluginPath: string;
-}): string {
-  const pluginId = backendPlugin?.metadata?.pluginId;
-  if (pluginId) {
-    return pluginId;
-  }
-  if (pluginName) {
-    return pluginName;
-  }
-  if (pluginPath) {
-    return pluginPath;
-  }
-  return "unknown";
-}
-
-/**
- * Registers a single plugin - called during Phase 1.
- */
-export function registerPlugin({
-  backendPlugin,
-  pluginPath,
-  pluginName,
-  pendingInits,
-  providedBy,
-  deps,
-}: {
   /**
-   * The plugin module's default export. Typed as possibly `undefined` because
-   * a package mis-typed as `checkstack.type: "backend"` may have no default
-   * export at all (`pluginModule.default` is `undefined` at runtime); the guard
-   * below handles that case explicitly.
+   * Receives each backend package that registered, with the plugin id it
+   * registered under, so the platform can persist the mapping uninstall needs.
+   * Called once, before migrations run.
    */
-  backendPlugin: BackendPlugin | undefined;
-  pluginPath: string;
+  onBackendPluginsLoaded?: (loaded: LoadedPackage[]) => Promise<void>;
   /**
-   * Package name of the plugin from its database/discovery row. Used so the
-   * "no register() export" diagnostic can name the offending package even when
-   * its module has no default export carrying `metadata.pluginId`.
+   * Awaited once every plugin's `init` has run and before any
+   * `afterPluginsReady`: the platform starts here what plugins contribute in
+   * `init` and use from `afterPluginsReady` on (the cache backend).
    */
-  pluginName?: string;
-  pendingInits: PendingInit[];
-  providedBy: Map<string, string>;
-  deps: PluginLoaderDeps;
-}) {
-  if (!backendPlugin || typeof backendPlugin.register !== "function") {
-    const identifier = resolvePluginIdentifier({
-      backendPlugin,
-      pluginName,
-      pluginPath,
-    });
-    rootLogger.warn(
-      `Plugin '${identifier}' has no backend register() export and was skipped. ` +
-        `If this package is a host-consumed library rather than a runtime plugin, ` +
-        `set its package.json "checkstack.type" to "tooling" so it is not discovered as a backend plugin.`,
-    );
-    return;
-  }
+  onPluginsInitialized?: () => Promise<void>;
+  /** Called once the boot-time `accessRulesRegistered` hooks have been emitted. */
+  onAccessRulesAnnounced?: () => void;
+  /**
+   * The platform release version the runtime plugins' `checkstack.engines` are
+   * checked against at boot. Omit to skip the check (tests).
+   */
+  hostVersion?: string;
+  /** Where this instance keeps the files of installed plugins. */
+  runtimeDir?: string;
+  /**
+   * Receives the runtime plugins this boot leaves out, with the reason. The
+   * platform starts without them: an installed plugin can be broken, a
+   * platform that does not start because of it cannot be fixed from its UI.
+   */
+  onPluginsSkipped?: (plugins: SkippedPlugin[]) => Promise<void>;
+  /**
+   * What an administrator should know about a plugin that DID load (a migration
+   * that was changed after it ran, a contribution nobody receives).
+   */
+  onPluginWarnings?: (args: {
+    pluginId: string;
+    warnings: string[];
+  }) => Promise<void>;
+  /** Receives each installed plugin once it runs. */
+  onRuntimePluginStarted?: (plugin: PendingInit) => void;
+  /**
+   * Remove everything a plugin registered in this process. Called for a plugin
+   * that is left out after it registered.
+   */
+  unloadPlugin: (args: { pluginId: string }) => Promise<void>;
+}
 
-  const pluginId = backendPlugin.metadata.pluginId;
+/** A backend package and the plugin it registered. */
+export interface LoadedPackage {
+  packageName: string;
+  metadataPluginId: string;
+}
 
-  // Store metadata for request-time context injection
-  deps.pluginMetadataRegistry.set(pluginId, backendPlugin.metadata);
-
-  // Plugin dependencies derived from declared subscription specs.
-  // Populated by `registerSubscriptionSpecs` below; attached to the
-  // PendingInit when registerInit fires (a plugin's register block
-  // calls registerInit at most once, so timing is deterministic
-  // regardless of registration order within register()).
-  const pluginDependencies = new Set<string>();
-
-  // Execute Register
-  backendPlugin.register({
-    registerInit: <
-      D extends Deps,
-      S extends Record<string, unknown> | undefined = undefined,
-    >(args: {
-      deps: D;
-      schema?: S;
-      init: (deps: ResolvedDeps<D> & DatabaseDeps<S>) => Promise<void>;
-      afterPluginsReady?: (
-        deps: ResolvedDeps<D> & DatabaseDeps<S> & AfterPluginsReadyContext,
-      ) => Promise<void>;
-    }) => {
-      pendingInits.push({
-        metadata: backendPlugin.metadata,
-        pluginPath: pluginPath,
-        deps: args.deps,
-        init: args.init as InitCallback,
-        afterPluginsReady: args.afterPluginsReady as InitCallback | undefined,
-        schema: args.schema,
-        pluginDependencies,
-      });
-    },
-    registerSubscriptionSpecs: (specs) => {
-      for (const spec of specs) {
-        if (spec.ownerPlugin !== pluginId) {
-          throw new Error(
-            `Plugin ${pluginId} declared a subscription spec it does not own (ownerPlugin=${spec.ownerPlugin})`,
-          );
-        }
-        const targetOwner = spec.target.ownerPlugin;
-        if (targetOwner && targetOwner !== pluginId) {
-          pluginDependencies.add(targetOwner);
-        }
-      }
-    },
-    registerService: (ref: ServiceRef<unknown>, impl: unknown) => {
-      deps.registry.register(ref, impl);
-      providedBy.set(ref.id, pluginId);
-      rootLogger.debug(`   -> Registered service '${ref.id}'`);
-    },
-    // Registry-backed resolver for arbitrary cross-plugin refs. The
-    // consumer identity is THIS plugin (`pluginId`), which is the correct
-    // audit identity for scoped factories. `registry.get` throws a clear
-    // error when the ref is unregistered, so a missing service (e.g. a
-    // connection store the automation dispatch path needs) fails loudly
-    // rather than silently resolving `undefined`.
-    getService: <T>(ref: ServiceRef<T>): Promise<T> =>
-      deps.registry.get(ref, { pluginId }),
-    registerExtensionPoint: (ref, impl) => {
-      deps.extensionPointManager.registerExtensionPoint(ref, impl);
-    },
-    getExtensionPoint: (ref) => {
-      return deps.extensionPointManager.getExtensionPoint(ref);
-    },
-    registerAccessRules: (accessRules: AccessRule[]) => {
-      // Store access rules with pluginId prefix to namespace them
-      const prefixed = accessRules.map((rule) => ({
-        ...rule,
-        pluginId: pluginId,
-        id: `${pluginId}.${rule.id}`,
-      }));
-      deps.registeredAccessRules.push(...prefixed);
-      rootLogger.debug(
-        `   -> Registered ${prefixed.length} access rules for ${pluginId}`,
-      );
-    },
-    registerRouter: (
-      router: Router<AnyContractRouter, RpcContext>,
-      contract: AnyContractRouter,
-    ) => {
-      deps.pluginRpcRouters.set(pluginId, router);
-      deps.pluginContractRegistry.set(pluginId, contract);
-      rootLogger.debug(`   -> Registered router and contract for ${pluginId}`);
-    },
-    registerCleanup: (cleanup: () => Promise<void>) => {
-      const existing = deps.cleanupHandlers.get(pluginId) || [];
-      existing.push(cleanup);
-      deps.cleanupHandlers.set(pluginId, existing);
-      rootLogger.debug(`   -> Registered cleanup handler for ${pluginId}`);
-    },
-    pluginManager: {
-      getAllAccessRules: () => deps.getAllAccessRules(),
-      getAnonymousUsableAccessRuleIds: () =>
-        deps.getAnonymousUsableAccessRuleIds(),
-      getResourceKinds: () => deps.getResourceKinds(),
-    },
-  });
+interface PluginRow {
+  name: string;
+  path: string;
+  type: string;
+  isUninstallable: boolean;
+  /** Set when a built-in plugin took over this package's id. */
+  dataSchema?: string | null;
+  /** Not recorded by releases before 1.0. */
+  metadataPluginId?: string | null;
 }
 
 /**
- * Loads all plugins - main orchestration function.
+ * Loads all plugins: the boot sequence.
+ *
+ * 1. Import and register every plugin.
+ * 2. Sort them by their dependencies.
+ * 3. Migrate ALL of them, then initialize ALL of them. Two passes, so no
+ *    plugin's `init` (which may start background database work) runs while
+ *    another plugin is still migrating.
+ * 4. Check every contract, announce the access rules, start the jobs.
+ * 5. Run every `afterPluginsReady`.
+ *
+ * A failure of a plugin that ships with the platform stops the boot: the
+ * platform is broken and a supervisor should restart it. A failure of a plugin
+ * that was INSTALLED into this instance leaves that plugin out, together with
+ * the ones that need it, reports why, and everything else runs.
  */
 export async function loadPlugins({
   rootRouter,
@@ -266,913 +153,680 @@ export async function loadPlugins({
   rootRouter: Hono;
   manualPlugins?: BackendPlugin[];
   /**
-   * Optional `pluginId -> on-disk plugin dir` map for manually-loaded
-   * plugins. When a manual plugin has an entry here, its Drizzle migrations
-   * (in `<dir>/drizzle`) are applied just like a discovered plugin's. The
-   * dev server passes the plugin's `CHECKSTACK_DEV_PLUGIN_PATH` here so a
-   * scaffolded plugin's tables exist on first boot; without it, manual
-   * plugins keep their historical `pluginPath: ""` (migrations skipped).
+   * Optional `pluginId -> on-disk plugin dir` map for manually-loaded plugins.
+   * With an entry, the plugin's Drizzle migrations (`<dir>/drizzle`) are
+   * applied just like a discovered plugin's. The dev server passes it, so a
+   * scaffolded plugin's tables exist on first boot.
    */
   manualPluginPaths?: Map<string, string>;
   /** When true, skip filesystem plugin discovery (for testing) */
   skipDiscovery?: boolean;
   deps: PluginLoaderDeps;
 }) {
-  if (skipDiscovery) {
-    rootLogger.debug("⏭️  Plugin discovery skipped (test mode)");
-  } else {
-    rootLogger.info("🔍 Discovering plugins...");
-  }
-
-  // 1. Discover local BACKEND plugins from monorepo using package.json metadata
-  let allPlugins: Array<{ name: string; path: string }> = [];
-
-  if (!skipDiscovery) {
-    const workspaceRoot = path.join(__dirname, "..", "..", "..", "..");
-    // Backend plugins drive backend loading. ALSO sync CORE frontend plugins
-    // that ship a public MF remote (`checkstack.publicRemote: true`) so the
-    // `/assets/plugins/<name>/*` route can serve their built `dist/` to the lean
-    // public status-page bundle - without such a `plugins` row the remote 404s.
-    // Synced in the SAME call as backend plugins so `syncPluginsToDatabase`'s
-    // prune (which deletes local rows absent from the passed list) keeps both.
-    // Ordinary core frontend plugins (bundled into the admin app) are NOT synced.
-    const localPlugins = [
-      ...discoverLocalPlugins({ workspaceRoot, type: "backend" }),
-      ...discoverLocalPlugins({ workspaceRoot, type: "frontend" }).filter(
-        (p) => p.publicRemote,
-      ),
-    ];
-
-    rootLogger.debug(
-      `   -> Found ${localPlugins.length} local backend + public-remote frontend plugin(s) in workspace`,
-    );
-    rootLogger.debug("   -> Discovered plugins:");
-    for (const p of localPlugins) {
-      rootLogger.debug(`      • ${p.packageName}`);
+  const skipped: SkippedPlugin[] = [];
+  const report = async (list: SkippedPlugin[]) => {
+    if (list.length === 0) return;
+    for (const plugin of list) {
+      rootLogger.error(`⛔ Skipping plugin ${plugin.name}: ${plugin.message}`);
     }
+    skipped.push(...list);
+    await deps.onPluginsSkipped?.(list);
+  };
 
-    // 2. Sync local plugins to database
-    await syncPluginsToDatabase({ localPlugins, db: deps.db });
-
-    // 2.5 Bootstrap runtime-installed plugins missing from node_modules.
-    // For every `is_uninstallable=true` row in `plugins`, ensure the
-    // package is installed in the runtime dir. If not, fetch its tarball
-    // from `plugin_artifacts` and run `bun install` so the import below
-    // resolves. This is what lets a freshly spun replica recover the
-    // full plugin set from Postgres alone.
-    await bootstrapRuntimePlugins({ db: deps.db, registry: deps.registry });
-
-    // 3. Load all enabled BACKEND plugins from database
-    allPlugins = await deps.db
-      .select()
-      .from(plugins)
-      .where(and(eq(plugins.enabled, true), eq(plugins.type, "backend")));
-
-    rootLogger.debug(
-      `   -> ${allPlugins.length} enabled backend plugins in database:`,
-    );
-    for (const p of allPlugins) {
-      rootLogger.debug(`      • ${p.name}`);
-    }
-  }
-
-  if (allPlugins.length === 0 && manualPlugins.length === 0) {
+  const rows = skipDiscovery
+    ? []
+    : await discoverPluginRows({ deps, report, skipped });
+  if (rows.length === 0 && manualPlugins.length === 0) {
     rootLogger.info("ℹ️  No enabled plugins found.");
     return;
   }
 
-  // Phase 1: Load Modules & Register Services
+  // ---- 1. Import and register --------------------------------------------
   const pendingInits: PendingInit[] = [];
   const providedBy = new Map<string, string>();
+  const queueManager = await optionalQueueManager({ deps });
+  const loaded: LoadedPackage[] = [];
+  const packageOf = new Map<string, string>();
 
-  for (const plugin of allPlugins) {
-    rootLogger.debug(`🔌 Loading module ${plugin.name}...`);
+  /** Leave a runtime plugin out: undo what it registered and report it. */
+  const leaveOut = async ({
+    pluginId,
+    packageName,
+    error,
+  }: {
+    pluginId: string | undefined;
+    packageName: string;
+    error: unknown;
+  }) => {
+    if (pluginId !== undefined) {
+      await unload({ pluginId, pendingInits, providedBy, deps });
+    }
+    await report([
+      {
+        name: packageName,
+        pluginId,
+        message: extractErrorMessage(error),
+        code: pluginErrorCodeOf(error),
+      },
+    ]);
+  };
 
+  const registerFrom = async ({
+    row,
+    load,
+  }: {
+    row: Pick<PluginRow, "name" | "path" | "isUninstallable" | "dataSchema" | "metadataPluginId">;
+    load: () => Promise<BackendPlugin | undefined>;
+  }) => {
+    let pluginId: string | undefined;
     try {
-      let pluginModule;
-      try {
-        pluginModule = await import(plugin.name);
-      } catch {
-        rootLogger.debug(
-          `   -> Package name import failed, trying path: ${plugin.path}`,
-        );
-        pluginModule = await import(plugin.path);
+      const backendPlugin = await load();
+      const declaredId = backendPlugin?.metadata?.pluginId;
+      if (backendPlugin && declaredId !== undefined) {
+        // Before the check: a refused plugin owns its data all the same.
+        if (row.isUninstallable && !row.metadataPluginId) {
+          await recordPluginId({ db: deps.db, packageName: row.name, pluginId: declaredId });
+        }
+        assertIdFree({
+          backendPlugin,
+          packageName: row.name,
+          runtimeInstalled: row.isUninstallable,
+          dataSchema: row.dataSchema ?? undefined,
+          packageOf,
+        });
+        pluginId = declaredId;
+        packageOf.set(declaredId, row.name);
       }
-
-      const backendPlugin: BackendPlugin = pluginModule.default;
-      registerPlugin({
+      await registerPlugin({
         backendPlugin,
-        pluginPath: plugin.path,
-        pluginName: plugin.name,
+        pluginPath: row.path,
+        pluginName: row.name,
+        runtimeInstalled: row.isUninstallable,
         pendingInits,
         providedBy,
         deps,
+        queueManager,
       });
-    } catch (error) {
-      rootLogger.error(`❌ Failed to load module for ${plugin.name}:`, error);
-      rootLogger.error(`   Expected path: ${plugin.path}`);
-      throw new Error(`Failed to load plugin ${plugin.name}`, { cause: error });
-    }
-  }
-
-  // Phase 1.5: Register manual plugins
-  for (const backendPlugin of manualPlugins) {
-    registerPlugin({
-      backendPlugin,
-      // Use the supplied dir (dev server passes the plugin's path so its
-      // migrations run); fall back to "" for manual plugins without one.
-      pluginPath:
-        manualPluginPaths?.get(backendPlugin.metadata.pluginId) ?? "",
-      pendingInits,
-      providedBy,
-      deps,
-    });
-  }
-
-  // Phase 2: Initialize Plugins (Topological Sort)
-  //
-  // Done in two passes over the topologically-sorted plugins:
-  //   Pass 1 - run EVERY plugin's migrations.
-  //   Pass 2 - resolve deps + run EVERY plugin's init().
-  // Splitting the passes guarantees no plugin's init() (which may start
-  // background DB work - queue consumers, sweepers, reactive-entity/event
-  // wiring) is running while another plugin is still migrating. That
-  // interleaving is what could divert a migration onto a pooled connection
-  // without the plugin's search_path. `runPluginMigrations` pins a connection
-  // too, so each measure is independently sufficient; together they make boot
-  // robust regardless of what touches the pool.
-  const logger = await deps.registry.get(coreServices.logger, {
-    pluginId: "core",
-  });
-  const sortedIds = sortPlugins({ pendingInits, providedBy, logger });
-  rootLogger.debug(`✅ Initialization Order: ${sortedIds.join(" -> ")}`);
-
-  // Register /api/* (oRPC wire format) and /rest/* (REST/OpenAPI shape) routes
-  // BEFORE plugin initialization. Both routes share the same plugin RPC routers
-  // and per-request context; they differ only in how the handler decodes the
-  // request and matches it to a procedure.
-  const apiHandler = createApiRouteHandler({
-    registry: deps.registry,
-    pluginRpcRouters: deps.pluginRpcRouters,
-    pluginHttpHandlers: deps.pluginHttpHandlers,
-    pluginMetadataRegistry: deps.pluginMetadataRegistry,
-  });
-  registerApiRoute(rootRouter, apiHandler);
-
-  const restHandler = createRestRouteHandler({
-    registry: deps.registry,
-    pluginRpcRouters: deps.pluginRpcRouters,
-    pluginMetadataRegistry: deps.pluginMetadataRegistry,
-  });
-  registerRestRoute(rootRouter, restHandler);
-
-  // Routes are now registered on the root router. Signal readiness so the
-  // server can stop blocking incoming requests in `waitForInit()`. We open
-  // the gate here (BEFORE Phase 2 / Phase 3) so that:
-  //   - the static module-load endpoints (/api/plugins, /api/about, …) stop
-  //     hanging behind the boot gate;
-  //   - cross-plugin RPC calls made from `afterPluginsReady` can self-loop
-  //     through the HTTP server without deadlocking on init completion.
-  // Plugin RPC routers come online incrementally as each plugin's Phase 2
-  // init runs; requests targeting a not-yet-initialized plugin fall through
-  // to the api-router's "Plugin metadata not found" 500, which is the
-  // pre-existing behavior and is preferable to a multi-second hang.
-  deps.onApiRouteRegistered?.();
-
-  // Phase 2, pass 1: run every plugin's migrations BEFORE any plugin init.
-  for (const id of sortedIds) {
-    const p = pendingInits.find((x) => x.metadata.pluginId === id)!;
-
-    try {
-      /**
-       * =======================================================================
-       * PLUGIN MIGRATIONS WITH SCHEMA ISOLATION
-       * =======================================================================
-       *
-       * Each plugin's database objects live in a dedicated PostgreSQL schema
-       * (e.g., "plugin_maintenance", "plugin_healthcheck"). This isolation is
-       * achieved through PostgreSQL's `search_path` mechanism.
-       *
-       * ## Why SET search_path is Required for Migrations
-       *
-       * Drizzle's `migrate()` function reads SQL files and executes them directly.
-       * These SQL files contain unqualified table names like:
-       *
-       *   ALTER TABLE "maintenances" ADD COLUMN "foo" boolean;
-       *
-       * Without setting search_path, PostgreSQL defaults to the `public` schema,
-       * causing "relation does not exist" errors since the tables are actually in
-       * the plugin's schema (e.g., `plugin_maintenance.maintenances`).
-       *
-       * ## Why a pinned connection (not a session-level SET on the pool)
-       *
-       * The migration `search_path` MUST be set on the exact connection the
-       * migration statements run on. Setting it at the session level on the
-       * shared `adminPool` does not achieve that: `migrate()` runs all pending
-       * migrations inside its own transaction, which a `pg.Pool` may service on
-       * a *different* physical connection than the `SET` ran on. The migration
-       * SQL would then execute against `public`.
-       *
-       * `runPluginMigrations()` therefore checks out ONE dedicated client from
-       * the pool, sets `search_path` on it, and binds the migrator to that same
-       * client - the same connection-affinity pattern the advisory-lock service
-       * uses (see `advisory-lock.ts`). The bug this prevents is invisible on a
-       * fresh database (every object is created in one transaction, so
-       * unqualified references still resolve) but breaks UPGRADES: a new
-       * migration that references an enum an earlier migration created in the
-       * plugin schema fails with `type "..." does not exist`.
-       *
-       * ## Why This Doesn't Affect Runtime Queries
-       *
-       * After migrations complete, plugins receive their database via
-       * `createScopedDb()` which wraps every query in a transaction with
-       * `SET LOCAL search_path`. This ensures runtime queries always use the
-       * correct schema.
-       *
-       * @see runPluginMigrations in ../utils/run-plugin-migrations.ts
-       * @see createScopedDb in ../utils/scoped-db.ts for runtime query isolation
-       * @see getPluginSchemaName in @checkstack/drizzle-helper for schema naming
-       * =======================================================================
-       */
-
-      // Run Migrations
-      // Skip migrations for manual test plugins (no plugin path) - see comment above
-      const migrationsFolder = p.pluginPath
-        ? path.join(p.pluginPath, "drizzle")
-        : undefined;
-      const migrationsSchema = getPluginSchemaName(p.metadata.pluginId);
-      if (migrationsFolder && fs.existsSync(migrationsFolder)) {
-        try {
-          // Strip "public". schema references from migration SQL at runtime
-          stripPublicSchemaFromMigrations(migrationsFolder);
-          rootLogger.debug(
-            `   -> Running migrations for ${p.metadata.pluginId} from ${migrationsFolder}`,
-          );
-
-          // Run on a single pinned connection so the search_path we set is the
-          // one the migration statements actually execute under.
-          await runPluginMigrations({
-            pool: adminPool,
-            migrationsFolder,
-            migrationsSchema,
-          });
-        } catch (error) {
-          rootLogger.error(
-            `❌ Failed migration of plugin ${p.metadata.pluginId}:`,
-            error,
-          );
-          throw new Error(`Failed to migrate plugin ${p.metadata.pluginId}`, {
-            cause: error,
-          });
-        }
-      } else {
-        rootLogger.debug(
-          `   -> No migrations found for ${p.metadata.pluginId} (skipping)`,
-        );
+      if (pluginId !== undefined) {
+        loaded.push({ packageName: row.name, metadataPluginId: pluginId });
       }
     } catch (error) {
-      rootLogger.error(
-        `❌ Critical error loading plugin ${p.metadata.pluginId}:`,
-        error,
-      );
-      throw new Error(`Critical error loading plugin ${p.metadata.pluginId}`, {
-        cause: error,
-      });
-    }
-  }
-
-  // Phase 2, pass 2: initialize plugins in topological order. Every plugin -
-  // and therefore every dependency - is fully migrated by now, so an init()
-  // can assume all plugin schemas exist.
-  for (const id of sortedIds) {
-    const p = pendingInits.find((x) => x.metadata.pluginId === id)!;
-    rootLogger.info(`🚀 Initializing ${p.metadata.pluginId}...`);
-
-    try {
-      // Resolve Dependencies
-      const resolvedDeps: Record<string, unknown> = {};
-      for (const [key, ref] of Object.entries(p.deps)) {
-        resolvedDeps[key] = await deps.registry.get(
-          ref as ServiceRef<unknown>,
-          p.metadata,
-        );
-      }
-
-      // Inject Schema-aware Database if schema is provided
-      if (p.schema) {
-        const assignedSchema = getPluginSchemaName(p.metadata.pluginId);
-        resolvedDeps["database"] = createScopedDb(deps.db, assignedSchema);
-      }
-
-      try {
-        await p.init(resolvedDeps);
-        rootLogger.debug(`   -> Initialized ${p.metadata.pluginId}`);
-      } catch (error) {
-        rootLogger.error(
-          `❌ Failed to initialize ${p.metadata.pluginId}:`,
-          error,
-        );
-        throw new Error(`Failed to initialize plugin ${p.metadata.pluginId}`, {
+      if (!row.isUninstallable) {
+        rootLogger.error(`❌ Failed to load ${row.name} from ${row.path}:`, error);
+        throw pluginError({
+          code: pluginErrorCodeOf(error) ?? "CSP102",
+          message: `Failed to load plugin ${row.name}: ${extractErrorMessage(error)}`,
           cause: error,
         });
       }
-    } catch (error) {
-      rootLogger.error(
-        `❌ Critical error loading plugin ${p.metadata.pluginId}:`,
-        error,
-      );
-      throw new Error(`Critical error loading plugin ${p.metadata.pluginId}`, {
-        cause: error,
-      });
+      if (pluginId !== undefined) packageOf.delete(pluginId);
+      await leaveOut({ pluginId, packageName: row.name, error });
     }
-  }
+  };
 
-  // Emit pluginInitialized hooks for all plugins after Phase 2 completes
-  // (EventBus is now available)
-  const eventBus = await deps.registry.get(coreServices.eventBus, {
-    pluginId: "core",
-  });
-  /**
-   * Boot-time hook policy for `pluginInitialized`: HALT on subscriber
-   * failure.
-   *
-   * Rationale: `pluginInitialized` fires immediately after a plugin's
-   * Phase 2 `init()` resolves. A throwing subscriber here means a
-   * structural problem with that plugin's startup (a downstream
-   * consumer never got the chance to wire itself against the freshly
-   * initialized plugin). Continuing past such a failure would leave
-   * the platform running in a half-wired state — surfacing it during
-   * boot is safer than discovering the missing wiring at request time.
-   *
-   * Matches the `afterPluginsReady` failure handling below (log +
-   * rethrow with a clearer message naming the failing plugin).
-   *
-   * See `docs/src/content/docs/backend/plugin-hook-policy.md`.
-   */
-  for (const p of pendingInits) {
-    try {
-      await eventBus.emit(coreHooks.pluginInitialized, {
-        pluginId: p.metadata.pluginId,
-      });
-    } catch (error) {
-      rootLogger.error(
-        `❌ pluginInitialized hook subscriber threw for ${p.metadata.pluginId}; halting boot to avoid an inconsistent platform state:`,
-        error,
-      );
-      throw new Error(
-        `Failed pluginInitialized hook for plugin ${p.metadata.pluginId}`,
-        { cause: error },
-      );
-    }
-  }
-
-  // Phase 2.5: Validate that all access rules used in contracts are registered
-  // This catches bugs where access rules are used in procedures but not added to
-  // the plugin's accessRules registration array.
-  rootLogger.debug("🔍 Validating access rules in contracts...");
-  const registeredRuleIds = new Set(
-    deps.registeredAccessRules.map((r) => r.id),
-  );
-  const validationErrors: string[] = [];
-
-  for (const [pluginId, contract] of deps.pluginContractRegistry) {
-    validateContractAccessRules({
-      pluginId,
-      contract,
-      registeredRuleIds,
-      validationErrors,
-    });
-    // Catch silently-ignored team-scoping misconfig: a per-proc instanceAccess
-    // that names more than one mode (the middleware would silently honor only
-    // one and ignore the rest) or none at all.
-    validateContractInstanceAccess({
-      pluginId,
-      contract,
-      validationErrors,
+  for (const row of rows) {
+    rootLogger.debug(`🔌 Loading module ${row.name}...`);
+    await registerFrom({
+      row,
+      load: async () => {
+        const pluginModule = await importBackendModule({
+          name: row.name,
+          path: row.path,
+          type: row.type,
+          runtimeInstalled: row.isUninstallable,
+        });
+        return pluginModule.default;
+      },
     });
   }
 
-  if (validationErrors.length > 0) {
-    rootLogger.error("❌ Contract validation failed:");
-    for (const error of validationErrors) {
-      rootLogger.error(`   • ${error}`);
-    }
-    throw new Error(`Contract validation failed:\n${validationErrors.join("\n")}`);
-  }
-  rootLogger.debug("✅ Contract access rules and instanceAccess are valid");
+  // Persist which plugin id each package registered under: uninstall tears
+  // down and deletes by it (a package name keys nothing in-process).
+  await deps.onBackendPluginsLoaded?.(loaded);
 
-  // Phase 3: Run afterPluginsReady callbacks
-  rootLogger.debug("🔄 Running afterPluginsReady callbacks...");
-
-  // Emit access rule registration hooks at start of Phase 3
-  // (EventBus already retrieved above, all plugins can receive notifications)
-  const accessRulesByPlugin = new Map<string, AccessRule[]>();
-  for (const rule of deps.registeredAccessRules) {
-    // Keep `pluginId` on the rule (required AccessRule field); use it only to
-    // group. The rule's `id` is already fully-qualified.
-    const { pluginId } = rule;
-    if (!accessRulesByPlugin.has(pluginId)) {
-      accessRulesByPlugin.set(pluginId, []);
-    }
-    accessRulesByPlugin.get(pluginId)!.push(rule);
+  // Plugins handed over as objects: the dev server's and those of tests.
+  for (const backendPlugin of manualPlugins) {
+    const pluginPath =
+      manualPluginPaths?.get(backendPlugin.metadata.pluginId) ?? "";
+    await registerFrom({
+      row: {
+        name:
+          (pluginPath && readPackageName({ packageDir: pluginPath })) ||
+          backendPlugin.metadata.pluginId,
+        path: pluginPath,
+        isUninstallable: false,
+      },
+      load: async () => backendPlugin,
+    });
   }
-  /**
-   * Boot-time hook policy for `accessRulesRegistered`: CONTINUE on
-   * subscriber failure, escalate the log to `error`.
-   *
-   * Rationale: this hook drives downstream consumers that mirror
-   * access-rule registrations into their own stores (e.g. an
-   * access-rule sync worker that hydrates a DB cache). A single
-   * misbehaving subscriber here MUST NOT be allowed to block the
-   * entire platform from booting — that would let one buggy plugin
-   * DOS every other plugin on the same instance.
-   *
-   * We deliberately diverge from the `pluginInitialized` policy
-   * because the failure mode is operational (a downstream's cache is
-   * stale until it recovers), not structural (the platform itself is
-   * fully wired even if a subscriber threw). Boot continues, the
-   * loud `error` log surfaces the breakage to operators, and the
-   * subscriber's owning plugin can implement its own retry / repair.
-   *
-   * See `docs/src/content/docs/backend/plugin-hook-policy.md`.
-   */
-  let accessRulesHookFailures = 0;
-  for (const [pluginId, accessRules] of accessRulesByPlugin) {
-    try {
-      await eventBus.emit(coreHooks.accessRulesRegistered, {
+
+  /** Leave out every runtime plugin that needs something that is not here. */
+  const dropUnsatisfied = async () => {
+    const unsatisfied = findUnsatisfiedPlugins({
+      pendingInits,
+      providedBy,
+      isServiceAvailable: (ref) => deps.registry.has(ref),
+      loadedPluginIds: new Set(deps.pluginMetadataRegistry.keys()),
+      skipped,
+    });
+    for (const { pluginId, error } of unsatisfied) {
+      await leaveOut({
         pluginId,
-        accessRules,
-      });
-    } catch (error) {
-      accessRulesHookFailures += 1;
-      rootLogger.error(
-        `❌ accessRulesRegistered hook subscriber threw for ${pluginId}; continuing boot (a single misbehaving plugin must not block the platform). Downstream consumers may have a stale view of this plugin's access rules until they recover:`,
+        packageName: packageOf.get(pluginId) ?? pluginId,
         error,
-      );
+      });
     }
-  }
-  if (accessRulesHookFailures > 0) {
-    rootLogger.error(
-      `❌ ${accessRulesHookFailures} accessRulesRegistered hook subscriber(s) failed during boot. Platform continued but downstream access-rule consumers may be stale.`,
-    );
-  }
-  // Run afterPluginsReady in topologically-sorted order, matching Phase
-  // 2 init order. Iterating `pendingInits` directly would use registration
-  // order, which races dependency chains: e.g. catalog's
-  // afterPluginsReady registers `catalog.group` as a notification target,
-  // and emitting plugins' afterPluginsReady call `registerSubscriptionSpec`
-  // against it — so the emitters MUST run after catalog. Topo order
-  // already encodes this dependency (via spec.target.ownerPlugin).
-  for (const id of sortedIds) {
-    const p = pendingInits.find((x) => x.metadata.pluginId === id)!;
-    if (p.afterPluginsReady) {
+  };
+  await dropUnsatisfied();
+
+  // ---- 2. Sort ------------------------------------------------------------
+  const logger = await deps.registry.get(coreServices.logger, corePluginMetadata);
+  const sortedIds = await sortOrLeaveOut({
+    pendingInits,
+    providedBy,
+    logger,
+    deps,
+    leaveOut: async ({ pluginId, error }) => {
+      await leaveOut({
+        pluginId,
+        packageName: packageOf.get(pluginId) ?? pluginId,
+        error,
+      });
+      await dropUnsatisfied();
+    },
+  });
+  rootLogger.debug(`✅ Initialization Order: ${sortedIds.join(" -> ")}`);
+  deps.onInitOrder?.(sortedIds);
+
+  registerRoutes({ rootRouter, deps });
+
+  // Routes are on the root router now. Open the request gate here, BEFORE the
+  // plugins initialize, so that:
+  //   - the static module-load endpoints (/api/plugins, /api/about, ...) stop
+  //     hanging behind the boot gate;
+  //   - RPC calls made from `afterPluginsReady` can loop through the HTTP
+  //     server without deadlocking on init completion.
+  // A request to a plugin that has not initialized yet gets an error from the
+  // api-router, which is preferable to a hang of several seconds.
+  deps.onApiRouteRegistered?.();
+
+  const pendingOf = (id: string) =>
+    pendingInits.find((pending) => pending.metadata.pluginId === id);
+
+  /**
+   * Run one phase for every plugin, in dependency order. A runtime plugin that
+   * fails is left out with the plugins that need it; a built-in one stops the
+   * boot.
+   */
+  const runPhase = async (run: (plugin: PendingInit) => Promise<void>) => {
+    for (const id of sortedIds) {
+      const plugin = pendingOf(id);
+      if (!plugin) continue;
       try {
-        const resolvedDeps: Record<string, unknown> = {};
-        for (const [key, ref] of Object.entries(p.deps)) {
-          resolvedDeps[key] = await deps.registry.get(
-            ref as ServiceRef<unknown>,
-            p.metadata,
-          );
-        }
-
-        if (p.schema) {
-          const assignedSchema = getPluginSchemaName(p.metadata.pluginId);
-          resolvedDeps["database"] = createScopedDb(deps.db, assignedSchema);
-        }
-
-        const eventBus = await deps.registry.get(coreServices.eventBus, {
-          pluginId: "core",
-        });
-        resolvedDeps["onHook"] = <T>(
-          hook: { id: string },
-          listener: (payload: T) => Promise<void>,
-          options?: HookSubscribeOptions,
-        ) => {
-          return eventBus.subscribe(
-            p.metadata.pluginId,
-            hook,
-            listener,
-            options,
-          );
-        };
-        resolvedDeps["emitHook"] = async <T>(
-          hook: { id: string },
-          payload: T,
-        ) => {
-          await eventBus.emit(hook, payload);
-        };
-
-        await p.afterPluginsReady(resolvedDeps);
-        rootLogger.debug(
-          `   -> ${p.metadata.pluginId} afterPluginsReady complete`,
-        );
+        await run(plugin);
       } catch (error) {
-        rootLogger.error(
-          `❌ Failed afterPluginsReady for ${p.metadata.pluginId}:`,
+        rootLogger.error(`❌ ${extractErrorMessage(error)}`, error);
+        if (!plugin.runtimeInstalled) throw error;
+        await leaveOut({
+          pluginId: id,
+          packageName: plugin.packageName ?? id,
           error,
-        );
-        throw new Error(
-          `Failed afterPluginsReady for plugin ${p.metadata.pluginId}`,
-          {
-            cause: error,
-          },
-        );
+        });
+        await dropUnsatisfied();
       }
     }
-  }
-  rootLogger.debug("✅ All afterPluginsReady callbacks complete");
-}
-
-/**
- * Validate that all access rules used in a contract are registered with the plugin system.
- * Recursively traverses the contract to find all procedures and their access metadata.
- */
-function validateContractAccessRules({
-  pluginId,
-  contract,
-  registeredRuleIds,
-  validationErrors,
-}: {
-  pluginId: string;
-  contract: AnyContractRouter;
-  registeredRuleIds: Set<string>;
-  validationErrors: string[];
-}): void {
-  for (const [procedureName, procedure] of Object.entries(
-    contract as Record<string, unknown>,
-  )) {
-    if (!procedure || typeof procedure !== "object") continue;
-
-    // Check if this is a procedure with oRPC metadata
-    const orpcData = (procedure as Record<string, unknown>)["~orpc"] as
-      | { meta?: { access?: Array<{ id: string }> } }
-      | undefined;
-
-    if (orpcData?.meta?.access) {
-      for (const accessRule of orpcData.meta.access) {
-        const qualifiedId = `${pluginId}.${accessRule.id}`;
-        if (!registeredRuleIds.has(qualifiedId)) {
-          validationErrors.push(
-            `Plugin "${pluginId}" procedure "${procedureName}" uses unregistered access rule "${accessRule.id}" (qualified: "${qualifiedId}"). ` +
-              `Add it to the plugin's accessRules registration array.`,
-          );
-        }
-      }
-    }
-  }
-}
-
-/**
- * Boot-time guard for per-procedure `instanceAccess` (team-scoping) wiring.
- *
- * The auth middleware classifies a procedure's scoping mode by which field of
- * `instanceAccess` is set (`idParam` -> single, `listKey` -> list, `recordKey`
- * -> record, `create` -> create). If more than one is set, the middleware
- * silently honors one and ignores the rest — a misconfiguration that yields
- * either an unscoped leak or a broken filter, with no error. This validator
- * makes that loud at boot: a per-proc `instanceAccess` MUST name exactly one
- * mode. (Pure function over the contract; exported for unit testing.)
- *
- * It additionally cross-checks any INPUT-derived path (`idParam`, and create
- * mode's `teamIdParam` / `parent.idParam`) against the procedure's input
- * schema. The auth middleware now fails CLOSED when an `idParam` does not
- * resolve at runtime (see `core/backend-api/src/rpc.ts`), so a typo'd or absent
- * field would deny every call — this validator surfaces that at boot instead of
- * in production, where the cause is far less obvious.
- */
-export function validateContractInstanceAccess({
-  pluginId,
-  contract,
-  validationErrors,
-}: {
-  pluginId: string;
-  contract: AnyContractRouter;
-  validationErrors: string[];
-}): void {
-  type ProcMeta = {
-    instanceAccess?: InstanceAccessConfig;
-    userType?: string;
-    access?: ReadonlyArray<{ resource: string; pluginId: string }>;
-  };
-  type ProcEntry = {
-    name: string;
-    ia?: InstanceAccessConfig;
-    userType?: string;
-    inputSchema?: unknown;
-    accessTypes: string[];
   };
 
-  // Pass 1: collect every procedure's (instanceAccess, access-rule resource
-  // types) and the set of resource types that ARE team-scoped somewhere in
-  // this contract (any proc that declares a real scoping mode for them).
-  const procs: ProcEntry[] = [];
-  const scopableTypes = new Set<string>();
-  for (const [name, procedure] of Object.entries(
-    contract as Record<string, unknown>,
-  )) {
-    if (!procedure || typeof procedure !== "object") continue;
-    const orpcData = (procedure as Record<string, unknown>)["~orpc"] as
-      | { meta?: ProcMeta; inputSchema?: unknown }
-      | undefined;
-    const meta = orpcData?.meta;
-    const ia = meta?.instanceAccess;
-    const accessTypes = (meta?.access ?? []).map(
-      (r) => `${r.pluginId}.${r.resource}`,
-    );
-    procs.push({
-      name,
-      ia,
-      userType: meta?.userType,
-      inputSchema: orpcData?.inputSchema,
-      accessTypes,
+  // ---- 3. Migrate everything, then initialize everything -------------------
+  const displacedPlugins: SkippedPlugin[] = [];
+  await runPhase(async (plugin) => {
+    const { pluginId } = plugin.metadata;
+    const warnings = await migratePlugin({
+      metadata: plugin.metadata,
+      packageName: plugin.packageName ?? pluginId,
+      loadedPluginIds: new Set(deps.pluginMetadataRegistry.keys()),
+      owner: plugin.runtimeInstalled
+        ? { kind: "installed" }
+        : isBuiltinPluginId({ pluginId })
+          ? {
+              kind: "built-in",
+              readPackageMigrations: createPackageMigrationsReader({
+                registry: deps.registry,
+              }),
+              onDisplaced: (displaced) => {
+                for (const { packageName, schema } of displaced) {
+                  if (schema === undefined) continue;
+                  const error = displacedError({ packageName, pluginId, schema });
+                  displacedPlugins.push({
+                    name: packageName,
+                    pluginId,
+                    message: error.message,
+                    code: error.code,
+                  });
+                }
+              },
+            }
+          : undefined,
+      pluginPath: plugin.pluginPath,
     });
-    // A "real" scoping mode (not the global opt-out) marks the type scopable.
-    const hasScopingMode =
-      !!ia &&
-      (!!ia.idParam ||
-        !!ia.listKey ||
-        !!ia.recordKey ||
-        !!ia.create ||
-        !!ia.bulkManage);
-    if (hasScopingMode) {
-      for (const t of accessTypes) scopableTypes.add(t);
+    if (warnings.length > 0 && plugin.runtimeInstalled) {
+      await deps.onPluginWarnings?.({
+        pluginId: plugin.metadata.pluginId,
+        warnings,
+      });
     }
+  });
+
+  // They were left out already; now the reason also says where their data is.
+  await report(displacedPlugins);
+
+  // Read per plugin, so a plugin left out earlier no longer counts.
+  const phaseHost = (): PhaseHost => ({
+    registry: deps.registry,
+    db: deps.db,
+    installedPluginIds: new Set([
+      ...pendingInits.map((pending) => pending.metadata.pluginId),
+      ...deps.pluginMetadataRegistry.keys(),
+    ]),
+  });
+
+  await runPhase(async (plugin) => {
+    rootLogger.info(`🚀 Initializing ${plugin.metadata.pluginId}...`);
+    await initPlugin({ plugin, host: phaseHost() });
+  });
+
+  const eventBus = await deps.registry.get(hostServices.eventBus, corePluginMetadata);
+
+  for (const { metadata } of pendingInits) {
+    await announce({
+      eventBus,
+      hook: coreHooks.pluginInitialized,
+      payload: { pluginId: metadata.pluginId },
+    });
   }
 
-  // Pass 2: validate each procedure.
-  for (const proc of procs) {
-    const { name: procedureName, ia, userType, inputSchema, accessTypes } =
-      proc;
+  // ---- 4. Check the contracts, announce, start the jobs -------------------
+  await checkContracts({ deps, pendingInits, packageOf, leaveOut });
+  await deps.onPluginsInitialized?.();
+  await announceAccessRules({ deps, eventBus });
+  deps.onAccessRulesAnnounced?.();
 
-    if (!ia) {
-      // No instanceAccess declared. That is fine for a type that is never
-      // team-scoped, and for service/anonymous endpoints (the middleware
-      // bypasses instance checks for them entirely). But if this endpoint
-      // touches a resource type that IS scoped elsewhere, the omission is the
-      // dangerous fail-open case: require an explicit decision.
-      const bypassesInstanceChecks =
-        userType === "service" || userType === "anonymous";
-      const touchesScopable = accessTypes.some((t) => scopableTypes.has(t));
-      if (!bypassesInstanceChecks && touchesScopable) {
-        const scoped = accessTypes.filter((t) => scopableTypes.has(t));
-        validationErrors.push(
-          `Plugin "${pluginId}" procedure "${procedureName}" is gated on a ` +
-            `team-scopable resource type (${scoped.join(", ")}) but declares no ` +
-            `instanceAccess. This silently fails OPEN (enforced only at the ` +
-            `global-rule level). Declare a scoping mode (idParam/listKey/` +
-            `recordKey/create/bulkManage), or assert it is intentionally ` +
-            `unscoped with instanceAccess: { global: true }.`,
-        );
-      }
-      continue;
-    }
+  // Every plugin has initialized, so the queue backends and every consumer
+  // group are known: start the jobs and workers plugins registered.
+  await runPhase(async (plugin) => {
+    await plugin.jobs?.activate();
+  });
 
-    // Derive the declared modes from the shared registry key list, so the
-    // validator, the middleware, and the docs cannot disagree on WHICH modes
-    // exist (adding a key to InstanceAccessConfig without ACCESS_MODE_KEYS is a
-    // compile-time error in access-modes.ts). Truthy check matches the historical
-    // per-mode `if (ia.x)` (e.g. `global: false` and empty configs are ignored/
-    // handled consistently).
-    const modes: string[] = ACCESS_MODE_KEYS.filter((k) => Boolean(ia[k]));
-
-    if (modes.length === 0) {
-      validationErrors.push(
-        `Plugin "${pluginId}" procedure "${procedureName}" declares an empty instanceAccess ` +
-          `(no global/idParam/listKey/recordKey/create/parentScope/bulkManage/typeScoped). Remove it, or set exactly one mode.`,
-      );
-      continue;
-    }
-    if (modes.length > 1) {
-      validationErrors.push(
-        `Plugin "${pluginId}" procedure "${procedureName}" declares multiple instanceAccess modes ` +
-          `(${modes.join(", ")}); exactly one is allowed — the middleware would otherwise silently ` +
-          `honor one and ignore the rest. (\`global\` is mutually exclusive with the scoping modes.)`,
-      );
-      continue;
-    }
-
-    // Cross-check input-derived paths against the input schema. Only a
-    // DEFINITE mismatch (the schema is an object and lacks the segment) is an
-    // error; anything we cannot introspect is left alone to avoid false boot
-    // failures.
-    const pathCtx = { pluginId, procedureName, inputSchema, validationErrors };
-
-    if (ia.idParam) {
-      flagMissingInputPath({ ...pathCtx, configKey: "idParam", path: ia.idParam });
-    }
-    if (ia.objectRef) {
-      flagMissingInputPath({
-        ...pathCtx,
-        configKey: "objectRef.typeParam",
-        path: ia.objectRef.typeParam,
-      });
-      flagMissingInputPath({
-        ...pathCtx,
-        configKey: "objectRef.idParam",
-        path: ia.objectRef.idParam,
-      });
-    }
-    if (ia.bulkManage) {
-      flagMissingInputPath({
-        ...pathCtx,
-        configKey: "bulkManage.idsParam",
-        path: ia.bulkManage.idsParam,
-      });
-    }
-    if (ia.create) {
-      flagMissingInputPath({
-        ...pathCtx,
-        configKey: "create.teamIdParam",
-        path: ia.create.teamIdParam ?? "teamId",
-      });
-      if (ia.create.parent) {
-        flagMissingInputPath({
-          ...pathCtx,
-          configKey: "create.parent.idParam",
-          path: ia.create.parent.idParam,
-        });
-      }
-    }
-    if (ia.parentScope) {
-      const ps = ia.parentScope;
-      if (!ps.resourceType) {
-        validationErrors.push(
-          `Plugin "${pluginId}" procedure "${procedureName}" parentScope is missing ` +
-            `the required \`resourceType\` (the qualified parent type, e.g. "catalog.system").`,
-        );
-      }
-      const psModes = [
-        ps.idParam && "idParam",
-        ps.recordKey && "recordKey",
-      ].filter(Boolean);
-      if (psModes.length !== 1) {
-        validationErrors.push(
-          `Plugin "${pluginId}" procedure "${procedureName}" parentScope must set EXACTLY one of ` +
-            `idParam (pre-check) or recordKey (post-filter); found ${psModes.length}.`,
-        );
-      }
-      // idParam is an INPUT path — cross-check it; recordKey is an output key.
-      if (ps.idParam) {
-        flagMissingInputPath({
-          ...pathCtx,
-          configKey: "parentScope.idParam",
-          path: ps.idParam,
-        });
-      }
-    }
+  // ---- 5. afterPluginsReady, in dependency order ---------------------------
+  await runPhase((plugin) =>
+    startPlugin({
+      plugin,
+      host: phaseHost(),
+      eventBus,
+      track: deps.trackHookSubscription,
+    }),
+  );
+  rootLogger.debug("✅ All afterPluginsReady callbacks complete");
+  for (const plugin of pendingInits) {
+    if (plugin.runtimeInstalled) deps.onRuntimePluginStarted?.(plugin);
   }
+
+  await warnUnofferedPoints({ deps });
+
+  // Every plugin is settled: tell the subscribers that were waiting for that. A
+  // failing local listener is logged by the bus and does not stop the others.
+  await eventBus.emitLocal({ hook: coreHooks.pluginsReady, payload: {} });
+  // Every listener exists now: start relaying the transactional outbox.
+  eventBus.startOutboxRelay?.();
 }
 
 /**
- * Push a validation error when an instanceAccess input path does not exist in
- * the procedure's input schema. Module-scoped (not nested in the loop) so the
- * closure isn't re-created per procedure.
+ * The packages to load: the ones in this repository or image, synced to the
+ * shared `plugins` table, then the ones installed into this instance. Built-in
+ * first, installed ones in the order they were installed, so who owns a
+ * contested plugin id never depends on the database's row order.
  */
-function flagMissingInputPath({
-  pluginId,
-  procedureName,
-  inputSchema,
-  configKey,
-  path,
-  validationErrors,
+async function discoverPluginRows({
+  deps,
+  report,
+  skipped,
 }: {
-  pluginId: string;
-  procedureName: string;
-  inputSchema: unknown;
-  configKey: string;
-  path: string;
-  validationErrors: string[];
-}): void {
-  if (resolveZodInputPath(inputSchema, path) === "missing") {
-    validationErrors.push(
-      `Plugin "${pluginId}" procedure "${procedureName}" instanceAccess.${configKey} ` +
-        `"${path}" does not exist in the procedure's input schema. The auth ` +
-        `middleware resolves the value from the input, so it would never match — ` +
-        `idParam fails closed (denies every call) and create paths silently skip ` +
-        `ownership/parent gating. Fix the path or add the field to the input.`,
+  deps: PluginLoaderDeps;
+  report: (list: SkippedPlugin[]) => Promise<void>;
+  skipped: readonly SkippedPlugin[];
+}): Promise<PluginRow[]> {
+  rootLogger.info("🔍 Discovering plugins...");
+  const workspaceRoot = path.join(__dirname, "..", "..", "..", "..");
+  // Backend plugins drive backend loading. Core frontend plugins that ship a
+  // public Module Federation remote (`checkstack.publicRemote: true`) are
+  // synced too, so the `/assets/plugins/<name>/*` route can serve their built
+  // `dist/` to the lean public status-page bundle. One call, so the prune of
+  // rows absent from the list keeps both. Ordinary core frontend plugins are
+  // bundled into the admin app and get no row.
+  const localPlugins = [
+    ...discoverLocalPlugins({ workspaceRoot, type: "backend" }),
+    ...discoverLocalPlugins({ workspaceRoot, type: "plugin" }),
+    ...discoverLocalPlugins({ workspaceRoot, type: "frontend" }).filter(
+      (plugin) => plugin.publicRemote,
+    ),
+  ];
+  rootLogger.debug(`   -> Found ${localPlugins.length} local plugin package(s)`);
+  await syncPluginsToDatabase({ localPlugins, db: deps.db });
+
+  await recordDeclaredPluginIds({ db: deps.db });
+
+  // Host compatibility, BEFORE anything of a runtime plugin is fetched,
+  // imported, registered, sorted or migrated. Migrations are forward-only: a
+  // plugin refused after its migrations ran would leave a database migrated
+  // for a plugin that never loads.
+  if (deps.hostVersion) {
+    const runtimeRows = await deps.db
+      .select()
+      .from(plugins)
+      .where(eq(plugins.isUninstallable, true));
+    await report(
+      findIncompatiblePlugins({
+        rows: runtimeRows,
+        hostVersion: deps.hostVersion,
+      }),
     );
   }
-}
+  const skippedNames = () => new Set(skipped.map((plugin) => plugin.name));
 
-/**
- * Resolve whether a dot-notation input path is reachable inside a zod input
- * schema. Returns "present" when the full path resolves, "missing" when an
- * object shape definitively lacks a segment, and "unknown" when the schema
- * cannot be introspected (non-object, union, record, transform, ...) so the
- * caller skips it rather than emitting a false-positive boot error.
- */
-function resolveZodInputPath(
-  schema: unknown,
-  path: string,
-): "present" | "missing" | "unknown" {
-  let current: unknown = schema;
-  for (const segment of path.split(".")) {
-    current = unwrapZodWrappers(current);
-    if (!(current instanceof z.ZodObject)) return "unknown";
-    const shape = current.shape as Record<string, unknown>;
-    if (!(segment in shape)) return "missing";
-    current = shape[segment];
-  }
-  return "present";
-}
+  // Restore runtime-installed plugins missing on this instance's disk from the
+  // shared artifact store. This is what lets a fresh replica recover the full
+  // plugin set from Postgres alone.
+  await report(
+    await bootstrapRuntimePlugins({
+      db: deps.db,
+      registry: deps.registry,
+      runtimeDir: deps.runtimeDir,
+      skipNames: skippedNames(),
+    }),
+  );
 
-/**
- * Peel shape-preserving zod wrappers (optional, nullable, default) so a path
- * lookup sees the underlying object. Unknown wrappers fall through unchanged
- * and resolve to "unknown" at the object check above.
- */
-function unwrapZodWrappers(schema: unknown): unknown {
-  let current = schema;
-  while (
-    current instanceof z.ZodOptional ||
-    current instanceof z.ZodNullable ||
-    current instanceof z.ZodDefault
-  ) {
-    current =
-      current instanceof z.ZodDefault
-        ? current.def.innerType
-        : current.unwrap();
-  }
-  return current;
-}
-
-/**
- * Fresh-instance bootstrap.
- *
- * Walks every `is_uninstallable=true` row in the `plugins` table and ensures
- * the corresponding package is installed under the runtime dir. Missing
- * packages are recovered from `plugin_artifacts` (bytea) and installed with
- * `bun install --no-save --ignore-scripts`. Once this returns, the normal
- * `pluginModule = await import(...)` in Phase 1 below resolves.
- */
-async function bootstrapRuntimePlugins({
-  db,
-  registry,
-}: {
-  db: SafeDatabase<Record<string, unknown>>;
-  registry: ServiceRegistry;
-}): Promise<void> {
-  const installerRegistry = await registry
-    .get(coreServices.pluginInstallerRegistry, { pluginId: "core" })
-    .catch(() => {});
-  const artifactStore = await registry
-    .get(coreServices.pluginArtifactStore, { pluginId: "core" })
-    .catch(() => {});
-  if (!installerRegistry || !artifactStore) {
-    rootLogger.debug(
-      "   -> Skipping runtime plugin bootstrap (services not registered)",
-    );
-    return;
-  }
-
-  const remoteRows = await db
+  const enabledRows = await deps.db
     .select()
     .from(plugins)
-    .where(eq(plugins.isUninstallable, true));
-
-  for (const row of remoteRows) {
-    if (!row.path) continue;
-    const pkgJsonPath = path.join(row.path, "package.json");
-    if (fs.existsSync(pkgJsonPath)) {
-      rootLogger.debug(`   -> ${row.name} already present, skipping bootstrap`);
-      continue;
-    }
-    rootLogger.info(
-      `🔌 Bootstrapping runtime plugin from artifact store: ${row.name}@${row.version}`,
+    .where(
+      and(
+        eq(plugins.enabled, true),
+        inArray(plugins.type, [...BACKEND_PLUGIN_TYPES]),
+      ),
+    )
+    .orderBy(asc(plugins.isUninstallable), asc(plugins.id));
+  const names = skippedNames();
+  return enabledRows
+    .filter((row) => !names.has(row.name))
+    .map((row) =>
+      // The row's path is the one of the instance that installed the plugin.
+      row.isUninstallable && deps.runtimeDir
+        ? {
+            ...row,
+            path: runtimePackageDir({
+              runtimeDir: deps.runtimeDir,
+              packageName: row.name,
+            }),
+          }
+        : row,
     );
-    const artifact = await artifactStore.fetch({
-      pluginName: row.name,
-      version: row.version,
+}
+
+/** The queue manager `env.registerJob` / `env.registerWorker` run on. */
+async function optionalQueueManager({
+  deps,
+}: {
+  deps: PluginLoaderDeps;
+}): Promise<QueueManager | undefined> {
+  // A registry without one (some tests) cannot start jobs.
+  if (!deps.registry.has(coreServices.queueManager)) return undefined;
+  return deps.registry.get(coreServices.queueManager, corePluginMetadata);
+}
+
+/** Refuse an id (or a former id) that another package owns. */
+function assertIdFree({
+  backendPlugin,
+  packageName,
+  runtimeInstalled,
+  dataSchema,
+  packageOf,
+}: {
+  backendPlugin: BackendPlugin;
+  packageName: string;
+  runtimeInstalled: boolean;
+  dataSchema: string | undefined;
+  /** plugin id -> package, of the plugins registered so far. */
+  packageOf: ReadonlyMap<string, string>;
+}): void {
+  const { pluginId, previousPluginIds = [] } = backendPlugin.metadata;
+  if (
+    runtimeInstalled &&
+    dataSchema !== undefined &&
+    isBuiltinPluginId({ pluginId })
+  ) {
+    throw displacedError({ packageName, pluginId, schema: dataSchema });
+  }
+  const taken = packageOf.get(pluginId);
+  if (taken !== undefined) {
+    throw takenIdError({
+      packageName,
+      owner: { pluginId, packageName: runtimeInstalled ? taken : undefined },
     });
-    if (!artifact) {
-      rootLogger.warn(
-        `   -> No artifact for ${row.name}@${row.version} — skipping. Re-install from the original source.`,
-      );
-      continue;
-    }
-    // Fail-closed integrity re-verification at boot. A tamper mismatch must
-    // refuse to load THIS plugin without crashing the whole boot, so we
-    // catch+skip rather than letting it propagate.
+  }
+  // The platform's own packages ARE the owners of the built-in ids.
+  if (!runtimeInstalled && isFirstPartyPackage({ name: packageName })) return;
+  const installed = [...packageOf].map(([id, name]) => ({
+    packageName: name,
+    pluginId: id,
+  }));
+  assertIdsFree({ pluginId, previousPluginIds, packageName, installed });
+}
+
+/** Undo a registration and forget the plugin in the loader's own lists. */
+async function unload({
+  pluginId,
+  pendingInits,
+  providedBy,
+  deps,
+}: {
+  pluginId: string;
+  pendingInits: PendingInit[];
+  providedBy: Map<string, string>;
+  deps: PluginLoaderDeps;
+}): Promise<void> {
+  const index = pendingInits.findIndex((p) => p.metadata.pluginId === pluginId);
+  if (index !== -1) pendingInits.splice(index, 1);
+  for (const [serviceId, provider] of providedBy) {
+    if (provider === pluginId) providedBy.delete(serviceId);
+  }
+  await deps.unloadPlugin({ pluginId });
+}
+
+/**
+ * Sort by dependencies. A circle that involves an installed plugin costs that
+ * plugin, not the boot.
+ */
+async function sortOrLeaveOut({
+  pendingInits,
+  providedBy,
+  logger,
+  deps,
+  leaveOut,
+}: {
+  pendingInits: PendingInit[];
+  providedBy: Map<string, string>;
+  logger: Parameters<typeof sortPlugins>[0]["logger"];
+  deps: PluginLoaderDeps;
+  leaveOut: (args: { pluginId: string; error: unknown }) => Promise<void>;
+}): Promise<string[]> {
+  for (;;) {
     try {
-      await verifyAndBackfillArtifactDigest({
-        db,
-        pluginName: row.name,
-        tarball: artifact.tarball,
-        recordedDigest: row.installedDigest,
+      return sortPlugins({
+        pendingInits,
+        providedBy,
+        logger,
+        // Plugin clients (`registerInit({ clients })`) order the provider first
+        // and fail on a required client of a plugin that is not installed.
+        softEdges: collectClientEdges({
+          plugins: pendingInits.map((p) => ({
+            pluginId: p.metadata.pluginId,
+            clients: p.clients,
+          })),
+          knownPluginIds: deps.pluginMetadataRegistry.keys(),
+        }),
       });
     } catch (error) {
-      rootLogger.error(
-        `   -> 🚨 Integrity verification FAILED for ${row.name}@${row.version}; refusing to load it. ${extractErrorMessage(error)}`,
+      if (!(error instanceof PluginCycleError)) throw error;
+      const removable = error.cycle.find((step) =>
+        pendingInits.some(
+          (p) => p.metadata.pluginId === step.pluginId && p.runtimeInstalled,
+        ),
       );
+      if (!removable) throw error;
+      await leaveOut({ pluginId: removable.pluginId, error });
+    }
+  }
+}
+
+/**
+ * Mount `/api/*` (oRPC wire format) and `/rest/*` (REST/OpenAPI shape). Both
+ * share the plugin routers and the per-request context; they differ only in how
+ * a request is decoded and matched to a procedure.
+ */
+function registerRoutes({
+  rootRouter,
+  deps,
+}: {
+  rootRouter: Hono;
+  deps: PluginLoaderDeps;
+}): void {
+  registerApiRoute(
+    rootRouter,
+    createApiRouteHandler({
+      registry: deps.registry,
+      pluginRpcRouters: deps.pluginRpcRouters,
+      pluginHttpHandlers: deps.pluginHttpHandlers,
+      pluginMetadataRegistry: deps.pluginMetadataRegistry,
+    }),
+  );
+  registerRestRoute(
+    rootRouter,
+    createRestRouteHandler({
+      registry: deps.registry,
+      pluginRpcRouters: deps.pluginRpcRouters,
+      pluginMetadataRegistry: deps.pluginMetadataRegistry,
+    }),
+  );
+}
+
+/**
+ * Check every contract, once every plugin has initialized (a contract may name
+ * a rule another plugin registers from its own `init`). All problems of the
+ * built-in plugins are reported together.
+ */
+async function checkContracts({
+  deps,
+  pendingInits,
+  packageOf,
+  leaveOut,
+}: {
+  deps: PluginLoaderDeps;
+  pendingInits: readonly PendingInit[];
+  packageOf: ReadonlyMap<string, string>;
+  leaveOut: (args: {
+    pluginId: string;
+    packageName: string;
+    error: unknown;
+  }) => Promise<void>;
+}): Promise<void> {
+  const removable = new Set(
+    pendingInits
+      .filter((pending) => pending.runtimeInstalled)
+      .map((pending) => pending.metadata.pluginId),
+  );
+  const fatal: { code: PluginErrorCode; message: string }[] = [];
+  const pluginIds = new Set(
+    [...deps.pluginContractRegistry.keys()].map((key) => key.split("@")[0]!),
+  );
+  for (const pluginId of pluginIds) {
+    const packageName = packageOf.get(pluginId);
+    const issues = contractIssuesOf({
+      pluginId,
+      packageName,
+      contracts: deps.pluginContractRegistry,
+      registeredRuleIds: new Set(deps.registeredAccessRules.map((r) => r.id)),
+      registeredResourceTypes: deps.registeredResourceTypes,
+    });
+    if (issues.length === 0) continue;
+    if (!removable.has(pluginId)) {
+      fatal.push(...issues);
       continue;
     }
-    const allowInstallScripts =
-      (row.metadata as { checkstack?: { allowInstallScripts?: boolean } })
-        ?.checkstack?.allowInstallScripts === true;
-    await installerRegistry.forSource("npm").installFromArtifact({
-      tarball: artifact.tarball,
-      pluginName: row.name,
-      allowInstallScripts,
+    await leaveOut({
+      pluginId,
+      packageName: packageName ?? pluginId,
+      error: contractError({ issues }),
     });
+  }
+  if (fatal.length > 0) throw contractError({ issues: fatal });
+}
+
+function contractError({
+  issues,
+}: {
+  issues: readonly { code: PluginErrorCode; message: string }[];
+}) {
+  const [first] = issues;
+  return pluginError({
+    code: first?.code ?? "CSP401",
+    message: `Contract validation failed:\n${issues
+      .map((issue) => `- ${issue.message} [${issue.code}]`)
+      .join("\n")}`,
+  });
+}
+
+/** Emit `accessRulesRegistered` for every plugin. */
+async function announceAccessRules({
+  deps,
+  eventBus,
+}: {
+  deps: PluginLoaderDeps;
+  eventBus: HostEventBus;
+}): Promise<void> {
+  const byPlugin = new Map<string, AccessRule[]>();
+  for (const rule of deps.registeredAccessRules) {
+    byPlugin.set(rule.pluginId, [...(byPlugin.get(rule.pluginId) ?? []), rule]);
+  }
+  for (const [pluginId, accessRules] of byPlugin) {
+    await announce({
+      eventBus,
+      hook: coreHooks.accessRulesRegistered,
+      payload: { pluginId, accessRules },
+    });
+  }
+}
+
+/** Say which contributions reach nobody, and whom to install. */
+export async function warnUnofferedPoints({
+  deps,
+}: {
+  deps: Pick<PluginLoaderDeps, "extensionPointManager" | "onPluginWarnings">;
+}): Promise<void> {
+  const byContributor = new Map<string, string[]>();
+  for (const { id, contributors } of deps.extensionPointManager.listUnoffered()) {
+    for (const pluginId of contributors) {
+      const { message } = pluginError({
+        code: "CSP205",
+        message: `Plugin '${pluginId}' contributes to extension point '${id}', but no installed plugin offers it, so the contribution has no effect. Install the plugin that owns '${id}', or check the id.`,
+      });
+      rootLogger.warn(`⚠️  ${message}`);
+      byContributor.set(pluginId, [
+        ...(byContributor.get(pluginId) ?? []),
+        message,
+      ]);
+    }
+  }
+  for (const [pluginId, warnings] of byContributor) {
+    await deps.onPluginWarnings?.({ pluginId, warnings });
   }
 }

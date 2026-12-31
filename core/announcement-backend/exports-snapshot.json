@@ -1,0 +1,10 @@
+{
+  "package": "@checkstack/announcement-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "default": "const"
+    }
+  },
+  "patterns": []
+}

@@ -1,0 +1,1 @@
+ALTER TABLE "user_theme_preference" ADD COLUMN "time_zone" text;

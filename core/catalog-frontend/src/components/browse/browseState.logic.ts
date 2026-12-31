@@ -2,7 +2,7 @@ import { z } from "zod";
 import { parsedFacetValue, type DataTableFilterState } from "@checkstack/ui";
 
 /**
- * Browse-view URL/view state — DOM-free parse/serialise logic for the catalog
+ * Browse-view URL/view state — DOM-free parse/serialize logic for the catalog
  * browse page.
  *
  * The search box and the group/health/tag filters are now owned by the shared
@@ -14,7 +14,7 @@ import { parsedFacetValue, type DataTableFilterState } from "@checkstack/ui";
  */
 
 /**
- * URL param keys used by the browse view. Centralised to avoid typos, and
+ * URL param keys used by the browse view. Centralized to avoid typos, and
  * FROZEN: these names appear in links people have already shared, so a rename
  * silently breaks every one of them.
  */
@@ -83,24 +83,10 @@ export interface CatalogViewState {
 /** Everything the browse model needs: the filters plus the view state. */
 export interface BrowseState extends CatalogFilters, CatalogViewState {}
 
-/** The unconstrained filters. */
-export const NO_CATALOG_FILTERS: CatalogFilters = {
-  query: "",
-  group: null,
-  health: null,
-  tag: null,
-};
-
 /** Default view state when no params are present. */
 export const DEFAULT_VIEW_STATE: CatalogViewState = {
   density: "comfortable",
   open: {},
-};
-
-/** Default state when no params are present. */
-export const DEFAULT_BROWSE_STATE: BrowseState = {
-  ...NO_CATALOG_FILTERS,
-  ...DEFAULT_VIEW_STATE,
 };
 
 /**
@@ -183,7 +169,7 @@ export function parseOpenParam(
 }
 
 /**
- * Serialise the `open` map back to the `?open=` token form. Stable, sorted
+ * Serialize the `open` map back to the `?open=` token form. Stable, sorted
  * order so URLs are deterministic (good for testing + shareable links).
  */
 export function serializeOpenParam(open: Record<string, boolean>): string {
@@ -197,7 +183,7 @@ export function serializeOpenParam(open: Record<string, boolean>): string {
  * Compute the param mutations for a view state. Returns a map of param key →
  * value where an empty string means "delete this param" (so a default view
  * produces no params at all). Same convention as the shared filter hook's
- * serialiser, since both write into the same `URLSearchParams`.
+ * serializer, since both write into the same `URLSearchParams`.
  */
 export function serializeViewState(
   state: CatalogViewState,

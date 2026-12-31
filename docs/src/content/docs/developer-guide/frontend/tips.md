@@ -1,6 +1,6 @@
 ---
 title: "Welcome Tour & Tips"
-description: "Checkstack ships a small, plugin-friendly infrastructure for first-run hints and empty-state coaching. The goal is to make the product self-explanatory to new users without falling back to a fragil…"
+description: Add first-run hints and empty-state coaching to your pages, shown only to people who can act on them.
 ---
 
 Checkstack ships a small, plugin-friendly infrastructure for **first-run hints**
@@ -8,17 +8,22 @@ and **empty-state coaching**. The goal is to make the product self-explanatory
 to new users without falling back to a fragile multi-step overlay tour that
 breaks the moment a plugin renames a route or is disabled.
 
+Tips are the point-of-use half. The orientation half, a per-person welcome tour
+that says what each user can do, is built from chapters each plugin contributes;
+see [Adding a tour chapter](/checkstack/developer-guide/frontend/tour-chapters/).
+
 ## Packages
 
 | Package | Type | Purpose |
 | --- | --- | --- |
-| `@checkstack/tips-common` | common | RPC contract (`tipsContract`), zod schemas, `TipsApi` client definition. |
-| `@checkstack/tips-backend` | backend | Postgres-backed dismissal store, scoped per user. |
-| `@checkstack/tips-frontend` | frontend | `<Tip>`, `<TipBanner>`, `useTipState` hook. |
+| `@checkstack/tips-common` | common | RPC contract (`tipsContract`), zod schemas, `TipsApi` client definition, the tour chapter model (`defineTourChapter`). |
+| `@checkstack/tips-backend-api` | backend-api | The `tourChapterExtensionPoint` plugins contribute chapters to. |
+| `@checkstack/tips-backend` | backend | Postgres-backed dismissal store and tour progress, scoped per user. |
+| `@checkstack/tips-frontend` | frontend | `<Tip>`, `<TipBanner>`, `useTipState` hook, the tour panel, Home card and prompt. |
 
 The dismissal table (`user_tip_dismissal`) has a composite primary key on
 `(user_id, tip_id)`, so dismissing the same tip twice is a no-op. When a user
-is deleted, their dismissals are cleaned up via the `auth.userDeleted` hook.
+is deleted, their dismissals are cleaned up via the `coreHooks.userDeleted` hook.
 
 ## Persistence model
 
@@ -52,15 +57,16 @@ underlying element is rendered.
 ```tsx
 import { Tip } from "@checkstack/tips-frontend";
 import { Button } from "@checkstack/ui";
-import { pluginMetadata } from "@checkstack/catalog-common";
+import { catalogContract, pluginMetadata } from "@checkstack/catalog-common";
 
 <Tip
   plugin={pluginMetadata}
   id="systems.create"
-  title="Add your first system"
-  description="Systems are the things you monitor — services, hosts, jobs."
+  title="Create your first system"
+  description="Systems are the things you monitor: services, hosts, jobs."
   side="bottom"
   align="end"
+  gate={{ procedure: catalogContract.createSystem }}
 >
   <Button>Create system</Button>
 </Tip>
@@ -77,6 +83,8 @@ the moment a page loads.
 Use when there is no specific element to attach to - typically at the top of
 a page or alongside an empty state.
 
+A page shows one tip at a time: while a `<TipBanner>` is visible, every `<Tip>` renders only its child. The light bulbs come back once the banner is dismissed.
+
 ```tsx
 import { TipBanner } from "@checkstack/tips-frontend";
 import { pluginMetadata } from "@checkstack/healthcheck-common";
@@ -86,6 +94,7 @@ import { pluginMetadata } from "@checkstack/healthcheck-common";
   id="results.filter"
   title="Filter results by status"
   description="Use the status pills above the table to narrow down to failing checks."
+  gate={{ open: "explains a filter, asks for nothing" }}
 />
 ```
 
@@ -105,8 +114,78 @@ of a blank view:
     "Point it at a target and choose how often it runs.",
     "Wire it into a notification channel so failures wake the right people.",
   ]}
-  actions={<Button onClick={onCreate}>Create your first check</Button>}
+  actions={<Button onClick={onCreate}>New health check</Button>}
 />
+```
+
+## Who a tip is for: the `gate` prop
+
+A tip that suggests something ("add a system", "connect a channel") must not be
+shown to someone who cannot do it. Every `<Tip>` and `<TipBanner>` therefore
+declares a `gate`, and a repository test (`tip-gate-audit.test.ts`) fails when a
+usage has none.
+
+```tsx
+import { TipBanner } from "@checkstack/tips-frontend";
+import { catalogContract } from "@checkstack/catalog-common";
+
+<TipBanner
+  plugin={pluginMetadata}
+  id="welcome"
+  // Shown with the action to anyone who may create a system: the global rule
+  // OR a team creator grant. Everyone else gets the read-only wording.
+  gate={{ procedure: catalogContract.createSystem }}
+  readOnly={{ description: "Systems are what you monitor." }}
+  title="Welcome to Checkstack"
+  description="Add a system, then a health check for it."
+  action={{ label: "Open systems", onClick: openSystems }}
+/>
+```
+
+| Gate | Meaning |
+| --- | --- |
+| `{ procedure }` | The verdict of calling that procedure (`accessApi.useProcedureAccess`). Use the procedure the tip's action would call. |
+| `{ procedure, surface: true }` | May the person use the feature on any object (`accessApi.useUsableAccess`); for tips about a page or concept. |
+| `{ open: reason }` | Deliberately for everyone, such as a tip that only explains a concept. The reason is mandatory. |
+
+Both procedure gates are derived from the contract and include the team path
+(team grants, creator grants, system inheritance), exactly like the buttons they
+describe. Never gate a tip on a bare global `useAccess(rule)`: a team-scoped
+manager holds no global rule. When the verdict is false the tip is hidden, or
+shows the `readOnly` wording (no action) when you provide one. The wrapped
+element of a `<Tip>` always renders; only the lightbulb is gated.
+
+## Test it
+
+Render the tip for someone who may not do what it suggests:
+
+```tsx
+import "@checkstack/test-utils-frontend/setup";
+import { expect, it } from "bun:test";
+import { mockApi, renderPlugin, userPersona } from "@checkstack/test-utils-frontend";
+import { TipsApi } from "@checkstack/tips-common";
+import { TipBanner } from "@checkstack/tips-frontend";
+import { pluginMetadata, widgetsContract } from "@acme/widgets-common";
+
+it("offers no action to someone who may not create a widget", async () => {
+  const view = await renderPlugin({
+    ui: (
+      <TipBanner
+        plugin={pluginMetadata}
+        id="welcome"
+        gate={{ procedure: widgetsContract.createWidget }}
+        readOnly={{ description: "Widgets are what you look after." }}
+        title="Start here"
+        description="Add a widget to begin."
+        action={{ label: "Add a widget", onClick: () => {} }}
+      />
+    ),
+    as: userPersona(), // signed in, holds no rule
+    apis: [mockApi(TipsApi, { listDismissed: async () => ({ dismissed: [] }) })],
+  });
+  await view.findByText("Widgets are what you look after.");
+  expect(view.queryByText("Add a widget")).toBeNull();
+});
 ```
 
 ## Tip ID conventions
@@ -128,8 +207,8 @@ Validation:
 - **Local id** (`LocalTipIdSchema`): `[a-zA-Z0-9._-]+`, must not start or end
   with `.`, max 150 chars. The leading-dot ban is what stops a malicious or
   buggy plugin from escaping its own namespace.
-- **Fully-qualified id** (`TipIdSchema`): produced by `qualifyTipId(plugin,
-  localId)` and validated end-to-end (must match
+- **Fully-qualified id** (`TipIdSchema`): produced by `qualifyTipId({ plugin,
+  id })` and validated end-to-end (must match
   `<pluginId>.<rest>`, max 200 chars).
 
 ## Resetting tips ("replay onboarding")

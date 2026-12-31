@@ -73,7 +73,7 @@ You set the dev-auth bypass in a production container. The platform fail-fasts t
 
 ## `BASE_URL` problems
 
-`BASE_URL` is the single most common source of confusing UI behaviour. It is used for CORS, OAuth/SAML callback URLs, OpenAPI server URL, the runtime config endpoint, and frontend redirects.
+`BASE_URL` is the single most common source of confusing UI behavior. It is used for CORS, OAuth/SAML callback URLs, OpenAPI server URL, the runtime config endpoint, and frontend redirects.
 
 ### Symptom: blank UI, infinite loading, or onboarding never appears
 
@@ -104,7 +104,7 @@ Recreate the container so the new value is picked up:
 docker compose up -d --force-recreate
 ```
 
-### Symptom: SSO/SAML login redirects to the wrong URL
+### Symptom: SSO/SAML sign-in redirects to the wrong URL
 
 The identity provider returns the user to the wrong URL after auth. Almost always a `BASE_URL` mismatch.
 
@@ -196,7 +196,7 @@ The satellite agent is a separate container that connects back to the core over 
 
 One of the three required satellite env vars is missing.
 
-**Fix** - set `CHECKSTACK_CORE_URL`, `CHECKSTACK_SATELLITE_CLIENT_ID`, and `CHECKSTACK_SATELLITE_TOKEN` on the satellite container. The id and token come from the Register button on the Satellites page in the UI.
+**Fix** - set `CHECKSTACK_CORE_URL`, `CHECKSTACK_SATELLITE_CLIENT_ID`, and `CHECKSTACK_SATELLITE_TOKEN` on the satellite container. The id and token are shown once when you click **New satellite** on **Settings > Platform > Satellites**.
 
 ### Symptom: satellite connects but immediately disconnects
 
@@ -206,7 +206,7 @@ The handshake reached the core but auth was rejected.
 
 **Fix** - the most common causes:
 
-1. The token doesn't match what the core has on file. Regenerate one from the Satellites page and update the satellite container.
+1. The token doesn't match what the core has on file. Choose **Replace token** in the satellite's **...** menu on **Settings > Platform > Satellites**, and run the command it shows.
 2. The client id was already taken. Pick a unique id when registering.
 3. The satellite version is far older than the core. Pull a newer image.
 

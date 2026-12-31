@@ -106,9 +106,11 @@ function normalizeHeadings(content: string): string {
 
     // Handle changeset entries that start with a heading (e.g., "- 8e43507: # Some heading")
     // Strip the heading markers from these lines
-    const changesetHeadingMatch = /^(- [a-f0-9]+: )#+\s+(.*)$/.exec(line);
+    // `(\S.*)?` rather than `(.*)`: the same match (the greedy `\s+` already ends
+    // at the first non-space), without overlapping quantifiers.
+    const changesetHeadingMatch = /^(- [a-f0-9]+: )#+\s+(\S.*)?$/.exec(line);
     if (changesetHeadingMatch) {
-      const [, prefix, text] = changesetHeadingMatch;
+      const [, prefix, text = ""] = changesetHeadingMatch;
       result.push(`${prefix}**${text}**`);
       continue;
     }
@@ -118,9 +120,9 @@ function normalizeHeadings(content: string): string {
     // We should NOT match lines like "- 8e43507: # Some heading" because that's text content
     const trimmed = line.trimStart();
     if (trimmed.startsWith("#") && !line.trimStart().startsWith("-")) {
-      const headingMatch = /^(\s*)(#+)\s+(.*)$/.exec(line);
+      const headingMatch = /^(\s*)(#+)\s+(\S.*)?$/.exec(line);
       if (headingMatch) {
-        const [, indent, hashes, text] = headingMatch;
+        const [, indent, hashes, text = ""] = headingMatch;
         // Increase heading levels by 4 to nest properly under our structure
         // Our structure: # Changelog > ## Breaking Changes > ### Package > #### content headings
         // Cap at 6 levels (markdown max)
@@ -223,7 +225,7 @@ export function parseChangeEntries({
     if (!currentLines) {
       return;
     }
-    const text = currentLines.join("\n").replace(/\s+$/, "");
+    const text = currentLines.join("\n").trimEnd();
     if (!text.startsWith("- Updated dependencies")) {
       entries.push({ type: currentType, text });
     }
@@ -282,7 +284,7 @@ export function parseChangeEntries({
  * whitespace. Two entries from the same changeset share this normalized text.
  */
 function normalizeChangeText(text: string): string {
-  return text.replace(/^- [0-9a-f]{7,40}: /, "- ").replace(/\s+$/, "");
+  return text.replace(/^- [0-9a-f]{7,40}: /, "- ").trimEnd();
 }
 
 /**

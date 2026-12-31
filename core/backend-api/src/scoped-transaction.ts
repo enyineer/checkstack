@@ -1,6 +1,6 @@
 import type { NodePgQueryResultHKT } from "drizzle-orm/node-postgres";
 import type { PgTransaction } from "drizzle-orm/pg-core";
-import type { ExtractTablesWithRelations } from "drizzle-orm";
+import { sql, type ExtractTablesWithRelations } from "drizzle-orm";
 import type { SafeDatabase } from "./plugin-system";
 
 /**
@@ -52,16 +52,46 @@ export type ScopedQueryRunner<S extends Record<string, unknown>> =
  *
  * @example
  * ```ts
- * const status = await withScopedTransaction(db, async (tx) => {
- *   const parent = await tx.select().from(parents).where(eq(parents.id, id));
- *   const children = await tx.select().from(kids).where(eq(kids.parentId, id));
- *   return derive(parent, children); // 1 SET LOCAL, not 2
+ * const status = await withScopedTransaction({
+ *   db,
+ *   run: async (tx) => {
+ *     const parent = await tx.select().from(stations).where(eq(stations.id, id));
+ *     const children = await tx.select().from(readings).where(eq(readings.stationId, id));
+ *     return { parent, children }; // 1 SET LOCAL, not 2
+ *   },
  * });
  * ```
  */
-export function withScopedTransaction<S extends Record<string, unknown>, R>(
-  db: SafeDatabase<S>,
-  fn: (tx: ScopedTransaction<S>) => Promise<R>,
-): Promise<R> {
-  return db.transaction(fn);
+export function withScopedTransaction<S extends Record<string, unknown>, R>({
+  db,
+  run,
+}: {
+  db: SafeDatabase<S>;
+  /** The queries to batch; receives the transaction handle to run them on. */
+  run: (tx: ScopedTransaction<S>) => Promise<R>;
+}): Promise<R> {
+  return db.transaction(run);
+}
+
+/**
+ * {@link withScopedTransaction} for reads that must agree with each other: every
+ * query sees the same snapshot. For data a background job moves between two
+ * tables (a rollup), where two separate reads would miss it or count it twice.
+ */
+export function withReadSnapshot<S extends Record<string, unknown>, R>({
+  db,
+  run,
+}: {
+  db: SafeDatabase<S>;
+  run: (tx: ScopedTransaction<S>) => Promise<R>;
+}): Promise<R> {
+  return withScopedTransaction({
+    db,
+    run: async (tx) => {
+      await tx.execute(
+        sql`SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY`,
+      );
+      return run(tx);
+    },
+  });
 }

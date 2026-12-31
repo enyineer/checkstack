@@ -1,4 +1,8 @@
-import type { TransportClient } from "@checkstack/common";
+import {
+  defineTransportPlugin,
+  type TransportClient,
+} from "@checkstack/common";
+import { pluginMetadata } from "./plugin-metadata";
 
 /**
  * TCP connection request.
@@ -26,3 +30,11 @@ export type TcpTransportClient = TransportClient<
   TcpConnectRequest,
   TcpConnectResult
 >;
+
+/**
+ * The TCP strategy plugin, typed by its transport client. Collectors list it in
+ * `supportedPlugins`; the strategy declares it as its `transport`.
+ */
+export const tcpTransportPlugin = defineTransportPlugin<TcpTransportClient>({
+  pluginMetadata,
+});

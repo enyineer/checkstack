@@ -1,6 +1,7 @@
 {
   "name": "@checkstack/command-common",
   "version": "0.4.2",
+  "description": "Contract of the command palette: commands, search results and page search.",
   "license": "Elastic-2.0",
   "type": "module",
   "sideEffects": [
@@ -12,7 +13,6 @@
     }
   },
   "dependencies": {
-    "@orpc/contract": "^1.15.7",
     "zod": "^4.2.1",
     "@checkstack/common": "workspace:*"
   },
@@ -27,6 +27,7 @@
     "lint:code": "eslint . --max-warnings 0"
   },
   "checkstack": {
-    "type": "common"
+    "type": "common",
+    "publicApi": true
   }
 }

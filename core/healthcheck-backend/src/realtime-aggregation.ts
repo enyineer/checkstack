@@ -1,7 +1,5 @@
-import type {
-  ScopedQueryRunner,
-  CollectorRegistry,
-} from "@checkstack/backend-api";
+import type { ScopedQueryRunner } from "@checkstack/backend-api";
+import type { CollectorRegistry } from "@checkstack/healthcheck-backend-api";
 import {
   pushValuesIntoState,
   percentileFromState,
@@ -25,11 +23,11 @@ type Db = ScopedQueryRunner<typeof schema>;
 
 /**
  * Get the hour bucket start time for a given timestamp.
- * Floors the timestamp to the nearest hour.
+ * Floors the timestamp to the start of its UTC hour.
  */
 export function getHourBucketStart(timestamp: Date): Date {
   const bucketStart = new Date(timestamp);
-  bucketStart.setMinutes(0, 0, 0);
+  bucketStart.setUTCMinutes(0, 0, 0);
   return bucketStart;
 }
 
@@ -161,6 +159,9 @@ export async function incrementHourlyAggregate(
     collectorRegistry,
   });
 
+  // The latency samples the row holds so far (see `latencySampleCount`).
+  const storedLatencyCount = sql`coalesce(${healthCheckAggregates.latencyCount}, case when ${healthCheckAggregates.latencySumMs} is null then 0 else ${healthCheckAggregates.runCount} end)`;
+
   // Upsert the aggregate
   await db
     .insert(healthCheckAggregates)
@@ -175,6 +176,7 @@ export async function incrementHourlyAggregate(
       degradedCount: degradedIncrement,
       unhealthyCount: unhealthyIncrement,
       latencySumMs: latencyMs,
+      latencyCount: latencyMs === undefined ? 0 : 1,
       avgLatencyMs: latencyMs,
       minLatencyMs: latencyUpdate?.min,
       maxLatencyMs: latencyUpdate?.max,
@@ -200,12 +202,15 @@ export async function incrementHourlyAggregate(
         unhealthyCount: sql`${healthCheckAggregates.unhealthyCount} + ${unhealthyIncrement}`,
         // Only update latency fields if we have latency data
         ...(latencyUpdate === undefined
-          ? {}
+          ? {
+              latencyCount: storedLatencyCount,
+            }
           : {
               latencySumMs: sql`COALESCE(${healthCheckAggregates.latencySumMs}, 0) + ${latencyUpdate.latencySumIncr}`,
-              avgLatencyMs: sql`(COALESCE(${healthCheckAggregates.latencySumMs}, 0) + ${latencyUpdate.latencySumIncr}) / (${healthCheckAggregates.runCount} + 1)`,
-              minLatencyMs: latencyUpdate.min,
-              maxLatencyMs: latencyUpdate.max,
+              latencyCount: sql`${storedLatencyCount} + 1`,
+              avgLatencyMs: sql`round((COALESCE(${healthCheckAggregates.latencySumMs}, 0) + ${latencyUpdate.latencySumIncr})::numeric / (${storedLatencyCount} + 1))`,
+              minLatencyMs: sql`LEAST(${healthCheckAggregates.minLatencyMs}, ${latencyUpdate.min}::int)`,
+              maxLatencyMs: sql`GREATEST(${healthCheckAggregates.maxLatencyMs}, ${latencyUpdate.max}::int)`,
               p95LatencyMs: latencyUpdate.p95,
               tdigestState: latencyUpdate.tdigestState,
             }),
@@ -303,8 +308,7 @@ function mergeCollectorResults(params: {
       };
 
       const merged = registered.collector.mergeResult(
-        existingAggregate as Record<string, unknown> | undefined,
-        newRun,
+        { existing: existingAggregate as Record<string, unknown> | undefined, run: newRun },
       );
 
       mergedCollectors[uuid] = {

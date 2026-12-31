@@ -1,50 +1,26 @@
 import type {
   ActionInput,
   ChooseInput,
+  CloseArtifactInput,
+  FindArtifactInput,
   ConditionGuardInput,
   DelayInput,
   ParallelInput,
   ProviderAction,
   RepeatInput,
   SequenceInput,
+  SetSubjectInput,
   StopInput,
   VariablesInput,
   WaitForTriggerInput,
   WaitUntilInput,
 } from "@checkstack/automation-common";
-import type { LucideIconName } from "@checkstack/ui";
+import { ACTION_KIND_LABELS, type ActionKind } from "@checkstack/automation-common";
+import { trimChars } from "@checkstack/common";
+import type { LucideIconName } from "@checkstack/common";
 
-/**
- * Action primitives that this editor supports. The values match the
- * discriminator keys on `ActionInput` — checking for the matching key's
- * presence is how the schema itself distinguishes the variants.
- */
-export type ActionKind =
-  | "action"
-  | "choose"
-  | "parallel"
-  | "repeat"
-  | "variables"
-  | "condition"
-  | "stop"
-  | "wait_for_trigger"
-  | "wait_until"
-  | "sequence"
-  | "delay";
-
-export const ACTION_KINDS: ActionKind[] = [
-  "action",
-  "choose",
-  "parallel",
-  "repeat",
-  "variables",
-  "condition",
-  "stop",
-  "wait_for_trigger",
-  "wait_until",
-  "sequence",
-  "delay",
-];
+/** The kinds of step this editor supports: the keys of `ActionInput`. */
+export type { ActionKind } from "@checkstack/automation-common";
 
 export interface ActionKindMeta {
   kind: ActionKind;
@@ -56,8 +32,8 @@ export interface ActionKindMeta {
 export const ACTION_KIND_META: Record<ActionKind, ActionKindMeta> = {
   action: {
     kind: "action",
-    label: "Action",
-    description: "Call a registered action (provider) by id.",
+    label: ACTION_KIND_LABELS.action,
+    description: "Something Checkstack or a connected app does.",
     // Not "Play": a play triangle reads as a run/test button, but this
     // icon sits inside the card's expand toggle, so clicking it just
     // collapses the card. "Zap" is the conventional automation-action
@@ -66,63 +42,84 @@ export const ACTION_KIND_META: Record<ActionKind, ActionKindMeta> = {
   },
   choose: {
     kind: "choose",
-    label: "Choose (if / else)",
-    description: "Branch on a condition; first matching when-clause runs.",
+    label: ACTION_KIND_LABELS.choose,
+    description: "Takes the first path whose condition is met.",
     icon: "GitBranch",
   },
   parallel: {
     kind: "parallel",
-    label: "Parallel",
-    description: "Run branches concurrently; wait for all to complete.",
+    label: ACTION_KIND_LABELS.parallel,
+    description: "Does several things at the same time and waits for all of them.",
     icon: "Columns3",
   },
   repeat: {
     kind: "repeat",
-    label: "Repeat",
-    description: "Iterate (count / for_each / while / until).",
+    label: ACTION_KIND_LABELS.repeat,
+    description:
+      "Repeats steps: a number of times, for each item, or until something is the case.",
     icon: "Repeat",
   },
   variables: {
     kind: "variables",
-    label: "Variables",
-    description: "Define local var.* names for downstream actions.",
+    label: ACTION_KIND_LABELS.variables,
+    description: "Remembers values under a name, for the steps after it.",
     icon: "Variable",
   },
   condition: {
     kind: "condition",
-    label: "Condition (guard)",
-    description: "Halt the run unless the condition holds.",
+    label: ACTION_KIND_LABELS.condition,
+    description: "Ends the run here unless something is the case.",
     icon: "Shield",
   },
   stop: {
     kind: "stop",
-    label: "Stop",
-    description: "Terminate the run with an optional reason.",
+    label: ACTION_KIND_LABELS.stop,
+    description: "Ends the run, with a reason.",
     icon: "Square",
   },
   wait_for_trigger: {
     kind: "wait_for_trigger",
-    label: "Wait for trigger",
-    description: "Suspend until a matching trigger event arrives.",
+    label: ACTION_KIND_LABELS.wait_for_trigger,
+    description: "Pauses until something happens.",
     icon: "Hourglass",
   },
   wait_until: {
     kind: "wait_until",
-    label: "Wait until",
-    description: "Suspend until a condition becomes true, with optional timeout.",
+    label: ACTION_KIND_LABELS.wait_until,
+    description: "Pauses until something is the case, for as long as you allow.",
     icon: "TimerReset",
   },
   sequence: {
     kind: "sequence",
-    label: "Sequence",
-    description: "Group several actions as one (useful inside parallel).",
+    label: ACTION_KIND_LABELS.sequence,
+    description: "Groups several steps as one, for example as one side of Parallel.",
     icon: "List",
   },
   delay: {
     kind: "delay",
-    label: "Delay",
-    description: "Sleep for a fixed or templated number of seconds.",
+    label: ACTION_KIND_LABELS.delay,
+    description: "Waits for a time.",
     icon: "Timer",
+  },
+  set_subject: {
+    kind: "set_subject",
+    label: ACTION_KIND_LABELS.set_subject,
+    description:
+      "Makes the run about other systems, for example those of an incident a step opened.",
+    icon: "Crosshair",
+  },
+  find_artifact: {
+    kind: "find_artifact",
+    label: ACTION_KIND_LABELS.find_artifact,
+    description:
+      "Looks up what an earlier run created, for example the open Jira issue of this system.",
+    icon: "PackageSearch",
+  },
+  close_artifact: {
+    kind: "close_artifact",
+    label: ACTION_KIND_LABELS.close_artifact,
+    description: "Marks a result as done, so later runs no longer find it as open.",
+    icon: "PackageCheck",
   },
 };
 
@@ -143,6 +140,9 @@ export function actionKindOf(action: ActionInput): ActionKind {
   if ("wait_for_trigger" in action) return "wait_for_trigger";
   if ("wait_until" in action) return "wait_until";
   if ("sequence" in action) return "sequence";
+  if ("set_subject" in action) return "set_subject";
+  if ("find_artifact" in action) return "find_artifact";
+  if ("close_artifact" in action) return "close_artifact";
   return "delay";
 }
 
@@ -218,6 +218,30 @@ export function makeEmptyAction(kind: ActionKind): ActionInput {
     case "delay": {
       return { ...BASE, delay: { seconds: 30 } } satisfies DelayInput;
     }
+    case "set_subject": {
+      return {
+        ...BASE,
+        set_subject: { from: "", mode: "replace" },
+      } satisfies SetSubjectInput;
+    }
+    case "find_artifact": {
+      return {
+        ...BASE,
+        find_artifact: {
+          type: "",
+          from: "this_automation",
+          key: "subject",
+          state: "open",
+          latest: true,
+        },
+      } satisfies FindArtifactInput;
+    }
+    case "close_artifact": {
+      return {
+        ...BASE,
+        close_artifact: { artifact: "" },
+      } satisfies CloseArtifactInput;
+    }
   }
 }
 
@@ -239,7 +263,7 @@ export function makeProviderAction(qualifiedId: string): ProviderAction {
  * is prefixed with `_`. Empty input falls back to `action`.
  */
 function slugifyId(raw: string): string {
-  const cleaned = raw.replaceAll(/[^a-zA-Z0-9_]+/g, "_").replaceAll(/^_+|_+$/g, "");
+  const cleaned = trimChars({ value: raw.replaceAll(/[^a-zA-Z0-9_]+/g, "_"), chars: "_" });
   const base = cleaned.length > 0 ? cleaned : "action";
   return /^[0-9]/.test(base) ? `_${base}` : base;
 }

@@ -1,35 +1,12 @@
 import { describe, expect, it } from "bun:test";
+import { mergePoints } from "@checkstack/dashboards-common";
 import {
   allIntegers,
   bucketSeries,
   legendSummary,
   niceBucketMs,
-  toChartRows,
   uniqueSeriesIds,
-  valueExtent,
 } from "./chart-data";
-
-describe("toChartRows", () => {
-  it("pivots by time and fills gaps with null", () => {
-    const rows = toChartRows({
-      series: [
-        {
-          id: "a",
-          name: "A",
-          points: [
-            { t: 2, v: 1 },
-            { t: 1, v: 3 },
-          ],
-        },
-        { id: "b", name: "B", points: [{ t: 2, v: 5 }] },
-      ],
-    });
-    expect(rows).toEqual([
-      { t: 1, a: 3, b: null },
-      { t: 2, a: 1, b: 5 },
-    ]);
-  });
-});
 
 describe("uniqueSeriesIds", () => {
   it("suffixes duplicate ids", () => {
@@ -44,32 +21,12 @@ describe("uniqueSeriesIds", () => {
   });
 });
 
-describe("valueExtent", () => {
-  it("ignores nulls and returns undefined when empty", () => {
-    expect(
-      valueExtent({
-        series: [
-          {
-            id: "a",
-            name: "a",
-            points: [
-              { t: 1, v: null },
-              { t: 2, v: -3 },
-              { t: 3, v: 9 },
-            ],
-          },
-        ],
-      }),
-    ).toEqual({ min: -3, max: 9 });
-    expect(valueExtent({ series: [] })).toBeUndefined();
-  });
-});
-
 describe("bar bucketing", () => {
   const MIN = 60_000;
   const series = (id: string, points: Array<[number, number | null]>) => ({
     id,
     name: id,
+    ...(id === "fail" ? { unit: "count" } : {}),
     points: points.map(([t, v]) => ({ t, v })),
   });
 
@@ -100,6 +57,21 @@ describe("bar bucketing", () => {
     expect(rows[0].t).toBe(5 * MIN);
   });
 
+  // LATE-6: bars on a wall screen, whose points were merged by the server.
+  it("draws the same total from merged points", () => {
+    const raw = series(
+      "fail",
+      Array.from({ length: 1440 }, (_, i) => [i * MIN, i % 7]),
+    );
+    const total = raw.points.reduce((sum, p) => sum + (p.v ?? 0), 0);
+    const merged = mergePoints({ series: raw, max: 300 });
+    expect(merged.points).toHaveLength(288);
+    const range = { from: 0, to: 1440 * MIN, bucketMs: 60 * MIN };
+    const rows = bucketSeries({ series: [merged], ...range });
+    expect(rows.reduce((sum, row) => sum + (row.fail ?? 0), 0)).toBe(total);
+    expect(legendSummary({ series: [merged], ...range }).values.get("fail")?.[0]).toBe(total);
+  });
+
   it("averages measurements and leaves empty buckets null", () => {
     const rows = bucketSeries({
       series: [
@@ -115,18 +87,30 @@ describe("bar bucketing", () => {
     expect(rows.map((r) => r.lat)).toEqual([2, null]);
   });
 
-  it("detects whole-number series", () => {
-    expect(
-      allIntegers({
-        series: [
-          series("a", [
-            [0, 1],
-            [1, null],
-          ]),
-        ],
-      }),
-    ).toBe(true);
-    expect(allIntegers({ series: [series("a", [[0, 0.5]])] })).toBe(false);
+  it("averages whole numbers that are no counts: a rate, a latency", () => {
+    const points = Array.from({ length: 60 }, (_, i) => ({ t: i * MIN, v: 100 }));
+    const range = { from: 0, to: 60 * MIN, bucketMs: 10 * MIN };
+    for (const unit of ["percent", "ms", undefined]) {
+      const rate = [{ id: "rate", name: "rate", unit, points }];
+      expect(bucketSeries({ series: rate, ...range }).map((r) => r.rate)).toEqual(
+        Array.from({ length: 6 }, () => 100),
+      );
+      expect(legendSummary({ series: rate, ...range }).columns).toEqual(["Mean", "Max", "Last"]);
+    }
+  });
+
+  it("sums what its data source calls additive", () => {
+    const sent = [{ ...series("sent", [[0, 1.5], [MIN, 2.5]]), unit: "bytes", additive: true }];
+    const rows = bucketSeries({ series: sent, from: 0, to: 10 * MIN, bucketMs: 10 * MIN });
+    expect(rows.map((r) => r.sent)).toEqual([4]);
+  });
+
+  it("detects whole numbers", () => {
+    const drawn = (...values: Array<number | null>) => ({
+      points: values.map((y, x) => ({ x, y })),
+    });
+    expect(allIntegers({ series: [drawn(1, null)] })).toBe(true);
+    expect(allIntegers({ series: [drawn(1), drawn(0.5)] })).toBe(false);
   });
 });
 
@@ -135,6 +119,7 @@ describe("legendSummary", () => {
   const s = (id: string, points: Array<[number, number]>) => ({
     id,
     name: id,
+    ...(id === "fail" ? { unit: "count" } : {}),
     points: points.map(([t, v]) => ({ t, v })),
   });
 

@@ -373,7 +373,7 @@ core/automation-backend/drizzle/
 - [x] **Concurrency modes** all four implemented in `respectConcurrencyMode`:
   - [x] `single`: skips if any run is active.
   - [x] `parallel`: starts a new run up to `max_runs`.
-  - [x] `queued`: same cap as parallel in v1 (real FIFO coordination deferred — behaviour is still safe under work-queue mode).
+  - [x] `queued`: same cap as parallel in v1 (real FIFO coordination deferred — behavior is still safe under work-queue mode).
   - [x] `restart`: cancels active runs then starts fresh.
 - [x] **Run state lifecycle**: `running → success | failed | waiting | cancelled` writes via `RunStore.updateRunStatus`. Step writes via `createStep` + `updateStep`.
 - [x] **Plugin entry rewired** (`src/index.ts`) — `init` constructs run-store / artifact-store / automation-store / `DispatchDeps`; `afterPluginsReady` receives `onHook` from runtime and threads through `setupTriggerSubscriptions`; cleanup callback disposes subscriptions on shutdown.
@@ -413,7 +413,7 @@ core/automation-backend/src/
 **Notable v1 limitations (documented inline + here):**
 
 - `wait_for_trigger` and `delay` are supported at the top-level `actions:` list and inside any depth of nested `choose` branches. They are explicitly rejected inside `parallel` or `repeat` bodies — operators see a clear error both at runtime and (Phase 4) at definition-validation time. Suspension inside parallel/repeat needs branch-level coordination state which is the only deferred follow-up.
-- `mode: "queued"` currently behaves like `mode: "parallel"` within `max_runs`. Real FIFO coordination needs its own coordination queue and is a follow-up. Behaviour stays safe (no double-fire) under work-queue mode.
+- `mode: "queued"` currently behaves like `mode: "parallel"` within `max_runs`. Real FIFO coordination needs its own coordination queue and is a follow-up. Behavior stays safe (no double-fire) under work-queue mode.
 
 **Schema note (carried from Phase 1):** Choose branches use `sequence:` (not `then:`) to match Home Assistant's actual convention and avoid `unicorn/no-thenable`.
 
@@ -435,7 +435,7 @@ Built immediately after Phase 2 in the same session — restart safety, horizont
   - [x] `walkSequence` accepts `resumeRemainder: ActionPath`. When set, skips ahead through nested containers; when the remainder reaches length 1, that index is the resumed action — treated as already-done; afterwards walking continues normally.
   - [x] `executeChoose` consumes `["choose", branchIdx, "sequence", …]` from the remainder and routes into the right branch's sequence walker. Any depth of `choose` nesting works.
   - [x] After every successful step + on suspension, `checkpoint(ctx, path)` writes scope snapshot + last action path. Failed steps don't checkpoint — recovery picks up the prior known-good state.
-  - [x] `finaliseRun` clears the snapshot on terminal status, persists it on suspended status.
+  - [x] `finalizeRun` clears the snapshot on terminal status, persists it on suspended status.
   - [x] **Queue-backed delay**: `executeDelay` persists a `kind: "delay"` wait lock with `timeoutAt`, enqueues a `automation-delay` queue job with `startDelay`, returns suspended. Crash-safe because the lock survives Redis loss; the sweeper picks it up via `timeoutAt`.
   - [x] **`resumeRun`**: parses `waitedAtPath`, validates suspension-allowed path, takes advisory lock, rebuilds context from snapshot, walks with remainder. Skips silently if another instance holds the lock.
   - [x] **`recoverStalledRun`**: entry point for the sweeper. Loads snapshot, computes remainder from `lastActionPath`, walks. Fails the run if no snapshot exists (refuses to re-run from scratch — could double-fire side effects).
@@ -484,7 +484,7 @@ The only suspension scenario explicitly NOT supported in v1 is suspension inside
 
 ### Phase 2.6 — Suspensions anywhere (parallel + repeat + sequence primitive) ✅ COMPLETE
 
-The Phase 2.5 limitation is removed: waits and delays now work inside parallel branches and repeat iterations as first-class behaviour, not as a deferred follow-up. No half-finished functionality.
+The Phase 2.5 limitation is removed: waits and delays now work inside parallel branches and repeat iterations as first-class behavior, not as a deferred follow-up. No half-finished functionality.
 
 - [x] **`sequence` action primitive (the 10th):**
   - [x] `SequenceInput` interface + `SequenceActionSchema` added to `@checkstack/automation-common`, registered in the `ActionSchema` union.
@@ -550,7 +550,7 @@ pattern with `userType`, `operationType`, and `access` metadata so
 - [x] `listRuns` — paginated, filter by `automationId`/`status`; direct drizzle queries against `automation_runs`
 - [x] `getRun` — loads run + all steps (asc by `started_at`) + all artifacts (asc by `created_at`)
 - [x] `cancelRun` — idempotent for terminal-status runs; otherwise updates status + tears down wait locks + clears per-run state, then broadcasts `AUTOMATION_RUN_COMPLETED:cancelled`
-- [x] `listTriggers` / `listActions` / `listArtifactTypes` — registry introspection, mapped to `TriggerInfo` / `ActionInfo` / `ArtifactTypeInfo`. `contextKey` is intentionally omitted from `TriggerInfo` (the runtime form is a function `(payload) => string | undefined`, not a serialisable path)
+- [x] `listTriggers` / `listActions` / `listArtifactTypes` — registry introspection, mapped to `TriggerInfo` / `ActionInfo` / `ArtifactTypeInfo`. `contextKey` is intentionally omitted from `TriggerInfo` (the runtime form is a function `(payload) => string | undefined`, not a serializable path)
 - [x] `renderTemplate` — uses `parseTemplate`/`render` or `parseCondition`/`evaluateBoolean` from `@checkstack/template-engine` with the dispatch deps' default filter registry; `TemplateError` is mapped to `{ message, line, column }` from `error.range.start`
 - [x] Access control: all reads on `automationAccess.read`, all mutations on `automationAccess.manage`. `validateDefinition` and `renderTemplate` are read-gated since they're inspection tools that don't change state
 - [x] Plugin entry wires `signalService` from `coreServices`, constructs the router via `createAutomationRouter`, and registers it with `rpc.registerRouter(router, automationContract)` (replacing the `void rpc` Phase-4 placeholder)
@@ -636,7 +636,7 @@ legacy integration code in this PR"). Notes on what shipped:
 - [x] Deleted: `delivery-coordinator.ts`, `hook-subscriber.ts`, `event-registry.ts`, all their tests
 - [x] Stripped `integration-backend/src/router.ts` to connection-only + the new `listLegacySubscriptions` service endpoint. `integration-common/src/rpc-contract.ts` matches
 - [x] Stripped `IntegrationProvider` interface: dropped `config` (subscription config), `deliver`, `supportedEvents`. New shape is connection-only with optional `testConnection` + `getConnectionOptions`. `IntegrationProvider<TConnection>` is now single-arg (was `<TConfig, TConnection>`)
-- [x] `webhook_subscriptions` table is **kept in DB** (schema entry retained so the service RPC can read it) for one release as backup. `delivery_logs` table is **kept in DB** but no longer modelled in the TS schema. Both will be dropped in a follow-up migration once we've shipped at least one release without regressions
+- [x] `webhook_subscriptions` table is **kept in DB** (schema entry retained so the service RPC can read it) for one release as backup. `delivery_logs` table is **kept in DB** but no longer modeled in the TS schema. Both will be dropped in a follow-up migration once we've shipped at least one release without regressions
 - [x] Updated `integration-frontend`: deleted `IntegrationsPage`, `DeliveryLogsPage`, `CreateSubscriptionDialog`, `IntegrationMenuItem`. Plugin entry only routes `/connections/:providerId` to `ProviderConnectionsPage` now. Subscription / migration-failure UIs will be added under `/automation/...` in Phase 12
 - [x] Plugins that previously registered hooks via `integrationEventExtensionPoint.registerEvent(...)` now register them via `automationTriggerExtensionPoint.registerTrigger(...)`. Migrated:
   - `incident-backend` (Phase 5, already had triggers)
@@ -911,9 +911,9 @@ precise event path.
   variable-scope resolver
   ([`variable-scope.ts`](../../core/automation-common/src/variable-scope.ts) -
   mirror the static `trigger.actor` subtree) and the new filters in the
-  hand-maintained autocomplete catalogue
+  hand-maintained autocomplete catalog
   ([`template-helpers.ts:14-28`](../../core/automation-frontend/src/editor/template-helpers.ts)).
-  Consider giving filters self-describing metadata so the catalogue can be
+  Consider giving filters self-describing metadata so the catalog can be
   generated instead of duplicated.
 - [ ] **Durability / performance:** one batched query per evaluation; never per
   template. Tolerate provider failure (fail-open to empty `health` namespace +
@@ -1093,18 +1093,18 @@ rules: new `@checkstack/ui` components get a Storybook story and respect
 ### Phase 20 — Replace auto-incident with default automations (the payoff)
 
 **Goal (decision D4 - replace outright):** the hardcoded auto-incident system is
-**removed** and its behaviour ships as default automations operators can read, edit,
-and extend. This is a behaviour-owning cutover, so it carries a threshold-preserving
+**removed** and its behavior ships as default automations operators can read, edit,
+and extend. This is a behavior-owning cutover, so it carries a threshold-preserving
 migration and full E2E coverage - nothing about today's alerting may silently change.
 
 - [ ] **Default automations** (seeded as GitOps `Automation` examples, Phase 21)
-  reproducing every current behaviour - see the mapping table below. Must cover the
+  reproducing every current behavior - see the mapping table below. Must cover the
   subtle bits, not just the happy path: require-recovery-before-reopen, maintenance
   suppression, the auto-close cooldown, and flapping.
 - [ ] **Remove the hardcoded path:** delete
   [`auto-incident.ts`](../../core/healthcheck-backend/src/auto-incident.ts) and
   [`auto-incident-close-job.ts`](../../core/healthcheck-backend/src/auto-incident-close-job.ts)
-  once the default automations cover their behaviour. Keep
+  once the default automations cover their behavior. Keep
   `health_check_unhealthy_transitions` only if Phase 18's windowed-count still needs it.
 - [ ] **Migration (idempotent, mirrors the webhook-subscription one in
   [`from-webhook-subscriptions.ts`](../../core/automation-backend/src/migration/from-webhook-subscriptions.ts)):**
@@ -1120,14 +1120,14 @@ migration and full E2E coverage - nothing about today's alerting may silently ch
   an incident via the dwell path and "healthy for cooldown -> resolve" closes it; that
   flapping opens, maintenance suppresses, and recovery-before-reopen holds. Migration
   test: every existing notification-policy shape seeds a valid, equivalent automation.
-- [ ] **Docs + BREAKING changeset:** a "Customise auto-incident" guide under
+- [ ] **Docs + BREAKING changeset:** a "Customize auto-incident" guide under
   [`docs/src/content/docs/`](../../docs/src/content/docs/); minor changeset (beta) with
   a `BREAKING CHANGES:` note that auto-incident is now automation-driven, plus the
   migration's threshold-preservation guarantee.
 
 #### Rebuilding the current auto-incident system from Wave-2 blocks
 
-| Current hardcoded behaviour | Rebuilt from blocks | Needs |
+| Current hardcoded behavior | Rebuilt from blocks | Needs |
 |---|---|---|
 | Sustained unhealthy >= 30 min -> open incident | `healthcheck.system.degraded` + `for: 30m` -> `incident.create` | 13, 15 |
 | Flapping >= 3 transitions / 60 min -> open | trigger `healthcheck.flapping_detected` -> `incident.create` (already possible); custom via `count_in_window` | done / 18 |
@@ -1151,8 +1151,8 @@ All five settled with the user. Implement to these - no need to re-ask.
   written on every aggregate transition for a reliable since-timestamp across all
   statuses. The existing unhealthy-only table stays for the flapping detector.
 - **D4 - auto-incident migration -> replace outright.** Remove the hardcoded
-  `auto-incident.ts` / `auto-incident-close-job.ts` path; auto-incident behaviour ships
-  as default automations. Behaviour-owning cutover - Phase 20 carries the
+  `auto-incident.ts` / `auto-incident-close-job.ts` path; auto-incident behavior ships
+  as default automations. Behavior-owning cutover - Phase 20 carries the
   threshold-preserving migration, E2E coverage, and the BREAKING changeset.
 - **D5 - dwell model -> dedicated pre-run `automation_dwell_timers` table.** A dwell
   precedes any run; reuse the delay queue + stalled-sweeper; cancellation is DB-side
@@ -1177,7 +1177,7 @@ repo rules.
 
 ### Phase 22 — Testing
 
-- [ ] Template engine: filter edge cases (null/undefined passthrough, type coercion, date formats), parser error recovery, strict-mode behaviour.
+- [ ] Template engine: filter edge cases (null/undefined passthrough, type coercion, date formats), parser error recovery, strict-mode behavior.
 - [ ] Schema validation: every action primitive round-trips through zod and JSON Schema cleanly. Negative test cases (malformed shapes).
 - [ ] Dispatch engine, per primitive:
   - [ ] `action` — config rendering, execution, artifact recording, error propagation
@@ -1239,7 +1239,7 @@ repo rules.
   - [x] Manual run from UI
   - [x] Run-detail page shows steps + artifacts
 - [x] Verify auto-migration on a copy of real database state (every shipped provider config shape preserved).
-- [x] Open PR with detailed description summarising the design context, breaking changes, and migration safety.
+- [x] Open PR with detailed description summarizing the design context, breaking changes, and migration safety.
 
 ---
 

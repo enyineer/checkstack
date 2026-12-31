@@ -11,7 +11,7 @@
  * bakes in exactly the resolutions in `bun.lock`. That image is the artifact
  * carrying a vulnerable transitive dependency, and its tag is stamped from
  * `@checkstack/release`'s version. `release.yml` only builds it when
- * `changesets/action` actually PUBLISHED a public package, and
+ * that version is not released yet (it has no `v<version>` git tag), and
  * `scripts/inject-release.ts` only bumps `@checkstack/release` when some
  * changeset exists. Net effect: a lockfile-only PR merges to main, publishes
  * nothing, rebuilds nothing, and the fix never ships. Hence this script.
@@ -78,15 +78,15 @@ export const CHANGESET_STAMPED_PACKAGES = new Set<string>([
 
 /**
  * The public package(s) the changeset bumps purely to TRIGGER the Docker image
- * rebuild. `release.yml` builds the image only when `changesets/action` actually
- * PUBLISHED a public package, so the changeset needs at least one public bump to
- * fire. It does NOT need one per affected package: every workspace publishes RAW
+ * rebuild. `release.yml` builds the image only for a version that is not released
+ * yet, and `scripts/inject-release.ts` bumps that version only when a changeset
+ * exists, so the refresh needs at least one public bump to fire. It does NOT need one per affected package: every workspace publishes RAW
  * SOURCE and resolves its transitive deps from `package.json` ranges at the
  * consumer's install time, so a lock-file refresh changes NO published artifact
  * - only the image, which is built `--frozen-lockfile`. Charging every reachable
  * owner would republish ~100 packages with identical code per refresh for zero
  * consumer benefit; a fixed anchor set representing the deployable (server + web)
- * is the minimal honest trigger. The changed dependencies are still itemised in
+ * is the minimal honest trigger. The changed dependencies are still itemized in
  * the changeset BODY as the audit trail - they just land in these anchors'
  * changelogs instead of a hundred. The owner-attribution graph below is retained
  * ONLY as the shippability gate: "does any changed dep reach a PUBLIC PROD
@@ -412,7 +412,7 @@ export function expectedChangeset({
   // A pending changeset is an in-flight, still-unreleased refresh we must never
   // silently cancel, so its mere presence keeps the changeset alive even when
   // THIS refresh is a no-op / dev-only. Combined with the image gate above, this
-  // is what closes the release-cancelling hole.
+  // is what closes the release-canceling hole.
   const pendingIsShippable = pendingSet.owners.length > 0 || pendingSet.changes.length > 0;
   const owners = incrementalAffectsImage || pendingIsShippable ? [...anchors] : [];
 

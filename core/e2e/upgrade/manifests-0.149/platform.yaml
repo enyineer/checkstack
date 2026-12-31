@@ -1,0 +1,96 @@
+# Written for Checkstack 0.149 and never touched again: an upgrade must not ask
+# anybody to edit the repository.
+apiVersion: checkstack.io/v1alpha1
+kind: Environment
+metadata:
+  name: git-production
+  title: Git production
+spec:
+  fields:
+    baseUrl: __UPSTREAM__
+---
+apiVersion: checkstack.io/v1alpha1
+kind: Group
+metadata:
+  name: git-payments
+  title: Git payments
+spec: {}
+---
+apiVersion: checkstack.io/v1alpha1
+kind: Healthcheck
+metadata:
+  name: git-http-check
+  title: Git HTTP check
+spec:
+  strategy: healthcheck-http.http
+  intervalSeconds: 30
+  config:
+    timeout: 5000
+  collectors:
+    - collectorId: healthcheck-http.request
+      config:
+        url: __UPSTREAM__/ok
+        method: GET
+      assertions:
+        - field: statusCode
+          operator: equals
+          value: 200
+        - field: body
+          jsonPath: $.status
+          operator: equals
+          value: up
+  anomaly:
+    enabled: true
+    baselineWindow: 7d
+    notify: true
+---
+apiVersion: checkstack.io/v1alpha1
+kind: System
+metadata:
+  name: git-ledger
+  title: Git ledger
+spec: {}
+---
+apiVersion: checkstack.io/v1alpha1
+kind: System
+metadata:
+  name: git-payments-api
+  title: Git payments API
+  labels:
+    team: payments
+spec:
+  fields:
+    region: eu-west-1
+  groups:
+    - { kind: Group, name: git-payments }
+  environments:
+    - { kind: Environment, name: git-production }
+  dependencies:
+    - targetRef: { kind: System, name: git-ledger }
+      impactType: critical
+      transitive: true
+  healthchecks:
+    - ref: { kind: Healthcheck, name: git-http-check }
+      degradedThreshold: 2
+      unhealthyThreshold: 4
+      includeLocal: true
+---
+apiVersion: checkstack.io/v1alpha1
+kind: SLO
+metadata:
+  name: git-availability
+  title: Git availability
+spec:
+  systemRef: { kind: System, name: git-payments-api }
+  healthcheckRef: { kind: Healthcheck, name: git-http-check }
+  target: 99.5
+  windowDays: 30
+  dependencyExclusion: strict
+---
+apiVersion: checkstack.io/v1alpha1
+kind: Satellite
+metadata:
+  name: git-edge
+  title: Git edge
+spec:
+  region: eu-central

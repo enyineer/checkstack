@@ -4,15 +4,17 @@
  * These are kept private to `automation-backend` — public API lives in
  * `@checkstack/automation-common` and the package's index re-exports.
  */
-import type { Logger, ServiceRef, RpcClient } from "@checkstack/backend-api";
+import type { QueuedRunEvent } from "../schema";
+import type { ServiceRef, RpcClient } from "@checkstack/backend-api";
+import type { ReadScope, Logger } from "@checkstack/common";
 import type {
   AutomationDefinition,
   Condition,
+  RunSubject,
 } from "@checkstack/automation-common";
 import type { QueueManager } from "@checkstack/queue-api";
 import type { FilterRegistry } from "@checkstack/template-engine";
-import type { InferClient } from "@checkstack/common";
-import type { HealthCheckApi } from "@checkstack/healthcheck-common";
+import type { AutomationHealthStateProvider } from "@checkstack/automation-backend-api/host";
 
 import type { ActionRegistry } from "../action-registry";
 import type { ArtifactTypeRegistry } from "../artifact-type-registry";
@@ -22,6 +24,39 @@ import type { ArtifactStore } from "../artifact-store";
 import type { RunStateStore } from "./run-state-store";
 import type { RunSecretRegistry } from "./run-secret-registry";
 import type { EntityKindResolver } from "./state-scope";
+import type { OutcomeConditionDeps } from "../outcomes/outcome-conditions";
+import type { LatchStore } from "./latch-store";
+import type {
+  RegisteredOutcome,
+  RunAsAccess,
+  TargetReader,
+} from "@checkstack/automation-backend-api";
+import type { EntityRegistry } from "../entity/registry";
+import type { TargetProviderLookup } from "../outcomes/target-resolver";
+
+/**
+ * What the outcome-trigger gate needs at dispatch time (see
+ * `dispatch/outcome-gate.ts`). Optional on {@link DispatchDeps}: without it an
+ * outcome trigger never fires (fail closed).
+ */
+export interface OutcomeDispatchDeps {
+  /** Registered outcomes, by qualified id (the trigger's `event`). */
+  outcomes: { getOutcome(qualifiedId: string): RegisteredOutcome | undefined };
+  /** Target-dimension providers. */
+  targets: TargetProviderLookup;
+  /**
+   * A reader bound to the automation's `runAs` application: members it
+   * cannot read are excluded at run time (RLAC).
+   */
+  readerForApplication: (applicationId: string) => Promise<TargetReader>;
+  /** Durable latches for `first` / `all`. */
+  latchStore: LatchStore;
+  /**
+   * Serialize an aggregate evaluation + latch settle per (automation,
+   * trigger) with `pg_advisory_xact_lock`. Optional for tests (unserialized).
+   */
+  withLatchLock?: <T>(key: string, fn: () => Promise<T>) => Promise<T>;
+}
 
 /**
  * Persistent dependency bundle threaded through the dispatch engine.
@@ -48,17 +83,26 @@ export interface DispatchDeps {
    */
   rpcClientForApplication?: (applicationId: string) => Promise<RpcClient>;
   /**
-   * Resolve the EFFECTIVE access rules of the run's `runAs` service account
-   * (qualified rule ids, including `"*"` for an admin-roled app). The engine
-   * uses these to enforce each action's `requiredAccessRules` BEFORE execute, so
-   * an integration action that bypasses the bounded `rpcClient` is still gated
-   * by the runAs's permissions. Optional so unit harnesses can omit it; when
-   * omitted, actions that declare `requiredAccessRules` fail closed.
+   * The run's `runAs` service account and what it may access: its effective
+   * rules and team roles, as the RPC layer would decide them. It bounds which
+   * events reach a run, which live state its conditions read, and what an
+   * action that does not go through `rpcClient` may do. Undefined when the
+   * account was deleted; a failed lookup throws.
    */
-  resolveRunAsAccessRules?: (applicationId: string) => Promise<string[]>;
+  resolveRunAsAccess: (
+    applicationId: string,
+  ) => Promise<RunAsAccess | undefined>;
+  /**
+   * The automations whose artifacts the run's `runAs` application may read
+   * (`find_artifact` with `from: any_automation` or another automation's id):
+   * the same `automation.automation.read` rule as the UI, global or through
+   * team grants (see `resolveArtifactReadScope`). Optional so unit harnesses
+   * can omit it; when omitted, cross-automation reads fail closed (nothing).
+   */
+  artifactReadScopeFor?: (applicationId: string) => Promise<ReadScope>;
   /** Persistence backend for runs / steps / wait locks. */
   runStore: RunStore;
-  /** Per-run scope snapshot + heartbeat + advisory-lock helpers. */
+  /** Per-run scope snapshot, ownership and heartbeat. */
   runStateStore: RunStateStore;
   /**
    * Queue manager for crash-safe time-based suspension (`delay` action)
@@ -72,7 +116,7 @@ export interface DispatchDeps {
    * omit it — enrichment then fails open to an empty `health` namespace,
    * and a dwell with no client re-confirms without a status gate.
    */
-  healthCheckClient?: InferClient<typeof HealthCheckApi>;
+  healthStateProvider?: AutomationHealthStateProvider;
   /**
    * Kind-agnostic entity resolver for reactive `wait_until` wake re-eval
    * (reactive automation engine §3.6, §8). On wake, the engine re-enriches
@@ -82,9 +126,23 @@ export interface DispatchDeps {
    * enrichment then leaves that kind unresolved, fail-open). Optional so test
    * harnesses / minimal installs without the entity store omit it — non-health
    * waits then can't re-resolve their state (health waits still work via
-   * `healthCheckClient`).
+   * `healthStateProvider`).
    */
   entityResolverFor?: (kind: string) => EntityKindResolver | undefined;
+  /**
+   * What reading an entity needs of the run's service account (see
+   * `EntityRegistry.readRequirements`). Without it, conditions on
+   * `state.<kind>.<id>` stay unresolved.
+   */
+  entityReadRequirements?: EntityRegistry["readRequirements"];
+  /**
+   * Outcome and target-provider registries for outcome CONDITIONS
+   * (`enrichScopeWithOutcomes`). Read with the automation's run-as reader
+   * (`rpcClientForApplication`) and each kind's durable `read`
+   * (`entityResolverFor`). Optional so harnesses without outcomes omit it;
+   * an outcome condition then fails closed.
+   */
+  outcomeConditions?: OutcomeConditionDeps;
   /** Persistence backend for pre-run `for:` dwell timers. */
   dwellStore: DwellStore;
   /** Persistence backend for windowed-count / rate trigger gates. */
@@ -94,13 +152,13 @@ export interface DispatchDeps {
    * `getService` so resolving the secret resolver / connection store
    * registers the resolved values, and the run store masks step / run
    * output before persistence. Optional so tests / minimal installs skip
-   * masking. `secretResolverRefId` / `connectionStoreRefId` carry the
+   * masking. `secretResolverRef` / `connectionStoreRef` carry the
    * service-ref ids to intercept (passed as strings to avoid a dependency
    * cycle from the dispatch core onto the secrets / integration packages).
    */
   secretRegistry?: RunSecretRegistry;
-  secretResolverRefId?: string;
-  connectionStoreRefId?: string;
+  secretResolverRef?: ServiceRef<unknown>;
+  connectionStoreRef?: ServiceRef<unknown>;
   /**
    * Serialize a short critical section under a transaction-scoped advisory
    * lock keyed on `key` (blocks until granted, auto-releases at COMMIT).
@@ -111,6 +169,18 @@ export interface DispatchDeps {
    * unserialized check (correct under a single in-process caller).
    */
   withConcurrencyLock?: <T>(key: string, fn: () => Promise<T>) => Promise<T>;
+  /**
+   * Ask that the waiting runs of an automation are looked at (a run ended, or
+   * one was added). Cheap when nothing waits. Optional for harnesses; the
+   * sweeper is the backstop.
+   */
+  requestQueueDrain?: (args: { automationId: string }) => Promise<void>;
+  /**
+   * Outcome-trigger runtime (target membership, edge, behavior, latches).
+   * Optional so harnesses without outcomes omit it; outcome triggers then
+   * never fire.
+   */
+  outcomes?: OutcomeDispatchDeps;
 }
 
 /**
@@ -207,6 +277,8 @@ export interface RunIdentity {
 export interface DispatchContext {
   deps: DispatchDeps;
   run: RunIdentity;
+  /** This execution of the run; shared by every nested context. */
+  execution: RunExecution;
   payload: Record<string, unknown>;
   /** Mutable variable scope. Modified by `variables` / `repeat`. */
   scope: Record<string, unknown>;
@@ -219,12 +291,25 @@ export interface DispatchContext {
    * the engine's `resolveRunRpcClient` helper.
    */
   runRpcClient?: RpcClient;
-  /**
-   * Lazily-resolved effective access rules of the `runAs` service account,
-   * cached for the lifetime of this context (resolved once, checked per action).
-   * Built on first provider-action execution from `deps.resolveRunAsAccessRules`.
-   */
-  runAsAccessRules?: string[];
+  /** What the `runAs` service account may access; undefined without one. */
+  runAsAccess: RunAsAccess | undefined;
+}
+
+/**
+ * One execution (walk) of a run. Nested contexts share the object, so what one
+ * parallel branch records here is seen by the others.
+ */
+export interface RunExecution {
+  /** Token this execution owns the run with (`automation_run_state.owner`). */
+  owner: string;
+  /** Set once the run was canceled or taken over: nothing further may start. */
+  halted: boolean;
+  /** Scope outside every `repeat` iteration. */
+  rootScope: Record<string, unknown>;
+  /** Scope of each `repeat` iteration in progress, by its sequence path. */
+  iterationScopes: Record<string, Record<string, unknown>>;
+  /** The step this execution runs again instead of continuing after it. */
+  retryPath?: string;
 }
 
 // ─── Run-store interface ─────────────────────────────────────────────────
@@ -235,13 +320,34 @@ export interface DispatchContext {
  */
 export interface RunStore {
   // Runs
+  /**
+   * Insert the run and its initial state in one transaction, so a run never
+   * exists without what a recovery needs. With `dwellId` the dwell that starts
+   * it is deleted in the same transaction; throws {@link DwellGoneError} when
+   * the dwell is gone already.
+   */
   createRun(input: CreateRunInput): Promise<string>;
+  /** Whether a delivery already started a run (`automation_runs.dispatch_key`). */
+  hasRunFor(args: {
+    automationId: string;
+    dispatchKey: string;
+  }): Promise<boolean>;
+  /**
+   * Move an ACTIVE run (pending, running, waiting) to `status`. False when the
+   * run has ended already: a terminal status is never overwritten.
+   */
   updateRunStatus(
     runId: string,
     status: "running" | "waiting" | "success" | "failed" | "cancelled" | "skipped",
     errorMessage?: string,
-  ): Promise<void>;
+  ): Promise<boolean>;
   loadRun(runId: string): Promise<LoadedRun | undefined>;
+  /**
+   * Replace the run's stored subject (the systems it is about). Used when a
+   * step widens the subject from an artifact's entity refs
+   * (`setRunSubjectFromArtifact`).
+   */
+  updateRunSubject(runId: string, subject: RunSubject): Promise<void>;
   /**
    * Active-run count. When `contextKey` is omitted, counts across the
    * whole automation (the default per-automation concurrency scope);
@@ -263,6 +369,42 @@ export interface RunStore {
     reason: string,
     contextKey?: string | null,
   ): Promise<string[]>;
+
+  // Waiting runs (`queued` mode). Like the other reads, an omitted
+  // `contextKey` means the whole automation.
+  countQueuedRuns(automationId: string, contextKey?: string | null): Promise<number>;
+  /**
+   * Whether the queue that is full now already has its `skipped` run: one that
+   * arrived after the oldest run still waiting.
+   */
+  hasQueueFullRun(args: {
+    automationId: string;
+    contextKey?: string | null;
+    reason: string;
+  }): Promise<boolean>;
+  /** Count an event that started no run because the automation was busy. */
+  recordSkippedEvent(automationId: string): Promise<void>;
+  /** The context keys that have waiting runs. */
+  listQueuedContextKeys(automationId: string): Promise<Array<string | null>>;
+  /** The waiting run that arrived first. */
+  nextQueuedRun(args: {
+    automationId: string;
+    contextKey?: string | null;
+  }): Promise<QueuedRun | undefined>;
+  /**
+   * Start a waiting run: `pending` becomes `running` together with its initial
+   * state. False when it no longer waits (canceled, or started elsewhere).
+   */
+  claimQueuedRun(args: {
+    runId: string;
+    startedAt: Date;
+    triggerPayload: Record<string, unknown>;
+    triggerPayloadVersion: number;
+    initialState: { owner: string; scopeSnapshot: Record<string, unknown> };
+  }): Promise<boolean>;
+  /** Cancel every waiting run of an automation. Returns how many there were. */
+  cancelQueuedRuns(args: { automationId: string; reason: string }): Promise<number>;
+  findAutomationsWithQueuedRuns(): Promise<string[]>;
 
   // Steps
   createStep(input: CreateStepInput): Promise<string>;
@@ -316,6 +458,17 @@ export interface RunStore {
    */
   findWaitLocksByRun(runId: string): Promise<LoadedWaitLock[]>;
   deleteWaitLock(id: string): Promise<void>;
+  /**
+   * Record that a wait is over. The first wake counts; a later one changes
+   * nothing. Undefined when the lock is gone.
+   */
+  markWaitLockWoken(input: {
+    id: string;
+    wokenAt: Date;
+    payload?: Record<string, unknown>;
+  }): Promise<LoadedWaitLock | undefined>;
+  /** Woken locks of runs that wait: a wake nobody continued. */
+  findWokenWaitLocks(): Promise<LoadedWaitLock[]>;
   sweepExpiredWaitLocks(now: Date): Promise<LoadedWaitLock[]>;
 }
 
@@ -324,7 +477,35 @@ export interface CreateRunInput {
   triggerId: string;
   triggerEventId: string;
   triggerPayload: Record<string, unknown>;
+  /** The trigger's payload schema version `triggerPayload` was written at (default 1). */
+  triggerPayloadVersion?: number;
   contextKey: string | null;
+  /** See `automation_runs.dispatch_key`. */
+  dispatchKey?: string;
+  /** The dwell this run is for; it ends with the run's creation. */
+  dwellId?: string;
+  /** The execution that starts the run, and the scope it starts with. */
+  initialState?: { owner: string; scopeSnapshot: Record<string, unknown> };
+  /** The systems the run is about, resolved at run start (see `resolveRunSubject`). Default: empty. */
+  subject?: RunSubject;
+  /** Insert the run as waiting (`pending`) behind the active one (`queued` mode). */
+  queued?: QueuedRunEvent;
+  /** Insert the run as already ended (`skipped`) and say why. */
+  skipped?: string;
+}
+
+/** A run waiting for the run before it. */
+export interface QueuedRun extends LoadedRun {
+  triggerPayloadVersion: number;
+  queuedEvent: QueuedRunEvent | null;
+}
+
+/** The dwell a run was to be started for has been fired or canceled already. */
+export class DwellGoneError extends Error {
+  constructor({ dwellId }: { dwellId: string }) {
+    super("This waiting period no longer exists.", { cause: { dwellId } });
+    this.name = "DwellGoneError";
+  }
 }
 
 export interface LoadedRun {
@@ -334,6 +515,8 @@ export interface LoadedRun {
   triggerEventId: string;
   triggerPayload: Record<string, unknown>;
   contextKey: string | null;
+  /** Null (or absent) for runs created before subjects existed. */
+  subject?: RunSubject | null;
   status: string;
   errorMessage: string | null;
   startedAt: Date;
@@ -362,7 +545,7 @@ export interface LoadedStep {
   finishedAt: Date | null;
 }
 
-export type WaitLockKind = "trigger" | "delay" | "until";
+export type WaitLockKind = "trigger" | "delay" | "until" | "retry";
 
 /**
  * Persisted config for a `kind: "until"` wait lock. The condition can be a
@@ -413,6 +596,9 @@ export interface LoadedWaitLock {
   filterTemplate: string | null;
   timeoutAt: Date | null;
   waitConfig: UntilWaitConfig | null;
+  /** When the wait was over, once it is (see `markWaitLockWoken`). */
+  wokenAt: Date | null;
+  wakePayload: Record<string, unknown> | null;
   createdAt: Date;
 }
 
@@ -426,8 +612,12 @@ export interface UpsertDwellInput {
   contextKey: string | null;
   armedStatus: string | null;
   payloadSnapshot: Record<string, unknown>;
+  /** The payload schema version `payloadSnapshot` was written at (default 1). */
+  payloadVersion?: number;
   actorSnapshot: Record<string, unknown>;
   fireAt: Date;
+  /** Replace a dwell that was armed before this time. */
+  restartBefore?: Date;
 }
 
 export interface LoadedDwell {
@@ -438,6 +628,7 @@ export interface LoadedDwell {
   contextKey: string | null;
   armedStatus: string | null;
   payloadSnapshot: Record<string, unknown>;
+  payloadVersion: number;
   actorSnapshot: Record<string, unknown>;
   fireAt: Date;
   createdAt: Date;
@@ -470,16 +661,18 @@ export interface DwellStore {
    * `(automationId, triggerId, contextKey)` key.
    *
    *   - No row exists → INSERT with the supplied `fireAt` + snapshot.
-   *   - A row already exists → preserve it UNCHANGED (same `fireAt`).
+   *   - A row already exists → preserve it UNCHANGED (same `fireAt`), unless it
+   *     was armed before `restartBefore`: what it waited on ended in between.
    *
    * This is the correct `for:` semantic: a re-fire while the dwell is
    * still armed must NOT push the deadline forward, or a continuously
    * re-firing trigger (e.g. a level-triggered numeric_state) would never
-   * elapse. A genuine recover-then-recur deletes the row first (via
-   * inverse-cancel / re-confirm), so a fresh window starts then.
+   * elapse.
    */
   arm(input: UpsertDwellInput): Promise<ArmDwellResult>;
   load(id: string): Promise<LoadedDwell | undefined>;
+  /** Every dwell armed for a context key, across automations. */
+  findByContextKey(contextKey: string): Promise<LoadedDwell[]>;
   /** Look up the single dwell for a key, if armed. */
   findByKey(
     automationId: string,
@@ -487,10 +680,9 @@ export interface DwellStore {
     contextKey: string | null,
   ): Promise<LoadedDwell | undefined>;
   /**
-   * Delete one dwell (cancellation / fire). Idempotent. Returns `true`
-   * only if THIS call deleted the row, so a caller can use the delete as
-   * an atomic claim: whoever gets `true` owns the fire, racing callers
-   * (a second pod, or the sweeper vs the queue consumer) get `false`.
+   * Delete one dwell (canceled, or decided not to fire). Idempotent. Returns
+   * `true` only if THIS call deleted the row. A dwell that starts a run is
+   * deleted by `RunStore.createRun` instead, together with the insert.
    */
   delete(id: string): Promise<boolean>;
   /** Delete by key (early cancel on the inverse signal). Idempotent. */
@@ -516,6 +708,8 @@ export interface RecordWindowInput {
   triggerId: string;
   eventId: string;
   contextKey: string | null;
+  /** Recording the same key again counts once (a redelivered event). */
+  dispatchKey?: string;
   /** When the qualifying occurrence happened (the recorded row's timestamp). */
   occurredAt: Date;
   /** Trailing sliding window, in minutes. */
@@ -541,7 +735,8 @@ export interface WindowStore {
    *      `every` → `newCount >= threshold`,
    *      `once`  → `newCount === threshold` (the crossing edge).
    *
-   * Single INSERT per claimed emission ⇒ no double-count across pods.
+   * An occurrence whose `dispatchKey` is recorded already is not added again; the
+   * answer is the one it got the first time.
    */
   recordAndCount(input: RecordWindowInput): Promise<boolean>;
   /** Delete occurrences older than `cutoff` — the sweeper's TTL prune. */

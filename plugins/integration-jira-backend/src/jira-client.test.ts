@@ -1,7 +1,10 @@
 import { describe, expect, it, beforeEach } from "bun:test";
+import { z } from "zod";
 
 import { buildSearchJql, createJiraClient } from "./jira-client";
-import type { Logger } from "@checkstack/backend-api";
+import { aiTriageFileJiraBug, jiraCommentTransitionOnRecovery } from "./automation-templates";
+import { jiraSearchIssuesConfigSchema } from "./automations";
+import type { Logger } from "@checkstack/common";
 
 /** Minimal no-op logger for tests */
 const testLogger: Logger = {
@@ -455,6 +458,32 @@ describe("createJiraClient", () => {
   });
 
   describe("transitionIssue", () => {
+    it("counts an issue in the target status as done when the transition is gone", async () => {
+      const inDone = [
+        { body: { transitions: [] } },
+        { body: { fields: { status: { id: "10001", name: "Done" } } } },
+      ];
+      const seq = setupFetchSequence([...inDone, ...inDone]);
+      const client = createJiraClient({
+        authMode: "cloud",
+        baseUrl: "https://mycompany.atlassian.net",
+        email: "user@example.com",
+        apiToken: "token",
+        logger: testLogger,
+      });
+      try {
+        expect(
+          await client.transitionIssue("OPS-1", "31", undefined, "done"),
+        ).toEqual({ alreadyApplied: true });
+        await expect(client.transitionIssue("OPS-1", "31")).rejects.toThrow(
+          'The issue is in "Done". Set the target status',
+        );
+        expect(seq.calls).toHaveLength(4);
+      } finally {
+        seq.restore();
+      }
+    });
+
     it("short-circuits when the issue is already in the target status", async () => {
       const seq = setupFetchSequence([
         {
@@ -632,10 +661,44 @@ describe("createJiraClient", () => {
       });
       const fields = await client.getFields("PROJ", "10001");
       expect(fetchFixture.calls[0].url).toBe(
-        "https://mycompany.atlassian.net/rest/api/3/issue/createmeta/PROJ/issuetypes/10001",
+        "https://mycompany.atlassian.net/rest/api/3/issue/createmeta/PROJ/issuetypes/10001?startAt=0&maxResults=200",
       );
       expect(fields.map((f) => f.key)).toEqual(["labels", "customfield_10010"]);
       expect(fields[0]?.name).toBe("Labels");
+    });
+
+    it("reads every page", async () => {
+      const originalFetch = globalThis.fetch;
+      const starts: number[] = [];
+      globalThis.fetch = (async (input: string | URL | Request) => {
+        const startAt = Number(new URL(String(input)).searchParams.get("startAt"));
+        starts.push(startAt);
+        return Response.json({
+          startAt,
+          maxResults: 50,
+          total: 120,
+          fields: Array.from({ length: Math.min(50, 120 - startAt) }, (_, i) => ({
+            fieldId: `customfield_${startAt + i}`,
+            name: `Field ${startAt + i}`,
+            required: false,
+          })),
+        });
+      }) as typeof fetch;
+      try {
+        const client = createJiraClient({
+          authMode: "cloud",
+          baseUrl: "https://mycompany.atlassian.net",
+          email: "u@e.com",
+          apiToken: "token",
+          logger: testLogger,
+        });
+        const fields = await client.getFields("PROJ", "10001");
+        expect(starts).toEqual([0, 50, 100]);
+        expect(fields).toHaveLength(120);
+        expect(fields.at(-1)?.key).toBe("customfield_119");
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
     });
 
     it("tolerates the paginated `values` key on the granular endpoint", async () => {
@@ -697,7 +760,7 @@ describe("createJiraClient", () => {
       });
       const fields = await client.getFields("PROJ", "10001");
       expect(fetchFixture.calls[0].url).toBe(
-        "https://jira.mycompany.com/rest/api/2/issue/createmeta/PROJ/issuetypes/10001",
+        "https://jira.mycompany.com/rest/api/2/issue/createmeta/PROJ/issuetypes/10001?startAt=0&maxResults=200",
       );
       // Entries surface via `fieldId` (no `key` on DC), preserving schema.
       expect(fields.map((f) => f.key)).toEqual(["labels", "customfield_10010"]);
@@ -776,11 +839,42 @@ describe("buildSearchJql", () => {
     );
   });
 
-  it("does not append a second ORDER BY when the raw JQL already has one", () => {
-    const jql = buildSearchJql({
-      projectKey: "PROJ",
-      jql: "status = Open ORDER BY updated ASC",
-    });
-    expect(jql).toBe('project = "PROJ" AND (status = Open ORDER BY updated ASC)');
+  it("keeps the raw JQL's own ORDER BY at the end of the query", () => {
+    expect(
+      buildSearchJql({ projectKey: "PROJ", jql: "status = Open OR status = New order  by updated ASC" }),
+    ).toBe('project = "PROJ" AND (status = Open OR status = New) order  by updated ASC');
+    expect(buildSearchJql({ jql: "project = OPS ORDER BY created" })).toBe(
+      "(project = OPS) ORDER BY created",
+    );
+    expect(buildSearchJql({ jql: "ORDER BY created" })).toBe("ORDER BY created");
+    expect(buildSearchJql({ projectKey: "PROJ", jql: "ORDER BY created" })).toBe(
+      'project = "PROJ" ORDER BY created',
+    );
+  });
+
+  it("treats the words order by inside a quoted value as text", () => {
+    expect(buildSearchJql({ jql: String.raw`summary ~ "the \"order by\" bug"` })).toBe(
+      String.raw`(summary ~ "the \"order by\" bug") ORDER BY created DESC`,
+    );
+    expect(buildSearchJql({ summaryContains: "order by" })).toBe(
+      'summary ~ "order by" ORDER BY created DESC',
+    );
+  });
+
+  it("finds a ticket in any open state for the shipped templates", () => {
+    const searches = [aiTriageFileJiraBug, jiraCommentTransitionOnRecovery].flatMap(({ definition }) =>
+      z
+        .array(z.object({ action: z.string().optional(), config: z.unknown().optional() }))
+        .parse(definition.actions)
+        .flatMap((step) => (step.action === "integration-jira.search_issues" ? [step.config] : [])),
+    );
+    expect(searches).toHaveLength(2);
+    for (const config of searches) {
+      const parsed = jiraSearchIssuesConfigSchema.parse(config);
+      const labels = parsed.labels?.replace("{{ trigger.payload.systemId }}", "a");
+      expect(buildSearchJql({ ...parsed, labels })).toBe(
+        'project = "REPLACE_PROJECT" AND labels = "checkstack-sys-a" AND (statusCategory != Done) ORDER BY created DESC',
+      );
+    }
   });
 });

@@ -1,0 +1,10 @@
+{
+  "package": "@checkstack/cache-redis-common",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "pluginMetadata": "const"
+    }
+  },
+  "patterns": []
+}

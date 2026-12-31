@@ -13,6 +13,7 @@
  * Requires CHECKSTACK_IT=1 and a reachable dev Postgres (skipped otherwise).
  */
 
+import { eq } from "drizzle-orm";
 import { describe, it, expect, beforeAll, afterAll } from "bun:test";
 import path from "node:path";
 import {
@@ -37,7 +38,7 @@ import { createStorage, sumSeverityBands } from "../storage";
 import { readStreamActivity } from "../storage/activity";
 import { createImportantEventRecorder } from "../events/recorder";
 import { createDrainEngine } from "../drain/engine";
-import { createPushTokenLookup } from "@checkstack/telemetry-backend";
+import { createPushTokenLookup } from "@checkstack/telemetry-backend-api";
 import { createIngestTokenCache } from "../api/token-cache";
 import { createIngestAuthenticator } from "./auth";
 import { LOGSTREAM_PUSH_SOURCE_TYPE_ID } from "./push/source-type";
@@ -46,7 +47,7 @@ import { createStreamConfigResolver } from "./stream-config";
 import { createIngestPipeline, type IngestPipeline } from "./pipeline";
 import { createInProcessFlushExecutor } from "./flush-executor";
 import { createLogstreamSatelliteCapabilityHandler } from "./satellite-handler";
-import type { SatelliteCapabilityHandler } from "@checkstack/satellite-backend";
+import type { SatelliteCapabilityHandler } from "@checkstack/satellite-backend-api";
 
 const MIGRATIONS = path.join(import.meta.dir, "..", "..", "drizzle");
 const STREAM = "sat-forward-stream";
@@ -70,14 +71,14 @@ function createInMemoryCacheManager(): CacheManager {
     return entry.value;
   };
   const provider: CacheProvider = {
-    get: async <T>(key: string) => live(key) as T | undefined,
-    set: async (key, value, ttlMs) => {
+    get: async <T>({ key }: { key: string }) => live(key) as T | undefined,
+    set: async ({ key, value, ttlMs }) => {
       store.set(key, { value, expiresAt: ttlMs ? Date.now() + ttlMs : 0 });
     },
-    delete: async (key) => {
+    delete: async ({ key }) => {
       store.delete(key);
     },
-    deleteByPrefix: async (prefix) => {
+    deleteByPrefix: async ({ prefix }) => {
       let removed = 0;
       for (const key of store.keys()) {
         if (key.startsWith(prefix)) {
@@ -87,7 +88,7 @@ function createInMemoryCacheManager(): CacheManager {
       }
       return removed;
     },
-    has: async (key) => live(key) !== undefined,
+    has: async ({ key }) => live(key) !== undefined,
   };
   return { getProvider: () => provider } as unknown as CacheManager;
 }
@@ -274,6 +275,35 @@ describe.skipIf(!isIntegrationEnabled())(
         grain: "minute",
       });
       expect(totals.error).toBe(2);
+    });
+
+    it("stores the lines of a flush in which a sender used unstorable text", async () => {
+      const outcome = await handler.handleTelemetryBatch!({
+        satelliteId: SATELLITE,
+        payload: wireBatch([
+          {
+            streamToken: tokenSecret2,
+            lines: [
+              toWireLogLine(line({ body: "plain failure", ts: NOW })),
+              toWireLogLine({
+                ...line({ body: "nul \u0000 and half \uD83D", ts: NOW }),
+                attributes: { "key\u0000": "value\u0000" },
+              }),
+            ],
+          },
+        ]),
+      });
+      expect(outcome).toMatchObject({ accepted: 2, rejected: 0 });
+      await pipeline.flushNow();
+
+      const rows = await db
+        .select({ body: schema.logEvents.body })
+        .from(schema.logEvents)
+        .where(eq(schema.logEvents.streamId, STREAM2));
+      expect(rows.map((row) => row.body).toSorted()).toEqual([
+        "nul \uFFFD and half \uFFFD",
+        "plain failure",
+      ]);
     });
 
     it("attributes per-group in-transit drops to each stream's OWN activity row", async () => {

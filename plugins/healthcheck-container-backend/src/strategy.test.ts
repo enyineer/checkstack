@@ -44,11 +44,11 @@ describe("ContainerHealthCheckStrategy", () => {
       }),
     );
 
-    const connected = await strategy.createClient({
+    const connected = await strategy.createClient({ config: {
       endpoint: "http://socket-proxy:2375",
       container: "web",
       timeout: 1000,
-    });
+    } });
 
     const inspect = await connected.client.exec({ type: "inspect" });
     expect(inspect).toMatchObject({ type: "inspect", running: true });
@@ -65,11 +65,11 @@ describe("ContainerHealthCheckStrategy", () => {
       fetchStub({ "/_ping": { status: 502 } }),
     );
     await expect(
-      strategy.createClient({
+      strategy.createClient({ config: {
         endpoint: "http://socket-proxy:2375",
         container: "web",
         timeout: 1000,
-      }),
+      } }),
     ).rejects.toThrow();
   });
 
@@ -80,11 +80,11 @@ describe("ContainerHealthCheckStrategy", () => {
       fetchStub({ "/_ping": { status: 200 } }),
     );
     await expect(
-      strategy.createClient({
+      strategy.createClient({ config: {
         endpoint: "   ",
         container: "web",
         timeout: 1000,
-      }),
+      } }),
     ).rejects.toThrow("Rendered endpoint is empty");
   });
 
@@ -95,11 +95,11 @@ describe("ContainerHealthCheckStrategy", () => {
       fetchStub({ "/_ping": { status: 200 } }),
     );
     await expect(
-      strategy.createClient({
+      strategy.createClient({ config: {
         endpoint: "http://socket-proxy:2375",
         container: "   ",
         timeout: 1000,
-      }),
+      } }),
     ).rejects.toThrow("Rendered container is empty");
   });
 });

@@ -127,7 +127,7 @@ describe("buildAccountSessionList", () => {
     });
   });
 
-  it("lists a client that only holds tokens (no consent) and labels it by id", () => {
+  it("lists a client that only holds tokens (no consent) and never by its id", () => {
     const list = buildAccountSessionList({
       sessions: [],
       consents: [],
@@ -144,7 +144,7 @@ describe("buildAccountSessionList", () => {
     });
     expect(list[0]).toMatchObject({
       id: "anon",
-      label: "anon",
+      label: "Unknown application",
       offlineAccess: false,
       expiresAt: at("2026-12-04T13:00:00Z"),
     });

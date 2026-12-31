@@ -16,13 +16,10 @@
  * The module is deliberately pure (no DB, no oRPC) and takes injectable
  * runners so it can be unit-tested without spawning a real subprocess.
  */
-import {
-  defaultEsmScriptRunner,
-  defaultShellScriptRunner,
-  type EsmScriptRunner,
-  type ShellScriptRunner,
-} from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+
+import { defaultEsmScriptRunner, defaultShellScriptRunner, type EsmScriptRunner, type ShellScriptRunner } from "@checkstack/backend-api/sandbox";
+import { extractErrorMessage, SYSTEM_ACTOR } from "@checkstack/common";
+import type { IntegrationScriptContext } from "@checkstack/sdk/integration";
 import {
   maskScriptRunOutput,
   buildTestSecretEnv,
@@ -114,7 +111,7 @@ export interface ScriptTestDeps {
 export { buildTestSecretEnv, secretTestPlaceholder } from "@checkstack/secrets-common";
 
 // =============================================================================
-// CONTEXT NORMALISATION
+// CONTEXT NORMALIZATION
 // =============================================================================
 
 /**
@@ -124,16 +121,18 @@ export { buildTestSecretEnv, secretTestPlaceholder } from "@checkstack/secrets-c
  */
 export function buildScriptContext(
   context: ScriptTestContext | undefined,
-): Record<string, unknown> {
+): IntegrationScriptContext {
   return {
     trigger: {
+      id: "test-trigger",
+      actor: SYSTEM_ACTOR,
       event: context?.trigger?.event ?? "",
       payload: context?.trigger?.payload ?? {},
     },
     artifacts: context?.artifacts ?? {},
     var: context?.var ?? {},
     ...(context?.repeat ? { repeat: context.repeat } : {}),
-    // A test run has no real automation identity; surface stable
+    // A test run has no real trigger or automation identity; surface stable
     // placeholder values so `context.automation.runId` is non-null.
     automation: {
       runId: "test-run",
@@ -205,7 +204,7 @@ export async function runScriptTest({
       if (res.timedOut) {
         return mask({
           stdout: res.stdout,
-          stderr: res.stderr,
+          stderr: [res.stderr, res.notice].filter(Boolean).join("\n"),
           exitCode: res.exitCode,
           durationMs,
           timedOut: true,
@@ -214,14 +213,15 @@ export async function runScriptTest({
       }
       return mask({
         stdout: res.stdout,
-        stderr: res.stderr,
+        stderr: [res.stderr, res.notice].filter(Boolean).join("\n"),
         exitCode: res.exitCode,
         durationMs,
         timedOut: false,
         error:
-          res.exitCode === 0
+          res.error ??
+          (res.exitCode === 0
             ? undefined
-            : `Shell script exited with code ${res.exitCode}`,
+            : `Shell script exited with code ${res.exitCode}`),
       });
     }
 

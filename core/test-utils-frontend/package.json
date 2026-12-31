@@ -1,9 +1,11 @@
 {
   "name": "@checkstack/test-utils-frontend",
   "version": "0.1.5",
+  "description": "Test a frontend plugin as the person who opens it: renderPlugin, personas, typed API mocks and the Bun test setup.",
   "license": "Elastic-2.0",
   "checkstack": {
-    "type": "tooling"
+    "type": "tooling",
+    "publicApi": true
   },
   "type": "module",
   "sideEffects": [
@@ -21,20 +23,29 @@
     }
   },
   "dependencies": {
-    "@happy-dom/global-registrator": "^21.0.4",
-    "@testing-library/react": "^16.0.0",
-    "@testing-library/dom": "^10.0.0",
-    "@testing-library/jest-dom": "^6.0.0"
+    "@checkstack/common": "workspace:*",
+    "@checkstack/frontend-api": "workspace:*",
+    "@checkstack/test-dom-setup": "workspace:*",
+    "@checkstack/ui": "workspace:*",
+    "@testing-library/react": "^16.0.0"
   },
   "peerDependencies": {
-    "react": "19.2.7",
-    "@playwright/test": "^1.60.0"
+    "@playwright/test": "^1.60.0",
+    "@tanstack/react-query": "^5.100.14",
+    "react": "^19.2.0",
+    "react-router": "^8.5.1"
+  },
+  "peerDependenciesMeta": {
+    "@playwright/test": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "typescript": "^5.0.0",
     "@types/react": "^19.0.0",
     "@checkstack/tsconfig": "workspace:*",
-    "@checkstack/scripts": "workspace:*"
+    "@checkstack/scripts": "workspace:*",
+    "zod": "^4.2.1"
   },
   "scripts": {
     "typecheck": "tsgo -b",

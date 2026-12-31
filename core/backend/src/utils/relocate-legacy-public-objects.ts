@@ -1,6 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
+import { getTableName, is } from "drizzle-orm";
+import { PgTable } from "drizzle-orm/pg-core";
 import { z } from "zod";
+import * as coreSchema from "../schema";
 
 /**
  * Relocate a plugin's objects that were left in `public` by pre-isolation
@@ -35,9 +38,21 @@ import { z } from "zod";
  * exists in `public` on an upgrading database when its `DROP` migration is
  * pending; including it here means it gets moved into the plugin schema first,
  * so the unqualified `DROP TABLE` resolves under the strict search_path.
+ *
+ * Matching is by NAME, so it only holds for plugins that existed before schema
+ * isolation: `runPluginMigrations` skips this step for plugins an administrator
+ * installed. The platform's own tables live in `public` for good and are never
+ * moved, whatever a plugin calls its tables.
  */
 
-/** Minimal pooled-client surface this helper needs (modelled on `pg.PoolClient`). */
+/** Names of the tables the platform itself keeps in `public`. */
+const CORE_TABLE_NAMES: ReadonlySet<string> = new Set(
+  Object.values(coreSchema).flatMap((entry) =>
+    is(entry, PgTable) ? [getTableName(entry)] : [],
+  ),
+);
+
+/** Minimal pooled-client surface this helper needs (modeled on `pg.PoolClient`). */
 export interface RelocationClient {
   query<T = Record<string, unknown>>(
     queryText: string,
@@ -135,7 +150,7 @@ const ALTER_KEYWORD_BY_RELKIND: Record<string, string> = {
 export async function relocateLegacyPublicObjects({
   client,
   schema,
-  owned,
+  owned: declared,
 }: {
   client: RelocationClient;
   schema: string;
@@ -143,6 +158,11 @@ export async function relocateLegacyPublicObjects({
 }): Promise<{ moved: string[] }> {
   const moved: string[] = [];
   if (schema === "public") return { moved };
+  // Every table has a row type of the same name, so types are filtered as well.
+  const owned: PluginOwnedObjects = {
+    relations: declared.relations.filter((name) => !CORE_TABLE_NAMES.has(name)),
+    types: declared.types.filter((name) => !CORE_TABLE_NAMES.has(name)),
+  };
 
   const target = quoteIdent(schema);
 

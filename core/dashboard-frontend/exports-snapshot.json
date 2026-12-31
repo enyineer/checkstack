@@ -1,0 +1,11 @@
+{
+  "package": "@checkstack/dashboard-frontend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "dashboardPlugin": "const",
+      "default": "const"
+    }
+  },
+  "patterns": []
+}

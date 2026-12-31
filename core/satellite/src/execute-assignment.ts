@@ -1,21 +1,28 @@
+import { z } from "zod";
 import type {
   SatelliteAssignment,
   ResultMessage,
   SatelliteEnvironment,
 } from "@checkstack/satellite-common";
+import { extractErrorMessage, type Logger } from "@checkstack/common";
 import type {
   CollectorRunContext,
   HealthCheckRegistry,
   CollectorRegistry,
-  Logger,
-} from "@checkstack/backend-api";
-import { runHealthCheckCollection } from "@checkstack/healthcheck-execution";
+} from "@checkstack/healthcheck-backend-api";
+import { describeTransportFailure } from "@checkstack/backend-api";
+import {
+  DEFAULT_CHECK_TIMEOUT_MS,
+  runHealthCheckCollection,
+} from "@checkstack/healthcheck-execution";
+import { COLLECTOR_ERROR_KEY } from "@checkstack/healthcheck-common";
 import { buildRunContext } from "./run-context";
 import {
   hasUnresolvedConfigSecrets,
   assertConfigSecretsResolved,
   applyConfigSecretValues,
 } from "./config-secrets";
+import { ConnectionLostError } from "./connection-lost";
 
 /** Whether a collector config declares a non-empty secretEnv mapping. */
 function declaresSecretEnv(config: Record<string, unknown>): boolean {
@@ -27,6 +34,59 @@ function declaresSecretEnv(config: Record<string, unknown>): boolean {
   );
 }
 
+/** Every collector config is an object; anything else must not reach one. */
+const collectorConfigSchema = z.record(z.string(), z.unknown());
+
+/** An item's secret env, or why it could not be delivered. */
+type DeliveredSecretEnv = { env: Record<string, string> } | { error: unknown };
+
+type RequestRunSecrets = (input: {
+  configId: string;
+  collectorId: string;
+  runId: string;
+}) => Promise<Record<string, string>>;
+
+/**
+ * Fetch the secret env of every item that declares one, before anything is
+ * probed: waiting for the core must not count against the check's timeout, and
+ * a lost connection ends the run while the target is still untouched. The
+ * values are held in memory for this run and never persisted.
+ */
+async function requestSecretEnvs({
+  assignment,
+  requestRunSecrets,
+}: {
+  assignment: SatelliteAssignment;
+  requestRunSecrets: RequestRunSecrets;
+}): Promise<Map<string, DeliveredSecretEnv>> {
+  const declaring = (assignment.collectors ?? []).filter((entry) =>
+    declaresSecretEnv(entry.config),
+  );
+  const delivered = await Promise.all(
+    declaring.map(async (entry): Promise<[string, DeliveredSecretEnv]> => {
+      try {
+        const env = await requestRunSecrets({
+          configId: assignment.configId,
+          collectorId: entry.id,
+          runId: crypto.randomUUID(),
+        });
+        return [entry.id, { env }];
+      } catch (error) {
+        if (error instanceof ConnectionLostError) throw error;
+        return [entry.id, { error }];
+      }
+    }),
+  );
+  return new Map(delivered);
+}
+
+/**
+ * Run one assignment for one environment and return the result to report.
+ *
+ * Throws {@link ConnectionLostError} when the connection to the core went away
+ * while the run waited for its secrets. The target was not contacted then, so
+ * there is nothing to report about it.
+ */
 export async function executeAssignment(
   assignment: SatelliteAssignment,
   environment: SatelliteEnvironment | null,
@@ -35,11 +95,7 @@ export async function executeAssignment(
      * Request a collector run's resolved secret env from core (JIT). Throws
      * on delivery/resolution failure so the collector fails clearly.
      */
-    requestRunSecrets: (input: {
-      configId: string;
-      collectorId: string;
-      runId: string;
-    }) => Promise<Record<string, string>>;
+    requestRunSecrets: RequestRunSecrets;
     /**
      * Request the assignment's resolved CONFIG secrets from core (JIT):
      * `x-secret` strategy/collector config fields the relayed assignment
@@ -63,6 +119,7 @@ export async function executeAssignment(
   const { healthCheckRegistry, collectorRegistry, logger } = runtime;
   const strategy = healthCheckRegistry.getStrategy(assignment.strategyId);
   if (!strategy) {
+    const message = `This satellite does not know the check type "${assignment.strategyId}". Update the satellite to the version of Checkstack.`;
     return {
       type: "result",
       configId: assignment.configId,
@@ -74,10 +131,10 @@ export async function executeAssignment(
       result: {
         status: "unhealthy",
         latencyMs: 0,
-        message: `Strategy ${assignment.strategyId} not found in satellite`,
+        message,
         metadata: {
           connected: false,
-          error: `Strategy ${assignment.strategyId} not found in satellite`,
+          error: message,
         },
       },
     };
@@ -131,14 +188,26 @@ export async function executeAssignment(
     // run rather than probe the target with the opaque marker as a credential.
     assertConfigSecretsResolved({
       config: strategyConfig,
-      label: `Health check ${assignment.configId} strategy`,
+      label: "This health check",
     });
     for (const entry of assignment.collectors ?? []) {
       assertConfigSecretsResolved({
         config: collectorConfigOverrides.get(entry.id) ?? entry.config,
-        label: `Health check ${assignment.configId} collector ${entry.id}`,
+        label: `Check item "${entry.collectorId}" of this health check`,
       });
     }
+
+    // The current shape, whatever version the core sent (an older core relays
+    // the config as stored). It also applies the same defaults, the timeout
+    // included, that a local run gets.
+    const currentStrategyConfig = await strategy.config.parseStoredAssumingV1({
+      rawData: strategyConfig,
+    });
+
+    const secretEnvs = await requestSecretEnvs({
+      assignment,
+      requestRunSecrets: deps.requestRunSecrets,
+    });
 
     // Build the client, render `{{ ... }}` templates, and run the collectors
     // through the SHARED engine - the SAME code path the core queue executor
@@ -154,7 +223,8 @@ export async function executeAssignment(
       NonNullable<SatelliteAssignment["collectors"]>[number]
     >({
       strategy,
-      strategyConfig,
+      strategyConfig: currentStrategyConfig,
+      timeoutMs: currentStrategyConfig.timeout ?? DEFAULT_CHECK_TIMEOUT_MS,
       collectors: assignment.collectors ?? [],
       runContext,
       pluginId: assignment.strategyId,
@@ -162,21 +232,23 @@ export async function executeAssignment(
       hooks: {
         getCollector: (entry) =>
           collectorRegistry.getCollector(entry.collectorId),
-        storageKeyOf: (entry) => entry.id,
-        // JIT run-secret (secretEnv) fetch, only for collectors that declare
-        // one. Held in memory for this run; never persisted.
-        resolveSecretEnv: async (entry) =>
-          declaresSecretEnv(entry.config)
-            ? deps.requestRunSecrets({
-                configId: assignment.configId,
-                collectorId: entry.id,
-                runId: crypto.randomUUID(),
-              })
-            : undefined,
-        // Config secrets were resolved up front; hand the engine the resolved
-        // override (or the raw entry) as the pre-template config.
-        prepareCollectorConfig: async (entry) =>
-          collectorConfigOverrides.get(entry.id) ?? entry.config,
+        // Fetched up front; a failed delivery fails exactly its own item.
+        resolveSecretEnv: async (entry) => {
+          const delivered = secretEnvs.get(entry.id);
+          if (delivered && "error" in delivered) throw delivered.error;
+          return delivered?.env;
+        },
+        // Config secrets were resolved up front. Migrate and validate the
+        // config like the core does: a collector must never run with a shape
+        // it does not know.
+        prepareCollectorConfig: async (entry, registered) => {
+          const parsed = await registered.collector.config.parseStoredAssumingV1(
+            {
+              rawData: collectorConfigOverrides.get(entry.id) ?? entry.config,
+            },
+          );
+          return collectorConfigSchema.parse(parsed);
+        },
         mapResult: ({ entry, collectorResult }) => ({
           storageKey: entry.id,
           success: !collectorResult.error,
@@ -188,17 +260,18 @@ export async function executeAssignment(
             // `_collectorError` like a local one (the core evaluates assertions
             // on ingest and sets `_assertionFailed` there). Without this the
             // satellite silently dropped the error annotation.
-            _collectorError: collectorResult.error,
+            [COLLECTOR_ERROR_KEY]: collectorResult.error,
             ...(collectorResult.result as Record<string, unknown>),
           },
         }),
         mapError: ({ entry, error }) => ({
           storageKey: entry.id,
           success: false,
-          error: String(error),
+          error: extractErrorMessage(error),
           storedResult: {
             _collectorId: entry.collectorId,
-            error: String(error),
+            [COLLECTOR_ERROR_KEY]: extractErrorMessage(error),
+            _transport: describeTransportFailure(error),
           },
         }),
       },
@@ -207,9 +280,9 @@ export async function executeAssignment(
     const status = outcome.hasCollectorError ? "unhealthy" : "healthy";
     const latencyMs = outcome.latencyMs;
 
-    if (!outcome.connected) {
-      // The transport client could not be built: a genuine connection failure,
-      // not an application result. Mirrors the pre-extraction catch-path shape.
+    if (outcome.aborted) {
+      // The transport client could not be built, or the hard timeout fired: a
+      // genuine transport failure, not an application result.
       const message = outcome.errorMessage ?? "Connection failed";
       return {
         type: "result",
@@ -223,7 +296,19 @@ export async function executeAssignment(
           status: "unhealthy",
           latencyMs,
           message,
-          metadata: { connected: false, error: message },
+          metadata: {
+            connected: outcome.connected,
+            error: message,
+            transport: {
+              ...describeTransportFailure(outcome.abortError ?? message),
+              // With secrets in the config the address could hold one, and only
+              // the core can mask it: it then names the address when read.
+              ...(outcome.target && !hasUnresolvedConfigSecrets({ config: assignment.config })
+                ? { target: outcome.target }
+                : {}),
+              message,
+            },
+          },
         },
       };
     }
@@ -243,7 +328,7 @@ export async function executeAssignment(
         latencyMs,
         message: outcome.errorMessage
           ? `Check failed: ${outcome.errorMessage}`
-          : `Completed in ${latencyMs}ms`,
+          : `Completed in ${latencyMs.toLocaleString("en-US")} ms`,
         metadata: {
           connected: true,
           connectionTimeMs: outcome.connectionTimeMs,
@@ -258,6 +343,7 @@ export async function executeAssignment(
       },
     };
   } catch (error) {
+    if (error instanceof ConnectionLostError) throw error;
     // A PRE-run failure (config-secret delivery, or a fail-closed assertion).
     // The engine itself never throws - it returns an outcome - so reaching here
     // means the probe never started.
@@ -272,10 +358,10 @@ export async function executeAssignment(
       result: {
         status: "unhealthy",
         latencyMs: 0,
-        message: String(error),
+        message: extractErrorMessage(error),
         metadata: {
           connected: false,
-          error: String(error),
+          error: extractErrorMessage(error),
         },
       },
     };

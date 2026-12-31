@@ -1,6 +1,7 @@
 import React from "react";
 import { cn, Tooltip } from "@checkstack/ui";
 import { toCapabilityBadges } from "../lib/capabilities";
+import { useCapabilityDescriptions } from "../lib/useCapabilityDescriptions";
 
 export interface CapabilityBadgesProps {
   /** The satellite's advertised capability ids. */
@@ -15,9 +16,9 @@ export interface CapabilityBadgesProps {
 }
 
 /**
- * Compact, wrapping row of capability pills for the satellite list and mobile
+ * Compact, wrapping row of capability tags for the satellite list and mobile
  * card. Known capabilities carry a Tooltip explainer (accessible, keyboard
- * focusable); unrecognised ids render as a plain outline pill so version skew
+ * focusable); unrecognized ids render as a dashed outline tag so version skew
  * degrades gracefully. Purely presentational - the id -> label/description
  * mapping lives in `../lib/capabilities`.
  */
@@ -26,13 +27,14 @@ export const CapabilityBadges: React.FC<CapabilityBadgesProps> = ({
   showEmpty = true,
   className,
 }) => {
-  const badges = toCapabilityBadges(capabilities);
+  const described = useCapabilityDescriptions();
+  const badges = toCapabilityBadges({ capabilities, described });
 
   if (badges.length === 0) {
     if (!showEmpty) return null;
     return (
       <span className={cn("text-xs text-muted-foreground", className)}>
-        None advertised
+        No extra features reported
       </span>
     );
   }
@@ -43,10 +45,10 @@ export const CapabilityBadges: React.FC<CapabilityBadgesProps> = ({
         const pill = (
           <span
             className={cn(
-              "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium",
+              "inline-flex items-center rounded border px-1.5 py-0.5 text-xs font-medium",
               badge.known
-                ? "bg-info/10 text-info"
-                : "border border-border text-muted-foreground",
+                ? "border-border bg-surface-inset text-foreground"
+                : "border-dashed border-border text-muted-foreground",
             )}
           >
             {badge.label}

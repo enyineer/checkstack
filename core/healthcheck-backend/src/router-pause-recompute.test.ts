@@ -1,6 +1,6 @@
 import { describe, it, expect, mock, beforeEach } from "bun:test";
 import { createHealthCheckRouter } from "./router";
-import { createMockRpcContext } from "@checkstack/backend-api";
+import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { call } from "@orpc/server";
 import { createStubHealthCheckCache } from "./cache-test-stub";
 
@@ -44,7 +44,7 @@ function createMockDb(systemIdsForConfig: string[]) {
   });
   const updateWhereMock = mock(() => Promise.resolve());
   const updateSetMock = mock(() => ({ where: updateWhereMock }));
-  return {
+  const db = {
     select: mock(() => ({ from: mock(() => fromResult) })),
     update: mock(() => ({ set: updateSetMock })),
     insert: mock(() => ({
@@ -56,7 +56,10 @@ function createMockDb(systemIdsForConfig: string[]) {
     })),
     delete: mock(() => ({ where: mock(() => Promise.resolve()) })),
     execute: mock(() => Promise.resolve()),
+    // The pause/resume write runs in its own transaction (the tx is the db).
+    transaction: async <R,>(fn: (tx: unknown) => Promise<R>) => fn(db),
   };
+  return db;
 }
 
 function buildRouter(
@@ -72,15 +75,12 @@ function buildRouter(
       database: createMockDb(systemIdsForConfig) as never,
       registry: { getStrategy: mock(() => undefined) } as never,
       collectorRegistry: { getCollector: mock(() => undefined) } as never,
-      gitOpsClient: {
-        getProvenance: mock(() => Promise.resolve(null)),
-      } as never,
       signalService: {
         broadcast: mock(() => Promise.resolve()),
       } as never,
       getEmitHook: () => undefined,
       cache: passthroughCache,
-      configService: {
+      settings: {
         get: mock(async () => undefined),
         set: mock(async () => {}),
       } as never,

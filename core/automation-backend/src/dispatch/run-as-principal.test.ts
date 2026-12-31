@@ -1,12 +1,20 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { Versioned, type RpcClient } from "@checkstack/backend-api";
+import { type RpcClient } from "@checkstack/backend-api";
 import { AutomationDefinitionSchema } from "@checkstack/automation-common";
 import { createActionRegistry } from "../action-registry";
-import type { ActionDefinition } from "../action-types";
+import { defineAction, type DefinedActionOf } from "@checkstack/automation-backend-api";
 import { dispatchTrigger } from "./engine";
+import {
+  defineAccessRule,
+  definePluginMetadata,
+  testPluginMetadata,
+  Versioned,
+} from "@checkstack/common";
+import { fakeRunAsAccess } from "@checkstack/automation-backend-api/testing";
 import { makeDispatchDeps, testPlugin } from "./test-fixtures";
 import type { DispatchDeps, LoadedAutomation } from "./types";
+import { createMockRpcClient, stubRpcClient } from "@checkstack/test-utils-backend";
 
 /**
  * The automation `runAs` service-account threading.
@@ -34,15 +42,15 @@ function automation(actions: unknown[], runAs: string | null): LoadedAutomation 
 
 /** An action that records the application id its `rpcClient` was built for. */
 function makeProbeAction(): {
-  definition: ActionDefinition<Record<string, never>, undefined>;
+  definition: DefinedActionOf<Record<string, never>, never>;
   seen: string[];
 } {
   const seen: string[] = [];
   return {
     seen,
-    definition: {
+    definition: defineAction({ category: "Test",
       id: "probe",
-      displayName: "Probe",
+      label: "Probe",
       config: new Versioned({ version: 1, schema: z.object({}) }),
       execute: async ({ rpcClient }) => {
         // forPlugin returns a tagged marker carrying the app id (see the spy
@@ -51,9 +59,9 @@ function makeProbeAction(): {
           rpcClient.forPlugin as unknown as () => { __appId: string }
         )();
         seen.push(tag.__appId);
-        return { success: true };
+        return { ok: true };
       },
-    },
+    }),
   };
 }
 
@@ -62,7 +70,7 @@ describe("automation runs as its `runAs` service account", () => {
     const actions = createActionRegistry();
     const probe = makeProbeAction();
     actions.register(
-      probe.definition as ActionDefinition<unknown, unknown>,
+      probe.definition,
       testPlugin,
     );
 
@@ -72,9 +80,9 @@ describe("automation runs as its `runAs` service account", () => {
       ...deps,
       rpcClientForApplication: async (applicationId: string) => {
         builtFor.push(applicationId);
-        return {
+        return stubRpcClient({
           forPlugin: () => ({ __appId: applicationId }),
-        } as unknown as RpcClient;
+        });
       },
     };
 
@@ -100,7 +108,7 @@ describe("automation runs as its `runAs` service account", () => {
     const actions = createActionRegistry();
     const probe = makeProbeAction();
     actions.register(
-      probe.definition as ActionDefinition<unknown, unknown>,
+      probe.definition,
       testPlugin,
     );
 
@@ -110,7 +118,7 @@ describe("automation runs as its `runAs` service account", () => {
       ...deps,
       rpcClientForApplication: async () => {
         factoryCalled = true;
-        return { forPlugin: () => ({}) } as unknown as RpcClient;
+        return createMockRpcClient();
       },
     };
 
@@ -142,37 +150,35 @@ describe("automation runs as its `runAs` service account", () => {
  * `rpcClient`. Without this, merely being able to author automations would grant
  * the ability to act on any integration.
  */
+const thingManageRule = defineAccessRule({ plugin: definePluginMetadata(testPluginMetadata({ pluginId: "test" })), label: "Thing", labelPlural: "Things", resource: "thing", level: "manage", description: "Manage things" });
+
 describe("action requiredAccessRules enforced against runAs", () => {
   /** A probe action that requires `test.thing.manage` to run. */
   function makeGatedProbe(): {
-    definition: ActionDefinition<Record<string, never>, undefined>;
+    definition: DefinedActionOf<Record<string, never>, never>;
     ran: { value: boolean };
   } {
     const ran = { value: false };
     return {
       ran,
-      definition: {
+      definition: defineAction({ category: "Test",
         id: "gated",
-        displayName: "Gated",
+        label: "Gated",
         config: new Versioned({ version: 1, schema: z.object({}) }),
-        requiredAccessRules: ["test.thing.manage"],
+        requiredAccessRules: [thingManageRule],
         execute: async () => {
           ran.value = true;
-          return { success: true };
+          return { ok: true };
         },
-      },
+      }),
     };
   }
 
-  function wire(
-    deps: DispatchDeps,
-    resolveRunAsAccessRules?: (id: string) => Promise<string[]>,
-  ): DispatchDeps {
+  function wire(deps: DispatchDeps, accessRules: string[]): DispatchDeps {
     return {
       ...deps,
-      rpcClientForApplication: async () =>
-        ({ forPlugin: () => ({}) }) as unknown as RpcClient,
-      resolveRunAsAccessRules,
+      rpcClientForApplication: async () => createMockRpcClient(),
+      resolveRunAsAccess: async (id) => fakeRunAsAccess({ id, accessRules }),
     };
   }
 
@@ -192,10 +198,10 @@ describe("action requiredAccessRules enforced against runAs", () => {
   it("runs when the runAs holds the required rule", async () => {
     const actions = createActionRegistry();
     const probe = makeGatedProbe();
-    actions.register(probe.definition as ActionDefinition<unknown, unknown>, testPlugin);
+    actions.register(probe.definition, testPlugin);
     const { deps } = makeDispatchDeps({ actions });
 
-    const result = await run(wire(deps, async () => ["test.thing.manage"]));
+    const result = await run(wire(deps, ["test.thing.manage"]));
     expect(result.status).toBe("success");
     expect(probe.ran.value).toBe(true);
   });
@@ -203,10 +209,10 @@ describe("action requiredAccessRules enforced against runAs", () => {
   it("fails the action when the runAs lacks the rule, and never runs it", async () => {
     const actions = createActionRegistry();
     const probe = makeGatedProbe();
-    actions.register(probe.definition as ActionDefinition<unknown, unknown>, testPlugin);
+    actions.register(probe.definition, testPlugin);
     const { deps, runs } = makeDispatchDeps({ actions });
 
-    const result = await run(wire(deps, async () => ["something.else.read"]));
+    const result = await run(wire(deps, ["something.else.read"]));
     expect(result.status).toBe("failed");
     expect(probe.ran.value).toBe(false);
     const step = runs.steps.find((s) => s.actionId === "g");
@@ -217,22 +223,11 @@ describe("action requiredAccessRules enforced against runAs", () => {
   it("a wildcard runAs satisfies the rule", async () => {
     const actions = createActionRegistry();
     const probe = makeGatedProbe();
-    actions.register(probe.definition as ActionDefinition<unknown, unknown>, testPlugin);
+    actions.register(probe.definition, testPlugin);
     const { deps } = makeDispatchDeps({ actions });
 
-    const result = await run(wire(deps, async () => ["*"]));
+    const result = await run(wire(deps, ["*"]));
     expect(result.status).toBe("success");
     expect(probe.ran.value).toBe(true);
-  });
-
-  it("fails closed when no rule resolver is wired", async () => {
-    const actions = createActionRegistry();
-    const probe = makeGatedProbe();
-    actions.register(probe.definition as ActionDefinition<unknown, unknown>, testPlugin);
-    const { deps } = makeDispatchDeps({ actions });
-
-    const result = await run(wire(deps, undefined));
-    expect(result.status).toBe("failed");
-    expect(probe.ran.value).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 ---
-title: Stream to system links
-description: How log, metric, and trace streams link to catalog systems - the shared contract, the readable-guard, service-name suggestions, and the catalog surfaces they light up.
+title: "Stream to system links"
+description: "How log, metric and trace streams link to catalog systems: the shared contract, the readable guard and the places a link shows up."
 ---
 
 Observability streams and catalog systems are connected through EXPLICIT
@@ -24,16 +24,16 @@ listLinkedStreamStatuses({ systemIds })  // -> { matches: [...] } (bulk)
 ```
 
 - `listSystemLinks` / `setSystemLinks` are scoped by the STREAM
-  (`instanceAccess: { idParam: "streamId" }`, read/manage).
+  (`instanceAccess: { by: "id", idParam: "streamId" }`, read/manage).
 - The write additionally verifies the caller can READ every NEWLY ADDED
   system (the diff against the persisted set), using a USER-scoped catalog
-  client (the handler re-enters the router as the caller, one `getSystems`
+  client (the handler re-enters the router as the caller, one `listSystems`
   membership pass) BEFORE anything persists - a stream manager cannot
   expose a system they cannot see. Retained and removed links need no
   readability, so a manager is never dead-locked by a link a
   broader-privileged user authorized earlier.
-- The two reverse lookups are post-filtered to the caller's readable
-  streams (`listKey`), so the system page and dashboard only ever reveal
+- The two reverse lookups are filtered to the caller's readable
+  streams in the query (`listFilter`), so the system page and dashboard only ever reveal
   streams the viewer may read.
 
 Storage is a per-plugin junction table with a bare-text `systemId` (no
@@ -42,10 +42,33 @@ and `system_health_checks`).
 
 ## The link editor and suggestions
 
-The shared editor is `StreamSystemLinksEditor` from
-`@checkstack/catalog-frontend`: a controlled system picker plus a
-"Suggested from observed service names" affordance. Each stream plugin
-embeds it in its Settings tab and supplies its own suggestion source:
+The editor is `StreamSystemLinksEditor` in `@checkstack/catalog-frontend`: a
+controlled system picker plus a "Suggested from observed service names"
+affordance. Stream plugins never import it: telemetry owns
+`StreamSystemLinksSlot` (`@checkstack/telemetry-common`) and renders it through
+`StreamLinkedSystems` (`@checkstack/telemetry-frontend`), and the catalog fills
+it. Telemetry keeps the draft, so the links are saved by the one save bar of the
+Settings tab together with everything else; the filler only draws the picker and
+reports changes. Each plugin supplies its own suggestions:
+
+```tsx
+import { ExtensionSlot } from "@checkstack/frontend-api";
+import { StreamSystemLinksSlot } from "@checkstack/telemetry-common";
+
+<ExtensionSlot
+  slot={StreamSystemLinksSlot}
+  context={{
+    streamId,
+    savedSystemIds, // what is stored, undefined while loading
+    systemIds, // what is on screen, not saved yet
+    onSystemIdsChange,
+    disabled,
+    canManage,
+    description: "Systems whose pages show this stream.",
+    suggestions,
+  }}
+/>;
+```
 
 - tracestream: `listServices({ streamId })` (the service catalog).
 - metricstream: label values of `service.name` / `service_name`, sampled
@@ -59,18 +82,35 @@ operator explicitly clicks to add; nothing is ever auto-applied.
 
 ## Catalog surfaces
 
-- **System detail page**: each stream plugin fills `SystemDetailsSlot`
-  with a compact card (Logs / Metrics / Traces) listing the system's
-  linked streams; the card self-hides when the system has none.
-- **Dashboard signals**: each plugin fills `SystemSignalsSlot` with a
-  headless bulk filler backed by `listLinkedStreamStatuses` - one query
-  for all visible systems. The mapping is deliberately conservative
-  (e.g. a recent log/trace error spike -> an "error" signal; anything
-  ambiguous is skipped) so the "needs attention" view stays signal, not
-  noise.
+- **System page**: each stream plugin fills `SystemTabSectionsSlot`
+  with a section of the hub's **Signals** tab (Logs / Metrics / Traces)
+  listing the system's linked streams. The section's state hook counts the
+  streams, so the Signals tab hides when no plugin has any.
+- **Home and system issues**: each plugin contributes a triage issue source
+  backed by `listLinkedStreamStatuses` - one query for all systems. The mapping
+  is deliberately conservative (e.g. a recent log/trace error spike -> an
+  "error" issue; anything ambiguous is skipped) so the "needs attention" view
+  stays signal, not noise.
 
 > [!NOTE]
 > Health-check ASSIGNMENTS remain the mechanism for "this check probes
 > this system". Stream links are about observability data ownership -
 > which system's logs/metrics/traces these are - and power navigation,
-> signals, and (later) AI context, not health state.
+> and signals, not health state.
+
+## Test it
+
+Every procedure of your stream plugin runs through `callRouter`, with the catalog as a fake. Prove that a system the caller cannot see is refused:
+
+```ts
+import { callRouterError, userPrincipal } from "@checkstack/test-utils-backend";
+
+const error = await callRouterError({
+  procedure: router.setSystemLinks, // built with a catalog client that lists no systems
+  input: { streamId: "stream-1", systemIds: ["hidden-system"] },
+  as: userPrincipal({ rules: ["mystream.stream.manage"] }),
+});
+expect(error).toMatchObject({ code: "FORBIDDEN" });
+```
+
+See [Backend utilities](/checkstack/developer-guide/testing/backend-utilities/).

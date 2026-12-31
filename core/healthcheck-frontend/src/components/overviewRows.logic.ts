@@ -71,7 +71,7 @@ export interface OverviewCheckLike {
  *
  * A check that only ever runs on the core needs no label - "where" is not a
  * question anyone is asking. It becomes worth naming as soon as the check is
- * probed from more than one place, or is probed from a satellite instead of the
+ * probed from more than one location, or is probed from a satellite instead of the
  * core, because then a row's verdict belongs to ONE location and reading it as
  * the whole check's verdict is exactly the confusion this fix is about.
  */
@@ -216,7 +216,7 @@ function hasStoppedReceivingRuns({
  * break that: they receive no environment information at all, so EVERY satellite
  * result is written env-less. A check assigned to both the local core and a
  * satellite therefore had its satellite slice - the freshest data on the page -
- * labelled "Old checks" the instant the satellite first reported.
+ * labeled "Old checks" the instant the satellite first reported.
  *
  * Requiring actual silence makes the rule mean what its name says, for
  * satellites and for any future env-less writer.
@@ -408,4 +408,30 @@ export function buildOverviewRows({
   rows.sort(compareOverviewRows);
 
   return rows;
+}
+
+/** The rows of one check: a header (the check) plus its per-environment rows. */
+export interface OverviewRowGroup {
+  configurationId: string;
+  name: string;
+  rows: HealthCheckOverviewItem[];
+}
+
+/**
+ * PURE: group rows by check (first appearance order). The Checks tab lists
+ * one group per check, with a row per environment inside, so its count
+ * ("Checks 2") matches what is listed.
+ */
+export function groupOverviewRows({
+  rows,
+}: {
+  rows: readonly HealthCheckOverviewItem[];
+}): OverviewRowGroup[] {
+  const groups = new Map<string, OverviewRowGroup>();
+  for (const row of rows) {
+    const group = groups.get(row.configurationId);
+    if (group) group.rows.push(row);
+    else groups.set(row.configurationId, { configurationId: row.configurationId, name: row.name, rows: [row] });
+  }
+  return [...groups.values()];
 }

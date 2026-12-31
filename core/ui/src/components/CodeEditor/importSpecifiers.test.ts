@@ -276,7 +276,7 @@ describe("mergeImportCompletionEntries", () => {
     expect(merged.map((e) => e.name)).toEqual(["bun", "node:fs"]);
   });
 
-  test("an installed package colliding with a built-in is labelled installed", () => {
+  test("an installed package colliding with a built-in is labeled installed", () => {
     const merged = mergeImportCompletionEntries({
       builtins: ["fs"],
       installedPackages: ["fs"],

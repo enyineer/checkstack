@@ -20,6 +20,7 @@
  * UI/RPC call would face apply here too.
  */
 import type { RpcClient } from "@checkstack/backend-api";
+import { isRuleGranted } from "@checkstack/common";
 import { AuthApi } from "@checkstack/auth-common";
 import { IntegrationApi } from "@checkstack/integration-common";
 import { AutomationApi } from "@checkstack/automation-common";
@@ -55,18 +56,18 @@ export async function collectProposeIssues({
   // action-permission checks; `undefined` marks a lookup failure.
   const bindable = await fetchBindableApplications(rpcClient);
 
-  const [runAsIssues, connectionIssues, optionIssues, actionRuleIssues] =
+  const [runAsIssues, connectionIssues, optionIssues, ruleIssues] =
     await Promise.all([
       collectRunAsIssues({ runAs: input.runAs, bindable }),
       collectProposeConnectionIssues({ input, rpcClient }),
       collectOptionsIssues({ input, rpcClient }),
-      collectActionRuleIssues({ input, rpcClient, bindable }),
+      collectStepRuleIssues({ input, rpcClient, bindable }),
     ]);
   return [
     ...runAsIssues,
     ...connectionIssues,
     ...optionIssues,
-    ...actionRuleIssues,
+    ...ruleIssues,
   ];
 }
 
@@ -132,15 +133,15 @@ async function collectRunAsIssues({
 
 /**
  * Verify the proposed `runAs` service account holds every access rule the
- * draft's actions require (the SAME rules the dispatch engine enforces at run
+ * draft's triggers and actions require (the SAME rules the dispatch engine enforces at run
  * time), so an author learns on the REVIEW CARD that e.g. the chosen service
  * account cannot create Jira issues - rather than the automation silently
  * failing on first run. Only the `runAs` app's own effective rules are needed
- * (already on the bindable list); the action requirements come from the action
- * catalog. Degrades softly: a missing app or unreadable catalog is left to the
+ * (already on the bindable list); the requirements come from the trigger and
+ * action catalogs. Degrades softly: a missing app or unreadable catalog is left to the
  * runAs check / skipped, never a false "missing rule".
  */
-async function collectActionRuleIssues({
+async function collectStepRuleIssues({
   input,
   rpcClient,
   bindable,
@@ -154,36 +155,61 @@ async function collectActionRuleIssues({
   if (!app) return []; // runAs check already flags unknown/unbindable
   const appRules = app.accessRules ?? [];
   if (appRules.includes("*")) return [];
-  const granted = new Set(appRules);
+  const granted = appRules;
 
-  // action id -> required rules, from the action catalog.
-  const requiredByAction = new Map<string, string[]>();
+  // trigger / action id -> required rules, from the catalogs.
+  const requiredBy = new Map<string, string[]>();
   try {
-    const { items } = await rpcClient.forPlugin(AutomationApi).listActions();
-    for (const action of items) {
-      if (action.requiredAccessRules && action.requiredAccessRules.length > 0) {
-        requiredByAction.set(action.qualifiedId, action.requiredAccessRules);
+    const client = rpcClient.forPlugin(AutomationApi);
+    const [triggers, actions] = await Promise.all([
+      client.listTriggers(),
+      client.listActions(),
+    ]);
+    for (const { qualifiedId, requiredAccessRules } of [
+      ...triggers.items,
+      ...actions.items,
+    ]) {
+      if (requiredAccessRules?.length) {
+        requiredBy.set(qualifiedId, requiredAccessRules);
       }
     }
   } catch {
     return []; // can't read the catalog; skip rather than misreport
   }
 
-  const issues: DefinitionIssue[] = [];
-  for (const { action, path } of collectProviderActionNodes(
-    input.definition.actions,
-  )) {
-    const required = requiredByAction.get(action.action);
-    if (!required) continue;
-    const missing = required.filter((rule) => !granted.has(rule));
-    if (missing.length > 0) {
-      issues.push({
-        path: [...path, "action"],
-        message: `Service account "${app.name}" is not permitted to run "${action.action}": missing access rule(s) ${missing.join(", ")}. Grant the rule(s) to the service account's role, or pick a runAs that already holds them.`,
-      });
-    }
-  }
-  return issues;
+  const missingFor = (id: string): string[] =>
+    (requiredBy.get(id) ?? []).filter((rule) => !isRuleGranted({ granted, rule }));
+  const issueFor = ({
+    id,
+    path,
+    verb,
+  }: {
+    id: string;
+    path: DefinitionIssue["path"];
+    verb: string;
+  }): DefinitionIssue[] => {
+    const missing = missingFor(id);
+    if (missing.length === 0) return [];
+    return [
+      {
+        path,
+        message: `Service account "${app.name}" may not ${verb} "${id}": it lacks the permission ${missing.join(", ")}. Add it to a role of the service account, or pick another account to run as.`,
+      },
+    ];
+  };
+  return [
+    ...input.definition.triggers.flatMap(({ event }, index) =>
+      issueFor({
+        id: event,
+        path: ["definition", "triggers", index, "event"],
+        verb: "receive",
+      }),
+    ),
+    ...collectProviderActionNodes(input.definition.actions).flatMap(
+      ({ action, path }) =>
+        issueFor({ id: action.action, path: [...path, "action"], verb: "run" }),
+    ),
+  ];
 }
 
 /**
@@ -365,7 +391,7 @@ async function collectOptionsIssues({
       if (!validValues.has(raw)) {
         issues.push({
           path: [...path, "config", resolver.field],
-          message: `"${raw}" is not a valid ${resolver.field} for connection "${connectionId}". Call automation.resolveActionOptions({ action: "${action.action}", field: "${resolver.field}", connectionId, ... }) to pick a valid value.`,
+          message: `"${raw}" is not a valid ${resolver.field} for this connection. Call automation.resolveActionOptions({ action: "${action.action}", field: "${resolver.field}", connectionId, ... }) to pick a valid value.`,
         });
       }
     }

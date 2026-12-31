@@ -13,7 +13,7 @@ export interface UseManageableResourcesParams<T> {
   /** The qualified resource type (e.g. `catalogResourceTypes.system`). */
   objectType: ResourceType;
   /** Access level to check; defaults to "manage" (matches the picker use case). */
-  action?: "read" | "manage";
+  action?: "read" | "operate" | "manage";
   /**
    * Ids to keep in `manageable` regardless of access - typically the values
    * already selected, so an existing selection the caller can no longer manage

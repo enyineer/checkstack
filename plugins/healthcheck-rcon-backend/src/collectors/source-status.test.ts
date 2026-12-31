@@ -108,8 +108,14 @@ players : 1 human, 0 bots (16 max)`);
         },
       ];
 
-      let aggregated = collector.mergeResult(undefined, runs[0]);
-      aggregated = collector.mergeResult(aggregated, runs[1]);
+      let aggregated = collector.mergeResult({
+        existing: undefined,
+        run: runs[0],
+      });
+      aggregated = collector.mergeResult({
+        existing: aggregated,
+        run: runs[1],
+      });
 
       expect(aggregated.avgHumanPlayers.avg).toBe(10);
       expect(aggregated.maxHumanPlayers.max).toBe(15);
@@ -121,7 +127,7 @@ players : 1 human, 0 bots (16 max)`);
       const collector = new SourceStatusCollector();
 
       expect(collector.id).toBe("source-status");
-      expect(collector.displayName).toBe("Source Server Status");
+      expect(collector.label).toBe("Source server status");
       expect(collector.allowMultiple).toBe(false);
     });
   });

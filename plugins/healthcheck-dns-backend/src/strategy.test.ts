@@ -50,13 +50,17 @@ describe("DnsHealthCheckStrategy", () => {
             ? Promise.reject(config.resolveNs)
             : Promise.resolve(config.resolveNs ?? []),
         ),
+        resolveSoa: mock(() => Promise.reject(new Error("unused"))),
+        resolveSrv: mock(() => Promise.resolve([])),
+        resolveCaa: mock(() => Promise.resolve([])),
+        resolvePtr: mock(() => Promise.resolve([])),
       }) as DnsResolver;
   };
 
   describe("createClient", () => {
     it("should return a connected client", async () => {
       const strategy = new DnsHealthCheckStrategy(createMockResolver());
-      const connectedClient = await strategy.createClient({ timeout: 5000 });
+      const connectedClient = await strategy.createClient({ config: { timeout: 5000 } });
 
       expect(connectedClient.client).toBeDefined();
       expect(connectedClient.client.exec).toBeDefined();
@@ -65,7 +69,7 @@ describe("DnsHealthCheckStrategy", () => {
 
     it("should allow closing the client", async () => {
       const strategy = new DnsHealthCheckStrategy(createMockResolver());
-      const connectedClient = await strategy.createClient({ timeout: 5000 });
+      const connectedClient = await strategy.createClient({ config: { timeout: 5000 } });
 
       expect(() => connectedClient.close()).not.toThrow();
     });
@@ -80,12 +84,16 @@ describe("DnsHealthCheckStrategy", () => {
         resolveMx: mock(() => Promise.resolve([])),
         resolveTxt: mock(() => Promise.resolve([])),
         resolveNs: mock(() => Promise.resolve([])),
+        resolveSoa: mock(() => Promise.reject(new Error("unused"))),
+        resolveSrv: mock(() => Promise.resolve([])),
+        resolveCaa: mock(() => Promise.resolve([])),
+        resolvePtr: mock(() => Promise.resolve([])),
       }));
 
-      const connectedClient = await strategy.createClient({
+      const connectedClient = await strategy.createClient({ config: {
         nameserver: "8.8.8.8",
         timeout: 5000,
-      });
+      } });
 
       // Execute to trigger resolver setup
       await connectedClient.client.exec({
@@ -104,7 +112,7 @@ describe("DnsHealthCheckStrategy", () => {
       const strategy = new DnsHealthCheckStrategy(
         createMockResolver({ resolve4: ["1.2.3.4", "5.6.7.8"] }),
       );
-      const connectedClient = await strategy.createClient({ timeout: 5000 });
+      const connectedClient = await strategy.createClient({ config: { timeout: 5000 } });
 
       const result = await connectedClient.client.exec({
         hostname: "example.com",
@@ -120,7 +128,7 @@ describe("DnsHealthCheckStrategy", () => {
       const strategy = new DnsHealthCheckStrategy(
         createMockResolver({ resolve4: new Error("NXDOMAIN") }),
       );
-      const connectedClient = await strategy.createClient({ timeout: 5000 });
+      const connectedClient = await strategy.createClient({ config: { timeout: 5000 } });
 
       const result = await connectedClient.client.exec({
         hostname: "nonexistent.example.com",
@@ -132,6 +140,47 @@ describe("DnsHealthCheckStrategy", () => {
       connectedClient.close();
     });
 
+    it("treats NXDOMAIN / NODATA (ENOTFOUND, ENODATA) as a completed lookup with no values", async () => {
+      for (const code of ["ENOTFOUND", "ENODATA"]) {
+        const strategy = new DnsHealthCheckStrategy(
+          createMockResolver({
+            resolve4: Object.assign(new Error(`queryA ${code} x.example.com`), { code }),
+          }),
+        );
+        const connectedClient = await strategy.createClient({ config: { timeout: 5000 } });
+
+        const result = await connectedClient.client.exec({
+          hostname: "x.example.com",
+          recordType: "A",
+        });
+
+        expect(result.values).toEqual([]);
+        expect(result.error).toBeUndefined();
+
+        connectedClient.close();
+      }
+    });
+
+    it("still reports a resolver timeout / refusal as an error (transport failure)", async () => {
+      for (const code of ["ETIMEOUT", "ECONNREFUSED"]) {
+        const strategy = new DnsHealthCheckStrategy(
+          createMockResolver({
+            resolve4: Object.assign(new Error(`queryA ${code} x.example.com`), { code }),
+          }),
+        );
+        const connectedClient = await strategy.createClient({ config: { timeout: 5000 } });
+
+        const result = await connectedClient.client.exec({
+          hostname: "x.example.com",
+          recordType: "A",
+        });
+
+        expect(result.error).toContain(code);
+
+        connectedClient.close();
+      }
+    });
+
     it("should resolve MX records correctly", async () => {
       const strategy = new DnsHealthCheckStrategy(
         createMockResolver({
@@ -141,7 +190,7 @@ describe("DnsHealthCheckStrategy", () => {
           ],
         }),
       );
-      const connectedClient = await strategy.createClient({ timeout: 5000 });
+      const connectedClient = await strategy.createClient({ config: { timeout: 5000 } });
 
       const result = await connectedClient.client.exec({
         hostname: "example.com",
@@ -185,8 +234,8 @@ describe("DnsHealthCheckStrategy", () => {
       ];
 
       // Merge runs incrementally
-      let aggregated = strategy.mergeResult(undefined, runs[0]);
-      aggregated = strategy.mergeResult(aggregated, runs[1]);
+      let aggregated = strategy.mergeResult({ existing: undefined, run: runs[0] });
+      aggregated = strategy.mergeResult({ existing: aggregated, run: runs[1] });
 
       expect(aggregated.avgResolutionTime.avg).toBe(15);
       expect(aggregated.failureCount.count).toBe(0);
@@ -224,8 +273,8 @@ describe("DnsHealthCheckStrategy", () => {
       ];
 
       // Merge runs incrementally
-      let aggregated = strategy.mergeResult(undefined, runs[0]);
-      aggregated = strategy.mergeResult(aggregated, runs[1]);
+      let aggregated = strategy.mergeResult({ existing: undefined, run: runs[0] });
+      aggregated = strategy.mergeResult({ existing: aggregated, run: runs[1] });
 
       expect(aggregated.errorCount.count).toBe(1);
       expect(aggregated.failureCount.count).toBe(2);

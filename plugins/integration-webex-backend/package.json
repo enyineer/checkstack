@@ -15,14 +15,14 @@
     "pack": "bunx @checkstack/scripts plugin-pack"
   },
   "dependencies": {
+    "@checkstack/automation-backend-api": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
-    "@checkstack/integration-backend": "workspace:*",
-    "@checkstack/automation-backend": "workspace:*",
     "@checkstack/common": "workspace:*",
+    "@checkstack/integration-backend-api": "workspace:*",
     "zod": "^4.2.1"
   },
   "devDependencies": {
-    "@types/bun": "^1.0.0",
+    "@types/bun": "^1.5.0",
     "typescript": "^5.0.0",
     "@checkstack/tsconfig": "workspace:*",
     "@checkstack/test-utils-backend": "workspace:*"

@@ -1,14 +1,15 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { sandboxPolicySchema, type SandboxPolicyInput } from "@checkstack/common";
+import { afterEach, describe, expect, it, spyOn } from "bun:test";
+import { chmod, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { defaultShellScriptRunner } from "./shell-script-runner";
 import {
   registerSandboxPolicyProvider,
   resetSandboxPolicyProvider,
 } from "./script-sandbox/provider";
-import {
-  resolveDefaultSandboxProfile,
-  sandboxPolicySchema,
-  type SandboxPolicyInput,
-} from "./script-sandbox/policy";
+import { resolveDefaultSandboxProfile } from "./script-sandbox/policy";
+import * as capabilities from "./script-sandbox/capabilities";
 
 /** Register a one-shot provider returning the given (partial) policy. */
 function withPolicy(input: SandboxPolicyInput): void {
@@ -79,22 +80,56 @@ describe("defaultShellScriptRunner — sandbox default profile", () => {
     expect(result.sandbox?.requested.network.mode).toBe("deny");
   });
 
-  it("fails closed (most restrictive policy) when no provider is registered", async () => {
+  it("never runs unconfined when no provider is registered", async () => {
     resetSandboxPolicyProvider();
     const result = await defaultShellScriptRunner.run({
       script: "echo closed",
       timeoutMs: 5000,
     });
-    // Still runs the simple case, but under the fail-closed policy: deny
-    // egress, scratch + read-only packages, privilege drop, and a surfaced
-    // notice.
-    expect(result.stdout).toBe("closed");
     expect(result.sandbox?.requested.network.mode).toBe("deny");
     expect(result.sandbox?.requested.filesystem.mode).toBe("scratch-plus-ro");
-    const reasons = result.sandbox?.downgrades.map((d) => d.reason) ?? [];
-    expect(
-      reasons.some((r) => r.includes("no global sandbox policy provider")),
-    ).toBe(true);
+    if (result.exitCode === 0) {
+      // A host with every primitive: the run is fully confined, with a notice.
+      expect(result.stdout).toBe("closed");
+      expect(result.sandbox?.enforced).toEqual({
+        resources: true,
+        filesystem: true,
+        network: true,
+        privilege: true,
+      });
+      expect(
+        result.sandbox?.downgrades.some((d) =>
+          d.reason.includes("no global sandbox policy provider"),
+        ),
+      ).toBe(true);
+    } else {
+      // Any other host refuses the run.
+      expect(result.exitCode).toBe(-1);
+      expect(result.stdout).toBe("");
+      expect(result.sandbox?.downgrades.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("a timeout stops everything the script started, also without a namespace", async () => {
+    // Filesystem off and host network: no wrapper, so no PID namespace either.
+    withPolicy({
+      filesystem: { mode: "off" },
+      network: { mode: "unrestricted", denyLinkLocalAndMetadata: false },
+      privilege: { mode: "inherit" },
+      onUnavailable: "degrade",
+    });
+    const seconds = `30.${Math.floor(Math.random() * 1_000_000) + 1}`;
+    const result = await defaultShellScriptRunner.run({
+      script: `trap '' TERM; sleep ${seconds} & sleep ${seconds}`,
+      timeoutMs: 400,
+    });
+    expect(result.timedOut).toBe(true);
+    await Bun.sleep(100);
+    const survivors = Bun.spawnSync(["ps", "-A", "-o", "args="])
+      .stdout.toString()
+      .split("\n")
+      .filter((line) => line.startsWith(`sleep ${seconds}`));
+    expect(survivors).toEqual([]);
   });
 
   it("degrades, never hard-breaks, on a host lacking the strong primitives", async () => {
@@ -105,7 +140,7 @@ describe("defaultShellScriptRunner — sandbox default profile", () => {
     // every dropped layer — it does not refuse to run.
     const hasWrapper =
       process.platform === "linux" &&
-      Bun.spawnSync(["sh", "-c", "command -v bwrap || command -v nsjail"])
+      Bun.spawnSync(["sh", "-c", "command -v bwrap"])
         .exitCode === 0;
     const result = await defaultShellScriptRunner.run({
       script: "echo ok",
@@ -225,6 +260,26 @@ describe("defaultShellScriptRunner — sandbox default profile", () => {
     expect(result.exitCode).toBe(-1);
     expect(result.stdout).toBe("");
     expect(result.stderr).toContain("sandbox unavailable");
+    expect(result.error).toContain("sandbox unavailable");
+  });
+
+  it("a refused run leaves no scratch dir behind", async () => {
+    if (process.getuid?.() === 0 && process.platform === "linux") return;
+    withPolicy({ onUnavailable: "fail", filesystem: { mode: "scratch-only" } });
+    const root = await mkdtemp(path.join(tmpdir(), "refused-run-"));
+    const before = process.env.TMPDIR;
+    process.env.TMPDIR = root;
+    try {
+      const result = await defaultShellScriptRunner.run({
+        script: "true",
+        timeoutMs: 5000,
+      });
+      if (result.exitCode === -1) expect(await readdir(root)).toEqual([]);
+    } finally {
+      if (before === undefined) delete process.env.TMPDIR;
+      else process.env.TMPDIR = before;
+      await rm(root, { recursive: true, force: true });
+    }
   });
 
   it("scratch dir is writable by the run's effective identity (ownership)", async () => {
@@ -242,5 +297,62 @@ describe("defaultShellScriptRunner — sandbox default profile", () => {
     });
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toBe("owned");
+  });
+});
+
+describe("defaultShellScriptRunner - working directory the sandbox hides", () => {
+  afterEach(() => {
+    resetSandboxPolicyProvider();
+  });
+
+  it("runs the script and puts the note beside its untouched output", async () => {
+    // Stand in for bwrap and prlimit: skip their options, run the command.
+    const bin = await mkdtemp(path.join(tmpdir(), "cs-fake-wrapper-"));
+    const hidden = await mkdtemp(path.join(tmpdir(), "cs-hidden-cwd-"));
+    for (const name of ["bwrap", "prlimit"]) {
+      await writeFile(
+        path.join(bin, name),
+        '#!/bin/sh\nwhile [ "$1" != -- ]; do shift; done\nshift\nexec "$@"\n',
+      );
+      await chmod(path.join(bin, name), 0o755);
+    }
+    const savedPath = process.env.PATH;
+    process.env.PATH = `${bin}:${savedPath}`;
+    const caps = spyOn(capabilities, "detectSandboxCapabilities").mockReturnValue({
+      platform: "linux",
+      euidIsRoot: false,
+      hasPrlimit: true,
+      rlimitNative: true,
+      wrapper: "bwrap",
+      userNamespaces: true,
+      userNsCreatable: true,
+      netNamespaces: true,
+      netEgressRootless: false,
+    });
+    try {
+      withPolicy({
+        onUnavailable: "fail",
+        filesystem: { mode: "scratch-only" },
+        privilege: { mode: "inherit" },
+        network: { mode: "unrestricted", denyLinkLocalAndMetadata: false },
+      });
+
+      const result = await defaultShellScriptRunner.run({
+        script: `echo '{"ok":true}'`,
+        timeoutMs: 5000,
+        cwd: hidden,
+      });
+
+      expect(result.error).toBeUndefined();
+      expect(result.exitCode).toBe(0);
+      expect(result.stdout).toBe('{"ok":true}');
+      expect(result.stderr).toBe("");
+      expect(result.notice).toContain(hidden);
+    } finally {
+      caps.mockRestore();
+      process.env.PATH = savedPath;
+      await rm(bin, { recursive: true, force: true });
+      await rm(hidden, { recursive: true, force: true });
+    }
   });
 });

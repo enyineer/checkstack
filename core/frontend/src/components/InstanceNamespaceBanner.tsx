@@ -23,7 +23,7 @@ export const InstanceNamespaceBanner: React.FC = () => {
       role="status"
       title={view.title}
       className={cn(
-        "w-full border-b border-primary/20 bg-primary/10 px-4 py-2",
+        "w-full border-b border-border bg-surface-inset px-4 py-2",
       )}
     >
       <div className="flex items-center gap-2 max-w-7xl mx-auto text-primary">

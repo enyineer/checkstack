@@ -38,7 +38,7 @@ const MasterDetailDemo: React.FC<{ masterWidth?: "1/3" | "2/5" | "1/2" }> = ({
                   type="button"
                   onClick={() => setSelectedId(item.id)}
                   aria-current={item.id === selectedId ? "true" : undefined}
-                  className={`w-full rounded-md px-3 py-2 text-left text-sm transition-colors hover:bg-surface-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                  className={`w-full rounded-md px-3 py-2 text-left text-sm [@media(pointer:coarse)]:min-h-11 transition-colors hover:bg-surface-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                     item.id === selectedId ? "bg-surface-inset font-medium" : ""
                   }`}
                 >

@@ -1,0 +1,13 @@
+{
+  "package": "@checkstack/healthcheck-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "HealthCheckSecretsDeps": "interface",
+      "HealthEntityState": "type",
+      "collectConfigSecretValues": "function",
+      "default": "const"
+    }
+  },
+  "patterns": []
+}

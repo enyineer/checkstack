@@ -2,11 +2,13 @@ import { describe, it, expect, mock } from "bun:test";
 import {
   setupRollupConsumer,
   encodeRollupDebounceJobId,
-  HEALTH_ROLLUP_QUEUE,
   type HealthRollupJobPayload,
 } from "./rollup-consumer";
-import { encodeHealthEntityId } from "./health-entity-id";
-import type { EntityChanged, OnEntityChanged } from "@checkstack/automation-backend";
+import { encodeHealthEntityId } from "@checkstack/healthcheck-backend-api";
+import type { OnEntityChanged } from "@checkstack/automation-backend-api";
+import type { EntityChanged } from "@checkstack/automation-common";
+import { createWorkerRegistrar } from "@checkstack/test-utils-backend";
+import type { QueueManager } from "@checkstack/queue-api";
 
 describe("encodeRollupDebounceJobId", () => {
   it("coalesces changes in the same window to one jobId", () => {
@@ -36,37 +38,73 @@ interface Harness {
   getSystemHealthStatus: ReturnType<typeof mock>;
   broadcast: ReturnType<typeof mock>;
   reconcile: ReturnType<typeof mock>;
+  invalidateSystem: ReturnType<typeof mock>;
+  stored: ReturnType<typeof mock>;
 }
 
 async function setup(opts: {
-  statuses?: string[]; // successive getSystemHealthStatus results
+  /** The status last announced for the system; omitted, none was. */
+  announced?: string;
+  /** The status the recompute finds. */
+  status?: string;
   now?: number;
+  /** The change event cannot be sent. */
+  sendFails?: boolean;
 } = {}): Promise<Harness> {
-  const statuses = opts.statuses ?? ["healthy", "healthy"];
-  let statusCall = 0;
-  const getSystemHealthStatus = mock(async () => ({
-    status: statuses[Math.min(statusCall++, statuses.length - 1)],
-    checkStatuses: [],
+  const view = (status: string) => ({ status, checkStatuses: [] });
+  const getSystemHealthStatus = mock(async () => view(opts.status ?? "healthy"));
+
+  // The announced states, as the one row this system has.
+  const announcedRows = opts.announced
+    ? [
+        {
+          entityId: "s1",
+          state: { ...view(opts.announced), healthyChecks: 0, totalChecks: 0 },
+        },
+      ]
+    : [];
+  const stored = mock((_values: { state: unknown }) => ({
+    onConflictDoUpdate: async () => {},
+    onConflictDoNothing: async () => {},
   }));
+  const db = {
+    select: () => ({ from: () => ({ where: async () => announcedRows }) }),
+    insert: () => ({ values: stored }),
+  };
+  const healthEntity = {
+    mutate: async ({
+      previous,
+      apply,
+    }: {
+      previous?: () => Promise<unknown>;
+      apply: () => Promise<unknown>;
+    }) => {
+      await previous?.();
+      await apply();
+      if (opts.sendFails) throw new Error("event bus down");
+    },
+  };
 
   const enqueue = mock(async () => "job-id");
   let consumeHandler!: (job: { data: HealthRollupJobPayload }) => Promise<void>;
   const queue = {
     enqueue,
     consume: mock(
-      async (
-        handler: (job: { data: HealthRollupJobPayload }) => Promise<void>,
-      ) => {
+      async ({
+        consumer: handler,
+      }: {
+        consumer: (job: { data: HealthRollupJobPayload }) => Promise<void>;
+      }) => {
         consumeHandler = handler;
       },
     ),
   };
   const queueManager = {
     getQueue: mock((name: string) => {
-      expect(name).toBe(HEALTH_ROLLUP_QUEUE);
+      expect(name).toBe("health-rollup");
       return queue;
     }),
-  } as unknown as Parameters<typeof setupRollupConsumer>[0]["queueManager"];
+  } as unknown as QueueManager;
 
   let changeHandler!: (change: EntityChanged) => Promise<void>;
   const onEntityChanged = mock((input: Parameters<OnEntityChanged>[0]) => {
@@ -76,18 +114,19 @@ async function setup(opts: {
 
   const broadcast = mock(async () => {});
   const reconcile = mock(async () => {});
+  const invalidateSystem = mock(async () => {});
 
   await setupRollupConsumer({
-    queueManager,
+    registerWorker: createWorkerRegistrar({ pluginId: "healthcheck", queueManager }),
     onEntityChanged,
+    db: db as never,
     service: { getSystemHealthStatus } as never,
     advisoryLock: {
       withXactLock: async ({ fn }: { fn: () => Promise<unknown> }) => fn(),
     } as never,
     signalService: { broadcast } as never,
-    cache: { reconcile } as never,
-    // No entity handle: writeHealthEntity runs `apply` directly.
-    getHealthEntity: () => undefined,
+    cache: { reconcile, invalidateSystem } as never,
+    getHealthEntity: () => healthEntity as never,
     logger: {
       debug: () => {},
       info: () => {},
@@ -104,6 +143,8 @@ async function setup(opts: {
     getSystemHealthStatus,
     broadcast,
     reconcile,
+    invalidateSystem,
+    stored,
   };
 }
 
@@ -118,8 +159,10 @@ describe("setupRollupConsumer subscription", () => {
     } as unknown as EntityChanged);
 
     expect(h.enqueue).toHaveBeenCalledTimes(1);
-    expect(h.enqueue.mock.calls[0]![0]).toEqual({ systemId: "s1" });
-    expect(h.enqueue.mock.calls[0]![1]).toMatchObject({
+    expect(h.enqueue.mock.calls[0]![0]).toMatchObject({
+      data: { systemId: "s1" },
+    });
+    expect(h.enqueue.mock.calls[0]![0].options).toMatchObject({
       jobId: "healthrollup:s1:5",
       startDelay: 2,
     });
@@ -152,10 +195,10 @@ describe("setupRollupConsumer subscription", () => {
 
     // Both enqueue with the SAME jobId; the queue backend dedupes them.
     expect(h.enqueue).toHaveBeenCalledTimes(2);
-    expect(h.enqueue.mock.calls[0]![1]).toMatchObject({
+    expect(h.enqueue.mock.calls[0]![0].options).toMatchObject({
       jobId: "healthrollup:s1:5",
     });
-    expect(h.enqueue.mock.calls[1]![1]).toMatchObject({
+    expect(h.enqueue.mock.calls[1]![0].options).toMatchObject({
       jobId: "healthrollup:s1:5",
     });
   });
@@ -163,7 +206,7 @@ describe("setupRollupConsumer subscription", () => {
 
 describe("setupRollupConsumer rollup recompute", () => {
   it("reconciles the cache + broadcasts SYSTEM_STATUS_CHANGED on a rollup status change", async () => {
-    const h = await setup({ statuses: ["healthy", "unhealthy"] });
+    const h = await setup({ announced: "healthy", status: "unhealthy" });
     await h.consumeHandler({ data: { systemId: "s1" } });
 
     expect(h.getSystemHealthStatus).toHaveBeenCalled();
@@ -176,27 +219,44 @@ describe("setupRollupConsumer rollup recompute", () => {
       previous: { status: "healthy" },
       next: { status: "unhealthy" },
     });
-    // The frontend signal IS gated here on the rollup-enum transition.
-    expect(h.broadcast).toHaveBeenCalledTimes(1);
-    const payload = h.broadcast.mock.calls[0]![1] as {
-      systemId: string;
-      previousStatus: string;
-      newStatus: string;
-    };
-    expect(payload).toEqual({
+    // The frontend signal IS gated here on the rollup-enum transition; the
+    // per-check vector change also re-announces the system hub situation.
+    expect(h.broadcast).toHaveBeenCalledTimes(2);
+    expect(h.broadcast.mock.calls[1]![0].payload).toEqual({
       systemId: "s1",
-      previousStatus: "healthy",
-      newStatus: "unhealthy",
+      sourceId: "healthcheck",
     });
+    expect(h.broadcast.mock.calls[0]![0].payload).toEqual({ systemId: "s1" });
   });
 
   it("does NOT broadcast the frontend signal when the rollup status is unchanged", async () => {
-    const h = await setup({ statuses: ["degraded", "degraded"] });
+    const h = await setup({ announced: "degraded", status: "degraded" });
     await h.consumeHandler({ data: { systemId: "s1" } });
 
-    // No enum transition ⇒ no SYSTEM_STATUS_CHANGED frontend signal. Reconcile is
-    // still invoked (its own fingerprint gate no-ops for an unchanged vector).
+    // Nothing changed since the last announcement: no signal, no eviction.
     expect(h.broadcast).not.toHaveBeenCalled();
-    expect(h.reconcile).toHaveBeenCalledTimes(1);
+    expect(h.reconcile).not.toHaveBeenCalled();
+    expect(h.stored).not.toHaveBeenCalled();
+  });
+
+  it("remembers a system that was never announced without reporting a change", async () => {
+    const h = await setup({ status: "unhealthy" });
+    await h.consumeHandler({ data: { systemId: "s1" } });
+
+    expect(h.broadcast).not.toHaveBeenCalled();
+    expect(h.invalidateSystem).toHaveBeenCalledWith("s1");
+    expect(h.stored.mock.calls[0]![0]).toMatchObject({
+      entityId: "s1",
+      state: { status: "unhealthy" },
+    });
+  });
+
+  it("fails the job when the change could not be sent, and keeps the change pending", async () => {
+    const h = await setup({ announced: "healthy", status: "unhealthy", sendFails: true });
+    await expect(h.consumeHandler({ data: { systemId: "s1" } })).rejects.toThrow("event bus down");
+    // Not remembered as announced: the retried job finds the same change.
+    expect(h.stored).not.toHaveBeenCalled();
+    // Open pages read the status themselves, so they are told right away.
+    expect(h.broadcast).toHaveBeenCalled();
   });
 });

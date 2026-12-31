@@ -1,4 +1,8 @@
-import type { TransportClient } from "@checkstack/common";
+import {
+  defineTransportPlugin,
+  type TransportClient,
+} from "@checkstack/common";
+import { pluginMetadata } from "./plugin-metadata";
 
 /**
  * Script execution request.
@@ -27,6 +31,8 @@ export interface ScriptResult {
   stderr: string;
   timedOut: boolean;
   error?: string;
+  /** How the run started differently from what was asked; not an error. */
+  notice?: string;
 }
 
 /**
@@ -36,3 +42,12 @@ export type ScriptTransportClient = TransportClient<
   ScriptRequest,
   ScriptResult
 >;
+
+/**
+ * The Script strategy plugin, typed by its transport client. Collectors list
+ * it in `supportedPlugins`; the strategy declares it as its `transport`.
+ */
+export const scriptTransportPlugin =
+  defineTransportPlugin<ScriptTransportClient>({
+    pluginMetadata,
+  });

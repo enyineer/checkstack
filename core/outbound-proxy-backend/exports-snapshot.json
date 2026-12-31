@@ -1,0 +1,25 @@
+{
+  "package": "@checkstack/outbound-proxy-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "NetworkConfig": "interface",
+      "addedSecretNames": "function",
+      "backoffDelay": "function",
+      "classifyStatus": "function",
+      "classifyTransportError": "function",
+      "createDownloader": "function",
+      "createNetworkService": "function",
+      "createTransport": "function",
+      "credentialHeader": "function",
+      "decideMirrorSecrets": "function",
+      "default": "const",
+      "describePem": "function",
+      "inspectPemText": "function",
+      "mirrorCallerOf": "function",
+      "mirrorSecretDenial": "function",
+      "readNetworkConfig": "function"
+    }
+  },
+  "patterns": []
+}

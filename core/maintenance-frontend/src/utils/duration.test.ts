@@ -7,36 +7,36 @@ const DAY = 24 * HOUR;
 
 describe("formatWindowDuration", () => {
   it("renders 0m for non-positive spans", () => {
-    expect(formatWindowDuration(0)).toBe("0m");
-    expect(formatWindowDuration(-5 * MIN)).toBe("0m");
+    expect(formatWindowDuration(0)).toBe("0 min");
+    expect(formatWindowDuration(-5 * MIN)).toBe("0 min");
   });
 
-  it("renders < 1m for sub-minute spans", () => {
-    expect(formatWindowDuration(45_000)).toBe("< 1m");
+  it("renders <1m for sub-minute spans", () => {
+    expect(formatWindowDuration(45_000)).toBe("<1 min");
   });
 
   it("renders whole minutes", () => {
-    expect(formatWindowDuration(30 * MIN)).toBe("30m");
+    expect(formatWindowDuration(30 * MIN)).toBe("30 min");
   });
 
   it("combines hours and minutes", () => {
-    expect(formatWindowDuration(HOUR + 30 * MIN)).toBe("1h 30m");
+    expect(formatWindowDuration(HOUR + 30 * MIN)).toBe("1 h 30 min");
   });
 
   it("drops a zero minutes tail", () => {
-    expect(formatWindowDuration(2 * HOUR)).toBe("2h");
+    expect(formatWindowDuration(2 * HOUR)).toBe("2 h");
   });
 
   it("combines days and hours, capping at two units", () => {
-    expect(formatWindowDuration(DAY + 2 * HOUR + 30 * MIN)).toBe("1d 2h");
+    expect(formatWindowDuration(DAY + 2 * HOUR + 30 * MIN)).toBe("1 day 2 h");
   });
 
   it("shows days alone when no remainder", () => {
-    expect(formatWindowDuration(3 * DAY)).toBe("3d");
+    expect(formatWindowDuration(3 * DAY)).toBe("3 days");
   });
 
   it("guards against non-finite input", () => {
-    expect(formatWindowDuration(Number.NaN)).toBe("0m");
+    expect(formatWindowDuration(Number.NaN)).toBe("0 min");
     expect(formatWindowDuration(Number.POSITIVE_INFINITY)).not.toBe("");
   });
 });

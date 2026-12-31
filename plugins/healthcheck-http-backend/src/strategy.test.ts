@@ -8,23 +8,23 @@ import {
 } from "bun:test";
 import * as http from "node:http";
 import { AddressInfo } from "node:net";
-import { getConfigMeta } from "@checkstack/backend-api";
+import { getConfigMeta } from "@checkstack/common";
 import {
   buildAuthorizationHeader,
   HttpHealthCheckStrategy,
   httpHealthCheckConfigSchema,
 } from "./strategy";
 
+const HUGE_MIB = 33;
+
 describe("HttpHealthCheckStrategy", () => {
   // Inject a deterministic DNS resolver so the in-process SSRF guard does not
   // depend on real network DNS in unit tests. By default every host resolves
   // to a public IP (allowed); specific tests override with their own resolver.
-  const publicLookup = async () => [
-    { address: "93.184.216.34", family: 4 },
-  ];
+  const publicLookup = async () => [{ address: "93.184.216.34", family: 4 }];
   const strategy = new HttpHealthCheckStrategy(publicLookup);
 
-  // A real local server backs the `client.exec` behaviour tests. The request is
+  // A real local server backs the `client.exec` behavior tests. The request is
   // issued verbatim (no IP pinning), so the URL targets loopback directly; the
   // SSRF guard validates the `127.0.0.1` literal (an allowed range) before the
   // request goes out.
@@ -45,6 +45,15 @@ describe("HttpHealthCheckStrategy", () => {
       if (url === "/bad-gateway") {
         res.writeHead(502, { "content-type": "text/plain" });
         res.end("bad gateway");
+        return;
+      }
+      // Larger than the platform's default response cap. Also answers as a
+      // forward proxy, which gets the absolute URL.
+      if (url.endsWith("/huge")) {
+        res.writeHead(200, { "content-type": "text/plain" });
+        const chunk = Buffer.alloc(1024 * 1024, "a");
+        for (let i = 0; i < HUGE_MIB; i++) res.write(chunk);
+        res.end();
         return;
       }
       if (url === "/notfound") {
@@ -121,7 +130,11 @@ describe("HttpHealthCheckStrategy", () => {
       });
       // v1->v2 fabricates the default timeout, v2->v3 strips the moved fields;
       // the final validation fills the defaulted authType.
-      expect(migrated).toEqual({ timeout: 30_000, authType: "none" });
+      expect(migrated).toEqual({
+        timeout: 30_000,
+        authType: "none",
+        trustCheckstackCertificates: true,
+      });
     });
 
     it("carries a v1 timeout through both migration steps", async () => {
@@ -130,12 +143,20 @@ describe("HttpHealthCheckStrategy", () => {
         method: "POST",
         timeout: 12_345,
       });
-      expect(migrated).toEqual({ timeout: 12_345, authType: "none" });
+      expect(migrated).toEqual({
+        timeout: 12_345,
+        authType: "none",
+        trustCheckstackCertificates: true,
+      });
     });
 
     it("is idempotent: an already-current {timeout} blob is unchanged", async () => {
       const migrated = await strategy.config.parseAssumingV1({ timeout: 5000 });
-      expect(migrated).toEqual({ timeout: 5000, authType: "none" });
+      expect(migrated).toEqual({
+        timeout: 5000,
+        authType: "none",
+        trustCheckstackCertificates: true,
+      });
     });
 
     it("has a complete v1->version migration chain", () => {
@@ -145,7 +166,7 @@ describe("HttpHealthCheckStrategy", () => {
 
   describe("createClient", () => {
     it("should return a connected client", async () => {
-      const connectedClient = await strategy.createClient({ timeout: 5000 });
+      const connectedClient = await strategy.createClient({ config: { timeout: 5000 } });
 
       expect(connectedClient.client).toBeDefined();
       expect(connectedClient.client.exec).toBeDefined();
@@ -153,7 +174,7 @@ describe("HttpHealthCheckStrategy", () => {
     });
 
     it("should allow closing the client", async () => {
-      const connectedClient = await strategy.createClient({ timeout: 5000 });
+      const connectedClient = await strategy.createClient({ config: { timeout: 5000 } });
 
       expect(() => connectedClient.close()).not.toThrow();
     });
@@ -161,9 +182,9 @@ describe("HttpHealthCheckStrategy", () => {
 
   describe("client.exec", () => {
     it("should return successful response for valid request", async () => {
-      const connectedClient = await localStrategy.createClient({
+      const connectedClient = await localStrategy.createClient({ config: {
         timeout: 5000,
-      });
+      } });
       const result = await connectedClient.client.exec({
         url: localUrl("/api"),
         method: "GET",
@@ -177,7 +198,8 @@ describe("HttpHealthCheckStrategy", () => {
       // its holder. wait + transfer come from the fetch (always present); dns
       // is measured at the resolve step; connect/tls are best-effort.
       const timings = connectedClient.timings;
-      if (!timings) throw new Error("expected the HTTP client to surface timings");
+      if (!timings)
+        throw new Error("expected the HTTP client to surface timings");
       expect(timings.waitMs).toBeGreaterThanOrEqual(0);
       expect(timings.transferMs).toBeGreaterThanOrEqual(0);
       expect(timings.dnsMs).toBeGreaterThanOrEqual(0);
@@ -186,9 +208,9 @@ describe("HttpHealthCheckStrategy", () => {
     });
 
     it("attributes a slow server response to the wait phase (not lost)", async () => {
-      const connectedClient = await localStrategy.createClient({
+      const connectedClient = await localStrategy.createClient({ config: {
         timeout: 5000,
-      });
+      } });
       await connectedClient.client.exec({
         url: localUrl("/slow"),
         method: "GET",
@@ -196,7 +218,8 @@ describe("HttpHealthCheckStrategy", () => {
       });
 
       const timings = connectedClient.timings;
-      if (!timings) throw new Error("expected the HTTP client to surface timings");
+      if (!timings)
+        throw new Error("expected the HTTP client to surface timings");
       // The 300ms server delay must surface as wait time (the bug was the
       // dominant phase vanishing, leaving only a sub-ms transfer).
       expect(timings.waitMs).toBeGreaterThanOrEqual(250);
@@ -213,9 +236,9 @@ describe("HttpHealthCheckStrategy", () => {
     });
 
     it("should return 404 status for not found (received = success)", async () => {
-      const connectedClient = await localStrategy.createClient({
+      const connectedClient = await localStrategy.createClient({ config: {
         timeout: 5000,
-      });
+      } });
       const result = await connectedClient.client.exec({
         url: localUrl("/notfound"),
         method: "GET",
@@ -229,9 +252,9 @@ describe("HttpHealthCheckStrategy", () => {
     });
 
     it("should send custom headers with request", async () => {
-      const connectedClient = await localStrategy.createClient({
+      const connectedClient = await localStrategy.createClient({ config: {
         timeout: 5000,
-      });
+      } });
       const result = await connectedClient.client.exec({
         url: localUrl("/echo"),
         method: "GET",
@@ -256,9 +279,9 @@ describe("HttpHealthCheckStrategy", () => {
     // proves the transport forwards it verbatim onto the wire (the server sees
     // it unchanged), completing the emission path end-to-end.
     it("forwards a traceparent header to the server", async () => {
-      const connectedClient = await localStrategy.createClient({
+      const connectedClient = await localStrategy.createClient({ config: {
         timeout: 5000,
-      });
+      } });
       const traceparent =
         "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";
       const result = await connectedClient.client.exec({
@@ -277,9 +300,9 @@ describe("HttpHealthCheckStrategy", () => {
     });
 
     it("should return JSON body as string", async () => {
-      const connectedClient = await localStrategy.createClient({
+      const connectedClient = await localStrategy.createClient({ config: {
         timeout: 5000,
-      });
+      } });
       const result = await connectedClient.client.exec({
         url: localUrl("/api"),
         method: "GET",
@@ -292,9 +315,9 @@ describe("HttpHealthCheckStrategy", () => {
     });
 
     it("should handle text body", async () => {
-      const connectedClient = await localStrategy.createClient({
+      const connectedClient = await localStrategy.createClient({ config: {
         timeout: 5000,
-      });
+      } });
       const result = await connectedClient.client.exec({
         url: localUrl("/text"),
         method: "GET",
@@ -307,9 +330,9 @@ describe("HttpHealthCheckStrategy", () => {
     });
 
     it("should send POST body", async () => {
-      const connectedClient = await localStrategy.createClient({
+      const connectedClient = await localStrategy.createClient({ config: {
         timeout: 5000,
-      });
+      } });
       const result = await connectedClient.client.exec({
         url: localUrl("/echo"),
         method: "POST",
@@ -324,9 +347,9 @@ describe("HttpHealthCheckStrategy", () => {
     });
 
     it("should use correct HTTP method", async () => {
-      const connectedClient = await localStrategy.createClient({
+      const connectedClient = await localStrategy.createClient({ config: {
         timeout: 5000,
-      });
+      } });
       const result = await connectedClient.client.exec({
         url: localUrl("/echo"),
         method: "DELETE",
@@ -340,9 +363,9 @@ describe("HttpHealthCheckStrategy", () => {
     });
 
     it("sends the request's Host header to the server", async () => {
-      const connectedClient = await localStrategy.createClient({
+      const connectedClient = await localStrategy.createClient({ config: {
         timeout: 5000,
-      });
+      } });
       const result = await connectedClient.client.exec({
         url: localUrl("/echo"),
         method: "GET",
@@ -376,9 +399,9 @@ describe("HttpHealthCheckStrategy", () => {
         now: () => clock,
         connectSampleTtlMs: 60_000,
       });
-      const connectedClient = await sampledStrategy.createClient({
+      const connectedClient = await sampledStrategy.createClient({ config: {
         timeout: 5000,
-      });
+      } });
 
       // First run to this origin: kicks off exactly one background probe.
       await connectedClient.client.exec({
@@ -426,9 +449,9 @@ describe("HttpHealthCheckStrategy", () => {
         now: () => 1_000_000,
         connectSampleTtlMs: 60_000,
       });
-      const connectedClient = await sampledStrategy.createClient({
+      const connectedClient = await sampledStrategy.createClient({ config: {
         timeout: 5000,
-      });
+      } });
 
       const start = performance.now();
       const result = await connectedClient.client.exec({
@@ -462,12 +485,12 @@ describe("HttpHealthCheckStrategy", () => {
 
       // A fresh client per run mirrors the executor (createClient per run); the
       // cache lives on the strategy, so the second run reuses the first's sample.
-      const first = await sampledStrategy.createClient({ timeout: 5000 });
+      const first = await sampledStrategy.createClient({ config: { timeout: 5000 } });
       await first.client.exec({ url: localUrl("/text"), method: "GET" });
       first.close();
       await flush(); // let the first run's background probe cache its sample
 
-      const second = await sampledStrategy.createClient({ timeout: 5000 });
+      const second = await sampledStrategy.createClient({ config: { timeout: 5000 } });
       await second.client.exec({ url: localUrl("/text"), method: "GET" });
       expect(second.timings?.connectMs).toBe(3);
       second.close();
@@ -478,9 +501,9 @@ describe("HttpHealthCheckStrategy", () => {
 
   describe("authentication", () => {
     it("sends no Authorization header by default (authType none)", async () => {
-      const connectedClient = await localStrategy.createClient({
+      const connectedClient = await localStrategy.createClient({ config: {
         timeout: 5000,
-      });
+      } });
       const result = await connectedClient.client.exec({
         url: localUrl("/echo"),
         method: "GET",
@@ -494,12 +517,12 @@ describe("HttpHealthCheckStrategy", () => {
     });
 
     it("sends Authorization: Basic with base64(username:password)", async () => {
-      const connectedClient = await localStrategy.createClient({
+      const connectedClient = await localStrategy.createClient({ config: {
         timeout: 5000,
         authType: "basic",
         authUsername: "alice",
         authPassword: "s3cret",
-      });
+      } });
       const result = await connectedClient.client.exec({
         url: localUrl("/echo"),
         method: "GET",
@@ -514,11 +537,11 @@ describe("HttpHealthCheckStrategy", () => {
     });
 
     it("sends Authorization: Bearer with the configured token", async () => {
-      const connectedClient = await localStrategy.createClient({
+      const connectedClient = await localStrategy.createClient({ config: {
         timeout: 5000,
         authType: "token",
         authToken: "my-api-token",
-      });
+      } });
       const result = await connectedClient.client.exec({
         url: localUrl("/echo"),
         method: "GET",
@@ -532,11 +555,11 @@ describe("HttpHealthCheckStrategy", () => {
     });
 
     it("lets an explicit request Authorization header win over the config", async () => {
-      const connectedClient = await localStrategy.createClient({
+      const connectedClient = await localStrategy.createClient({ config: {
         timeout: 5000,
         authType: "token",
         authToken: "config-token",
-      });
+      } });
       const result = await connectedClient.client.exec({
         url: localUrl("/echo"),
         method: "GET",
@@ -596,9 +619,9 @@ describe("HttpHealthCheckStrategy", () => {
         { address: "169.254.169.254", family: 4 },
       ]);
 
-      const connectedClient = await metadataStrategy.createClient({
+      const connectedClient = await metadataStrategy.createClient({ config: {
         timeout: 5000,
-      });
+      } });
 
       // The guard rejects in resolveTarget, BEFORE any socket is opened.
       await expect(
@@ -613,7 +636,7 @@ describe("HttpHealthCheckStrategy", () => {
     });
 
     it("refuses a direct cloud-metadata IP literal", async () => {
-      const connectedClient = await strategy.createClient({ timeout: 5000 });
+      const connectedClient = await strategy.createClient({ config: { timeout: 5000 } });
 
       await expect(
         connectedClient.client.exec({
@@ -628,9 +651,9 @@ describe("HttpHealthCheckStrategy", () => {
     it("allows an internal RFC1918 host by default (monitoring stays allowed)", async () => {
       // Resolve to loopback so the (allowed) request reaches the local server.
       const internalStrategy = new HttpHealthCheckStrategy(loopbackLookup);
-      const connectedClient = await internalStrategy.createClient({
+      const connectedClient = await internalStrategy.createClient({ config: {
         timeout: 5000,
-      });
+      } });
 
       const result = await connectedClient.client.exec({
         url: localUrl("/healthz"),
@@ -649,8 +672,13 @@ describe("HttpHealthCheckStrategy", () => {
           ? [{ address: "169.254.169.254", family: 4 }]
           : [{ address: "127.0.0.1", family: 4 }],
       );
-      const redirectUrl = ({ to, status = 302 }: { to: string; status?: number }) =>
-        localUrl(`/redirect?status=${status}&to=${encodeURIComponent(to)}`);
+      const redirectUrl = ({
+        to,
+        status = 302,
+      }: {
+        to: string;
+        status?: number;
+      }) => localUrl(`/redirect?status=${status}&to=${encodeURIComponent(to)}`);
 
       async function execRedirect({
         url,
@@ -661,24 +689,55 @@ describe("HttpHealthCheckStrategy", () => {
         method?: "GET" | "POST" | "HEAD";
         body?: string;
       }) {
-        const connected = await redirectStrategy.createClient({ timeout: 5000 });
+        const connected = await redirectStrategy.createClient({ config: {
+          timeout: 5000,
+        } });
         try {
-          return await connected.client.exec({ url, method, body, timeout: 5000 });
+          return await connected.client.exec({
+            url,
+            method,
+            body,
+            timeout: 5000,
+          });
         } finally {
           connected.close();
         }
       }
 
       it("still follows a redirect to an allowed host", async () => {
-        const result = await execRedirect({ url: redirectUrl({ to: "/text" }) });
+        const result = await execRedirect({
+          url: redirectUrl({ to: "/text" }),
+        });
         expect(result.statusCode).toBe(200);
         expect(result.body).toBe("Hello World");
+      });
+
+      it("keeps requests and redirects on the allowed hosts", async () => {
+        const connected = await redirectStrategy.createClient({
+          config: {
+            timeout: 5000,
+            authType: "token",
+            authToken: "t",
+            allowedHosts: ["127.0.0.1"],
+          },
+        });
+        const get = (url: string) =>
+          connected.client.exec({ url, method: "GET", timeout: 5000 });
+        expect((await get(redirectUrl({ to: "/text" }))).statusCode).toBe(200);
+        await expect(
+          get(redirectUrl({ to: `http://localhost:${serverPort}/text` })),
+        ).rejects.toThrow("not one of the allowed hosts");
+        await expect(get(`http://localhost:${serverPort}/text`)).rejects.toThrow(
+          "not one of the allowed hosts",
+        );
       });
 
       it("refuses a redirect to the cloud-metadata IP literal", async () => {
         await expect(
           execRedirect({
-            url: redirectUrl({ to: "http://169.254.169.254/latest/meta-data/" }),
+            url: redirectUrl({
+              to: "http://169.254.169.254/latest/meta-data/",
+            }),
           }),
         ).rejects.toThrow(/denied egress range/);
       });
@@ -694,7 +753,9 @@ describe("HttpHealthCheckStrategy", () => {
       it("refuses a redirect to a name that resolves to the metadata IP", async () => {
         await expect(
           execRedirect({
-            url: redirectUrl({ to: "http://metadata.evil.test/latest/meta-data/" }),
+            url: redirectUrl({
+              to: "http://metadata.evil.test/latest/meta-data/",
+            }),
           }),
         ).rejects.toThrow(/denied egress range/);
       });
@@ -705,7 +766,10 @@ describe("HttpHealthCheckStrategy", () => {
           method: "POST",
           body: "payload",
         });
-        const echoed = JSON.parse(result.body) as { method: string; body: string };
+        const echoed = JSON.parse(result.body) as {
+          method: string;
+          body: string;
+        };
         expect(echoed.method).toBe("GET");
         expect(echoed.body).toBe("");
       });
@@ -716,7 +780,10 @@ describe("HttpHealthCheckStrategy", () => {
           method: "POST",
           body: "payload",
         });
-        const echoed = JSON.parse(result.body) as { method: string; body: string };
+        const echoed = JSON.parse(result.body) as {
+          method: string;
+          body: string;
+        };
         expect(echoed).toMatchObject({ method: "POST", body: "payload" });
       });
 
@@ -731,10 +798,10 @@ describe("HttpHealthCheckStrategy", () => {
       const internalStrategy = new HttpHealthCheckStrategy(async () => [
         { address: "10.5.5.5", family: 4 },
       ]);
-      const connectedClient = await internalStrategy.createClient({
+      const connectedClient = await internalStrategy.createClient({ config: {
         timeout: 5000,
         egressDenyCidrs: ["10.0.0.0/8"],
-      });
+      } });
 
       await expect(
         connectedClient.client.exec({
@@ -781,9 +848,9 @@ describe("HttpHealthCheckStrategy", () => {
       ];
 
       // Merge runs incrementally
-      let aggregated = strategy.mergeResult(undefined, runs[0]);
-      aggregated = strategy.mergeResult(aggregated, runs[1]);
-      aggregated = strategy.mergeResult(aggregated, runs[2]);
+      let aggregated = strategy.mergeResult({ existing: undefined, run: runs[0] });
+      aggregated = strategy.mergeResult({ existing: aggregated, run: runs[1] });
+      aggregated = strategy.mergeResult({ existing: aggregated, run: runs[2] });
 
       expect(aggregated.errorCount.count).toBe(2);
     });
@@ -809,8 +876,8 @@ describe("HttpHealthCheckStrategy", () => {
       ];
 
       // Merge runs incrementally
-      let aggregated = strategy.mergeResult(undefined, runs[0]);
-      aggregated = strategy.mergeResult(aggregated, runs[1]);
+      let aggregated = strategy.mergeResult({ existing: undefined, run: runs[0] });
+      aggregated = strategy.mergeResult({ existing: aggregated, run: runs[1] });
 
       expect(aggregated.errorCount.count).toBe(0);
     });
@@ -826,13 +893,11 @@ describe("HttpHealthCheckStrategy", () => {
     const shape = () => {
       // `httpHealthCheckConfigSchema` is a ZodEffects (it has a superRefine),
       // so reach the inner object to read per-field metadata.
-      const inner = (
-        httpHealthCheckConfigSchema as unknown as {
-          innerType?: () => { shape: Record<string, unknown> };
-          def?: { schema?: { shape: Record<string, unknown> } };
-          shape?: Record<string, unknown>;
-        }
-      );
+      const inner = httpHealthCheckConfigSchema as unknown as {
+        innerType?: () => { shape: Record<string, unknown> };
+        def?: { schema?: { shape: Record<string, unknown> } };
+        shape?: Record<string, unknown>;
+      };
       return (
         inner.def?.schema?.shape ??
         inner.innerType?.().shape ??
@@ -917,9 +982,9 @@ describe("HttpHealthCheckStrategy", () => {
       // failure. A proxy answering "407 Proxy Authentication Required" DID
       // complete - it must surface as an assertable statusCode so the operator
       // can assert on it, not short-circuit the run to unhealthy.
-      const connectedClient = await localStrategy.createClient({
+      const connectedClient = await localStrategy.createClient({ config: {
         timeout: 5000,
-      });
+      } });
       const result = await connectedClient.client.exec({
         url: localUrl("/proxy-auth-required"),
         method: "GET",
@@ -932,9 +997,9 @@ describe("HttpHealthCheckStrategy", () => {
     });
 
     it("a proxy that returns 502 is a COMPLETED request, not a transport error", async () => {
-      const connectedClient = await localStrategy.createClient({
+      const connectedClient = await localStrategy.createClient({ config: {
         timeout: 5000,
-      });
+      } });
       const result = await connectedClient.client.exec({
         url: localUrl("/bad-gateway"),
         method: "GET",
@@ -954,10 +1019,10 @@ describe("HttpHealthCheckStrategy", () => {
         { address: "169.254.169.254", family: 4 },
       ];
       const proxied = new HttpHealthCheckStrategy(metadataLookup);
-      const connectedClient = await proxied.createClient({
+      const connectedClient = await proxied.createClient({ config: {
         timeout: 5000,
         proxyUrl: "http://metadata.proxy.internal:3128",
-      });
+      } });
 
       await expect(
         connectedClient.client.exec({
@@ -970,6 +1035,29 @@ describe("HttpHealthCheckStrategy", () => {
       connectedClient.close();
     });
   });
+
+  it.each(["direct", "through a proxy"])(
+    "completes a request whose answer is larger than the response cap (%s)",
+    async (route) => {
+      const proxied = route === "through a proxy";
+      const connected = await localStrategy.createClient({
+        config: proxied
+          ? { timeout: 30_000, proxyUrl: `http://127.0.0.1:${serverPort}` }
+          : { timeout: 30_000 },
+      });
+      const response = await connected.client.exec({
+        url: proxied ? "http://target.example/huge" : localUrl("/huge"),
+        method: "GET",
+      });
+      expect(response.statusCode).toBe(200);
+      expect(response.headers["content-type"]).toBe("text/plain");
+      expect(response.bodyTruncated).toBe(true);
+      expect(response.bodyBytes).toBe(HUGE_MIB * 1024 * 1024);
+      expect(connected.timings?.transferMs).toBeGreaterThanOrEqual(0);
+      connected.close();
+    },
+    60_000,
+  );
 });
 
 /**
@@ -978,7 +1066,7 @@ describe("HttpHealthCheckStrategy", () => {
  * Everything around `fetch({ proxy })` was already covered - the URL we build,
  * the SSRF host we guard, the secret/templatable field contracts. The one line
  * the whole feature depends on had never run: no test had ever routed a request
- * through an actual proxy, so "Bun honours the `proxy` option the way we think"
+ * through an actual proxy, so "Bun honors the `proxy` option the way we think"
  * was an assumption, not a fact. These tests stand up a real proxy and assert
  * the request arrives THERE.
  *
@@ -1008,6 +1096,22 @@ describe("HTTP proxy (real proxy server)", () => {
     { address: "127.0.0.1", family: 4 },
   ]);
   const localUrl = (path: string) => `http://127.0.0.1:${originPort}${path}`;
+
+  // Bun's fetch honors NO_PROXY even for an explicit `proxy`, and the origin
+  // here is 127.0.0.1: a shell that exempts localhost would make every request
+  // bypass the fixture proxy. Clear it for this block only.
+  const savedNoProxy = {
+    upper: process.env.NO_PROXY,
+    lower: process.env.no_proxy,
+  };
+  beforeAll(() => {
+    delete process.env.NO_PROXY;
+    delete process.env.no_proxy;
+  });
+  afterAll(() => {
+    if (savedNoProxy.upper !== undefined) process.env.NO_PROXY = savedNoProxy.upper;
+    if (savedNoProxy.lower !== undefined) process.env.no_proxy = savedNoProxy.lower;
+  });
 
   beforeAll(async () => {
     origin = http.createServer((_req, res) => {
@@ -1096,10 +1200,10 @@ describe("HTTP proxy (real proxy server)", () => {
     `Basic ${Buffer.from(`${PROXY_USER}:${PROXY_CREDENTIAL}`).toString("base64")}`;
 
   it("routes the request THROUGH the proxy, not directly", async () => {
-    const connected = await localStrategy.createClient({
+    const connected = await localStrategy.createClient({ config: {
       timeout: 5000,
       proxyUrl: proxyUrl(),
-    });
+    } });
 
     const result = await connected.client.exec({
       url: localUrl("/text"),
@@ -1117,7 +1221,7 @@ describe("HTTP proxy (real proxy server)", () => {
   });
 
   it("does NOT use the proxy when none is configured", async () => {
-    const connected = await localStrategy.createClient({ timeout: 5000 });
+    const connected = await localStrategy.createClient({ config: { timeout: 5000 } });
 
     const result = await connected.client.exec({
       url: localUrl("/text"),
@@ -1131,12 +1235,12 @@ describe("HTTP proxy (real proxy server)", () => {
 
   it("sends Proxy-Authorization when credentials are configured", async () => {
     requireAuth = true;
-    const connected = await localStrategy.createClient({
+    const connected = await localStrategy.createClient({ config: {
       timeout: 5000,
       proxyUrl: proxyUrl(),
       proxyUsername: PROXY_USER,
       proxyPassword: PROXY_CREDENTIAL,
-    });
+    } });
 
     const result = await connected.client.exec({
       url: localUrl("/text"),
@@ -1152,10 +1256,10 @@ describe("HTTP proxy (real proxy server)", () => {
     // The collector rule: only a probe that could not complete may fail. A
     // proxy refusing auth answered, so it is an assertable status code.
     requireAuth = true;
-    const connected = await localStrategy.createClient({
+    const connected = await localStrategy.createClient({ config: {
       timeout: 5000,
       proxyUrl: proxyUrl(),
-    });
+    } });
 
     const result = await connected.client.exec({
       url: localUrl("/text"),
@@ -1169,11 +1273,11 @@ describe("HTTP proxy (real proxy server)", () => {
 
   it("a request to an UNREACHABLE proxy fails as a transport error", async () => {
     // The other half of the same rule: the probe genuinely could not complete.
-    const connected = await localStrategy.createClient({
+    const connected = await localStrategy.createClient({ config: {
       timeout: 5000,
       // Port 1 on loopback: nothing listens, connection refused.
       proxyUrl: "http://127.0.0.1:1",
-    });
+    } });
 
     await expect(
       connected.client.exec({
@@ -1187,10 +1291,10 @@ describe("HTTP proxy (real proxy server)", () => {
 
   it("an empty proxy URL falls back to a DIRECT connection", async () => {
     // A templated proxy that renders empty must not become a broken request.
-    const connected = await localStrategy.createClient({
+    const connected = await localStrategy.createClient({ config: {
       timeout: 5000,
       proxyUrl: "   ",
-    });
+    } });
 
     const result = await connected.client.exec({
       url: localUrl("/text"),

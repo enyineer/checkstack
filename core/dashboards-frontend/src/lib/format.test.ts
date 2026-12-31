@@ -3,8 +3,8 @@ import { formatTimeSpan, formatValue } from "./format";
 
 describe("formatValue", () => {
   it("renders missing values as a dash", () => {
-    expect(formatValue({ value: null })).toBe("–");
-    expect(formatValue({ value: Number.NaN, unit: "ms" })).toBe("–");
+    expect(formatValue({ value: null })).toBe("-");
+    expect(formatValue({ value: Number.NaN, unit: "ms" })).toBe("-");
   });
 
   it("formats durations across magnitudes", () => {
@@ -25,7 +25,7 @@ describe("formatValue", () => {
     expect(formatValue({ value: 12.5, unit: "reqps" })).toBe("12.5 req/s");
   });
 
-  it("honours explicit decimals and custom units", () => {
+  it("honors explicit decimals and custom units", () => {
     expect(formatValue({ value: 3.14159, decimals: 2 })).toBe("3.14");
     expect(formatValue({ value: 3, unit: "rpm" })).toBe("3 rpm");
   });
@@ -35,7 +35,7 @@ describe("formatTimeSpan", () => {
   it("shows the day once for a same-day bucket", () => {
     const from = new Date(2026, 11, 5, 10, 20).getTime();
     const label = formatTimeSpan({ from, to: from + 600_000 });
-    expect(label.split(" - ")).toHaveLength(2);
+    expect(label.split(" to ")).toHaveLength(2);
     expect(label.match(/5/g)?.length).toBeGreaterThanOrEqual(1);
     expect(label).toContain(",");
   });
@@ -43,6 +43,6 @@ describe("formatTimeSpan", () => {
   it("names both days when the bucket crosses midnight", () => {
     const from = new Date(2026, 11, 5, 18, 0).getTime();
     const label = formatTimeSpan({ from, to: from + 12 * 3_600_000 });
-    expect(label).not.toContain(",");
+    expect(label).toMatch(/5, .* to .*6, /);
   });
 });

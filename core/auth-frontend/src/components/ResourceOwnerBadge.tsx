@@ -1,37 +1,48 @@
 import React from "react";
 import { Users2, Lock } from "lucide-react";
 import type { ResourceOwnership } from "../hooks/useResourcesManagedBy";
+import { ownershipPhrase } from "../lib/ownership-phrase.logic";
 
 export interface ResourceOwnerBadgeProps {
   /** The row's ownership from `useResourcesManagedBy().getOwnership(id)`. */
   ownership: ResourceOwnership | undefined;
+  /** Shown instead once it is known that no team owns it, usually `NO_TEAM_LABEL`. Default: nothing. */
+  empty?: React.ReactNode;
 }
 
 /**
  * Compact per-row owner pill for management tables (catalog Groups /
- * Environments). Renders NOTHING for an unowned/globally-open resource or while
- * ownership is still loading, so ownerless rows stay clean. Fed by the batched
+ * Environments). Renders nothing (or `empty`) for an unowned/globally-open resource.
+ * Until the ownership is known (loading, failed) it renders nothing at all: that
+ * is not "no owning team". Fed by the batched
  * {@link useResourcesManagedBy} hook — never queries on its own, so it is safe
  * to render once per row without an N+1.
  */
 export const ResourceOwnerBadge: React.FC<ResourceOwnerBadgeProps> = ({
   ownership,
+  empty = null,
 }) => {
   if (!ownership) return null;
-  const { summary, teamNames } = ownership;
-  if (summary.kind === "open" || summary.kind === "readonly-grants") {
-    return null;
-  }
-  const isPrivate = summary.kind === "private";
-  const label = teamNames.join(", ");
+  const phrase = ownershipPhrase({
+    ownership: {
+      kind: ownership.summary.kind,
+      teams: ownership.teams,
+    },
+  });
+  if (!phrase) return <>{empty}</>;
+  const isPrivate = phrase.kind === "private";
   const Icon = isPrivate ? Lock : Users2;
-  const title = isPrivate
-    ? `Private to ${label} — only this team can view or change it`
-    : `Owned by ${label} — only this team can rename or delete it`;
+  const title =
+    phrase.kind === "private"
+      ? `${phrase.text}: only these teams can view or change it`
+      : phrase.kind === "owned"
+        ? `${phrase.text}: only this team can rename, delete or share it`
+        : `${phrase.text}: they can change it`;
+  const label = phrase.teamsText;
   return (
     <span
       title={title}
-      className="inline-flex max-w-[12rem] items-center gap-1 rounded-full bg-secondary px-1.5 py-0.5 text-[11px] font-medium text-secondary-foreground"
+      className="inline-flex max-w-[12rem] items-center gap-1 rounded bg-secondary px-1.5 py-0.5 text-xs font-medium text-secondary-foreground"
     >
       <Icon aria-hidden className="h-3 w-3 shrink-0 text-muted-foreground" />
       <span className="truncate">{label}</span>

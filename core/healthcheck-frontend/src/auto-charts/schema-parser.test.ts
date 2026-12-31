@@ -12,7 +12,7 @@ const httpLikeSchema = {
     responseTime: {
       type: "number",
       "x-chart-type": "line",
-      "x-chart-label": "Response Time",
+      "x-chart-label": "Response time",
       "x-chart-unit": "ms",
       "x-chart-priority": 10,
       "x-anomaly-direction": "lower-is-better",
@@ -33,7 +33,7 @@ const httpLikeSchema = {
             statusCode: {
               type: "number",
               "x-chart-type": "counter",
-              "x-chart-label": "Status Code",
+              "x-chart-label": "Status code",
             },
             role: {
               type: "string",
@@ -68,10 +68,10 @@ describe("extractChartFields", () => {
   test("labels fall back to a humanized field name", () => {
     const fields = extractChartFields(httpLikeSchema);
     expect(fields.find((f) => f.name === "successRate")?.label).toBe(
-      "Success Rate",
+      "Success rate",
     );
     expect(fields.find((f) => f.name === "responseTime")?.label).toBe(
-      "Response Time",
+      "Response time",
     );
   });
 
@@ -188,6 +188,23 @@ describe("getFieldValue", () => {
     expect(getFieldValue(data, "hits", "abc-123")).toBe(42);
     // minmax defaults to max.
     expect(getFieldValue(data, "span", "abc-123")).toBe(91);
+  });
+
+  test("a state without a measured value reads as no value, a measured 0 as 0", () => {
+    const states = {
+      noAverage: { _type: "average", _sum: 0, _count: 0, avg: 0 },
+      noRate: { _type: "rate", _success: 0, _total: 0, rate: 0 },
+      noSpan: { _type: "minmax", min: 0, max: 0, _empty: true },
+      average: { _type: "average", _sum: 0, _count: 2, avg: 0 },
+      rate: { _type: "rate", _success: 0, _total: 2, rate: 0 },
+      span: { _type: "minmax", min: 0, max: 0 },
+    };
+    for (const name of ["noAverage", "noRate", "noSpan"]) {
+      expect(getFieldValue(states, name)).toBeUndefined();
+    }
+    for (const name of ["average", "rate", "span"]) {
+      expect(getFieldValue(states, name)).toBe(0);
+    }
   });
 
   test("falls back to searching collectors for strategy-level names", () => {

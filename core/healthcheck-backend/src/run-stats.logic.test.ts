@@ -1,73 +1,75 @@
 import { describe, test, expect } from "bun:test";
-import { summarizeRuns, type StatRun } from "./run-stats.logic";
+import { runStatsBuckets, summarizeRunStats, type RunStatsPart } from "./run-stats.logic";
 
-const start = new Date("2026-06-10T00:00:00.000Z");
-const end = new Date("2026-06-10T04:00:00.000Z"); // 4h window
+const startDate = new Date("2026-06-10T00:00:00.000Z");
+const endDate = new Date("2026-06-10T04:00:00.000Z"); // 4h window
+const window = { startDate, endDate, maxBuckets: 4 };
 
-function at(hoursFromStart: number, status: string, latencyMs?: number): StatRun {
+function part(overrides: Partial<RunStatsPart>): RunStatsPart {
   return {
-    timestamp: new Date(start.getTime() + hoursFromStart * 3_600_000),
-    status,
-    latencyMs,
+    bucket: null,
+    runCount: 0,
+    healthy: 0,
+    degraded: 0,
+    unhealthy: 0,
+    latencySumMs: 0,
+    latencyCount: 0,
+    minLatencyMs: null,
+    maxLatencyMs: null,
+    firstRunAt: startDate,
+    ...overrides,
   };
 }
 
-describe("summarizeRuns", () => {
-  test("computes window totals with exact uptime and latency stats", () => {
-    const runs: StatRun[] = [
-      at(0, "healthy", 100),
-      at(0.5, "unhealthy", 300),
-      at(1, "healthy", 200),
-      at(2, "degraded", 400),
-    ];
-    const stats = summarizeRuns({ runs, startDate: start, endDate: end, maxBuckets: 4 });
-    expect(stats.total.runCount).toBe(4);
-    expect(stats.total.healthy).toBe(2);
-    expect(stats.total.degraded).toBe(1);
-    expect(stats.total.unhealthy).toBe(1);
-    expect(stats.total.uptimePct).toBe(50);
-    expect(stats.total.minLatencyMs).toBe(100);
-    expect(stats.total.maxLatencyMs).toBe(400);
-    expect(stats.total.avgLatencyMs).toBe(250);
-    expect(stats.window.start).toBe("2026-06-10T00:00:00.000Z");
-    expect(stats.window.end).toBe("2026-06-10T04:00:00.000Z");
+describe("runStatsBuckets", () => {
+  test("splits the window into equal buckets of at least a second", () => {
+    expect(runStatsBuckets(window)).toEqual({ count: 4, intervalMs: 3_600_000 });
+    expect(
+      runStatsBuckets({ startDate, endDate: startDate, maxBuckets: 0 }),
+    ).toEqual({ count: 1, intervalMs: 1000 });
+  });
+});
+
+describe("summarizeRunStats", () => {
+  test("adds up the summaries and the runs of one window", () => {
+    const stats = summarizeRunStats({
+      ...window,
+      percentiles: new Map([[null, 350], [0, 300]]),
+      parts: [
+        part({ bucket: 0, runCount: 3, healthy: 3 }),
+        part({ runCount: 3, healthy: 2, unhealthy: 1, latencySumMs: 600, latencyCount: 3, minLatencyMs: 100, maxLatencyMs: 300 }),
+        part({ runCount: 1, degraded: 1, latencySumMs: 400, latencyCount: 1, minLatencyMs: 400, maxLatencyMs: 400, firstRunAt: new Date("2026-06-10T03:00:00Z") }),
+      ],
+    });
+    expect(stats.total).toEqual({
+      runCount: 4, healthy: 2, degraded: 1, unhealthy: 1, uptimePct: 50,
+      avgLatencyMs: 250, minLatencyMs: 100, maxLatencyMs: 400, p95LatencyMs: 350,
+    });
+    expect(stats.buckets[0]?.p95LatencyMs).toBe(300);
+    expect(stats.window).toEqual({ start: startDate.toISOString(), end: endDate.toISOString() });
+    expect(stats.firstRunAt).toBe(startDate.toISOString());
   });
 
-  test("buckets runs over the window and caps the count", () => {
-    const runs: StatRun[] = [
-      at(0, "healthy"),
-      at(0.5, "unhealthy"),
-      at(1, "healthy"),
-      at(2, "healthy"),
-    ];
-    const stats = summarizeRuns({ runs, startDate: start, endDate: end, maxBuckets: 4 });
-    // 4h / 4 buckets = 1h interval.
+  test("orders the buckets, joins both sources of one bucket and leaves gaps out", () => {
+    const stats = summarizeRunStats({
+      ...window,
+      parts: [
+        part({ bucket: 2, runCount: 1, healthy: 1 }),
+        part({ bucket: 0, runCount: 1, healthy: 1 }),
+        part({ bucket: 0, runCount: 1, unhealthy: 1 }),
+      ],
+    });
     expect(stats.bucketIntervalSeconds).toBe(3600);
-    // Buckets 0 (2 runs), 1 (1 run), 2 (1 run); bucket 3 empty -> omitted.
-    expect(stats.buckets).toHaveLength(3);
-    expect(stats.buckets[0].runCount).toBe(2);
-    expect(stats.buckets[0].healthy).toBe(1);
-    expect(stats.buckets[0].unhealthy).toBe(1);
-    expect(stats.buckets[0].uptimePct).toBe(50);
-    expect(stats.buckets[0].start).toBe("2026-06-10T00:00:00.000Z");
-    expect(stats.buckets[0].end).toBe("2026-06-10T01:00:00.000Z");
-    // Empty buckets are omitted, not padded.
-    expect(stats.buckets.map((b) => b.runCount)).toEqual([2, 1, 1]);
+    expect(stats.buckets).toEqual([
+      { start: "2026-06-10T00:00:00.000Z", end: "2026-06-10T01:00:00.000Z", runCount: 2, healthy: 1, degraded: 0, unhealthy: 1, uptimePct: 50 },
+      { start: "2026-06-10T02:00:00.000Z", end: "2026-06-10T03:00:00.000Z", runCount: 1, healthy: 1, degraded: 0, unhealthy: 0, uptimePct: 100 },
+    ]);
   });
 
-  test("never emits more buckets than maxBuckets", () => {
-    const runs: StatRun[] = Array.from({ length: 200 }, (_, i) =>
-      at((i / 200) * 4, "healthy"),
-    );
-    const stats = summarizeRuns({ runs, startDate: start, endDate: end, maxBuckets: 6 });
-    expect(stats.buckets.length).toBeLessThanOrEqual(6);
-  });
-
-  test("empty window yields zeroed totals and no buckets", () => {
-    const stats = summarizeRuns({ runs: [], startDate: start, endDate: end, maxBuckets: 4 });
-    expect(stats.total.runCount).toBe(0);
-    expect(stats.total.uptimePct).toBe(0);
-    expect(stats.total.avgLatencyMs).toBeUndefined();
+  test("an empty window yields zeroed totals and no buckets", () => {
+    const stats = summarizeRunStats({ ...window, parts: [] });
+    expect(stats.total).toEqual({ runCount: 0, healthy: 0, degraded: 0, unhealthy: 0, uptimePct: 0 });
     expect(stats.buckets).toHaveLength(0);
+    expect(stats.firstRunAt).toBeUndefined();
   });
 });

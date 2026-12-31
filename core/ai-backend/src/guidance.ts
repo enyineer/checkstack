@@ -1,32 +1,14 @@
+import { createOwnedRegistry } from "@checkstack/backend-api";
 import {
+  DEFAULT_REGISTRY_ORDER,
   extractAiToolPlaceholders,
   resolveAiToolPlaceholders,
+  resolveText,
 } from "@checkstack/common";
-import type { RegisteredAiTool } from "./tool-registry";
-
-/**
- * A domain prompt section contributed by the plugin that owns the domain (for
- * example health-check onboarding, or how to build an automation). It is added
- * to the chat / headless system prompt and the MCP `initialize.instructions`
- * only when the principal can use at least one of its `tools`, so an operator
- * without the capability never pays for the prose.
- */
-export interface AiGuidanceSection {
-  /** Stable id; qualified with the contributing plugin id by the extension point. */
-  id: string;
-  /** Short heading rendered above the body. */
-  title: string;
-  /**
-   * The prose. Refer to tools with `{{tool:<plugin>.<name>}}` placeholders; they
-   * resolve to the provider-safe name the model actually sees.
-   */
-  body: string;
-  /**
-   * Tool names (dotted or provider-safe). The section is included when the
-   * principal has at least one of them available.
-   */
-  tools: string[];
-}
+import type {
+  AiGuidanceSection,
+  RegisteredAiTool,
+} from "@checkstack/ai-backend-api";
 
 /** A section ready to render: placeholders resolved. */
 export interface ResolvedGuidanceSection {
@@ -43,17 +25,24 @@ export interface GuidanceProblem {
   reference: string;
 }
 
+/** The owner of a section registered without one (the AI platform's own). */
+const PLATFORM_OWNER = { pluginId: "ai" } as const;
+
 export interface GuidanceRegistry {
-  /** Add a section. A duplicate id is an authoring error and throws. */
-  contribute(section: AiGuidanceSection): void;
-  /** Every contributed section, sorted by id (a stable prompt prefix). */
+  /**
+   * Add a section for `owner` (default: the AI platform). A duplicate id is an
+   * authoring error and throws, naming both plugins; a plugin's sections leave
+   * on uninstall.
+   */
+  register(section: AiGuidanceSection, owner?: { pluginId: string }): void;
+  /** Every contributed section, sorted by `order` then id (a stable prompt prefix). */
   getSections(): AiGuidanceSection[];
   /**
    * The sections relevant to a principal: those with at least one of their
    * `tools` among `principalTools`, bodies with placeholders resolved.
    */
   buildGuidanceSections(args: {
-    principalTools: ReadonlyArray<Pick<RegisteredAiTool, "name">>;
+    principalTools: ReadonlyArray<Pick<RegisteredAiTool, "id">>;
   }): ResolvedGuidanceSection[];
   /** Check every section against the live tool registry. Never throws. */
   validate(): GuidanceProblem[];
@@ -71,10 +60,22 @@ export function createGuidanceRegistry({
 }: {
   resolveName: (name: string) => string | undefined;
 }): GuidanceRegistry {
-  const sections = new Map<string, AiGuidanceSection>();
+  // The extension point hands over ids in the contributing plugin's namespace
+  // (`createGuidanceExtensionPoint`). The platform's own sections
+  // (`PLATFORM_GUIDANCE_SECTIONS`) register directly under the `ai` owner.
+  const sections = createOwnedRegistry<AiGuidanceSection>({
+    name: "ai.guidance",
+    idMode: "global", notNamespaced: "the extension point qualifies the id",
+  });
 
   const getSections = (): AiGuidanceSection[] =>
-    [...sections.values()].toSorted((a, b) => a.id.localeCompare(b.id));
+    sections
+      .list()
+      .toSorted(
+        (a, b) =>
+          (a.order ?? DEFAULT_REGISTRY_ORDER) -
+            (b.order ?? DEFAULT_REGISTRY_ORDER) || a.id.localeCompare(b.id),
+      );
 
   const validate = (): GuidanceProblem[] => {
     const problems: GuidanceProblem[] = [];
@@ -104,19 +105,14 @@ export function createGuidanceRegistry({
   };
 
   return {
-    contribute(section) {
-      if (sections.has(section.id)) {
-        throw new Error(
-          `AI guidance section "${section.id}" is already contributed.`,
-        );
-      }
-      sections.set(section.id, section);
+    register(section, owner = PLATFORM_OWNER) {
+      sections.register({ owner, definition: section });
     },
 
     getSections,
 
     buildGuidanceSections({ principalTools }) {
-      const available = new Set(principalTools.map((tool) => tool.name));
+      const available = new Set(principalTools.map((tool) => tool.id));
       const out: ResolvedGuidanceSection[] = [];
       for (const section of getSections()) {
         const relevant = section.tools.some((tool) => {
@@ -126,7 +122,7 @@ export function createGuidanceRegistry({
         if (!relevant) continue;
         out.push({
           id: section.id,
-          title: section.title,
+          title: resolveText(section.label),
           body: resolveAiToolPlaceholders({
             text: section.body,
             resolve: resolveName,

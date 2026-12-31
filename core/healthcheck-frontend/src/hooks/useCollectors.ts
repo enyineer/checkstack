@@ -17,9 +17,11 @@ interface UseCollectorsResult {
  * Hook to fetch collectors for a given strategy.
  * @param strategyId - The strategy ID to fetch collectors for
  * @param options.enabled - Extra fetch gate ANDed with the strategy-id guard.
- *   `getCollectors` is typeScoped on the healthcheck type, so callers gate it
- *   off for users without config-plane capability (e.g. a pure system
- *   manager in the editor) instead of surfacing a guaranteed 403.
+ *
+ * `getCollectors` is type-scoped on the healthcheck type: the query runs
+ * through `useGatedQuery`, so a caller without any health check grant (e.g. a
+ * pure system manager, or a status reader on the run detail panel) gets no
+ * collectors instead of a guaranteed 403.
  */
 export function useCollectors(
   strategyId: string,
@@ -27,26 +29,19 @@ export function useCollectors(
 ): UseCollectorsResult {
   const healthCheckClient = usePluginClient(HealthCheckApi);
 
-  const {
-    data,
-    isLoading: loading,
-    isSuccess: loaded,
-    error: queryError,
-    refetch,
-  } = healthCheckClient.getCollectors.useQuery(
+  const read = healthCheckClient.getCollectors.useGatedQuery(
     { strategyId },
     { enabled: !!strategyId && (options?.enabled ?? true) }
   );
-
-  const collectors = data ?? [];
-  const error = queryError ?? undefined;
+  const loading =
+    read.state === "loading" || (!!strategyId && read.accessLoading);
 
   return {
-    collectors,
+    collectors: read.state === "ready" ? read.data : [],
     loading,
-    loaded,
-    error,
-    refetch: () => void refetch(),
+    loaded: read.state === "ready",
+    error: read.state === "error" ? read.error : undefined,
+    refetch: () => void read.refetch(),
   };
 }
 

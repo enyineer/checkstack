@@ -1,3 +1,5 @@
+import { REGISTRATION_CLOSED_CODE } from "@checkstack/auth-common";
+
 /**
  * Gate for SELF-SERVICE user creation through better-auth (public
  * `sign-up/email` and first social sign-in). Admin-created users, onboarding
@@ -9,7 +11,9 @@
  *   stranger could claim the instance and permanently skip onboarding.
  * - Otherwise the platform registration toggle applies.
  *
- * Returns the refusal message, or `undefined` when creation is allowed.
+ * Returns the refusal, or `undefined` when creation is allowed. It needs its
+ * `code`: without one better-auth answers a first GitHub sign-in with raw JSON
+ * instead of sending the browser to the sign-in error page.
  */
 export function selfServiceUserCreationRefusal({
   anyUserExists,
@@ -17,12 +21,19 @@ export function selfServiceUserCreationRefusal({
 }: {
   anyUserExists: boolean;
   registrationAllowed: boolean;
-}): string | undefined {
+}): { code: string; message: string } | undefined {
   if (!anyUserExists) {
-    return "Checkstack has not been set up yet. Complete the onboarding to create the first administrator.";
+    return {
+      code: "setup_not_done",
+      message:
+        "Checkstack is not set up yet. Open it in a browser and create the first administrator account.",
+    };
   }
   if (!registrationAllowed) {
-    return "Registration is currently disabled. Please contact an administrator.";
+    return {
+      code: REGISTRATION_CLOSED_CODE,
+      message: "Registration is currently disabled. Please contact an administrator.",
+    };
   }
   return undefined;
 }

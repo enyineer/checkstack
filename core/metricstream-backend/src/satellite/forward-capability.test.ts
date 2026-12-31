@@ -1,7 +1,7 @@
 import { describe, it, expect } from "bun:test";
 import { createMockLogger } from "@checkstack/test-utils-backend";
 import type { SafeDatabase } from "@checkstack/backend-api";
-import type { IngestAuthenticator } from "@checkstack/ingest-utils";
+import { TooManyLookupsError, type IngestAuthenticator } from "@checkstack/ingest-utils";
 import type { WireDatapoint } from "@checkstack/metricstream-common";
 import type * as schema from "../schema";
 import type { MetricIngestSink } from "../sources/ingest-sink";
@@ -27,7 +27,7 @@ function recordingSink() {
   const sink: MetricIngestSink = {
     ingest: ({ streamId, datapoints }) => {
       calls.push({ streamId, count: datapoints.length, firstTs: datapoints[0]?.ts });
-      return { accepted: datapoints.length, rejected: 0 };
+      return { accepted: datapoints.length, rejected: 0, invalid: 0 };
     },
   };
   return { sink, calls };
@@ -151,16 +151,50 @@ describe("metricstream forward capability handler", () => {
     expect(seen).toEqual(["ckms_good-id"]);
   });
 
-  it("drops a malformed payload non-retryably without touching the sink", async () => {
-    const { sink, calls } = recordingSink();
+  it("declares the batch shape, so the platform refuses a malformed one", async () => {
+    const { sink } = recordingSink();
     const handler = build(sink, fakeAuth({ ckms_good: { streamId: "stream-1" } }));
+
+    const read = await handler.payload.safeParse({ version: 1, data: { nonsense: true } });
+    expect(read.ok).toBe(false);
+  });
+
+  /** Knows one token; every other one cannot be checked at the moment. */
+  const busyAuth: IngestAuthenticator = {
+    verify: async (token) => {
+      if (token !== "ckms_good") throw new TooManyLookupsError();
+      return { ok: true, resourceId: "stream-1", tokenId: "good-id" };
+    },
+  };
+
+  it("accepts nothing of a batch when one of its tokens cannot be checked", async () => {
+    const { sink, calls } = recordingSink();
+    const handler = build(sink, busyAuth);
+
+    // The satellite sends the whole batch again, so no group may be in already.
+    await expect(
+      handler.handleTelemetryBatch!({
+        satelliteId: "sat-a",
+        payload: [
+          { streamToken: "ckms_good", datapoints: [dp("cpu", 1)] },
+          { streamToken: "ckms_new", datapoints: [dp("cpu", 2)] },
+        ],
+      }),
+    ).rejects.toBeInstanceOf(TooManyLookupsError);
+    expect(calls).toEqual([]);
+  });
+
+  it("keeps the ack of an accepted batch when a drop's token cannot be checked", async () => {
+    const { sink, calls } = recordingSink();
+    const handler = build(sink, busyAuth);
 
     const outcome = await handler.handleTelemetryBatch!({
       satelliteId: "sat-a",
-      payload: { nonsense: true },
+      payload: [{ streamToken: "ckms_good", datapoints: [dp("cpu", 1)] }],
+      droppedByGroup: { ckms_new: 3 },
     });
 
-    expect(outcome).toEqual({ accepted: 0, rejected: 0, retryable: false });
-    expect(calls).toEqual([]);
+    expect(outcome).toEqual({ accepted: 1, rejected: 0 });
+    expect(calls).toHaveLength(1);
   });
 });

@@ -22,7 +22,7 @@ describe("toStackedBuckets", () => {
       ],
     });
     expect(buckets).toHaveLength(1);
-    expect(buckets[0].counts).toEqual({ down: 4, ok: 10, unknown: 5 });
+    expect(buckets[0].counts).toEqual({ danger: 4, success: 10, muted: 5 });
   });
 
   it("sets end from the grain span and sorts oldest-first", () => {
@@ -38,7 +38,7 @@ describe("toStackedBuckets", () => {
       new Date("2026-01-01T02:00:00Z").getTime(),
     ]);
     expect(buckets[0].end - buckets[0].start).toBe(3_600_000);
-    expect(buckets[0].counts).toEqual({ warn: 1 });
+    expect(buckets[0].counts).toEqual({ warning: 1 });
   });
 
   it("returns an empty array for no points", () => {

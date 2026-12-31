@@ -1,6 +1,6 @@
 ---
 title: Trace correlation
-description: How logs, traces, and health-check runs link to each other - trace-id extraction, cross-stream lookups, correlation slots, and the HTTP probe's traceparent header.
+description: "How logs, traces and health-check runs link to each other: trace id extraction, cross-stream lookups, slots and the traceparent header."
 ---
 
 Checkstack correlates its three signals through W3C trace context: log
@@ -41,23 +41,24 @@ An extraction rule per field (`traceId`, `spanId`) offers two probes:
 }
 ```
 
-Guard rails: the regex must compile, contain a capture group, and pass
-a backtracking-safety analysis (all validated by zod at config-save
-time). The analysis rejects the super-linear classes - backreferences,
-any quantifier over a group containing a quantifier or alternation
-(`(a+)+`, `(a|b)+` - use `[ab]+`), and more than two unbounded
-quantifiers - because the pattern runs inside the shared ingest flush
-worker, where a catastrophic-backtracking pattern would stall ingest
-for every stream. The regex only ever sees the first 4096 characters
+Guard rails: the regex must compile, contain a capture group and have no
+backreference (validated when the config is saved). It never runs in
+`RegExp`, which can need seconds for one line: it runs in the matcher
+behind `compileUserPattern` (`@checkstack/common`), whose work grows with
+the length of the text. All body regexes of a stream share a limit per
+flush. Past it, the remaining lines are stored without an extracted id and
+the backend logs a warning that names the stream, so one stream's pattern
+never holds up the lines of the others.
+The regex only ever sees the first 4096 characters
 of the body, extracted ids are trimmed, dash-stripped and lowercased,
-and ids longer than 64 characters are discarded. A rule that stops
-compiling is treated as absent rather than failing the flush.
+and ids longer than 64 characters are discarded. A stored rule
+that cannot run is treated as absent rather than failing the flush.
 
 ## Cross-stream lookups
 
 Two mirrored contract procedures power every correlation surface; both
-return per-stream match groups post-filtered by the caller's read
-grants (`instanceAccess: { listKey: "matches" }`), so a caller only
+return per-stream match groups limited to the caller's read
+scope (`instanceAccess: { by: "listFilter" }`), so a caller only
 ever learns about streams they can read:
 
 - `tracestream.findTraceById({ traceId })` - which readable trace
@@ -119,9 +120,9 @@ Collector authors adding trace emission elsewhere: keep the id a
 
 ## Deep links
 
-- Open a trace: `/tracestream/<streamId>?tab=traces&trace=<traceId>`.
-- Explore a stream's logs pre-filtered by trace:
-  `/logstream/<streamId>?tab=explore&traceId=<traceId>`.
+- Open a trace in Logs, metrics and traces: `/signals/traces?stream=<streamId>&trace=<traceId>&from=<iso>&to=<iso>`. Build it with `buildSignalsTraceHref` from `@checkstack/tracestream-common`, which pads the time window around the trace so an old trace still opens.
+- Explore a stream's logs filtered by trace: `/signals/logs?stream=<streamId>&trace=<traceId>`. Build it with `buildSignalsLogsHref` (logstream frontend).
+- A stream's own page still opens a trace at `/signals/traces/streams/<streamId>?tab=traces&trace=<traceId>`.
 
 Both pages seed their local filter/view state from these query params
 on entry.

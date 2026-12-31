@@ -8,7 +8,8 @@ import {
   omitKeepExistingSecrets,
   listSecretFieldKeys,
 } from "./validation.logic";
-import type { JsonSchema } from "./types";
+import { loadAjv } from "./ajv-loader";
+import type { JsonSchema, JsonSchemaProperty } from "./types";
 
 const connectionSchema: JsonSchema = {
   type: "object",
@@ -35,7 +36,7 @@ describe("deriveClientFieldErrors", () => {
     });
     expect(errors.apiKey).toBeDefined();
     expect(errors.baseUrl).toBeDefined();
-    expect(errors.apiKey).toContain("required");
+    expect(errors.apiKey).toBe("Enter an API key.");
   });
 
   it("returns no error for filled required fields", () => {
@@ -64,7 +65,7 @@ describe("deriveClientFieldErrors", () => {
       schema: { type: "object", properties: { systemId: { type: "string" } }, required: ["systemId"] },
       value: {},
     });
-    expect(errors.systemId).toBe("System ID is required.");
+    expect(errors.systemId).toBe("Enter a system ID.");
   });
 
   it("never flags optional empty fields", () => {
@@ -106,7 +107,8 @@ describe("deriveClientFieldErrors", () => {
       schema: { ...connectionSchema, required: ["spendCap"] },
       value: { spendCap: {} },
     });
-    expect(errors.spendCap).toBeDefined();
+    // On the empty child itself, so the message stands under its input.
+    expect(errors).toEqual({ "spendCap.tokenBudget": "Enter a token budget." });
   });
 
   it("returns an empty map for a schema with no properties", () => {
@@ -155,6 +157,56 @@ describe("deriveClientFieldErrors", () => {
     });
     // baseUrl is not x-secret, so the keep-existing exemption must not apply.
     expect(errors.baseUrl).toBeDefined();
+  });
+});
+
+describe("records edited as JSON text", () => {
+  const record: JsonSchemaProperty = { type: "object", additionalProperties: { type: "string" } };
+  const check = (properties: Record<string, JsonSchemaProperty>, value: Record<string, unknown>, stored: string[] = []) =>
+    Object.keys(
+      deriveClientFieldErrors({ schema: { type: "object", properties }, value, keepExistingSecretFields: stored }),
+    );
+
+  it("finds a wrong shape at any depth, also in the chosen branch of a union", async () => {
+    await loadAjv();
+    const branch = (kind: string, rest: Record<string, JsonSchemaProperty>): JsonSchemaProperty => ({
+      type: "object",
+      properties: { kind: { type: "string", const: kind }, ...rest },
+    });
+    const properties = {
+      steps: { type: "array", items: { type: "object", properties: { env: record } } },
+      auth: { oneOf: [branch("none", {}), branch("headers", { headers: record })] },
+    } satisfies Record<string, JsonSchemaProperty>;
+    expect(
+      check(properties, {
+        steps: [{ env: { A: "1" } }, { env: { A: 1 } }],
+        auth: { kind: "headers", headers: "{" },
+      }),
+    ).toEqual(["steps.1.env", "auth.headers"]);
+    expect(check(properties, { auth: { kind: "none", headers: "{" } })).toEqual([]);
+  });
+
+  it("ignores a field the form does not show", async () => {
+    await loadAjv();
+    const mode: JsonSchemaProperty = { type: "string" };
+    const conditional = { mode, env: { ...record, "x-hidden-when": { mode: ["off"] } } };
+    expect(check(conditional, { mode: "on", env: "{" })).toEqual(["env"]);
+    expect(check(conditional, { mode: "off", env: "{" })).toEqual([]);
+    expect(check({ env: { ...record, "x-hidden": true } }, { env: "{" })).toEqual([]);
+  });
+
+  it("accepts a stored secret that was left out", async () => {
+    await loadAjv();
+    const users: JsonSchemaProperty = {
+      type: "object",
+      additionalProperties: {
+        type: "object",
+        properties: { password: { type: "string", "x-secret": true } },
+        required: ["password"],
+      },
+    };
+    expect(check({ users }, { users: { ada: {} } }, ["users.ada.password"])).toEqual([]);
+    expect(check({ users }, { users: { ada: {} } })).toEqual(["users"]);
   });
 });
 

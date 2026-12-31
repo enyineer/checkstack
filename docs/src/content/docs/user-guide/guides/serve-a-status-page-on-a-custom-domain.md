@@ -12,7 +12,7 @@ You need three things: a status page you can publish, control of the domain's DN
 
 ## 1. Add the domain in the builder
 
-Open the status page in the builder and find the **Custom domain** panel. Enter the host (for example `status.example.com`) and click **Save**. Checkstack generates a one-time DNS verification token and shows the exact TXT record to create.
+Open the status page in the builder and open the **Custom domain** section. Enter the host (for example `status.example.com`) and click **Set domain**. Checkstack generates a one-time DNS verification token and shows the exact TXT record to create.
 
 ## 2. Prove ownership with a DNS TXT record
 
@@ -62,7 +62,7 @@ location / {
 The same applies to any other proxy (HAProxy, Apache, a cloud L7 load balancer): if it rewrites the `Host` header, it must forward the original host in `X-Forwarded-Host`.
 
 > [!CAUTION]
-> If your edge rewrites `Host` to the upstream **and** sends no `X-Forwarded-Host`, the visitor's hostname is lost before it reaches Checkstack, and custom domains cannot work - the page renders as the admin app. This is the one edge setting custom domains depend on. Checkstack reads `X-Forwarded-Host` first (first hop of a comma list), then falls back to `Host`.
+> If your edge rewrites `Host` to the upstream **and** sends no `X-Forwarded-Host`, the visitor's hostname is lost before it reaches Checkstack, and custom domains cannot work - the page renders as the admin app. This is the one edge setting custom domains depend on. Checkstack looks at both headers: as soon as one of them names a status page domain, only that page is served, whatever the other one says.
 
 ## 5. Terminate TLS at your edge
 
@@ -128,7 +128,7 @@ If you use Cloudflare for SaaS to onboard customer domains:
 
 1. Create a **custom hostname** for `status.example.com`.
 2. Set the **fallback origin** to your Checkstack ingress hostname.
-3. Use `https://<your-checkstack>/.well-known/checkstack/authorize-domain?domain=status.example.com` as the validation check so Cloudflare only provisions for domains Checkstack recognises.
+3. Use `https://<your-checkstack>/.well-known/checkstack/authorize-domain?domain=status.example.com` as the validation check so Cloudflare only provisions for domains Checkstack recognizes.
 
 ## 6. Publish the page
 

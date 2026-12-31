@@ -1,15 +1,17 @@
 import { describe, expect, it, mock } from "bun:test";
+import { whenInput } from "@checkstack/common";
 import { asSchema } from "ai";
 import { z } from "zod";
 import type { AuthUser, RpcClient } from "@checkstack/backend-api";
 import type { OpenAiCompatibleConnection } from "@checkstack/ai-common";
-import { createAgentRunner, stripAlwaysInject } from "./agent-runner";
+import { createAgentRunner, meteringPrincipal, stripAlwaysInject, type AgentRunnerMeter } from "./agent-runner";
 import { createAiToolRegistry } from "./tool-registry";
 import { createAiToolResolver } from "./resolver";
 import { buildProjectedTool } from "./projection";
-import { access, proc } from "@checkstack/common";
+import { defineAccessRule, proc } from "@checkstack/common";
 import type { AnyContractProcedure } from "@orpc/contract";
-import type { RegisteredAiTool } from "./tool-registry";
+import { ToolValidationError, type RegisteredAiTool } from "@checkstack/ai-backend-api";
+import { createMockRpcClient, stubRpcClient } from "@checkstack/test-utils-backend";
 
 /**
  * Unit coverage for the headless agent runner. The model is injected, so this
@@ -31,11 +33,21 @@ const principal: AuthUser = {
   teamIds: [],
 };
 
-const rpcClient = { forPlugin: () => ({}) } as unknown as RpcClient;
+const rpcClient = createMockRpcClient();
+
+/** A meter that allows everything and records nothing (tests of the loop itself). */
+function unmetered(): AgentRunnerMeter {
+  return {
+    enforceSpendCap: async () => {},
+    recordSpend: async () => {},
+    enforceToolBudget: async () => {},
+  };
+}
 
 function readTool(name: string, exec: () => Promise<unknown>): RegisteredAiTool {
   return {
-    name,
+    id: name,
+    label: "Test tool",
     description: `read ${name}`,
     effect: "read",
     input: z.object({}),
@@ -56,7 +68,8 @@ describe("createAgentRunner", () => {
     );
     // A destructive tool must NOT be offered.
     registry.register({
-      name: "plugin_delete",
+      id: "plugin_delete",
+      label: "Test tool",
       description: "delete",
       effect: "destructive",
       input: z.object({}),
@@ -84,6 +97,7 @@ describe("createAgentRunner", () => {
     const generateObject = mock(async () => ({ object: { severity: "high" }, usage: {} }));
 
     const runner = createAgentRunner({
+      meter: unmetered(),
       resolver,
       resolveConnection: async () => connection,
       modelFns: {
@@ -107,6 +121,99 @@ describe("createAgentRunner", () => {
     expect(result.toolCalls).toEqual([{ tool: "plugin_read", ok: true }]);
   });
 
+  it("refuses a call that would need a person's yes", async () => {
+    const registry = createAiToolRegistry();
+    const ran: unknown[] = [];
+    registry.register({
+      id: "plugin_test",
+      label: "Test tool",
+      description: "test a draft",
+      effect: "mutate",
+      destructiveWhen: whenInput({
+        schema: z.object({ script: z.string().optional() }),
+        is: ({ script }) => script !== undefined,
+      }),
+      input: z.object({ script: z.string().optional() }),
+      requiredAccessRules: [],
+      dryRun: async () => ({ summary: "s", payload: {} }),
+      execute: async ({ input }) => {
+        ran.push(input);
+        return { ok: true };
+      },
+    } as RegisteredAiTool);
+    const outcomes: string[] = [];
+    const generateText = mock(async (args: { tools?: Record<string, unknown> }) => {
+      const t = args.tools?.["plugin_test"] as {
+        execute: (i: unknown) => Promise<unknown>;
+      };
+      await t.execute({});
+      await t.execute({ script: "x" }).catch((error: Error) => {
+        outcomes.push(error.message);
+      });
+      return { text: "done", usage: {} };
+    });
+    const runner = createAgentRunner({
+      meter: unmetered(),
+      resolver: createAiToolResolver({ registry }),
+      resolveConnection: async () => connection,
+      modelFns: { generateText: generateText as never },
+    });
+    const result = await runner({ principal, rpcClient, connectionId: "conn-1", prompt: "go" });
+    expect(ran).toEqual([{}]);
+    expect(outcomes[0]).toContain("needs a person's confirmation");
+    expect(result.toolCalls).toEqual([
+      { tool: "plugin_test", ok: true },
+      { tool: "plugin_test", ok: false },
+    ]);
+  });
+
+  it("runs a write's dry run first and hands the model its issues", async () => {
+    const registry = createAiToolRegistry();
+    const written: unknown[] = [];
+    registry.register({
+      id: "plugin_propose",
+      label: "Test tool",
+      description: "propose",
+      effect: "mutate",
+      input: z.object({ source: z.string() }),
+      requiredAccessRules: [],
+      dryRun: async ({ input }) => {
+        const { source } = z.object({ source: z.string() }).parse(input);
+        if (source !== "known") {
+          throw new ToolValidationError({
+            message: "The draft is invalid.",
+            issues: [{ path: ["source"], message: "Unknown data source." }],
+          });
+        }
+        return { summary: "s", payload: input };
+      },
+      execute: async ({ input }) => {
+        written.push(input);
+        return {};
+      },
+    } as RegisteredAiTool);
+    const errors: string[] = [];
+    const generateText = mock(async (args: { tools?: Record<string, unknown> }) => {
+      const t = args.tools?.["plugin_propose"] as {
+        execute: (i: unknown) => Promise<unknown>;
+      };
+      await t.execute({ source: "invented" }).catch((error: Error) => {
+        errors.push(error.message);
+      });
+      await t.execute({ source: "known" });
+      return { text: "done", usage: {} };
+    });
+    const runner = createAgentRunner({
+      meter: unmetered(),
+      resolver: createAiToolResolver({ registry }),
+      resolveConnection: async () => connection,
+      modelFns: { generateText: generateText as never },
+    });
+    await runner({ principal, rpcClient, connectionId: "conn-1", prompt: "go" });
+    expect(errors).toEqual(["The draft is invalid.\n- source: Unknown data source."]);
+    expect(written).toEqual([{ source: "known" }]);
+  });
+
   it("hands the model a date-safe schema for tools with Date inputs (no throw)", async () => {
     // Regression: the AI Action (headless agent runner) builds its OWN tools.
     // A `z.date()` input would make the SDK's Zod->JSON-Schema conversion throw
@@ -114,7 +221,8 @@ describe("createAgentRunner", () => {
     // chat. The runner must gate date inputs through dateSafeModelSchema too.
     const registry = createAiToolRegistry();
     registry.register({
-      name: "plugin_history",
+      id: "plugin_history",
+      label: "Test tool",
       description: "history",
       effect: "read",
       input: z.object({ since: z.date() }),
@@ -137,6 +245,7 @@ describe("createAgentRunner", () => {
     );
 
     const runner = createAgentRunner({
+      meter: unmetered(),
       resolver,
       resolveConnection: async () => connection,
       modelFns: { generateText: generateText as never },
@@ -157,12 +266,12 @@ describe("createAgentRunner", () => {
   });
 
   it("runs a contract-projected tool through the principal's client", async () => {
-    const incidentRead = access("incident", "read", "View incidents", {
-      pluginId: "incident",
-    });
+    const incidentRead = defineAccessRule({ plugin: { pluginId: "incident" }, label: "Incident", labelPlural: "Incidents", resource: "incident", level: "read", description: "View incidents" });
     const listIncidents = proc({
       operationType: "query",
       userType: "authenticated",
+      docs: { summary: "Test procedure" },
+      ai: { exclude: "Test fixture." },
       access: [incidentRead],
     }).input(z.object({})) as unknown as AnyContractProcedure;
     const registry = createAiToolRegistry();
@@ -172,16 +281,17 @@ describe("createAgentRunner", () => {
         pluginId: "incident",
         procedureKey: "listIncidents",
         exposure: {
+          label: "Test tool",
           effect: "read",
           description: "list incidents",
-          name: "incident.list",
+          id: "incident.list",
         },
       }),
     );
     const resolver = createAiToolResolver({ registry });
 
     const procCalls: unknown[] = [];
-    const routedClient = {
+    const routedClient = stubRpcClient({
       forPlugin: (def: { pluginId: string }) => {
         expect(def.pluginId).toBe("incident");
         return {
@@ -191,7 +301,7 @@ describe("createAgentRunner", () => {
           },
         };
       },
-    } as unknown as RpcClient;
+    });
 
     let offered: string[] = [];
     const generateText = mock(async (args: { tools?: Record<string, unknown> }) => {
@@ -204,6 +314,7 @@ describe("createAgentRunner", () => {
     });
 
     const runner = createAgentRunner({
+      meter: unmetered(),
       resolver,
       resolveConnection: async () => connection,
       modelFns: { generateText: generateText as never },
@@ -239,6 +350,7 @@ describe("createAgentRunner", () => {
       return { text: "x", usage: {} };
     });
     const runner = createAgentRunner({
+      meter: unmetered(),
       resolver,
       resolveConnection: async () => connection,
       modelFns: { generateText: generateText as never },
@@ -304,6 +416,7 @@ describe("createAgentRunner", () => {
     });
 
     const runner = createAgentRunner({
+      meter: unmetered(),
       resolver,
       resolveConnection: async () => connection,
       modelFns: { generateText: generateText as never },
@@ -358,6 +471,7 @@ describe("createAgentRunner", () => {
     });
 
     const runner = createAgentRunner({
+      meter: unmetered(),
       resolver,
       resolveConnection: async () => connection,
       recordToolCall: recordToolCall as never,
@@ -385,6 +499,7 @@ describe("createAgentRunner", () => {
       return { text: "x", usage: {} };
     });
     const runner = createAgentRunner({
+      meter: unmetered(),
       resolver,
       resolveConnection: async () => connection,
       modelFns: { generateText: generateText as never },
@@ -418,6 +533,7 @@ describe("createAgentRunner", () => {
       return { text: "ok", usage: {} };
     });
     const runner = createAgentRunner({
+      meter: unmetered(),
       resolver,
       resolveConnection: async () => connection,
       modelFns: { generateText: generateText as never },
@@ -447,6 +563,7 @@ describe("createAgentRunner", () => {
       },
     );
     const runner = createAgentRunner({
+      meter: unmetered(),
       resolver,
       resolveConnection: async () => connection,
       modelFns: { generateText: generateText as never },
@@ -472,7 +589,8 @@ describe("createAgentRunner", () => {
     const registry = createAiToolRegistry();
     let received: unknown;
     registry.register({
-      name: "ai_saveMemory",
+      id: "ai_saveMemory",
+      label: "Test tool",
       description: "save",
       effect: "mutate",
       input: z.object({}).passthrough(),
@@ -496,6 +614,7 @@ describe("createAgentRunner", () => {
       return { text: "done", usage: {} };
     });
     const runner = createAgentRunner({
+      meter: unmetered(),
       resolver,
       resolveConnection: async () => connection,
       modelFns: { generateText: generateText as never },
@@ -519,6 +638,7 @@ describe("createAgentRunner", () => {
       return { text: "x", usage: {} };
     });
     const runner = createAgentRunner({
+      meter: unmetered(),
       resolver,
       resolveConnection: async () => connection,
       modelFns: { generateText: generateText as never },
@@ -560,6 +680,7 @@ describe("createAgentRunner", () => {
     });
 
     const runner = createAgentRunner({
+      meter: unmetered(),
       resolver,
       resolveConnection: async () => connection,
       modelFns: {
@@ -602,6 +723,7 @@ describe("createAgentRunner", () => {
     });
 
     const runner = createAgentRunner({
+      meter: unmetered(),
       resolver,
       resolveConnection: async () => connection,
       modelFns: {
@@ -626,12 +748,146 @@ describe("createAgentRunner", () => {
   it("throws a clear error when the connection is invalid", async () => {
     const resolver = createAiToolResolver({ registry: createAiToolRegistry() });
     const runner = createAgentRunner({
+      meter: unmetered(),
       resolver,
       resolveConnection: async () => undefined,
       modelFns: { generateText: mock(async () => ({ text: "", usage: {} })) as never },
     });
     await expect(
       runner({ principal, rpcClient, connectionId: "missing", prompt: "go" }),
-    ).rejects.toThrow(/connection "missing"/i);
+    ).rejects.toThrow(/AI connection was not found/);
+  });
+});
+
+describe("createAgentRunner metering", () => {
+  function setup({ meter }: { meter: AgentRunnerMeter }) {
+    const registry = createAiToolRegistry();
+    registry.register(readTool("plugin_read", async () => ({ ok: true })));
+    const resolver = createAiToolResolver({ registry });
+    return { resolver, meter };
+  }
+
+  it("refuses the run before any model request when the spend cap is exceeded", async () => {
+    const generateText = mock(async () => ({ text: "x", usage: {} }));
+    const { resolver, meter } = setup({
+      meter: {
+        ...unmetered(),
+        enforceSpendCap: async () => {
+          throw new Error("spend cap exceeded");
+        },
+      },
+    });
+    const runner = createAgentRunner({
+      meter,
+      resolver,
+      resolveConnection: async () => connection,
+      modelFns: { generateText: generateText as never },
+    });
+    await expect(
+      runner({ principal, rpcClient, connectionId: "c", prompt: "go" }),
+    ).rejects.toThrow("spend cap exceeded");
+    expect(generateText).not.toHaveBeenCalled();
+  });
+
+  it("writes the tokens of the loop and of the structured pass to the ledger", async () => {
+    const recorded: Array<{ principal: unknown; connectionId: string; model: string | undefined; usage: unknown }> = [];
+    const { resolver, meter } = setup({
+      meter: {
+        ...unmetered(),
+        recordSpend: async (args) => {
+          recorded.push(args);
+        },
+      },
+    });
+    const generateText = mock(async (args: { onStepFinish?: (s: unknown) => void }) => {
+      args.onStepFinish?.({ usage: { inputTokens: 100, outputTokens: 20 } });
+      args.onStepFinish?.({ usage: { inputTokens: 50, outputTokens: 5 } });
+      return { text: "done", usage: { inputTokens: 150, outputTokens: 25 } };
+    });
+    const generateObject = mock(async () => ({
+      object: { severity: "high" },
+      usage: { inputTokens: 10, outputTokens: 2 },
+    }));
+    const runner = createAgentRunner({
+      meter,
+      resolver,
+      resolveConnection: async () => connection,
+      modelFns: { generateText: generateText as never, generateObject: generateObject as never },
+    });
+    await runner({
+      principal,
+      rpcClient,
+      connectionId: "conn-9",
+      prompt: "go",
+      outputSchema: z.object({ severity: z.string() }),
+    });
+    expect(recorded).toEqual([
+      {
+        principal: { kind: "application", id: "svc-1" },
+        connectionId: "conn-9",
+        model: "test-model",
+        usage: { inputTokens: 160, outputTokens: 27 },
+      },
+    ]);
+  });
+
+  it("still records the tokens of a run that fails", async () => {
+    const recorded: unknown[] = [];
+    const { resolver, meter } = setup({
+      meter: { ...unmetered(), recordSpend: async (args) => void recorded.push(args.usage) },
+    });
+    const generateText = mock(async (args: { onStepFinish?: (s: unknown) => void }) => {
+      args.onStepFinish?.({ usage: { inputTokens: 7, outputTokens: 3 } });
+      throw new Error("provider down");
+    });
+    const runner = createAgentRunner({
+      meter,
+      resolver,
+      resolveConnection: async () => connection,
+      modelFns: { generateText: generateText as never },
+    });
+    await expect(runner({ principal, rpcClient, connectionId: "c", prompt: "go" })).rejects.toThrow(
+      "provider down",
+    );
+    expect(recorded).toEqual([{ inputTokens: 7, outputTokens: 3 }]);
+  });
+
+  it("ends the whole run when the tool budget is exhausted inside a tool call", async () => {
+    let checks = 0;
+    const { resolver, meter } = setup({
+      meter: {
+        ...unmetered(),
+        enforceToolBudget: async () => {
+          checks += 1;
+          // 1st: before the run. 2nd: before the first tool call.
+          if (checks >= 2) throw new Error("tool budget exceeded");
+        },
+      },
+    });
+    let signal: AbortSignal | undefined;
+    const generateText = mock(
+      async (args: { tools?: Record<string, { execute: (i: unknown) => Promise<unknown> }>; abortSignal?: AbortSignal }) => {
+        signal = args.abortSignal;
+        await args.tools?.["plugin_read"]?.execute({});
+        return { text: "unreachable", usage: {} };
+      },
+    );
+    const runner = createAgentRunner({
+      meter,
+      resolver,
+      resolveConnection: async () => connection,
+      modelFns: { generateText: generateText as never },
+    });
+    await expect(runner({ principal, rpcClient, connectionId: "c", prompt: "go" })).rejects.toThrow(
+      "tool budget exceeded",
+    );
+    expect(signal?.aborted).toBe(true);
+  });
+
+  it("refuses a principal that has no ledger identity instead of running unmetered", () => {
+    expect(() =>
+      meteringPrincipal({ principal: { type: "service", pluginId: "automation" } }),
+    ).toThrow(/user or application/);
+    expect(meteringPrincipal({ principal })).toEqual({ kind: "application", id: "svc-1" });
   });
 });

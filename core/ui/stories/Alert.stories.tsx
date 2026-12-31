@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { CircleAlert, CircleCheck, Info, AlertTriangle } from "lucide-react";
+import { CircleExclamationPoint, CircleCheck, Info, AlertTriangle } from "lucide-react";
 import {
   Alert,
   AlertContent,
@@ -13,7 +13,7 @@ const meta: Meta<typeof Alert> = {
   component: Alert,
   tags: ["autodocs"],
   argTypes: {
-    variant: {
+    tone: {
       control: "select",
       options: ["default", "success", "warning", "error", "info"],
     },
@@ -24,7 +24,7 @@ export default meta;
 type Story = StoryObj<typeof Alert>;
 
 export const Default: Story = {
-  args: { variant: "default" },
+  args: { tone: "neutral" },
   render: (args) => (
     <Alert {...args}>
       <AlertIcon>
@@ -41,7 +41,7 @@ export const Default: Story = {
 };
 
 export const Success: Story = {
-  args: { variant: "success" },
+  args: { tone: "success" },
   render: (args) => (
     <Alert {...args}>
       <AlertIcon>
@@ -56,7 +56,7 @@ export const Success: Story = {
 };
 
 export const Warning: Story = {
-  args: { variant: "warning" },
+  args: { tone: "warning" },
   render: (args) => (
     <Alert {...args}>
       <AlertIcon>
@@ -73,11 +73,11 @@ export const Warning: Story = {
 };
 
 export const Error: Story = {
-  args: { variant: "error" },
+  args: { tone: "danger" },
   render: (args) => (
     <Alert {...args}>
       <AlertIcon>
-        <CircleAlert className="w-4 h-4" />
+        <CircleExclamationPoint className="w-4 h-4" />
       </AlertIcon>
       <AlertContent>
         <AlertTitle>Something went wrong</AlertTitle>
@@ -93,7 +93,7 @@ export const Error: Story = {
  * squished horizontally by the flex layout when the text wraps to several lines.
  */
 export const RawIconLongBody: Story = {
-  args: { variant: "warning" },
+  args: { tone: "warning" },
   render: (args) => (
     <div style={{ maxWidth: 340 }}>
       <Alert {...args}>

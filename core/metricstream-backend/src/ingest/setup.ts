@@ -1,11 +1,11 @@
 import type {
   SafeDatabase,
-  Logger,
   InstanceRuntime,
   RpcService,
   EventBus,
   HookUnsubscribe,
 } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { CacheManager } from "@checkstack/cache-api";
 import type { CachedScope } from "@checkstack/cache-utils";
 import type { SignalService } from "@checkstack/signal-common";
@@ -24,10 +24,10 @@ import {
   METRICSTREAM_TOKEN_PREFIX,
 } from "@checkstack/metricstream-common";
 import {
-  telemetryPushTokenInvalidatedHook,
+  telemetryHooks,
   type PushTokenVerifier,
   type TelemetryPushTokenInvalidatedPayload,
-} from "@checkstack/telemetry-backend";
+} from "@checkstack/telemetry-backend-api";
 import type * as schema from "../schema";
 import type { Storage } from "../storage";
 import type { ImportantEventRecorder } from "../events/recorder";
@@ -130,16 +130,18 @@ export function registerIngest({
     signalService,
     configResolver,
     logger,
-    flushIntervalMs: FLUSH_INTERVAL_MS,
   });
 
   const flushLoop = createFlushLoop({
+    hasPending: () => buffer.size > 0,
     intervalMs: FLUSH_INTERVAL_MS,
     runCycle: async () => {
       const drained = buffer.drain();
       if (drained.size === 0) return;
       await flusher.flushDrained(drained);
     },
+    onError: (error) =>
+      logger.error(`metricstream: a flush cycle failed: ${String(error)}`),
   });
   flushLoop.start();
 
@@ -158,14 +160,13 @@ export function registerIngest({
   let unsubscribeTokenInvalidation: HookUnsubscribe | null = null;
   if (eventBus) {
     void eventBus
-      .subscribe(
-        pluginMetadata.pluginId,
-        telemetryPushTokenInvalidatedHook,
-        async (payload: TelemetryPushTokenInvalidatedPayload) => {
+      .subscribe({
+        hook: telemetryHooks.pushTokenInvalidated,
+        listener: async (payload: TelemetryPushTokenInvalidatedPayload) => {
           await applyPushTokenInvalidation({ payload, auth, cache });
         },
-        { mode: "broadcast" },
-      )
+        options: { mode: "broadcast" },
+      })
       .then((unsubscribe: HookUnsubscribe) => {
         unsubscribeTokenInvalidation = unsubscribe;
       })
@@ -184,13 +185,7 @@ export function registerIngest({
     async stop() {
       if (stopped) return;
       stopped = true;
-      try {
-        await flushLoop.flushNow();
-      } catch (error) {
-        logger.warn(
-          `metricstream: final flush on teardown failed: ${String(error)}`,
-        );
-      }
+      await flushLoop.drain();
       flushLoop.stop();
       try {
         await unsubscribeTokenInvalidation?.();
@@ -224,8 +219,8 @@ export async function applyPushTokenInvalidation({
   if (payload.sourceTypeId !== METRICSTREAM_PUSH_QUALIFIED_ID) return;
   const { tokenHash } = payload;
   if (payload.reason === "revoked") {
-    await cache.invalidate(ingestTokenCacheKey(tokenHash));
-    await cache.provider.delete(ingestTokenMissKey(tokenHash));
+    await cache.invalidate({ key: ingestTokenCacheKey(tokenHash) });
+    await cache.provider.delete({ key: ingestTokenMissKey(tokenHash) });
     return;
   }
   // "minted": clearNegative drops this pod's negative LRU AND the shared miss

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { fitLayout } from "./fit-layout";
+import { collapsedPanelIds, fitLayout } from "./fit-layout";
 
 const p = (id: string, x: number, y: number, w: number, h: number) => ({
   id,
@@ -50,5 +50,23 @@ describe("fitLayout", () => {
     // The right column still needs 16 rows, so the widget stretches to 16.
     expect(out.get("health")?.h).toBe(16);
     expect(out.get("bottom")).toEqual({ x: 12, y: 8, w: 12, h: 8 });
+  });
+});
+
+describe("collapsedPanelIds", () => {
+  it("lists the widgets fitted to zero rows so the grid can hide them", () => {
+    const positions = fitLayout({
+      panels: [p("welcome", 0, 0, 12, 7), p("health", 0, 7, 12, 12), p("activity", 0, 19, 12, 9)],
+      fitted: new Map([
+        ["welcome", 7],
+        ["health", 0],
+        ["activity", 0],
+      ]),
+    });
+    expect([...collapsedPanelIds({ positions })].toSorted()).toEqual(["activity", "health"]);
+  });
+
+  it("is empty in edit mode (no fitted layout)", () => {
+    expect(collapsedPanelIds({ positions: undefined }).size).toBe(0);
   });
 });

@@ -1,7 +1,10 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { configSecret } from "@checkstack/backend-api";
-import { SECRET_CLEAR_SENTINEL } from "@checkstack/common";
+import {
+  mergeConfigSecrets,
+  storedSecretFieldsOf,
+} from "@checkstack/backend-api";
+import { SECRET_CLEAR_SENTINEL, secret } from "@checkstack/common";
 import {
   createMaskingContext,
   type InternalSecretsService,
@@ -12,11 +15,9 @@ import {
   extractConfigurationSecrets,
   inflateConfigSecrets,
   redactSecretFields,
-  mergeSecretFields,
   mergeConfigurationSecrets,
   deleteConfigurationSecrets,
   pruneOrphanedConfigurationSecrets,
-  listPopulatedSecretKeys,
   healthcheckSecretParts,
   healthcheckSecretMarker,
   isHealthcheckSecretMarker,
@@ -60,13 +61,13 @@ const fakeResolver: Pick<SecretResolverService, "resolveForRun"> = {
 const strategySchema = z.object({
   timeout: z.number().optional(),
   authUsername: z.string().optional(),
-  authPassword: configSecret({ id: "authPassword" }).optional(),
-  authToken: configSecret({ id: "authToken" }).optional(),
+  authPassword: secret({ id: "authPassword" }).optional(),
+  authToken: secret({ id: "authToken" }).optional(),
 });
 
 const collectorSchema = z.object({
   url: z.string(),
-  apiKey: configSecret({ id: "apiKey" }).optional(),
+  apiKey: secret({ id: "apiKey" }).optional(),
 });
 
 const CONFIG_ID = "cfg-1";
@@ -301,7 +302,7 @@ describe("redactSecretFields", () => {
       targets: z.array(
         z.object({
           host: z.string(),
-          password: configSecret({ id: "password" }),
+          password: secret({ id: "password" }),
         }),
       ),
     });
@@ -318,7 +319,7 @@ describe("redactSecretFields", () => {
   });
 });
 
-describe("mergeSecretFields", () => {
+describe("mergeConfigSecrets", () => {
   const stored = {
     authUsername: "alice",
     authPassword: healthcheckSecretMarker("authPassword"),
@@ -326,7 +327,7 @@ describe("mergeSecretFields", () => {
   };
 
   it("restores stored secrets when incoming is blank or absent", () => {
-    const merged = mergeSecretFields({
+    const merged = mergeConfigSecrets({
       schema: strategySchema,
       incoming: { authUsername: "alice", authPassword: "" },
       stored,
@@ -337,7 +338,7 @@ describe("mergeSecretFields", () => {
   });
 
   it("lets a newly typed secret win over the stored one", () => {
-    const merged = mergeSecretFields({
+    const merged = mergeConfigSecrets({
       schema: strategySchema,
       incoming: { authPassword: "brand-new" },
       stored,
@@ -346,7 +347,7 @@ describe("mergeSecretFields", () => {
   });
 
   it("keeps incoming untouched when nothing is stored (create-like)", () => {
-    const merged = mergeSecretFields({
+    const merged = mergeConfigSecrets({
       schema: strategySchema,
       incoming: { authUsername: "alice", authPassword: "" },
       stored: undefined,
@@ -356,7 +357,7 @@ describe("mergeSecretFields", () => {
   });
 
   it("removes the field on the CLEAR sentinel instead of keeping stored (UX-6)", () => {
-    const merged = mergeSecretFields({
+    const merged = mergeConfigSecrets({
       schema: strategySchema,
       incoming: { authUsername: "alice", authPassword: SECRET_CLEAR_SENTINEL },
       stored,
@@ -662,11 +663,11 @@ describe("pruneOrphanedConfigurationSecrets", () => {
   });
 });
 
-describe("listPopulatedSecretKeys", () => {
+describe("storedSecretFieldsOf", () => {
   it("lists only secret keys that actually hold a stored value", () => {
-    const keys = listPopulatedSecretKeys({
+    const keys = storedSecretFieldsOf({
       schema: strategySchema,
-      config: {
+      data: {
         authUsername: "alice",
         authPassword: healthcheckSecretMarker("authPassword"), // inline stored
         // authToken absent -> never set
@@ -677,27 +678,27 @@ describe("listPopulatedSecretKeys", () => {
 
   it("counts a reference as populated but a blank/absent secret as not", () => {
     expect(
-      listPopulatedSecretKeys({
+      storedSecretFieldsOf({
         schema: strategySchema,
-        config: { authToken: "${{ secrets.T }}" },
+        data: { authToken: "${{ secrets.T }}" },
       }),
     ).toEqual(["authToken"]);
     expect(
-      listPopulatedSecretKeys({
+      storedSecretFieldsOf({
         schema: strategySchema,
-        config: { authPassword: "" },
+        data: { authPassword: "" },
       }),
     ).toEqual([]);
     expect(
-      listPopulatedSecretKeys({ schema: strategySchema, config: {} }),
+      storedSecretFieldsOf({ schema: strategySchema, data: {} }),
     ).toEqual([]);
   });
 
   it("ignores non-secret fields", () => {
     expect(
-      listPopulatedSecretKeys({
+      storedSecretFieldsOf({
         schema: strategySchema,
-        config: { authUsername: "alice", timeout: 5 },
+        data: { authUsername: "alice", timeout: 5 },
       }),
     ).toEqual([]);
   });
@@ -711,7 +712,7 @@ describe("union-typed secret fields (redact + merge descend unions)", () => {
       z.object({ type: z.literal("none") }),
       z.object({
         type: z.literal("basic"),
-        password: configSecret({ id: "password" }),
+        password: secret({ id: "password" }),
       }),
     ]),
   });
@@ -734,8 +735,8 @@ describe("union-typed secret fields (redact + merge descend unions)", () => {
     });
   });
 
-  it("mergeSecretFields restores a blank secret inside a union (keep-existing)", () => {
-    const merged = mergeSecretFields({
+  it("mergeConfigSecrets restores a blank secret inside a union (keep-existing)", () => {
+    const merged = mergeConfigSecrets({
       schema: unionSchema,
       incoming: { auth: { type: "basic", password: "" } },
       stored: { auth: { type: "basic", password: healthcheckSecretMarker("auth.password") } },

@@ -10,6 +10,8 @@ import {
   sparkValues,
   stackedStatusBuckets,
 } from "./sample-data";
+import { LowPowerScope } from "./LowPowerScope";
+import { LightAndDarkPanes } from "../support/ThemePane";
 
 const meta: Meta<typeof StatTile> = {
   title: "Charts/StatTile",
@@ -24,7 +26,7 @@ const spark = sparkValues({ points: 30, base: 140, jitter: 15 });
 
 export const Basic: Story = {
   args: {
-    label: "Response Time",
+    label: "Response time",
     value: "142 ms",
     sparkline: {
       values: spark,
@@ -37,19 +39,19 @@ export const WithDelta: Story = {
   render: () => (
     <div className="grid max-w-2xl gap-3 sm:grid-cols-2">
       <StatTile
-        label="Response Time"
+        label="Response time"
         value="142 ms"
-        delta={{ text: "+12 ms", direction: "up", sentiment: "bad" }}
+        delta={{ text: "+12 ms", direction: "up", tone: "danger" }}
         sparkline={{ values: spark, ariaLabel: "Response time trend" }}
       />
       <StatTile
-        label="Success Rate"
+        label="Success rate"
         value="99.4%"
-        tone="ok"
-        delta={{ text: "+0.3%", direction: "up", sentiment: "good" }}
+        tone="success"
+        delta={{ text: "+0.3%", direction: "up", tone: "success" }}
         sparkline={{
           values: sparkValues({ points: 30, base: 99, jitter: 1, drift: 0 }),
-          tone: "ok",
+          tone: "success",
           ariaLabel: "Success rate trend",
         }}
       />
@@ -60,9 +62,9 @@ export const WithDelta: Story = {
 export const Tones: Story = {
   render: () => (
     <div className="grid max-w-3xl gap-3 sm:grid-cols-3">
-      <StatTile label="Certificate Validity" value="42 days" tone="ok" />
-      <StatTile label="Queue Depth" value="17" tone="warn" />
-      <StatTile label="Failing Assertions" value="2" tone="down" />
+      <StatTile label="Certificate Validity" value="42 days" tone="success" />
+      <StatTile label="Queue Depth" value="17" tone="warning" />
+      <StatTile label="Failing Assertions" value="2" tone="danger" />
     </div>
   ),
 };
@@ -72,12 +74,12 @@ const ExpandableDemo: React.FC = () => {
   return (
     <div className="max-w-md">
       <StatTile
-        label="Response Time"
+        label="Response time"
         value="142 ms"
         hoverTitle="healthcheck.http:responseTime · instance #1"
         sparkline={{ values: spark, ariaLabel: "Response time trend" }}
         expanded={expanded}
-        onToggleExpand={() => setExpanded((e) => !e)}
+        onExpandedChange={setExpanded}
       >
         <TimeSeriesChart
           primary={{
@@ -86,7 +88,7 @@ const ExpandableDemo: React.FC = () => {
             points: latencySeries(),
           }}
           height={160}
-          formatY={(v) => `${Math.round(v)}ms`}
+          formatY={(v) => `${Math.round(v)} ms`}
         />
       </StatTile>
     </div>
@@ -104,21 +106,21 @@ const ExpandedTimelineDemo: React.FC = () => {
       <StatTile
         label="Assertion: statusCode equals 200"
         value="97% pass"
-        tone="warn"
+        tone="warning"
         expanded={expanded}
-        onToggleExpand={() => setExpanded((e) => !e)}
+        onExpandedChange={setExpanded}
       >
-        <StackedTimeline
+        <StackedTimeline unit="run"
           buckets={stackedStatusBuckets({ buckets: 48, incidentAt: 30 }).map(
             (b) => ({
               ...b,
               counts: {
-                ok: (b.counts.ok ?? 0) + (b.counts.warn ?? 0),
-                down: b.counts.down,
+                success: (b.counts.success ?? 0) + (b.counts.warning ?? 0),
+                danger: b.counts.danger,
               },
             }),
           )}
-          toneLabels={{ ok: "Passed", down: "Failed" }}
+          toneLabels={{ success: "Passed", danger: "Failed" }}
           height={72}
           ariaLabel="Assertion pass/fail over the last 24 hours"
         />
@@ -133,23 +135,71 @@ export const ExpandedPassFail: Story = {
 
 export const LightAndDark: Story = {
   render: () => (
-    <div className="grid gap-4 sm:grid-cols-2">
-      {(["light", "dark"] as const).map((theme) => (
-        <div
-          key={theme}
-          className={`${theme} rounded-xl border bg-surface p-4 text-foreground`}
-        >
-          <p className="mb-3 text-xs font-semibold capitalize text-muted-foreground">
-            {theme}
-          </p>
-          <StatTile
-            label="Response Time"
-            value="142 ms"
-            delta={{ text: "+12 ms", direction: "up", sentiment: "bad" }}
-            sparkline={{ values: spark, ariaLabel: "Response time trend" }}
-          />
-        </div>
-      ))}
+    <LightAndDarkPanes>
+      <StatTile
+        label="Response time"
+        value="142 ms"
+        delta={{ text: "+12 ms", direction: "up", tone: "danger" }}
+        sparkline={{ values: spark, ariaLabel: "Response time trend" }}
+      />
+    </LightAndDarkPanes>
+  ),
+};
+
+/** A long label truncates (with the full text on hover); a huge value wraps rather than overflowing. */
+export const LongLabelAndHugeValue: Story = {
+  render: () => (
+    <div className="w-60">
+      <StatTile
+        label="checkout-service.orders.line-items.p99.responseTimeMilliseconds"
+        value="12,345,678,901 ms"
+        hoverTitle="the full metric id"
+        sparkline={{ values: spark, ariaLabel: "trend" }}
+      />
+    </div>
+  ),
+};
+
+/** No data yet: the sparkline is simply absent and the value reads as a dash. */
+export const NoDataYet: Story = {
+  args: { label: "Response time", value: "–", tone: "muted" },
+};
+
+/** A sparkline with a single sample draws a dot, an all-zero one a flat line. */
+export const SingleSampleAndAllZero: Story = {
+  render: () => (
+    <div className="grid max-w-md gap-3 sm:grid-cols-2">
+      <StatTile
+        label="Errors (1 sample)"
+        value="0"
+        sparkline={{ values: [0], ariaLabel: "one sample" }}
+      />
+      <StatTile
+        label="Errors (all zero)"
+        value="0"
+        tone="success"
+        sparkline={{ values: [0, 0, 0, 0, 0], tone: "success", ariaLabel: "all zero" }}
+      />
+    </div>
+  ),
+};
+
+/** Reduced motion: no chevron rotation, no expand animation. */
+export const LowPower: Story = {
+  render: () => (
+    <LowPowerScope>
+      <ExpandableDemo />
+    </LowPowerScope>
+  ),
+};
+
+/** Inside a card that is already there: no frame, and a line on what it means. */
+export const PlainWithNote: Story = {
+  render: () => (
+    <div className="grid max-w-2xl grid-cols-2 gap-4 rounded-lg border border-border bg-card p-4 sm:grid-cols-3">
+      <StatTile variant="plain" label="Waiting" value={12} note="Oldest: 3 minutes" />
+      <StatTile variant="plain" label="Failed" value={2} tone="danger" note="In the last 24 hours" />
+      <StatTile variant="plain" label="Success rate" value="99.4%" />
     </div>
   ),
 };

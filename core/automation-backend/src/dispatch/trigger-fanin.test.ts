@@ -1,7 +1,8 @@
+import { testPluginMetadata, defineHook } from "@checkstack/common";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { createHook, type HookSubscribeOptions } from "@checkstack/backend-api";
-import type { TriggerDefinition } from "../action-types";
+import { type HookSubscribeOptions } from "@checkstack/backend-api";
+import { defineTrigger, type DefinedTriggerOf } from "@checkstack/automation-backend-api";
 import { createTriggerRegistry } from "../trigger-registry";
 import type { AutomationStore } from "../automation-store";
 import {
@@ -24,14 +25,15 @@ import { makeDispatchDeps } from "./test-fixtures";
  * the work-queue options at the wiring boundary.
  */
 
-function triggerFor(id: string): TriggerDefinition<{ id: string }> {
-  return {
+function triggerFor(id: string): DefinedTriggerOf<{ id: string }, void> {
+  const payloadSchema = z.object({ id: z.string() });
+  return defineTrigger({ category: "Test",
     id,
-    displayName: id,
-    payloadSchema: z.object({ id: z.string() }),
-    hook: createHook<{ id: string }>(`test.${id}`),
-    contextKey: (p) => p.id,
-  };
+    label: id,
+    payloadSchema,
+    hook: defineHook({ plugin: { pluginId: "test" }, id, payload: payloadSchema }),
+    contextKey: ({ payload: p }) => p.id,
+  });
 }
 
 const emptyStore: AutomationStore = {
@@ -62,8 +64,8 @@ const noopLogger = {
 describe("trigger fan-in — single-consumer (work-queue) contract", () => {
   it("subscribes every hook-backed trigger in work-queue mode with a per-trigger workerGroup", async () => {
     const triggers = createTriggerRegistry();
-    triggers.register(triggerFor("alpha"), { pluginId: "plug" });
-    triggers.register(triggerFor("beta"), { pluginId: "plug" });
+    triggers.register(triggerFor("alpha"), testPluginMetadata({ pluginId: "plug" }));
+    triggers.register(triggerFor("beta"), testPluginMetadata({ pluginId: "plug" }));
 
     const { deps } = makeDispatchDeps({ triggers });
 
@@ -73,8 +75,11 @@ describe("trigger fan-in — single-consumer (work-queue) contract", () => {
       hookId: string;
       options: HookSubscribeOptions | undefined;
     }> = [];
-    const onHook: OnHookFn = (hook, _listener, options) => {
-      captured.push({ hookId: hook.id, options });
+    const onHook: OnHookFn = ({ hook, listener: _listener, options }) => {
+      // The setup-backed triggers follow changes of automations on these.
+      if (!hook.id.startsWith("core.resource.")) {
+        captured.push({ hookId: hook.id, options });
+      }
       return async () => {};
     };
 
@@ -89,7 +94,7 @@ describe("trigger fan-in — single-consumer (work-queue) contract", () => {
     for (const { hookId, options } of captured) {
       expect(options).toEqual({
         mode: "work-queue",
-        workerGroup: `automation-trigger-${qualifiedIdForHook(hookId)}`,
+        workerGroup: `automation-trigger-${qualifiedIdForHook(hookId)}`, staleAfterSeconds: "never",
       });
     }
 

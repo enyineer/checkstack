@@ -38,6 +38,7 @@ const packages: PrunePackage[] = [
   {
     name: "@checkstack/healthcheck-http-backend",
     relDir: "plugins/healthcheck-http-backend",
+    checkstack: { type: "backend", satellite: true },
     deps: ["@checkstack/healthcheck-http-common", "@checkstack/shared-probe-common"],
   },
   {
@@ -48,6 +49,7 @@ const packages: PrunePackage[] = [
   {
     name: "@checkstack/collector-hardware-backend",
     relDir: "plugins/collector-hardware-backend",
+    checkstack: { type: "backend", satellite: true },
     deps: [],
   },
   {
@@ -61,16 +63,39 @@ const packages: PrunePackage[] = [
   { name: "@checkstack/docs", relDir: "docs", deps: [] },
 ];
 
+const pkgNamed = (name: string): PrunePackage => {
+  const found = packages.find((candidate) => candidate.name === name);
+  if (!found) throw new Error(`fixture package ${name} missing`);
+  return found;
+};
+
 describe("isDynamicSatellitePlugin", () => {
-  it("matches the runtime scanner: healthcheck-*/collector-* backends under plugins/", () => {
-    expect(isDynamicSatellitePlugin("plugins/healthcheck-http-backend")).toBe(true);
-    expect(isDynamicSatellitePlugin("plugins/collector-hardware-backend")).toBe(true);
+  it("matches the runtime scanner: packages that declare checkstack.satellite", () => {
+    expect(isDynamicSatellitePlugin(pkgNamed("@checkstack/healthcheck-http-backend"))).toBe(true);
+    expect(isDynamicSatellitePlugin(pkgNamed("@checkstack/collector-hardware-backend"))).toBe(true);
+  });
+  it("decides by metadata, not by directory or package name", () => {
+    expect(
+      isDynamicSatellitePlugin({
+        name: "@acme/mainframe",
+        relDir: "vendor/mainframe",
+        checkstack: { type: "backend", satellite: true },
+        deps: [],
+      }),
+    ).toBe(true);
+    expect(
+      isDynamicSatellitePlugin({
+        name: "@checkstack/healthcheck-lookalike-backend",
+        relDir: "plugins/healthcheck-lookalike-backend",
+        checkstack: { type: "backend" },
+        deps: [],
+      }),
+    ).toBe(false);
   });
   it("does not match -common, non-plugin dirs, or core packages", () => {
-    expect(isDynamicSatellitePlugin("plugins/healthcheck-http-common")).toBe(false);
-    expect(isDynamicSatellitePlugin("plugins/incident-backend")).toBe(false);
-    expect(isDynamicSatellitePlugin("core/satellite")).toBe(false);
-    expect(isDynamicSatellitePlugin("plugins/a/b")).toBe(false);
+    expect(isDynamicSatellitePlugin(pkgNamed("@checkstack/healthcheck-http-common"))).toBe(false);
+    expect(isDynamicSatellitePlugin(pkgNamed("@checkstack/incident-backend"))).toBe(false);
+    expect(isDynamicSatellitePlugin(pkgNamed("@checkstack/satellite"))).toBe(false);
   });
 });
 

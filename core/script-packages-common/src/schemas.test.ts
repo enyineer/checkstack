@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
+  ManifestEntrySchema,
+  PackageSearchHitSchema,
   DEFAULT_BLOCK_BYTES,
   DEFAULT_WARN_BYTES,
   PackageNameSchema,
@@ -44,5 +46,22 @@ describe("SizeCapConfigSchema", () => {
     expect(cap.blockBytes).toBe(DEFAULT_BLOCK_BYTES);
     expect(DEFAULT_WARN_BYTES).toBe(150 * 1024 * 1024);
     expect(DEFAULT_BLOCK_BYTES).toBe(300 * 1024 * 1024);
+  });
+});
+
+describe("what a registry reports", () => {
+  test("names and versions the admin rules refuse still load", () => {
+    for (const [name, version] of [
+      ["JSONStream", "1.3.5"],
+      ["rc", "1.0.0-rc.1+build.5"],
+    ]) {
+      expect(
+        ManifestEntrySchema.safeParse({ name, version, integrity: "sha512-x" })
+          .success,
+      ).toBe(true);
+      expect(PackageSearchHitSchema.safeParse({ name, version }).success).toBe(
+        true,
+      );
+    }
   });
 });

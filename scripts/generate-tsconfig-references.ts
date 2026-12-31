@@ -72,14 +72,9 @@ async function discover(): Promise<DiscoveredPackage[]> {
 }
 
 function readJsonc(file: string): TsConfig {
-  // tsconfig.json may have // comments and trailing commas. Strip them
-  // before JSON.parse — naive but sufficient for our well-formed configs.
-  const raw = readFileSync(file, "utf8");
-  const stripped = raw
-    .replaceAll(/\/\*[\s\S]*?\*\//g, "")
-    .replaceAll(/(^|[^:])\/\/.*$/gm, "$1")
-    .replaceAll(/,(\s*[}\]])/g, "$1");
-  return JSON.parse(stripped) as TsConfig;
+  // tsconfig.json may have comments and trailing commas. A real parser, because
+  // the `/**/` of a glob such as `src/**/*` is not a comment.
+  return Bun.JSONC.parse(readFileSync(file, "utf8")) as TsConfig;
 }
 
 function writeJson(file: string, data: unknown): boolean {
@@ -160,8 +155,10 @@ async function main() {
   // Skip config-only packages with no source to typecheck.
   const SKIP_NAMES = new Set([
     "@checkstack/tsconfig",
-    "@checkstack/scripts",
   ]);
+  // Every package has the author CLI as a dev dependency for its bin and none
+  // imports its types, so nobody references it; it is a project of its own.
+  const TOOL_NAMES = new Set(["@checkstack/scripts"]);
 
   // 1. Build the dependency graph (pkg.name → set of dep pkg.name).
   const edges = new Map<string, Set<string>>();
@@ -169,7 +166,7 @@ async function main() {
     if (SKIP_NAMES.has(pkg.name)) continue;
     const out = new Set<string>();
     for (const depName of pkg.workspaceDeps) {
-      if (SKIP_NAMES.has(depName)) continue;
+      if (SKIP_NAMES.has(depName) || TOOL_NAMES.has(depName)) continue;
       if (!byName.has(depName)) continue;
       const depPkg = byName.get(depName)!;
       if (!existsSync(path.join(depPkg.absDir, "tsconfig.json"))) continue;
@@ -220,9 +217,15 @@ async function main() {
 
   // Write root solution tsconfig.json — references every compilable
   // package, no own files. `tsgo -b` against this builds the full graph.
-  const rootRefs = compilable
-    .map((p) => ({ path: `./${p.relDir}` }))
-    .toSorted((a, b) => a.path.localeCompare(b.path));
+  // The root `scripts/` folder (CI guards, generators, repo-wide tests) is not a
+  // workspace package but is typechecked too: it imports workspace SOURCE by
+  // relative path, so it is a leaf project with no references of its own.
+  const rootRefs = [
+    ...compilable.map((p) => ({ path: `./${p.relDir}` })),
+    ...(existsSync(path.join(ROOT, "scripts", "tsconfig.json"))
+      ? [{ path: "./scripts" }]
+      : []),
+  ].toSorted((a, b) => a.path.localeCompare(b.path));
 
   const rootTsConfig: TsConfig = {
     // Solution-style: no files of our own, just references.

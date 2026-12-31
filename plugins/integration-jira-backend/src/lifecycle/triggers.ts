@@ -29,15 +29,16 @@
  * the per-issue `contextKey` scopes the incident artifact to the issue.
  */
 import { z } from "zod";
-import { createHook, Versioned } from "@checkstack/backend-api";
-import type { TriggerDefinition } from "@checkstack/automation-backend";
-import { pluginMetadata } from "@checkstack/integration-jira-common";
+import { defineTrigger, type DefinedTrigger } from "@checkstack/automation-backend-api";
+import { jiraAccess, pluginMetadata } from "@checkstack/integration-jira-common";
 import { JIRA_PROVIDER_QUALIFIED_ID } from "../provider";
 import {
   issueChangesSchema,
   issueSnapshotSchema,
   JIRA_STATUS_CATEGORIES,
+  JIRA_STATUS_CATEGORY_LABELS,
 } from "./issue-snapshot";
+import { field, defineHook, Versioned } from "@checkstack/common";
 import {
   issueFilterConfigSchema,
   issueFilterFields,
@@ -56,7 +57,9 @@ export const issueChangedPayloadSchema = z.object({
   connectionId: z.string().describe("Jira connection the issue was observed on"),
   contextKey: z
     .string()
-    .describe("Per-issue key (`<connectionId>:<issueKey>`) scoping artifacts and waits to this issue"),
+    .describe(
+      "Per-issue key (`<connectionId>:<issueKey>`) scoping artifacts and waits to this issue. When a move to another project made the issue stop matching, it still names the key the issue had while it matched",
+    ),
   issueKey: z.string().describe("Issue key, e.g. OPS-123"),
   issueUrl: z.string().describe("Browser URL of the issue"),
   projectKey: z.string().describe("Project key"),
@@ -85,9 +88,15 @@ export const issueLifecyclePayloadSchema = issueChangedPayloadSchema.extend({
     ),
 });
 
-export const issueChangedHook = createHook<IssueChangedPayload>(
-  `${pluginMetadata.pluginId}.issue.changed`,
-);
+export const issueChangedHook = defineHook({
+  plugin: pluginMetadata, id: "issue.changed",
+  version: 1,
+  description: "The poller observed a change of a watched Jira issue.",
+  // Plumbing between the poller and this plugin's own triggers; automations
+  // consume it through the `issue_*` triggers below.
+  internal: true,
+  payload: issueChangedPayloadSchema,
+});
 
 export function buildIssueContextKey({
   connectionId,
@@ -102,18 +111,33 @@ export function buildIssueContextKey({
 // ─── Config schemas ─────────────────────────────────────────────────────
 
 const updatedConfigSchema = issueFilterConfigSchema.extend({
-  changedField: z
-    .enum([
-      "any",
-      "labels",
-      "components",
-      "status",
-      "summary",
-      "priority",
-      "assignee",
-      "issueType",
-      "project",
-    ])
+  changedField: field
+    .enum(
+      [
+        "any",
+        "labels",
+        "components",
+        "status",
+        "summary",
+        "priority",
+        "assignee",
+        "issueType",
+        "project",
+      ],
+      {
+        labels: {
+          any: "Any field",
+          labels: "Labels",
+          components: "Components",
+          status: "Status",
+          summary: "Summary",
+          priority: "Priority",
+          assignee: "Assignee",
+          issueType: "Issue type",
+          project: "Project",
+        },
+      },
+    )
     .default("any")
     .describe("Only fire when this field changed")
     .meta({ title: "Changed field" }),
@@ -121,8 +145,10 @@ const updatedConfigSchema = issueFilterConfigSchema.extend({
 
 const statusChangedConfigSchema = z.object({
   ...issueFilterFields,
-  toStatusCategory: z
-    .enum(["any", ...JIRA_STATUS_CATEGORIES])
+  toStatusCategory: field
+    .enum(["any", ...JIRA_STATUS_CATEGORIES], {
+      labels: { any: "Any status category", ...JIRA_STATUS_CATEGORY_LABELS },
+    })
     .default("any")
     .describe(
       "Only fire when the issue moved INTO this status category (done = closed / resolved)",
@@ -130,14 +156,11 @@ const statusChangedConfigSchema = z.object({
     .meta({ title: "To status category" }),
   toStatus: z
     .string()
+    .max(255)
     .optional()
     .describe('Only fire when the new status has exactly this name (e.g. "Closed")')
     .meta({ title: "To status" }),
 });
-
-type FilterConfig = z.infer<typeof issueFilterConfigSchema>;
-type UpdatedConfig = z.infer<typeof updatedConfigSchema>;
-type StatusChangedConfig = z.infer<typeof statusChangedConfigSchema>;
 
 // ─── Gates (pure; exported for tests) ───────────────────────────────────
 
@@ -168,6 +191,19 @@ const matchedBefore = (payload: IssueChangedPayload, filter: IssueFilter) =>
   payload.previous !== null &&
   matchesIssueFilter({ issue: payload.previous, filter });
 
+/**
+ * Whether this event is scoped to the issue's current key. A move to another
+ * project arrives twice (see `emitChange` in the poller): under the old key,
+ * which only "stopped matching" may take, and under the new one, which is for
+ * everything else.
+ */
+const scopedToCurrentKey = ({ contextKey, connectionId, issueKey }: IssueChangedPayload) =>
+  contextKey === buildIssueContextKey({ connectionId, issueKey });
+
+const scopedToPreviousKey = ({ contextKey, connectionId, previous }: IssueChangedPayload) =>
+  previous !== null &&
+  contextKey === buildIssueContextKey({ connectionId, issueKey: previous.issueKey });
+
 export function isIssueCreated(payload: IssueChangedPayload, config: unknown): boolean {
   const filter = parseFor({ schema: issueFilterConfigSchema, config, payload });
   return !!filter && payload.event === "created" && matchesNow(payload, filter);
@@ -175,7 +211,7 @@ export function isIssueCreated(payload: IssueChangedPayload, config: unknown): b
 
 export function isIssueUpdated(payload: IssueChangedPayload, config: unknown): boolean {
   const filter = parseFor({ schema: updatedConfigSchema, config, payload });
-  if (!filter || payload.event !== "updated") return false;
+  if (!filter || payload.event !== "updated" || !scopedToCurrentKey(payload)) return false;
   // Only changes WHILE matching: a change that makes the issue start or stop
   // matching is reported by issue_matched / issue_unmatched, so a lifecycle
   // automation never sees "opened" and "updated" for the same edit.
@@ -188,7 +224,7 @@ export function isIssueUpdated(payload: IssueChangedPayload, config: unknown): b
 
 export function isIssueMatched(payload: IssueChangedPayload, config: unknown): boolean {
   const filter = parseFor({ schema: issueFilterConfigSchema, config, payload });
-  if (!filter || payload.event === "deleted") return false;
+  if (!filter || payload.event === "deleted" || !scopedToCurrentKey(payload)) return false;
   if (!matchesNow(payload, filter)) return false;
   if (payload.event === "created") return true;
   // A previously-unseen (pre-baseline) issue has no previous snapshot: we
@@ -198,7 +234,7 @@ export function isIssueMatched(payload: IssueChangedPayload, config: unknown): b
 
 export function isIssueUnmatched(payload: IssueChangedPayload, config: unknown): boolean {
   const filter = parseFor({ schema: issueFilterConfigSchema, config, payload });
-  if (!filter || !matchedBefore(payload, filter)) return false;
+  if (!filter || !scopedToPreviousKey(payload) || !matchedBefore(payload, filter)) return false;
   // A deleted issue stops matching by definition (its last state is in both
   // `issue` and `previous`).
   return payload.event === "deleted" || !matchesNow(payload, filter);
@@ -214,7 +250,7 @@ export function isIssueStatusChanged(
   config: unknown,
 ): boolean {
   const filter = parseFor({ schema: statusChangedConfigSchema, config, payload });
-  if (!filter || payload.event !== "updated") return false;
+  if (!filter || payload.event !== "updated" || !scopedToCurrentKey(payload)) return false;
   if (!payload.changes.statusChanged && !payload.changes.statusCategoryChanged) {
     return false;
   }
@@ -257,9 +293,13 @@ const shared = {
   category: "Jira",
   payloadSchema: issueChangedPayloadSchema,
   hook: issueChangedHook,
-  contextKey: (payload: IssueChangedPayload) => payload.contextKey,
+  contextKey: ({ payload }: { payload: IssueChangedPayload }) =>
+    payload.contextKey,
   contextKeyLabel: "issue",
   connectionProviderId: JIRA_PROVIDER_QUALIFIED_ID,
+  // The payload is read with the connection's credentials, like the results of
+  // the search action.
+  requiredAccessRules: [jiraAccess.searchIssues],
 } as const;
 
 export const JIRA_ISSUE_TRIGGER_IDS = {
@@ -277,96 +317,97 @@ export const JIRA_ISSUE_TRIGGER_EVENT_IDS = Object.values(
   JIRA_ISSUE_TRIGGER_IDS,
 ).map((id) => `${pluginMetadata.pluginId}.${id}`);
 
-export function createJiraIssueTriggers(): TriggerDefinition<unknown, unknown>[] {
-  const created: TriggerDefinition<IssueChangedPayload, FilterConfig> = {
+export function createJiraIssueTriggers(): DefinedTrigger[] {
+  const created = defineTrigger({
     ...shared,
     id: JIRA_ISSUE_TRIGGER_IDS.created,
-    displayName: "Jira Issue Created",
+    label: "Jira issue created",
     description:
       "Fires when a new issue is created in the Jira project and matches the optional component / label filter.",
     icon: "FilePlus",
     config: new Versioned({ version: 1, schema: issueFilterConfigSchema }),
-    evaluateConfig: isIssueCreated,
-  };
+    evaluateConfig: ({ payload, config }) => isIssueCreated(payload, config),
+  });
 
-  const updated: TriggerDefinition<IssueChangedPayload, UpdatedConfig> = {
+  const updated = defineTrigger({
     ...shared,
     id: JIRA_ISSUE_TRIGGER_IDS.updated,
-    displayName: "Jira Issue Updated",
+    label: "Jira issue updated",
     description:
       "Fires when a tracked field (labels, components, status, summary, priority, assignee, type) changes on an issue that matched the filter before and still does. A change that makes it start or stop matching fires 'Started / Stopped Matching' instead.",
     icon: "FilePen",
     config: new Versioned({ version: 1, schema: updatedConfigSchema }),
-    evaluateConfig: isIssueUpdated,
-  };
+    evaluateConfig: ({ payload, config }) => isIssueUpdated(payload, config),
+  });
 
-  const matched: TriggerDefinition<IssueChangedPayload, FilterConfig> = {
+  const matched = defineTrigger({
     ...shared,
     id: JIRA_ISSUE_TRIGGER_IDS.matched,
-    displayName: "Jira Issue Started Matching",
+    label: "Jira issue started matching",
     description:
       "Fires when an issue starts matching the filter: it was created matching, or a label / component was added (or it was reopened, with 'exclude Done'). Pair with 'Stopped Matching' to build a lifecycle.",
     icon: "LogIn",
     config: new Versioned({ version: 1, schema: issueFilterConfigSchema }),
-    evaluateConfig: isIssueMatched,
-  };
+    evaluateConfig: ({ payload, config }) => isIssueMatched(payload, config),
+  });
 
-  const unmatched: TriggerDefinition<IssueChangedPayload, FilterConfig> = {
+  const unmatched = defineTrigger({
     ...shared,
     id: JIRA_ISSUE_TRIGGER_IDS.unmatched,
-    displayName: "Jira Issue Stopped Matching",
+    label: "Jira issue stopped matching",
     description:
       "Fires when an issue that matched the filter no longer does: a label / component was removed, it was closed (with 'exclude Done'), moved to another project, or deleted.",
     icon: "LogOut",
     config: new Versioned({ version: 1, schema: issueFilterConfigSchema }),
-    evaluateConfig: isIssueUnmatched,
-  };
+    evaluateConfig: ({ payload, config }) => isIssueUnmatched(payload, config),
+  });
 
-  const statusChanged: TriggerDefinition<IssueChangedPayload, StatusChangedConfig> = {
+  const statusChanged = defineTrigger({
     ...shared,
     id: JIRA_ISSUE_TRIGGER_IDS.statusChanged,
-    displayName: "Jira Issue Status Changed",
+    label: "Jira issue status changed",
     description:
       "Fires when a matching issue transitions to another status, optionally only into a given status or status category (e.g. Done).",
     icon: "ArrowRightLeft",
     config: new Versioned({ version: 1, schema: statusChangedConfigSchema }),
-    evaluateConfig: isIssueStatusChanged,
-  };
+    evaluateConfig: ({ payload, config }) => isIssueStatusChanged(payload, config),
+  });
 
-  const deleted: TriggerDefinition<IssueChangedPayload, FilterConfig> = {
+  const deleted = defineTrigger({
     ...shared,
     id: JIRA_ISSUE_TRIGGER_IDS.deleted,
-    displayName: "Jira Issue Deleted",
+    label: "Jira issue deleted",
     description:
       "Fires when an issue that matched the filter was deleted (or the connection's account can no longer see it). Detected within about 10 minutes.",
-    icon: "Trash2",
+    icon: "Trash",
     config: new Versioned({ version: 1, schema: issueFilterConfigSchema }),
-    evaluateConfig: isIssueDeleted,
-  };
+    evaluateConfig: ({ payload, config }) => isIssueDeleted(payload, config),
+  });
 
-  const lifecycle: TriggerDefinition<IssueChangedPayload, FilterConfig> = {
+  const lifecycle = defineTrigger({
     ...shared,
     id: JIRA_ISSUE_TRIGGER_IDS.lifecycle,
-    displayName: "Jira Issue Lifecycle",
+    label: "Jira issue lifecycle",
     description:
-      "One trigger for an issue's whole lifecycle in this filter: fires when it starts matching (opened), changes while matching (updated) and stops matching (closed - incl. closed in Jira with 'exclude Done', moved or deleted). Branch on trigger.payload.lifecycle.",
+      "One trigger for the whole life of an issue: starts when it first matches your filter (opened), when it changes (updated) and when it no longer matches (closed, moved or deleted).",
     icon: "RefreshCw",
     payloadSchema: issueLifecyclePayloadSchema,
     config: new Versioned({ version: 1, schema: issueFilterConfigSchema }),
-    evaluateConfig: (payload, config) => issueLifecyclePhase(payload, config) !== undefined,
-    projectPayload: (payload, config) => ({
+    evaluateConfig: ({ payload, config }) =>
+      issueLifecyclePhase(payload, config) !== undefined,
+    projectPayload: ({ payload, config }) => ({
       ...payload,
       lifecycle: issueLifecyclePhase(payload, config),
     }),
-  };
+  });
 
   return [
-    lifecycle as TriggerDefinition<unknown, unknown>,
-    created as TriggerDefinition<unknown, unknown>,
-    updated as TriggerDefinition<unknown, unknown>,
-    matched as TriggerDefinition<unknown, unknown>,
-    unmatched as TriggerDefinition<unknown, unknown>,
-    statusChanged as TriggerDefinition<unknown, unknown>,
-    deleted as TriggerDefinition<unknown, unknown>,
+    lifecycle,
+    created,
+    updated,
+    matched,
+    unmatched,
+    statusChanged,
+    deleted,
   ];
 }

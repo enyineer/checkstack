@@ -1,4 +1,5 @@
 import { useApi, accessApiRef } from "@checkstack/frontend-api";
+import { StreamSettingsPage } from "@checkstack/telemetry-frontend";
 import { TracestreamApi, type TraceStream } from "@checkstack/tracestream-common";
 import { StreamSettingsForm } from "../StreamSettingsForm";
 import { LinkedSystemsSection } from "../LinkedSystemsSection";
@@ -23,10 +24,10 @@ export function SettingsTab({ stream }: SettingsTabProps) {
   );
 
   return (
-    <div className="space-y-6">
+    <StreamSettingsPage>
       <StreamSettingsForm stream={stream} canManage={canManage} />
       <LinkedSystemsSection streamId={stream.id} />
       <DangerZoneSection stream={stream} />
-    </div>
+    </StreamSettingsPage>
   );
 }

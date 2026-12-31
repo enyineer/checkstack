@@ -77,7 +77,6 @@ async function handleFlush(msg: Extract<MainToWorkerMessage, { type: "flush" }>)
       sampler,
       config: msg.config,
       now: new Date(msg.nowMs),
-      flushIntervalMs: msg.flushIntervalMs,
     });
     post({ type: "flush-result", requestId: msg.requestId, plan });
   } catch (error) {

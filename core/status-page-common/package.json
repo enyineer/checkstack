@@ -1,6 +1,7 @@
 {
   "name": "@checkstack/status-page-common",
   "version": "0.7.4",
+  "description": "Contract of status pages: pages, blocks, publishing and the slot a widget renders in.",
   "license": "Elastic-2.0",
   "type": "module",
   "sideEffects": [
@@ -9,20 +10,25 @@
   "exports": {
     ".": {
       "import": "./src/index.ts"
+    },
+    "./host": {
+      "import": "./src/host.ts"
     }
   },
   "dependencies": {
     "@checkstack/common": "workspace:*",
     "@checkstack/frontend-api": "workspace:*",
-    "@orpc/contract": "^1.15.7",
+    "@checkstack/tips-common": "workspace:*",
     "zod": "^4.2.1"
+  },
+  "peerDependencies": {
+    "react": "^19.2.0"
   },
   "devDependencies": {
     "typescript": "^5.7.2",
     "@checkstack/tsconfig": "workspace:*",
     "@checkstack/scripts": "workspace:*",
-    "@types/react": "^19.0.0",
-    "react": "19.2.7"
+    "@types/react": "^19.0.0"
   },
   "scripts": {
     "typecheck": "tsgo -b",
@@ -30,6 +36,7 @@
     "lint:code": "eslint . --max-warnings 0"
   },
   "checkstack": {
-    "type": "common"
+    "type": "common",
+    "publicApi": true
   }
 }

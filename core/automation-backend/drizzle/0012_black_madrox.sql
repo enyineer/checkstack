@@ -1,0 +1,1 @@
+CREATE INDEX "automation_runs_context_started_idx" ON "automation_runs" USING btree ("context_key","started_at" DESC NULLS LAST);

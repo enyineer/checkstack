@@ -10,33 +10,44 @@ const meta: Meta<typeof Breadcrumb> = {
 export default meta;
 type Story = StoryObj<typeof Breadcrumb>;
 
-export const Basic: Story = {
+const FOUR_LEVELS = [
+  { label: "Settings", to: "/settings" },
+  { label: "Organization" },
+  { label: "Secrets", to: "/settings/secrets" },
+  { label: "PAYMENTS_GATEWAY_PRODUCTION_API_TOKEN_EU_CENTRAL" },
+];
+
+/** From `md` up the whole trail; below it one back link to the page above. */
+export const FourLevels: Story = {
+  render: () => <Breadcrumb items={FOUR_LEVELS} />,
+};
+
+/** Open it at 320 px: only "Secrets" with a back arrow is left. */
+export const FourLevelsPhone: Story = {
+  globals: { viewport: { value: "phone" } },
   render: () => (
-    <Breadcrumb
-      items={[
-        { label: "Catalog", to: "/catalog" },
-        { label: "Payments API", to: "/catalog/payments-api" },
-        { label: "Health checks" },
-      ]}
-    />
+    <div className="max-w-[320px]">
+      <Breadcrumb items={FOUR_LEVELS} />
+    </div>
   ),
 };
 
-export const SingleCurrentPage: Story = {
-  render: () => <Breadcrumb items={[{ label: "Dashboard" }]} />,
-};
-
-export const WithSpaNavigation: Story = {
+/** A system in several groups: the other groups are behind "+2". */
+export const MoreParents: Story = {
   render: () => (
     <Breadcrumb
       items={[
-        { label: "Settings", to: "/settings" },
-        { label: "Applications" },
+        { label: "Systems", to: "/systems" },
+        {
+          label: "Payments",
+          to: "/systems?group=1",
+          more: [
+            { label: "Checkout", to: "/systems?group=2" },
+            { label: "Platform", to: "/systems?group=3" },
+          ],
+        },
+        { label: "Payments API" },
       ]}
-      onNavigate={(to) => {
-        // In a real app this would call react-router's navigate(to).
-        console.log("navigate to", to);
-      }}
     />
   ),
 };

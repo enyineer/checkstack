@@ -8,8 +8,9 @@
  *      plugin's schema and `SafeDatabase` blocks direct queries).
  *   2. For each row, build a single-trigger / single-action automation
  *      and INSERT it with `managed_by = "migrated-subscription:<id>"`.
- *   3. Skip rows whose `managed_by` automation already exists — that
- *      makes the migration idempotent across restarts.
+ *   3. Record the row in `automation_converted_subscriptions`, in the same
+ *      transaction. A recorded row is never converted again, also when its
+ *      automation was deleted since or another instance starts together.
  *   4. Any row that doesn't translate cleanly is recorded in
  *      `automation_migration_failures` so an admin can fix it via the
  *      RPC + UI.
@@ -18,20 +19,25 @@
  * ready and all triggers/actions have been registered.
  */
 import { eq } from "drizzle-orm";
-import type {
-  Logger,
-  SafeDatabase,
-  RpcClient,
+import {
+  emitResourceLifecycle,
+  type EmitHookFn,
+  type SafeDatabase,
+  type RpcClient,
 } from "@checkstack/backend-api";
 import { IntegrationApi } from "@checkstack/integration-common";
 import {
   AutomationDefinitionSchema,
+  automationResourceTypes,
   type AutomationDefinition,
   type ConditionInput,
 } from "@checkstack/automation-common";
-import { extractErrorMessage } from "@checkstack/common";
+import { countLabel, extractErrorMessage, type Logger } from "@checkstack/common";
 
 import * as schema from "../schema";
+
+/** The most the definition allows: an event above it is dropped. */
+const CONVERTED_MAX_RUNS = 1000;
 
 type Db = SafeDatabase<typeof schema>;
 
@@ -253,8 +259,10 @@ export function buildDefinitionFor(
         config: translated.config,
       },
     ],
-    mode: "single",
-    max_runs: 10,
+    // A subscription delivered every event, also while an earlier delivery was
+    // still being sent or repeated. `single` would drop those.
+    mode: "parallel",
+    max_runs: CONVERTED_MAX_RUNS,
   };
   const parsed = AutomationDefinitionSchema.safeParse(draft);
   if (!parsed.success) {
@@ -271,28 +279,23 @@ export interface RunMigrationArgs {
   db: Db;
   rpcClient: RpcClient;
   logger: Logger;
+  /** Announces the created automations as `core.resource.created`. */
+  emitHook: EmitHookFn;
 }
 
 /**
- * Run the migration once. Idempotent — already-migrated subscriptions
- * are detected via the `managed_by = "migrated-subscription:<id>"`
- * marker on the automation row.
+ * Run the migration once. Idempotent: `automation_converted_subscriptions`
+ * records what was converted, so an automation that was deleted since stays
+ * deleted. Throws when the subscriptions could not be read or an automation
+ * could not be stored, so that `runUpgradeStep` tries again.
  */
 export async function runWebhookSubscriptionMigration(
   args: RunMigrationArgs,
 ): Promise<MigrationResult> {
-  const { db, rpcClient, logger } = args;
+  const { db, rpcClient, logger, emitHook } = args;
   const integrationClient = rpcClient.forPlugin(IntegrationApi);
 
-  let subscriptions: LegacySubscription[];
-  try {
-    subscriptions = await integrationClient.listLegacySubscriptions();
-  } catch (error) {
-    logger.warn(
-      `migration: legacy subscription endpoint not reachable — skipping (${extractErrorMessage(error, "unknown error")})`,
-    );
-    return { total: 0, migrated: 0, skipped: 0, failed: 0 };
-  }
+  const subscriptions: LegacySubscription[] = await integrationClient.listLegacySubscriptions();
 
   if (subscriptions.length === 0) {
     logger.debug("migration: no legacy subscriptions to migrate");
@@ -301,16 +304,23 @@ export async function runWebhookSubscriptionMigration(
 
   let migrated = 0;
   let skipped = 0;
+  let notStored = 0;
   const failures: MigrationFailureRecord[] = [];
 
   for (const sub of subscriptions) {
     const managedBy = `migrated-subscription:${sub.id}`;
-    const existing = await db
+    const [existing] = await db
       .select({ id: schema.automations.id })
       .from(schema.automations)
       .where(eq(schema.automations.managedBy, managedBy))
       .limit(1);
-    if (existing.length > 0) {
+    if (existing) {
+      // Converted by a release that kept no record: from now on the automation
+      // may be deleted without coming back.
+      await db
+        .insert(schema.automationConvertedSubscriptions)
+        .values({ subscriptionId: sub.id })
+        .onConflictDoNothing();
       skipped += 1;
       continue;
     }
@@ -330,19 +340,49 @@ export async function runWebhookSubscriptionMigration(
     }
 
     try {
-      await db.insert(schema.automations).values({
-        name: sub.name,
-        description: sub.description ?? null,
-        status: sub.enabled ? "enabled" : "disabled",
-        definition: built.definition as unknown as Record<string, unknown>,
-        managedBy,
+      // One transaction per subscription: the row, its record and its `created`
+      // outbox event commit (or roll back) together.
+      const converted = await db.transaction(async (tx) => {
+        const [record] = await tx
+          .insert(schema.automationConvertedSubscriptions)
+          .values({ subscriptionId: sub.id })
+          .onConflictDoNothing()
+          .returning();
+        if (!record) return false;
+        // An earlier attempt may have failed.
+        await tx
+          .delete(schema.automationMigrationFailures)
+          .where(eq(schema.automationMigrationFailures.subscriptionId, sub.id));
+        const [inserted] = await tx
+          .insert(schema.automations)
+          .values({
+            name: sub.name,
+            description: sub.description ?? null,
+            status: sub.enabled ? "enabled" : "disabled",
+            definition: built.definition,
+            managedBy,
+          })
+          .returning({ id: schema.automations.id });
+        await emitResourceLifecycle({
+          emitHook,
+          event: "created",
+          resourceType: automationResourceTypes.automation,
+          ids: inserted ? [inserted.id] : [],
+          tx,
+        });
+        return true;
       });
+      if (!converted) {
+        skipped += 1;
+        continue;
+      }
       migrated += 1;
       logger.info(
         `migration: migrated subscription ${sub.id} → automation (${sub.name})`,
       );
     } catch (error) {
       const detail = extractErrorMessage(error, "insert failed");
+      notStored += 1;
       failures.push({
         subscriptionId: sub.id,
         subscriptionName: sub.name,
@@ -396,5 +436,10 @@ export async function runWebhookSubscriptionMigration(
   logger.info(
     `migration: complete — total=${result.total} migrated=${result.migrated} skipped=${result.skipped} failed=${result.failed}`,
   );
+  if (notStored > 0) {
+    throw new Error(
+      `${countLabel({ count: notStored, singular: "webhook subscription" })} could not be stored as an automation`,
+    );
+  }
   return result;
 }

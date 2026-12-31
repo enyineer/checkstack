@@ -1,9 +1,10 @@
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { satellites } from "./schema";
 import * as schema from "./schema";
-import type { SafeDatabase } from "@checkstack/backend-api";
+import type { OutboxExecutor, SafeDatabase } from "@checkstack/backend-api";
 import {
   SatelliteClientIdSchema,
+  type SatelliteStrategyReadinessMap,
   type SatelliteWithStatus,
 } from "@checkstack/satellite-common";
 import {
@@ -29,10 +30,42 @@ const DECOY_TOKEN_HASH =
   "$2b$10$C5yFDCdJ9bpPgF8MIqBKMO1IrYwobQF5oAiHKmrr8lmCV6bfNbgUW";
 
 /**
+ * Keeps the notification platform's satellite resources in step with the
+ * table, so follows show the current name and a deleted satellite's follows
+ * are removed. Wired once the notification client is available; failures are
+ * reported, never thrown (a satellite write must not fail on it).
+ */
+export interface SatelliteFollowResourceSync {
+  upsert: (props: { id: string; name: string }) => Promise<void>;
+  remove: (props: { id: string }) => Promise<void>;
+}
+
+/** A satellite that presented its token, and which token that was. */
+export interface AuthenticatedSatellite {
+  satellite: SatelliteWithStatus;
+  /** Compare with {@link SatelliteService.getCredential}. */
+  credential: string;
+}
+
+/**
+ * Names a token without revealing it or its hash: it differs as soon as the
+ * token was replaced (every hash carries its own salt).
+ */
+function credentialOf({ tokenHash }: { tokenHash: string }): string {
+  return new Bun.CryptoHasher("sha256").update(tokenHash).digest("hex");
+}
+
+/**
  * Service for managing satellite records.
  */
 export class SatelliteService {
+  private followSync: SatelliteFollowResourceSync | undefined;
+
   constructor(private db: Db) {}
+
+  setFollowResourceSync(sync: SatelliteFollowResourceSync): void {
+    this.followSync = sync;
+  }
 
   /**
    * Create a new satellite.
@@ -76,6 +109,7 @@ export class SatelliteService {
       region: row.region,
       tags: row.tags,
       capabilities: row.capabilities,
+      strategyReadiness: row.strategyReadiness ?? {},
       lastHeartbeatAt: row.lastHeartbeatAt ?? undefined,
       offlineThresholdMs: row.offlineThresholdMs ?? undefined,
       version: row.version ?? undefined,
@@ -83,14 +117,26 @@ export class SatelliteService {
       status: "offline",
     };
 
+    await this.followSync?.upsert({ id: satellite.id, name: satellite.name });
     return { satellite, plaintextToken };
   }
 
   /**
    * Delete a satellite by ID.
    */
-  async deleteSatellite(id: string): Promise<void> {
-    await this.db.delete(satellites).where(eq(satellites.id, id));
+  /**
+   * Delete the row. `record` runs in the same transaction, so what it writes
+   * (the removal event) exists exactly when the row is gone.
+   */
+  async deleteSatellite(
+    id: string,
+    { record }: { record?: (tx: OutboxExecutor) => Promise<void> } = {},
+  ): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      await tx.delete(satellites).where(eq(satellites.id, id));
+      await record?.(tx);
+    });
+    await this.followSync?.remove({ id });
   }
 
   /**
@@ -123,6 +169,9 @@ export class SatelliteService {
       .set(updates)
       .where(eq(satellites.id, props.id))
       .returning();
+    if (row && props.name !== undefined) {
+      await this.followSync?.upsert({ id: row.id, name: row.name });
+    }
     return row ? this.toSatelliteWithStatus(row) : undefined;
   }
 
@@ -188,13 +237,26 @@ export class SatelliteService {
   }
 
   /**
+   * Which token is the satellite's current one; undefined when the satellite
+   * does not exist anymore. A connection opened with another one has lost its
+   * access.
+   */
+  async getCredential(id: string): Promise<string | undefined> {
+    const [row] = await this.db
+      .select({ tokenHash: satellites.tokenHash })
+      .from(satellites)
+      .where(eq(satellites.id, id));
+    return row ? credentialOf(row) : undefined;
+  }
+
+  /**
    * Validate a satellite token using clientId for O(1) lookup.
    * Returns the satellite record if valid, undefined otherwise.
    */
   async validateToken(props: {
     clientId: string;
     token: string;
-  }): Promise<SatelliteWithStatus | undefined> {
+  }): Promise<AuthenticatedSatellite | undefined> {
     const { clientId, token } = props;
 
     // A malformed clientId can never match a row, and passing it to the uuid
@@ -219,23 +281,33 @@ export class SatelliteService {
 
     if (!row || !isValid) return undefined;
 
-    return this.toSatelliteWithStatus(row);
+    return {
+      satellite: this.toSatelliteWithStatus(row),
+      credential: credentialOf(row),
+    };
   }
 
   /**
-   * Update heartbeat timestamp and version for a satellite.
+   * Update heartbeat timestamp and version for a satellite. Returns the
+   * satellite's recorded `lastConnectionEvent` (undefined when it no longer
+   * exists): a heartbeat on a live socket while the record says anything but
+   * `connected` means the record is stale (the heartbeat monitor flipped it
+   * during a pause, or a late close of an old socket landed), and the caller
+   * re-applies the `connected` edge.
    */
   async updateHeartbeat(
     id: string,
     props: { version?: string },
-  ): Promise<void> {
-    await this.db
+  ): Promise<{ lastConnectionEvent: SatelliteConnectionEvent | null } | undefined> {
+    const [row] = await this.db
       .update(satellites)
       .set({
         lastHeartbeatAt: new Date(),
         version: props.version ?? undefined,
       })
-      .where(eq(satellites.id, id));
+      .where(eq(satellites.id, id))
+      .returning({ lastConnectionEvent: satellites.lastConnectionEvent });
+    return row;
   }
 
   /**
@@ -251,6 +323,55 @@ export class SatelliteService {
       .update(satellites)
       .set({ capabilities })
       .where(eq(satellites.id, id));
+  }
+
+  /**
+   * Persist what the satellite reported about the strategies it can run (see
+   * `satellites.strategy_readiness`). Written on connect and on every heartbeat
+   * that carries a report, so the statement is a no-op while nothing changed
+   * (`IS DISTINCT FROM`): a heartbeat then costs no row rewrite.
+   */
+  async updateStrategyReadiness(
+    id: string,
+    strategyReadiness: SatelliteStrategyReadinessMap,
+  ): Promise<void> {
+    await this.db
+      .update(satellites)
+      .set({ strategyReadiness })
+      .where(
+        and(
+          eq(satellites.id, id),
+          sql`${satellites.strategyReadiness} IS DISTINCT FROM ${JSON.stringify(strategyReadiness)}::jsonb`,
+        ),
+      );
+  }
+
+  /**
+   * The reported strategy readiness of the given satellites (unknown ids are
+   * omitted). Read from Postgres so every pod answers alike.
+   */
+  async getStrategyReadiness(
+    satelliteIds: readonly string[],
+  ): Promise<
+    { id: string; name: string; strategyReadiness: SatelliteStrategyReadinessMap }[]
+  > {
+    const valid = satelliteIds.filter(
+      (id) => SatelliteClientIdSchema.safeParse(id).success,
+    );
+    if (valid.length === 0) return [];
+    const rows = await this.db
+      .select({
+        id: satellites.id,
+        name: satellites.name,
+        strategyReadiness: satellites.strategyReadiness,
+      })
+      .from(satellites)
+      .where(inArray(satellites.id, valid));
+    return rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      strategyReadiness: row.strategyReadiness ?? {},
+    }));
   }
 
   /**
@@ -332,6 +453,7 @@ export class SatelliteService {
       lastHeartbeatAt: Date | null;
       offlineThresholdMs: number | null;
       lastConnectionEvent: SatelliteConnectionEvent | null;
+      lastConnectionEventAt: Date | null;
     }>
   > {
     return this.db
@@ -342,6 +464,7 @@ export class SatelliteService {
         lastHeartbeatAt: satellites.lastHeartbeatAt,
         offlineThresholdMs: satellites.offlineThresholdMs,
         lastConnectionEvent: satellites.lastConnectionEvent,
+        lastConnectionEventAt: satellites.lastConnectionEventAt,
       })
       .from(satellites);
   }
@@ -369,40 +492,56 @@ export class SatelliteService {
     lastEvent: SatelliteConnectionEvent;
     /** New heartbeat timestamp, or `null` to clear it. Omit to leave unchanged. */
     lastHeartbeatAt?: Date | null;
+    /**
+     * The socket writing the edge. `connected` records it as the satellite's
+     * current connection; `disconnected` is applied ONLY when it is still the
+     * current one (a late close of an old socket is a no-op that returns the
+     * unchanged state). Omit for `heartbeat_lost` (any pod writes it).
+     */
+    connectionId?: string;
   }): Promise<SatelliteConnectionState> {
-    const { satelliteId, lastEvent, lastHeartbeatAt } = props;
+    const { satelliteId, lastEvent, lastHeartbeatAt, connectionId } = props;
 
     const updates: Partial<typeof satellites.$inferInsert> = {
       lastConnectionEvent: lastEvent,
+      lastConnectionEventAt: new Date(),
     };
     if (lastHeartbeatAt !== undefined) {
       updates.lastHeartbeatAt = lastHeartbeatAt;
     }
+    if (lastEvent === "connected" && connectionId !== undefined) {
+      updates.connectionId = connectionId;
+    }
+    const staleGuard =
+      lastEvent === "disconnected" && connectionId !== undefined
+        ? eq(satellites.connectionId, connectionId)
+        : undefined;
 
     const [row] = await this.db
       .update(satellites)
       .set(updates)
-      .where(eq(satellites.id, satelliteId))
+      .where(and(eq(satellites.id, satelliteId), staleGuard))
       .returning();
 
     if (!row) {
+      const current = staleGuard ? await this.getConnectionRow(satelliteId) : undefined;
+      if (current) return connectionStateOf({ row: current });
       throw new Error(
-        `Cannot apply connection state: satellite ${satelliteId} not found`,
+        "Cannot apply the connection state: this satellite no longer exists.",
+        { cause: { satelliteId } },
       );
     }
 
-    return {
-      status: computeStatus({
-        lastHeartbeatAt: row.lastHeartbeatAt,
-        offlineThresholdMs: row.offlineThresholdMs,
-      }),
-      name: row.name,
-      region: row.region,
-      lastSeenAt: row.lastHeartbeatAt
-        ? row.lastHeartbeatAt.toISOString()
-        : null,
-      lastEvent,
-    };
+    return connectionStateOf({ row });
+  }
+
+  /** The satellite row, for a no-op edge that returns the unchanged state. */
+  private async getConnectionRow(satelliteId: string) {
+    const [row] = await this.db
+      .select()
+      .from(satellites)
+      .where(eq(satellites.id, satelliteId));
+    return row;
   }
 
   /**
@@ -417,6 +556,7 @@ export class SatelliteService {
       region: row.region,
       tags: row.tags,
       capabilities: row.capabilities,
+      strategyReadiness: row.strategyReadiness ?? {},
       lastHeartbeatAt: row.lastHeartbeatAt ?? undefined,
       offlineThresholdMs: row.offlineThresholdMs ?? undefined,
       version: row.version ?? undefined,
@@ -427,4 +567,25 @@ export class SatelliteService {
       }),
     };
   }
+}
+
+/**
+ * The reactive connection view of a satellite row (status COMPUTED from
+ * `lastHeartbeatAt`). A row that never had an edge reads as `disconnected`.
+ */
+function connectionStateOf({
+  row,
+}: {
+  row: typeof satellites.$inferSelect;
+}): SatelliteConnectionState {
+  return {
+    status: computeStatus({
+      lastHeartbeatAt: row.lastHeartbeatAt,
+      offlineThresholdMs: row.offlineThresholdMs,
+    }),
+    name: row.name,
+    region: row.region,
+    lastSeenAt: row.lastHeartbeatAt ? row.lastHeartbeatAt.toISOString() : null,
+    lastEvent: row.lastConnectionEvent ?? "disconnected",
+  };
 }

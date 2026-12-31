@@ -1,6 +1,6 @@
 import type { TypedQueryEditorProps } from "@checkstack/dashboards-common";
 import { Label, Toggle } from "@checkstack/ui";
-import type { HealthStatusQuery } from "./healthStatus.logic";
+import type { HealthStatusQuery } from "@checkstack/healthcheck-common";
 
 /** Query editor of the `healthcheck.status` data source. */
 export function HealthStatusQueryEditor({
@@ -14,7 +14,7 @@ export function HealthStatusQueryEditor({
         onCheckedChange={(checked) =>
           onChange({ ...query, includeSystemRow: checked })
         }
-        aria-label="Include system row"
+        ariaLabel="Include system row"
       />
       <Label>Include the overall system status as the first row</Label>
     </div>

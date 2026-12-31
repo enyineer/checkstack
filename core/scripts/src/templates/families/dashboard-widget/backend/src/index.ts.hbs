@@ -1,0 +1,21 @@
+import { coreServices, createBackendPlugin } from "@checkstack/backend-api";
+import { dashboardBlockExtensionPoint } from "@checkstack/dashboards-backend-api";
+import { pluginMetadata, {{localNameCamel}}WidgetSpec } from "{{commonImport}}";
+
+export default createBackendPlugin({
+  metadata: pluginMetadata,
+  register(env) {
+    env.registerInit({
+      deps: { logger: coreServices.logger },
+      init: async ({ logger }) => {
+        // Describe the widget to the dashboards host so AI agents can discover
+        // it and drafted dashboards are validated. Buffered: load order does not
+        // matter. The host verifies the id carries this plugin's id.
+        env
+          .getExtensionPoint(dashboardBlockExtensionPoint)
+          .register({ kind: "widget", ...{{localNameCamel}}WidgetSpec });
+        logger.debug("{{pluginTitle}} dashboard widget registered.");
+      },
+    });
+  },
+});

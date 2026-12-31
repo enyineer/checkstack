@@ -1,3 +1,5 @@
+import { withGuardedAddress } from "@checkstack/net-probe-utils";
+import { constants } from "node:os";
 import { Client } from "ssh2";
 import type { SshCommandResult } from "./transport-client";
 import {
@@ -34,6 +36,27 @@ export interface SshConnectConfig {
 
 export interface SshClient {
   connect(config: SshConnectConfig): Promise<SshConnection>;
+}
+
+/**
+ * The exit code to report for a finished command. A command killed by a signal
+ * has no exit code (ssh2 passes `null`); it must NOT look like success, so it
+ * maps to the shell convention `128 + signal number` (255 when the signal is
+ * unknown or not reported).
+ */
+export function resolveExitCode({
+  code,
+  signal,
+}: {
+  code: number | null | undefined;
+  signal?: string | null;
+}): number {
+  if (typeof code === "number") return code;
+  const name = signal?.toUpperCase().replace(/^SIG/, "");
+  const number = name
+    ? (constants.signals as Record<string, number | undefined>)[`SIG${name}`]
+    : undefined;
+  return number === undefined ? 255 : 128 + number;
 }
 
 /**
@@ -87,7 +110,8 @@ export function createSsh2Client({
 } = {}): SshClient {
   return {
     connect(config) {
-      return new Promise((resolve, reject) => {
+      const dial = (ip: string) =>
+        new Promise<SshConnection>((resolve, reject) => {
         const client = createClient();
         let settled = false;
         let hostKeyMismatch: string | undefined;
@@ -129,9 +153,9 @@ export function createSsh2Client({
                     stderr.push(data),
                   );
 
-                  stream.on("close", (code: number | null) => {
+                  stream.on("close", (code: number | null, signal?: string | null) => {
                     execResolve({
-                      exitCode: code ?? 0,
+                      exitCode: resolveExitCode({ code, signal }),
                       stdout: stdout.read(),
                       stderr: stderr.read(),
                     });
@@ -160,7 +184,7 @@ export function createSsh2Client({
 
         const pinned = config.hostKeyFingerprint;
         client.connect({
-          host: config.host,
+          host: ip,
           port: config.port,
           username: config.username,
           password: config.password,
@@ -182,6 +206,11 @@ export function createSsh2Client({
               }
             : {}),
         });
+      });
+      // Resolved and checked once; the client dials that address.
+      return withGuardedAddress({
+        host: config.host,
+        attempt: ({ ip }) => dial(ip),
       });
     },
   };

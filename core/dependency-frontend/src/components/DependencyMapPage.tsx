@@ -7,6 +7,8 @@ import {
   useNodesState,
   useEdgesState,
   useReactFlow,
+  useNodesInitialized,
+  useStoreApi,
   ReactFlowProvider,
   type NodeChange,
   type Connection,
@@ -15,6 +17,9 @@ import {
 import "@xyflow/react/dist/style.css";
 
 import {
+  mergeReads,
+  readyData,
+  useGlobalScopeOptional,
   usePluginClient,
   wrapInSuspense,
   useApi,
@@ -24,36 +29,39 @@ import {
   CatalogApi,
   catalogAccess,
   catalogResourceTypes,
+  catalogRoutes,
 } from "@checkstack/catalog-common";
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
+import { TriageApi, verdictsFromGroups } from "@checkstack/triage-common";
 import {
   DependencyApi,
+  dependencyAlertType,
   type Dependency,
   type NodePosition,
 } from "@checkstack/dependency-common";
+import { FollowButton } from "@checkstack/notification-frontend";
 import {
+  AccessDenied,
+  ActionIcon,
   Button,
-  Badge,
+  CancelButton,
+  EmptyState,
+  Panel as SurfacePanel,
   LoadingSpinner,
   PageLayout,
+  QueryErrorState,
+  useConfirm,
   useToast,
-  usePerformance,
+  SegmentedControl,
+  useIsMobile,
   cn,
-  toastError,
+  SaveChangesButton,
 } from "@checkstack/ui";
-import {
-  Maximize2,
-  Save,
-  RefreshCw,
-  Trash2,
-  GitBranch,
-  Network,
-  Crosshair,
-} from "lucide-react";
+import { Maximize2, RefreshCw, Network, Crosshair } from "lucide-react";
 import type { ImpactType } from "@checkstack/dependency-common";
 import { DependencyEdgeForm } from "./DependencyEdgeForm";
 import type { ScopeCell } from "./HealthCheckRulesEditor";
-import { useProvenanceLocks } from "@checkstack/gitops-frontend";
+import { GIT_MANAGED_REASON, useProvenanceLocks } from "@checkstack/gitops-frontend";
 
 import {
   SystemNodeComponent,
@@ -65,24 +73,82 @@ import {
   type DependencyEdge,
   type DependencyEdgeData,
 } from "./canvas/DependencyEdge";
-import { extractErrorMessage } from "@checkstack/common";
 import {
-  autoLayout,
+  userFacingErrorText,
+  resolveRoute,
+  doneText,
+  CHANGES_SAVED,
+  type StatusKind,
+} from "@checkstack/common";
+import { Link, useSearchParams } from "react-router";
+import {
   centerLayout,
-  sugiyamaLayout,
+  FIT_VIEW_OPTIONS,
+  layoutSaveStatusText,
   type DependencyEdgeInput,
   type NodePositionMap,
+  type SavedNodePosition,
 } from "./dependencyDisplay.logic";
+import {
+  FIRST_VIEW_PADDING,
+  READABLE_ZOOM,
+  VIEW_PARAM,
+  connectedSystemIds,
+  dependencyListRows,
+  firstViewIds,
+  mapLayout,
+  placedPositions,
+  resetMapLayout,
+  resolveView,
+  type DependencyView,
+} from "./dependencyMap.logic";
+import { cycleSystemIds, edgeFormChanged, storedEdgeFields } from "./dependencyEditor.logic";
+import { DependencyList } from "./DependencyList";
+import { resolveUpstreamStatus } from "./upstreamStatus.logic";
+import { DependencyMapLegend } from "./DependencyMapLegend";
+import { UnconnectedSystems } from "./UnconnectedSystems";
 
 const nodeTypes = { system: SystemNodeComponent };
 const edgeTypes = { dependency: DependencyEdgeComponent };
 
+/** The minimap color of each status. */
+const MINIMAP_COLOR: Record<StatusKind, string> = {
+  up: "hsl(var(--status-up))",
+  degraded: "hsl(var(--status-degraded))",
+  down: "hsl(var(--status-down))",
+  maintenance: "hsl(var(--status-maintenance))",
+  nodata: "hsl(var(--muted-foreground))",
+  paused: "hsl(var(--muted-foreground))",
+};
+
+const VIEW_OPTIONS: readonly { value: DependencyView; label: string }[] = [
+  { value: "map", label: "Map" },
+  { value: "list", label: "List" },
+];
+
 function DependencyMapContent() {
-  const { isLowPower } = usePerformance();
+  const isMobile = useIsMobile();
   const depClient = usePluginClient(DependencyApi);
   const catalogClient = usePluginClient(CatalogApi);
   const healthCheckClient = usePluginClient(HealthCheckApi);
+  const triageClient = usePluginClient(TriageApi);
+  const globalScope = useGlobalScopeOptional();
   const { fitView } = useReactFlow();
+  const store = useStoreApi();
+  const nodesMeasured = useNodesInitialized();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const view = resolveView({ param: searchParams.get(VIEW_PARAM), isMobile });
+  const setView = (next: DependencyView) =>
+    setSearchParams(
+      (prev) => {
+        const params = new URLSearchParams(prev);
+        params.set(VIEW_PARAM, next);
+        return params;
+      },
+      { replace: true },
+    );
+  // Systems nothing connects stay off the map until asked for.
+  const [showUnconnectedChoice, setShowUnconnected] = useState(false);
   // GitOps owns the *source* system's `dependencies` extension. We use the
   // bulk hook to gate edge mutations per edge based on the source's lock.
   const { getLock: getSystemLock } = useProvenanceLocks();
@@ -110,22 +176,43 @@ function DependencyMapContent() {
   const [selectedNodeId, setSelectedNodeId] = useState<string | undefined>();
 
   // Fetch systems
-  const { data: systemsData, isLoading: systemsLoading } =
-    catalogClient.getSystems.useQuery({});
+  const systemsRead = catalogClient.listSystems.useGatedQuery({});
+  const systemsData = readyData(systemsRead);
 
   // Fetch all dependencies
-  const {
-    data: depsData,
-    isLoading: depsLoading,
-    refetch: refetchDeps,
-  } = depClient.getAllDependencies.useQuery();
+  const depsRead = depClient.listDependencies.useGatedQuery();
+  const depsData = readyData(depsRead);
+  const refetchDeps = depsRead.refetch;
+  // With no dependency at all there is nothing else to draw or to connect.
+  const showUnconnected =
+    showUnconnectedChoice || depsData?.dependencies.length === 0;
+  // The canvas needs both; a failed or denied read never renders an empty map.
+  const mapRead = mergeReads<unknown, null>({
+    reads: [systemsRead, depsRead],
+    combine: () => null,
+  });
 
-  // Fetch saved positions
-  const {
-    data: posData,
-    isLoading: posLoading,
-    refetch: refetchPositions,
-  } = depClient.getNodePositions.useQuery();
+  // Saved layout positions are per user, so only signed-in users have any. A
+  // guest (Anonymous role holding "View dependencies") gets the automatic
+  // layout and no Save button.
+  const accessApi = useApi(accessApiRef);
+  const { isAuthenticated } = accessApi.useIsAuthenticated();
+  // false-all-clear-safe: saved positions are optional; a failed read falls back to the automatic layout, never an empty map.
+  const positionsRead = depClient.getNodePositions.useGatedQuery(undefined, {
+    enabled: isAuthenticated,
+  });
+  const refetchPositions = positionsRead.refetch;
+  const savedPosData = readyData(positionsRead);
+  // Saved positions are optional: without them (guest, not allowed or a
+  // failed read) the map uses the automatic layout.
+  const posData = useMemo(
+    () =>
+      positionsRead.state === "loading"
+        ? undefined
+        : (savedPosData ?? { positions: [] }),
+    [positionsRead.state, savedPosData],
+  );
+  const posLoading = isAuthenticated && positionsRead.state === "loading";
 
   // Fetch warnings for all systems
   const systemIds = useMemo(
@@ -133,17 +220,20 @@ function DependencyMapContent() {
     [systemsData],
   );
 
-  const { data: warningsData, refetch: refetchWarnings } =
-    depClient.getWarnings.useQuery(
-      { systemIds },
-      { enabled: systemIds.length > 0 },
-    );
+  // Node warnings and statuses are enrichment: without them a box shows no
+  // warning and "no data", never "healthy".
+  // false-all-clear-safe: warnings only decorate boxes; a failed read shows no warning and "No data" status, never an empty map.
+  const warningsRead = depClient.getBulkWarnings.useGatedQuery(
+    { systemIds },
+    { enabled: systemIds.length > 0 },
+  );
+  const warningsData = readyData(warningsRead);
+  const refetchWarnings = warningsRead.refetch;
 
-  // A dependency edge can only ORIGINATE from a system the user may MANAGE:
-  // `createDependency` requires MANAGE on the SOURCE (the target is not
-  // access-checked). Gate the drag-to-connect source handle and the create
+  // A dependency edge can only ORIGINATE from a system the user may MANAGE and
+  // can only point at another system they MANAGE (the edge inherits access
+  // through both). Gate the drag-to-connect source handle and the create
   // mutation on this, so users don't attempt a guaranteed-to-fail request.
-  const accessApi = useApi(accessApiRef);
   const { canAccess: canManageSystem } = accessApi.useResourceAccess({
     accessRule: catalogAccess.system.manage,
     objectType: catalogResourceTypes.system,
@@ -152,9 +242,35 @@ function DependencyMapContent() {
 
   // Fetch real health statuses for all systems — kept fresh via SignalAutoInvalidator
   // (foreignSignals declares SYSTEM_STATUS_CHANGED on the dependency plugin).
-  const { data: healthData } = healthCheckClient.getBulkSystemHealthStatus.useQuery(
+  // false-all-clear-safe: a failed read shows "No data" on the boxes, never an empty map.
+  const healthRead = healthCheckClient.getBulkSystemHealthStatus.useGatedQuery(
     { systemIds },
     { enabled: systemIds.length > 0 },
+  );
+  const healthData = readyData(healthRead);
+
+  // The triage verdict (open incidents, breaching SLOs, ...): the same status
+  // the Systems list and Home show, so a box never reads "Up" while the rest
+  // of the app says "Down".
+  // false-all-clear-safe: a failed read leaves the measured health (or "No data") on the boxes, never an empty map.
+  const issuesRead = triageClient.getIssues.useGatedQuery(
+    {
+      systemIds,
+      environmentId: globalScope?.environmentId ?? null,
+      includeAcknowledged: true,
+      includeSnoozed: true,
+    },
+    { enabled: systemIds.length > 0 },
+  );
+  const issuesData = readyData(issuesRead);
+  const statusesSettled =
+    healthRead.state !== "loading" && issuesRead.state !== "loading";
+  const verdicts = useMemo(
+    () =>
+      issuesData
+        ? verdictsFromGroups({ groups: issuesData.groups })
+        : undefined,
+    [issuesData],
   );
 
   // Save positions mutation
@@ -173,58 +289,57 @@ function DependencyMapContent() {
     return map;
   }, [systemsData]);
 
-  // UUID regex for parsing cycle errors
-  const UUID_REGEX =
-    /[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}/gi;
-
   // Create dependency mutation (for drag-to-connect)
   const toast = useToast();
   const createMutation = depClient.createDependency.useMutation({
-    onSuccess: () => {
-      toast.success("Dependency created");
-      void refetchDeps();
-      void refetchWarnings();
-    },
+    toast: { ok: doneText({ thing: "Dependency", done: "created" }) },
     onError: (error) => {
-      const message =
-        extractErrorMessage(error, "Failed to create dependency");
-
-      // Check for cycle error and resolve names
-      if (message.includes("circular chain")) {
-        const ids = message.match(UUID_REGEX) ?? [];
-        const names = ids.map((id) => systemNameMap.get(id) ?? id.slice(0, 8));
-        toast.error(`Circular dependency: ${names.join(" → ")}`);
-      } else {
-        toast.error(message);
-      }
+      const names = cycleSystemIds({ error }).map(
+        (id) => systemNameMap.get(id) ?? "Unknown system",
+      );
+      toast.error(
+        names.length > 0
+          ? `These systems would depend on each other in a circle: ${names.join(" → ")}`
+          : userFacingErrorText({
+              error,
+              fallback: "Could not create the dependency.",
+            }),
+      );
     },
   });
 
   // Update dependency mutation (for edge editor)
   const updateMutation = depClient.updateDependency.useMutation({
+    toast: { ok: CHANGES_SAVED, fail: "Could not update" },
     onSuccess: () => {
-      toast.success("Dependency updated");
       setSelectedEdge(undefined);
-      void refetchDeps();
-      void refetchWarnings();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to update", error);
     },
   });
 
   // Delete dependency mutation (for edge editor)
   const deleteMutation = depClient.deleteDependency.useMutation({
+    toast: { ok: doneText({ thing: "Dependency", done: "deleted" }), fail: "Could not delete" },
     onSuccess: () => {
-      toast.success("Dependency deleted");
       setSelectedEdge(undefined);
-      void refetchDeps();
-      void refetchWarnings();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to delete", error);
     },
   });
+
+  const confirm = useConfirm();
+  const nameOf = (id: string) => systemNameMap.get(id) ?? "Unknown system";
+  const handleDeleteEdge = async (edge: {
+    id: string;
+    sourceSystemId: string;
+    targetSystemId: string;
+  }) => {
+    const confirmed = await confirm.confirmDelete({
+      type: "dependency",
+      name: `${nameOf(edge.sourceSystemId)} on ${nameOf(edge.targetSystemId)}`,
+      loses: "Both systems stay. A failure of one no longer shows on the other.",
+    });
+    if (confirmed) {
+      deleteMutation.mutate({ id: edge.id, systemId: edge.sourceSystemId });
+    }
+  };
 
   // Handle edge connection (drag from source handle to target handle)
   const { mutate: createDependency } = createMutation;
@@ -233,11 +348,16 @@ function DependencyMapContent() {
       if (!connection.source || !connection.target) return;
       if (connection.source === connection.target) return;
 
-      // Creating a dependency requires MANAGE on the SOURCE system. Bail out
-      // before firing a request the backend is guaranteed to reject.
+      // A dependency inherits access through BOTH systems, so creating one
+      // needs the Editor role on the source AND the target. Bail out before
+      // firing a request the backend is guaranteed to reject.
       if (!canManageSystem(connection.source)) {
+        toast.error("You can only add dependencies from systems you manage.");
+        return;
+      }
+      if (!canManageSystem(connection.target)) {
         toast.error(
-          "You can only add dependencies from systems you manage.",
+          "You can only connect two systems you both manage: you need the Editor role on the target too.",
         );
         return;
       }
@@ -248,7 +368,7 @@ function DependencyMapContent() {
       }).isLocked;
       if (sourceLocked) {
         toast.error(
-          "Source system is managed by GitOps - declare the dependency in its YAML.",
+          "This system is managed in Git. Add the dependency in the repository.",
         );
         return;
       }
@@ -266,6 +386,8 @@ function DependencyMapContent() {
   // Track node positions for saving and for preserving in-memory positions
   const nodesRef = useRef(nodes);
   nodesRef.current = nodes;
+  const savedPositionsRef = useRef<SavedNodePosition[]>([]);
+  savedPositionsRef.current = posData?.positions ?? [];
 
   // Build nodes from systems, positions, warnings, and health data.
   // Position resolution priority:
@@ -274,12 +396,12 @@ function DependencyMapContent() {
   //   3. Auto-layout fallback for brand-new systems with no position at all
 
   useEffect(() => {
-    if (!systemsData?.systems || !posData) return;
+    // Without the dependencies every box would be laid out as unconnected.
+    if (!systemsData?.systems || !posData || !depsData) return;
 
-    const savedPositions = posData?.positions ?? [];
     const warnings = warningsData?.warnings ?? {};
     const healthStatuses = healthData?.statuses ?? {};
-    const deps = depsData?.dependencies ?? [];
+    const deps = depsData.dependencies;
 
     // Compute per-system dependency counts
     const upstreamCountMap = new Map<string, number>();
@@ -297,19 +419,14 @@ function DependencyMapContent() {
 
     // In-memory positions (user dragged but hasn't saved) count as "placed" so
     // autoLayout never moves them - alongside the persisted saved positions.
-    const placed = new Map<string, { x: number; y: number }>();
-    for (const p of savedPositions) placed.set(p.systemId, { x: p.x, y: p.y });
-    for (const node of nodesRef.current) placed.set(node.id, node.position);
-
     // Edge-aware layout: keep every placed box, arrange only new ones (a tidy
     // layered block in free space when some boxes are already placed).
-    const positionMap = autoLayout({
+    const positionMap = mapLayout({
       systemIds: systemsData.systems.map((s) => s.id),
-      savedPositions: [...placed].map(([systemId, p]) => ({
-        systemId,
-        x: p.x,
-        y: p.y,
-      })),
+      placed: placedPositions({
+        saved: posData.positions,
+        nodes: nodesRef.current,
+      }),
       edges: deps.map((d) => ({
         source: d.sourceSystemId,
         target: d.targetSystemId,
@@ -321,21 +438,19 @@ function DependencyMapContent() {
 
       const warning = warnings[system.id];
 
-      // Map real health status to node status
-      const healthStatus = healthStatuses[system.id];
-      let selfStatus: "operational" | "degraded" | "down" = "operational";
-      if (healthStatus) {
-        if (healthStatus.status === "unhealthy") {
-          selfStatus = "down";
-        } else if (healthStatus.status === "degraded") {
-          selfStatus = "degraded";
-        }
-      }
+      // One status model: measured health plus the triage verdict, which
+      // already counts a failing dependency. A system nothing reported on is
+      // "no data", never "up".
+      const status =
+        resolveUpstreamStatus({
+          health: healthStatuses[system.id]?.status,
+          verdict: verdicts?.get(system.id),
+        }) ?? "nodata";
 
       const nodeData: SystemNodeData = {
         label: system.name,
         systemId: system.id,
-        status: selfStatus,
+        status,
         derivedState: warning?.derivedState,
         upstreamCount: upstreamCountMap.get(system.id) ?? 0,
         downstreamCount: downstreamCountMap.get(system.id) ?? 0,
@@ -348,6 +463,11 @@ function DependencyMapContent() {
         id: system.id,
         type: "system" as const,
         position: pos,
+        // Kept in the state, but not drawn.
+        hidden:
+          !showUnconnected &&
+          !upstreamCountMap.has(system.id) &&
+          !downstreamCountMap.has(system.id),
         data: nodeData,
       };
     });
@@ -358,9 +478,11 @@ function DependencyMapContent() {
     posData,
     warningsData,
     healthData,
+    verdicts,
     depsData,
     canManageSystem,
     setNodes,
+    showUnconnected,
   ]);
 
   // Build edges separately — only depends on dependency data
@@ -381,13 +503,15 @@ function DependencyMapContent() {
           target: dep.targetSystemId,
           type: "dependency" as const,
           animated: dep.transitive,
+          // React Flow's default label reads out both ids: say it in names.
+          ariaLabel: `${systemNameMap.get(dep.sourceSystemId) ?? "Unknown system"} depends on ${systemNameMap.get(dep.targetSystemId) ?? "Unknown system"}`,
           data: edgeData,
         };
       },
     );
 
     setEdges(newEdges);
-  }, [depsData, setEdges]);
+  }, [depsData, setEdges, systemNameMap]);
 
   // Track node position changes for saving
 
@@ -400,7 +524,8 @@ function DependencyMapContent() {
         (c) => c.type === "position" && c.dragging === false,
       );
 
-      if (hasPositionChange) {
+      // Layout is saved per user: a guest can drag boxes but nothing persists.
+      if (hasPositionChange && isAuthenticated) {
         setHasUnsaved(true);
 
         // Auto-save after 2 seconds of inactivity
@@ -413,16 +538,19 @@ function DependencyMapContent() {
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- handleSave reads from nodesRef (always current); including it would cause infinite re-render loops via setHasUnsaved
-    [onNodesChange],
+    [onNodesChange, isAuthenticated],
   );
 
   // Save positions — reads from nodesRef to avoid stale closure
   const { mutate: savePositions } = saveMutation;
   const handleSave = useCallback(() => {
-    const positions: NodePosition[] = nodesRef.current.map((n) => ({
-      systemId: n.id,
-      x: Math.round(n.position.x),
-      y: Math.round(n.position.y),
+    const positions: NodePosition[] = placedPositions({
+      saved: savedPositionsRef.current,
+      nodes: nodesRef.current,
+    }).map(({ systemId, x, y }) => ({
+      systemId,
+      x: Math.round(x),
+      y: Math.round(y),
     }));
 
     savePositions({ positions });
@@ -449,17 +577,19 @@ function DependencyMapContent() {
           return pos ? { ...node, position: pos } : node;
         }),
       );
-      const positions: NodePosition[] = nodesRef.current.map((node) => {
-        const pos = positionMap.get(node.id) ?? node.position;
-        return {
-          systemId: node.id,
-          x: Math.round(pos.x),
-          y: Math.round(pos.y),
-        };
-      });
+      const positions: NodePosition[] = nodesRef.current
+        .filter((node) => !node.hidden)
+        .map((node) => {
+          const pos = positionMap.get(node.id) ?? node.position;
+          return {
+            systemId: node.id,
+            x: Math.round(pos.x),
+            y: Math.round(pos.y),
+          };
+        });
       savePositions({ positions });
       // Refit once React Flow has committed the new positions.
-      setTimeout(() => fitView({ padding: 0.3 }), 50);
+      setTimeout(() => fitView(FIT_VIEW_OPTIONS), 50);
     },
     [setNodes, savePositions, fitView],
   );
@@ -467,7 +597,7 @@ function DependencyMapContent() {
   // Reset layout: re-run the Sugiyama arrangement for ALL boxes, overriding any
   // saved positions.
   const handleResetLayout = useCallback(() => {
-    applyLayout(sugiyamaLayout({ systemIds, edges: layoutEdges }));
+    applyLayout(resetMapLayout({ systemIds, edges: layoutEdges }));
   }, [applyLayout, systemIds, layoutEdges]);
 
   // Center on box: rebuild the layout around the selected system.
@@ -482,6 +612,39 @@ function DependencyMapContent() {
     );
   }, [applyLayout, selectedNodeId, systemIds, layoutEdges]);
 
+  // The first view, once per opened map: what fails, at a readable size.
+  const firstViewDone = useRef(false);
+  useEffect(() => {
+    if (view === "list") {
+      firstViewDone.current = false;
+      return;
+    }
+    if (firstViewDone.current || !nodesMeasured || !statusesSettled) return;
+    const { width, height } = store.getState();
+    const ids = firstViewIds({
+      boxes: nodes
+        .filter((node) => !node.hidden)
+        .map((node) => ({
+          id: node.id,
+          status: node.data.status,
+          x: node.position.x,
+          y: node.position.y,
+          width: node.measured?.width ?? 0,
+          height: node.measured?.height ?? 0,
+        })),
+      edges: layoutEdges,
+      canvas: { width, height },
+    });
+    if (ids.length === 0) return;
+    firstViewDone.current = true;
+    void fitView({
+      nodes: ids.map((id) => ({ id })),
+      padding: FIRST_VIEW_PADDING,
+      minZoom: READABLE_ZOOM,
+      maxZoom: 1,
+    });
+  }, [view, nodesMeasured, statusesSettled, nodes, layoutEdges, store, fitView]);
+
   // Cleanup timeout on unmount
   useEffect(() => {
     return () => {
@@ -491,7 +654,7 @@ function DependencyMapContent() {
     };
   }, []);
 
-  const loading = systemsLoading || depsLoading || posLoading;
+  const loading = mapRead.state === "loading" || posLoading;
 
   if (loading) {
     return (
@@ -500,334 +663,334 @@ function DependencyMapContent() {
       </div>
     );
   }
+  if (mapRead.state === "denied" || mapRead.state === "idle") {
+    return <AccessDenied />;
+  }
+  if (mapRead.state === "error") {
+    return (
+      <QueryErrorState
+        error={mapRead.error}
+        resource="the dependency map"
+        onRetry={() => void mapRead.refetch()}
+      />
+    );
+  }
+
+  // No systems at all: nothing to map, say so and point at the first step.
+  // (The toolbar and minimap are not drawn over an empty canvas.)
+  if ((systemsData?.systems.length ?? 0) === 0) {
+    return (
+      <EmptyState
+        icon={<Network className="h-10 w-10" />}
+        title="No systems to map yet"
+        description="The map shows how your systems depend on each other. Create systems first, then link them from a system's Dependencies tab."
+        actions={
+          <Button asChild>
+            <Link to={resolveRoute(catalogRoutes.routes.createSystem)}>
+              New system
+            </Link>
+          </Button>
+        }
+      />
+    );
+  }
+  const hasNoDependencies = (depsData?.dependencies.length ?? 0) === 0;
+  const connectedIds = connectedSystemIds({ edges: layoutEdges });
+  const unconnected = (systemsData?.systems ?? [])
+    .filter((system) => !connectedIds.has(system.id))
+    .toSorted((a, b) => a.name.localeCompare(b.name));
+  const viewSwitch = (
+    <SegmentedControl
+      ariaLabel="View"
+      size="sm"
+      options={VIEW_OPTIONS}
+      value={view}
+      onValueChange={setView}
+    />
+  );
+
+  if (view === "list") {
+    return (
+      <div className="space-y-4">
+        {viewSwitch}
+        {hasNoDependencies ? (
+          <p className="text-sm text-muted-foreground">No dependencies yet</p>
+        ) : (
+          <DependencyList
+            rows={dependencyListRows({
+              systems: nodes.map((node) => ({
+                id: node.id,
+                name: node.data.label,
+                status: node.data.status,
+              })),
+              edges: layoutEdges,
+            })}
+            nameOf={nameOf}
+          />
+        )}
+        <UnconnectedSystems systems={unconnected} canManage={canManageSystem} />
+      </div>
+    );
+  }
 
   return (
-    <div className="flex-1 min-h-0 rounded-[var(--d-card-r)] border border-border overflow-hidden bg-surface-inset">
-      <ReactFlow<SystemNode, DependencyEdge>
-        nodes={nodes}
-        edges={edges}
-        onNodesChange={handleNodesChange}
-        onEdgesChange={onEdgesChange}
-        onConnect={onConnect}
-        onEdgeClick={(_event, edge) => {
-          const dep = depsData?.dependencies.find((d) => d.id === edge.id);
-          if (dep) {
-            setSelectedEdge({
-              id: dep.id,
-              sourceSystemId: dep.sourceSystemId,
-              targetSystemId: dep.targetSystemId,
-              impactType: dep.impactType,
-              transitive: dep.transitive,
-              healthCheckRules:
-                dep.healthCheckRules?.map((r) => ({
-                  healthCheckId: r.healthCheckId,
-                  environmentId: r.environmentId,
-                  overrideImpactType: r.overrideImpactType,
-                })) ?? [],
-            });
-          }
-        }}
-        onNodeClick={(_event, node) => setSelectedNodeId(node.id)}
-        onPaneClick={() => {
-          setSelectedEdge(undefined);
-          setSelectedNodeId(undefined);
-        }}
-        nodeTypes={nodeTypes}
-        edgeTypes={edgeTypes}
-        fitView
-        fitViewOptions={{ padding: 0.3 }}
-        minZoom={0.2}
-        maxZoom={2}
-        proOptions={{ hideAttribution: true }}
-        defaultEdgeOptions={{
-          type: "dependency",
-        }}
-      >
-        <Background gap={20} size={1} className="!bg-background" />
-        <Controls
-          showInteractive={false}
-          className="!bg-card !border-border !shadow-lg [&>button]:!bg-card [&>button]:!border-border [&>button]:!text-foreground [&>button:hover]:!bg-muted"
-        />
-        <MiniMap
-          className="!bg-card !border-border !shadow-lg"
-          nodeColor={(n) => {
-            const data = n.data as SystemNodeData;
-            const status = data.derivedState ?? data.status ?? "operational";
-            if (status === "down") return "hsl(var(--status-down))";
-            if (status === "degraded") return "hsl(var(--status-warn))";
-            return "hsl(var(--status-ok))";
+    <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
+      {/* The toolbar sits above the canvas so it never covers a box (UX
+          critic M7). Layout saves on its own: a status, no Save button. */}
+      <div className="flex flex-wrap items-center gap-2">
+        {viewSwitch}
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => {
+            void refetchDeps();
+            void refetchWarnings();
+            if (isAuthenticated) void refetchPositions();
           }}
-          maskColor="rgba(0, 0, 0, 0.2)"
-        />
-
-        {/* Top-right panel with actions */}
-        <Panel position="top-right" className="flex flex-wrap justify-end gap-2 max-w-[calc(100vw-2rem)]">
-          {hasUnsaved && (
-            <Badge
-              variant="warning"
-              className={cn(!isLowPower && "animate-pulse")}
-            >
-              Unsaved
-            </Badge>
-          )}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleSave}
-            disabled={saveMutation.isPending || !hasUnsaved}
-            className={cn(isLowPower ? "bg-card" : "bg-card/90 backdrop-blur-sm")}
+        >
+          <RefreshCw className="h-4 w-4 mr-1" />
+          Refresh
+        </Button>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => fitView(FIT_VIEW_OPTIONS)}
+        >
+          <Maximize2 className="h-4 w-4 mr-1" />
+          Fit
+        </Button>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={handleCenterOnSelection}
+          disabled={!selectedNodeId}
+          title={
+            selectedNodeId
+              ? `Rebuild the layout around ${
+                  systemNameMap.get(selectedNodeId) ?? "the selected system"
+                }`
+              : "Select a system, then center the layout on it"
+          }
+        >
+          <Crosshair className="h-4 w-4 mr-1" />
+          Center on system
+        </Button>
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={handleResetLayout}
+          title="Arrange all systems automatically"
+        >
+          <Network className="h-4 w-4 mr-1" />
+          Reset layout
+        </Button>
+        {isAuthenticated && (
+          <span
+            className="ml-auto text-xs text-muted-foreground"
+            aria-live="polite"
           >
-            <Save className="h-4 w-4 mr-1" />
-            {saveMutation.isPending ? "Saving..." : "Save Layout"}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              void refetchDeps();
-              void refetchWarnings();
-              void refetchPositions();
-            }}
-            className={cn(isLowPower ? "bg-card" : "bg-card/90 backdrop-blur-sm")}
-          >
-            <RefreshCw className="h-4 w-4 mr-1" />
-            Refresh
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => fitView({ padding: 0.3 })}
-            className={cn(isLowPower ? "bg-card" : "bg-card/90 backdrop-blur-sm")}
-          >
-            <Maximize2 className="h-4 w-4 mr-1" />
-            Fit
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleCenterOnSelection}
-            disabled={!selectedNodeId}
-            title={
-              selectedNodeId
-                ? `Rebuild the layout around ${
-                    systemNameMap.get(selectedNodeId) ?? "the selected system"
-                  }`
-                : "Select a system, then center the layout on it"
+            {layoutSaveStatusText({
+              saving: saveMutation.isPending,
+              unsaved: hasUnsaved,
+            })}
+          </span>
+        )}
+      </div>
+      <div className="min-h-80 flex-1 rounded-lg border border-border overflow-hidden bg-surface-inset">
+        <ReactFlow<SystemNode, DependencyEdge>
+          nodes={nodes}
+          edges={edges}
+          onNodesChange={handleNodesChange}
+          onEdgesChange={onEdgesChange}
+          onConnect={onConnect}
+          onEdgeClick={(_event, edge) => {
+            const dep = depsData?.dependencies.find((d) => d.id === edge.id);
+            if (dep) {
+              setSelectedEdge({
+                id: dep.id,
+                sourceSystemId: dep.sourceSystemId,
+                targetSystemId: dep.targetSystemId,
+                ...storedEdgeFields({ dependency: dep }),
+              });
             }
-            className={cn(isLowPower ? "bg-card" : "bg-card/90 backdrop-blur-sm")}
-          >
-            <Crosshair className="h-4 w-4 mr-1" />
-            Center on box
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleResetLayout}
-            title="Re-arrange every box with the automatic layered layout"
-            className={cn(isLowPower ? "bg-card" : "bg-card/90 backdrop-blur-sm")}
-          >
-            <Network className="h-4 w-4 mr-1" />
-            Reset layout
-          </Button>
-        </Panel>
+          }}
+          onNodeClick={(_event, node) => setSelectedNodeId(node.id)}
+          onPaneClick={() => {
+            setSelectedEdge(undefined);
+            setSelectedNodeId(undefined);
+          }}
+          nodeTypes={nodeTypes}
+          edgeTypes={edgeTypes}
+          minZoom={0.2}
+          maxZoom={2}
+          proOptions={{ hideAttribution: true }}
+          defaultEdgeOptions={{
+            type: "dependency",
+          }}
+        >
+          <Background gap={20} size={1} className="!bg-background" />
+          <Controls
+            showInteractive={false}
+            className="!bg-card !border-border !shadow-float [&>button]:!bg-card [&>button]:!border-border [&>button]:!text-foreground [&>button:hover]:!bg-muted"
+          />
+          {/* No minimap on a phone: it would cover half the canvas. */}
+          {!isMobile && (
+            <MiniMap
+              className="!bg-card !border-border !shadow-float"
+              nodeColor={(n) => MINIMAP_COLOR[(n.data as SystemNodeData).status]}
+              maskColor="hsl(var(--background) / 0.7)"
+            />
+          )}
 
-        {/* Bottom-left legend */}
-        <Panel position="bottom-left">
-          <div
-            className={cn(
-              "border border-border rounded-lg p-3 shadow-lg max-w-[calc(100vw-2rem)] sm:max-w-64",
-              isLowPower ? "bg-card" : "bg-card/90 backdrop-blur-sm",
-            )}
-          >
-            <p className="text-xs font-semibold text-muted-foreground mb-2 uppercase tracking-wider">
-              Legend
-            </p>
+          {hasNoDependencies && (
+            <Panel position="top-center">
+              <p className="rounded-lg border border-border bg-card px-3 py-2 text-xs text-muted-foreground shadow-float">
+                No dependencies yet. Drag from the dot on the right of a system
+                to another one, or add one from a system's Dependencies tab.
+              </p>
+            </Panel>
+          )}
 
-            {/* Direction legend */}
-            <div className="space-y-1.5 mb-3">
-              <div className="flex items-center gap-2">
-                <div className="w-3 h-3 rounded-full bg-teal-400/60 border-2 border-background shrink-0" />
-                <span className="text-xs text-muted-foreground">
-                  Used by (incoming)
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <div className="w-3 h-3 rounded-full bg-violet-400/60 border-2 border-background shrink-0" />
-                <span className="text-xs text-muted-foreground">
-                  Depends on (outgoing)
-                </span>
-              </div>
-            </div>
-
-            {/* Impact legend */}
-            <p className="text-xs font-semibold text-muted-foreground mb-2 uppercase tracking-wider">
-              Impact
-            </p>
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-2">
-                <div className="w-6 h-0.5 bg-sky-400/60 rounded" />
-                <span className="text-xs text-muted-foreground">
-                  Informational
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <div className="w-6 h-0.5 bg-amber-400/70 rounded" />
-                <span className="text-xs text-muted-foreground">Degraded</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <div className="w-6 h-0.5 bg-red-400/80 rounded" />
-                <span className="text-xs text-muted-foreground">Critical</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <div className="w-6 h-[1px] border-t border-dashed border-muted-foreground/50" />
-                <span className="text-xs text-muted-foreground">Multi-hop</span>
-              </div>
-            </div>
-            <details className="mt-2.5 group">
-              <summary className="text-xs text-muted-foreground cursor-pointer select-none hover:text-foreground transition-colors">
-                How multi-hop works
-              </summary>
-              <div className="mt-2 space-y-2 text-xs text-muted-foreground leading-relaxed">
-                <p>
-                  A <strong className="text-foreground">multi-hop</strong> edge
-                  looks through its target's own dependencies. A{" "}
-                  <strong className="text-foreground">single-hop</strong> edge
-                  only reacts to its direct target's status.
-                </p>
-                <div className="space-y-1 font-mono text-[11px]">
-                  <p className="text-destructive">
-                    A ⟶<sup>multi</sup> B ⟶ C<sub>down</sub> → A warned
-                  </p>
-                  <p className="text-emerald-400">
-                    A ⟶<sup>single</sup> B ⟶ C<sub>down</sub> → A safe
-                  </p>
-                </div>
-                <p>
-                  B is operational in both cases. Multi-hop sees through B to
-                  C's failure; single-hop only sees B directly.
-                </p>
-              </div>
-            </details>
-          </div>
-        </Panel>
-
-        {/* Edge editor panel */}
-        {selectedEdge && (() => {
-          const edgeSourceLocked = getSystemLock({
-            kind: "System",
-            entityId: selectedEdge.sourceSystemId,
-          }).isLocked;
-          return (
-          <Panel position="top-left">
-            <div
-              className={cn(
-                "border border-border rounded-lg shadow-lg p-4 w-[calc(100vw-2rem)] sm:w-72 space-y-3",
-                isLowPower ? "bg-card" : "bg-card/95 backdrop-blur-sm",
-              )}
-            >
-              <div className="space-y-1">
-                <p className="text-sm font-semibold text-foreground">
-                  {edgeSourceLocked ? "Dependency (GitOps)" : "Edit Dependency"}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {systemNameMap.get(selectedEdge.sourceSystemId) ??
-                    selectedEdge.sourceSystemId}
-                  {" → "}
-                  {systemNameMap.get(selectedEdge.targetSystemId) ??
-                    selectedEdge.targetSystemId}
-                </p>
-                {edgeSourceLocked && (
-                  <p className="text-xs text-warning">
-                    The source system is managed by GitOps. Edit the
-                    dependency in its YAML.
-                  </p>
-                )}
-              </div>
-              <DependencyEdgeForm
-                impactType={selectedEdge.impactType}
-                onImpactTypeChange={(impactType) =>
-                  setSelectedEdge({ ...selectedEdge, impactType })
-                }
-                transitive={selectedEdge.transitive}
-                onTransitiveChange={(transitive) =>
-                  setSelectedEdge({ ...selectedEdge, transitive })
-                }
-                targetSystemId={selectedEdge.targetSystemId}
-                healthCheckRules={selectedEdge.healthCheckRules}
-                onHealthCheckRulesChange={(rules) =>
-                  setSelectedEdge({ ...selectedEdge, healthCheckRules: rules })
-                }
-                compact
-              />
-              <div className="flex gap-2 justify-between">
-                <Button
-                  type="button"
-                  variant="destructive"
-                  size="sm"
-                  onClick={() =>
-                    deleteMutation.mutate({
-                      id: selectedEdge.id,
-                      systemId: selectedEdge.sourceSystemId,
-                    })
-                  }
-                  disabled={deleteMutation.isPending || edgeSourceLocked}
-                  title={edgeSourceLocked ? "Managed by GitOps" : undefined}
-                >
-                  <Trash2 className="h-3.5 w-3.5 mr-1" />
-                  Delete
-                </Button>
-                <div className="flex gap-2">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setSelectedEdge(undefined)}
+          {/* Edge editor panel */}
+          {selectedEdge &&
+            (() => {
+              const edgeSourceLocked = getSystemLock({
+                kind: "System",
+                entityId: selectedEdge.sourceSystemId,
+              }).isLocked;
+              const storedEdge = depsData?.dependencies.find(
+                (d) => d.id === selectedEdge.id,
+              );
+              return (
+                <Panel position="top-left">
+                  <SurfacePanel
+                    padding="lg"
+                    className={cn(
+                      "shadow-float w-[calc(100vw-2rem)] sm:w-72 space-y-3",
+                    )}
                   >
-                    {edgeSourceLocked ? "Close" : "Cancel"}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() =>
-                      updateMutation.mutate({
-                        id: selectedEdge.id,
-                        systemId: selectedEdge.sourceSystemId,
-                        impactType: selectedEdge.impactType,
-                        transitive: selectedEdge.transitive,
-                        healthCheckRules:
-                          selectedEdge.healthCheckRules.length > 0
-                            ? selectedEdge.healthCheckRules
-                            : [],
-                      })
-                    }
-                    disabled={updateMutation.isPending || edgeSourceLocked}
-                    title={edgeSourceLocked ? "Managed by GitOps" : undefined}
-                  >
-                    {updateMutation.isPending ? "Saving..." : "Save"}
-                  </Button>
-                </div>
-              </div>
-            </div>
-          </Panel>
-          );
-        })()}
-      </ReactFlow>
+                    <div className="space-y-1">
+                      <p className="text-sm font-semibold text-foreground">
+                        {edgeSourceLocked
+                          ? "Dependency"
+                          : "Edit dependency"}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {systemNameMap.get(selectedEdge.sourceSystemId) ??
+                          "Unknown system"}
+                        {" depends on "}
+                        {systemNameMap.get(selectedEdge.targetSystemId) ??
+                          "Unknown system"}
+                      </p>
+                      {edgeSourceLocked && (
+                        <p className="text-xs text-warning">
+                          {GIT_MANAGED_REASON}
+                        </p>
+                      )}
+                    </div>
+                    <DependencyEdgeForm
+                      impactType={selectedEdge.impactType}
+                      onImpactTypeChange={(impactType) =>
+                        setSelectedEdge({ ...selectedEdge, impactType })
+                      }
+                      transitive={selectedEdge.transitive}
+                      onTransitiveChange={(transitive) =>
+                        setSelectedEdge({ ...selectedEdge, transitive })
+                      }
+                      targetSystemId={selectedEdge.targetSystemId}
+                      healthCheckRules={selectedEdge.healthCheckRules}
+                      onHealthCheckRulesChange={(rules) =>
+                        setSelectedEdge({
+                          ...selectedEdge,
+                          healthCheckRules: rules,
+                        })
+                      }
+                      compact
+                    />
+                    <div className="flex gap-2 justify-between">
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        onClick={() => void handleDeleteEdge(selectedEdge)}
+                        disabled={deleteMutation.isPending || edgeSourceLocked}
+                        title={
+                          edgeSourceLocked ? GIT_MANAGED_REASON : undefined
+                        }
+                      >
+                        <ActionIcon kind="delete" className="h-3.5 w-3.5 mr-1" />
+                        Delete
+                      </Button>
+                      <div className="flex gap-2">
+                        <CancelButton
+                          size="sm"
+                          onClick={() => setSelectedEdge(undefined)}
+                        >
+                          {edgeSourceLocked ? "Close" : "Cancel"}
+                        </CancelButton>
+                        {!edgeSourceLocked && (
+                          <SaveChangesButton
+                            size="sm"
+                            dirty={
+                              storedEdge !== undefined &&
+                              edgeFormChanged({ dependency: storedEdge, form: selectedEdge })
+                            }
+                            pending={updateMutation.isPending}
+                            onSave={() =>
+                              updateMutation.mutate({
+                                id: selectedEdge.id,
+                                systemId: selectedEdge.sourceSystemId,
+                                impactType: selectedEdge.impactType,
+                                transitive: selectedEdge.transitive,
+                                healthCheckRules: selectedEdge.healthCheckRules,
+                              })
+                            }
+                          />
+                        )}
+                      </div>
+                    </div>
+                  </SurfacePanel>
+                </Panel>
+              );
+            })()}
+        </ReactFlow>
+      </div>
+      <DependencyMapLegend />
+      {!hasNoDependencies && (
+        <UnconnectedSystems
+          systems={unconnected}
+          canManage={canManageSystem}
+          mapToggle={{
+            shown: showUnconnectedChoice,
+            onToggle: () => {
+              setShowUnconnected((shown) => !shown);
+              // Refit once React Flow has drawn or removed them.
+              setTimeout(() => void fitView(FIT_VIEW_OPTIONS), 50);
+            },
+          }}
+        />
+      )}
     </div>
   );
 }
 
 /**
  * Dependency Map page — standard PageLayout header (matching the GitBranch nav
- * icon), full-height so the canvas fills the viewport. Wrapped in
+ * icon), full-height for the map so the canvas fills the viewport. Wrapped in
  * ReactFlowProvider and Suspense.
  */
 const DependencyMapPageContent = () => {
+  const isMobile = useIsMobile();
+  const [searchParams] = useSearchParams();
+  const view = resolveView({ param: searchParams.get(VIEW_PARAM), isMobile });
   return (
     <PageLayout
-      title="Dependency Map"
-      subtitle="Interactive topology view of system dependencies. Drag nodes to rearrange; positions auto-save."
-      icon={GitBranch}
-      fillHeight
+      title="Dependency map"
+      subtitle="How your systems depend on each other."
+      // The canvas fills the screen. The list is a normal page: in a pane of
+      // one screen height, a small phone showed only its first rows.
+      fillHeight={view === "map"}
+      actions={<FollowButton everything alertType={dependencyAlertType} />}
     >
       <ReactFlowProvider>
         <DependencyMapContent />

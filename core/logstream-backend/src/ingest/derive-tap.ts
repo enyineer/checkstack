@@ -26,7 +26,7 @@ import type {
   NormalizedLogRecord,
   TelemetryResource,
 } from "@checkstack/telemetry-common";
-import type { TelemetryDeriveDispatch } from "@checkstack/telemetry-backend";
+import type { TelemetryDeriveDispatch } from "@checkstack/telemetry-backend-api";
 
 /** Canonical resource key the sink folds `serviceName` into (see foldResource). */
 const SERVICE_NAME_KEY = "service.name";

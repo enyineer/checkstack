@@ -1,6 +1,6 @@
+import { z } from "zod";
+import { defineCollectorResult, Versioned } from "@checkstack/common";
 import {
-  Versioned,
-  z,
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
@@ -10,12 +10,13 @@ import {
   aggregatedAverage,
   aggregatedMinMax,
   type InferAggregatedResult,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import { healthResultNumber } from "@checkstack/healthcheck-common";
 import {
-  pluginMetadata as sshPluginMetadata,
+  sshTransportPlugin,
   type SshTransportClient,
 } from "@checkstack/healthcheck-ssh-common";
+import { measuredResult, noMeasurementError } from "./no-measurement";
 
 // ============================================================================
 // CONFIGURATION SCHEMA
@@ -41,7 +42,7 @@ export type CpuConfig = z.infer<typeof cpuConfigSchema>;
 const cpuResultSchema = z.object({
   usagePercent: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "CPU Usage",
+    "x-chart-label": "CPU usage",
     "x-chart-unit": "%",
     // Percent saturation signal: the canonical CPU pressure metric. Kept
     // enabled but widened toward fewer false positives. CPU usage is very
@@ -90,7 +91,7 @@ const cpuResultSchema = z.object({
   }).optional(),
   coreCount: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "CPU Cores",
+    "x-chart-label": "CPU cores",
     "x-anomaly-enabled": false,
     "x-chart-priority": 90,
   }).optional(),
@@ -102,7 +103,7 @@ export type CpuResult = z.infer<typeof cpuResultSchema>;
 const cpuAggregatedFields = {
   avgUsagePercent: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg CPU Usage",
+    "x-chart-label": "Avg CPU usage",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -110,7 +111,7 @@ const cpuAggregatedFields = {
   }),
   maxUsagePercent: aggregatedMinMax({
     "x-chart-type": "line",
-    "x-chart-label": "Max CPU Usage",
+    "x-chart-label": "Max CPU usage",
     "x-chart-unit": "%",
     // Off by default: a max rollup captures the single spikiest sample per
     // window, so it alerts on transient bursts. The avg rollup is the stable
@@ -121,7 +122,7 @@ const cpuAggregatedFields = {
   }),
   avgLoadAvg1m: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Load (1m)",
+    "x-chart-label": "Avg load (1m)",
     // Off by default: mirrors the noisy 1m load window (disabled above) and
     // adds no stable signal over the 15m trend.
     "x-anomaly-enabled": false,
@@ -139,20 +140,43 @@ export type CpuAggregatedResult = InferAggregatedResult<
 // CPU COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const cpuResultContract = defineCollectorResult({
+  schema: cpuResultSchema,
+  assertable: {
+    usagePercent: { label: "CPU usage", symptom: "is using too much CPU", kind: "percent", unit: "%" },
+    loadAvg1m: { label: "Load (1m)", symptom: "has a high load", kind: "number" },
+    loadAvg5m: { label: "Load (5m)", symptom: "has a high load", kind: "number" },
+    loadAvg15m: { label: "Load (15m)", symptom: "has a high load", kind: "number" },
+    coreCount: { label: "CPU cores", symptom: "has an unexpected number of CPU cores", kind: "number" },
+  },
+  defaults: [
+    { field: "usagePercent", operator: "lessThan", value: 90, expectedType: "number", severity: "degraded" },
+  ],
+});
+
+/** A load of 0.00 is a measurement; only a missing number is none. */
+function parseLoad(text: string | undefined): number | undefined {
+  const value = Number.parseFloat(text ?? "");
+  return Number.isNaN(value) ? undefined : value;
+}
+
 export class CpuCollector implements CollectorStrategy<
   SshTransportClient,
   CpuConfig,
   CpuResult,
-  CpuAggregatedResult
+  typeof cpuAggregatedFields
 > {
   id = "cpu";
-  displayName = "CPU Metrics";
+  label = "CPU metrics";
+  instanceNoun = { singular: "metric", plural: "metrics" };
   description = "Collects CPU usage, load averages, and core count via SSH";
 
-  supportedPlugins = [sshPluginMetadata];
+  supportedPlugins = [sshTransportPlugin];
 
   config = new Versioned({ version: 1, schema: cpuConfigSchema });
   result = new Versioned({ version: 1, schema: cpuResultSchema });
+  resultContract = cpuResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: cpuAggregatedFields,
@@ -167,11 +191,20 @@ export class CpuCollector implements CollectorStrategy<
     pluginId: string;
   }): Promise<CollectorResult<CpuResult>> {
     // Get CPU usage from /proc/stat (two samples to calculate delta)
-    const stat1 = await client.exec("cat /proc/stat | head -1");
+    // Without a pipe, which would hide why the file cannot be read.
+    const command = "head -n 1 /proc/stat";
+    const stat1 = await client.exec(command);
     await new Promise((resolve) => setTimeout(resolve, 100)); // 100ms sample
-    const stat2 = await client.exec("cat /proc/stat | head -1");
+    const stat2 = await client.exec(command);
 
     const usagePercent = this.calculateCpuUsage(stat1.stdout, stat2.stdout);
+
+    if (usagePercent === undefined) {
+      return {
+        result: { usagePercent: 0 },
+        error: noMeasurementError({ what: "CPU usage", command, result: stat2 }),
+      };
+    }
 
     const result: CpuResult = { usagePercent };
 
@@ -194,21 +227,18 @@ export class CpuCollector implements CollectorStrategy<
   }
 
   mergeResult(
-    existing: CpuAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<CpuResult>,
+    { existing, run }: { existing: CpuAggregatedResult | undefined; run: HealthCheckRunForAggregation<CpuResult> },
   ): CpuAggregatedResult {
-    const metadata = run.metadata;
+    const metadata = measuredResult(run);
 
     return {
       avgUsagePercent: mergeAverage(
-        existing?.avgUsagePercent,
-        metadata?.usagePercent,
+        { existing: existing?.avgUsagePercent, value: metadata?.usagePercent },
       ),
       maxUsagePercent: mergeMinMax(
-        existing?.maxUsagePercent,
-        metadata?.usagePercent,
+        { existing: existing?.maxUsagePercent, value: metadata?.usagePercent },
       ),
-      avgLoadAvg1m: mergeAverage(existing?.avgLoadAvg1m, metadata?.loadAvg1m),
+      avgLoadAvg1m: mergeAverage({ existing: existing?.avgLoadAvg1m, value: metadata?.loadAvg1m }),
     };
   }
 
@@ -216,22 +246,34 @@ export class CpuCollector implements CollectorStrategy<
   // PARSING HELPERS
   // ============================================================================
 
-  private parseCpuStat(line: string): { idle: number; total: number } {
+  private parseCpuStat(
+    output: string,
+  ): { idle: number; total: number } | undefined {
     // Format: cpu user nice system idle iowait irq softirq steal guest guest_nice
-    const parts = line.trim().split(/\s+/).slice(1).map(Number);
-    const idle = parts[3] + parts[4]; // idle + iowait
-    const total = parts.reduce((a, b) => a + b, 0);
+    // The first line sums up all cores.
+    const [label, ...columns] = (output.trim().split("\n")[0] ?? "").split(/\s+/);
+    const parts = columns.map(Number);
+    if (label !== "cpu" || parts.length < 4 || parts.some((part) => Number.isNaN(part))) {
+      return undefined;
+    }
+    const idle = (parts[3] ?? 0) + (parts[4] ?? 0); // idle + iowait
+    // guest and guest_nice are already counted in user and nice.
+    const total = parts.slice(0, 8).reduce((a, b) => a + b, 0);
     return { idle, total };
   }
 
-  private calculateCpuUsage(stat1: string, stat2: string): number {
+  /** Undefined when the two samples hold no measurement. */
+  private calculateCpuUsage(stat1: string, stat2: string): number | undefined {
     const s1 = this.parseCpuStat(stat1);
     const s2 = this.parseCpuStat(stat2);
+    if (!s1 || !s2) return undefined;
 
     const idleDelta = s2.idle - s1.idle;
     const totalDelta = s2.total - s1.total;
 
-    if (totalDelta === 0) return 0;
+    // The counters of an idle host move too (idle time counts), so counters
+    // that stand still are not kept by this system.
+    if (totalDelta <= 0) return undefined;
 
     return Math.round(((totalDelta - idleDelta) / totalDelta) * 100 * 10) / 10;
   }
@@ -244,9 +286,9 @@ export class CpuCollector implements CollectorStrategy<
     // Format: 0.00 0.01 0.05 1/234 5678
     const parts = output.trim().split(/\s+/);
     return {
-      load1m: Number.parseFloat(parts[0]) || undefined,
-      load5m: Number.parseFloat(parts[1]) || undefined,
-      load15m: Number.parseFloat(parts[2]) || undefined,
+      load1m: parseLoad(parts[0]),
+      load5m: parseLoad(parts[1]),
+      load15m: parseLoad(parts[2]),
     };
   }
 

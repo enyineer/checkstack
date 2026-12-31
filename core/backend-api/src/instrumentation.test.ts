@@ -1,13 +1,11 @@
 import { describe, it, expect } from "bun:test";
+import { metrics, type Meter } from "@opentelemetry/api";
 import {
+  platformMeterOf,
   dbTransactionsCounter,
   dbQueriesCounter,
   dbQueryDurationHistogram,
   dbTransactionDurationHistogram,
-  healthcheckExecutionHistogram,
-  healthcheckPhaseHistogram,
-  queueEnqueuedCounter,
-  queueProcessedCounter,
 } from "./instrumentation";
 
 /**
@@ -27,25 +25,41 @@ describe("platform instrumentation accessors", () => {
     expect(dbTransactionDurationHistogram()).toBe(
       dbTransactionDurationHistogram(),
     );
-    expect(healthcheckExecutionHistogram()).toBe(healthcheckExecutionHistogram());
-    expect(healthcheckPhaseHistogram()).toBe(healthcheckPhaseHistogram());
-    expect(queueEnqueuedCounter()).toBe(queueEnqueuedCounter());
-    expect(queueProcessedCounter()).toBe(queueProcessedCounter());
   });
 
   it("record without throwing when no provider is registered (no-op path)", () => {
     expect(() => {
-      dbTransactionsCounter().add(1, { schema: "plugin_test" });
-      dbQueriesCounter().add(1, { schema: "plugin_test" });
-      dbQueryDurationHistogram().record(12, {
+      dbTransactionsCounter().add({ value: 1, attributes: { schema: "plugin_test" } });
+      dbQueriesCounter().add({ value: 1, attributes: { schema: "plugin_test" } });
+      dbQueryDurationHistogram().record({ value: 12, attributes: {
         schema: "plugin_test",
         operation: "select",
-      });
-      dbTransactionDurationHistogram().record(34, { schema: "plugin_test" });
-      healthcheckExecutionHistogram().record(123, { status: "healthy" });
-      healthcheckPhaseHistogram().record(45, { phase: "connect" });
-      queueEnqueuedCounter().add(1, { queue: "health-checks" });
-      queueProcessedCounter().add(1, { queue: "health-checks", status: "completed" });
+      } });
+      dbTransactionDurationHistogram().record({ value: 34, attributes: { schema: "plugin_test" } });
     }).not.toThrow();
+  });
+
+  it("hand name, options, value and attributes to OpenTelemetry", () => {
+    const log: unknown[] = [];
+    const source = {
+      ...metrics.getMeter("test"),
+      createCounter: (...created: unknown[]) => {
+        log.push(created);
+        return { add: (...added: unknown[]) => void log.push(added) };
+      },
+      createHistogram: (...created: unknown[]) => {
+        log.push(created);
+        return { record: (...recorded: unknown[]) => void log.push(recorded) };
+      },
+    } as unknown as Meter;
+    const meter = platformMeterOf({ meter: source });
+    meter.createCounter({ name: "a", unit: "{job}" }).add({ value: 1, attributes: { queue: "q" } });
+    meter.createHistogram({ name: "b" }).record({ value: 12 });
+    expect(log).toEqual([
+      ["a", { unit: "{job}" }],
+      [1, { queue: "q" }],
+      ["b", {}],
+      [12, undefined],
+    ]);
   });
 });

@@ -62,6 +62,7 @@ function mockStorage(): Storage {
     upsertVariableBuckets: mock(async () => {}),
     insertLogEventsBatch: mock(async () => {}),
     touchStreamActivity: mock(async () => {}),
+    lockStream: async () => true,
     sumSeverityBands: mock(async () => ({
       trace: 0, debug: 0, info: 0, warn: 0, error: 0, fatal: 0,
     })),
@@ -205,6 +206,27 @@ describe("createIngestPipeline", () => {
     expect(logger.warn).toHaveBeenCalled();
   });
 
+  it("stores the lines of a stream whose trace id pattern is too slow, and warns once", async () => {
+    const logger = createMockLogger();
+    const { pipeline, storage } = harness({ logger });
+    const config = {
+      ...DEFAULT_LOG_STREAM_CONFIG,
+      infoSampleRate: 1, // only stored lines are searched, and sampling is random
+      traceExtraction: { traceId: { bodyRegex: "(.{0,100}.{0,100}.{0,100}.{0,100})\\u0001" } },
+    };
+    for (let round = 0; round < 2; round++) {
+      pipeline.ingest({
+        streamId: "s1",
+        lines: Array.from({ length: 60 }, () => line("info", "x".repeat(4096))),
+        config,
+      });
+      await pipeline.flushNow();
+    }
+    expect(storage.insertLogEventsBatch).toHaveBeenCalledTimes(2);
+    const warnings = logger.warn.mock.calls.map(([message]) => String(message));
+    expect(warnings.filter((message) => message.includes("trace id pattern of stream s1"))).toHaveLength(1);
+  });
+
   it("auto-flushes when the buffer reaches the size threshold", async () => {
     const { pipeline, storage } = harness({ flushSizeThreshold: 3 });
     pipeline.ingest({
@@ -255,6 +277,51 @@ describe("createIngestPipeline", () => {
     await pipeline.flushNow();
     expect(counters.get("s1").linesDropped).toBe(1);
     expect(onIngestFlush).not.toHaveBeenCalled();
+  });
+
+  it("cleans texts the database cannot store before they are buffered", async () => {
+    const { pipeline, storage } = harness();
+    pipeline.ingest({
+      streamId: "s1",
+      lines: [
+        {
+          ...line("error", "bo\u0000om \uD83D"),
+          severityText: "err\u0000or",
+          attributes: { "k\u0000": { nested: "v\u0000" } },
+        },
+      ],
+      config: DEFAULT_LOG_STREAM_CONFIG,
+    });
+    await pipeline.flushNow();
+
+    const { rows } = (storage.insertLogEventsBatch as ReturnType<typeof mock>)
+      .mock.calls[0]![0] as { rows: unknown[] };
+    expect(JSON.stringify(rows)).not.toContain(String.raw`\u0000`);
+    expect(JSON.stringify(rows)).not.toContain(String.raw`\ud83d`);
+    expect(JSON.stringify(rows)).toContain("nested");
+  });
+
+  it("drops only the line the database refuses, and still reports the errors", async () => {
+    const { pipeline, storage, counters, onIngestFlush } = harness();
+    (storage.insertLogEventsBatch as ReturnType<typeof mock>).mockImplementation(
+      async ({ rows }: { rows: { body: string }[] }) => {
+        if (rows.some((row) => row.body === "refused")) {
+          throw Object.assign(new Error("invalid text"), { code: "22P05" });
+        }
+      },
+    );
+    pipeline.ingest({
+      streamId: "s1",
+      lines: [line("error", "a"), line("error", "refused"), line("error", "b")],
+      config: DEFAULT_LOG_STREAM_CONFIG,
+    });
+    await pipeline.flushNow();
+
+    expect(counters.get("s1").linesDropped).toBe(1);
+    expect(storage.touchStreamActivity).toHaveBeenCalledTimes(1);
+    expect(
+      (onIngestFlush as ReturnType<typeof mock>).mock.calls[0]![0],
+    ).toMatchObject({ errorDelta: 3 });
   });
 
   it("stamps push-source activity (recordPushSeen) on an admitted push request", async () => {

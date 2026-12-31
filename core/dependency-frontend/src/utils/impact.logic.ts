@@ -1,23 +1,23 @@
 import type { ImpactType } from "@checkstack/dependency-common";
 
 /**
- * Which side of an edge a neighbour sits on, relative to the system whose detail
+ * Which side of an edge a neighbor sits on, relative to the system whose detail
  * page is being viewed.
- * - `depends-on`: the neighbour is UPSTREAM (this system depends on it), so the
- *   neighbour's failure propagates INTO this system.
- * - `depended-on-by`: the neighbour is DOWNSTREAM (it depends on this system),
- *   so THIS system's failure propagates OUT to the neighbour.
+ * - `depends-on`: the neighbor is UPSTREAM (this system depends on it), so the
+ *   neighbor's failure propagates INTO this system.
+ * - `depended-on-by`: the neighbor is DOWNSTREAM (it depends on this system),
+ *   so THIS system's failure propagates OUT to the neighbor.
  */
 export type DependencyDirection = "depends-on" | "depended-on-by";
 
-/** Severity tone driving the impact chip's colour. */
+/** Severity tone driving the impact chip's color. */
 export type ImpactTone = "critical" | "degraded" | "informational";
 
 export interface DependencyImpactPresentation {
   /**
    * Short chip label, framed as an impact CLASSIFICATION of the edge - never a
    * live health status. Reads as "what this dependency does to the system",
-   * distinct from the neighbour's own health dot.
+   * distinct from the neighbor's own health dot.
    */
   label: string;
   /** Full, direction-aware consequence sentence for the chip's tooltip. */
@@ -28,7 +28,7 @@ export interface DependencyImpactPresentation {
 
 /**
  * Present a dependency edge's `impactType` as an impact descriptor rather than a
- * status. The label classifies the edge ("Critical impact") and the description
+ * status. The label says what a failure does ("On failure: stops working") and the description
  * spells out the concrete, directional consequence using the two system names,
  * so it can never be misread as "this dependency is down/degraded right now".
  *
@@ -39,36 +39,36 @@ export function presentDependencyImpact({
   impactType,
   direction,
   systemName,
-  neighbourName,
+  neighborName,
 }: {
   impactType: ImpactType;
   direction: DependencyDirection;
   systemName: string;
-  neighbourName: string;
+  neighborName: string;
 }): DependencyImpactPresentation {
-  const upstream = direction === "depends-on" ? neighbourName : systemName;
-  const downstream = direction === "depends-on" ? systemName : neighbourName;
+  const upstream = direction === "depends-on" ? neighborName : systemName;
+  const downstream = direction === "depends-on" ? systemName : neighborName;
 
   switch (impactType) {
     case "critical": {
       return {
-        label: "Critical impact",
+        label: "On failure: stops working",
         tone: "critical",
-        description: `Critical dependency. If ${upstream} goes down, ${downstream} is treated as down.`,
+        description: `When ${upstream} is down, ${downstream} counts as down too.`,
       };
     }
     case "degraded": {
       return {
-        label: "Degrading impact",
+        label: "On failure: works worse",
         tone: "degraded",
-        description: `If ${upstream} is affected, ${downstream} is treated as degraded.`,
+        description: `While ${upstream} has a problem, ${downstream} counts as degraded.`,
       };
     }
     case "informational": {
       return {
-        label: "Informational",
+        label: "Only for information",
         tone: "informational",
-        description: `Linked for context only. ${upstream}'s status does not affect ${downstream}.`,
+        description: `Problems of ${upstream} do not change the status of ${downstream}.`,
       };
     }
   }

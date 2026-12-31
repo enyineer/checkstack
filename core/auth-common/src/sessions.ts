@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ResourceIdSchema } from "@checkstack/common";
 
 /**
  * The two ways a Checkstack account can be signed in:
@@ -12,7 +13,7 @@ import { z } from "zod";
 export const accountSessionKindSchema = z.enum(["browser", "oauth-client"]);
 export type AccountSessionKind = z.infer<typeof accountSessionKindSchema>;
 
-/** One sign-in of an account, as listed on "Sessions & connected apps". */
+/** One sign-in of an account, as listed on "Sessions and connected apps". */
 export const accountSessionSchema = z.object({
   kind: accountSessionKindSchema,
   /** Session id (`browser`) or OAuth `client_id` (`oauth-client`). */
@@ -44,7 +45,7 @@ export const accountSessionListSchema = z.object({
 
 export const revokeSessionInputSchema = z.object({
   kind: accountSessionKindSchema,
-  id: z.string().min(1),
+  id: ResourceIdSchema,
 });
 
 export const revokeSessionOutputSchema = z.object({

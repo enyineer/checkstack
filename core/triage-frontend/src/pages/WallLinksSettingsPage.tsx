@@ -1,0 +1,555 @@
+import React, { useCallback, useMemo, useState } from "react";
+import { Plus, Tv } from "lucide-react";
+import {
+  ExtensionSlot,
+  readyData,
+  usePluginClient,
+  useSlotExtensions,
+} from "@checkstack/frontend-api";
+import { userFacingErrorText, resolveRoute, resolveText, doneText } from "@checkstack/common";
+import { AuthApi } from "@checkstack/auth-common";
+import {
+  TriageApi,
+  WallLinkEnvironmentPickerSlot,
+  WallLinkViewSlot,
+  isHomeWallLinkScope,
+  triageRoutes,
+  type HomeWallLinkScope,
+  type WallLink,
+} from "@checkstack/triage-common";
+import {
+  Button,
+  useConfirm,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  EmptyState,
+  FormError,
+  Input,
+  Label,
+  QueryBoundary,
+  SegmentedControl,
+  ShownOnceDialog,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  SettingsPageLayout,
+  SettingsSection,
+  OnOffBadge,
+  StatusBadge,
+  ResourcePicker,
+  formatDate,
+  useLocalResourceSource,
+  DialogCancel,
+  DataTable,
+  timeColumn,
+  type ListColumns,
+} from "@checkstack/ui";
+import { useWallLinkSystemSource } from "../components/useWallLinkSystemSource";
+import {
+  WALL_LINK_EXPIRY_CHOICES,
+  expiryChoiceLabel,
+  sortWallLinks,
+  validateWallLinkDraft,
+  visibleWallLinkErrors,
+  wallLinkScopeSummary,
+  WALL_LINK_ENDED_WORD,
+  wallLinkUrl,
+} from "../logic/wallLinks.logic";
+
+type Option = { id: string; name: string };
+
+/** A multiple `ResourcePicker` value as an id list. */
+function toIdList(next: string | string[] | null): string[] {
+  if (Array.isArray(next)) return next;
+  return next ? [next] : [];
+}
+
+/**
+ * The teams the creator may freeze into a link: the caller's own teams, which
+ * is all the backend accepts. Systems are NOT listed here; the dialog's
+ * system picker searches and pages them on demand ({@link useWallLinkSystemSource}).
+ */
+function useTeamOptions(): Option[] {
+  const auth = usePluginClient(AuthApi);
+  // Picker options: no answer offers no team (a neutral fallback).
+  const teams = readyData(auth.getMyTeams.useGatedQuery({}));
+  return useMemo(() => teams?.teams ?? [], [teams]);
+}
+
+function CreateWallLinkDialog({
+  open,
+  onOpenChange,
+  teams,
+  onSystemNames,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  teams: Option[];
+  /** Names of the systems the picker has shown, for the links table summary. */
+  onSystemNames: (names: ReadonlyMap<string, string>) => void;
+}): React.ReactElement {
+  const client = usePluginClient(TriageApi);
+  const [name, setName] = useState("");
+  // What the link shows: Home, or a non-Home view a plugin contributes (a dashboard).
+  const viewExtensions = useSlotExtensions(WallLinkViewSlot);
+  const [view, setView] = useState<string>("home");
+  const [kind, setKind] = useState<HomeWallLinkScope["kind"]>("systems");
+  const [systemIds, setSystemIds] = useState<string[]>([]);
+  const [teamIds, setTeamIds] = useState<string[]>([]);
+  const [environmentId, setEnvironmentId] = useState<string | null>(null);
+  const [targetId, setTargetId] = useState<string | null>(null);
+  const [days, setDays] = useState(0);
+  const [nameTouched, setNameTouched] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  // False when the picked view has no targets to offer (no dashboards visible).
+  const [targetAvailable, setTargetAvailable] = useState(true);
+  const [createdUrl, setCreatedUrl] = useState<string>();
+  const viewChoices = useMemo(
+    () => viewExtensions.toSorted((a, b) => (a.metadata.order ?? 0) - (b.metadata.order ?? 0)),
+    [viewExtensions],
+  );
+  const systemSource = useWallLinkSystemSource({ onNamesChange: onSystemNames });
+  const teamSource = useLocalResourceSource({ items: teams });
+  const viewExtension = viewChoices.find((entry) => entry.metadata.viewId === view);
+  const TargetPicker = viewExtension?.metadata.TargetPicker;
+  const scopeKind = viewExtension ? resolveText(viewExtension.metadata.label).toLowerCase() : kind;
+  const selectedIds = viewExtension
+    ? targetId
+      ? [targetId]
+      : []
+    : kind === "systems"
+      ? systemIds
+      : teamIds;
+  const errors = visibleWallLinkErrors({
+    errors: validateWallLinkDraft({ name, selectedIds, kind: scopeKind }),
+    nameTouched,
+    submitted,
+  });
+  const noTargets = viewExtension !== undefined && !targetAvailable;
+  const switchView = (next: string) => {
+    // Shared fields (name, expiry) are kept; only the pick and its errors reset.
+    setView(next);
+    setTargetId(null);
+    setTargetAvailable(true);
+    setSubmitted(false);
+  };
+  const handleTarget = useCallback(
+    ({ id }: { id: string | null }) => setTargetId(id),
+    [],
+  );
+  const environmentContext = useMemo(
+    () => ({
+      value: environmentId,
+      onChange: setEnvironmentId,
+      labelledBy: "wall-link-environment-label",
+    }),
+    [environmentId],
+  );
+
+  // A failed create is shown inline in the dialog, not as a toast.
+  const createMutation = client.createWallLink.useMutation({
+    onSuccess: (result) =>
+      setCreatedUrl(
+        wallLinkUrl({
+          origin: globalThis.location.origin,
+          wallPath: resolveRoute(triageRoutes.routes.wall),
+          token: result.token,
+        }),
+      ),
+  });
+
+  const close = (next: boolean) => {
+    if (!next) {
+      setName("");
+      setView("home");
+      setKind("systems");
+      setSystemIds([]);
+      setTeamIds([]);
+      setEnvironmentId(null);
+      setTargetId(null);
+      setDays(0);
+      setNameTouched(false);
+      setSubmitted(false);
+      setTargetAvailable(true);
+      setCreatedUrl(undefined);
+      createMutation.reset();
+    }
+    onOpenChange(next);
+  };
+  const createError = createMutation.error
+    ? userFacingErrorText({
+        error: createMutation.error,
+        fallback: "The wall link was not created. Try again.",
+      })
+    : undefined;
+
+  if (open && createdUrl) {
+    return (
+      <ShownOnceDialog
+        open
+        onOpenChange={close}
+        noun="wall link"
+        value={createdUrl}
+        hint="Open it on the wall screen. Anyone with the link sees this wall without signing in."
+      />
+    );
+  }
+  return (
+    <Dialog open={open} onOpenChange={close}>
+      {/* Top-anchored: the system list and environment picker load after the
+          dialog opens, and a centered dialog would re-center under the pointer
+          mid-click (the Home/Dashboard segment click was swallowed). */}
+      <DialogContent size="md" anchor="top">
+        <DialogHeader>
+          <DialogTitle>New wall link</DialogTitle>
+          <DialogDescription>
+            {view === "home"
+              ? "A screen for a TV that needs no sign-in. It shows the names and the status of systems, nothing else."
+              : "A screen for a TV that needs no sign-in. It shows one dashboard as you see it, and stops showing what you lose access to."}
+          </DialogDescription>
+        </DialogHeader>
+          <form noValidate
+            id="create-wall-link"
+            className="space-y-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setSubmitted(true);
+              if (createMutation.isPending) return;
+              const problems = validateWallLinkDraft({ name, selectedIds, kind: scopeKind });
+              if (problems.name || problems.scope || noTargets) return;
+              const expiry = days > 0 ? { expiresInDays: days } : {};
+              if (viewExtension && targetId) {
+                createMutation.mutate({
+                  name: name.trim(),
+                  view: viewExtension.metadata.viewId,
+                  scope: viewExtension.metadata.scopeOf({ targetId }),
+                  ...expiry,
+                });
+                return;
+              }
+              createMutation.mutate({
+                name: name.trim(),
+                view: "home",
+                scope:
+                  kind === "systems"
+                    ? { kind: "systems", systemIds }
+                    : { kind: "teams", teamIds },
+                ...(environmentId ? { environmentId } : {}),
+                ...expiry,
+              });
+            }}
+          >
+            <div className="space-y-2" id="field-name">
+              <Label htmlFor="wall-link-name">Name</Label>
+              <Input
+                id="wall-link-name"
+                value={name}
+                placeholder="e.g. Lobby TV"
+                onChange={(event) => setName(event.target.value)}
+                onBlur={() => setNameTouched(true)}
+                aria-invalid={errors.name !== undefined}
+                autoFocus
+                aria-describedby={errors.name ? "wall-link-name-error" : undefined}
+              />
+              {/* In flow with one line always reserved: the message never
+                  overlaps the next field, and showing it on blur moves
+                  nothing (a layout that grows between mouse-down and
+                  mouse-up swallows the click on the control under the
+                  pointer). */}
+              <div className="min-h-4">
+                <FormError id="wall-link-name-error" className="text-xs leading-4">
+                  {errors.name}
+                </FormError>
+              </div>
+            </div>
+            {viewChoices.length > 0 && (
+              <div className="space-y-2" id="field-view">
+                <Label id="wall-link-view-label" className="block">Wall screen</Label>
+                <SegmentedControl
+                  ariaLabel="Wall screen"
+                  size="sm"
+                  value={view}
+                  onValueChange={switchView}
+                  options={[
+                    { value: "home", label: "Home" },
+                    ...viewChoices.map((entry) => ({
+                      value: entry.metadata.viewId,
+                      label: resolveText(entry.metadata.label),
+                    })),
+                  ]}
+                />
+              </div>
+            )}
+            <div className="space-y-2" id="field-scope">
+              <Label id="wall-link-scope-label" className="block">
+                {viewExtension ? resolveText(viewExtension.metadata.label) : "Show"}
+              </Label>
+              {TargetPicker ? (
+                <TargetPicker
+                  value={targetId}
+                  onChange={handleTarget}
+                  labelledBy="wall-link-scope-label"
+                  onAvailabilityChange={setTargetAvailable}
+                />
+              ) : (
+                <SegmentedControl
+                  ariaLabel="Scope kind"
+                  size="sm"
+                  value={kind}
+                  onValueChange={setKind}
+                  options={[
+                    { value: "systems", label: "Systems" },
+                    { value: "teams", label: "My teams' systems" },
+                  ]}
+                />
+              )}
+              {TargetPicker ? undefined : kind === "systems" ? (
+                <ResourcePicker
+                  mode="multiple"
+                  noun="system"
+                  value={systemIds}
+                  onValueChange={(next) => setSystemIds(toIdList(next))}
+                  search={systemSource.search}
+                  resolveSelected={systemSource.resolveSelected}
+                  ariaLabel="Systems"
+                />
+              ) : (
+                <ResourcePicker
+                  mode="multiple"
+                  noun="team"
+                  value={teamIds}
+                  onValueChange={(next) => setTeamIds(toIdList(next))}
+                  search={teamSource.search}
+                  resolveSelected={teamSource.resolveSelected}
+                  ariaLabel="Teams"
+                />
+              )}
+              <p className="text-xs text-muted-foreground">
+                {TargetPicker
+                  ? "Some panels cannot be shown on a wall. They say so."
+                  : "Shows the systems you pick. If you pick a team, new systems of the team are added."}
+              </p>
+              <FormError>{errors.scope}</FormError>
+            </div>
+            {!viewExtension && (
+              <div className="space-y-2" id="field-environment">
+                <ExtensionSlot
+                  slot={WallLinkEnvironmentPickerSlot}
+                  context={environmentContext}
+                />
+              </div>
+            )}
+            <div className="space-y-2" id="field-expires-in-days">
+              <Label htmlFor="wall-link-expiry">Expires in</Label>
+              <Select
+                value={String(days)}
+                onValueChange={(value) => setDays(Number(value))}
+              >
+                <SelectTrigger id="wall-link-expiry">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {WALL_LINK_EXPIRY_CHOICES.map((choice) => (
+                    <SelectItem key={choice} value={String(choice)}>
+                      {expiryChoiceLabel(choice)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                The link stops working after this. You can revoke it at any time.
+              </p>
+            </div>
+            <FormError>{createError}</FormError>
+          </form>
+        <DialogFooter>
+              <DialogCancel
+                onClick={() => close(false)}
+                disabled={createMutation.isPending}
+              >Cancel</DialogCancel>
+              <Button
+                type="submit"
+                form="create-wall-link"
+                disabled={createMutation.isPending}
+              >
+                {createMutation.isPending ? "Creating..." : "Create wall link"}
+              </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** What a link shows: its systems or teams, or the named target of a plugin's view. */
+function WallLinkShows({
+  link,
+  names,
+}: {
+  link: WallLink;
+  names: ReadonlyMap<string, string>;
+}): React.ReactElement {
+  const viewChoices = useSlotExtensions(WallLinkViewSlot);
+  if (isHomeWallLinkScope(link.scope)) {
+    return <>{wallLinkScopeSummary({ scope: link.scope, names })}</>;
+  }
+  const entry = viewChoices.find((choice) => choice.metadata.viewId === link.view);
+  const targetId = entry?.metadata.targetIdOf({ scope: link.scope });
+  if (!entry || targetId === undefined) {
+    return <>A view of a plugin that is not installed</>;
+  }
+  const { TargetName } = entry.metadata;
+  return (
+    <>
+      {resolveText(entry.metadata.label)}: <TargetName targetId={targetId} />
+    </>
+  );
+}
+
+/** Whether a link still opens its wall: "On", or the word for how it ended. */
+const WallLinkStatus: React.FC<{ status: WallLink["status"] }> = ({ status }) =>
+  status === "active" ? (
+    <OnOffBadge on size="sm" />
+  ) : (
+    <StatusBadge status="neutral" size="sm" label={WALL_LINK_ENDED_WORD[status]} />
+  );
+
+function WallLinkTable({
+  links,
+  names,
+  onRevoke,
+}: {
+  links: readonly WallLink[];
+  names: ReadonlyMap<string, string>;
+  onRevoke: (link: WallLink) => void;
+}): React.ReactElement {
+  const columns: ListColumns<WallLink> = {
+    status: { cell: (link) => <WallLinkStatus status={link.status} /> },
+    name: {
+      text: (link) => link.name,
+      description: (link) => `Created by ${link.createdByName} on ${formatDate(link.createdAt)}`,
+    },
+    facts: [
+      {
+        id: "shows",
+        header: "Shows",
+        priority: "high",
+        card: true,
+        width: "12rem",
+        cell: (link) => (
+          <span className="text-muted-foreground">
+            <WallLinkShows link={link} names={names} />
+          </span>
+        ),
+      },
+      timeColumn({ id: "lastUsed", header: "Last used", value: (link) => link.lastUsedAt }),
+      timeColumn({ id: "expires", header: "Expires", value: (link) => link.expiresAt, mode: "date" }),
+    ],
+    actions: (link) =>
+      link.status === "active"
+        ? { primary: { kind: "revoke", onClick: () => onRevoke(link) } }
+        : undefined,
+  };
+  return (
+    <DataTable
+      data={[...links]}
+      columns={columns}
+      noun={{ singular: "wall link", plural: "wall links" }}
+      getRowId={(link) => link.id}
+      surface={false}
+    />
+  );
+}
+
+/**
+ * Settings > Organization > Wall links: anonymous, read-only wall screens.
+ * The link URL (with its token in the fragment) is shown once, at creation.
+ */
+export function WallLinksSettingsPage(): React.ReactElement {
+  const client = usePluginClient(TriageApi);
+  const [creating, setCreating] = useState(false);
+  const confirm = useConfirm();
+  const teams = useTeamOptions();
+  const [systemNames, setSystemNames] = useState<ReadonlyMap<string, string>>(
+    new Map(),
+  );
+  const names = useMemo(() => {
+    const merged = new Map(systemNames);
+    for (const team of teams) merged.set(team.id, team.name);
+    return merged;
+  }, [systemNames, teams]);
+  const mergeNames = useCallback(
+    (next: ReadonlyMap<string, string>) =>
+      setSystemNames((previous) => new Map([...previous, ...next])),
+    [],
+  );
+  const linksRead = client.listWallLinks.useGatedQuery({});
+  const revokeMutation = client.revokeWallLink.useMutation({
+    toast: { ok: doneText({ thing: "Wall link", done: "revoked" }), fail: "Could not revoke the wall link" },
+  });
+  const requestRevoke = async (link: WallLink) => {
+    const confirmed = await confirm.confirmAction({
+      action: "revoke",
+      type: "wall link",
+      name: link.name,
+      effect: "The screen that uses it stops updating within a minute. This cannot be undone.",
+    });
+    if (confirmed) revokeMutation.mutate({ id: link.id });
+  };
+
+  return (
+    <SettingsPageLayout
+      width="table"
+      title="Wall links"
+      loading={linksRead.state === "loading"}
+      createAction={<Button onClick={() => setCreating(true)}>
+          <Plus className="h-4 w-4" />
+          New wall link
+        </Button>}
+    >
+      <SettingsSection
+        id="links"
+        title="Issued links"
+        description="Anyone with a link sees its wall screen without signing in: Home's system names and status, or a dashboard. Revoke a link as soon as the screen is retired."
+      >
+        <QueryBoundary
+          query={linksRead}
+          resource="wall links"
+          isEmpty={(data) => data.wallLinks.length === 0}
+          empty={
+            <EmptyState
+              embedded
+              icon={<Tv className="h-10 w-10" />}
+              title="No wall links yet"
+              description="Create a link for a lobby or team TV that shows Home's wall screen or one of your dashboards."
+              actions={<Button onClick={() => setCreating(true)}>
+          <Plus className="h-4 w-4" />
+          New wall link
+        </Button>}
+              ownsCreateAction
+            />
+          }
+        >
+          {(data) => (
+            <WallLinkTable
+              links={sortWallLinks(data.wallLinks)}
+              names={names}
+              onRevoke={(link) => void requestRevoke(link)}
+            />
+          )}
+        </QueryBoundary>
+      </SettingsSection>
+      <CreateWallLinkDialog
+        open={creating}
+        onOpenChange={setCreating}
+        teams={teams}
+        onSystemNames={mergeNames}
+      />
+    </SettingsPageLayout>
+  );
+}

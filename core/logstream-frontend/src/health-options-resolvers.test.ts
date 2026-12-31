@@ -167,16 +167,16 @@ describe("variableToOption", () => {
     // No samples is not evidence of non-numericness: the values may be
     // perfectly numeric but simply older than the summary window.
     expect(toOption({ sampleValues: [], numericShare: 0 }).label).toBe(
-      "Variable 2 (latency <*> ms) - no samples in the last 24h",
+      "Variable 2 (latency <*> ms) - no samples in the last 24 h",
     );
   });
 
   it("renders the ACTUAL summary window, not a hardcoded 24h", () => {
     expect(
       toOption({ sampleValues: [], numericShare: 0 }, 2 * 86_400).label,
-    ).toContain("in the last 2d");
+    ).toContain("in the last 2 days");
     expect(
       toOption({ sampleValues: [], numericShare: 0 }, 5_400).label,
-    ).toContain("in the last 90m");
+    ).toContain("in the last 1 h 30 min");
   });
 });

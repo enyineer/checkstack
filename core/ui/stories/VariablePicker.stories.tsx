@@ -4,6 +4,7 @@ import {
   VariablePicker,
   type VariableNode,
 } from "../src/components/VariablePicker";
+import { pressToOpen } from "./support/play";
 
 const meta: Meta<typeof VariablePicker> = {
   title: "Components/Automation/VariablePicker",
@@ -106,4 +107,5 @@ const DefaultDemo = () => {
 
 export const Default: Story = {
   render: () => <DefaultDemo />,
+  play: pressToOpen({ name: "fx: insert variable" }),
 };

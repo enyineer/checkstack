@@ -4,7 +4,7 @@
  * Two distinct actions, intentionally kept apart because the editor,
  * runtime, security boundary, and result shape all differ:
  *
- *   - `run_shell` — bash via `defaultShellScriptRunner` (`sh -c`).
+ *   - `run_shell` — POSIX sh via `defaultShellScriptRunner` (`sh -c`).
  *     Operator authors a shell script in the Monaco shell editor.
  *     Produces `shell.result` (`{ exitCode, stdout, stderr, ... }`).
  *
@@ -12,42 +12,37 @@
  *     (a fresh Bun subprocess with a curated env). Operator authors an
  *     ES module in the Monaco TS editor; the default export receives a
  *     `context` with the trigger payload and returns `{ id }` (or
- *     anything JSON-serialisable). Produces `script.result`
+ *     anything JSON-serializable). Produces `script.result`
  *     (`{ result, stdout, stderr, ... }`).
  *
  * Replaces the legacy `shellProvider.deliver` / `scriptProvider.deliver`.
  * Templates inside `config.script` are expanded by the dispatch engine
  * before `execute` runs.
  */
+import { defaultEsmScriptRunner, defaultShellScriptRunner, surfaceRunDowngrades, type EffectiveSandbox, type EsmScriptRunner, type ShellScriptRunner } from "@checkstack/backend-api/sandbox";
+import { defineAction, defineArtifactType } from "@checkstack/automation-backend-api";
 import { z } from "zod";
 import {
-  configNumber,
-  configString,
-  defaultEsmScriptRunner,
-  defaultShellScriptRunner,
+  coreServices,
   requestTimeoutMs,
-  surfaceRunDowngrades,
-  Versioned,
-  withConfigMeta,
-  type EffectiveSandbox,
-  type Migration,
-  type EsmScriptRunner,
-  type Logger,
   type ServiceRef,
-  type ShellScriptRunner,
-} from "@checkstack/backend-api";
-import type {
-  ActionDefinition,
-  ActionRunScope,
-} from "@checkstack/automation-backend";
-import type { ResolutionRootStatus } from "@checkstack/script-packages-backend";
-import { extractErrorMessage, SYSTEM_ACTOR } from "@checkstack/common";
-import { secretEnvMappingSchema } from "@checkstack/secrets-common";
-import {
-  secretResolverRef,
   EMPTY_MASKING_CONTEXT,
   type SecretMaskingContext,
-} from "@checkstack/secrets-backend";
+} from "@checkstack/backend-api";
+import type { ActionRunScope, DefinedActionOf } from "@checkstack/automation-backend-api";
+import type { ScriptPackageRoot } from "@checkstack/script-packages-backend-api";
+import {
+  extractErrorMessage,
+  SYSTEM_ACTOR,
+  configNumber,
+  configString,
+  Versioned,
+  withConfigMeta,
+  migrationChain,
+  type Actor,
+  type Logger,
+} from "@checkstack/common";
+import { secretEnvMappingSchema } from "@checkstack/secrets-common";
 import { flattenScopeToShellEnv } from "./script-env";
 
 /**
@@ -77,7 +72,7 @@ async function resolveRunSecrets({
   if (!secretEnv || Object.keys(secretEnv).length === 0) {
     return { env: {}, masking: EMPTY_MASKING_CONTEXT };
   }
-  const resolver = await getService(secretResolverRef);
+  const { resolver } = await getService(coreServices.secrets);
   return resolver.resolveForRun({ secretEnv });
 }
 
@@ -105,27 +100,73 @@ const EMPTY_SCOPE: ActionRunScope = {
 
 // ─── Shell action ──────────────────────────────────────────────────────────
 
-const shellRunConfigSchema = z.object({
+export const shellRunConfigSchema = z.object({
   script: configString({
     "x-editor-types": ["shell"],
     "x-script-testable": true,
-  }).describe("Bash script to execute"),
-  env: z
-    .record(z.string(), configString({}))
+    "x-help": {
+      summary: "The shell commands to run (POSIX sh, not bash). A non-zero exit code fails the step.",
+      details:
+        "{{ }} templates are NOT filled in here. Read run data from $CHECKSTACK_* variables instead: type $ for the list. Output is captured for later steps as artifacts.<actionId>.shell_result.stdout.",
+      example: 'echo "Restarting $CHECKSTACK_TRIGGER_PAYLOAD_SYSTEMID"',
+    },
+  })
+    .max(1_000_000)
+    .describe("Shell script to run (POSIX sh, not bash)"),
+  env: withConfigMeta(
+    {
+      schema: z
+        .record(z.string().max(128), configString({}).max(65_536))
+        .refine((value) => Object.keys(value).length <= 200, {
+          message: "At most 200 environment variables are allowed",
+        }),
+      meta: {
+        "x-help": {
+          summary: "Extra variables the script can read, as JSON with names and values.",
+          details:
+            "Unlike the script itself, values here DO accept {{ }} templates, which makes this the place to hand a computed value to the script. Use the secret mapping below for passwords and tokens, never this field.",
+          example: '{ "TARGET_HOST": "{{ trigger.payload.systemName }}.internal" }',
+        },
+      },
+    },
+  )
     .optional()
     .describe(
       "Extra environment variables — keys must be uppercase shell-safe identifiers.",
     ),
-  secretEnv: withConfigMeta(secretEnvMappingSchema, { "x-secret-env": true })
+  secretEnv: withConfigMeta({
+    schema: secretEnvMappingSchema,
+    meta: {
+      "x-secret-env": true,
+      "x-help": {
+        summary: "Gives the script only the secrets it needs, as environment variables.",
+        details:
+          "Choose a variable name and a secret from Settings. The value exists for this run only and is replaced by **** if the script prints it.",
+        example: "API_TOKEN -> deploy_token, read as $API_TOKEN",
+      },
+    },
+  })
     .optional()
     .describe(
       "Map environment variables to secrets. Pick a secret by name; its value is injected as $<ENV_NAME> for this run only. Secret values are masked out of the captured output.",
     ),
-  workingDirectory: z
-    .string()
+  workingDirectory: configString({
+    "x-help": {
+      summary: "The folder the script starts in. Leave empty for a fresh temporary folder.",
+      details:
+        "Use an absolute path. The folder must exist on the machine that runs the script. With filesystem confinement on, only a system folder such as /usr or /etc can be used. For any other folder the script starts in the temporary folder and the step says so.",
+      example: "/opt/deploy",
+    },
+  })
+    .max(4096)
     .optional()
     .describe("Working directory for script execution"),
-  timeout: configNumber({})
+  timeout: configNumber({
+    "x-help": {
+      summary: "How long the script may run, in milliseconds, before it is stopped and the step fails.",
+      example: "60000",
+    },
+  })
     .min(1000)
     .max(300_000)
     .default(30_000)
@@ -146,12 +187,21 @@ export type ShellRunConfig = z.infer<typeof shellRunConfigSchema>;
  * sandbox" error. The drop is idempotent — a fresh config without the key
  * is unchanged.
  */
-const dropSandboxMigration: Migration<Record<string, unknown>, unknown> = {
-  fromVersion: 1,
-  toVersion: 2,
-  description: "Drop the removed per-action `sandbox` override key",
-  migrate: ({ sandbox: _sandbox, ...rest }) => rest,
-};
+function dropSandboxChain<TConfig extends object>({
+  example,
+}: {
+  example: TConfig & { sandbox?: unknown };
+}) {
+  // v1 is the current shape plus the removed key; v2 is the current shape.
+  return migrationChain<TConfig & { sandbox?: unknown }>({
+    examples: [example],
+  }).step({
+    fromVersion: 1,
+    toVersion: 2,
+    description: "Drop the removed per-action `sandbox` override key",
+    migrate: ({ sandbox: _sandbox, ...rest }): Omit<TConfig, "sandbox"> => rest,
+  });
+}
 
 const shellResultDataSchema = z.object({
   exitCode: z.number().int(),
@@ -159,16 +209,17 @@ const shellResultDataSchema = z.object({
   stderr: z.string(),
   durationMs: z.number().int().nonnegative().optional(),
   timedOut: z.boolean(),
+  notice: z.string().optional(),
 });
 
 export type ShellResultArtifact = z.infer<typeof shellResultDataSchema>;
 
-export const shellResultArtifactType = {
+export const shellResultArtifactType = defineArtifactType({
   id: "shell_result",
-  displayName: "Shell Script Result",
+  label: "Shell script result",
   description: "Exit code + stdout + stderr from a `sh -c` run",
   schema: shellResultDataSchema,
-} as const;
+});
 
 export interface ShellActionDeps {
   /**
@@ -181,20 +232,27 @@ export interface ShellActionDeps {
 
 export function createShellRunAction(
   deps: ShellActionDeps = {},
-): ActionDefinition<ShellRunConfig, ShellResultArtifact> {
+): DefinedActionOf<ShellRunConfig, ShellResultArtifact> {
   const runner = deps.runner ?? defaultShellScriptRunner;
-  return {
+  return defineAction({
     id: "run_shell",
-    displayName: "Run Shell Script",
-    description: "Execute a bash script and capture its output",
+    // No `dryRun` on purpose: running a script IS its side effect, and the
+    // editor hides the generic "Test this step" panel for actions with a code
+    // editor (`hasCodeEditor` in automation-frontend's action-leaf-cards.tsx).
+    // These steps have their own sandboxed test panel (`testScript`), which
+    // runs the code against a fake context and shows its output.
+    label: "Run shell script",
+    description: "Run a shell script (POSIX sh) and capture its output",
     category: "Script",
     icon: "Terminal",
     config: new Versioned({
       version: 2,
       schema: shellRunConfigSchema,
-      migrations: [dropSandboxMigration],
+      migrations: dropSandboxChain<z.input<typeof shellRunConfigSchema>>({
+        example: { script: "echo hello", sandbox: "strict" },
+      }),
     }),
-    produces: "shell_result",
+    produces: shellResultArtifactType,
     execute: async ({ config, logger, scope = EMPTY_SCOPE, getService }) => {
       const startedAt = Date.now();
       // Resolve the declared least-privilege secret allowlist into env +
@@ -212,7 +270,7 @@ export function createShellRunAction(
       } catch (error) {
         const message = extractErrorMessage(error);
         logger.error(`Secret resolution failed: ${message}`);
-        return { success: false, error: `Secret error: ${message}` };
+        return { ok: false, error: `Secret error: ${message}` };
       }
       try {
         // The OS-level sandbox is GLOBAL-only: the runner resolves the active
@@ -234,6 +292,8 @@ export function createShellRunAction(
         });
         // Surface any per-run sandbox downgrade (degrade-surfaces-never-hides).
         surfaceSandbox({ logger, effective: raw.sandbox });
+        if (raw.notice !== undefined) logger.warn(raw.notice);
+        const notice = raw.notice === undefined ? {} : { notice: raw.notice };
         // Mask captured output at the boundary before logging / persisting.
         const result = {
           ...raw,
@@ -245,12 +305,13 @@ export function createShellRunAction(
         if (result.timedOut) {
           logger.error("Shell script execution timed out");
           return {
-            success: false,
+            ok: false,
             error: "Shell script execution timed out",
             artifact: {
               exitCode: -1,
               stdout: result.stdout,
               stderr: result.stderr,
+              ...notice,
               durationMs,
               timedOut: true,
             },
@@ -263,12 +324,13 @@ export function createShellRunAction(
             `Shell script exited with ${result.exitCode}: ${errSnippet}`,
           );
           return {
-            success: false,
+            ok: false,
             error: `Shell script exited with code ${result.exitCode}: ${errSnippet}`,
             artifact: {
               exitCode: result.exitCode,
               stdout: result.stdout,
               stderr: result.stderr,
+              ...notice,
               durationMs,
               timedOut: false,
             },
@@ -277,15 +339,16 @@ export function createShellRunAction(
 
         const firstLine = result.stdout.split("\n")[0]?.slice(0, 100);
         logger.debug(
-          `Shell script ran successfully (${durationMs}ms): ${firstLine ?? ""}`,
+          `Shell script ran (${durationMs}ms): ${firstLine ?? ""}`,
         );
         return {
-          success: true,
+          ok: true,
           externalId: firstLine || undefined,
           artifact: {
             exitCode: result.exitCode,
             stdout: result.stdout,
             stderr: result.stderr,
+            ...notice,
             durationMs,
             timedOut: false,
           },
@@ -294,31 +357,58 @@ export function createShellRunAction(
         const message = extractErrorMessage(error);
         logger.error(`Shell script execution failed: ${message}`);
         return {
-          success: false,
+          ok: false,
           error: `Execution error: ${message}`,
         };
       }
     },
-  };
+  });
 }
 
 export const shellRunAction = createShellRunAction();
 
 // ─── ESM-script action ─────────────────────────────────────────────────────
 
-const scriptRunConfigSchema = z.object({
+export const scriptRunConfigSchema = z.object({
   script: configString({
     "x-editor-types": ["typescript"],
     "x-script-testable": true,
-  }).describe(
-    "TypeScript/JavaScript module to execute. Default-export an async function that receives `context` and returns a JSON-serialisable value (e.g. `{ id }`). The Monaco editor for this field consumes `generateAutomationContextTypes` from `@checkstack/automation-frontend` so `context.trigger.payload` is typed as a discriminated union over the automation's subscribed triggers.",
+    "x-help": {
+      summary: "A module whose default export receives context and returns a result.",
+      details:
+        "Read run data from context.trigger.payload and context.artifacts; {{ }} templates are NOT filled in here. Later steps read the return value as artifacts.<actionId>.script_result.result.",
+      example: "export default async (context) => ({ id: context.trigger.payload.systemId })",
+    },
+  })
+    .max(1_000_000)
+    .describe(
+    "TypeScript/JavaScript module to execute. Default-export an async function that receives `context` and returns a JSON-serializable value (e.g. `{ id }`). The Monaco editor for this field consumes `generateAutomationContextTypes` from `@checkstack/automation-frontend` so `context.trigger.payload` is typed as a discriminated union over the automation's subscribed triggers.",
   ),
-  secretEnv: withConfigMeta(secretEnvMappingSchema, { "x-secret-env": true })
+  secretEnv: withConfigMeta({
+    schema: secretEnvMappingSchema,
+    meta: {
+      "x-secret-env": true,
+      "x-help": {
+        summary: "Gives the script only the secrets it needs, as environment variables.",
+        details:
+          "Choose a variable name and a secret from Settings. The value exists for this run only and is replaced by **** if it appears in the output or the return value.",
+        example: "API_TOKEN -> deploy_token, read as process.env.API_TOKEN",
+      },
+    },
+  })
     .optional()
     .describe(
       "Map environment variables to secrets. Pick a secret by name; its value is injected as `process.env.<ENV_NAME>` for this run only. Secret values are masked out of the captured output and the return value.",
     ),
-  timeout: requestTimeoutMs().describe("Maximum execution time in milliseconds"),
+  timeout: withConfigMeta({
+    schema: requestTimeoutMs(),
+    meta: {
+      "x-help": {
+        summary: "How long the script may run, in milliseconds, before it is stopped and the step fails.",
+        example: "15000",
+      },
+    },
+  }).describe("Maximum execution time in milliseconds"),
 });
 
 export type ScriptRunConfig = z.infer<typeof scriptRunConfigSchema>;
@@ -334,13 +424,13 @@ const scriptResultDataSchema = z.object({
 
 export type ScriptResultArtifact = z.infer<typeof scriptResultDataSchema>;
 
-export const scriptResultArtifactType = {
+export const scriptResultArtifactType = defineArtifactType({
   id: "script_result",
-  displayName: "Script Result",
+  label: "Script result",
   description:
     "Return value + stdout + stderr from a Bun-subprocess ESM script run",
   schema: scriptResultDataSchema,
-} as const;
+});
 
 /**
  * Context object exposed to user scripts as `globalThis.context`. Kept
@@ -359,6 +449,10 @@ export const scriptResultArtifactType = {
 export interface ScriptContext {
   /** The trigger event that started this automation run. */
   trigger: {
+    /** Which of the automation's triggers fired. */
+    id: string;
+    /** Who or what caused the event. */
+    actor: Actor;
     /** Fully qualified trigger event id (e.g. `incident.created`). */
     event: string;
     /**
@@ -395,6 +489,8 @@ export interface ScriptContext {
 function extractExternalId(value: unknown): string | undefined {
   if (!value || typeof value !== "object") return;
   const obj = value as Record<string, unknown>;
+  // `externalId` is what scripts written before 1.0 return; they are stored in
+  // automations and must keep reporting their reference.
   const candidate = obj.id ?? obj.externalId;
   if (typeof candidate === "string") return candidate;
   if (typeof candidate === "number") return String(candidate);
@@ -414,26 +510,33 @@ export interface ScriptActionDeps {
    * is attempted (today's behavior). `notReady` fails the run with a clear
    * error instead of running against a stale / empty tree.
    */
-  getResolutionRoot?: () => Promise<ResolutionRootStatus>;
+  getResolutionRoot?: () => Promise<ScriptPackageRoot>;
 }
 
 export function createScriptRunAction(
   deps: ScriptActionDeps = {},
-): ActionDefinition<ScriptRunConfig, ScriptResultArtifact> {
+): DefinedActionOf<ScriptRunConfig, ScriptResultArtifact> {
   const runner = deps.runner ?? defaultEsmScriptRunner;
-  return {
+  return defineAction({
     id: "run_script",
-    displayName: "Run Script (TypeScript)",
+    // No `dryRun` on purpose: running a script IS its side effect, and the
+    // editor hides the generic "Test this step" panel for actions with a code
+    // editor (`hasCodeEditor` in automation-frontend's action-leaf-cards.tsx).
+    // These steps have their own sandboxed test panel (`testScript`), which
+    // runs the code against a fake context and shows its output.
+    label: "Run script (TypeScript)",
     description:
-      "Execute a TypeScript/JavaScript module in a sandboxed Bun subprocess",
+      "Run a TypeScript or JavaScript module, protected by the script safety settings",
     category: "Script",
     icon: "Code",
     config: new Versioned({
       version: 2,
       schema: scriptRunConfigSchema,
-      migrations: [dropSandboxMigration],
+      migrations: dropSandboxChain<z.input<typeof scriptRunConfigSchema>>({
+        example: { script: "export default () => 1;", sandbox: "strict" },
+      }),
     }),
-    produces: "script_result",
+    produces: scriptResultArtifactType,
     execute: async ({
       config,
       logger,
@@ -457,7 +560,7 @@ export function createScriptRunAction(
       const rootStatus = await deps.getResolutionRoot?.();
       if (rootStatus?.mode === "notReady") {
         logger.error(rootStatus.reason);
-        return { success: false, error: rootStatus.reason };
+        return { ok: false, error: rootStatus.reason };
       }
       const resolutionRoot =
         rootStatus?.mode === "ready" ? rootStatus.root : undefined;
@@ -476,7 +579,7 @@ export function createScriptRunAction(
       } catch (error) {
         const message = extractErrorMessage(error);
         logger.error(`Secret resolution failed: ${message}`);
-        return { success: false, error: `Secret error: ${message}` };
+        return { ok: false, error: `Secret error: ${message}` };
       }
       try {
         // The OS-level sandbox is GLOBAL-only: the runner resolves the active
@@ -524,7 +627,7 @@ export function createScriptRunAction(
         if (execResult.timedOut) {
           logger.error("Script execution timed out");
           return {
-            success: false,
+            ok: false,
             error: "Script execution timed out",
             artifact: {
               stdout: execResult.stdout,
@@ -538,7 +641,7 @@ export function createScriptRunAction(
         if (execResult.error !== undefined) {
           logger.error(`Script execution failed: ${execResult.error}`);
           return {
-            success: false,
+            ok: false,
             error: `Script error: ${execResult.error}`,
             artifact: {
               stdout: execResult.stdout,
@@ -551,10 +654,10 @@ export function createScriptRunAction(
 
         const externalId = extractExternalId(execResult.result);
         logger.debug(
-          `Script executed successfully (${durationMs}ms)${externalId ? `: id=${externalId}` : ""}`,
+          `Script ran (${durationMs}ms)${externalId ? `: id=${externalId}` : ""}`,
         );
         return {
-          success: true,
+          ok: true,
           externalId,
           artifact: {
             result: execResult.result,
@@ -569,12 +672,12 @@ export function createScriptRunAction(
         const message = extractErrorMessage(error);
         logger.error(`Script execution failed: ${message}`);
         return {
-          success: false,
+          ok: false,
           error: `Execution error: ${message}`,
         };
       }
     },
-  };
+  });
 }
 
 export const scriptRunAction = createScriptRunAction();

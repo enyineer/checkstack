@@ -1,0 +1,38 @@
+{
+  "name": "@checkstack/healthcheck-mqtt-backend",
+  "version": "0.0.1",
+  "type": "module",
+  "main": "src/index.ts",
+  "checkstack": {
+    "type": "backend",
+    "pluginId": "healthcheck-mqtt",
+    "satellite": true
+  },
+  "scripts": {
+    "typecheck": "tsgo -b",
+    "lint": "bun run lint:code",
+    "lint:code": "eslint . --max-warnings 0",
+    "pack": "bunx @checkstack/scripts plugin-pack"
+  },
+  "dependencies": {
+    "@checkstack/backend-api": "workspace:*",
+    "@checkstack/common": "workspace:*",
+    "@checkstack/healthcheck-backend-api": "workspace:*",
+    "@checkstack/healthcheck-common": "workspace:*",
+    "@checkstack/net-probe-utils": "workspace:*",
+    "mqtt": "5.18.0",
+    "zod": "^4.2.1"
+  },
+  "devDependencies": {
+    "@checkstack/scripts": "workspace:*",
+    "@checkstack/test-utils-backend": "workspace:*",
+    "@checkstack/tsconfig": "workspace:*",
+    "@types/bun": "^1.5.0",
+    "typescript": "^5.0.0"
+  },
+  "description": "Checkstack healthcheck-mqtt-backend plugin",
+  "author": {
+    "name": "Checkstack contributors"
+  },
+  "license": "Elastic-2.0"
+}

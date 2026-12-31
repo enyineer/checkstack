@@ -11,13 +11,34 @@
       "path": "../backend-api"
     },
     {
-      "path": "../command-backend"
+      "path": "../command-backend-api"
     },
     {
       "path": "../common"
     },
     {
+      "path": "../drizzle-helper"
+    },
+    {
+      "path": "../notification-backend-api"
+    },
+    {
       "path": "../notification-common"
+    },
+    {
+      "path": "../problems-backend"
+    },
+    {
+      "path": "../problems-backend-api"
+    },
+    {
+      "path": "../problems-common"
+    },
+    {
+      "path": "../satellite-common"
+    },
+    {
+      "path": "../script-packages-backend-api"
     },
     {
       "path": "../script-packages-common"
@@ -30,6 +51,18 @@
     },
     {
       "path": "../secrets-common"
+    },
+    {
+      "path": "../storage-backend-api"
+    },
+    {
+      "path": "../storage-common"
+    },
+    {
+      "path": "../test-utils-backend"
+    },
+    {
+      "path": "../updates-backend-api"
     }
   ]
 }

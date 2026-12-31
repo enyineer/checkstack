@@ -1,0 +1,41 @@
+# {{pluginTitle}}
+
+{{pluginDescription}}
+
+A Checkstack **{{familyLabel}}** plugin (scaffolded with `--family {{familyId}}`).
+The plugin id is `{{pluginBaseName}}`; everything it contributes is stored under
+that id (`{{pluginBaseName}}.{{localName}}`).
+
+## What is in the box
+
+- `src/plugin-metadata.ts` - the plugin id and title (the id lives here, once).
+- `src/index.ts` - registers the contribution through the host's extension point.
+- `src/*.test.ts` - tests (`bun test`) that run the real `register()` and `init()`
+  against fake core services (`@checkstack/test-utils-backend`).
+
+The plugin depends on the host's public contract packages only
+(`@checkstack/backend-api` and the `*-backend-api` / `*-common` package of the
+family), never on a host's `*-backend` implementation.
+
+## Develop
+
+```bash
+bun run typecheck   # tsgo -b
+bun run lint
+bun test
+bun run dev         # boots Checkstack with this plugin loaded
+```
+
+To see it, open {{{seeItUrl}}}: {{{seeItWhere}}}.
+
+The plugin has no tables. To add some, write `src/schema.ts`, pass it as `schema`
+to `registerInit()`, and run `bun run generate` for each change of it.
+
+## Pack for distribution
+
+```bash
+bun run pack        # runs `checkstack-scripts doctor`, then writes the tarball
+```
+
+`checkstack.apiVersion` and `checkstack.engines` in `package.json` state which
+plugin API generation and Checkstack releases the plugin supports.

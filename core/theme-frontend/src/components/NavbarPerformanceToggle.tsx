@@ -2,16 +2,17 @@ import React from "react";
 import { Zap, ZapOff } from "lucide-react";
 import { useApi } from "@checkstack/frontend-api";
 import { authApiRef } from "@checkstack/auth-frontend/api";
-import { Button, usePerformance } from "@checkstack/ui";
+import { Button } from "@checkstack/ui";
+import { useUiPreferences } from "../hooks/useUiPreferences";
 
 /**
- * Navbar performance toggle button for non-logged-in users.
+ * Navbar "Reduce motion" toggle for non-logged-in users.
  *
- * Shows a Zap icon button that toggles between high and low performance modes.
- * Only renders when user is NOT logged in (logged-in users use the toggle in UserMenu).
+ * Only renders when the user is NOT logged in (logged-in users use the toggle
+ * in the UserMenu). Anonymous visitors keep the value in localStorage only.
  */
 export const NavbarPerformanceToggle = () => {
-  const { manualLowPower, toggleManualLowPower } = usePerformance();
+  const { reduceMotion, setReduceMotion } = useUiPreferences();
   const authApi = useApi(authApiRef);
   const { data: session, isPending } = authApi.useSession();
 
@@ -29,11 +30,15 @@ export const NavbarPerformanceToggle = () => {
     <Button
       variant="ghost"
       size="icon"
-      onClick={toggleManualLowPower}
-      aria-label={manualLowPower ? "Switch to high performance" : "Switch to low power mode"}
-      className="rounded-full"
+      onClick={() => setReduceMotion(!reduceMotion)}
+      aria-label={reduceMotion ? "Turn off reduce motion" : "Reduce motion"}
+      aria-pressed={reduceMotion}
     >
-      {manualLowPower ? <ZapOff className="h-5 w-5 text-muted-foreground" /> : <Zap className="h-5 w-5 text-primary" />}
+      {reduceMotion ? (
+        <ZapOff className="h-5 w-5 text-muted-foreground" />
+      ) : (
+        <Zap className="h-5 w-5 text-foreground" />
+      )}
     </Button>
   );
 };

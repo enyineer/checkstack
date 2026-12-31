@@ -1,23 +1,28 @@
 import { z } from "zod";
 import {
-  qualifyAccessRuleId,
   qualifyResourceType,
   isAccessRuleSatisfied,
 } from "@checkstack/common";
-import type { AuthUser } from "@checkstack/backend-api";
-import { catalogAccess } from "@checkstack/catalog-common";
-import { aiAccess, pluginMetadata, type AiProposalPreview } from "@checkstack/ai-common";
-import type { RegisteredAiTool } from "../tool-registry";
+import { credentialCoversRule, type AuthUser } from "@checkstack/backend-api";
+import {
+  aiAccess,
+  aiMemoryTools,
+  computeFieldDiff,
+  type AiProposalPreview,
+  type AiTransport,
+} from "@checkstack/ai-common";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import {
   isMemoryVisibleTo,
   type AiMemoryStore,
   type AiMemoryScope,
+  type MemoryAuthor,
 } from "../memory-store";
-import type { SystemAccessResolver } from "../system-signals-contributor";
-import { principalGrantedRuleIds } from "../extension-points";
+import type { ScopedSystemAccessResolver } from "../system-access-resolver";
+import { principalGrantedRuleIds } from "../principal-rules";
 
-const MEMORY_READ = qualifyAccessRuleId(pluginMetadata, aiAccess.memoryRead);
-const MEMORY_MANAGE = qualifyAccessRuleId(pluginMetadata, aiAccess.memoryManage);
+const MEMORY_READ = aiAccess.memoryRead.qualifiedId;
+const MEMORY_MANAGE = aiAccess.memoryManage.qualifiedId;
 
 /**
  * Stable owner id for a memory: a real user or a service-account (application)
@@ -32,12 +37,6 @@ function ownerIdOf(principal: AuthUser): string {
     "Memory tools require a user or service-account principal (no owner identity for a trusted service).",
   );
 }
-
-/** Catalog "system" resource type the access resolver filters on (`catalog.system`). */
-const SYSTEM_RESOURCE_TYPE = qualifyResourceType(
-  catalogAccess.system.read.pluginId,
-  catalogAccess.system.read.resource,
-);
 
 /** The serialized shape of a recalled memory returned to the model / UI. */
 const MemoryViewSchema = z.object({
@@ -71,12 +70,15 @@ function toView(row: {
   };
 }
 
+/** The most ids one access question may carry (the auth contract's limit). */
+const ACCESS_QUERY_SIZE = 500;
+
 /**
  * The systems (from `candidateSystemIds`) the principal may act on at `action`,
  * applying the SAME team/instance grants the catalog's own list endpoints use. A
- * `*`-holder (incl. trusted services, via {@link principalGrantedRuleIds}) gets
- * all; a real user/application is filtered by the access resolver; anyone else
- * gets none. `resolver` is built from a TRUSTED client (the auth S2S query is
+ * trusted service gets all. A user or application is always answered by the
+ * access resolver, also with the platform-wide rule: a private system is closed
+ * to everyone outside its teams, and only the resolver knows which are. `resolver` is built from a TRUSTED client (the auth S2S query is
  * `userType: "service"`), so it is injected, not built from the tool's
  * user-scoped client.
  */
@@ -87,27 +89,41 @@ export async function accessibleSystems({
   action,
 }: {
   principal: AuthUser;
-  resolver: SystemAccessResolver;
+  resolver: ScopedSystemAccessResolver;
   candidateSystemIds: string[];
   action: "read" | "manage";
 }): Promise<Set<string>> {
   if (candidateSystemIds.length === 0) return new Set();
-  const rule = catalogAccess.system[action];
-  if (isAccessRuleSatisfied(principalGrantedRuleIds(principal), rule)) {
-    return new Set(candidateSystemIds);
-  }
+  if (principal.type === "service") return new Set(candidateSystemIds);
   if (principal.type !== "user" && principal.type !== "application") {
     return new Set();
   }
-  const ids = await resolver.accessibleSystemIds({
-    userId: principal.id,
-    userType: principal.type,
-    resourceType: SYSTEM_RESOURCE_TYPE,
-    systemIds: candidateSystemIds,
-    action,
-    hasGlobalAccess: false,
+  const rule = resolver.systemAccessRule({ action });
+  // An access token uses its user's team roles only for what it was granted.
+  if (!credentialCoversRule({ user: principal, rule: rule.qualifiedId })) {
+    return new Set();
+  }
+  const hasGlobalAccess = isAccessRuleSatisfied(
+    principalGrantedRuleIds(principal),
+    rule,
+  );
+  const resourceType = qualifyResourceType({
+    pluginId: rule.pluginId,
+    resource: rule.resource,
   });
-  return new Set(ids);
+  const allowed = new Set<string>();
+  for (let at = 0; at < candidateSystemIds.length; at += ACCESS_QUERY_SIZE) {
+    const ids = await resolver.accessibleSystemIds({
+      userId: principal.id,
+      userType: principal.type,
+      resourceType,
+      systemIds: candidateSystemIds.slice(at, at + ACCESS_QUERY_SIZE),
+      action,
+      hasGlobalAccess,
+    });
+    for (const id of ids) allowed.add(id);
+  }
+  return allowed;
 }
 
 const SaveMemoryInputSchema = z
@@ -161,7 +177,7 @@ export function createMemoryTools({
   resolver,
 }: {
   store: AiMemoryStore;
-  resolver: SystemAccessResolver;
+  resolver: ScopedSystemAccessResolver;
 }): RegisteredAiTool[] {
   // Writing a `system` memory requires read access to that system. Marking it
   // `alwaysInject` requires MANAGE: an always-injected system memory is shown
@@ -185,17 +201,43 @@ export function createMemoryTools({
     if (!allowed.has(input.systemId)) {
       throw new Error(
         action === "manage"
-          ? `Not allowed to save an always-applied memory for system ${input.systemId}: that requires manage access to the system. Save it without alwaysInject instead.`
-          : `Not allowed to save a memory for system ${input.systemId}: you do not have access to it.`,
+          ? "Not allowed to save an always-applied memory for this system: that requires manage access to the system. Save it without alwaysInject instead."
+          : "Not allowed to save a memory for this system: you do not have access to it.",
       );
     }
+  }
+
+  // Which existing memories this save may take over (see `mayReplaceMemory`).
+  async function authorOf({
+    input,
+    principal,
+    transport,
+  }: {
+    input: SaveMemoryInput;
+    principal: AuthUser;
+    transport: AiTransport | undefined;
+  }): Promise<MemoryAuthor> {
+    const managed =
+      input.scope === "system" && input.systemId
+        ? await accessibleSystems({
+            principal,
+            resolver,
+            candidateSystemIds: [input.systemId],
+            action: "manage",
+          })
+        : new Set<string>();
+    return {
+      managesSystem: managed.size > 0,
+      unattended: transport === "automation",
+    };
   }
 
   const searchMemory: RegisteredAiTool<
     { query: string; limit?: number },
     { memories: MemoryView[] }
   > = {
-    name: "ai.searchMemory",
+    id: "ai.searchMemory",
+    label: "Search memory",
     description:
       "Recall saved memories: operator preferences and policies, and durable facts about a system, " +
       "from earlier conversations. Call this before drafting when prior context might apply. " +
@@ -226,7 +268,8 @@ export function createMemoryTools({
   };
 
   const saveMemory: RegisteredAiTool<SaveMemoryInput, { id: string; updated: boolean }> = {
-    name: "ai.saveMemory",
+    id: "ai.saveMemory",
+    label: "Save a memory",
     description:
       "Save a durable memory so a future conversation benefits. Use it for knowledge that cannot " +
       "be queried live: an operator preference or policy (scope 'user'), or a non-obvious lasting " +
@@ -237,24 +280,48 @@ export function createMemoryTools({
     effect: "mutate",
     input: SaveMemoryInputSchema,
     requiredAccessRules: [MEMORY_MANAGE],
-    async dryRun({ input, principal }): Promise<AiProposalPreview<SaveMemoryInput>> {
+    async dryRun({
+      input,
+      principal,
+      transport,
+    }): Promise<AiProposalPreview<SaveMemoryInput>> {
       await assertCanWriteSystem({ input, principal });
       const dup = await store.findDuplicate({
         ownerId: ownerIdOf(principal),
         scope: input.scope,
         systemId: input.systemId,
         recallHint: input.recallHint,
+        author: await authorOf({ input, principal, transport }),
       });
-      const where = input.scope === "system" ? `system: ${input.systemId}` : "your preferences";
-      const apply = input.alwaysInject
+      const where = input.scope === "system" ? "about one system" : "your preferences";
+      const alwaysInject = input.alwaysInject ?? dup?.alwaysInject ?? false;
+      const apply = alwaysInject
         ? " [always applied]"
         : " [recalled when relevant]";
       return {
         summary: `${dup ? "Update an existing memory" : "Remember"} (${where})${apply}: ${input.recallHint}`,
         payload: input,
+        ...(dup
+          ? {
+              diff: computeFieldDiff({
+                before: {
+                  recallHint: dup.recallHint,
+                  content: dup.content,
+                  tags: dup.tags ?? [],
+                  alwaysInject: dup.alwaysInject,
+                },
+                after: {
+                  recallHint: input.recallHint,
+                  content: input.content,
+                  tags: input.tags ?? dup.tags ?? [],
+                  alwaysInject,
+                },
+              }),
+            }
+          : {}),
       };
     },
-    async execute({ input, principal }) {
+    async execute({ input, principal, transport }) {
       await assertCanWriteSystem({ input, principal });
       const { row, updated } = await store.saveOrUpdate({
         ownerId: ownerIdOf(principal),
@@ -264,13 +331,15 @@ export function createMemoryTools({
         content: input.content,
         tags: input.tags,
         alwaysInject: input.alwaysInject,
+        author: await authorOf({ input, principal, transport }),
       });
       return { id: row.id, updated };
     },
   };
 
   const deleteMemory: RegisteredAiTool<{ id: string }, { deleted: boolean }> = {
-    name: "ai.deleteMemory",
+    id: aiMemoryTools.deleteMemory.id,
+    label: "Delete a memory",
     description:
       "Delete a saved memory that is stale or wrong (find its id with {{tool:ai.searchMemory}}). " +
       "Always requires human confirmation. Prefer {{tool:ai.saveMemory}} to supersede a drifting " +
@@ -278,11 +347,14 @@ export function createMemoryTools({
     effect: "destructive",
     input: z.object({ id: z.string() }),
     requiredAccessRules: [MEMORY_MANAGE],
+    names: {
+      id: { noun: "memory", read: { procedure: "listMemories", items: "memories", label: "\"{current.content}\"" } },
+    },
     async dryRun({ input, principal }): Promise<AiProposalPreview<{ id: string }>> {
       const row = await store.findById(input.id);
       if (!row) {
         return {
-          summary: `Delete memory ${input.id} (not found — may already be gone)`,
+          summary: "Delete a memory (it was not found and may already be gone)",
           payload: input,
         };
       }
@@ -301,7 +373,7 @@ export function createMemoryTools({
       return {
         summary: visible
           ? `Delete memory (${row.scope}): ${row.recallHint}`
-          : `Delete memory ${input.id}`,
+          : "Delete a memory",
         payload: input,
       };
     },

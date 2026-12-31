@@ -1,19 +1,11 @@
-import type { AuthUser, RpcClient } from "@checkstack/backend-api";
-import type { AiTool } from "@checkstack/ai-common";
+import { createOwnedRegistry } from "@checkstack/backend-api";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import { toProviderToolName } from "./tool-name";
-import { resolveAiToolPlaceholders } from "@checkstack/common";
-
-/**
- * A tool whose executors run with a Checkstack {@link AuthUser} principal and
- * receive a USER-SCOPED {@link RpcClient} (bound to the originating user) for any
- * plugin call - so handler-side authz + per-resource/team scoping always apply.
- */
-export type RegisteredAiTool<TInput = unknown, TOutput = unknown> = AiTool<
-  TInput,
-  TOutput,
-  AuthUser,
-  RpcClient
->;
+import {
+  mintToolName,
+  resolveAiToolPlaceholders,
+  type ToolName,
+} from "@checkstack/common";
 
 /** A `{{tool:...}}` reference in a description that no registered tool answers to. */
 export interface UnresolvedToolPlaceholder {
@@ -45,7 +37,17 @@ export interface AiToolRegistry {
    * default `<plugin>.<procedureKey>` of a projected tool that overrides its
    * name).
    */
-  register(tool: RegisteredAiTool, options?: { aliases?: string[] }): void;
+  register(
+    tool: RegisteredAiTool,
+    options?: {
+      aliases?: string[];
+      /**
+       * The contributing plugin: its tools leave the registry when it is
+       * uninstalled. Defaults to the AI platform's own `ai` plugin.
+       */
+      owner?: { pluginId: string };
+    },
+  ): void;
   /**
    * Point an extra dotted name at an already-registered tool. A no-op when the
    * name already resolves (a real tool or alias always wins) or the target is
@@ -57,15 +59,21 @@ export interface AiToolRegistry {
   /** Every alias and the canonical tool name it points at (for the surface guard). */
   listAliases(): ReadonlyMap<string, string>;
   /** Remove a tool (by provider-safe name). Returns whether it existed. */
-  unregister(name: string): boolean;
+  unregister(name: ToolName): boolean;
   getTools(): RegisteredAiTool[];
-  getTool(name: string): RegisteredAiTool | undefined;
-  hasTool(name: string): boolean;
+  getTool(name: ToolName): RegisteredAiTool | undefined;
+  /**
+   * Look a tool up by ANY spelling (`incident.list`, `incident_list`, an
+   * alias): the entry point for a name that came from outside (a model, an MCP
+   * client, a stored proposal), which is not yet a {@link ToolName}.
+   */
+  findTool(name: string): RegisteredAiTool | undefined;
+  hasTool(name: ToolName): boolean;
   /**
    * Map any spelling of a tool name (`incident.list`, `incident_list`, or a
    * registered alias) to the canonical provider-safe registry name.
    */
-  resolveName(name: string): string | undefined;
+  resolveName(name: string): ToolName | undefined;
   /**
    * Resolve `{{tool:...}}` placeholders in every tool description, from the
    * description each tool was REGISTERED with, so it is safe to call again after
@@ -74,21 +82,42 @@ export interface AiToolRegistry {
   finalizeDescriptions(): UnresolvedToolPlaceholder[];
 }
 
-export function createAiToolRegistry(): AiToolRegistry {
-  const tools = new Map<string, RegisteredAiTool>();
-  /** The description as registered (with placeholders), by canonical name. */
-  const rawDescriptions = new Map<string, string>();
-  const aliases = new Map<string, string>();
+/** The owner of a tool registered without one (the AI platform's own tools). */
+const PLATFORM_OWNER = { pluginId: "ai" } as const;
 
-  const resolveName = (name: string): string | undefined => {
+export function createAiToolRegistry(): AiToolRegistry {
+  // The key is the provider-safe tool name, stored as given ("global" mode):
+  // tool names are persisted in memories, skills and conversations and a
+  // contract author may name a projected tool outside its plugin (the triage
+  // `getIssues` tool is `system.issues`). Hand-authored tools are verified
+  // against the contributing plugin by the extension point
+  // (`createRegistryExtensionPoints`); a duplicate name always throws, naming
+  // both plugins.
+  const store = createOwnedRegistry<RegisteredAiTool>({
+    name: "ai.tool",
+    idMode: "global", notNamespaced: "tool names are checked against the plugin by the extension point",
+    idOf: (tool) => tool.id,
+    onRemoved: (entry) => {
+      const name = mintToolName(entry.id);
+      rawDescriptions.delete(name);
+      for (const [alias, target] of aliases) {
+        if (target === name) aliases.delete(alias);
+      }
+    },
+  });
+  /** The description as registered (with placeholders), by canonical name. */
+  const rawDescriptions = new Map<ToolName, string>();
+  const aliases = new Map<string, ToolName>();
+
+  const resolveName = (name: string): ToolName | undefined => {
     // A real tool name always outranks an alias: a procedure's default
     // `<plugin>.<key>` spelling must never hijack the tool an author explicitly
     // named that (e.g. `logstream.listStreams` is the picker tool even though
     // the `listStreams` procedure carries another name).
-    const normalized = name.replaceAll(".", "_");
-    if (tools.has(normalized)) return normalized;
+    const normalized = mintToolName(name.replaceAll(".", "_"));
+    if (store.has(normalized)) return normalized;
     const aliased = aliases.get(name);
-    return aliased !== undefined && tools.has(aliased) ? aliased : undefined;
+    return aliased !== undefined && store.has(aliased) ? aliased : undefined;
   };
 
   return {
@@ -96,13 +125,11 @@ export function createAiToolRegistry(): AiToolRegistry {
       // Map to the provider-safe name (e.g. `incident.list` -> `incident_list`)
       // and key the registry on it, so the name sent to the model and the name
       // it echoes back both match this entry. Throws on an illegal name.
-      const name = toProviderToolName(tool.name);
-      if (tools.has(name)) {
-        throw new Error(
-          `AI tool ${name} already registered - likely a duplicate registration.`,
-        );
-      }
-      tools.set(name, name === tool.name ? tool : { ...tool, name });
+      const name = toProviderToolName(tool.id);
+      store.register({
+        owner: options?.owner ?? PLATFORM_OWNER,
+        definition: name === tool.id ? tool : { ...tool, id: name },
+      });
       rawDescriptions.set(name, tool.description);
       for (const alias of options?.aliases ?? []) {
         aliases.set(alias, name);
@@ -126,32 +153,34 @@ export function createAiToolRegistry(): AiToolRegistry {
       return new Map(aliases);
     },
 
-    unregister(name: string): boolean {
-      const existed = tools.delete(name);
-      rawDescriptions.delete(name);
-      for (const [alias, target] of aliases) {
-        if (target === name) aliases.delete(alias);
-      }
-      return existed;
+    unregister(name: ToolName): boolean {
+      return store.unregister({ id: name });
     },
 
     getTools(): RegisteredAiTool[] {
-      return [...tools.values()];
+      return store.list();
     },
 
-    getTool(name: string): RegisteredAiTool | undefined {
-      return tools.get(name);
+    getTool(name: ToolName): RegisteredAiTool | undefined {
+      return store.get(name);
     },
 
-    hasTool(name: string): boolean {
-      return tools.has(name);
+    findTool(name: string): RegisteredAiTool | undefined {
+      const resolved = resolveName(name);
+      return resolved === undefined ? undefined : store.get(resolved);
+    },
+
+    hasTool(name: ToolName): boolean {
+      return store.has(name);
     },
 
     resolveName,
 
     finalizeDescriptions(): UnresolvedToolPlaceholder[] {
       const unresolved: UnresolvedToolPlaceholder[] = [];
-      for (const [name, tool] of tools) {
+      for (const entry of store.entries()) {
+        const name = mintToolName(entry.id);
+        const tool = entry.definition;
         const raw = rawDescriptions.get(name) ?? tool.description;
         const resolved = resolveAiToolPlaceholders({
           text: raw,
@@ -161,7 +190,8 @@ export function createAiToolRegistry(): AiToolRegistry {
           unresolved.push({ toolName: name, reference });
         }
         if (resolved.text !== tool.description) {
-          tools.set(name, { ...tool, description: resolved.text });
+          // The entry is the registry's live record: swap in the resolved copy.
+          entry.definition = { ...tool, description: resolved.text };
         }
       }
       return unresolved;

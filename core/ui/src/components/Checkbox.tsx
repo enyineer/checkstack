@@ -11,7 +11,8 @@ interface CheckboxProps extends React.InputHTMLAttributes<HTMLInputElement> {
  * overlaid (transparent) on the styled visual box. This gives it the checkbox
  * ARIA role, Space-to-toggle, a focus-visible ring, and - crucially - lets a
  * wrapping `<label>` forward clicks to it (a plain styled `<div>` can do none of
- * that). `className` styles the visual box, preserving existing call sites.
+ * that). With a finger the input reaches 44 by 44 px around the box, which keeps
+ * its size. `className` styles the visual box, preserving existing call sites.
  */
 export const Checkbox: React.FC<CheckboxProps> = ({
   className,
@@ -41,6 +42,7 @@ export const Checkbox: React.FC<CheckboxProps> = ({
         onChange={(e) => !disabled && onCheckedChange?.(e.target.checked)}
         className={cn(
           "peer absolute inset-0 z-10 m-0 cursor-pointer opacity-0",
+          "[@media(pointer:coarse)]:inset-auto [@media(pointer:coarse)]:left-1/2 [@media(pointer:coarse)]:top-1/2 [@media(pointer:coarse)]:size-11 [@media(pointer:coarse)]:-translate-x-1/2 [@media(pointer:coarse)]:-translate-y-1/2",
           disabled && "cursor-not-allowed",
         )}
       />

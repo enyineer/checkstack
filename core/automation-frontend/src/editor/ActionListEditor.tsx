@@ -1,25 +1,14 @@
 import React from "react";
-import {
-  DndContext,
-  type DragEndEvent,
-  PointerSensor,
-  closestCenter,
-  useSensor,
-  useSensors,
-} from "@dnd-kit/core";
-import {
-  SortableContext,
-  arrayMove,
-  useSortable,
-  verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
+import { StepList, useOpenStepHere, useStepList } from "@checkstack/ui";
 import type {
   ActionInput,
   ActionPath,
+  ConditionGuardInput,
   ActionPathStep,
 } from "@checkstack/automation-common";
+import { makeOutcomeCondition } from "./outcomes.logic";
 import {
+  actionDisplayName,
   assignDefaultIds,
   collectActionIds,
   duplicateAction,
@@ -27,8 +16,10 @@ import {
   makeProviderAction,
 } from "./action-helpers";
 import { ActionEditor } from "./ActionEditor";
-import { AddActionDialog } from "./AddActionDialog";
+import { AddItemButton } from "./AddItemDialog";
+import { defaultForKind } from "./condition-kind";
 import { useAutomationDefinitionContext } from "./AutomationDefinitionContext";
+import { useAutomationRegistry } from "./registry-context";
 
 type Slot = ActionPathStep["slot"];
 
@@ -47,26 +38,22 @@ export interface ActionListEditorProps {
   disabled?: boolean;
 }
 
-let idCounter = 0;
-const nextId = (): string => {
-  idCounter += 1;
-  return `act-${idCounter}`;
-};
-
 /**
- * Sortable list of actions. The hard parts:
+ * Sortable list of actions, built on the shared `StepList` (`@checkstack/ui`):
  *
- *   1. **Drag-to-reorder** — we pair every value-slot with a stable
- *      `string` id (kept in a parallel array). Reorders shuffle both
- *      arrays together; edits don't touch the id array, so each card's
- *      expanded-state survives parent re-renders.
+ *   1. **Reorder** - drag, keyboard (Space, arrows) and explicit Move up /
+ *      Move down buttons, announced to screen readers. Every step has a stable
+ *      client-side key (`useStableKeys`: follows the step object across edits,
+ *      deletes, reorders and undo, never written into the definition). It is
+ *      the React key, the drag id and the editor panel's item id, so the open
+ *      step stays open whatever happens to its siblings.
  *
- *   2. **Path computation** — each child's `ActionPath` is the parent
+ *   2. **Path computation** - each child's `ActionPath` is the parent
  *      path plus a final segment describing the child's position. The
  *      segment's `slot` comes from `slotForChildren`; the `index` is
  *      the child's position in the array.
  *
- *   3. **Add menu** — `AddActionDialog` lets the operator decide the
+ *   3. **Add menu** - the shared Add dialog lets the operator decide the
  *      step's type up front: a concrete provider action (preset via
  *      `makeProviderAction`) or a structural building block. Composite
  *      kinds start with an empty child list, which the operator fills via
@@ -80,34 +67,24 @@ export const ActionListEditor: React.FC<ActionListEditorProps> = ({
   disabled,
 }) => {
   const { definition } = useAutomationDefinitionContext();
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-  );
+  const { actions } = useAutomationRegistry();
+  const openItemHere = useOpenStepHere();
 
-  // Parallel id array; kept in sync with `value`'s length so reorders +
-  // add + delete are stable, while in-place edits don't churn keys.
-  const [ids, setIds] = React.useState<string[]>(() => value.map(() => nextId()));
-  React.useEffect(() => {
-    setIds((current) => {
-      if (current.length === value.length) return current;
-      if (current.length < value.length) {
-        return [
-          ...current,
-          ...Array.from({ length: value.length - current.length }, nextId),
-        ];
-      }
-      return current.slice(0, value.length);
-    });
-  }, [value.length]);
-
-  const handleDragEnd = (event: DragEndEvent) => {
-    if (!event.over || event.active.id === event.over.id) return;
-    const oldIndex = ids.indexOf(String(event.active.id));
-    const newIndex = ids.indexOf(String(event.over.id));
-    if (oldIndex === -1 || newIndex === -1) return;
-    setIds(arrayMove(ids, oldIndex, newIndex));
-    onChange(arrayMove(value, oldIndex, newIndex));
-  };
+  const list = useStepList<ActionInput>({
+    steps: value,
+    onStepsChange: onChange,
+    keyPrefix: "act",
+    noun: "Step",
+    // Clone with FRESH ids deduped against every id in the automation so the
+    // copy never collides with the original (or any sibling/nested step).
+    cloneStep: ({ step }) =>
+      duplicateAction(step, collectActionIds(definition.actions)),
+    getLabel: ({ step }) =>
+      actionDisplayName(
+        step,
+        (qualified) => actions.find((a) => a.qualifiedId === qualified)?.displayName,
+      ),
+  });
 
   const childPathAt = (index: number): ActionPath => [
     ...parentPath,
@@ -125,104 +102,83 @@ export const ActionListEditor: React.FC<ActionListEditorProps> = ({
     // rename them in the card.
     const taken = collectActionIds(definition.actions);
     const [fresh] = assignDefaultIds([action], taken);
-    onChange([...value, fresh!]);
-    setIds((current) => [...current, nextId()]);
-  };
-
-  const duplicateStep = (index: number): void => {
-    const original = value[index];
-    if (!original) return;
-    // Clone with FRESH ids deduped against every id in the automation so the
-    // copy never collides with the original (or any sibling/nested step).
-    const taken = collectActionIds(definition.actions);
-    const clone = duplicateAction(original, taken);
-    // Insert directly after the original, keeping the parallel `ids` array in
-    // lockstep so each card's stable React key / drag id stays aligned.
-    const nextValue = [
-      ...value.slice(0, index + 1),
-      clone,
-      ...value.slice(index + 1),
-    ];
-    onChange(nextValue);
-    setIds((current) => [
-      ...current.slice(0, index + 1),
-      nextId(),
-      ...current.slice(index + 1),
-    ]);
+    const stableId = list.append(fresh!);
+    // Open the new step's editor right away.
+    openItemHere({ itemId: `action:${stableId}`, rowId: stableId });
   };
 
   return (
     <div className="space-y-2">
-      <DndContext
-        sensors={sensors}
-        collisionDetection={closestCenter}
-        onDragEnd={handleDragEnd}
-      >
-        <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-          {value.map((action, index) => (
-            <SortableActionItem
-              key={ids[index]}
-              id={ids[index]!}
-              value={action}
-              onChange={(next) => {
-                const list = [...value];
-                list[index] = next;
-                onChange(list);
-              }}
-              onDelete={() => {
-                onChange(value.filter((_, i) => i !== index));
-                setIds((current) => current.filter((_, i) => i !== index));
-              }}
-              onDuplicate={disabled ? undefined : () => duplicateStep(index)}
-              path={childPathAt(index)}
-              definition={definition}
-              disabled={disabled}
-            />
-          ))}
-        </SortableContext>
-      </DndContext>
-      {value.length === 0 && (
-        <p className="text-xs italic text-muted-foreground">No steps yet.</p>
-      )}
-      <AddActionDialog
+      <StepList
+        list={list}
         disabled={disabled}
-        onAddKind={(kind) => appendStep(makeEmptyAction(kind))}
-        onAddAction={(qualifiedId) => appendStep(makeProviderAction(qualifiedId))}
+        emptyState={
+          <p className="text-xs text-muted-foreground">
+            No steps yet. Add what should happen, for example send a notification
+            or create a ticket.
+          </p>
+        }
+        renderStep={({
+          step,
+          index,
+          stepKey,
+          dragHandleProps,
+          reorder,
+          onStepChange: onStepChange,
+          onDelete,
+          onDuplicate,
+        }) => (
+          <ActionEditor
+            value={step}
+            onChange={onStepChange}
+            onDelete={onDelete}
+            onDuplicate={onDuplicate}
+            path={childPathAt(index)}
+            definition={definition}
+            stableId={stepKey}
+            dragHandleProps={dragHandleProps}
+            reorder={reorder}
+            disabled={disabled}
+          />
+        )}
       />
-    </div>
-  );
-};
-
-const SortableActionItem: React.FC<{
-  id: string;
-  value: ActionInput;
-  onChange: (next: ActionInput) => void;
-  onDelete: () => void;
-  onDuplicate?: () => void;
-  path: ActionPath;
-  definition: Parameters<typeof ActionEditor>[0]["definition"];
-  disabled?: boolean;
-}> = ({ id, value, onChange, onDelete, onDuplicate, path, definition, disabled }) => {
-  const sortable = useSortable({ id });
-  const style: React.CSSProperties = {
-    transform: CSS.Transform.toString(sortable.transform),
-    transition: sortable.transition,
-  };
-  return (
-    <div ref={sortable.setNodeRef} style={style}>
-      <ActionEditor
-        value={value}
-        onChange={onChange}
-        onDelete={onDelete}
-        onDuplicate={onDuplicate}
-        path={path}
-        definition={definition}
-        stableId={id}
-        dragHandleProps={{
-          ...sortable.attributes,
-          ...sortable.listeners,
-        }}
+      <AddItemButton
+        label="Add step"
+        addPoint="actions"
         disabled={disabled}
+        onAdd={(payload) => {
+          switch (payload.type) {
+            case "provider-action": {
+              appendStep(makeProviderAction(payload.qualifiedId));
+              break;
+            }
+            case "action-kind": {
+              appendStep(makeEmptyAction(payload.kind));
+              break;
+            }
+            case "condition": {
+              // A condition picked inside actions becomes a condition step
+              // that stops the run unless it holds.
+              const guard = makeEmptyAction("condition") as ConditionGuardInput;
+              appendStep({ ...guard, condition: defaultForKind(payload.kind) });
+              break;
+            }
+            case "outcome-condition": {
+              const guard = makeEmptyAction("condition") as ConditionGuardInput;
+              appendStep({
+                ...guard,
+                condition: makeOutcomeCondition({
+                  outcomeId: payload.outcomeId,
+                  target: payload.target,
+                }),
+              });
+              break;
+            }
+            default: {
+              break;
+            }
+          }
+        }}
       />
     </div>
   );

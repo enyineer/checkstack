@@ -36,9 +36,9 @@ If your plugin stores state on infrastructure SHARED across instances - a redis 
 
 > [!IMPORTANT]
 > Namespace rather than suppress. A secondary instance keeps all user-visible
-> behaviour running - notifications, integrations, AI, health-check probes - so
+> behavior running - notifications, integrations, AI, health-check probes - so
 > that those surfaces are actually testable in a preview. Only the shared KEYS
-> change, never the behaviour.
+> change, never the behavior.
 
 Two things need NO namespacing:
 
@@ -69,12 +69,28 @@ The plugin resolves `coreServices.instanceRuntime` at init and composes the effe
 
 ## Cache providers
 
-The default cache is the in-process memory provider, which is per-process and therefore already isolated between instances - no namespacing needed. A SHARED cache provider (e.g. a future redis-backed cache) MUST namespace its keys exactly as BullMQ does: fold `instanceRuntime.namespace` into the key prefix its provider builds. See [cache-system](/checkstack/developer-guide/backend/cache-system/).
+The default cache is the in-process memory provider, which is per-process and therefore already isolated between instances - no namespacing needed. The Redis cache provider is shared, so it namespaces its keys as BullMQ does. A shared provider you write MUST do the same: fold `instanceRuntime.namespace` into the key prefix its provider builds. See [cache-system](/checkstack/developer-guide/backend/cache-system/).
+
+## Dev state outside the checkout
+
+In development, the backend starts through `core/backend/src/dev.ts` (`bun run dev`, the cockpit and the PR preview). It keeps the two large on-disk caches out of the repository:
+
+- `CHECKSTACK_RUNTIME_PLUGINS_DIR`: runtime plugin installs.
+- `CHECKSTACK_DATA_DIR`: the script-package store and other backend data.
+
+Both are full `node_modules` trees. Inside the checkout, installing or uninstalling a plugin made the Vite dev server process every one of those file changes and stop answering for many seconds. The dev entry points them at the user cache, one folder per checkout and instance namespace:
+
+```bash
+~/.cache/checkstack/dev/<checkout>-<hash>/<namespace or "default">/runtime_plugins
+~/.cache/checkstack/dev/<checkout>-<hash>/<namespace or "default">/data
+```
+
+`XDG_CACHE_HOME` replaces `~/.cache` when set, and an explicit `CHECKSTACK_RUNTIME_PLUGINS_DIR` or `CHECKSTACK_DATA_DIR` in the environment wins. Both folders are caches rebuilt from the database, so deleting them is safe. The PR preview uses its own namespace folder and seeds its package store from the dev one; `bun run preview:prs --wipe` removes it. Production is unchanged: the Docker image and a plain `bun src/index.ts` use the configured paths or the defaults under the working directory.
 
 ## Checklist for a new shared-infra plugin
 
 1. Resolve `coreServices.instanceRuntime` in `registerInit`'s `deps`.
 2. Fold `instanceRuntime.namespace` into every key/name you place on shared infrastructure (prefixes, topics, consumer groups).
-3. Leave default-instance behaviour byte-for-byte unchanged when the namespace is empty.
-4. Keep user-visible behaviour running; only the shared keys change.
+3. Leave default-instance behavior byte-for-byte unchanged when the namespace is empty.
+4. Keep user-visible behavior running; only the shared keys change.
 5. If a resource genuinely cannot be namespaced, pause it under a non-default namespace and surface that clearly.

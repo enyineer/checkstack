@@ -1,0 +1,10 @@
+{
+  "package": "@checkstack/command-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "default": "const"
+    }
+  },
+  "patterns": []
+}

@@ -1,6 +1,6 @@
+import { z } from "zod";
+import { defineCollectorResult, Versioned } from "@checkstack/common";
 import {
-  Versioned,
-  z,
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
@@ -8,13 +8,15 @@ import {
   VersionedAggregated,
   aggregatedAverage,
   type InferAggregatedResult,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultNumber,
   healthResultString,
 } from "@checkstack/healthcheck-common";
-import { pluginMetadata } from "../plugin-metadata";
-import type { JenkinsTransportClient } from "../transport-client";
+import {
+  jenkinsTransportPlugin,
+  type JenkinsTransportClient,
+} from "../transport-client";
 
 // ============================================================================
 // CONFIGURATION SCHEMA
@@ -31,12 +33,12 @@ export type ServerInfoConfig = z.infer<typeof serverInfoConfigSchema>;
 const serverInfoResultSchema = z.object({
   jenkinsVersion: healthResultString({
     "x-chart-type": "text",
-    "x-chart-label": "Jenkins Version",
+    "x-chart-label": "Jenkins version",
     "x-anomaly-enabled": false,
   }),
   mode: healthResultString({
     "x-chart-type": "text",
-    "x-chart-label": "Server Mode",
+    "x-chart-label": "Server mode",
     "x-anomaly-enabled": false,
   }),
   // Echo of provisioned capacity: near-constant, so a baseline is
@@ -49,7 +51,7 @@ const serverInfoResultSchema = z.object({
   }),
   usableWorkers: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Usable Workers",
+    "x-chart-label": "Usable workers",
     "x-anomaly-enabled": false,
     "x-chart-priority": 90,
   }),
@@ -58,7 +60,7 @@ const serverInfoResultSchema = z.object({
   // false-positive risk, so off by default.
   totalJobs: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Total Jobs",
+    "x-chart-label": "Total jobs",
     "x-anomaly-enabled": false,
     "x-chart-priority": 90,
   }),
@@ -78,7 +80,7 @@ const serverInfoAggregatedFields = {
   // Echo of provisioned capacity; near-constant, no meaningful baseline.
   avgExecutors: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Executors",
+    "x-chart-label": "Avg executors",
     "x-anomaly-enabled": false,
     "x-chart-priority": 90,
   }),
@@ -86,7 +88,7 @@ const serverInfoAggregatedFields = {
   // stable baseline and no good/bad direction.
   avgTotalJobs: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Jobs",
+    "x-chart-label": "Avg jobs",
     "x-anomaly-enabled": false,
     "x-chart-priority": 90,
   }),
@@ -101,6 +103,19 @@ export type ServerInfoAggregatedResult = InferAggregatedResult<
 // SERVER INFO COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const serverInfoResultContract = defineCollectorResult({
+  schema: serverInfoResultSchema,
+  assertable: {
+    jenkinsVersion: { label: "Jenkins version", symptom: "runs an unexpected version", kind: "string" },
+    mode: { label: "Server mode", symptom: "runs in an unexpected mode", kind: "string" },
+    numExecutors: { label: "Executors", symptom: "has an unexpected number of executors", kind: "number" },
+    usableWorkers: { label: "Usable workers", symptom: "has too few usable workers", kind: "number" },
+    totalJobs: { label: "Total jobs", symptom: "has an unexpected number of jobs", kind: "number" },
+    uptime: { label: "Uptime", symptom: "has an unexpected uptime", kind: "number", unit: "hours" },
+  },
+});
+
 /**
  * Built-in collector for Jenkins server information.
  * Fetches basic server health metrics via /api/json.
@@ -109,16 +124,18 @@ export class ServerInfoCollector implements CollectorStrategy<
   JenkinsTransportClient,
   ServerInfoConfig,
   ServerInfoResult,
-  ServerInfoAggregatedResult
+  typeof serverInfoAggregatedFields
 > {
   id = "server-info";
-  displayName = "Server Info";
+  label = "Server info";
+  instanceNoun = { singular: "server", plural: "servers" };
   description = "Collects Jenkins server information and health metrics";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [jenkinsTransportPlugin];
 
   config = new Versioned({ version: 1, schema: serverInfoConfigSchema });
   result = new Versioned({ version: 1, schema: serverInfoResultSchema });
+  resultContract = serverInfoResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: serverInfoAggregatedFields,
@@ -169,18 +186,24 @@ export class ServerInfoCollector implements CollectorStrategy<
     };
   }
 
-  mergeResult(
-    existing: ServerInfoAggregatedResult | undefined,
-    run: HealthCheckRunForAggregation<ServerInfoResult>,
-  ): ServerInfoAggregatedResult {
+  mergeResult({
+    existing,
+    run,
+  }: {
+    existing: ServerInfoAggregatedResult | undefined;
+    run: HealthCheckRunForAggregation<ServerInfoResult>;
+  }): ServerInfoAggregatedResult {
     const metadata = run.metadata;
 
     return {
-      avgExecutors: mergeAverage(
-        existing?.avgExecutors,
-        metadata?.numExecutors,
-      ),
-      avgTotalJobs: mergeAverage(existing?.avgTotalJobs, metadata?.totalJobs),
+      avgExecutors: mergeAverage({
+        existing: existing?.avgExecutors,
+        value: metadata?.numExecutors,
+      }),
+      avgTotalJobs: mergeAverage({
+        existing: existing?.avgTotalJobs,
+        value: metadata?.totalJobs,
+      }),
     };
   }
 }

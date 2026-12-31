@@ -1,4 +1,4 @@
-import type { Expr, TemplateNode } from "./ast";
+import type { Expr } from "./ast";
 import {
   TemplateRenderError,
   UnknownFilterError,
@@ -43,7 +43,7 @@ export function render(
 ): string {
   const filters = options.filters ?? createDefaultFilterRegistry();
   let out = "";
-  const nodes = template.nodes as TemplateNode[];
+  const nodes = template.nodes;
   for (const node of nodes) {
     if (node.kind === "text") {
       out += node.value;

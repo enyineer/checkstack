@@ -21,7 +21,7 @@ const conn = {
 };
 
 describe("coerceConversationModel (P4 review item 1 — server-side model control)", () => {
-  test("honours an allowlisted model", async () => {
+  test("honors an allowlisted model", async () => {
     const model = await coerceConversationModel({
       integrations: lister([conn]),
       integrationId: conn.connectionId,

@@ -1,5 +1,5 @@
 import type { ScopedQueryRunner } from "@checkstack/backend-api";
-import { and, asc, gte, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, between, desc, gte, inArray, lt, sql } from "drizzle-orm";
 import type { BucketGrain } from "@checkstack/metricstream-common";
 import * as schema from "../schema";
 import { metricMinuteBuckets, metricHourlyBuckets } from "../schema";
@@ -25,6 +25,15 @@ export interface MinuteBucketDelta {
 
 function bucketTable(grain: BucketGrain) {
   return grain === "hour" ? metricHourlyBuckets : metricMinuteBuckets;
+}
+
+/**
+ * Condition: the bucket holds real numbers. A NaN or an infinite value makes the
+ * sum of its bucket one too, and no chart, average or rule can use that bucket.
+ * (`NaN` is above every number in PostgreSQL.)
+ */
+export function isFiniteBucket(table: ReturnType<typeof bucketTable>) {
+  return between(table.sum, -Number.MAX_VALUE, Number.MAX_VALUE);
 }
 
 /**
@@ -119,6 +128,7 @@ export async function readWindowAggregate({
       inArray(table.seriesId, part),
       gte(table.bucketStart, from),
       lt(table.bucketStart, to),
+      isFiniteBucket(table),
     );
     const [agg] = await runner
       .select({
@@ -202,6 +212,7 @@ export async function readPerSeriesWindowAggregates({
           inArray(table.seriesId, part),
           gte(table.bucketStart, from),
           lt(table.bucketStart, to),
+          isFiniteBucket(table),
         ),
       )
       .groupBy(table.seriesId);
@@ -303,6 +314,7 @@ export async function countDistinctSeriesWithData({
             inArray(table.seriesId, part),
             gte(table.bucketStart, range.from),
             lt(table.bucketStart, range.to),
+            isFiniteBucket(table),
           ),
         );
       for (const r of rows) found.add(r.seriesId);
@@ -355,6 +367,7 @@ export async function readCumulativePoints({
           inArray(table.seriesId, part),
           gte(table.bucketStart, from),
           lt(table.bucketStart, to),
+          isFiniteBucket(table),
         ),
       )
       .orderBy(asc(table.seriesId), asc(table.bucketStart));
@@ -370,180 +383,56 @@ export async function readCumulativePoints({
   return out;
 }
 
+/** How far before a window its baseline is looked for, per tier. */
+export const BASELINE_LOOKBACK_MS: Record<BucketGrain, number> = {
+  minute: 3_600_000,
+  // An hourly bucket starts up to an hour before its last sample.
+  hour: 2 * 3_600_000,
+};
+
 /**
- * Roll a range of minute buckets up into hourly buckets, in ONE set-based upsert
- * per bounded batch (the logstream rollup lesson). Folds `count/sum/deltaSum`
- * additively, `min = least`, `max = greatest`, and `last`/`last_ts` with the
- * same latest-lastTs-wins rule as the minute upsert. Returns the number of
- * minute rows folded (so the caller can loop until a batch is empty). The caller
- * deletes the folded minute rows separately (retention) after the hourly write
- * commits.
+ * The last point of every series BEFORE a window, whichever tier holds it: what
+ * the first value inside the window is compared with. A series that reported
+ * nothing in the last hour before the window has none.
  */
-export async function rollupMinuteToHourly({
-  runner,
-  olderThan,
-  limit,
-}: {
-  runner: Runner;
-  /** Fold minute buckets with `bucketStart < olderThan` (typically the min-retention cutoff). */
-  olderThan: Date;
-  limit: number;
-}): Promise<number> {
-  const source = await runner
-    .select({
-      seriesId: metricMinuteBuckets.seriesId,
-      bucketStart: metricMinuteBuckets.bucketStart,
-      count: metricMinuteBuckets.count,
-      sum: metricMinuteBuckets.sum,
-      min: metricMinuteBuckets.min,
-      max: metricMinuteBuckets.max,
-      last: metricMinuteBuckets.last,
-      lastTs: metricMinuteBuckets.lastTs,
-      deltaSum: metricMinuteBuckets.deltaSum,
-    })
-    .from(metricMinuteBuckets)
-    .where(lt(metricMinuteBuckets.bucketStart, olderThan))
-    .orderBy(asc(metricMinuteBuckets.bucketStart))
-    .limit(limit);
-  if (source.length === 0) return 0;
-
-  // Pre-aggregate minute rows that fold into the SAME hourly bucket within this
-  // batch. Postgres rejects an ON CONFLICT whose one statement proposes two rows
-  // with the same conflict target, so the reduction MUST happen here in JS (with
-  // the same fold rules the SQL upsert applies against existing hourly rows):
-  // count/sum/deltaSum add, min=least, max=greatest, last=latest-lastTs-wins.
-  const byBucket = new Map<
-    string,
-    (typeof metricHourlyBuckets)["$inferInsert"]
-  >();
-  for (const r of source) {
-    const hourStart = new Date(
-      Math.floor(r.bucketStart.getTime() / 3_600_000) * 3_600_000,
-    );
-    const key = `${r.seriesId} ${hourStart.getTime()}`;
-    const existing = byBucket.get(key);
-    if (!existing) {
-      byBucket.set(key, {
-        seriesId: r.seriesId,
-        bucketStart: hourStart,
-        count: Number(r.count),
-        sum: r.sum,
-        min: r.min,
-        max: r.max,
-        last: r.last,
-        lastTs: r.lastTs,
-        deltaSum: r.deltaSum,
-      });
-      continue;
-    }
-    existing.count = Number(existing.count) + Number(r.count);
-    existing.sum = Number(existing.sum) + r.sum;
-    existing.min = Math.min(Number(existing.min), r.min);
-    existing.max = Math.max(Number(existing.max), r.max);
-    existing.deltaSum = Number(existing.deltaSum) + r.deltaSum;
-    if (r.lastTs >= (existing.lastTs as Date)) {
-      existing.last = r.last;
-      existing.lastTs = r.lastTs;
-    }
-  }
-  const rows = [...byBucket.values()];
-  for (const part of chunk({ items: rows, size: STORAGE_CHUNK_SIZE })) {
-    await runner
-      .insert(metricHourlyBuckets)
-      .values(part)
-      .onConflictDoUpdate({
-        target: [metricHourlyBuckets.seriesId, metricHourlyBuckets.bucketStart],
-        set: {
-          count: sql`${metricHourlyBuckets.count} + excluded."count"`,
-          sum: sql`${metricHourlyBuckets.sum} + excluded."sum"`,
-          min: sql`least(${metricHourlyBuckets.min}, excluded."min")`,
-          max: sql`greatest(${metricHourlyBuckets.max}, excluded."max")`,
-          deltaSum: sql`${metricHourlyBuckets.deltaSum} + excluded.delta_sum`,
-          last: sql`case when excluded.last_ts >= ${metricHourlyBuckets.lastTs} then excluded."last" else ${metricHourlyBuckets.last} end`,
-          lastTs: sql`greatest(${metricHourlyBuckets.lastTs}, excluded.last_ts)`,
-        },
-      });
-  }
-  return source.length;
-}
-
-/** Delete minute buckets older than `cutoff`, in a bounded batch. Returns rows deleted. */
-export async function deleteExpiredMinuteBuckets({
-  runner,
-  cutoff,
-  limit,
-}: {
-  runner: Runner;
-  cutoff: Date;
-  limit: number;
-}): Promise<number> {
-  const doomed = await runner
-    .select({
-      seriesId: metricMinuteBuckets.seriesId,
-      bucketStart: metricMinuteBuckets.bucketStart,
-    })
-    .from(metricMinuteBuckets)
-    .where(lt(metricMinuteBuckets.bucketStart, cutoff))
-    .limit(limit);
-  if (doomed.length === 0) return 0;
-  // Delete by the exact (seriesId, bucketStart) pairs found, so the batch bound
-  // holds even under concurrent writes.
-  for (const part of chunk({ items: doomed, size: STORAGE_CHUNK_SIZE })) {
-    await runner.delete(metricMinuteBuckets).where(
-      sql`(${metricMinuteBuckets.seriesId}, ${metricMinuteBuckets.bucketStart}) in (${sql.join(
-        part.map((p) => sql`(${p.seriesId}, ${p.bucketStart})`),
-        sql`, `,
-      )})`,
-    );
-  }
-  return doomed.length;
-}
-
-/** Delete hourly buckets older than `cutoff`, in a bounded batch. Returns rows deleted. */
-export async function deleteExpiredHourlyBuckets({
-  runner,
-  cutoff,
-  limit,
-}: {
-  runner: Runner;
-  cutoff: Date;
-  limit: number;
-}): Promise<number> {
-  const doomed = await runner
-    .select({
-      seriesId: metricHourlyBuckets.seriesId,
-      bucketStart: metricHourlyBuckets.bucketStart,
-    })
-    .from(metricHourlyBuckets)
-    .where(lt(metricHourlyBuckets.bucketStart, cutoff))
-    .limit(limit);
-  if (doomed.length === 0) return 0;
-  for (const part of chunk({ items: doomed, size: STORAGE_CHUNK_SIZE })) {
-    await runner.delete(metricHourlyBuckets).where(
-      sql`(${metricHourlyBuckets.seriesId}, ${metricHourlyBuckets.bucketStart}) in (${sql.join(
-        part.map((p) => sql`(${p.seriesId}, ${p.bucketStart})`),
-        sql`, `,
-      )})`,
-    );
-  }
-  return doomed.length;
-}
-
-/** Delete all buckets (both tiers) for a set of series ids - used by stream/series delete. */
-export async function deleteBucketsForSeries({
+export async function readCumulativeBaselines({
   runner,
   seriesIds,
+  before,
 }: {
   runner: Runner;
   seriesIds: string[];
-}): Promise<void> {
-  if (seriesIds.length === 0) return;
+  before: Date;
+}): Promise<SeriesCumulativePoint[]> {
+  const latest = new Map<string, SeriesCumulativePoint>();
   for (const part of chunk({ items: seriesIds, size: STORAGE_CHUNK_SIZE })) {
-    await runner
-      .delete(metricMinuteBuckets)
-      .where(inArray(metricMinuteBuckets.seriesId, part));
-    await runner
-      .delete(metricHourlyBuckets)
-      .where(inArray(metricHourlyBuckets.seriesId, part));
+    for (const grain of ["hour", "minute"] as const) {
+      const table = bucketTable(grain);
+      const rows = await runner
+        .selectDistinctOn([table.seriesId], {
+          seriesId: table.seriesId,
+          bucketStart: table.bucketStart,
+          last: table.last,
+          lastTs: table.lastTs,
+        })
+        .from(table)
+        .where(
+          and(
+            inArray(table.seriesId, part),
+            gte(
+              table.bucketStart,
+              new Date(before.getTime() - BASELINE_LOOKBACK_MS[grain]),
+            ),
+            lt(table.bucketStart, before),
+            isFiniteBucket(table),
+          ),
+        )
+        .orderBy(asc(table.seriesId), desc(table.bucketStart));
+      for (const row of rows) {
+        const known = latest.get(row.seriesId);
+        if (!known || row.lastTs > known.lastTs) latest.set(row.seriesId, row);
+      }
+    }
   }
+  return [...latest.values()];
 }

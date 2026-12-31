@@ -1,29 +1,20 @@
 import { resolveRoute } from "@checkstack/common";
-import type {
-  SystemSignal,
-  SystemSignalsMap,
-} from "@checkstack/catalog-common";
+import type { SystemSignal } from "@checkstack/triage-common";
 import { sloAccess } from "./access";
 import { sloRoutes } from "./routes";
 import type { SloObjective, SloStatus } from "./schemas";
+import { describeSloResult } from "./describe";
+import { SLO_TIER_LABEL, classifySloStatus } from "./status-kind";
 
 /**
- * Stable source id for SLO-derived dashboard signals. Shared by the frontend
- * {@link SystemSignalsSlot} filler and the backend `system.issues` contributor
- * so both attribute SLO problems to the same source.
+ * Stable source id for SLO-derived signals, used by the backend triage source
+ * to attribute SLO problems.
  */
 export const SLO_SIGNAL_SOURCE_ID = "slo";
 
 /**
- * Error budget remaining (in percent) at or below which an otherwise-healthy
- * objective is reported as "at risk".
- */
-export const SLO_AT_RISK_BUDGET_PERCENT = 20;
-
-/**
  * One already-fetched SLO objective plus its computed status - the unit the
- * bulk RPC returns and the contributor's global query produces. This is exactly
- * the `{ objective, status }` row the dashboard filler iterates over.
+ * triage source's global query produces.
  */
 export interface SloSignalRow {
   objective: SloObjective;
@@ -32,62 +23,35 @@ export interface SloSignalRow {
 
 /**
  * Pure deriver: maps a single objective row to a problem {@link SystemSignal},
- * or `null` when the objective is healthy (no signal). Shared by the frontend
- * filler and the backend contributor so both emit byte-identical signals.
+ * or `null` when the objective is healthy (no signal). Used by the backend
+ * triage source.
+ *
+ * An SLO never makes its system Down: it looks back over days, so a missed one
+ * says "up less often than promised", not "does not work now". That is
+ * Degraded. The `error` tone keeps a missed SLO above one that is at risk.
  */
-function deriveSloSignal({
+export function deriveSloSignal({
   objective,
   status,
 }: SloSignalRow): SystemSignal | null {
-  let tone: SystemSignal["tone"];
-  let label: string;
-  if (status.isBreaching) {
-    tone = "error";
-    label = "SLO breaching";
-  } else if (status.hasOpenDowntime) {
-    tone = "warn";
-    label = "SLO degraded";
-  } else if (status.errorBudgetRemainingPercent <= SLO_AT_RISK_BUDGET_PERCENT) {
-    tone = "warn";
-    label = "SLO at risk";
-  } else {
-    return null;
-  }
+  const tier = classifySloStatus(status);
+  if (tier === "healthy") return null;
 
   return {
     source: SLO_SIGNAL_SOURCE_ID,
-    tone,
-    label,
-    detail: `${objective.target}% target over ${objective.windowDays}d`,
+    tone: tier === "breaching" ? "error" : "warn",
+    status: "degraded",
+    label: SLO_TIER_LABEL[tier],
+    detail: describeSloResult({
+      ...status,
+      target: objective.target,
+      windowDays: objective.windowDays,
+      healthCheckConfigurationId: objective.healthCheckConfigurationId,
+      tier,
+    }),
     href: resolveRoute(sloRoutes.routes.detail, { sloId: objective.id }),
     // Detail page is read-gated; render as text for users without it.
     accessRule: sloAccess.slo.read,
     iconName: "Target",
   };
-}
-
-/**
- * Pure deriver: turns already-fetched objective rows (keyed by systemId) into a
- * {@link SystemSignalsMap}. Only systems with at least one problem objective
- * appear in the result; healthy systems (and systems with no problem signals)
- * are omitted. Dependency-free and pod-independent - the caller owns the data
- * fetch and access scoping.
- */
-export function deriveSloSignals({
-  rowsBySystemId,
-}: {
-  rowsBySystemId: Record<string, SloSignalRow[]>;
-}): SystemSignalsMap {
-  const result: SystemSignalsMap = {};
-
-  for (const [systemId, rows] of Object.entries(rowsBySystemId)) {
-    const systemSignals: SystemSignal[] = [];
-    for (const row of rows) {
-      const signal = deriveSloSignal(row);
-      if (signal) systemSignals.push(signal);
-    }
-    if (systemSignals.length > 0) result[systemId] = systemSignals;
-  }
-
-  return result;
 }

@@ -1,10 +1,54 @@
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
-import type { LanguageModel } from "ai";
+import {
+  APICallError,
+  wrapLanguageModel,
+  type LanguageModel,
+  type LanguageModelMiddleware,
+} from "ai";
+import { createBoundedFetch } from "@checkstack/backend-api";
 import {
   DEFAULT_AI_MODEL_FAMILY,
   type AiModelFamily,
   type OpenAiCompatibleConnection,
 } from "@checkstack/ai-common";
+
+/**
+ * The most a model service may answer, streamed or not. Far above any real
+ * answer (a streamed token costs a few hundred bytes), so only a broken or
+ * hostile endpoint reaches it.
+ */
+export const MAX_MODEL_ANSWER_BYTES = 64 * 1024 * 1024;
+
+/**
+ * A read that fails in the middle of a streamed answer (the size bound, a
+ * dropped connection) becomes an `error` part. Thrown, it would end the stream
+ * without `streamText` ever reporting or recording it. An abort stays thrown.
+ */
+const readErrorsAsParts: LanguageModelMiddleware = {
+  specificationVersion: "v3",
+  async wrapStream({ doStream, params }) {
+    const { stream, ...rest } = await doStream();
+    const reader = stream.getReader();
+    type Part = Awaited<ReturnType<typeof reader.read>>["value"];
+    return {
+      ...rest,
+      stream: new ReadableStream<NonNullable<Part>>({
+        async pull(controller) {
+          try {
+            const { done, value } = await reader.read();
+            if (done) controller.close();
+            else controller.enqueue(value);
+          } catch (error) {
+            if (params.abortSignal?.aborted) throw error;
+            controller.enqueue({ type: "error", error });
+            controller.close();
+          }
+        },
+        cancel: (reason) => reader.cancel(reason),
+      }),
+    };
+  },
+};
 
 /**
  * Resolve the connection's declared model family (defaulting to `"generic"`).
@@ -57,15 +101,31 @@ export function resolveModelFamily({
 export function buildLanguageModel({
   connection,
   model,
+  maxAnswerBytes = MAX_MODEL_ANSWER_BYTES,
 }: {
   connection: OpenAiCompatibleConnection;
   /** Conversation-selected model id; revalidated against the connection. */
   model?: string;
+  /** Lowered by tests only. */
+  maxAnswerBytes?: number;
 }): LanguageModel {
   const provider = createOpenAICompatible({
     name: "checkstack-openai-compatible",
     baseURL: connection.baseUrl,
     apiKey: connection.apiKey,
+    // An `APICallError`, so it is shown and logged like every other error of
+    // the service, and not retried.
+    fetch: createBoundedFetch({
+      maxResponseBytes: maxAnswerBytes,
+      tooLarge: ({ response }) =>
+        new APICallError({
+          message: `The answer of the AI connection is larger than ${Math.round(maxAnswerBytes / (1024 * 1024))} MB and was cut off.`,
+          url: response.url,
+          requestBodyValues: {},
+          statusCode: response.status,
+          isRetryable: false,
+        }),
+    }),
   });
   const modelId = resolveModelId({ connection, requested: model });
   // SEAM: the declared model family is resolved here so a future branch (e.g.
@@ -77,7 +137,10 @@ export function buildLanguageModel({
   void resolveModelFamily({ connection });
   // `.chatModel` pins the `/chat/completions` API (see the Responses-API note
   // above), the lingua franca every OpenAI-compatible gateway supports.
-  return provider.chatModel(modelId);
+  return wrapLanguageModel({
+    model: provider.chatModel(modelId),
+    middleware: readErrorsAsParts,
+  });
 }
 
 /**

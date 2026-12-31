@@ -64,7 +64,13 @@ import {
 import type * as monaco from "@codingame/monaco-vscode-editor-api";
 import { monaco as monacoRuntime } from "./monacoGuard";
 import { useTheme } from "../ThemeProvider";
-import { MONACO_THEME_MAP, VARIABLE_TOKEN_COLOR } from "./editorTheme";
+import {
+  MONACO_FONT_FAMILY,
+  MONACO_A11Y_THEME_NAME,
+  MONACO_A11Y_THEMES,
+  MONACO_THEME_MAP,
+  VARIABLE_TOKEN_COLOR,
+} from "./editorTheme";
 import { MonacoEditorReactComp } from "@typefox/monaco-editor-react";
 import { extractBracketKeyGroups } from "./bracketKeyGroups";
 import { validateJsonTemplate } from "./validateJsonTemplate";
@@ -72,6 +78,7 @@ import { validateYamlTemplate } from "./validateYamlTemplate";
 import { validateXmlTemplate } from "./validateXmlTemplate";
 import type { TemplateDiagnostic } from "./templateValidation";
 import { detectAutoClosedBraces, detectOpenTemplate } from "./templateUtils";
+import { templateSuggestions } from "../DynamicForm/templateAutocomplete";
 import {
   buildShellEnvVarInsertText,
   matchShellEnvVarTrigger,
@@ -115,8 +122,11 @@ import { type MonacoVscodeApiConfig } from "monaco-languageclient/vscodeApiWrapp
 //  - `acquireResetKey`: the install identity (lockfile hash) the current
 //    acquired-set belongs to; when it changes, the set is reset so types
 //    refresh against the new install.
+/** @perCopy the editor runs once, from the copy the host shares. */
 const acquiredFilePaths = new Set<string>();
+/** @perCopy the editor runs once, from the copy the host shares. */
 const acquiredSpecifiers = new Set<string>();
+/** @perCopy the editor runs once, from the copy the host shares. */
 let currentAcquireResetKey: string | undefined;
 
 /**
@@ -157,7 +167,9 @@ const registerAcquiredFiles = (
 // helpers + typed client) is mounted ONCE into the shared TS/JS services,
 // keyed by release version. A deployment upgrade changes the key, so the libs
 // reset and the editor never serves stale SDK types (plan §6.2).
+/** @perCopy the editor runs once, from the copy the host shares. */
 const sdkMountedPaths = new Set<string>();
+/** @perCopy the editor runs once, from the copy the host shares. */
 let currentSdkResetKey: string | undefined;
 
 /**
@@ -371,7 +383,7 @@ export type TypefoxEditorProps = {
    * When true, the editor container fills its flex parent (`height: 100%`)
    * instead of using a fixed `minHeight` px height, so it grows to fit a tall
    * flex column (e.g. the popout dialog body). `minHeight` is still applied as
-   * a floor. Defaults to false, preserving the inline fixed-height behaviour.
+   * a floor. Defaults to false, preserving the inline fixed-height behavior.
    */
   fillHeight?: boolean;
   /**
@@ -548,6 +560,9 @@ export const TypefoxEditor = ({
   // `vs-dark` (dark) and updates live when the user toggles the theme.
   const { resolvedTheme } = useTheme();
   const monacoTheme = MONACO_THEME_MAP[resolvedTheme];
+  // Read once: a change of the editor's config after its start is not needed for
+  // a phone, which does not become a desktop while the editor is open.
+  const [wrapLines] = useState(() => globalThis.matchMedia("(max-width: 639px)").matches);
 
   // `MonacoEditorReactComp` captures `onTextChanged` once at editor-start, so
   // the handler it calls would otherwise close over a stale `onChange` (bound
@@ -569,7 +584,7 @@ export const TypefoxEditor = ({
     templateProperties !== undefined && templateProperties.length > 0;
   const languageId = MONACO_LANGUAGE_ID[language];
 
-  // Set once the wrapper has initialised the VS Code services, so the
+  // Set once the wrapper has initialized the VS Code services, so the
   // completion providers below register against a ready languages registry.
   const [apiReady, setApiReady] = useState(false);
 
@@ -620,9 +635,15 @@ export const TypefoxEditor = ({
   // toggling, which is always after the editor (and thus the API) has started.
   useEffect(() => {
     if (!apiReady) return;
-    monacoRuntime.editor.setTheme(monacoTheme);
+    // Define the accessible variant of the active built-in theme (idempotent)
+    // and switch to it; only legal here, once the services are up.
+    monacoRuntime.editor.defineTheme(
+      MONACO_A11Y_THEME_NAME[resolvedTheme],
+      MONACO_A11Y_THEMES[resolvedTheme],
+    );
+    monacoRuntime.editor.setTheme(MONACO_A11Y_THEME_NAME[resolvedTheme]);
     ensureVariableTokenStyle({ resolvedTheme });
-  }, [apiReady, resolvedTheme, monacoTheme]);
+  }, [apiReady, resolvedTheme]);
 
   useEffect(() => {
     // GATED on `apiReady` for the same reason as the theme effect above:
@@ -903,26 +924,23 @@ export const TypefoxEditor = ({
         return { suggestions: [] };
       }
 
-      const query = openTemplate.query.toLowerCase();
+      const query = openTemplate.query;
       const startColumn = openTemplate.startColumn;
       // Monaco may have auto-closed with `}}` after the cursor; extend the
       // replaced range over it so we don't leave dangling braces.
       const endColumn =
         position.column + detectAutoClosedBraces({ content, cursorOffset });
 
-      const suggestions = properties
-        .filter(
-          (prop) => query === "" || prop.path.toLowerCase().includes(query),
-        )
-        .map((prop, index) => ({
-          label: `{{${prop.path}}}`,
+      const suggestions = templateSuggestions({ properties, query }).map(
+        ({ prop, text, filterText }, index) => ({
+          label: text,
           kind: monacoRuntime.languages.CompletionItemKind.Variable,
           detail: prop.type,
           documentation: prop.description,
-          insertText: `{{${prop.path}}}`,
+          insertText: text,
           // Leading space sorts these above the editor's own suggestions.
           sortText: ` ${String(index).padStart(4, "0")}`,
-          filterText: `{{${query}${prop.path}`,
+          filterText,
           preselect: index === 0,
           range: {
             startLineNumber: position.lineNumber,
@@ -930,7 +948,8 @@ export const TypefoxEditor = ({
             endLineNumber: position.lineNumber,
             endColumn,
           },
-        }));
+        }),
+      );
 
       return { suggestions, incomplete: false };
     };
@@ -1174,10 +1193,21 @@ export const TypefoxEditor = ({
       // omits).
       theme: monacoTheme,
       minimap: { enabled: false },
+      // No overview ruler: it painted a stray dark bar at the top right of
+      // every editor (visual QA 06-21) and carries nothing we use.
+      overviewRulerLanes: 0,
+      overviewRulerBorder: false,
+      hideCursorInOverviewRuler: true,
+      // Porcelain: code uses Atkinson Hyperlegible Mono, like every other
+      // identifier and number in the app (PLAN.md M16).
+      fontFamily: MONACO_FONT_FAMILY,
+      fontLigatures: false,
       automaticLayout: true,
       // Force completions to come from the TS language service rather than
       // naive word matching.
       wordBasedSuggestions: "off",
+      // On a phone a long line would run out of the box.
+      wordWrap: wrapLines ? "on" : "off",
       scrollBeyondLastLine: false,
       readOnly,
       ariaLabel: placeholder ?? "Code editor",
@@ -1190,7 +1220,7 @@ export const TypefoxEditor = ({
 
   // In `fillHeight` mode the container takes its parent's height so Monaco's
   // `automaticLayout` resizes to fill a tall flex column (the popout body);
-  // `minHeight` stays as a floor. Otherwise the inline fixed-px behaviour is
+  // `minHeight` stays as a floor. Otherwise the inline fixed-px behavior is
   // preserved exactly.
   const containerStyle: CSSProperties = fillHeight
     ? { minHeight: `${minHeight}px`, height: "100%" }
@@ -1222,7 +1252,7 @@ export const TypefoxEditor = ({
       onError={handleEditorError}
       onEditorStartDone={() => {
         // Per-editor ready signal for the completion providers. We use this
-        // (not onVscodeApiInitDone) because the vscode API initialises globally
+        // (not onVscodeApiInitDone) because the vscode API initializes globally
         // once, so a second editor never gets its own onVscodeApiInitDone - but
         // onEditorStartDone fires for each editor instance.
         setApiReady(true);

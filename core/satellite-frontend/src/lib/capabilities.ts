@@ -16,53 +16,20 @@ export interface CapabilityMeta {
 }
 
 /**
- * Known satellite capabilities, in canonical display order. Unknown ids (a
- * newer agent advertising something this UI predates) still render as a badge
- * using the raw id, so the surface degrades gracefully across version skew.
+ * The satellite plugin knows NO capability: the label and explainer of an
+ * advertised id come from the plugin that serves it
+ * (`listCapabilityDescriptions`, fed by `SatelliteCapabilityHandler.advertises`).
+ * An id nobody describes (a newer agent, an uninstalled plugin) still renders
+ * as a badge using the raw id, so the surface degrades gracefully across
+ * version skew.
  */
-export const KNOWN_SATELLITE_CAPABILITIES: readonly CapabilityMeta[] = [
-  {
-    id: "telemetry",
-    label: "Telemetry",
-    description:
-      "Forwards logs and metrics from inside this satellite's network zone to the core over the satellite channel.",
-  },
-  {
-    id: "telemetry-pull",
-    label: "Telemetry pull",
-    description:
-      "Executes pull telemetry sources (Prometheus scrape, Kubernetes events) from inside this satellite's zone, so the core never opens a firewall hole to reach them.",
-  },
-  {
-    id: "log-receivers",
-    label: "Log receivers",
-    description:
-      "Runs local OTLP and native HTTP log receivers, so shippers in this zone send to the satellite instead of the core.",
-  },
-  {
-    id: "trace-receivers",
-    label: "Trace receivers",
-    description:
-      "Runs local OTLP and native HTTP trace receivers, so span exporters in this zone send to the satellite instead of the core.",
-  },
-  {
-    id: "syslog",
-    label: "Syslog",
-    description:
-      "Listens for RFC 5424 syslog on this satellite and forwards the parsed lines to the core.",
-  },
-];
-
-const CAPABILITY_BY_ID = new Map(
-  KNOWN_SATELLITE_CAPABILITIES.map((c) => [c.id, c]),
-);
 
 export interface CapabilityBadge {
   /** The advertised capability id. */
   id: string;
   /** Human label for a known capability, else the raw id. */
   label: string;
-  /** Explainer for a known capability, or `null` for an unrecognised id. */
+  /** Explainer for a known capability, or `null` for an unrecognized id. */
   description: string | null;
   /** True when the id is one this UI knows how to describe. */
   known: boolean;
@@ -70,25 +37,33 @@ export interface CapabilityBadge {
 
 /**
  * Map a satellite's advertised capability ids to ordered badge descriptors:
- * known capabilities first (in canonical order), then any unrecognised ids in
- * advertised order. Duplicate ids collapse to a single badge.
+ * described capabilities first (in the served order), then any unrecognized ids
+ * in advertised order. Duplicate ids collapse to a single badge.
  */
-export function toCapabilityBadges(capabilities: string[]): CapabilityBadge[] {
+export function toCapabilityBadges({
+  capabilities,
+  described,
+}: {
+  capabilities: string[];
+  /** Descriptions served by the backend, in their display order. */
+  described: readonly CapabilityMeta[];
+}): CapabilityBadge[] {
   const advertised = new Set(capabilities);
+  const describedIds = new Set(described.map((c) => c.id));
 
-  const known: CapabilityBadge[] = KNOWN_SATELLITE_CAPABILITIES.filter((c) =>
-    advertised.has(c.id),
-  ).map((c) => ({
-    id: c.id,
-    label: c.label,
-    description: c.description,
-    known: true,
-  }));
+  const known: CapabilityBadge[] = described
+    .filter((c) => advertised.has(c.id))
+    .map((c) => ({
+      id: c.id,
+      label: c.label,
+      description: c.description,
+      known: true,
+    }));
 
   const unknown: CapabilityBadge[] = [];
   const seenUnknown = new Set<string>();
   for (const id of capabilities) {
-    if (CAPABILITY_BY_ID.has(id) || seenUnknown.has(id)) continue;
+    if (describedIds.has(id) || seenUnknown.has(id)) continue;
     seenUnknown.add(id);
     unknown.push({ id, label: id, description: null, known: false });
   }

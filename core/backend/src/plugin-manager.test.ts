@@ -1,3 +1,4 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, it, expect, mock, beforeEach } from "bun:test";
 import {
   createServiceRef,
@@ -5,13 +6,18 @@ import {
   createBackendPlugin,
   ServiceRef,
   coreServices,
+  queueBackendExtensionPoint,
 } from "@checkstack/backend-api";
 import {
   createMockLogger,
+  createMockEventBus,
   createMockQueueManager,
   createMockDb,
 } from "@checkstack/test-utils-backend";
 import { sortPlugins } from "./plugin-manager/dependency-sorter";
+import { apiDocsCapabilities } from "@checkstack/api-docs-common";
+import { hostServices } from "@checkstack/backend-api/host";
+import { pluginmanagerCapabilities } from "@checkstack/pluginmanager-common/host";
 
 // Note: ./db and ./logger are mocked via test-preload.ts (bunfig.toml preload)
 // This ensures mocks are in place BEFORE any module imports them
@@ -27,17 +33,17 @@ describe("PluginManager", () => {
 
   describe("Service Registration", () => {
     it("should register and retrieve a global service", async () => {
-      const testServiceRef = createServiceRef<{ foo: string }>("test.service");
+      const testServiceRef = createServiceRef<{ foo: string }>({ plugin: { pluginId: "test" }, id: "service" });
       const testImpl = { foo: "bar" };
 
-      pluginManager.registerService(testServiceRef, testImpl);
+      pluginManager.registerService({ ref: testServiceRef, impl: testImpl });
       const retrieved = await pluginManager.getService(testServiceRef);
 
       expect(retrieved).toBe(testImpl);
     });
 
     it("should return undefined for unregistered service", async () => {
-      const testServiceRef = createServiceRef<{ foo: string }>("test.service");
+      const testServiceRef = createServiceRef<{ foo: string }>({ plugin: { pluginId: "test" }, id: "service" });
       const retrieved = await pluginManager.getService(testServiceRef);
 
       expect(retrieved).toBeUndefined();
@@ -48,61 +54,90 @@ describe("PluginManager", () => {
     interface TestExtensionPoint {
       addThing(name: string): void;
     }
+    const contributor = testPluginMetadata({ pluginId: "contributor" });
+    const otherContributor = testPluginMetadata({ pluginId: "other" });
 
-    it("should allow registering and getting an extension point", () => {
-      const testEPRef = createExtensionPoint<TestExtensionPoint>("test.ep");
-      const mockImpl: TestExtensionPoint = {
-        addThing: mock(),
-      };
+    it("should bind the handle to the calling plugin", () => {
+      const testEPRef = createExtensionPoint<TestExtensionPoint>({ plugin: { pluginId: "test" }, id: "ep" });
+      const seen: string[] = [];
 
-      // In the real flow, a plugin calls registerExtensionPoint
-      // which sets the implementation on the proxy
-      // We can simulate this by mocking the environment passed to register
-      pluginManager["registerExtensionPoint"](testEPRef, mockImpl);
+      pluginManager.registerExtensionPoint({
+        ref: testEPRef,
+        create: ({ plugin }) => ({
+        addThing: (name) => {
+          seen.push(`${plugin.pluginId}:${name}`);
+        },
+      }),
+      });
 
-      const ep = pluginManager.getExtensionPoint(testEPRef);
-      ep.addThing("hello");
+      pluginManager
+        .getExtensionPoint({ ref: testEPRef, plugin: contributor })
+        .addThing("a");
+      pluginManager
+        .getExtensionPoint({ ref: testEPRef, plugin: otherContributor })
+        .addThing("b");
 
-      expect(mockImpl.addThing).toHaveBeenCalledWith("hello");
+      expect(seen).toEqual(["contributor:a", "other:b"]);
     });
 
-    it("should buffer calls to extension points before they are registered", () => {
-      const testEPRef = createExtensionPoint<TestExtensionPoint>("test.ep");
+    it("should buffer calls made before the owner registers and replay them in order", () => {
+      const testEPRef = createExtensionPoint<TestExtensionPoint>({ plugin: { pluginId: "test" }, id: "ep" });
+      const seen: string[] = [];
 
-      // 1. Get the proxy before implementation is registered
-      const ep = pluginManager.getExtensionPoint(testEPRef);
+      // 1. A contributor (initialized first) takes its handle and uses it.
+      const ep = pluginManager.getExtensionPoint({
+        ref: testEPRef,
+        plugin: contributor,
+      });
+      ep.addThing("first");
+      ep.addThing("second");
+      pluginManager
+        .getExtensionPoint({ ref: testEPRef, plugin: otherContributor })
+        .addThing("third");
+      expect(seen).toEqual([]);
 
-      // 2. Call a method on the proxy
-      ep.addThing("buffered-call");
+      // 2. The owner registers later: buffered calls are replayed per caller.
+      pluginManager.registerExtensionPoint({
+        ref: testEPRef,
+        create: ({ plugin }) => ({
+        addThing: (name) => {
+          seen.push(`${plugin.pluginId}:${name}`);
+        },
+      }),
+      });
+      expect(seen).toEqual(["contributor:first", "contributor:second", "other:third"]);
 
-      const mockImpl: TestExtensionPoint = {
-        addThing: mock(),
-      };
+      // 3. Later calls on the same handle go straight through.
+      ep.addThing("fourth");
+      expect(seen.at(-1)).toBe("contributor:fourth");
+    });
 
-      // 3. Register the implementation
-      pluginManager["registerExtensionPoint"](testEPRef, mockImpl);
-
-      // 4. Verify the buffered call was replayed
-      expect(mockImpl.addThing).toHaveBeenCalledWith("buffered-call");
+    it("should hand the same handle to the same plugin", () => {
+      const testEPRef = createExtensionPoint<TestExtensionPoint>({ plugin: { pluginId: "test" }, id: "ep" });
+      expect(
+        pluginManager.getExtensionPoint({ ref: testEPRef, plugin: contributor }),
+      ).toBe(
+        pluginManager.getExtensionPoint({ ref: testEPRef, plugin: contributor }),
+      );
     });
   });
 
   describe("sortPlugins (Topological Sort)", () => {
     it("should sort plugins based on their dependencies", () => {
-      const s1 = createServiceRef<unknown>("service-1");
-      const s2 = createServiceRef<unknown>("service-2");
+      const s1 = createServiceRef<unknown>({ plugin: { pluginId: "test" }, id: "service-1" });
+      const s2 = createServiceRef<unknown>({ plugin: { pluginId: "test" }, id: "service-2" });
 
       const pendingInits = [
         {
-          metadata: { pluginId: "consumer" },
+          metadata: testPluginMetadata({ pluginId: "consumer" }),
           deps: { d1: s1, d2: s2 } as Record<string, ServiceRef<unknown>>,
         },
         {
-          metadata: { pluginId: "provider-1" },
+          metadata: testPluginMetadata({ pluginId: "provider-1" }),
           deps: {} as Record<string, ServiceRef<unknown>>,
         },
         {
-          metadata: { pluginId: "provider-2" },
+          metadata: testPluginMetadata({ pluginId: "provider-2" }),
           deps: { d1: s1 } as Record<string, ServiceRef<unknown>>,
         },
       ];
@@ -132,12 +167,12 @@ describe("PluginManager", () => {
     });
 
     it("should throw error on circular dependency", () => {
-      const s1 = createServiceRef<unknown>("service-1");
-      const s2 = createServiceRef<unknown>("service-2");
+      const s1 = createServiceRef<unknown>({ plugin: { pluginId: "test" }, id: "service-1" });
+      const s2 = createServiceRef<unknown>({ plugin: { pluginId: "test" }, id: "service-2" });
 
       const pendingInits = [
-        { metadata: { pluginId: "p1" }, deps: { d: s2 } },
-        { metadata: { pluginId: "p2" }, deps: { d: s1 } },
+        { metadata: testPluginMetadata({ pluginId: "p1" }), deps: { d: s2 } },
+        { metadata: testPluginMetadata({ pluginId: "p2" }), deps: { d: s1 } },
       ];
 
       const providedBy = new Map([
@@ -147,32 +182,30 @@ describe("PluginManager", () => {
 
       expect(() =>
         sortPlugins({ pendingInits, providedBy, logger: createMockLogger() }),
-      ).toThrow("Circular dependency detected");
+      ).toThrow(
+        "Plugins depend on each other: p1 (needs service 'test.service-2') -> p2 (needs service 'test.service-1') -> p1.",
+      );
     });
 
     describe("Queue Plugin Ordering", () => {
       it("should initialize queue plugin providers before queue consumers", () => {
-        const queueManagerRef = createServiceRef<unknown>(
-          coreServices.queueManager.id,
-        );
-        const queueRegistryRef = createServiceRef<unknown>(
-          coreServices.queuePluginRegistry.id,
-        );
+        const queueManagerRef = createServiceRef<unknown>({
+          plugin: { pluginId: "core" },
+          id: "queueManager",
+        });
 
         const pendingInits = [
           {
-            metadata: { pluginId: "queue-consumer" },
+            metadata: testPluginMetadata({ pluginId: "queue-consumer" }),
             deps: { queueManager: queueManagerRef } as Record<
               string,
               ServiceRef<unknown>
             >,
           },
           {
-            metadata: { pluginId: "queue-provider" },
-            deps: { queuePluginRegistry: queueRegistryRef } as Record<
-              string,
-              ServiceRef<unknown>
-            >,
+            metadata: testPluginMetadata({ pluginId: "queue-provider" }),
+            deps: {} as Record<string, ServiceRef<unknown>>,
+            contributes: [queueBackendExtensionPoint],
           },
         ];
 
@@ -190,45 +223,39 @@ describe("PluginManager", () => {
       });
 
       it("should handle multiple queue providers and consumers", () => {
-        const queueManagerRef = createServiceRef<unknown>(
-          coreServices.queueManager.id,
-        );
-        const queueRegistryRef = createServiceRef<unknown>(
-          coreServices.queuePluginRegistry.id,
-        );
-        const loggerRef = createServiceRef<unknown>("core.logger");
+        const queueManagerRef = createServiceRef<unknown>({
+          plugin: { pluginId: "core" },
+          id: "queueManager",
+        });
+        const loggerRef = createServiceRef<unknown>({ plugin: { pluginId: "core" }, id: "logger" });
 
         const pendingInits = [
           {
-            metadata: { pluginId: "consumer-1" },
+            metadata: testPluginMetadata({ pluginId: "consumer-1" }),
             deps: { queueManager: queueManagerRef } as Record<
               string,
               ServiceRef<unknown>
             >,
           },
           {
-            metadata: { pluginId: "provider-1" },
-            deps: { queuePluginRegistry: queueRegistryRef } as Record<
-              string,
-              ServiceRef<unknown>
-            >,
+            metadata: testPluginMetadata({ pluginId: "provider-1" }),
+            deps: {} as Record<string, ServiceRef<unknown>>,
+            contributes: [queueBackendExtensionPoint],
           },
           {
-            metadata: { pluginId: "consumer-2" },
+            metadata: testPluginMetadata({ pluginId: "consumer-2" }),
             deps: { queueManager: queueManagerRef } as Record<
               string,
               ServiceRef<unknown>
             >,
           },
           {
-            metadata: { pluginId: "provider-2" },
-            deps: { queuePluginRegistry: queueRegistryRef } as Record<
-              string,
-              ServiceRef<unknown>
-            >,
+            metadata: testPluginMetadata({ pluginId: "provider-2" }),
+            deps: {} as Record<string, ServiceRef<unknown>>,
+            contributes: [queueBackendExtensionPoint],
           },
           {
-            metadata: { pluginId: "unrelated" },
+            metadata: testPluginMetadata({ pluginId: "unrelated" }),
             deps: { logger: loggerRef } as Record<string, ServiceRef<unknown>>,
           },
         ];
@@ -253,32 +280,28 @@ describe("PluginManager", () => {
       });
 
       it("should respect existing service dependencies while prioritizing queue plugins", () => {
-        const queueManagerRef = createServiceRef<unknown>(
-          coreServices.queueManager.id,
-        );
-        const queueRegistryRef = createServiceRef<unknown>(
-          coreServices.queuePluginRegistry.id,
-        );
-        const customServiceRef = createServiceRef<unknown>("custom.service");
-        const loggerRef = createServiceRef<unknown>("core.logger");
+        const queueManagerRef = createServiceRef<unknown>({
+          plugin: { pluginId: "core" },
+          id: "queueManager",
+        });
+        const customServiceRef = createServiceRef<unknown>({ plugin: { pluginId: "custom" }, id: "service" });
+        const loggerRef = createServiceRef<unknown>({ plugin: { pluginId: "core" }, id: "logger" });
 
         const pendingInits = [
           {
-            metadata: { pluginId: "queue-consumer" },
+            metadata: testPluginMetadata({ pluginId: "queue-consumer" }),
             deps: {
               queueManager: queueManagerRef,
               customService: customServiceRef,
             } as Record<string, ServiceRef<unknown>>,
           },
           {
-            metadata: { pluginId: "queue-provider" },
-            deps: { queuePluginRegistry: queueRegistryRef } as Record<
-              string,
-              ServiceRef<unknown>
-            >,
+            metadata: testPluginMetadata({ pluginId: "queue-provider" }),
+            deps: {} as Record<string, ServiceRef<unknown>>,
+            contributes: [queueBackendExtensionPoint],
           },
           {
-            metadata: { pluginId: "provider-plugin" },
+            metadata: testPluginMetadata({ pluginId: "provider-plugin" }),
             deps: { logger: loggerRef } as Record<string, ServiceRef<unknown>>,
           },
         ];
@@ -304,23 +327,21 @@ describe("PluginManager", () => {
       });
 
       it("should handle plugins that both provide and consume queues", () => {
-        const queueManagerRef = createServiceRef<unknown>(
-          coreServices.queueManager.id,
-        );
-        const queueRegistryRef = createServiceRef<unknown>(
-          coreServices.queuePluginRegistry.id,
-        );
+        const queueManagerRef = createServiceRef<unknown>({
+          plugin: { pluginId: "core" },
+          id: "queueManager",
+        });
 
         const pendingInits = [
           {
-            metadata: { pluginId: "dual-plugin" },
+            metadata: testPluginMetadata({ pluginId: "dual-plugin" }),
             deps: {
-              queuePluginRegistry: queueRegistryRef,
               queueManager: queueManagerRef,
             } as Record<string, ServiceRef<unknown>>,
+            contributes: [queueBackendExtensionPoint],
           },
           {
-            metadata: { pluginId: "consumer-only" },
+            metadata: testPluginMetadata({ pluginId: "consumer-only" }),
             deps: { queueManager: queueManagerRef } as Record<
               string,
               ServiceRef<unknown>
@@ -342,23 +363,19 @@ describe("PluginManager", () => {
       });
 
       it("should not create circular dependencies with queue ordering", () => {
-        const queueManagerRef = createServiceRef<unknown>(
-          coreServices.queueManager.id,
-        );
-        const queueRegistryRef = createServiceRef<unknown>(
-          coreServices.queuePluginRegistry.id,
-        );
+        const queueManagerRef = createServiceRef<unknown>({
+          plugin: { pluginId: "core" },
+          id: "queueManager",
+        });
 
         const pendingInits = [
           {
-            metadata: { pluginId: "queue-provider" },
-            deps: { queuePluginRegistry: queueRegistryRef } as Record<
-              string,
-              ServiceRef<unknown>
-            >,
+            metadata: testPluginMetadata({ pluginId: "queue-provider" }),
+            deps: {} as Record<string, ServiceRef<unknown>>,
+            contributes: [queueBackendExtensionPoint],
           },
           {
-            metadata: { pluginId: "queue-consumer" },
+            metadata: testPluginMetadata({ pluginId: "queue-consumer" }),
             deps: { queueManager: queueManagerRef } as Record<
               string,
               ServiceRef<unknown>
@@ -462,21 +479,17 @@ describe("PluginManager", () => {
       const testBackendInit = mock(async () => {});
 
       const testPlugin = createBackendPlugin({
-        metadata: { pluginId: "test-backend" },
+        metadata: testPluginMetadata({ pluginId: "test-backend" }),
         register(env) {
           env.registerInit({ deps: {}, init: testBackendInit });
         },
       });
 
       // Register mock services since core-services is mocked as no-op
-      pluginManager.registerService(
-        coreServices.queueManager,
-        createMockQueueManager(),
+      pluginManager.registerService({ ref: coreServices.queueManager, impl: createMockQueueManager() }
       );
-      pluginManager.registerService(coreServices.logger, createMockLogger());
-      pluginManager.registerService(
-        coreServices.database,
-        createMockDb() as never,
+      pluginManager.registerService({ ref: coreServices.logger, impl: createMockLogger() });
+      pluginManager.registerService({ ref: coreServices.database, impl: createMockDb() as never }
       );
 
       // Use manual plugin injection with skipDiscovery to avoid loading real plugins
@@ -501,7 +514,7 @@ describe("PluginManager", () => {
       const initOrder: string[] = [];
       const makePlugin = (pluginId: string) =>
         createBackendPlugin({
-          metadata: { pluginId },
+          metadata: testPluginMetadata({ pluginId }),
           register(env) {
             env.registerInit({
               deps: {},
@@ -512,14 +525,10 @@ describe("PluginManager", () => {
           },
         });
 
-      pluginManager.registerService(
-        coreServices.queueManager,
-        createMockQueueManager(),
+      pluginManager.registerService({ ref: coreServices.queueManager, impl: createMockQueueManager() }
       );
-      pluginManager.registerService(coreServices.logger, createMockLogger());
-      pluginManager.registerService(
-        coreServices.database,
-        createMockDb() as never,
+      pluginManager.registerService({ ref: coreServices.logger, impl: createMockLogger() });
+      pluginManager.registerService({ ref: coreServices.database, impl: createMockDb() as never }
       );
 
       await pluginManager.loadPlugins(
@@ -529,6 +538,220 @@ describe("PluginManager", () => {
       );
 
       expect(initOrder).toEqual(["plugin-a", "plugin-b", "plugin-c"]);
+    });
+
+    it("awaits onPluginsInitialized after the last init, before any afterPluginsReady", async () => {
+      // The cache backend serves from here on: plugins write and invalidate in
+      // `afterPluginsReady`, and both used to be dropped.
+      const order: string[] = [];
+      const makePlugin = (pluginId: string) =>
+        createBackendPlugin({
+          metadata: testPluginMetadata({ pluginId }),
+          register(env) {
+            env.registerInit({
+              deps: {},
+              init: async () => void order.push(`init ${pluginId}`),
+              afterPluginsReady: async () => void order.push(`ready ${pluginId}`),
+            });
+          },
+        });
+      const eventBus = createMockEventBus();
+      // The queue backend is down: announcing a plugin fails, the boot does not.
+      eventBus.emit = async () => {
+        throw new Error("queue is down");
+      };
+      pluginManager.registerService({ ref: coreServices.queueManager, impl: createMockQueueManager() });
+      pluginManager.registerService({ ref: coreServices.logger, impl: createMockLogger() });
+      pluginManager.registerService({ ref: coreServices.database, impl: createMockDb() as never });
+      pluginManager.registerService({ ref: hostServices.eventBus, impl: eventBus as never });
+
+      await pluginManager.loadPlugins(
+        { route: mock(), all: mock(), newResponse: mock() } as never,
+        [makePlugin("plugin-a"), makePlugin("plugin-b")],
+        {
+          skipDiscovery: true,
+          onPluginsInitialized: async () => {
+            await Promise.resolve();
+            order.push("platform");
+          },
+        },
+      );
+
+      expect(order).toEqual([
+        "init plugin-a",
+        "init plugin-b",
+        "platform",
+        "ready plugin-a",
+        "ready plugin-b",
+      ]);
+    });
+
+    it("boots when a plugin awaits the handle of a point nobody offers", async () => {
+      interface Things {
+        add(item: string): void;
+      }
+      const received: string[] = [];
+      const point = (id: string) => createExtensionPoint<Things>({
+          plugin: { pluginId: id.split(".")[0] },
+          id: id.split(".")[1],
+        });
+      const contributor = createBackendPlugin({
+        metadata: testPluginMetadata({ pluginId: "aa-contributor" }),
+        register(env) {
+          env.registerInit({
+            deps: {},
+            init: async () => {
+              (await env.getExtensionPoint(point("zz-absent.things"))).add("lost");
+              (await env.getExtensionPoint(point("zz-owner.things"))).add("kept");
+            },
+          });
+        },
+      });
+      const owner = createBackendPlugin({
+        metadata: testPluginMetadata({ pluginId: "zz-owner" }),
+        register(env) {
+          env.registerExtensionPoint({
+            ref: point("zz-owner.things"),
+            create: () => ({ add: (item) => void received.push(item) }),
+          });
+        },
+      });
+      pluginManager.registerService({ ref: coreServices.queueManager, impl: createMockQueueManager() });
+      pluginManager.registerService({ ref: coreServices.logger, impl: createMockLogger() });
+      pluginManager.registerService({ ref: coreServices.database, impl: createMockDb() as never });
+      const booted = pluginManager
+        .loadPlugins(
+          { route: mock(), all: mock(), newResponse: mock() } as never,
+          [contributor, owner],
+          { skipDiscovery: true },
+        )
+        .then(() => "booted");
+      expect(await Promise.race([booted, Bun.sleep(5000).then(() => "hangs")])).toBe("booted");
+      expect(received).toEqual(["kept"]);
+    });
+
+    describe("one init phase", () => {
+      const router = {
+        route: mock(),
+        all: mock(),
+        newResponse: mock(),
+      } as never;
+
+      const registerCoreMocks = () => {
+        pluginManager.registerService({ ref: coreServices.queueManager, impl: createMockQueueManager() }
+        );
+        pluginManager.registerService({ ref: coreServices.logger, impl: createMockLogger() });
+        pluginManager.registerService({ ref: coreServices.database, impl: createMockDb() as never }
+        );
+      };
+
+      interface TestPoint {
+        add(item: string): void;
+      }
+      const testPoint = createExtensionPoint<TestPoint>({ plugin: { pluginId: "zz-owner" }, id: "things" });
+
+      it("delivers a contribution made in init whatever the init order", async () => {
+        registerCoreMocks();
+        const received: Array<{ item: string; plugin: string }> = [];
+        const owner = createBackendPlugin({
+          metadata: testPluginMetadata({ pluginId: "zz-owner" }),
+          register(env) {
+            env.registerExtensionPoint({
+              ref: testPoint,
+              create: ({ plugin }) => ({
+              add: (item) => received.push({ item, plugin: plugin.pluginId }),
+            }),
+            });
+            env.registerInit({ deps: {}, init: async () => {} });
+          },
+        });
+        const contributor = createBackendPlugin({
+          metadata: testPluginMetadata({ pluginId: "aa-contributor" }),
+          register(env) {
+            env.registerInit({
+              deps: {},
+              init: async () => {
+                env.getExtensionPoint(testPoint).add("from-init");
+              },
+            });
+          },
+        });
+
+        // The contributor sorts and inits first; its call lands on the owner.
+        await pluginManager.loadPlugins(router, [contributor, owner], {
+          skipDiscovery: true,
+        });
+
+        expect(received).toEqual([
+          { item: "from-init", plugin: "aa-contributor" },
+        ]);
+      });
+
+      it("hands the init return value to afterPluginsReady", async () => {
+        registerCoreMocks();
+        const seen: unknown[] = [];
+        const plugin = createBackendPlugin({
+          metadata: testPluginMetadata({ pluginId: "init-result" }),
+          register(env) {
+            env.registerInit({
+              deps: {},
+              init: async () => ({ answer: 42 }),
+              afterPluginsReady: async ({ initResult }) => {
+                seen.push(initResult.answer);
+              },
+            });
+          },
+        });
+
+        await pluginManager.loadPlugins(router, [plugin], {
+          skipDiscovery: true,
+        });
+
+        expect(seen).toEqual([42]);
+      });
+
+      it("rejects getExtensionPoint during register()", async () => {
+        registerCoreMocks();
+        const plugin = createBackendPlugin({
+          metadata: testPluginMetadata({ pluginId: "early-getter" }),
+          register(env) {
+            env.getExtensionPoint(testPoint);
+          },
+        });
+
+        await expect(
+          pluginManager.loadPlugins(router, [plugin], { skipDiscovery: true }),
+        ).rejects.toThrow(/register\(\) only declares/);
+      });
+    });
+  });
+
+  describe("registerCoreCapabilities", () => {
+    it("adds core-router capabilities to the registry", () => {
+      pluginManager.registerCoreCapabilities(
+        "pluginmanager",
+        Object.values(pluginmanagerCapabilities),
+      );
+      pluginManager.registerCoreCapabilities(
+        "api-docs",
+        Object.values(apiDocsCapabilities),
+      );
+      const ids = pluginManager.getAllCapabilities().map((c) => c.id);
+      expect(ids).toEqual(
+        expect.arrayContaining([
+          ...Object.values(pluginmanagerCapabilities).map((c) => c.id),
+          ...Object.values(apiDocsCapabilities).map((c) => c.id),
+        ]),
+      );
+    });
+
+    it("refuses capabilities owned by another plugin", () => {
+      expect(() =>
+        pluginManager.registerCoreCapabilities(
+          "pluginmanager",
+          Object.values(apiDocsCapabilities),
+        ),
+      ).toThrow();
     });
   });
 });

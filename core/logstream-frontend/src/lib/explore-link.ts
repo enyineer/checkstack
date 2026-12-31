@@ -7,8 +7,7 @@
  * a wrong param is caught by a unit test rather than a dead link.
  */
 
-import { resolveRoute } from "@checkstack/common";
-import { logstreamRoutes } from "@checkstack/logstream-common";
+import { buildSignalsHref } from "@checkstack/telemetry-common";
 
 /** Search-param names the explorer deep link uses. */
 export const EXPLORE_PARAMS = {
@@ -33,23 +32,23 @@ export interface BuildExploreHrefInput {
 }
 
 /**
- * Build a deep link to a stream's Explore tab, pre-filtered by trace id and (if
- * given) time window. Omitted facets add no param. The stream id goes in the
- * path (via {@link resolveRoute}); every facet goes in the query string, so
- * values are URL-encoded by `URLSearchParams`.
+ * Link into Explore > Signals (Logs tab) pre-filtered to a stream and a trace
+ * id, over an absolute window (`from`/`to` are global scope params, so a link
+ * to an OLD trace still shows its lines). Investigation surfaces (the trace
+ * view's correlated logs) link here rather than to the stream's own page.
  */
-export function buildExploreHref({
+export function buildSignalsLogsHref({
   streamId,
   traceId,
   from,
   to,
 }: BuildExploreHrefInput): string {
-  const base = resolveRoute(logstreamRoutes.routes.detail, { streamId });
-  const params = new URLSearchParams({
-    [EXPLORE_PARAMS.tab]: EXPLORE_TAB_VALUE,
+  const keep = new URLSearchParams();
+  if (from) keep.set("from", from.toISOString());
+  if (to) keep.set("to", to.toISOString());
+  return buildSignalsHref({
+    kind: "logs",
+    filters: { stream: [streamId], ...(traceId ? { trace: traceId } : {}) },
+    keep,
   });
-  if (traceId) params.set(EXPLORE_PARAMS.traceId, traceId);
-  if (from) params.set(EXPLORE_PARAMS.from, from.toISOString());
-  if (to) params.set(EXPLORE_PARAMS.to, to.toISOString());
-  return `${base}?${params.toString()}`;
 }

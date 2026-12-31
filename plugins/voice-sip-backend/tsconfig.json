@@ -1,0 +1,26 @@
+{
+  "extends": "@checkstack/tsconfig/backend.json",
+  "include": [
+    "src"
+  ],
+  "references": [
+    {
+      "path": "../../core/backend-api"
+    },
+    {
+      "path": "../../core/common"
+    },
+    {
+      "path": "../../core/test-utils-backend"
+    },
+    {
+      "path": "../../core/voice-backend"
+    },
+    {
+      "path": "../../core/voice-backend-api"
+    },
+    {
+      "path": "../../core/voice-common"
+    }
+  ]
+}

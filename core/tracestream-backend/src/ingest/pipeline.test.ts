@@ -33,7 +33,10 @@ function span(over: Partial<NormalizedSpan> & { spanId: string }): NormalizedSpa
   };
 }
 
-function fakeStorage(drops: CatalogDrops = { droppedServices: 0, droppedOperations: 0 }) {
+function fakeStorage(drops: CatalogDrops = {
+  droppedServices: new Set(),
+  droppedOperations: new Map(),
+}) {
   const calls = {
     // The store reports the keys it actually inserted; the pipeline folds
     // aggregates over exactly that subset, so the mock echoes the input keys.
@@ -42,20 +45,24 @@ function fakeStorage(drops: CatalogDrops = { droppedServices: 0, droppedOperatio
     foldSpans: mock(async (_a: unknown) => {}),
     touchCatalog: mock(async (_a: unknown) => drops),
     touchActivity: mock(async (_a: unknown) => {}),
-    withFlushTransaction: mock(async (_a: unknown) => {}),
+    withFlushTransaction: mock(async (_a: unknown): Promise<unknown> => undefined),
   };
   const ports = {
-    spans: { insertSpans: calls.insertSpans },
-    summaries: { upsertFromFlush: calls.upsertFromFlush },
+    streams: { lock: async () => true },
+    spans: { insertSpans: calls.insertSpans, listStoredKeys: async () => [] },
+    summaries: {
+      upsertFromFlush: calls.upsertFromFlush,
+      storedTraces: async () => new Map(),
+    },
     opBuckets: { foldSpans: calls.foldSpans },
     serviceOps: { touch: calls.touchCatalog },
     activity: { touch: calls.touchActivity },
   };
   // withFlushTransaction hands the fn the SAME port mocks (no real txn), so the
   // per-port call assertions still hold; a port that throws propagates out.
-  calls.withFlushTransaction.mockImplementation(async (fn: unknown) => {
-    await (fn as (p: typeof ports) => Promise<void>)(ports);
-  });
+  calls.withFlushTransaction.mockImplementation((fn: unknown) =>
+    (fn as (p: typeof ports) => Promise<unknown>)(ports),
+  );
   const storage = {
     ...ports,
     activity: ports.activity,
@@ -155,7 +162,10 @@ describe("createIngestPipeline", () => {
 
   it("records service_cap_exceeded and operation_cap_exceeded from catalog drops", async () => {
     const { pipeline, records } = harness({
-      drops: { droppedServices: 1, droppedOperations: 2 },
+      drops: {
+        droppedServices: new Set(["a"]),
+        droppedOperations: new Map([["b", new Set(["x", "y"])]]),
+      },
     });
     pipeline.ingest({
       streamId: "s1",
@@ -183,6 +193,7 @@ describe("createIngestPipeline", () => {
       signalService: createMockSignalService(),
       logger: createMockLogger(),
       flushIntervalMs: 100_000,
+      retryDelaysMs: [0, 0],
     });
     pipeline.ingest({
       streamId: "s1",
@@ -193,7 +204,7 @@ describe("createIngestPipeline", () => {
     pipeline.stop();
   });
 
-  it("retries a failed flush exactly once, then commits without double-folding", async () => {
+  it("retries a failed flush, then commits without double-folding", async () => {
     const { pipeline, calls } = harness();
     let attempts = 0;
     calls.insertSpans.mockImplementation(async (a: unknown) => {

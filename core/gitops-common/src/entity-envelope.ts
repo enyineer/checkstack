@@ -1,9 +1,5 @@
+import { requiredMessage } from "@checkstack/common";
 import { z } from "zod";
-
-/**
- * The current Checkstack API version for entity descriptors.
- */
-export const CHECKSTACK_API_VERSION = "checkstack.io/v1alpha1";
 
 /**
  * Regex for valid entity names.
@@ -42,24 +38,22 @@ export const entityMetadataSchema = z.object({
   tags: z.array(z.string()).optional(),
 });
 
-export type EntityMetadata = z.infer<typeof entityMetadataSchema>;
-
 /**
  * Schema for the base entity envelope.
  * All YAML descriptors must conform to this shape.
  * The `spec` field is validated per-kind by the Entity Kind Registry.
  */
 export const entityEnvelopeSchema = z.object({
-  /** Versioned API identifier (e.g., "checkstack.io/v1alpha1"). */
+  /** Versioned API identifier (e.g., "checkstack.dev/v1"). */
   apiVersion: z
     .string()
     .regex(
       /^[\w.-]+\/v[\w.]+$/,
-      "Must follow format: domain/version (e.g., checkstack.io/v1alpha1)",
+      "Must follow format: domain/version (e.g., checkstack.dev/v1)",
     ),
 
   /** The entity kind (e.g., "System", "Healthcheck"). Must be registered. */
-  kind: z.string().min(1, "Kind must not be empty"),
+  kind: z.string().min(1, requiredMessage({ field: "kind" })),
 
   /** Common metadata fields. */
   metadata: entityMetadataSchema,

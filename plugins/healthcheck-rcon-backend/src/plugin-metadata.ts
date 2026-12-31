@@ -5,4 +5,5 @@ import { definePluginMetadata } from "@checkstack/common";
  */
 export const pluginMetadata = definePluginMetadata({
   pluginId: "healthcheck-rcon",
+  title: "RCON health check",
 });

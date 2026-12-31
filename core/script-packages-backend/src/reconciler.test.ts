@@ -47,6 +47,7 @@ describe("reconcileToHash", () => {
     const res = await reconcileToHash({
       lockfileHash: "HASH1",
       manifest: [a, b],
+      bunLock: null,
       deps,
     });
     expect(fetched).toEqual(["sha-b"]); // delta
@@ -63,6 +64,7 @@ describe("reconcileToHash", () => {
     const res = await reconcileToHash({
       lockfileHash: "HASH1",
       manifest: [a, b],
+      bunLock: null,
       deps,
     });
     expect(res.alreadyConverged).toBe(true);
@@ -72,7 +74,7 @@ describe("reconcileToHash", () => {
 
   test("cold cache pulls the full blob set", async () => {
     const { deps, fetched } = makeDeps();
-    await reconcileToHash({ lockfileHash: "H", manifest: [a, b], deps });
+    await reconcileToHash({ lockfileHash: "H", manifest: [a, b], bunLock: null, deps });
     expect(fetched.sort()).toEqual(["sha-a", "sha-b"]);
   });
 });
@@ -196,8 +198,8 @@ describe("N-host reconcile convergence (shared blob store, two pods)", () => {
     const manifest: ManifestEntry[] = []; // empty → offline materialize, no net
 
     // First pass on each pod: both converge (not already-converged).
-    const a1 = await reconcileToHash({ lockfileHash, manifest, deps: depsA });
-    const b1 = await reconcileToHash({ lockfileHash, manifest, deps: depsB });
+    const a1 = await reconcileToHash({ lockfileHash, manifest, bunLock: null, deps: depsA });
+    const b1 = await reconcileToHash({ lockfileHash, manifest, bunLock: null, deps: depsB });
     expect(a1.alreadyConverged).toBe(false);
     expect(b1.alreadyConverged).toBe(false);
 
@@ -217,8 +219,8 @@ describe("N-host reconcile convergence (shared blob store, two pods)", () => {
     }
 
     // Second pass on each pod is a no-op (idempotent convergence).
-    const a2 = await reconcileToHash({ lockfileHash, manifest, deps: depsA });
-    const b2 = await reconcileToHash({ lockfileHash, manifest, deps: depsB });
+    const a2 = await reconcileToHash({ lockfileHash, manifest, bunLock: null, deps: depsA });
+    const b2 = await reconcileToHash({ lockfileHash, manifest, bunLock: null, deps: depsB });
     expect(a2.alreadyConverged).toBe(true);
     expect(b2.alreadyConverged).toBe(true);
     expect(a2.pulledIntegrities).toEqual([]);

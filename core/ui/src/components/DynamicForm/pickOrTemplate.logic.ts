@@ -13,17 +13,17 @@
 export function pickOrTemplateMode({
   value,
   options,
-  loadError,
+  loadFailed,
   userChoice,
 }: {
   value: string;
   /** Undefined while still loading. */
   options: ReadonlyArray<{ value: string }> | undefined;
-  loadError: string | undefined;
+  loadFailed: boolean;
   /** true = operator chose template, false = chose the picker. */
   userChoice: boolean | undefined;
 }): "pick" | "template" {
-  if (loadError) return "template";
+  if (loadFailed) return "template";
   if (userChoice !== undefined) return userChoice ? "template" : "pick";
   if (value.includes("{{")) return "template";
   if (value !== "" && options !== undefined && !options.some((o) => o.value === value)) {

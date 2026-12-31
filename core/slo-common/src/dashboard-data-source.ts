@@ -1,5 +1,7 @@
+import { Versioned } from "@checkstack/common";
 import { z } from "zod";
 import { defineDashboardDataSourceSpec } from "@checkstack/dashboards-common";
+import { sloCapabilities } from "./capabilities";
 import { pluginMetadata } from "./plugin-metadata";
 
 /**
@@ -20,20 +22,21 @@ export type SloObjectivesQuery = z.infer<typeof SloObjectivesQuerySchema>;
 export const SLO_MODE_LABELS: Record<SloQueryMode, string> = {
   status: "Status",
   availability: "Availability",
-  budget: "Error budget remaining",
+  budget: "Downtime left",
 };
 
-/** `slo.objectives`: SLO status table or daily availability / budget trends. */
+/** `slo.objectives`: SLO status table or daily availability / downtime-left trends. */
 export const sloObjectivesDataSourceSpec =
   defineDashboardDataSourceSpec<SloObjectivesQuery>({
-    pluginMetadata,
+    plugin: pluginMetadata,
     id: "objectives",
     label: "SLOs",
     description:
-      "Status, availability and error budget of the system's service-level objectives",
+      "How the SLOs of the system are doing, and how much downtime each still allows",
     produces: ["table", "timeseries"],
-    querySchema: SloObjectivesQuerySchema,
+    query: new Versioned({ version: 1, schema: SloObjectivesQuerySchema }),
     requiredFields: [],
+    requiredCapabilities: [sloCapabilities.viewSlos.id],
     ai: {
       useFor:
         "Whether a system meets its service-level objectives: current status (mode status -> dashboards.status), daily availability or remaining error budget (-> dashboards.timeseries or dashboards.stat).",

@@ -18,7 +18,7 @@ export const TextViz: React.FC<VisualizationProps> = ({ options: raw }) => {
     );
   }
   return (
-    <div className="h-full w-full overflow-auto">
+    <div className="h-full min-h-0 w-full overflow-auto">
       <Markdown size="sm">{options.markdown}</Markdown>
     </div>
   );

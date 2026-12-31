@@ -2,6 +2,7 @@ import type { SeedDb } from "./db.ts";
 import { schema } from "./db.ts";
 import type { RunnableCheck, RunnableSlo } from "./entities.ts";
 import type { HealthProfile } from "../scenario.ts";
+import { buildRunResult, possibleStatus, type RunShape, type Sample } from "./run-result.ts";
 
 /**
  * Synthesize the historic time-series that no public API exposes, writing it
@@ -32,13 +33,6 @@ const HOURLY_DAYS = 30;
 /** Long-range daily aggregate coverage. */
 const DAILY_DAYS = 90;
 
-type Status = "healthy" | "degraded" | "unhealthy";
-
-interface Sample {
-  status: Status;
-  latencyMs: number;
-}
-
 /**
  * Deterministic PRNG seeded from a string (Park-Miller minimal-standard LCG).
  * Bitwise-free on purpose so it stays exact within JS safe integers and reads
@@ -63,16 +57,18 @@ function sample({
   baseLatencyMs,
   at,
   rng,
+  shape,
 }: {
   profile: HealthProfile;
   baseLatencyMs: number;
   at: number;
   rng: () => number;
+  shape: RunShape;
 }): Sample {
   const ageMs = Date.now() - at;
   const roll = rng();
   const jitter = 0.8 + rng() * 0.5;
-  let status: Status = "healthy";
+  let status: Sample["status"] = "healthy";
   let latency = baseLatencyMs * jitter;
 
   switch (profile) {
@@ -109,51 +105,7 @@ function sample({
       break;
     }
   }
-  return { status, latencyMs: Math.round(latency) };
-}
-
-/**
- * Shape a run's `result` jsonb the way the real collector write path does, so
- * the run-detail panel renders a populated metric strip + timing waterfall
- * (`status`, `latencyMs`, `metadata.timings`) instead of "Undefined" / "—". For
- * HTTP checks we also carry a `statusCode` so the seeded `statusCode eq 200`
- * assertion has a value to evaluate on the Assertions tab.
- */
-function buildRunResult({
-  strategyId,
-  sample,
-}: {
-  strategyId: string;
-  sample: Sample;
-}): Record<string, unknown> {
-  // Split the latency into transport phases the run-detail waterfall renders,
-  // in RunTimingsSchema's keys (dns -> connect -> tls -> wait -> transfer).
-  const isHttp = strategyId === "healthcheck-http.http";
-  const isTls = strategyId === "healthcheck-tls.tls" || isHttp;
-  const dnsMs = Math.round(sample.latencyMs * 0.1);
-  const connectMs = Math.round(sample.latencyMs * 0.2);
-  const tlsMs = isTls ? Math.round(sample.latencyMs * 0.15) : undefined;
-  const transferMs = Math.round(sample.latencyMs * 0.15);
-  const accounted = dnsMs + connectMs + (tlsMs ?? 0) + transferMs;
-  const waitMs = Math.max(0, sample.latencyMs - accounted);
-  const result: Record<string, unknown> = {
-    status: sample.status,
-    latencyMs: sample.latencyMs,
-    metadata: {
-      timings: {
-        dnsMs,
-        connectMs,
-        ...(tlsMs === undefined ? {} : { tlsMs }),
-        waitMs,
-        transferMs,
-      },
-    },
-  };
-  if (isHttp) {
-    result.statusCode = sample.status === "unhealthy" ? 503 : 200;
-    result.statusText = sample.status === "unhealthy" ? "Service Unavailable" : "OK";
-  }
-  return result;
+  return { status: possibleStatus({ status, shape }), latencyMs: Math.round(latency) };
 }
 
 function aggregateSamples(samples: Sample[]) {
@@ -208,6 +160,7 @@ async function seedRuns({ db, checks }: { db: SeedDb; checks: RunnableCheck[] })
           baseLatencyMs: check.baseLatencyMs,
           at: t,
           rng,
+          shape: check.shape,
         });
         runs.push({
           configurationId: check.configurationId,
@@ -215,11 +168,7 @@ async function seedRuns({ db, checks }: { db: SeedDb; checks: RunnableCheck[] })
           environmentId,
           status: s.status,
           latencyMs: s.latencyMs,
-          // The run-detail panel reads status/latency/timings from INSIDE the
-          // `result` jsonb (not the columns), so mirror the real write path: a
-          // populated result gives a filled metric strip, timing waterfall, and
-          // - for HTTP - a statusCode the seeded assertion evaluates against.
-          result: buildRunResult({ strategyId: check.strategyId, sample: s }),
+          result: buildRunResult({ shape: check.shape, sample: s }),
           sourceLabel: "Local",
           timestamp: new Date(t),
         });
@@ -251,7 +200,7 @@ async function seedAggregates({
     const samples: Sample[] = [];
     for (let t = bucketStartMs; t < bucketStartMs + bucketMs; t += stepMinutes * MINUTE) {
       samples.push(
-        sample({ profile: check.healthProfile, baseLatencyMs: check.baseLatencyMs, at: t, rng }),
+        sample({ profile: check.healthProfile, baseLatencyMs: check.baseLatencyMs, at: t, rng, shape: check.shape }),
       );
     }
     return {

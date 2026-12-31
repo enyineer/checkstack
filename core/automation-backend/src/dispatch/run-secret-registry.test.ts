@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import type { ServiceRef } from "@checkstack/backend-api";
+import { createServiceRef, type ServiceRef } from "@checkstack/backend-api";
 import {
   createRunSecretRegistry,
   wrapGetServiceForRun,
@@ -72,7 +72,10 @@ describe("wrapGetServiceForRun", () => {
   interface StoreShape {
     getConnectionWithCredentials(
       id: string,
-    ): Promise<{ config: Record<string, unknown> } | undefined>;
+    ): Promise<
+      { providerId: string; config: Record<string, unknown> } | undefined
+    >;
+    getSecretValues(connection: { config: Record<string, unknown> }): string[];
     listConnections(): Promise<unknown[]>;
   }
 
@@ -95,13 +98,15 @@ describe("wrapGetServiceForRun", () => {
       }),
     };
     const wrapped = wrapGetServiceForRun({
-      getService: constGetService(resolver),
+      getService: constGetService({ resolver, internal: {} }),
       runId: RUN,
       registry: reg,
-      resolverRefId: "secrets.resolver",
-      connectionStoreRefId: "integration.connectionStore",
+      resolverRef: createServiceRef({ plugin: { pluginId: "secrets" }, id: "resolver" }),
+      connectionStoreRef: createServiceRef({ plugin: { pluginId: "integration" }, id: "connectionStore" }),
     });
-    const svc = await wrapped(ref("secrets.resolver") as ServiceRef<ResolverShape>);
+    const { resolver: svc } = await wrapped(
+      ref("secrets.resolver") as ServiceRef<{ resolver: ResolverShape }>,
+    );
     await svc.resolveForRun({ secretEnv: {} });
     await svc.resolveSecret({ name: "x" });
     await svc.resolveBySchema({ value: {}, schema: {} });
@@ -132,15 +137,15 @@ describe("wrapGetServiceForRun", () => {
       describeNamedSecret: (name: string) => `meta:${name}`,
     };
     const wrapped = wrapGetServiceForRun({
-      getService: constGetService(resolver),
+      getService: constGetService({ resolver, internal: {} }),
       runId: RUN,
       registry: reg,
-      resolverRefId: "secrets.resolver",
-      connectionStoreRefId: "integration.connectionStore",
+      resolverRef: createServiceRef({ plugin: { pluginId: "secrets" }, id: "resolver" }),
+      connectionStoreRef: createServiceRef({ plugin: { pluginId: "integration" }, id: "connectionStore" }),
     });
-    const svc = (await wrapped(
-      ref("secrets.resolver") as ServiceRef<typeof resolver>,
-    )) as typeof resolver;
+    const { resolver: svc } = (await wrapped(
+      ref("secrets.resolver") as ServiceRef<{ resolver: typeof resolver }>,
+    )) as { resolver: typeof resolver };
     // The non-intercepted method is forwarded via Reflect.get, not dropped.
     expect(typeof svc.describeNamedSecret).toBe("function");
     expect(svc.describeNamedSecret("API")).toBe("meta:API");
@@ -153,8 +158,10 @@ describe("wrapGetServiceForRun", () => {
     const reg = createRunSecretRegistry();
     const store: StoreShape = {
       getConnectionWithCredentials: async () => ({
-        config: { baseUrl: "https://x", apiToken: "conn-cred-secret" },
+        providerId: "jira.jira",
+        config: { baseUrl: "https://acme.example", apiToken: "conn-cred-secret" },
       }),
+      getSecretValues: ({ config }) => [String(config.apiToken)],
       // an unrelated passthrough method
       listConnections: async () => [],
     };
@@ -162,16 +169,46 @@ describe("wrapGetServiceForRun", () => {
       getService: constGetService(store),
       runId: RUN,
       registry: reg,
-      resolverRefId: "secrets.resolver",
-      connectionStoreRefId: "integration.connectionStore",
+      resolverRef: createServiceRef({ plugin: { pluginId: "secrets" }, id: "resolver" }),
+      connectionStoreRef: createServiceRef({ plugin: { pluginId: "integration" }, id: "connectionStore" }),
     });
     const svc = await wrapped(
       ref("integration.connectionStore") as ServiceRef<StoreShape>,
     );
     await svc.getConnectionWithCredentials("c1");
     expect(reg.maskText(RUN, "token=conn-cred-secret")).toBe("token=****");
+    // The rest of the config is not secret: a link to an issue stays one.
+    expect(reg.maskText(RUN, "https://acme.example/browse/OPS-1")).toBe(
+      "https://acme.example/browse/OPS-1",
+    );
     // Passthrough methods still work.
     expect(await svc.listConnections()).toEqual([]);
+  });
+
+  it("registers only what resolveBySchema put in", async () => {
+    const reg = createRunSecretRegistry();
+    const resolver: ResolverShape = {
+      resolveSecret: async () => "",
+      resolveForRun: async () => ({ env: {}, masking: null }),
+      resolveBySchema: async () => ({
+        resolved: { url: "https://acme.example", auth: [{ token: "s3cret-value" }] },
+        warnings: [],
+      }),
+    };
+    const { resolver: svc } = await wrapGetServiceForRun({
+      getService: constGetService({ resolver }),
+      runId: RUN,
+      registry: reg,
+      resolverRef: createServiceRef({ plugin: { pluginId: "secrets" }, id: "resolver" }),
+      connectionStoreRef: createServiceRef({ plugin: { pluginId: "integration" }, id: "connectionStore" }),
+    })(ref("secrets.resolver") as ServiceRef<{ resolver: ResolverShape }>);
+    await svc.resolveBySchema({
+      value: { url: "https://acme.example", auth: [{ token: "${{ secrets.T }}" }] },
+      schema: {},
+    });
+    expect(reg.maskText(RUN, "https://acme.example s3cret-value")).toBe(
+      "https://acme.example ****",
+    );
   });
 
   it("passes other services through untouched", async () => {
@@ -181,8 +218,8 @@ describe("wrapGetServiceForRun", () => {
       getService: constGetService(other),
       runId: RUN,
       registry: reg,
-      resolverRefId: "secrets.resolver",
-      connectionStoreRefId: "integration.connectionStore",
+      resolverRef: createServiceRef({ plugin: { pluginId: "secrets" }, id: "resolver" }),
+      connectionStoreRef: createServiceRef({ plugin: { pluginId: "integration" }, id: "connectionStore" }),
     });
     expect(await wrapped(ref("some.other.service"))).toBe(other);
   });

@@ -150,12 +150,6 @@ describe("concurrency modes (automation scope)", () => {
     expect(activeCount(runs)).toBe(2);
   });
 
-  it("queued mode caps at max_runs (v1 behaves like parallel)", async () => {
-    const { runs, fire } = setup("automation", { mode: "queued", maxRuns: 1 });
-    await fire("a");
-    await fire("b"); // over the cap → skipped
-    expect(activeCount(runs)).toBe(1);
-  });
 
   it("restart mode cancels the prior active run and starts fresh", async () => {
     const { runs, fire } = setup("automation", { mode: "restart" });

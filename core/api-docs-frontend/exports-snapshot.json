@@ -1,0 +1,11 @@
+{
+  "package": "@checkstack/api-docs-frontend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "apiDocsPlugin": "const",
+      "default": "const"
+    }
+  },
+  "patterns": []
+}

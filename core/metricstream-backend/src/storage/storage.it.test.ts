@@ -1,5 +1,7 @@
+import { rollupStreamMinuteBuckets } from "../health/retention";
 import { describe, it, expect, beforeAll, afterAll } from "bun:test";
 import path from "node:path";
+import { eq } from "drizzle-orm";
 import {
   withTestDb,
   isIntegrationEnabled,
@@ -12,7 +14,6 @@ import {
   selectExistingSeriesIds,
   insertNewSeries,
   touchSeriesLastSeen,
-  deleteExpiredSeriesBatch,
   type NewSeriesRow,
 } from "./series";
 import { upsertMetricNames, listMetricNames, decrementSeriesCount } from "./names";
@@ -20,8 +21,6 @@ import {
   upsertMinuteBuckets,
   readWindowAggregate,
   readCumulativePoints,
-  rollupMinuteToHourly,
-  deleteExpiredMinuteBuckets,
   type MinuteBucketDelta,
 } from "./buckets";
 import { touchStreamActivity, readStreamActivity } from "./activity";
@@ -202,7 +201,7 @@ describe.skipIf(!isIntegrationEnabled())(
       expect(names[0].seriesCount).toBe(1);
     });
 
-    it("rolls minute buckets up to hourly and deletes the folded minutes", async () => {
+    it("rolls minute buckets up to hourly", async () => {
       const runner = test.db;
       const seriesId = computeSeriesId({
         streamId: "s5",
@@ -221,13 +220,15 @@ describe.skipIf(!isIntegrationEnabled())(
           { seriesId, bucketStart: m1, count: 3, sum: 33, min: 3, max: 20, last: 11, lastTs: m1, deltaSum: 0 },
         ],
       });
-      const cutoff = new Date(Date.now());
-      // The rollup is a GLOBAL maintenance op (all series), so it also folds
-      // earlier tests' minute buckets - assert it folded at least this test's 2.
-      const folded = await rollupMinuteToHourly({ runner, olderThan: cutoff, limit: 1000 });
-      expect(folded).toBeGreaterThanOrEqual(2);
-      const deleted = await deleteExpiredMinuteBuckets({ runner, cutoff, limit: 1000 });
-      expect(deleted).toBeGreaterThanOrEqual(2);
+      await insertNewSeries({
+        runner,
+        rows: [{ ...newSeries("s5", "g", {}, m1), id: seriesId }],
+      });
+      await rollupStreamMinuteBuckets({
+        db: test.db,
+        streamId: "s5",
+        minuteCutoff: new Date(),
+      });
 
       const agg = await readWindowAggregate({
         runner,
@@ -244,24 +245,19 @@ describe.skipIf(!isIntegrationEnabled())(
       expect(agg.last).toBe(11);
     });
 
-    it("advances lastSeen and expires old series in bounded batches", async () => {
+    it("advances lastSeen and never moves it backwards", async () => {
       const runner = test.db;
       const old = new Date(Date.now() - 10 * 24 * 3_600_000);
       const fresh = new Date();
-      const stale = newSeries("s6", "m", { k: "stale" }, old);
-      const kept = newSeries("s6", "m", { k: "kept" }, old);
-      await insertNewSeries({ runner, rows: [stale, kept] });
-      await touchSeriesLastSeen({ runner, seriesIds: [kept.id], lastSeenAt: fresh });
-
-      const cutoff = new Date(Date.now() - 24 * 3_600_000);
-      const deleted = await deleteExpiredSeriesBatch({
-        runner,
-        streamId: "s6",
-        cutoff,
-        limit: 100,
-      });
-      expect(deleted).toEqual([stale.id]);
-      expect(await countStreamSeries({ runner, streamId: "s6" })).toBe(1);
+      const row = newSeries("s6", "m", { k: "kept" }, old);
+      await insertNewSeries({ runner, rows: [row] });
+      await touchSeriesLastSeen({ runner, seriesIds: [row.id], lastSeenAt: fresh });
+      await touchSeriesLastSeen({ runner, seriesIds: [row.id], lastSeenAt: old });
+      const [stored] = await runner
+        .select({ lastSeenAt: schema.metricSeries.lastSeenAt })
+        .from(schema.metricSeries)
+        .where(eq(schema.metricSeries.id, row.id));
+      expect(stored?.lastSeenAt.getTime()).toBe(fresh.getTime());
     });
 
     it("touches activity and accumulates drop counters", async () => {
@@ -271,7 +267,7 @@ describe.skipIf(!isIntegrationEnabled())(
         runner,
         streamId: "s7",
         receivedAt: now,
-        rateEstimate: 120,
+        received: 120,
         droppedSeries: 2,
         droppedDatapoints: 40,
       });
@@ -279,14 +275,14 @@ describe.skipIf(!isIntegrationEnabled())(
         runner,
         streamId: "s7",
         receivedAt: now,
-        rateEstimate: 130,
+        received: 130,
         droppedSeries: 3,
         droppedDatapoints: 10,
       });
       const activity = await readStreamActivity({ runner, streamId: "s7" });
       expect(activity?.droppedSeriesCount).toBe(5);
       expect(activity?.droppedDatapointsCount).toBe(50);
-      expect(activity?.approxDatapointsPerMinute).toBe(130);
+      expect(activity?.approxDatapointsPerMinute).toBe(250);
     });
 
     it("persists + reads series exemplars, windowed, deduped, capped newest-first", async () => {

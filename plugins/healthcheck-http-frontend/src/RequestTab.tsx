@@ -1,0 +1,276 @@
+import React from "react";
+import { X } from "lucide-react";
+import {
+  Alert,
+  AlertContent,
+  AlertDescription,
+  AlertTitle,
+  Button,
+  Disclosure,
+  DurationInput,
+  Input,
+  Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  type StepVariableGroup,
+  FormGrid,
+  FormRow,
+  FormError,
+  Subheading,
+} from "@checkstack/ui";
+import type { FieldIssue } from "@checkstack/frontend-api";
+import {
+  HTTP_STEP_METHODS,
+  type HttpStepMethod,
+  type RequestStep,
+} from "@checkstack/healthcheck-http-common";
+import { BodyEditor } from "./BodyEditor";
+import { HeadersEditor } from "./HeadersEditor";
+import { TemplateField } from "./TemplateField";
+import { useFlowEditor } from "./flow-context";
+import { importCurl, looksLikeCurl, type CurlImport } from "./curl.logic";
+import { validateStepIdInput, variableReference } from "./step-model.logic";
+
+const ids = (prefix: string) => ({
+  name: `${prefix}-name`,
+  method: `${prefix}-method`,
+  url: `${prefix}-url`,
+  body: `${prefix}-body`,
+  delay: `${prefix}-delay`,
+  timeout: `${prefix}-timeout`,
+  id: `${prefix}-id`,
+});
+
+const messagesAt = (issues: readonly FieldIssue[], key: string): string[] =>
+  issues.filter((issue) => issue.path[0] === key).map((issue) => issue.message);
+
+/** The first problem as the row's error (one message under a field at a time). */
+const firstProblem = (messages: readonly (string | undefined)[]): { error?: string } => {
+  const error = messages.find((message) => message !== undefined);
+  return error === undefined ? {} : { error };
+};
+
+/**
+ * The Request tab: name, method and URL (a pasted `curl ...` in the URL becomes
+ * the request), headers, body and the wait before sending. The id and the
+ * request timeout sit under Advanced.
+ */
+export const RequestTab: React.FC<{
+  idPrefix: string;
+  steps: readonly RequestStep[];
+  index: number;
+  onChange: (next: RequestStep) => void;
+  /** Rename the step; the id follows the name while it has not been edited. */
+  onRename: (name: string) => void;
+  onChangeId: (id: string) => void;
+  /** A pasted cURL command: put its request into this step. */
+  onImportCurl: (imported: RequestStep) => void;
+  groups: readonly StepVariableGroup[];
+  /** Problems of this step (paths relative to the step). */
+  issues: readonly FieldIssue[];
+}> = ({ idPrefix, steps, index, onChange, onRename, onChangeId, onImportCurl, groups, issues }) => {
+  const { disabled } = useFlowEditor();
+  const step = steps[index] as RequestStep;
+  const fieldIds = ids(idPrefix);
+  const [curl, setCurl] = React.useState<CurlImport | undefined>();
+  const [idDraft, setIdDraft] = React.useState<string | undefined>();
+  const idProblem =
+    idDraft === undefined ? undefined : validateStepIdInput({ steps, index, id: idDraft });
+  const urlMessages = messagesAt(issues, "url");
+
+  return (
+    <div className="space-y-4">
+      <div className="space-y-1">
+        <Label htmlFor={fieldIds.name}>Name</Label>
+        <Input
+          id={fieldIds.name}
+          value={step.name}
+          disabled={disabled}
+          invalid={messagesAt(issues, "name").length > 0}
+          onChange={(event) => onRename(event.target.value)}
+        />
+        {messagesAt(issues, "name").map((message) => (
+          <FormError key={message} className="text-xs">{message}</FormError>
+        ))}
+      </div>
+
+      <div className="space-y-1">
+        <Label htmlFor={fieldIds.url}>Request</Label>
+        <div className="grid grid-cols-[7rem_minmax(0,1fr)] items-start gap-2">
+          <Select
+            value={step.method ?? "GET"}
+            disabled={disabled}
+            onValueChange={(method) => onChange({ ...step, method: method as HttpStepMethod })}
+          >
+            <SelectTrigger id={fieldIds.method} aria-label="Method">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {HTTP_STEP_METHODS.map((method) => (
+                <SelectItem key={method} value={method}>
+                  {method}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <TemplateField
+            id={fieldIds.url}
+            stepIndex={index}
+            label="URL"
+            placeholder="https://example.com/api/me, or paste a curl command"
+            value={step.url}
+            onChange={(url) => {
+              if (looksLikeCurl({ text: url })) {
+                const imported = importCurl({ command: url, steps });
+                setCurl(imported);
+                if (imported.ok) onImportCurl(imported.step);
+                return;
+              }
+              setCurl(undefined);
+              onChange({ ...step, url });
+            }}
+          />
+        </div>
+        {urlMessages.map((message) => (
+          <FormError key={message} className="text-xs">{message}</FormError>
+        ))}
+        <p className="text-xs text-muted-foreground">
+          Type <code className="font-mono">{"${{"}</code> to use a value from an earlier step or a secret.
+        </p>
+      </div>
+
+      {curl && (
+        <Alert tone={curl.ok ? "info" : "danger"} role="status">
+          <AlertContent>
+            <AlertTitle>{curl.ok ? "Imported from cURL" : "Could not import the cURL command"}</AlertTitle>
+            <AlertDescription>
+              {curl.ok ? (
+                curl.warnings.length === 0 ? (
+                  "The method, URL, headers and body were filled in."
+                ) : (
+                  <ul className="list-disc space-y-0.5 pl-4">
+                    {curl.warnings.map((warning) => (
+                      <li key={warning}>{warning}</li>
+                    ))}
+                  </ul>
+                )
+              ) : (
+                curl.error
+              )}
+            </AlertDescription>
+          </AlertContent>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="shrink-0"
+            aria-label="Dismiss"
+            onClick={() => setCurl(undefined)}
+          >
+            <X className="h-4 w-4" aria-hidden />
+          </Button>
+        </Alert>
+      )}
+
+      <section className="space-y-2" aria-label="Headers">
+        <Subheading headingLevel={4}>Headers</Subheading>
+        <HeadersEditor
+          idPrefix={idPrefix}
+          stepIndex={index}
+          headers={step.headers ?? []}
+          issues={issues.filter((issue) => issue.path[0] === "headers")}
+          onChange={(headers) => {
+            const { headers: _drop, ...rest } = step;
+            onChange(headers.length === 0 ? rest : { ...rest, headers });
+          }}
+        />
+      </section>
+
+      <section className="space-y-2" aria-label="Body">
+        <Subheading headingLevel={4}>Body</Subheading>
+        <BodyEditor
+          id={fieldIds.body}
+          step={step}
+          onChange={onChange}
+          groups={groups}
+          issueMessages={messagesAt(issues, "body")}
+        />
+      </section>
+
+      <div className="space-y-1">
+        <Label htmlFor={fieldIds.delay}>Wait before sending</Label>
+        <DurationInput
+          id={fieldIds.delay}
+          storedAs="ms"
+          presets={["1s", "5s", "30s"]}
+          max="60s"
+          value={step.delayBeforeMs ?? null}
+          disabled={disabled}
+          invalid={messagesAt(issues, "delayBeforeMs").length > 0}
+          onValueChange={(value) => {
+            const { delayBeforeMs: _drop, ...rest } = step;
+            onChange(value === null ? rest : { ...rest, delayBeforeMs: value });
+          }}
+        />
+        {messagesAt(issues, "delayBeforeMs").map((message) => (
+          <FormError key={message} className="text-xs">{message}</FormError>
+        ))}
+      </div>
+
+      <Disclosure
+        label="Advanced"
+        defaultOpen={messagesAt(issues, "id").length > 0 || messagesAt(issues, "timeout").length > 0}
+      >
+        <FormGrid className="mt-2 rounded-md border border-border bg-surface-inset p-3">
+          <FormRow
+            label="Step id"
+            htmlFor={fieldIds.id}
+            hint={
+              <>
+                Names this step in <code className="font-mono">{variableReference({ stepId: step.id, variable: "<name>" })}</code> and in failure messages.
+              </>
+            }
+            more={{ summary: "Later steps that use the id are updated when you change it." }}
+            {...firstProblem([idProblem, ...messagesAt(issues, "id")])}
+          >
+            <Input
+              id={fieldIds.id}
+              className="font-mono text-xs"
+              value={idDraft ?? step.id}
+              disabled={disabled}
+              invalid={idProblem !== undefined || messagesAt(issues, "id").length > 0}
+              onChange={(event) => {
+                const next = event.target.value;
+                setIdDraft(next);
+                if (validateStepIdInput({ steps, index, id: next }) === undefined) onChangeId(next);
+              }}
+              onBlur={() => setIdDraft(undefined)}
+            />
+          </FormRow>
+          <FormRow
+            label="Request timeout"
+            htmlFor={fieldIds.timeout}
+            hint="Empty uses the rest of the flow timeout."
+            {...firstProblem(messagesAt(issues, "timeout"))}
+          >
+            <DurationInput
+              id={fieldIds.timeout}
+              storedAs="ms"
+              presets={["5s", "10s", "30s"]}
+              value={step.timeout ?? null}
+              disabled={disabled}
+              invalid={messagesAt(issues, "timeout").length > 0}
+              onValueChange={(value) => {
+                const { timeout: _drop, ...rest } = step;
+                onChange(value === null ? rest : { ...rest, timeout: value });
+              }}
+            />
+          </FormRow>
+        </FormGrid>
+      </Disclosure>
+    </div>
+  );
+};

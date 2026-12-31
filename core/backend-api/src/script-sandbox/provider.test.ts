@@ -1,3 +1,4 @@
+import { type SandboxPolicy } from "@checkstack/common";
 import { afterEach, describe, expect, it } from "bun:test";
 import {
   FAIL_CLOSED_SANDBOX_PROFILE,
@@ -5,7 +6,7 @@ import {
   resetSandboxPolicyProvider,
   resolveActiveSandboxPolicy,
 } from "./provider";
-import { resolveDefaultSandboxProfile, type SandboxPolicy } from "./policy";
+import { resolveDefaultSandboxProfile } from "./policy";
 
 describe("script-sandbox policy provider", () => {
   afterEach(() => {
@@ -38,6 +39,13 @@ describe("script-sandbox policy provider", () => {
     const { policy, failedClosed } = await resolveActiveSandboxPolicy();
     expect(failedClosed).toBe(true);
     expect(policy).toEqual(FAIL_CLOSED_SANDBOX_PROFILE);
+  });
+
+  it("refuses the run where a layer cannot be enforced, like the shipped default", () => {
+    expect(FAIL_CLOSED_SANDBOX_PROFILE.onUnavailable).toBe("fail");
+    expect(FAIL_CLOSED_SANDBOX_PROFILE.onUnavailable).toBe(
+      resolveDefaultSandboxProfile().onUnavailable,
+    );
   });
 
   it("fail-closed network is never unrestricted", async () => {

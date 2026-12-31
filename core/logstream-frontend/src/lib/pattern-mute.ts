@@ -53,12 +53,12 @@ export function describeMuteOutcome({
   if (referencingChecks.length === 0) {
     return {
       message:
-        "Pattern muted - its lines are still stored and counted, but no longer count toward alerting",
+        "Pattern muted. Its lines are still stored, but no longer count as errors.",
       warning: false,
     };
   }
   return {
-    message: `Pattern muted. ${referencingChecks.length} health check(s) watch this exact pattern and keep alerting on it: ${referencingChecks.join(", ")}`,
+    message: `Pattern muted. These health checks watch exactly this pattern and keep alerting: ${referencingChecks.join(", ")}`,
     warning: true,
   };
 }

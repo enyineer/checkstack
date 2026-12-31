@@ -1,5 +1,6 @@
 import { stripMarkdown, formatRelativeTime } from "@checkstack/ui";
 import type { Notification } from "@checkstack/notification-common";
+import { NotificationTimes } from "./NotificationTimes";
 
 interface CollapsedGroupTimelineProps {
   /**
@@ -9,6 +10,10 @@ interface CollapsedGroupTimelineProps {
    */
   notifications: Notification[];
   variant?: "bell" | "page";
+  /** Shown under the list when the server capped the members it returned. */
+  truncationNote?: string;
+  /** The id the thread's disclosure button points at with aria-controls. */
+  id?: string;
 }
 
 /**
@@ -20,6 +25,8 @@ interface CollapsedGroupTimelineProps {
 export function CollapsedGroupTimeline({
   notifications,
   variant = "bell",
+  truncationNote,
+  id,
 }: CollapsedGroupTimelineProps) {
   const older = notifications.slice(1);
   if (older.length === 0) return <></>;
@@ -28,7 +35,8 @@ export function CollapsedGroupTimeline({
 
   return (
     <div
-      className={`mt-2 border-l-2 border-border pl-3 space-y-2 ${sizeClass}`}
+      id={id}
+      className={`mt-2 border-t border-border pt-2 space-y-2 ${sizeClass}`}
     >
       {older.map((n) => (
         <div key={n.id} className="flex flex-col gap-0.5">
@@ -36,6 +44,7 @@ export function CollapsedGroupTimeline({
           <span className="font-medium text-foreground line-clamp-1">
             {n.title}
           </span>
+          <NotificationTimes details={n.details} className={sizeClass} />
           {n.body && (
             <span className="text-muted-foreground line-clamp-2">
               {stripMarkdown(n.body)}
@@ -43,6 +52,9 @@ export function CollapsedGroupTimeline({
           )}
         </div>
       ))}
+      {truncationNote && (
+        <p className="text-muted-foreground italic">{truncationNote}</p>
+      )}
     </div>
   );
 }

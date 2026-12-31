@@ -1,36 +1,61 @@
 import {
   createCollapseKeyBuilder,
-  createSubscriptionFactory,
+  defineAlertType,
+  defineNotificationTarget,
+  followRef,
+  type FollowSubject,
 } from "@checkstack/notification-common";
-import {
-  catalogSystemTarget,
-  catalogGroupTarget,
-} from "@checkstack/catalog-common";
+import { catalogSystemTarget } from "@checkstack/catalog-common";
 import { pluginMetadata } from "./plugin-metadata";
+import { incidentRoutes } from "./routes";
+import { resolveRoute } from "@checkstack/common";
 
-export const incidentCollapseKey = createCollapseKeyBuilder(
-  pluginMetadata,
-  "incident",
-);
+export const incidentCollapseKey = createCollapseKeyBuilder({ plugin: pluginMetadata, id: "incident" });
 
-const { defineSubscription } = createSubscriptionFactory(pluginMetadata);
-
-export const incidentSystemSubscription = defineSubscription({
-  localId: "system",
-  target: catalogSystemTarget,
-  display: {
-    title: "Incidents",
-    description: "Incidents reported, updated, and resolved for this system.",
-    iconName: "AlertTriangle",
-  },
+/**
+ * An incident people can follow on its own page. Its parents are the systems
+ * it affects (passed with each notification and Follow button), so following
+ * a system or group covers its incidents.
+ */
+export const incidentTarget = defineNotificationTarget({
+  plugin: pluginMetadata,
+  id: "incident",
+  resourceKind: "incident",
+  keyOf: ({ incidentId }: { incidentId: string; title: string }) => incidentId,
+  labelOf: ({ title }: { incidentId: string; title: string }) => title,
+  parents: { targetTypeId: catalogSystemTarget.id },
+  linkOf: (incidentId) => resolveRoute(incidentRoutes.routes.detail, { incidentId }),
 });
 
-export const incidentGroupSubscription = defineSubscription({
-  localId: "group",
-  target: catalogGroupTarget,
-  display: {
-    title: "Incidents",
-    description: "Incidents for any system in this group.",
-    iconName: "AlertTriangle",
-  },
+export const incidentAlertType = defineAlertType({
+  plugin: pluginMetadata,
+  id: "incidents",
+  about: [incidentTarget],
+  label: "Incidents",
+  things: "incidents",
+  description: "Incidents reported, updated and resolved.",
+  icon: "AlertTriangle",
+  replacesSpecLocalIds: ["system", "group"],
 });
+
+
+/**
+ * The follow subject of one incident: the incident itself, with its affected
+ * systems as parents. Used for BOTH dispatch (`about`) and the Follow button,
+ * so "who gets this?" and "what does the button say?" read the same path: a
+ * follow of one of those systems (or of their groups, via stored edges)
+ * covers the incident, and the incident is readable when one of its systems is.
+ */
+export function incidentFollowSubject({
+  incidentId,
+  systemIds,
+}: {
+  incidentId: string;
+  systemIds: readonly string[];
+}): FollowSubject {
+  return incidentAlertType.about(incidentTarget, incidentId, {
+    parents: [...new Set(systemIds)].map((id) =>
+      followRef(catalogSystemTarget, id),
+    ),
+  });
+}

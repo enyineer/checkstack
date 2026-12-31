@@ -8,6 +8,7 @@ import type {
   InstallState,
   ManifestEntry,
 } from "@checkstack/script-packages-common";
+import { needsBunLock } from "./lockfile";
 import { scriptPackageInstallState } from "./schema";
 
 /**
@@ -31,12 +32,21 @@ const SINGLETON_ID = "singleton";
 
 type Schema = { scriptPackageInstallState: typeof scriptPackageInstallState };
 
+export interface StoredInstallState extends InstallState {
+  /**
+   * The `bun.lock` hosts install from. Null without packages, and for a state
+   * stored before the lockfile was kept.
+   */
+  bunLock: string | null;
+}
+
 export interface InstallStateStore {
-  load(): Promise<InstallState>;
+  load(): Promise<StoredInstallState>;
   setInstalling(): Promise<void>;
   setReady(input: {
     lockfileHash: string;
     manifest: ManifestEntry[];
+    bunLock: string | null;
     totalSizeBytes: number;
   }): Promise<void>;
   setError(message: string): Promise<void>;
@@ -66,10 +76,11 @@ export function createInstallerLock(
   };
 }
 
-const DEFAULT_STATE: InstallState = {
+const DEFAULT_STATE: StoredInstallState = {
   status: "idle",
   lockfileHash: null,
   manifest: [],
+  bunLock: null,
   totalSizeBytes: 0,
   lastInstalledAt: null,
   errorMessage: null,
@@ -103,6 +114,12 @@ export function createInstallStateStore(
         status: row.status as InstallState["status"],
         lockfileHash: row.lockfileHash,
         manifest: row.manifest,
+        // A server of an earlier version writes the hash and leaves this
+        // column alone, so the lockfile only counts with its own hash.
+        bunLock:
+          row.lockfileHash && needsBunLock(row.lockfileHash)
+            ? row.bunLock
+            : null,
         totalSizeBytes: row.totalSizeBytes,
         lastInstalledAt: row.lastInstalledAt,
         errorMessage: row.errorMessage,
@@ -113,11 +130,12 @@ export function createInstallStateStore(
       await upsert({ status: "installing", errorMessage: null });
     },
 
-    async setReady({ lockfileHash, manifest, totalSizeBytes }) {
+    async setReady({ lockfileHash, manifest, bunLock, totalSizeBytes }) {
       await upsert({
         status: "ready",
         lockfileHash,
         manifest,
+        bunLock,
         totalSizeBytes,
         lastInstalledAt: new Date(),
         errorMessage: null,

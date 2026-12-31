@@ -9,8 +9,7 @@
  * boot-time validation (see `createTelemetrySourceRegistry`).
  */
 
-import type { PluginMetadata } from "@checkstack/common";
-import type { TelemetrySourceExtensionPoint } from "../extension-points";
+import type { TelemetrySourceExtensionPoint } from "@checkstack/telemetry-backend-api";
 import { createLogToMetricSourceType } from "./log-to-metric";
 import { createLogToTraceSourceType } from "./log-to-trace";
 
@@ -21,13 +20,11 @@ import { createLogToTraceSourceType } from "./log-to-trace";
  */
 export function registerBuiltinDeriveSourceTypes({
   point,
-  pluginMetadata,
 }: {
   point: TelemetrySourceExtensionPoint;
-  pluginMetadata: PluginMetadata;
 }): void {
-  point.registerSourceType(createLogToMetricSourceType(), pluginMetadata);
-  point.registerSourceType(createLogToTraceSourceType(), pluginMetadata);
+  point.register(createLogToMetricSourceType());
+  point.register(createLogToTraceSourceType());
 }
 
 export {

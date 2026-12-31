@@ -1,0 +1,14 @@
+{
+  "package": "@checkstack/gitops-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "InternalEntityKindRegistry": "type",
+      "KindDocsProblem": "interface",
+      "createEntityKindRegistry": "function",
+      "default": "const",
+      "validateKindDocs": "function"
+    }
+  },
+  "patterns": []
+}

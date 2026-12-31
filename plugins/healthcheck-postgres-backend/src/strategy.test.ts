@@ -1,4 +1,7 @@
-import { describe, expect, it, mock } from "bun:test";
+import { setOutboundTrustProvider } from "@checkstack/backend-api/host";
+import { afterEach, describe, expect, it, mock } from "bun:test";
+import tls from "node:tls";
+
 import {
   PostgresHealthCheckStrategy,
   DbClient,
@@ -78,7 +81,7 @@ describe("PostgresHealthCheckStrategy", () => {
     it("maps a stored config without the new fields to the historical options plus timeouts", async () => {
       const mockClient = createMockClient();
       const strategy = new PostgresHealthCheckStrategy(mockClient);
-      const connected = await strategy.createClient({ ...base, ssl: true });
+      const connected = await strategy.createClient({ config: { ...base, ssl: true } });
       expect(mockClient.connect).toHaveBeenCalledWith(
         expect.objectContaining({
           ssl: { rejectUnauthorized: false },
@@ -93,18 +96,86 @@ describe("PostgresHealthCheckStrategy", () => {
     it("passes verification + CA through when enabled", async () => {
       const mockClient = createMockClient();
       const strategy = new PostgresHealthCheckStrategy(mockClient);
-      const connected = await strategy.createClient({
+      const connected = await strategy.createClient({ config: {
         ...base,
         ssl: true,
         sslRejectUnauthorized: true,
         sslCa: "PEM",
-      });
+      } });
       expect(mockClient.connect).toHaveBeenCalledWith(
         expect.objectContaining({
           ssl: { rejectUnauthorized: true, ca: "PEM" },
         }),
       );
       connected.close();
+    });
+
+    describe("Trust Checkstack's certificates", () => {
+      const EXTRA = "-----BEGIN CERTIFICATE-----\nextra\n-----END CERTIFICATE-----";
+      afterEach(() => setOutboundTrustProvider(undefined));
+
+      const connectCa = async (
+        extra: Record<string, unknown>,
+      ): Promise<unknown> => {
+        const mockClient = createMockClient();
+        const strategy = new PostgresHealthCheckStrategy(mockClient);
+        const connected = await strategy.createClient({ config: {
+          ...base,
+          ssl: true,
+          sslRejectUnauthorized: true,
+          ...extra,
+        } });
+        connected.close();
+        const calls = (mockClient.connect as ReturnType<typeof mock>).mock.calls;
+        const arg = calls[0]?.[0] as { ssl?: { ca?: unknown } };
+        return arg.ssl?.ca;
+      };
+
+      it("on: includes the extra CA and the system roots", async () => {
+        setOutboundTrustProvider(async () => [EXTRA]);
+        const ca = await connectCa({ trustCheckstackCertificates: true });
+        expect(ca).toEqual([...tls.rootCertificates, EXTRA]);
+      });
+
+      it("on by default when the field is absent", async () => {
+        setOutboundTrustProvider(async () => [EXTRA]);
+        expect(await connectCa({})).toContain(EXTRA);
+      });
+
+      it("off: does not include the extra CA", async () => {
+        setOutboundTrustProvider(async () => [EXTRA]);
+        expect(
+          await connectCa({ trustCheckstackCertificates: false }),
+        ).toBeUndefined();
+      });
+
+      it("merges with a custom CA", async () => {
+        setOutboundTrustProvider(async () => [EXTRA]);
+        const ca = await connectCa({ sslCa: "CUSTOM" });
+        expect(ca).toEqual([...tls.rootCertificates, EXTRA, "CUSTOM"]);
+      });
+
+      it("falls back to system roots when the provider fails", async () => {
+        setOutboundTrustProvider(async () => {
+          throw new Error("boom");
+        });
+        expect(await connectCa({})).toBeUndefined();
+      });
+    });
+
+    it("migrates v2 configs to trust Checkstack's certificates", async () => {
+      const strategy = new PostgresHealthCheckStrategy(createMockClient());
+      const migrated = await strategy.config.migrateRecord({
+        version: 2,
+        data: { host: "h", database: "d", user: "u", password: "p" },
+      });
+      expect(migrated.version).toBe(3);
+      expect(migrated.data).toMatchObject({ trustCheckstackCertificates: true });
+      const kept = await strategy.config.migrateRecord({
+        version: 2,
+        data: { trustCheckstackCertificates: false },
+      });
+      expect(kept.data).toMatchObject({ trustCheckstackCertificates: false });
     });
 
     it("closes the connection exactly once when the run is aborted", async () => {
@@ -119,7 +190,8 @@ describe("PostgresHealthCheckStrategy", () => {
       };
       const strategy = new PostgresHealthCheckStrategy(dbClient);
       const controller = new AbortController();
-      const connected = await strategy.createClient(base, {
+      const connected = await strategy.createClient({
+        config: base,
         signal: controller.signal,
       });
       controller.abort();
@@ -133,14 +205,14 @@ describe("PostgresHealthCheckStrategy", () => {
     it("should return a connected client for successful connection", async () => {
       const strategy = new PostgresHealthCheckStrategy(createMockClient());
 
-      const connectedClient = await strategy.createClient({
+      const connectedClient = await strategy.createClient({ config: {
         host: "localhost",
         port: 5432,
         database: "test",
         user: "postgres",
         password: "secret",
         timeout: 5000,
-      });
+      } });
 
       expect(connectedClient.client).toBeDefined();
       expect(connectedClient.client.exec).toBeDefined();
@@ -155,14 +227,14 @@ describe("PostgresHealthCheckStrategy", () => {
       );
 
       await expect(
-        strategy.createClient({
+        strategy.createClient({ config: {
           host: "localhost",
           port: 5432,
           database: "test",
           user: "postgres",
           password: "secret",
           timeout: 5000,
-        }),
+        } }),
       ).rejects.toThrow("Connection refused");
     });
   });
@@ -170,14 +242,14 @@ describe("PostgresHealthCheckStrategy", () => {
   describe("client.exec", () => {
     it("should execute query successfully", async () => {
       const strategy = new PostgresHealthCheckStrategy(createMockClient());
-      const connectedClient = await strategy.createClient({
+      const connectedClient = await strategy.createClient({ config: {
         host: "localhost",
         port: 5432,
         database: "test",
         user: "postgres",
         password: "secret",
         timeout: 5000,
-      });
+      } });
 
       const result = await connectedClient.client.exec({
         query: "SELECT 1",
@@ -192,14 +264,14 @@ describe("PostgresHealthCheckStrategy", () => {
       const strategy = new PostgresHealthCheckStrategy(
         createMockClient({ queryError: new Error("Syntax error") }),
       );
-      const connectedClient = await strategy.createClient({
+      const connectedClient = await strategy.createClient({ config: {
         host: "localhost",
         port: 5432,
         database: "test",
         user: "postgres",
         password: "secret",
         timeout: 5000,
-      });
+      } });
 
       const result = await connectedClient.client.exec({
         query: "INVALID SQL",
@@ -214,14 +286,14 @@ describe("PostgresHealthCheckStrategy", () => {
       const strategy = new PostgresHealthCheckStrategy(
         createMockClient({ rowCount: 5 }),
       );
-      const connectedClient = await strategy.createClient({
+      const connectedClient = await strategy.createClient({ config: {
         host: "localhost",
         port: 5432,
         database: "test",
         user: "postgres",
         password: "secret",
         timeout: 5000,
-      });
+      } });
 
       const result = await connectedClient.client.exec({
         query: "SELECT * FROM users",
@@ -264,8 +336,8 @@ describe("PostgresHealthCheckStrategy", () => {
       ];
 
       // Merge incrementally
-      let aggregated = strategy.mergeResult(undefined, runs[0]);
-      aggregated = strategy.mergeResult(aggregated, runs[1]);
+      let aggregated = strategy.mergeResult({ existing: undefined, run: runs[0] });
+      aggregated = strategy.mergeResult({ existing: aggregated, run: runs[1] });
 
       expect(aggregated.avgConnectionTime.avg).toBe(75);
       expect(aggregated.successRate.rate).toBe(100);
@@ -287,7 +359,7 @@ describe("PostgresHealthCheckStrategy", () => {
         },
       };
 
-      const aggregated = strategy.mergeResult(undefined, run);
+      const aggregated = strategy.mergeResult({ existing: undefined, run });
 
       expect(aggregated.errorCount.count).toBe(1);
       expect(aggregated.successRate.rate).toBe(0);

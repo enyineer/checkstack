@@ -1,4 +1,5 @@
 import {
+  ANNOUNCEMENT_SEVERITY_LABELS,
   AnnouncementSeverityEnum,
   AnnouncementVisibilityEnum,
   type Announcement,
@@ -15,24 +16,26 @@ import { STATUS_BUCKETS } from "./announcementStatus.logic";
  * should read instead of the raw enum value, and an order that carries meaning.
  */
 
-/** Labels shown in the Severity facet and the severity pill. */
-export const SEVERITY_LABELS: Record<Announcement["severity"], string> = {
-  critical: "Critical",
-  warning: "Warning",
-  info: "Info",
-};
+/** What the two choices are called: the list's columns and the editor's fields. */
+export const ANNOUNCEMENT_FIELD_LABELS = {
+  displayMode: "Shown in",
+  visibility: "Who sees it",
+} as const;
 
-/** Labels shown in the Visibility facet and the icon's tooltip. */
+/** The choices under "Who sees it", in the list, its filter and the editor. */
 export const VISIBILITY_LABELS: Record<Announcement["visibility"], string> = {
   all: "Everyone",
-  authenticated: "Authenticated only",
+  authenticated: "Signed-in users",
 };
 
-/** Labels shown in the Display column's icon tooltip (and its sort key). */
+/**
+ * The choices under "Shown in", in the list and the editor. The card shows on
+ * Home; `dashboard` is only the stored value.
+ */
 export const DISPLAY_MODE_LABELS: Record<Announcement["displayMode"], string> = {
-  banner: "Banner",
-  both: "Both",
-  dashboard: "Dashboard",
+  banner: "Banner only",
+  both: "Banner and Home",
+  dashboard: "Home only",
 };
 
 /**
@@ -44,7 +47,7 @@ export const DISPLAY_MODE_LABELS: Record<Announcement["displayMode"], string> = 
 export const SEVERITY_FILTER_OPTIONS: readonly DataTableFacetOption[] =
   AnnouncementSeverityEnum.options.map((value) => ({
     value,
-    label: SEVERITY_LABELS[value],
+    label: ANNOUNCEMENT_SEVERITY_LABELS[value],
   }));
 
 /**

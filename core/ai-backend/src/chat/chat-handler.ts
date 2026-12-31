@@ -1,7 +1,9 @@
 import { z } from "zod";
 import type { AuthService } from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, isRuleGranted } from "@checkstack/common";
+import { aiAccess, ChatPageContextSchema } from "@checkstack/ai-common";
 import type { ChatService } from "./chat-service";
+import type { ActiveChatStreams } from "./active-streams";
 import { forwardableAuthHeadersFrom } from "@checkstack/backend-api";
 
 /** Body of a streaming chat turn POST (a new user message). */
@@ -14,6 +16,10 @@ const ChatTurnBodySchema = z.object({
   timeZone: z.string().optional(),
   /** Optional active skill (reusable prompt) for this turn. */
   skillId: z.string().optional(),
+  /** What the operator is looking at (sent by the Assistant panel). */
+  pageContext: ChatPageContextSchema.optional(),
+  /** "Try again" after a failure: the same question, stored only once. */
+  retry: z.boolean().optional(),
 });
 
 /**
@@ -49,10 +55,18 @@ const ChatRequestBodySchema = z.union([
 export function createChatRequestHandler({
   chatService,
   auth,
+  streams,
 }: {
   chatService: ChatService;
   auth: AuthService;
+  /**
+   * Tracks the streaming responses so a graceful shutdown can end them with a
+   * "server restarting, resume" notice instead of cutting them off.
+   */
+  streams?: ActiveChatStreams;
 }): (req: Request) => Promise<Response> {
+  const track = (response: Response): Response =>
+    streams ? streams.track(response) : response;
   return async function handleChatRequest(req: Request): Promise<Response> {
     if (req.method !== "POST") {
       return new Response(null, { status: 405 });
@@ -66,6 +80,29 @@ export function createChatRequestHandler({
       // Applications/services use MCP, not the in-app chat.
       return Response.json(
         { error: "AI chat is available to logged-in users only." },
+        { status: 403 },
+      );
+    }
+
+    if (principal.credential?.kind === "oauth-token") {
+      // A connected app is bounded by what the user granted it, per tool, over
+      // MCP. The in-app chat is the user's own.
+      return Response.json(
+        { error: "Connected apps use the MCP server, not the AI chat." },
+        { status: 403 },
+      );
+    }
+
+    // The same evaluation a contract procedure makes (the chat is a raw
+    // handler, so no procedure does it for us).
+    if (
+      !isRuleGranted({
+        granted: principal.accessRules ?? [],
+        rule: aiAccess.chatUse.qualifiedId,
+      })
+    ) {
+      return Response.json(
+        { error: "You need permission to use the AI chat." },
         { status: 403 },
       );
     }
@@ -89,18 +126,20 @@ export function createChatRequestHandler({
       // A decision turn (operator applied/declined a confirm card) vs a normal
       // user message turn. The union narrows on the presence of `decision`.
       if ("decision" in body) {
-        return await chatService.streamDecision({
-          principal,
-          conversationId: body.conversationId,
-          connectionId: body.connectionId,
-          model: body.model,
-          forwardHeaders,
-          token: body.decision.token,
-          decision: body.decision.kind,
-          timeZone: body.timeZone,
-        });
+        return track(
+          await chatService.streamDecision({
+            principal,
+            conversationId: body.conversationId,
+            connectionId: body.connectionId,
+            model: body.model,
+            forwardHeaders,
+            token: body.decision.token,
+            decision: body.decision.kind,
+            timeZone: body.timeZone,
+          }),
+        );
       }
-      return await chatService.streamTurn({
+      const turn = await chatService.streamTurn({
         principal,
         conversationId: body.conversationId,
         connectionId: body.connectionId,
@@ -109,7 +148,10 @@ export function createChatRequestHandler({
         userText: body.message,
         timeZone: body.timeZone,
         skillId: body.skillId,
+        pageContext: body.pageContext,
+        retry: body.retry,
       });
+      return track(turn);
     } catch (error) {
       return Response.json(
         { error: extractErrorMessage(error, "Chat turn failed.") },

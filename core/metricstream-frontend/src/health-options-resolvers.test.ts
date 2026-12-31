@@ -8,8 +8,8 @@ import {
   readRowLabelKey,
   readDenominatorMetricName,
   buildMetricstreamOptionsResolvers,
+  type ConfigOptionsResolverContext,
 } from "./health-options-resolvers";
-import type { ConfigOptionsResolverContext } from "@checkstack/healthcheck-frontend";
 
 describe("option mappers", () => {
   it("maps a stream to value=id, label=name", () => {
@@ -97,10 +97,10 @@ describe("denominator (ratio) pickers", () => {
     };
 
     expect(
-      await resolvers.metricstreamDenominatorLabelKey(formValues),
+      await resolvers["metricstream.denominator-label-keys"](formValues),
     ).toEqual([{ value: "code", label: "code" }]);
     expect(
-      await resolvers.metricstreamDenominatorLabelValue(formValues),
+      await resolvers["metricstream.denominator-label-values"](formValues),
     ).toEqual([
       { value: "200", label: "200" },
       { value: "502", label: "502" },
@@ -110,7 +110,7 @@ describe("denominator (ratio) pickers", () => {
       "requests_total",
     ]);
     // The numerator pickers keep reading `metricName`.
-    await resolvers.metricstreamLabelKey(formValues);
+    await resolvers["metricstream.label-keys"](formValues);
     expect(calls.at(-1)?.input.metricName).toBe("errors_total");
   });
 });

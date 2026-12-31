@@ -1,9 +1,13 @@
 {
   "extends": "@checkstack/tsconfig/frontend.json",
   "include": [
-    "src"
+    "src",
+    "stories"
   ],
   "references": [
+    {
+      "path": "../auth-common"
+    },
     {
       "path": "../auth-frontend"
     },
@@ -12,6 +16,9 @@
     },
     {
       "path": "../frontend-api"
+    },
+    {
+      "path": "../notification-common"
     },
     {
       "path": "../test-utils-frontend"

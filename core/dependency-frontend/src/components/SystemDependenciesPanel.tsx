@@ -1,128 +1,49 @@
-import React, { useEffect, useMemo } from "react";
+import React, { useMemo } from "react";
 import { Link } from "react-router";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
+import { STATUS_WORD, resolveRoute, type StatusKind } from "@checkstack/common";
 import {
-  usePluginClient,
-  useApi,
-  accessApiRef,
-  type SlotContext,
-} from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
-import {
-  SystemDetailsSlot,
   CatalogApi,
-  catalogAccess,
-  catalogResourceTypes,
   catalogRoutes,
+  type System,
 } from "@checkstack/catalog-common";
-import { HealthCheckApi } from "@checkstack/healthcheck-common";
+import {
+  HealthCheckApi,
+  healthStatusToKind,
+  type SystemHealthStatus,
+} from "@checkstack/healthcheck-common";
 import {
   DependencyApi,
-  dependencyAccess,
   type Dependency,
-  type ImpactType,
 } from "@checkstack/dependency-common";
 import {
   cn,
   CollapsibleDetailCard,
   DetailCard,
   LoadingSpinner,
-  Tooltip,
+  QueryErrorState,
+  standaloneLinkClass,
+  StatusGlyph,
 } from "@checkstack/ui";
-import { ArrowUpRight, ArrowDownLeft, Info, Network, Zap } from "lucide-react";
-import {
-  presentDependencyImpact,
-  type DependencyDirection,
-  type ImpactTone,
-} from "../utils/impact.logic";
+import { ArrowUpRight, ArrowDownLeft, Network } from "lucide-react";
+import { ImpactChip } from "./ImpactChip";
+import type { DependencyDirection } from "../utils/impact.logic";
+import { usedForText, whichChecksText } from "./dependencyEditor.logic";
 
-type Props = SlotContext<typeof SystemDetailsSlot>;
+type Props = { system: System };
 
-/** One neighbour system in a given direction, with the edge that links it. */
-interface NeighbourRow {
+/** One neighbor system in a given direction, with the edge that links it. */
+interface NeighborRow {
   systemId: string;
   dependency: Dependency;
 }
 
-/** Health dot colour by the neighbour's own health status. */
-function healthDotClass(status: string | undefined): string {
-  switch (status) {
-    case "unhealthy": {
-      return "bg-status-down";
-    }
-    case "degraded": {
-      return "bg-status-warn";
-    }
-    case "healthy": {
-      return "bg-status-ok";
-    }
-    default: {
-      return "bg-muted-foreground/40";
-    }
-  }
+/** Status kind of the neighbor's own health (no data while unknown / loading). */
+function neighborStatusKind(status: SystemHealthStatus | undefined): StatusKind {
+  return status ? healthStatusToKind({ status }) : "nodata";
 }
 
-/**
- * Per-tone chip classes. Deliberately NEUTRAL - impact is a static edge
- * attribute, not a live status, so it never uses the status (red/amber) palette
- * that would read as "impacted right now". Severity is ranked by emphasis
- * (foreground vs muted) and by the label, while the row's health dot remains the
- * only colour-coded live signal.
- */
-const impactToneClass: Record<ImpactTone, string> = {
-  critical: "border-border bg-surface-inset text-foreground",
-  degraded: "border-border/70 bg-surface-inset text-muted-foreground",
-  informational: "border-border/60 bg-surface-inset text-muted-foreground",
-};
-
-/**
- * Impact chip for a dependency edge. Describes what the edge DOES to the system
- * ("Critical impact") rather than a live status: a neutral chip (no status
- * colour) with an impact icon (not a status dot) and a direction-aware tooltip
- * spelling out the exact consequence, so it can't be misread as the neighbour
- * being down right now.
- */
-function ImpactChip({
-  impactType,
-  direction,
-  systemName,
-  neighbourName,
-}: {
-  impactType: ImpactType;
-  direction: DependencyDirection;
-  systemName: string;
-  neighbourName: string;
-}): React.ReactNode {
-  const { label, description, tone } = presentDependencyImpact({
-    impactType,
-    direction,
-    systemName,
-    neighbourName,
-  });
-  const Icon = tone === "informational" ? Info : Zap;
-  return (
-    <Tooltip content={description}>
-      <span
-        tabIndex={0}
-        className={cn(
-          "inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          impactToneClass[tone],
-        )}
-      >
-        <Icon className="size-3" aria-hidden />
-        {label}
-      </span>
-    </Tooltip>
-  );
-}
-
-/** Short scope summary for a dependency's scope cells. */
-function scopeSummary(dependency: Dependency): string {
-  const cells = dependency.healthCheckRules ?? [];
-  if (cells.length === 0) return "Any check, any env";
-  return cells.length === 1 ? "1 scope" : `${cells.length} scopes`;
-}
-
-/** A single neighbour row: health dot, linked name, scope, impact chip. */
+/** A single neighbor row: health dot, linked name, scope, impact chip. */
 function DependencyRow({
   row,
   name,
@@ -130,36 +51,41 @@ function DependencyRow({
   direction,
   healthStatus,
 }: {
-  row: NeighbourRow;
+  row: NeighborRow;
   name: string;
   systemName: string;
   direction: DependencyDirection;
-  healthStatus: string | undefined;
+  healthStatus: SystemHealthStatus | undefined;
 }): React.ReactNode {
   return (
-    <div className="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-surface-inset">
-      <div className="flex min-w-0 items-center gap-2">
-        <span
-          className={cn("size-2 shrink-0 rounded-full", healthDotClass(healthStatus))}
-          aria-hidden
+    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-md px-2 py-1.5 transition-colors hover:bg-surface-inset">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2">
+        <StatusGlyph
+          status={neighborStatusKind(healthStatus)}
+          label={STATUS_WORD[neighborStatusKind(healthStatus)]}
         />
         <Link
           to={resolveRoute(catalogRoutes.routes.systemDetail, {
             systemId: row.systemId,
           })}
-          className="truncate text-sm font-medium text-foreground hover:underline"
+          className={cn("truncate text-sm font-medium", standaloneLinkClass)}
         >
           {name}
         </Link>
-        <span className="hidden truncate text-xs text-muted-foreground sm:inline">
-          {scopeSummary(row.dependency)}
+        <span className="text-xs text-muted-foreground">
+          {[
+            usedForText({ label: row.dependency.label }),
+            whichChecksText({ count: row.dependency.healthCheckRules?.length ?? 0 }),
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         </span>
       </div>
       <ImpactChip
         impactType={row.dependency.impactType}
         direction={direction}
         systemName={systemName}
-        neighbourName={name}
+        neighborName={name}
       />
     </div>
   );
@@ -172,35 +98,28 @@ function DependencyRow({
  * global dependency-map rule OR users who can MANAGE this system (a team grant
  * on the `catalog.system`), mirroring how map edge editing is gated. Lists what
  * the system depends on (upstream) and what depends on it (downstream), each
- * neighbour linking to its own detail page with a live health dot.
+ * neighbor linking to its own detail page with a live health dot.
  */
 export const SystemDependenciesPanel: React.FC<Props> = ({
   system,
-  onLoadingChange,
 }) => {
   const systemId = system?.id ?? "";
-  const accessApi = useApi(accessApiRef);
   const depClient = usePluginClient(DependencyApi);
   const catalogClient = usePluginClient(CatalogApi);
   const healthClient = usePluginClient(HealthCheckApi);
 
-  // Gate: global map read OR team manage-on-this-system.
-  const { allowed: hasMapAccess } = accessApi.useAccess(dependencyAccess.map);
-  const { canAccess: canManageSystem } = accessApi.useResourceAccess({
-    accessRule: catalogAccess.system.manage,
-    objectType: catalogResourceTypes.system,
-    resourceIds: systemId ? [systemId] : [],
-  });
-  const allowed = Boolean(systemId) && (hasMapAccess || canManageSystem(systemId));
-
-  const { data: depsData, isLoading } = depClient.getDependencies.useQuery(
+  // Gate: derived from the procedure this panel reads (same verdict the tab
+  // badge uses), not from the unrelated map rule.
+  const depsRead = depClient.listSystemDependencies.useGatedQuery(
     { systemId, direction: "both" },
-    { enabled: allowed && Boolean(systemId) },
+    { enabled: Boolean(systemId) },
   );
+  const depsData = readyData(depsRead);
+  const allowed = Boolean(systemId) && depsRead.allowed;
 
-  const { data: systemsData } = catalogClient.getSystems.useQuery(
-    {},
-    { enabled: allowed },
+  // Neighbor names only: a missing list shows "Unknown system".
+  const systemsData = readyData(
+    catalogClient.listSystems.useGatedQuery({}, { enabled: allowed }),
   );
 
   const nameMap = useMemo(() => {
@@ -209,10 +128,10 @@ export const SystemDependenciesPanel: React.FC<Props> = ({
     return map;
   }, [systemsData]);
 
-  // Split the both-directions edge list into upstream and downstream neighbours.
-  const { upstream, downstream, neighbourIds } = useMemo(() => {
-    const up: NeighbourRow[] = [];
-    const down: NeighbourRow[] = [];
+  // Split the both-directions edge list into upstream and downstream neighbors.
+  const { upstream, downstream, neighborIds } = useMemo(() => {
+    const up: NeighborRow[] = [];
+    const down: NeighborRow[] = [];
     for (const dep of depsData?.dependencies ?? []) {
       if (dep.sourceSystemId === systemId) {
         up.push({ systemId: dep.targetSystemId, dependency: dep });
@@ -221,28 +140,38 @@ export const SystemDependenciesPanel: React.FC<Props> = ({
       }
     }
     const ids = [...new Set([...up, ...down].map((r) => r.systemId))];
-    return { upstream: up, downstream: down, neighbourIds: ids };
+    return { upstream: up, downstream: down, neighborIds: ids };
   }, [depsData, systemId]);
 
-  const { data: healthData } = healthClient.getBulkSystemHealthStatus.useQuery(
-    { systemIds: neighbourIds },
-    { enabled: allowed && neighbourIds.length > 0 },
+  // Live dots only: without a ready status a neighbor shows "no data" (never
+  // "healthy").
+  const healthData = readyData(
+    healthClient.getBulkSystemHealthStatus.useGatedQuery(
+      { systemIds: neighborIds },
+      { enabled: allowed && neighborIds.length > 0 },
+    ),
   );
   const healthStatuses = healthData?.statuses ?? {};
 
-  // Report load state so the detail page reveals all overview cards together
-  // instead of each popping in as its own fetch settles.
-  useEffect(() => {
-    onLoadingChange?.("dependency.panel", isLoading);
-  }, [isLoading, onLoadingChange]);
+  // A caller who may not read the edges sees no panel at all.
+  if (depsRead.state === "denied" || depsRead.state === "idle") return null;
 
-  if (!allowed) return null;
-
-  if (isLoading) {
+  if (depsRead.state === "loading") {
     return (
-      <DetailCard surface="flat" className="flex items-center justify-center px-3 py-2">
+      <DetailCard className="flex items-center justify-center px-3 py-2">
         <LoadingSpinner />
       </DetailCard>
+    );
+  }
+
+  // A failed read is not "no recorded dependencies".
+  if (depsRead.state === "error") {
+    return (
+      <QueryErrorState
+        error={depsRead.error}
+        resource="dependencies"
+        onRetry={() => void depsRead.refetch()}
+      />
     );
   }
 
@@ -265,7 +194,7 @@ export const SystemDependenciesPanel: React.FC<Props> = ({
         <>
           {upstream.length > 0 && (
             <div>
-              <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                 <ArrowUpRight className="h-3.5 w-3.5" />
                 Depends on
               </div>
@@ -274,7 +203,7 @@ export const SystemDependenciesPanel: React.FC<Props> = ({
                   <DependencyRow
                     key={row.dependency.id}
                     row={row}
-                    name={nameMap.get(row.systemId) ?? row.systemId.slice(0, 8)}
+                    name={nameMap.get(row.systemId) ?? "Unknown system"}
                     systemName={system.name}
                     direction="depends-on"
                     healthStatus={healthStatuses[row.systemId]?.status}
@@ -286,16 +215,16 @@ export const SystemDependenciesPanel: React.FC<Props> = ({
 
           {downstream.length > 0 && (
             <div>
-              <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                 <ArrowDownLeft className="h-3.5 w-3.5" />
-                Depended on by
+                Used by
               </div>
               <div className="mt-1 divide-y divide-border/50">
                 {downstream.map((row) => (
                   <DependencyRow
                     key={row.dependency.id}
                     row={row}
-                    name={nameMap.get(row.systemId) ?? row.systemId.slice(0, 8)}
+                    name={nameMap.get(row.systemId) ?? "Unknown system"}
                     systemName={system.name}
                     direction="depended-on-by"
                     healthStatus={healthStatuses[row.systemId]?.status}

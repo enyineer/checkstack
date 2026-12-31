@@ -1,0 +1,18 @@
+{
+  "package": "@checkstack/storage-local-backend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "LOCAL_ADAPTER_ID": "const",
+      "createLocalBackend": "function",
+      "default": "const",
+      "defaultStorageDirectory": "function",
+      "localConfigSchema": "const",
+      "localStorageAdapter": "const",
+      "objectPath": "function",
+      "pluginMetadata": "const",
+      "resolveDirectory": "function"
+    }
+  },
+  "patterns": []
+}

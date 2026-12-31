@@ -114,3 +114,47 @@ describe("computeHash", () => {
     );
   });
 });
+
+describe("documents and their hashes", () => {
+  const hashes = (content: string) =>
+    parseEntityDocuments({ content }).entities.map(({ contentHash }) => contentHash);
+
+  it("keeps the hash of the common layouts", () => {
+    const system = computeHash({ input: VALID_SYSTEM_YAML });
+    const check = computeHash({ input: VALID_HEALTHCHECK_YAML });
+    expect(hashes(`${VALID_SYSTEM_YAML}\n`)).toEqual([system]);
+    expect(hashes(`---\n${VALID_SYSTEM_YAML}\n`)).toEqual([system]);
+    expect(hashes(`${VALID_SYSTEM_YAML}\n---\n${VALID_HEALTHCHECK_YAML}\n`)).toEqual([
+      system,
+      check,
+    ]);
+    const commented = `# Payments\n${VALID_SYSTEM_YAML}`;
+    expect(hashes(commented)).toEqual([computeHash({ input: commented })]);
+  });
+
+  it.each([
+    ["a comment above the first separator", "# Payments\n---\n", "\n---\n"],
+    ["a comment on a separator", "", "\n--- # the check\n"],
+    ["Windows line endings", "", "\r\n---\r\n"],
+    ["a space after a separator", "", "\n--- \n"],
+  ])("notices a change of each document with %s", (_name, before, separator) => {
+    const build = (system: string, check: string) => `${before}${system}${separator}${check}\n`;
+    const [system, check] = hashes(build(VALID_SYSTEM_YAML, VALID_HEALTHCHECK_YAML));
+    const changedSystem = hashes(
+      build(VALID_SYSTEM_YAML.replace("Handles", "Takes"), VALID_HEALTHCHECK_YAML),
+    );
+    expect(changedSystem).toEqual([expect.not.stringMatching(system!), check!]);
+    const changedCheck = hashes(
+      build(VALID_SYSTEM_YAML, VALID_HEALTHCHECK_YAML.replace("postgres", "mysql")),
+    );
+    expect(changedCheck).toEqual([system!, expect.not.stringMatching(check!)]);
+  });
+
+  it("reports a document with an unknown alias and reads the others", () => {
+    const { entities, errors } = parseEntityDocuments({
+      content: `${VALID_SYSTEM_YAML}\n---\npattern: *.log\n---\n${VALID_HEALTHCHECK_YAML}`,
+    });
+    expect(entities).toHaveLength(2);
+    expect(errors).toMatchObject([{ documentIndex: 1 }]);
+  });
+});

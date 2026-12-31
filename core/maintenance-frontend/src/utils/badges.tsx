@@ -1,15 +1,7 @@
 import React from "react";
-import {
-  StatusPill,
-  pillToneStyles as toneStyles,
-  type StatusPillTone as StatusTone,
-} from "@checkstack/ui";
-import type { MaintenanceStatus } from "@checkstack/maintenance-common";
-
-// `StatusTone` + `toneStyles` are hoisted into `@checkstack/ui` so incidents and
-// maintenance share ONE colorblind-safe tone set (including the new blue `info`
-// hue). Re-exported for existing local consumers.
-export type { StatusPillTone as StatusTone } from "@checkstack/ui";
+import type { StatusOrNeutral } from "@checkstack/common";
+import { StatusBadge, type PageHeaderStatus } from "@checkstack/ui";
+import { maintenanceStatusToKind, type MaintenanceStatus } from "@checkstack/maintenance-common";
 
 /**
  * Impact rank for maintenance status: active windows sort first, then upcoming,
@@ -23,32 +15,22 @@ export const maintenanceStatusRank: Record<MaintenanceStatus, number> = {
   cancelled: 3,
 };
 
-/** Maps a maintenance status to its triad tone + human label. */
+const STATUS_LABELS: Record<MaintenanceStatus, string> = {
+  scheduled: "Scheduled",
+  in_progress: "In progress",
+  completed: "Completed",
+  cancelled: "Canceled",
+};
+
+/**
+ * The mark and the word of a maintenance status. The mark comes from
+ * `maintenanceStatusToKind`, so the list, the page and Home show the same one.
+ */
 export function presentMaintenanceStatus(status: MaintenanceStatus): {
-  tone: StatusTone;
+  status: StatusOrNeutral;
   label: string;
 } {
-  switch (status) {
-    case "in_progress": {
-      return { tone: "warn", label: "In Progress" };
-    }
-    case "scheduled": {
-      // Blue "info" tone: an upcoming planned window is informational, not an
-      // unknown/inert state - grey was misleading (Item 7 fix).
-      return { tone: "info", label: "Scheduled" };
-    }
-    case "completed": {
-      return { tone: "ok", label: "Completed" };
-    }
-    case "cancelled": {
-      // Grey "unknown" is correct here: a cancelled window is a voided no-op,
-      // genuinely inert - it carries no good/bad/informational signal.
-      return { tone: "unknown", label: "Cancelled" };
-    }
-    default: {
-      return { tone: "unknown", label: status };
-    }
-  }
+  return { status: maintenanceStatusToKind({ status }), label: STATUS_LABELS[status] };
 }
 
 /**
@@ -58,20 +40,23 @@ export function presentMaintenanceStatus(status: MaintenanceStatus): {
 export function getMaintenanceStatusBadge(
   status: MaintenanceStatus
 ): React.ReactNode {
-  const { tone, label } = presentMaintenanceStatus(status);
-  return <StatusPill tone={tone}>{label}</StatusPill>;
+  const { status: pillStatus, label } = presentMaintenanceStatus(status);
+  return <StatusBadge status={pillStatus} size="sm" label={label} />;
+}
+
+/** The status of a maintenance for its page header. */
+export function maintenancePageStatus(status: MaintenanceStatus): PageHeaderStatus {
+  const { status: kind, label } = presentMaintenanceStatus(status);
+  return { kind, label };
 }
 
 /**
- * Maps a maintenance status to its colorblind-safe triad tone. Surfaced so
- * premium list rows / cards can paint a left accent stripe in the same hue the
+ * Maps a maintenance status to its colorblind-safe status kind. Surfaced so
+ * list rows and cards can tint their status dot in the same hue the
  * pill already uses - status presentation logic stays in one place.
  */
-export function getMaintenanceStatusTone(status: MaintenanceStatus): StatusTone {
-  return presentMaintenanceStatus(status).tone;
-}
-
-/** Returns the Tailwind background class for a tone's left accent stripe. */
-export function getMaintenanceToneAccentClass(tone: StatusTone): string {
-  return toneStyles[tone].accent;
+export function getMaintenanceStatusKind(
+  status: MaintenanceStatus,
+): StatusOrNeutral {
+  return presentMaintenanceStatus(status).status;
 }

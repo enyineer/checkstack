@@ -1,0 +1,2 @@
+ALTER TABLE "page_events" ADD COLUMN "notification_id" text;--> statement-breakpoint
+CREATE UNIQUE INDEX "page_events_notification_type_uq" ON "page_events" USING btree ("notification_id","type") WHERE notification_id IS NOT NULL;

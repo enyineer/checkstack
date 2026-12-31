@@ -1,7 +1,11 @@
 import { describe, test, expect, mock } from "bun:test";
-import { setupBaselineAnalyzerJob } from "./baseline-analyzer";
+import { createBaselineAnalyzerJob, learningPeriods } from "./baseline-analyzer";
+import { anomalyAssignmentKey } from "../service";
 import * as schema from "../schema";
-import type { CollectorRegistry, RegisteredCollector } from "@checkstack/backend-api";
+import type {
+  CollectorRegistry,
+  RegisteredCollector,
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthResultSchema,
   healthResultNumber,
@@ -46,7 +50,8 @@ function createAnalyzerDb() {
     from: (table: unknown) => ({
       where: (_cond: unknown) => {
         selects.push({ table });
-        return Promise.resolve([]);
+        const rows = Promise.resolve([]);
+        return Object.assign(rows, { limit: () => rows });
       },
     }),
   });
@@ -99,7 +104,6 @@ function createMockCollectorRegistry(): CollectorRegistry {
     ownerPlugin: { id: "healthcheck-http", name: "HTTP" },
   } as unknown as RegisteredCollector;
   return {
-    register: mock(() => {}),
     getCollector: mock(() => registered),
     getCollectorsForPlugin: mock(() => [registered]),
     getCollectors: mock(() => [registered]),
@@ -131,37 +135,32 @@ async function runAnalyzer({
   activeAssignments: unknown[];
 }) {
   const db = createAnalyzerDb();
-  let captured: ((job: unknown) => Promise<void>) | undefined;
-  const queue = {
-    consume: mock(async (fn: (job: unknown) => Promise<void>) => {
-      captured = fn;
-    }),
-    scheduleRecurring: mock(async () => {}),
-  };
-  const queueManager = { getQueue: mock(() => queue) };
   const healthCheckClient = {
     getRunsForAnalysis: mock(async () => activeAssignments),
   };
   const cache = { set: mock(async () => {}) };
 
-  await setupBaselineAnalyzerJob({
+  const logger = createMockLogger();
+  const job = createBaselineAnalyzerJob({
     db: db as never,
     cache: cache as never,
-    logger: createMockLogger() as never,
-    queueManager: queueManager as never,
+    logger: logger as never,
     healthCheckClient: healthCheckClient as never,
     catalogClient: {} as never,
-    notificationClient: {} as never,
+    problems: {
+      report: async () => ({ problemId: null, href: null, state: null }),
+      closeActive: async () => false,
+      deleteForSubject: async () => 0,
+    },
     collectorRegistry: createMockCollectorRegistry(),
   });
 
-  expect(captured).toBeDefined();
-  await captured?.({});
+  await job.run({ logger: logger as never });
 
   return { db, healthCheckClient };
 }
 
-describe("setupBaselineAnalyzerJob — query-shape batching", () => {
+describe("createBaselineAnalyzerJob — query-shape batching", () => {
   test("batches config reads and per-field baseline upserts, preloads drift rows once per env", async () => {
     // Two assignments, each one env-less field with 24 samples.
     const activeAssignments = [
@@ -202,11 +201,12 @@ describe("setupBaselineAnalyzerJob — query-shape batching", () => {
       expect(vals.length).toBe(1);
     }
 
-    // Drift preload: ONE SELECT against `anomalies` per env (2 total).
+    // ONE SELECT against `anomalies` per env (drift preload), and one each for
+    // the open and the expired rows at the end, however many assignments.
     const anomalyReads = db._selects.filter(
       (s) => s.table === schema.anomalies,
     );
-    expect(anomalyReads.length).toBe(2);
+    expect(anomalyReads.length).toBe(4);
   });
 
   test("skips an env with no field reaching the sample threshold (no upsert)", async () => {
@@ -225,8 +225,69 @@ describe("setupBaselineAnalyzerJob — query-shape batching", () => {
     const anomalyReads = db._selects.filter(
       (s) => s.table === schema.anomalies,
     );
-    expect(anomalyReads.length).toBe(0);
+    expect(anomalyReads.length).toBe(2);
     // The config preload transaction still runs once.
     expect(db._transaction.count).toBe(1);
+  });
+});
+
+describe("createBaselineAnalyzerJob - stored run results are parsed leniently", () => {
+  test("a malformed field or collector entry does not drop the rest of the run", async () => {
+    const runs = buildRuns(24).map((run) => ({
+      ...run,
+      result: {
+        // An older / malformed shape: latency as a string, an extra
+        // non-object collector entry, no status or `connected` flag.
+        latencyMs: "12ms",
+        metadata: {
+          collectors: {
+            ...run.result.metadata.collectors,
+            "uuid-broken": "not an object",
+          },
+        },
+      },
+    }));
+    const { db } = await runAnalyzer({
+      activeAssignments: [
+        {
+          systemId: "sys-a",
+          configurationId: "11111111-1111-1111-1111-111111111111",
+          runs: [...runs, { environmentId: null, result: "garbage" }],
+        },
+      ],
+    });
+    // The collector field still reached the sample threshold.
+    expect(db._baselineInsertValues.length).toBe(1);
+    expect(db._baselineInsertValues[0]?.length).toBe(1);
+  });
+});
+
+describe("learningPeriods", () => {
+  const now = new Date("2026-06-30T00:00:00.000Z");
+  const daysAgo = (days: number) => new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+
+  test("learns over the period each check and system asks for", () => {
+    const template = { enabled: true, notify: true };
+    expect(
+      learningPeriods({
+        now,
+        settings: {
+          templates: new Map([
+            ["check-default", { ...template, baselineWindow: "7d" }],
+            ["check-long", { ...template, baselineWindow: "30d" }],
+          ]),
+          assignments: new Map([
+            [anomalyAssignmentKey("sys-1", "check-long"), { baselineWindow: "24h" }],
+            [anomalyAssignmentKey("sys-2", "check-long"), { enabled: false }],
+          ]),
+        },
+      }),
+    ).toEqual({
+      startDate: daysAgo(7),
+      periods: [
+        { configurationId: "check-long", startDate: daysAgo(30) },
+        { configurationId: "check-long", systemId: "sys-1", startDate: daysAgo(1) },
+      ],
+    });
   });
 });

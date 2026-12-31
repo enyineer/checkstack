@@ -16,11 +16,11 @@
  */
 
 import type { TelemetrySignal } from "@checkstack/telemetry-common";
+import type { TelemetrySinkRegistry } from "./extension-points";
 import type {
   BoundTelemetrySink,
-  TelemetrySinkRegistry,
   TelemetrySourceRef,
-} from "./extension-points";
+} from "@checkstack/telemetry-backend-api";
 
 /** A bound sink plus its accumulated per-signal accepted counts. */
 export interface CountingBoundSink {
@@ -59,14 +59,21 @@ export function createBoundSink({
 
   const sink: BoundTelemetrySink = {
     boundSignals: [...boundBySignal.keys()],
-    async emit(signal, records) {
+    async emit({ signal, records }) {
       const streamId = boundBySignal.get(signal);
       if (streamId === undefined) {
         return { accepted: 0, rejected: 0, bound: false };
       }
       const owningSink = sinkRegistry.get(signal);
       if (!owningSink) {
-        return { accepted: 0, rejected: records.length, bound: true };
+        return {
+          accepted: 0,
+          rejected: records.length,
+          bound: true,
+          // The signal owner may be reinstalled; the records are not invalid.
+          retryable: true,
+          reason: `no sink is registered for signal "${signal}"`,
+        };
       }
       const result = await owningSink.write({
         streamId,
@@ -98,7 +105,7 @@ export function createCountingSink({
 
   const sink: BoundTelemetrySink = {
     boundSignals,
-    async emit(signal, records) {
+    async emit({ signal, records }) {
       if (!accepted.has(signal)) {
         return { accepted: 0, rejected: 0, bound: false };
       }

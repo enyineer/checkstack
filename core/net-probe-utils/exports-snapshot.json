@@ -1,0 +1,24 @@
+{
+  "package": "@checkstack/net-probe-utils",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "ConnectedTcp": "interface",
+      "ConnectedTls": "interface",
+      "EgressPolicy": "interface",
+      "GuardedAddress": "interface",
+      "SocketLineReader": "class",
+      "TlsPeerInfo": "interface",
+      "TlsTrust": "interface",
+      "connectGuardedTcp": "function",
+      "connectGuardedTls": "function",
+      "createSerialQueue": "function",
+      "describeTlsPeer": "function",
+      "resolveGuardedTarget": "function",
+      "tlsServerName": "function",
+      "upgradeToTls": "function",
+      "withGuardedAddress": "function"
+    }
+  },
+  "patterns": []
+}

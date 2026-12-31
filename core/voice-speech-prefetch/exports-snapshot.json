@@ -1,0 +1,13 @@
+{
+  "package": "@checkstack/voice-speech-prefetch",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "MainOptions": "interface",
+      "PREFETCH_ENTRIES": "const",
+      "USAGE": "const",
+      "main": "function"
+    }
+  },
+  "patterns": []
+}

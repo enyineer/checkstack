@@ -8,9 +8,9 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "./Sheet";
-import { MenuCloseContext, DropdownMenuLabel, DropdownMenuSeparator } from "./Menu";
+import { MenuCloseContext, MenuList, DropdownMenuLabel, DropdownMenuSeparator } from "./Menu";
 import { useIsMobile } from "../hooks/useIsMobile";
-import { cn } from "../utils";
+import { cn, focusRing, touchTarget } from "../utils";
 import {
   DESKTOP_POPOVER_CONTENT_CLASS,
   shouldRenderProfileHeaderLink,
@@ -57,16 +57,23 @@ export const UserMenu: React.FC<UserMenuProps> = ({
         // Below `md` the trigger collapses to a bare avatar: the name label and
         // the chevron are both dropped, so the pill's horizontal padding would
         // otherwise leave a lopsided tap target around a single 24px circle.
-        "flex items-center gap-2 px-1.5 py-1.5 md:px-3 rounded-full hover:bg-accent transition-all border border-transparent hover:border-border",
+        "flex items-center gap-2 px-1.5 py-1.5 md:px-3 rounded-md hover:bg-accent transition-all border border-transparent hover:border-border",
+        "justify-center md:justify-start",
+        focusRing,
+        touchTarget,
         isOpen && "bg-accent border-border",
         className,
       )}
       type="button"
     >
-      <div className="w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center text-primary">
+      <div
+        data-avatar
+        className="w-6 h-6 rounded-full bg-hover flex items-center justify-center text-primary"
+      >
         {user.image ? (
           <img
             src={user.image}
+            data-avatar
             alt={user.name || "User"}
             className="w-full h-full rounded-full object-cover"
           />
@@ -92,7 +99,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({
 
   const userInfoContent = (
     <div className="flex flex-col">
-      <span className="text-sm font-bold text-foreground truncate">
+      <span className="text-sm font-bold text-foreground truncate group-hover/profile:underline group-focus-visible/profile:underline">
         {user.name || "User"}
       </span>
       <span className="text-xs font-normal text-muted-foreground truncate">
@@ -106,9 +113,10 @@ export const UserMenu: React.FC<UserMenuProps> = ({
       href={profileHref}
       onClick={() => setIsOpen(false)}
       className={cn(
-        "col-span-full block px-4 py-2 rounded-sm",
-        "hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
-        "transition-colors",
+        // No gray fill: the header is a link to the profile, but a filled
+        // block reads as a hovered/selected menu item. The name underlines.
+        "group/profile col-span-full block px-4 py-2 rounded-sm",
+        focusRing, "focus-visible:ring-offset-1",
       )}
     >
       {userInfoContent}
@@ -134,7 +142,9 @@ export const UserMenu: React.FC<UserMenuProps> = ({
             <div className="flex-1 min-h-0 overflow-y-auto p-2 flex flex-col gap-1 [&>*]:shrink-0">
               {userInfo}
               <DropdownMenuSeparator />
-              {children}
+              <MenuList ariaLabel="Account" className="flex flex-col gap-1">
+                {children}
+              </MenuList>
             </div>
           </SheetContent>
         </Sheet>
@@ -153,7 +163,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({
         >
           {userInfo}
           <DropdownMenuSeparator />
-          {children}
+          <MenuList ariaLabel="Account">{children}</MenuList>
         </PopoverContent>
       </Popover>
     </MenuCloseContext.Provider>

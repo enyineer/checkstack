@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Plugin } from "vite";
+import { stripAdminHints } from "./boot-hints";
 
 /**
  * Emit `public.html` as a copy of the built `index.html`.
@@ -11,7 +12,7 @@ import type { Plugin } from "vite";
  * missing - "fail safe rather than leak the admin shell"). There is a SINGLE
  * html/JS entry (`main.tsx`) that branches to the lean `PublicApp` at runtime
  * from the `publicHost` the backend inlines into the served HTML, so
- * `public.html` is byte-identical to `index.html`; it only has to EXIST so the
+ * `public.html` equals `index.html` minus the admin-only boot hints; it only has to EXIST so the
  * custom-domain SPA fallback serves the bundle instead of 404ing.
  *
  * The build never emitted it (the file was assumed by the custom-domains feature
@@ -22,7 +23,12 @@ import type { Plugin } from "vite";
 export function copyIndexToPublic(dir: string): boolean {
   const indexPath = path.join(dir, "index.html");
   if (!fs.existsSync(indexPath)) return false;
-  fs.copyFileSync(indexPath, path.join(dir, "public.html"));
+  // The admin-only boot hints (App preloads, session prefetch) are stripped:
+  // a status page never loads the admin graph or touches the session.
+  fs.writeFileSync(
+    path.join(dir, "public.html"),
+    stripAdminHints({ html: fs.readFileSync(indexPath, "utf8") }),
+  );
   return true;
 }
 

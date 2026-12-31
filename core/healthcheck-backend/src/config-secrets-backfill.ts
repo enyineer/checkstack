@@ -1,11 +1,14 @@
 import { eq } from "drizzle-orm";
 import type {
   AdvisoryLockService,
-  HealthCheckRegistry,
-  CollectorRegistry,
-  Logger,
+  EmitHookFn,
   SafeDatabase,
 } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
+import type {
+  HealthCheckRegistry,
+  CollectorRegistry,
+} from "@checkstack/healthcheck-backend-api";
 import type { InternalSecretsService } from "@checkstack/secrets-backend";
 import type { CollectorConfigEntry } from "@checkstack/healthcheck-common";
 import { healthCheckConfigurations } from "./schema";
@@ -14,6 +17,7 @@ import {
   extractConfigurationSecrets,
   healthcheckConfigLockKey,
 } from "./config-secrets";
+import { announceConfigurationsUpdated } from "./configuration-lifecycle";
 
 /**
  * One-time (idempotent) boot backfill: move inline `x-secret` values that
@@ -26,8 +30,10 @@ import {
  * single pod performs the scan; the others skip (the winner's result is in
  * the shared DB either way).
  *
- * Fail-open per row: one row with an unregistered strategy (plugin removed)
- * or a broken shape must not wedge boot - it is logged and left as-is; the
+ * Returns the ids of the configurations it rewrote (each already announced
+ * as `core.resource.updated` in the transaction that rewrote it). Fail-open per row: one row with an unregistered strategy (plugin removed)
+ * or a broken shape must not wedge boot - it is logged and left as-is, the other rows are
+ * done, and the pass throws at the end so it is repeated; the
  * executor treats its bare literal exactly as before (legacy pass-through).
  */
 export async function backfillConfigSecrets({
@@ -36,6 +42,7 @@ export async function backfillConfigSecrets({
   collectorRegistry,
   internalSecrets,
   advisoryLock,
+  emitHook,
   logger,
 }: {
   db: SafeDatabase<typeof schema>;
@@ -43,18 +50,22 @@ export async function backfillConfigSecrets({
   collectorRegistry: CollectorRegistry;
   internalSecrets: InternalSecretsService;
   advisoryLock: AdvisoryLockService;
+  /** Announces each rewritten row (`core.resource.updated`) in its own transaction. */
+  emitHook: EmitHookFn;
   logger: Logger;
-}): Promise<void> {
+}): Promise<string[]> {
   const lock = await advisoryLock.tryAcquire("healthcheck:config-secrets-backfill");
   if (!lock) {
     logger.debug("Config-secrets backfill already running on another pod, skipping");
-    return;
+    return [];
   }
+  const migratedIds: string[] = [];
 
   try {
     const rows = await db.select().from(healthCheckConfigurations);
     let migratedRows = 0;
     let movedValues = 0;
+    let leftRows = 0;
 
     for (const { id: rowId } of rows) {
       // Serialize each row's read-modify-write under the SAME per-config lock
@@ -98,17 +109,29 @@ export async function backfillConfigSecrets({
             });
             if (extracted.extracted === 0) return;
 
-            await db
-              .update(healthCheckConfigurations)
-              .set({
-                config: extracted.config,
-                collectors: extracted.collectors,
-                updatedAt: new Date(),
-              })
-              .where(eq(healthCheckConfigurations.id, row.id));
+            // The rewrite and its `core.resource.updated` event commit or roll
+            // back together (the event is recorded through `tx`).
+            await db.transaction(async (tx) => {
+              await tx
+                .update(healthCheckConfigurations)
+                .set({
+                  config: extracted.config,
+                  collectors: extracted.collectors,
+                  updatedAt: new Date(),
+                })
+                .where(eq(healthCheckConfigurations.id, row.id));
+              await announceConfigurationsUpdated({
+                emitHook,
+                ids: [row.id],
+                changedFields: ["config", "collectors"],
+                tx,
+              });
+            });
             migratedRows++;
+            migratedIds.push(row.id);
             movedValues += extracted.extracted;
           } catch (error) {
+            leftRows++;
             logger.warn(
               `Config-secrets backfill: failed for configuration ${row.id}, leaving as-is`,
               error,
@@ -123,6 +146,8 @@ export async function backfillConfigSecrets({
         `Config-secrets backfill: moved ${movedValues} inline secret value(s) from ${migratedRows} configuration(s) into the internal secret store`,
       );
     }
+    if (leftRows > 0) throw new Error(`${leftRows} configuration(s) are left`);
+    return migratedIds;
   } finally {
     await lock.release();
   }

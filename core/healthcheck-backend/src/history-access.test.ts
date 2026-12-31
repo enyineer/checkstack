@@ -1,283 +1,198 @@
 import { describe, expect, test } from "bun:test";
-import type { AuthService, AuthUser } from "@checkstack/backend-api";
+import type { AuthUser } from "@checkstack/backend-api";
+import type { ReadScope } from "@checkstack/common";
+import { PgDialect } from "drizzle-orm/pg-core";
 import {
   canReadRunScope,
-  hasGlobalHistoryAccess,
-  listManageableSystemIds,
-  listTeamManageableConfigurationIds,
+  historyClausesSql,
   resolveHistoryScope,
 } from "./history-access";
+import { healthCheckRuns } from "./schema";
 
 /**
- * Regression guard for the run-history authorization: global
- * `configuration.manage` (or wildcard/service) yields unrestricted access, a
- * team-scoped caller is restricted to runs of their granted CONFIGURATIONS
- * plus all runs of the SYSTEMS they manage (a system's owning team sees every
- * run of that system, whoever owns the configuration), anyone else is
- * forbidden, and any auth (S2S) failure fails CLOSED.
+ * Behavioral guard of the run-history authorization, the same table for the
+ * feed and for one run. The fake below decides like the platform does: a
+ * private object ignores the global rule, a team role always counts.
  */
+const CHECK_MANAGE = "healthcheck.healthcheck.manage";
+const SYSTEM_MANAGE = "catalog.system.manage";
+const CHECK = "healthcheck.healthcheck";
+const SYSTEM = "catalog.system";
 
-const QUALIFIED_MANAGE = "healthcheck.healthcheck.manage";
-const QUALIFIED_SYSTEM_MANAGE = "catalog.system.manage";
-
-const realUser = (accessRules: string[]): AuthUser => ({
+const user = (accessRules: string[]): AuthUser => ({
   type: "user",
   id: "u1",
   accessRules,
 });
 
-// Cast is unavoidable for a partial mock: the helpers only touch
-// `listAccessibleObjectIds` / `check`, and implementing the full AuthService
-// here would just be noise.
-const authWith = (impl: Partial<AuthService>): AuthService =>
-  impl as unknown as AuthService;
+type Grant = { type: string; id: string; actions: string[] };
 
-describe("hasGlobalHistoryAccess", () => {
-  test("true for global manage, wildcard, and services; false otherwise", () => {
-    expect(hasGlobalHistoryAccess(realUser([QUALIFIED_MANAGE]))).toBe(true);
-    expect(hasGlobalHistoryAccess(realUser(["*"]))).toBe(true);
-    expect(hasGlobalHistoryAccess({ type: "service", pluginId: "slo" })).toBe(
-      true,
-    );
-    expect(hasGlobalHistoryAccess(realUser(["healthcheck.healthcheck.read"]))).toBe(
-      false,
-    );
-    expect(hasGlobalHistoryAccess(undefined)).toBe(false);
-  });
+function fakeAuth({
+  privateIds = [],
+  grants = [],
+}: {
+  privateIds?: string[];
+  grants?: Grant[];
+}) {
+  const granted = ({ objectType, action }: { objectType: string; action: string }) =>
+    grants
+      .filter((g) => g.type === objectType && g.actions.includes(action))
+      .map((g) => g.id);
+  return {
+    check: async (input: {
+      objectType: string;
+      objectId: string;
+      action: string;
+      hasGlobalAccess: boolean;
+    }) => ({
+      hasAccess:
+        granted(input).includes(input.objectId) ||
+        (input.hasGlobalAccess && !privateIds.includes(input.objectId)),
+    }),
+    resolveReadScope: async (input: {
+      objectType: string;
+      action: string;
+      hasGlobalAccess: boolean;
+    }): Promise<ReadScope> => {
+      const ids = granted(input);
+      return input.hasGlobalAccess
+        ? { kind: "all", except: privateIds.filter((id) => !ids.includes(id)) }
+        : { kind: "ids", ids };
+    },
+  };
+}
+
+const inScope = ({ scope, id }: { scope: ReadScope; id: string }) =>
+  scope.kind === "all" ? !scope.except.includes(id) : scope.ids.includes(id);
+
+const RUNS = [
+  { configurationId: "open", systemId: "sys" },
+  { configurationId: "private-check", systemId: "sys" },
+  { configurationId: "open", systemId: "private-sys" },
+];
+const PRIVATE = ["private-check", "private-sys"];
+const manageOf = (type: string, id: string): Grant => ({
+  type,
+  id,
+  actions: ["read", "manage"],
 });
 
-describe("resolveHistoryScope", () => {
-  test("global manage rule yields the unfiltered feed", () => {
-    expect(
-      resolveHistoryScope({
-        user: realUser([QUALIFIED_MANAGE]),
-        accessibleConfigurationIds: [],
-        accessibleSystemIds: [],
-      }),
-    ).toEqual({ kind: "all" });
-  });
+const cases: Array<{
+  name: string;
+  caller: AuthUser | undefined;
+  grants?: Grant[];
+  visible: boolean[];
+}> = [
+  { name: "global check manager", caller: user([CHECK_MANAGE]), visible: [true, false, false] },
+  { name: "global system manager", caller: user([SYSTEM_MANAGE]), visible: [true, false, false] },
+  { name: "wildcard", caller: user(["*"]), visible: [true, false, false] },
+  {
+    name: "global check manager on the private check's team",
+    caller: user([CHECK_MANAGE]),
+    grants: [manageOf(CHECK, "private-check")],
+    visible: [true, true, false],
+  },
+  {
+    name: "team that manages one check",
+    caller: user([]),
+    grants: [manageOf(CHECK, "private-check")],
+    visible: [false, true, false],
+  },
+  {
+    name: "team that manages the system sees every run of it",
+    caller: user([]),
+    grants: [manageOf(SYSTEM, "sys")],
+    visible: [true, true, false],
+  },
+  {
+    name: "a read role is not enough",
+    caller: user([]),
+    grants: [{ type: CHECK, id: "open", actions: ["read"] }],
+    visible: [false, false, false],
+  },
+  { name: "read rule only", caller: user(["healthcheck.healthcheck.read"]), visible: [false, false, false] },
+  { name: "another plugin's rule", caller: user(["incident.incident.manage"]), visible: [false, false, false] },
+  { name: "signed out", caller: undefined, visible: [false, false, false] },
+  { name: "service", caller: { type: "service", pluginId: "slo" }, visible: [true, true, true] },
+];
 
-  test("configuration grants scope the feed", () => {
-    expect(
-      resolveHistoryScope({
-        user: realUser([]),
-        accessibleConfigurationIds: ["cfg-1"],
-        accessibleSystemIds: [],
-      }),
-    ).toEqual({ kind: "scoped", configurationIds: ["cfg-1"], systemIds: [] });
-  });
+describe("run history access", () => {
+  for (const { name, caller, grants, visible } of cases) {
+    test(name, async () => {
+      const auth = fakeAuth({ privateIds: PRIVATE, grants });
+      const single = await Promise.all(
+        RUNS.map((run) => canReadRunScope({ auth, user: caller, ...run })),
+      );
+      expect(single).toEqual(visible);
 
-  test("system manage alone scopes the feed (owning team sees its runs)", () => {
-    expect(
-      resolveHistoryScope({
-        user: realUser([]),
-        accessibleConfigurationIds: [],
-        accessibleSystemIds: ["sys-1"],
-      }),
-    ).toEqual({ kind: "scoped", configurationIds: [], systemIds: ["sys-1"] });
-  });
-
-  test("no global rule and no grant of either kind is forbidden", () => {
-    expect(
-      resolveHistoryScope({
-        user: realUser(["healthcheck.healthcheck.read"]),
-        accessibleConfigurationIds: [],
-        accessibleSystemIds: [],
-      }),
-    ).toEqual({ kind: "forbidden" });
-  });
-
-  test("missing user is forbidden", () => {
-    expect(
-      resolveHistoryScope({
-        user: undefined,
-        accessibleConfigurationIds: [],
-        accessibleSystemIds: [],
-      }),
-    ).toEqual({ kind: "forbidden" });
-  });
-
-  test("a manage rule from ANOTHER plugin does not unlock the feed", () => {
-    expect(
-      resolveHistoryScope({
-        user: realUser(["incident.incident.manage"]),
-        accessibleConfigurationIds: [],
-        accessibleSystemIds: [],
-      }),
-    ).toEqual({ kind: "forbidden" });
-  });
-});
-
-describe("listTeamManageableConfigurationIds", () => {
-  test("resolves the manage-granted subset via the auth S2S", async () => {
-    const auth = authWith({
-      listAccessibleObjectIds: async ({ objectType, action, objectIds }) => {
-        expect(objectType).toBe("healthcheck.healthcheck");
-        expect(action).toBe("manage");
-        return objectIds.filter((id) => id === "cfg-2");
-      },
+      const scope = await resolveHistoryScope({ auth, user: caller });
+      const feed = RUNS.map(
+        (run) =>
+          scope.kind === "scoped" &&
+          scope.clauses.some(
+            (clause) =>
+              inScope({ scope: clause.configuration, id: run.configurationId }) &&
+              inScope({ scope: clause.system, id: run.systemId }),
+          ),
+      );
+      expect(feed).toEqual(visible);
+      expect(scope.kind).toBe(visible.includes(true) ? "scoped" : "forbidden");
     });
+  }
 
+  test("an auth error throws for the feed and denies one run", async () => {
+    const down = async () => {
+      throw new Error("auth down");
+    };
+    const auth = { check: down, resolveReadScope: down };
     await expect(
-      listTeamManageableConfigurationIds({
-        auth,
-        user: realUser([]),
-        allConfigurationIds: ["cfg-1", "cfg-2"],
-      }),
-    ).resolves.toEqual(["cfg-2"]);
-  });
-
-  test("fails CLOSED when the auth S2S errors", async () => {
-    const auth = authWith({
-      listAccessibleObjectIds: async () => {
-        throw new Error("auth down");
-      },
-    });
-
-    await expect(
-      listTeamManageableConfigurationIds({
-        auth,
-        user: realUser([]),
-        allConfigurationIds: ["cfg-1"],
-      }),
-    ).resolves.toEqual([]);
-  });
-});
-
-describe("listManageableSystemIds", () => {
-  test("resolves the team-granted subset keyed on catalog.system manage", async () => {
-    const auth = authWith({
-      listAccessibleObjectIds: async ({ objectType, action, objectIds }) => {
-        expect(objectType).toBe("catalog.system");
-        expect(action).toBe("manage");
-        return objectIds.filter((id) => id === "sys-1");
-      },
-    });
-
-    await expect(
-      listManageableSystemIds({
-        auth,
-        user: realUser([]),
-        allSystemIds: ["sys-1", "sys-2"],
-      }),
-    ).resolves.toEqual(["sys-1"]);
-  });
-
-  test("the global catalog.system.manage rule grants every system (parentScope convention)", async () => {
-    const auth = authWith({
-      listAccessibleObjectIds: async () => {
-        throw new Error("must not be called");
-      },
-    });
-
-    await expect(
-      listManageableSystemIds({
-        auth,
-        user: realUser([QUALIFIED_SYSTEM_MANAGE]),
-        allSystemIds: ["sys-1", "sys-2"],
-      }),
-    ).resolves.toEqual(["sys-1", "sys-2"]);
-  });
-
-  test("fails CLOSED when the auth S2S errors", async () => {
-    const auth = authWith({
-      listAccessibleObjectIds: async () => {
-        throw new Error("auth down");
-      },
-    });
-
-    await expect(
-      listManageableSystemIds({
-        auth,
-        user: realUser([]),
-        allSystemIds: ["sys-1"],
-      }),
-    ).resolves.toEqual([]);
-  });
-});
-
-describe("canReadRunScope", () => {
-  const scope = { configurationId: "cfg-1", systemId: "sys-1" };
-
-  test("global healthcheck manage allows without any S2S call", async () => {
-    const auth = authWith({
-      check: async () => {
-        throw new Error("must not be called");
-      },
-    });
-
-    await expect(
-      canReadRunScope({ auth, user: realUser([QUALIFIED_MANAGE]), ...scope }),
-    ).resolves.toBe(true);
-  });
-
-  test("a team grant on the CONFIGURATION allows", async () => {
-    const auth = authWith({
-      check: async ({ objectType, objectId }) => ({
-        hasAccess:
-          objectType === "healthcheck.healthcheck" && objectId === "cfg-1",
-      }),
-    });
-
-    await expect(
-      canReadRunScope({ auth, user: realUser([]), ...scope }),
-    ).resolves.toBe(true);
-  });
-
-  test("a team grant on the SYSTEM allows even without a configuration grant", async () => {
-    const auth = authWith({
-      check: async ({ objectType, objectId }) => ({
-        hasAccess: objectType === "catalog.system" && objectId === "sys-1",
-      }),
-    });
-
-    await expect(
-      canReadRunScope({ auth, user: realUser([]), ...scope }),
-    ).resolves.toBe(true);
-  });
-
-  test("the global catalog.system.manage rule allows (parentScope convention)", async () => {
-    const auth = authWith({
-      check: async () => {
-        throw new Error("must not be called");
-      },
-    });
-
+      resolveHistoryScope({ auth, user: user([CHECK_MANAGE]) }),
+    ).rejects.toThrow("auth down");
     await expect(
       canReadRunScope({
         auth,
-        user: realUser([QUALIFIED_SYSTEM_MANAGE]),
-        ...scope,
+        user: user([CHECK_MANAGE]),
+        configurationId: "open",
+        systemId: "sys",
       }),
-    ).resolves.toBe(true);
+    ).resolves.toBe(false);
   });
+});
 
-  test("no grant of either kind denies", async () => {
-    const auth = authWith({
-      check: async () => ({ hasAccess: false }),
+describe("historyClausesSql", () => {
+  const all: ReadScope = { kind: "all", except: [] };
+  const render = (clauses: Parameters<typeof historyClausesSql>[0]["clauses"]) => {
+    const filter = historyClausesSql({
+      clauses,
+      configurationColumn: healthCheckRuns.configurationId,
+      systemColumn: healthCheckRuns.systemId,
     });
+    return filter && new PgDialect().sqlToQuery(filter);
+  };
 
-    await expect(
-      canReadRunScope({ auth, user: realUser([]), ...scope }),
-    ).resolves.toBe(false);
+  test("an unrestricted clause wins over the others", () => {
+    expect(
+      render([
+        { configuration: { kind: "ids", ids: ["a"] }, system: all },
+        { configuration: all, system: all },
+      ]),
+    ).toBeUndefined();
   });
 
-  test("missing user denies", async () => {
-    const auth = authWith({});
-    await expect(
-      canReadRunScope({ auth, user: undefined, ...scope }),
-    ).resolves.toBe(false);
+  test("no clause matches nothing", () => {
+    expect(render([])?.sql).toBe("false");
   });
 
-  test("fails CLOSED when the auth S2S errors", async () => {
-    const auth = authWith({
-      check: async () => {
-        throw new Error("auth down");
+  test("clauses are OR-ed, the two sides of one are AND-ed", () => {
+    const query = render([
+      { configuration: { kind: "ids", ids: ["a"] }, system: all },
+      {
+        configuration: { kind: "all", except: ["p"] },
+        system: { kind: "all", except: ["s"] },
       },
-    });
-
-    await expect(
-      canReadRunScope({ auth, user: realUser([]), ...scope }),
-    ).resolves.toBe(false);
+    ]);
+    expect(query?.sql).toContain(" or ");
+    expect(query?.sql).toContain("not in");
+    expect(query?.params).toEqual(["a", "p", "s"]);
   });
 });

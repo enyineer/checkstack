@@ -1,8 +1,13 @@
 import { tool as aiTool, type Tool } from "ai";
+import { aiCallEffect } from "@checkstack/common";
 import type { AuthUser } from "@checkstack/backend-api";
-import type { AiPermissionMode, AiFieldDiff } from "@checkstack/ai-common";
-import type { RegisteredAiTool } from "../tool-registry";
-import type { ToolValidationIssue } from "../propose-apply/validation-error";
+import type {
+  AiPermissionMode,
+  AiChangeRow,
+  AiPreviewDetail,
+} from "@checkstack/ai-common";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
+import type { ToolValidationIssue } from "@checkstack/ai-backend-api";
 import { decideToolDisposition } from "./permission-mode.logic";
 import { toModelSchema } from "./model-schema";
 import { toUntrustedModelOutput } from "../untrusted-data";
@@ -35,8 +40,13 @@ export interface ConfirmCardResult {
   token: string;
   /** Validated, ready-to-apply payload rendered on the card. */
   payload: unknown;
-  /** Optional before -> after diff for an update, rendered on the card. */
-  diff?: AiFieldDiff[];
+  /** What an update changes, in plain words, rendered on the card. */
+  changes?: AiChangeRow[];
+  /**
+   * Readable rows of what apply will do (names, labels, the real target),
+   * rendered on the card; the raw `payload` is only behind "Raw".
+   */
+  details?: AiPreviewDetail[];
   expiresAt: string;
   /**
    * MODEL-FACING guidance (ignored by the UI): tells the agent the proposal was
@@ -129,8 +139,10 @@ export interface AutoAppliedResult {
   toolCallId: string;
   /** The tool's `execute` result (e.g. the created automation). */
   result: unknown;
-  /** Optional before -> after diff for an update, shown on the applied card. */
-  diff?: AiFieldDiff[];
+  /** What an update changed, in plain words, shown on the applied card. */
+  changes?: AiChangeRow[];
+  /** Readable rows of what was applied, shown on the card instead of raw JSON. */
+  details?: AiPreviewDetail[];
   /** MODEL-FACING guidance (ignored by the UI); see {@link ConfirmCardResult.note}. */
   note: string;
 }
@@ -174,7 +186,7 @@ export interface AgentToolCallbacks {
 
 /**
  * Convert resolver-allowed Checkstack tools into Vercel-AI-SDK `tool()` defs for
- * the agent loop. The disposition is baked into each tool's `execute` by the
+ * the agent loop. Each tool's `execute` picks its disposition per call with the
  * pure `decideToolDisposition` 3-tier model (Phase 4):
  *
  *  - `read` tools ALWAYS auto-run via `runRead`, in BOTH modes (handler authz
@@ -206,8 +218,6 @@ export function buildAgentSdkTools({
   const sdkTools: Record<string, Tool> = {};
 
   for (const t of tools) {
-    const disposition = decideToolDisposition({ effect: t.effect, mode });
-
     // Single model-boundary date handling (see toModelSchema): a raw z.date() /
     // z.coerce.date() input would otherwise make the SDK's Zod->JSON-Schema
     // conversion throw "Date cannot be represented...", crashing the turn.
@@ -224,18 +234,32 @@ export function buildAgentSdkTools({
     // " (requires human confirmation...)") would couple tool identity to
     // conversation state and invalidate any tool-block prompt cache on a mode
     // toggle, for a signal the prompt already carries.
-    const run: (input: unknown) => Promise<unknown> =
-      disposition === "auto-run"
-        ? (input) => callbacks.runRead({ principal, tool: t, input })
-        : disposition === "auto-apply"
-          ? // AUTO mode + mutate: apply immediately server-side under the SAME
-            // propose/apply service (authz re-check + audit) as a human apply.
-            (input) => callbacks.autoApply({ principal, tool: t, input })
-          : // propose: mutate-in-APPROVE or ANY destructive tool. Returns a
-            // confirm card; nothing commits until the human applies.
-            (input) => callbacks.propose({ principal, tool: t, input });
+    //
+    // It is decided per CALL: a `mutate` tool can declare inputs that need a
+    // person's yes in every mode (`destructiveWhen`).
+    const run = (input: unknown): Promise<unknown> => {
+      const disposition = decideToolDisposition({
+        effect: aiCallEffect({ tool: t, input }),
+        mode,
+      });
+      switch (disposition) {
+        case "auto-run": {
+          return callbacks.runRead({ principal, tool: t, input });
+        }
+        // AUTO mode + mutate: apply immediately server-side under the SAME
+        // propose/apply service (authz re-check + audit) as a human apply.
+        case "auto-apply": {
+          return callbacks.autoApply({ principal, tool: t, input });
+        }
+        // mutate-in-APPROVE or ANY destructive call. Returns a confirm card;
+        // nothing commits until the human applies.
+        case "propose": {
+          return callbacks.propose({ principal, tool: t, input });
+        }
+      }
+    };
 
-    sdkTools[t.name] = aiTool({
+    sdkTools[t.id] = aiTool({
       description: t.description,
       inputSchema,
       execute: async (input: unknown) => {
@@ -255,7 +279,7 @@ export function buildAgentSdkTools({
       // (confirm cards, applied cards) and the persisted history.
       toModelOutput: ({ output }) =>
         toUntrustedModelOutput({
-          toolName: t.name,
+          toolName: t.id,
           output: shapeAppliedResult({ tool: t, output }),
         }),
     });

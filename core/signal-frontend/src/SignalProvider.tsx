@@ -1,15 +1,13 @@
+import { createRegisteredContext } from "@checkstack/frontend-api";
 import {
-  createContext,
   useContext,
   useEffect,
   useRef,
   useState,
   useCallback,
 } from "react";
-import type {
-  Signal,
-  ServerToClientMessage,
-} from "@checkstack/signal-common";
+import type { Signal } from "@checkstack/signal-common";
+import { openSignalConnection } from "./signal-connection";
 
 // =============================================================================
 // CONTEXT TYPES
@@ -24,6 +22,8 @@ export type SignalAllCallback = (props: {
   signalId: string;
   pluginId: string;
   payload: unknown;
+  /** The id of the one resource the signal is about; absent when plugin-wide. */
+  resourceKey?: string;
 }) => void;
 
 interface SignalContextValue {
@@ -36,9 +36,16 @@ interface SignalContextValue {
    * Used by the auto-invalidation layer to receive every message.
    */
   subscribeAll(callback: SignalAllCallback): () => void;
+  /**
+   * Be called whenever the connection is back after an interruption. Returns an
+   * unsubscribe function.
+   */
+  subscribeReconnected(callback: () => void): () => void;
 }
 
-const SignalContext = createContext<SignalContextValue | undefined>(undefined);
+const SignalContext = createRegisteredContext<SignalContextValue | undefined>(
+  "signal-frontend.SignalContext",
+);
 
 // =============================================================================
 // SIGNAL PROVIDER
@@ -70,15 +77,11 @@ export const SignalProvider: React.FC<SignalProviderProps> = ({
   backendUrl,
 }) => {
   const [isConnected, setIsConnected] = useState(false);
-  const wsRef = useRef<WebSocket | undefined>(undefined);
   const listenersRef = useRef<Map<string, Set<(payload: unknown) => void>>>(
     new Map()
   );
   const allListenersRef = useRef<Set<SignalAllCallback>>(new Set());
-  const reconnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(
-    undefined
-  );
-  const reconnectAttemptsRef = useRef(0);
+  const reconnectedListenersRef = useRef<Set<() => void>>(new Set());
 
   useEffect(() => {
     // Determine WebSocket URL - use provided backendUrl or VITE_API_BASE_URL
@@ -93,69 +96,39 @@ export const SignalProvider: React.FC<SignalProviderProps> = ({
 
     const wsUrl = baseUrl.replace(/^http/, "ws") + "/api/signals/ws";
 
-    const connect = () => {
-      if (wsRef.current?.readyState === WebSocket.OPEN) return;
-
-      const ws = new WebSocket(wsUrl);
-      wsRef.current = ws;
-
-      ws.addEventListener("open", () => {
-        setIsConnected(true);
-        reconnectAttemptsRef.current = 0;
-      });
-
-      ws.addEventListener("close", () => {
-        setIsConnected(false);
-
-        // Reconnect with exponential backoff
-        const delay = Math.min(
-          1000 * Math.pow(2, reconnectAttemptsRef.current),
-          30_000
-        );
-        reconnectAttemptsRef.current++;
-
-        reconnectTimeoutRef.current = setTimeout(connect, delay);
-      });
-
-      ws.addEventListener("error", (event) => {
-        console.error("SignalProvider: WebSocket error", event);
-      });
-
-      ws.addEventListener("message", (event: MessageEvent<string>) => {
-        try {
-          const message: ServerToClientMessage = JSON.parse(event.data);
-
-          if (message.type === "signal") {
-            const listeners = listenersRef.current.get(message.signalId);
-            if (listeners) {
-              for (const callback of listeners) {
-                callback(message.payload);
-              }
-            }
-            // Notify wildcard listeners (auto-invalidator etc.)
-            for (const callback of allListenersRef.current) {
-              callback({
-                signalId: message.signalId,
-                pluginId: message.pluginId,
-                payload: message.payload,
-              });
-            }
+    const connection = openSignalConnection({
+      url: wsUrl,
+      onConnectedChange: setIsConnected,
+      onReconnected: () => {
+        for (const callback of reconnectedListenersRef.current) callback();
+      },
+      onMessage: (message) => {
+        // Ignore "connected" and "pong" messages
+        if (message.type !== "signal") return;
+        // Without a payload (a visitor who is not signed in) there is nothing to
+        // hand to a listener of the signal; the queries still refresh.
+        const listeners =
+          message.payload === undefined
+            ? undefined
+            : listenersRef.current.get(message.signalId);
+        if (listeners) {
+          for (const callback of listeners) {
+            callback(message.payload);
           }
-          // Ignore "connected" and "pong" messages
-        } catch (error) {
-          console.error("SignalProvider: Failed to parse message", error);
         }
-      });
-    };
+        // Notify wildcard listeners (auto-invalidator etc.)
+        for (const callback of allListenersRef.current) {
+          callback({
+            signalId: message.signalId,
+            pluginId: message.pluginId,
+            payload: message.payload,
+            resourceKey: message.resourceKey,
+          });
+        }
+      },
+    });
 
-    connect();
-
-    return () => {
-      if (reconnectTimeoutRef.current) {
-        clearTimeout(reconnectTimeoutRef.current);
-      }
-      wsRef.current?.close();
-    };
+    return () => connection.dispose();
   }, [backendUrl]);
 
   const subscribe = useCallback(
@@ -186,10 +159,18 @@ export const SignalProvider: React.FC<SignalProviderProps> = ({
     };
   }, []);
 
+  const subscribeReconnected = useCallback((callback: () => void) => {
+    reconnectedListenersRef.current.add(callback);
+    return () => {
+      reconnectedListenersRef.current.delete(callback);
+    };
+  }, []);
+
   const value: SignalContextValue = {
     isConnected,
     subscribe,
     subscribeAll,
+    subscribeReconnected,
   };
 
   return (

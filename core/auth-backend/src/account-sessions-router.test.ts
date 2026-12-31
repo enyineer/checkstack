@@ -5,11 +5,12 @@
  * procedure acted on, for every principal kind: the account owner, another
  * user, an admin (`users.manage` / `strategies.manage`), and a service.
  */
+import { fixtureRegistry } from "./test-strategies";
 import { beforeEach, describe, expect, it } from "bun:test";
 import { call } from "@orpc/server";
-import { createMockRpcContext, type AuthUser } from "@checkstack/backend-api";
+import { type AuthUser } from "@checkstack/backend-api";
+import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { authAccess, type AccountSession } from "@checkstack/auth-common";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import { createAuthRouter } from "./router";
 import type { AccountSessionService } from "./account-sessions";
@@ -17,7 +18,7 @@ import { createNoopAuthCache, type AuthCache } from "./auth-cache";
 import type * as schema from "./schema";
 import { pluginMetadata } from "@checkstack/auth-common";
 
-const rule = (r: { id: string }) => qualifyAccessRuleId(pluginMetadata, r);
+const rule = (r: { qualifiedId: string }) => r.qualifiedId;
 
 const alice: AuthUser = {
   type: "user",
@@ -131,10 +132,15 @@ describe("sessions & connected apps router", () => {
   // The caller's "current" browser session, as resolved from its cookie.
   let currentSessionId: string | undefined;
 
+  const audited: string[] = [];
+
   const build = () =>
     createAuthRouter(
-      {} as unknown as SafeDatabase<typeof schema>,
-      { getStrategies: () => [] },
+      // The only write of these handlers' own: the audit entry.
+      {
+        insert: () => ({ values: async (row: { action: string }) => void audited.push(row.action) }),
+      } as unknown as SafeDatabase<typeof schema>,
+      fixtureRegistry({ strategies: [] }),
       async () => {},
       {} as never,
       { getAccessRules: () => [] },
@@ -297,6 +303,16 @@ describe("sessions & connected apps router", () => {
       expect(store.ids()).toEqual(["bob:b-laptop", "bob:opencode"]);
     });
 
+    it("records connected apps an administrator takes away", async () => {
+      audited.length = 0;
+      await call(
+        build().revokeAllUserSessions,
+        { userId: "alice", includeOAuthClients: true },
+        ctx(userAdmin),
+      );
+      expect(audited).toEqual(["user-access-revoked"]);
+    });
+
     it("deletes an OAuth client for every user (strategies.manage)", async () => {
       const result = await call(
         build().deleteOAuthClient,
@@ -314,7 +330,19 @@ describe("sessions & connected apps router", () => {
     });
   });
 
-  describe("service principal", () => {
+  describe("principals without a session of their own", () => {
+    it("refuses an access token or a connected app, which would read IP addresses and devices", async () => {
+      for (const user of [
+        { ...alice, credential: { kind: "personal-access-token", tokenId: "pat-1" } },
+        {
+          ...alice,
+          credential: { kind: "oauth-token", scopes: ["checkstack:read"], grantedRules: [], maxEffect: "read" },
+        },
+      ] satisfies AuthUser[]) {
+        await expect(call(build().listMySessions, undefined, ctx(user))).rejects.toMatchObject({ code: "FORBIDDEN" });
+      }
+    });
+
     it("is rejected by every session procedure (services own no sessions)", async () => {
       await expect(
         call(build().listMySessions, undefined, ctx(service)),

@@ -1,0 +1,2 @@
+ALTER TABLE "health_check_configurations" ADD COLUMN "references_secrets" boolean GENERATED ALWAYS AS ((("config")::text LIKE '%secrets.%' OR ("config")::text LIKE '%secretEnv%' OR coalesce(("collectors")::text, '') LIKE '%secrets.%' OR coalesce(("collectors")::text, '') LIKE '%secretEnv%')) STORED;--> statement-breakpoint
+CREATE INDEX "health_check_configurations_references_secrets_idx" ON "health_check_configurations" USING btree ("id") WHERE "health_check_configurations"."references_secrets";

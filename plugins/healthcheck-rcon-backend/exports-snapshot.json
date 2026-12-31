@@ -1,0 +1,11 @@
+{
+  "package": "@checkstack/healthcheck-rcon-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "default": "const",
+      "pluginMetadata": "const"
+    }
+  },
+  "patterns": []
+}

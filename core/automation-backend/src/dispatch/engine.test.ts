@@ -1,17 +1,21 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { Versioned } from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/common";
 import { AutomationDefinitionSchema } from "@checkstack/automation-common";
 import { createActionRegistry } from "../action-registry";
 import { createArtifactTypeRegistry } from "../artifact-type-registry";
+import { readConditionRecord } from "./condition-reads";
+import { createRunSecretRegistry } from "./run-secret-registry";
 import { dispatchTrigger, resumeRun } from "./engine";
 import {
-  makeDispatchDeps,
+  makeDispatchDeps, runStateSnapshot,
   makeFailingAction,
   makeRecordingAction,
   testPlugin,
+  recordedArtifactType,
 } from "./test-fixtures";
 import type { LoadedAutomation } from "./types";
+import { defineAction } from "@checkstack/automation-backend-api";
 
 /**
  * Build a minimal automation around a list of actions for tests.
@@ -124,7 +128,7 @@ describe("dispatch engine — action primitive", () => {
     expect(runs.steps[0]?.status).toBe("failed");
   });
 
-  it("honours continue_on_error", async () => {
+  it("honors continue_on_error", async () => {
     const actionsReg = createActionRegistry();
     actionsReg.register(makeFailingAction(), testPlugin);
     const rec = makeRecordingAction();
@@ -180,18 +184,18 @@ describe("dispatch engine — action primitive", () => {
     // Consumer
     const consumed: Array<Record<string, unknown>> = [];
     actionsReg.register(
-      {
+      defineAction({ category: "Test",
         id: "consumer",
-        displayName: "Consumer",
+        label: "Consumer",
         config: new Versioned({ version: 1, schema: z.object({}) }),
         // Local artifact id; resolved against this plugin's namespace
         // (`test.recorded`) and keyed back by the local id.
-        consumes: ["recorded"],
+        consumes: [recordedArtifactType],
         execute: async (ctx) => {
           consumed.push(ctx.consumedArtifacts);
-          return { success: true };
+          return { ok: true };
         },
-      },
+      }),
       testPlugin,
     );
 
@@ -342,6 +346,69 @@ describe("dispatch engine — parallel primitive", () => {
     expect(result.status).toBe("success");
     expect(rec.calls.map((c) => c.value).toSorted()).toEqual(["a", "b", "c"]);
   });
+
+  it.each([
+    ["a stop", { stop: { reason: "done here", error: false } }],
+    ["a condition that does not hold", { condition: "false" }],
+  ])("%s in a branch ends the run after the parallel", async (_, ender) => {
+    const actionsReg = createActionRegistry();
+    const rec = makeRecordingAction();
+    actionsReg.register(rec.definition, testPlugin);
+    const { deps, runs } = makeDispatchDeps({ actions: actionsReg });
+
+    const result = await dispatchTrigger(deps, {
+      automation: automation([
+        {
+          parallel: [
+            { sequence: [ender, { action: "test.record", config: { value: "behind" } }] },
+            { action: "test.record", config: { value: "sibling" } },
+          ],
+        },
+        { action: "test.record", config: { value: "after" } },
+      ]),
+      triggerId: "test_event",
+      triggerEventId: "test.event",
+      payload: {},
+      contextKey: null,
+    });
+    expect(result.status).toBe("success");
+    expect(rec.calls.map((c) => c.value)).toEqual(["sibling"]);
+    expect(runs.steps.find((s) => s.actionKind === "parallel")?.status).toBe("success");
+  });
+
+  it("a stop in a branch that waited ends the run when the branch resumes", async () => {
+    const actionsReg = createActionRegistry();
+    const rec = makeRecordingAction();
+    actionsReg.register(rec.definition, testPlugin);
+    const { deps, runs } = makeDispatchDeps({ actions: actionsReg });
+    const running = automation([
+      {
+        parallel: [
+          { sequence: [{ delay: { seconds: 5 } }, { stop: { reason: "late stop", error: false } }] },
+          { action: "test.record", config: { value: "sibling" } },
+        ],
+      },
+      { action: "test.record", config: { value: "after" } },
+    ]);
+
+    const first = await dispatchTrigger(deps, {
+      automation: running,
+      triggerId: "test_event",
+      triggerEventId: "test.event",
+      payload: {},
+      contextKey: null,
+    });
+    expect(first.status).toBe("waiting");
+    const [lock] = await deps.runStore.findWaitLocksByRun(first.runId);
+    const resumed = await resumeRun(deps, {
+      runId: first.runId,
+      automation: running,
+      waitedAtPath: lock!.actionPath,
+      waitLockId: lock!.id,
+    });
+    expect(resumed.status).toBe("success");
+    expect(rec.calls.map((c) => c.value)).toEqual(["sibling"]);
+  });
 });
 
 // ─── delay (queue-backed) ────────────────────────────────────────────────
@@ -477,7 +544,7 @@ describe("dispatch engine — repeat primitive", () => {
     expect(rec.calls.map((c) => c.value)).toEqual(["s1", "s2", "s3"]);
   });
 
-  it("while mode honours max_iterations safety", async () => {
+  it("while mode honors max_iterations safety", async () => {
     const actionsReg = createActionRegistry();
     actionsReg.register(makeRecordingAction().definition, testPlugin);
     const { deps } = makeDispatchDeps({ actions: actionsReg });
@@ -573,6 +640,47 @@ describe("dispatch engine — condition guard primitive", () => {
     });
     expect(result.status).toBe("success"); // halt without error_flag
     expect(rec.calls).toHaveLength(0);
+  });
+
+  it("goes on past a falsy condition with continue_on_error", async () => {
+    const actionsReg = createActionRegistry();
+    const rec = makeRecordingAction();
+    actionsReg.register(rec.definition, testPlugin);
+    const { deps } = makeDispatchDeps({ actions: actionsReg });
+
+    const result = await dispatchTrigger(deps, {
+      automation: automation([
+        { condition: "false", continue_on_error: true },
+        { action: "test.record", config: { value: "after" } },
+      ]),
+      triggerId: "test_event",
+      triggerEventId: "test.event",
+      payload: {},
+      contextKey: null,
+    });
+    expect(result.status).toBe("success");
+    expect(rec.calls.map((c) => c.value)).toEqual(["after"]);
+  });
+
+  it("records what a failing guard read, with the evaluation time", async () => {
+    const { deps, runs } = makeDispatchDeps();
+    await dispatchTrigger(deps, {
+      automation: automation([
+        { variables: { ticket: "OPS-1", api_key: "k" } },
+        // api_key is read first (it holds), then ticket fails the gate.
+        { condition: 'variables.api_key == "k" && variables.ticket == "OPS-2"' },
+      ]),
+      triggerId: "test_event",
+      triggerEventId: "test.event",
+      payload: {},
+      contextKey: null,
+    });
+    const guard = runs.steps.find((s) => s.actionKind === "condition");
+    const recorded = readConditionRecord(guard?.resultPayload);
+    expect(recorded?.values).toEqual({
+      variables: { ticket: "OPS-1", api_key: "[redacted]" },
+    });
+    expect(Number.isNaN(Date.parse(recorded?.evaluatedAt ?? ""))).toBe(false);
   });
 });
 
@@ -1088,16 +1196,20 @@ describe("dispatch engine — durable state + sweeper recovery", () => {
       triggerPayload: {},
       contextKey: null,
     });
-    await deps.runStateStore.upsert({
+    state.states.set(
       runId,
-      scopeSnapshot: {
-        trigger: { id: "test_event", eventId: "test.event", payload: {} },
-        variables: {},
-        artifacts: {},
-        now: new Date().toISOString(),
-      },
-      lastActionPath: "actions[0]",
-    });
+      runStateSnapshot({
+        scopeSnapshot: {
+          trigger: { id: "test_event", eventId: "test.event", payload: {} },
+          variables: {},
+          artifacts: {},
+          now: new Date().toISOString(),
+        },
+        lastActionPath: "actions[0]",
+        owner: "dead-process",
+        lastHeartbeatAt: new Date(Date.now() - 10 * 60_000),
+      }),
+    );
 
     const { recoverStalledRun } = await import("./engine");
     const recovered = await recoverStalledRun(deps, {
@@ -1129,9 +1241,9 @@ describe("dispatch engine — durable state + sweeper recovery", () => {
   });
 });
 
-// ─── Advisory lock prevents double-resume ────────────────────────────────
+// ─── Ownership prevents double-resume ────────────────────────────────────
 
-describe("dispatch engine — advisory lock", () => {
+describe("dispatch engine — run ownership", () => {
   it("blocks a second resumer while one is in-flight", async () => {
     const actionsReg = createActionRegistry();
     actionsReg.register(makeRecordingAction().definition, testPlugin);
@@ -1153,9 +1265,17 @@ describe("dispatch engine — advisory lock", () => {
     });
     expect(result.status).toBe("waiting");
 
-    // Acquire the advisory lock externally, simulating another instance.
-    const heldLock = await deps.runStateStore.tryAdvisoryLock(result.runId);
-    expect(heldLock).not.toBeNull();
+    // Claim the run externally, simulating another instance.
+    const { runId } = result;
+    const owner = "another-instance";
+    expect(
+      await deps.runStateStore.claim({
+        runId,
+        owner,
+        status: "waiting",
+        staleBefore: new Date(0),
+      }),
+    ).toBe(true);
 
     const { resumeRun } = await import("./engine");
     const blocked = await resumeRun(deps, {
@@ -1167,7 +1287,7 @@ describe("dispatch engine — advisory lock", () => {
     expect(blocked.status).toBe("waiting");
 
     // Release and retry — now it succeeds.
-    await heldLock!.release();
+    await deps.runStateStore.release({ runId, owner });
     const unblocked = await resumeRun(deps, {
       runId: result.runId,
       automation: auto,
@@ -1226,8 +1346,38 @@ describe("dispatch engine — health.* scope enrichment", () => {
         }
         return { states };
       },
-    } as unknown as ReturnType<typeof makeDispatchDeps>["deps"]["healthCheckClient"];
+    } as unknown as ReturnType<typeof makeDispatchDeps>["deps"]["healthStateProvider"];
   }
+
+  it("keeps the raw guard verdict when tracing would disagree (object identity)", async () => {
+    const actionsReg = createActionRegistry();
+    const rec = makeRecordingAction();
+    actionsReg.register(rec.definition, testPlugin);
+    const { deps, runs } = makeDispatchDeps({
+      actions: actionsReg,
+      healthStateProvider: healthClient("unhealthy", new Date("2026-05-30T11:00:00.000Z")),
+    });
+    // health.system IS health.systems["sys-9"] (one object, two paths). The
+    // raw scope compares it equal; a tracking view would hand out a wrapper
+    // per path and disagree.
+    const result = await dispatchTrigger(deps, {
+      automation: automation([
+        { condition: 'health.system == health.systems["sys-9"]' },
+        { action: "test.record", config: { value: "between" } },
+        { condition: 'health.system != health.systems["sys-9"]' },
+        { action: "test.record", config: { value: "after" } },
+      ]),
+      triggerId: "test_event",
+      triggerEventId: "test.event",
+      payload: { id: "sys-9" },
+      contextKey: "sys-9",
+    });
+    expect(result.status).toBe("success");
+    expect(rec.calls.map((c) => c.value)).toEqual(["between"]);
+    const guards = runs.steps.filter((s) => s.actionKind === "condition");
+    expect(guards.map((g) => g.status)).toEqual(["success", "failed"]);
+    expect(readConditionRecord(guards[1]?.resultPayload)?.traceMismatch).toBe(true);
+  });
 
   it("makes health.system.* readable in an action config template", async () => {
     const actionsReg = createActionRegistry();
@@ -1237,7 +1387,7 @@ describe("dispatch engine — health.* scope enrichment", () => {
     const since = new Date("2026-05-30T11:00:00.000Z");
     const { deps } = makeDispatchDeps({
       actions: actionsReg,
-      healthCheckClient: healthClient("unhealthy", since),
+      healthStateProvider: healthClient("unhealthy", since),
     });
 
     const result = await dispatchTrigger(deps, {
@@ -1266,7 +1416,7 @@ describe("dispatch engine — health.* scope enrichment", () => {
     const since = new Date(Date.now() - 45 * 60_000);
     const { deps } = makeDispatchDeps({
       actions: actionsReg,
-      healthCheckClient: healthClient("unhealthy", since),
+      healthStateProvider: healthClient("unhealthy", since),
     });
 
     const result = await dispatchTrigger(deps, {
@@ -1319,7 +1469,7 @@ describe("dispatch engine — health.* scope enrichment", () => {
     const since = new Date("2026-05-30T11:00:00.000Z");
     const { deps } = makeDispatchDeps({
       actions: actionsReg,
-      healthCheckClient: healthClient("unhealthy", since, 4),
+      healthStateProvider: healthClient("unhealthy", since, 4),
     });
 
     // Flapping rule: a numeric_state condition over the windowed count.
@@ -1353,7 +1503,7 @@ describe("dispatch engine — health.* scope enrichment", () => {
     const since = new Date("2026-05-30T11:00:00.000Z");
     const { deps } = makeDispatchDeps({
       actions: actionsReg,
-      healthCheckClient: healthClient("unhealthy", since, 1),
+      healthStateProvider: healthClient("unhealthy", since, 1),
     });
 
     // 1 transition is NOT above 2 → the condition guard halts the run.
@@ -1384,3 +1534,40 @@ describe("dispatch engine — health.* scope enrichment", () => {
 
 // Make use of the artifact-type registry helper to keep its import live.
 void createArtifactTypeRegistry;
+
+describe("dispatch engine — secrets of a run that does not go on", () => {
+  it.each([
+    ["was canceled meanwhile", async () => false],
+    [
+      "cannot be marked running",
+      async (): Promise<boolean> => {
+        throw new Error("database gone");
+      },
+    ],
+  ])("leaves no secret in memory when the resumed run %s", async (_, updateRunStatus) => {
+    const secretRegistry = createRunSecretRegistry();
+    const { deps } = makeDispatchDeps();
+    const withSecrets = { ...deps, secretRegistry };
+    const running = automation([{ delay: { seconds: 5 } }]);
+    const first = await dispatchTrigger(withSecrets, {
+      automation: running,
+      triggerId: "test_event",
+      triggerEventId: "test.event",
+      payload: {},
+      contextKey: null,
+    });
+    const [lock] = await deps.runStore.findWaitLocksByRun(first.runId);
+    // What opening the run reads again on this instance.
+    secretRegistry.register(first.runId, ["sk-live-9999"]);
+    deps.runStore.updateRunStatus = updateRunStatus;
+
+    await resumeRun(withSecrets, {
+      runId: first.runId,
+      automation: running,
+      waitedAtPath: lock!.actionPath,
+      waitLockId: lock!.id,
+    }).catch(() => {});
+
+    expect(secretRegistry.maskText(first.runId, "sk-live-9999")).toBe("sk-live-9999");
+  });
+});

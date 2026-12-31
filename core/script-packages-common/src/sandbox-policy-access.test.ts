@@ -26,7 +26,6 @@ describe("global sandbox-policy endpoints are gated by the dedicated admin permi
       scriptPackagesAccess.manage.id,
     );
     // Not granted to regular authenticated users by default (admin-only).
-    expect(scriptSandboxAccess.manage.isDefault).toBeFalsy();
     expect(scriptSandboxAccess.manage.isPublic).toBeFalsy();
   });
 

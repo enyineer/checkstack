@@ -1,4 +1,4 @@
-import type { AiGuidanceSection } from "@checkstack/ai-backend";
+import type { AiGuidanceSection } from "@checkstack/ai-backend-api";
 
 /**
  * How to build a metric-stream health check well: the discover -> draft ->
@@ -56,7 +56,7 @@ export function buildMetricstreamGuidance(): AiGuidanceSection[] {
   return [
     {
       id: "metric-checks",
-      title: "Alerting on metric streams",
+      label: "Alerting on metric streams",
       body: METRIC_CHECK_INSTRUCTION,
       tools: METRIC_CHECK_TOOLS,
     },

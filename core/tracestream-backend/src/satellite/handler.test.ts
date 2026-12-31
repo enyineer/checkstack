@@ -248,8 +248,8 @@ describe("tracestream satellite capability handler", () => {
     expect(outcome).toEqual({ accepted: 1, rejected: 2, retryable: false });
   });
 
-  it("drops a malformed payload terminally", async () => {
-    const { pipeline, ingest } = pipelineReturning(accepted(0));
+  it("declares the batch shape, so the platform refuses a malformed one", async () => {
+    const { pipeline } = pipelineReturning(accepted(0));
     const handler = createTracestreamSatelliteCapabilityHandler({
       auth: auth(),
       configResolver: configResolver(),
@@ -258,13 +258,8 @@ describe("tracestream satellite capability handler", () => {
       logger: createMockLogger(),
     });
 
-    const outcome = await handler.handleTelemetryBatch!({
-      satelliteId: "sat-1",
-      payload: { not: "an array" },
-    });
-
-    expect(outcome).toEqual({ accepted: 0, rejected: 0, retryable: false });
-    expect(ingest).not.toHaveBeenCalled();
+    const read = await handler.payload.safeParse({ version: 1, data: { not: "an array" } });
+    expect(read.ok).toBe(false);
   });
 
   it("groups spans per resolved stream so each stream is fed once", async () => {

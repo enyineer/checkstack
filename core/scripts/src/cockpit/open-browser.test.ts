@@ -6,7 +6,7 @@ import type { CapturedLine } from "../dev-tui/supervisor.ts";
 describe("extractServedUrl", () => {
   it("extracts the vite Local url (ansi-decorated)", () => {
     expect(
-      extractServedUrl("  [32m➜[39m  Local:   http://localhost:5173/"),
+      extractServedUrl("  \u001B[32m➜\u001B[39m  Local:   http://localhost:5173/"),
     ).toBe("http://localhost:5173/");
   });
 

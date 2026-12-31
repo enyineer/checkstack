@@ -1,15 +1,9 @@
-import { createRoutes } from "@checkstack/common";
+import { settingsRouteMap } from "@checkstack/common";
+import { integrationSettingsPage } from "./settings";
 
 /**
- * Route definitions for the integration plugin.
- *
- * The legacy subscription list / delivery log routes were removed when
- * the platform moved to the Automation Platform model. The remaining
- * surface is the per-provider connection management page.
+ * Route definitions for the integration plugin (Settings > Organization),
+ * derived from its settings page descriptor: `list` is
+ * `/settings/integrations`, `connections` one provider's connections.
  */
-export const integrationRoutes = createRoutes("integration", {
-  /** Main connections landing page */
-  list: "/",
-  /** Provider connections management */
-  connections: "/connections/:providerId",
-});
+export const integrationRoutes = settingsRouteMap(integrationSettingsPage);

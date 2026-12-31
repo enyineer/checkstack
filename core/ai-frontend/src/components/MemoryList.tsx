@@ -1,15 +1,16 @@
-import { useState } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { AiApi } from "@checkstack/ai-common";
 import {
   Badge,
-  Button,
+  DeleteIconButton,
   Toggle,
   EmptyState,
   LoadingSpinner,
-  ConfirmationModal,
+  QueryErrorState,
+  useConfirm,
+  formatDate,
 } from "@checkstack/ui";
-import { Brain, Trash2 } from "lucide-react";
+import { Brain } from "lucide-react";
 
 /**
  * Lists the saved AI memories the user can see and lets them delete one.
@@ -30,19 +31,27 @@ export function MemoryList({
   emptyDescription?: React.ReactNode;
 }) {
   const ai = usePluginClient(AiApi);
-  const { data, isLoading } = ai.listMemories.useQuery(
+  const read = ai.listMemories.useGatedQuery(
     systemId ? { systemId } : {},
   );
   const deleteMemory = ai.deleteMemory.useMutation();
   const setAlwaysInject = ai.setMemoryAlwaysInject.useMutation();
-  const [pending, setPending] = useState<
-    { id: string; recallHint: string } | undefined
-  >();
+  const confirm = useConfirm();
 
-  const memories = data?.memories ?? [];
+  if (read.state === "loading") return <LoadingSpinner />;
+  // A caller who may not read memories sees no list (never "No memories yet").
+  if (read.state === "denied" || read.state === "idle") return null;
+  if (read.state === "error") {
+    return (
+      <QueryErrorState
+        error={read.error}
+        onRetry={() => void read.refetch()}
+        resource="memories"
+      />
+    );
+  }
 
-  if (isLoading) return <LoadingSpinner />;
-
+  const memories = read.data.memories;
   if (memories.length === 0) {
     return (
       <EmptyState
@@ -56,11 +65,13 @@ export function MemoryList({
     );
   }
 
-  const confirmDelete = async () => {
-    const target = pending;
-    if (!target) return;
-    await deleteMemory.mutateAsync({ id: target.id });
-    setPending(undefined);
+  const requestDelete = async (target: { id: string; recallHint: string }) => {
+    const confirmed = await confirm.confirmDelete({
+      type: "memory",
+      name: "this memory",
+      loses: `The assistant no longer recalls "${target.recallHint}".`,
+    });
+    if (confirmed) deleteMemory.mutate({ id: target.id });
   };
 
   return (
@@ -69,7 +80,7 @@ export function MemoryList({
         {memories.map((m) => (
           <li
             key={m.id}
-            className="space-y-1 rounded-[var(--d-card-r)] border border-border/70 bg-surface-inset p-[var(--d-pad)]"
+            className="space-y-1 rounded-lg border bg-card p-[var(--d-pad)]"
           >
             {/* Title row spans the full width so the trash icon sits flush right. */}
             <div className="flex items-center gap-2">
@@ -79,18 +90,12 @@ export function MemoryList({
               <span className="min-w-0 flex-1 truncate text-sm font-medium">
                 {m.recallHint}
               </span>
-              <Button
-                size="icon"
-                variant="ghost"
-                aria-label="Delete memory"
-                title="Delete memory"
-                className="shrink-0 text-muted-foreground hover:text-destructive"
+              <DeleteIconButton
+                label={`Delete memory ${m.recallHint}`}
                 onClick={() =>
-                  setPending({ id: m.id, recallHint: m.recallHint })
+                  void requestDelete({ id: m.id, recallHint: m.recallHint })
                 }
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
+              />
             </div>
             <p className="whitespace-pre-wrap text-sm text-muted-foreground">
               {m.content}
@@ -100,17 +105,14 @@ export function MemoryList({
                 "Saved" text sits on the same baseline as the taller toggle. */}
             <div className="flex items-end justify-between gap-2 text-xs text-muted-foreground">
               <span>
-                Saved {new Date(m.savedAt).toLocaleDateString()}
-                {!systemId && m.scope === "system" && m.systemId
-                  ? ` · system ${m.systemId}`
-                  : null}
+                Saved {formatDate(m.savedAt)}
               </span>
               <span className="flex items-center gap-1.5">
-                <span>Always apply</span>
+                <span className="whitespace-nowrap">Always apply</span>
                 <Toggle
                   checked={m.alwaysInject}
                   disabled={setAlwaysInject.isPending}
-                  aria-label="Always apply this memory"
+                  ariaLabel="Always apply this memory"
                   onCheckedChange={(checked) =>
                     void setAlwaysInject.mutateAsync({
                       id: m.id,
@@ -123,17 +125,6 @@ export function MemoryList({
           </li>
         ))}
       </ul>
-
-      <ConfirmationModal
-        isOpen={Boolean(pending)}
-        onClose={() => setPending(undefined)}
-        onConfirm={() => void confirmDelete()}
-        title="Delete memory"
-        message={`Delete "${pending?.recallHint ?? ""}"? The assistant will no longer recall it.`}
-        confirmText="Delete"
-        variant="danger"
-        isLoading={deleteMemory.isPending}
-      />
     </>
   );
 }

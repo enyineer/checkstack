@@ -1,4 +1,7 @@
 import { describe, test, expect, mock } from "bun:test";
+import { createInMemoryProblems } from "@checkstack/problems-backend/testing";
+import { metricAnomalyProblem } from "@checkstack/anomaly-common";
+import { buildAnomalyProblemDispatch } from "./problems";
 import { evaluateDrift, loadExistingDriftRows } from "./drift-evaluator";
 import * as schema from "./schema";
 import {
@@ -21,15 +24,25 @@ function createBaseline(overrides: Partial<FieldBaseline> = {}): FieldBaseline {
 function createMockCatalogClient() {
   return {
     getSystem: mock(async () => ({ name: "Test System" })),
-    notifySystemSubscribers: mock(async () => ({ notifiedCount: 0 })),
   };
 }
 
-function createMockNotificationClient(subscriberIds: string[] = ["user-1"]) {
+/**
+ * The "Metric anomaly" problems the detector reports to: the real lifecycle
+ * (in memory) wired to the real notify builder, so `notifyFollowers` sees
+ * exactly what followers would get, and `report` records every edge.
+ */
+function createMockProblems() {
+  const notifyFollowers = mock(async (_input: unknown) => ({ notifiedCount: 1 }));
+  const sim = createInMemoryProblems({ kind: metricAnomalyProblem, notify: async (context) => {
+      await notifyFollowers(buildAnomalyProblemDispatch({ context, mutedUserIds: [] }));
+    } });
+  const report = mock(sim.handle.report);
   return {
-    notifyForSubscription: mock(async () => ({
-      notifiedCount: subscriberIds.length,
-    })),
+    problems: { ...sim.handle, report },
+    report,
+    notifyFollowers,
+    sim,
   };
 }
 
@@ -79,7 +92,7 @@ function createMockDb({ existingAnomaly }: { existingAnomaly?: Record<string, un
     select: mock(() => ({
       from: mock((table: unknown) => {
         if (table === schema.anomalies) {
-          return makeWhereChain(existingAnomaly ? [existingAnomaly] : [], (c) =>
+          return makeWhereChain(existingAnomaly ? [{ startedAt: new Date("2026-04-29T00:00:00Z"), fieldPath: "collectors.http.request.responseTimeMs", ...existingAnomaly }] : [], (c) =>
             anomalyWheres.push(c),
           );
         }
@@ -142,7 +155,7 @@ function serializeCondition(cond: unknown): string {
 const baseProps = {
   systemId: "sys-1",
   configurationId: "config-1",
-  // Default to the env-less slice; env-scoped behaviour has dedicated tests.
+  // Default to the env-less slice; env-scoped behavior has dedicated tests.
   environmentId: null,
   fieldPath: "collectors.http.request.responseTimeMs",
 };
@@ -175,7 +188,7 @@ describe("evaluateDrift", () => {
         templateConfig: defaultTemplate,
         db: db as never,
         catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
         logger: createMockLogger() as never,
       });
       expect(db._insertCalls.length).toBe(0);
@@ -191,7 +204,7 @@ describe("evaluateDrift", () => {
         templateConfig: defaultTemplate,
         db: db as never,
         catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
         logger: createMockLogger() as never,
       });
       expect(db._insertCalls.length).toBe(0);
@@ -211,7 +224,7 @@ describe("evaluateDrift", () => {
         },
         db: db as never,
         catalogClient: createMockCatalogClient() as never,
-        notificationClient: createMockNotificationClient() as never,
+        problems: createMockProblems().problems,
         logger: createMockLogger() as never,
       });
       expect(db._insertCalls.length).toBe(0);
@@ -226,7 +239,7 @@ describe("evaluateDrift", () => {
         templateConfig: { ...defaultTemplate, enabled: false },
         db: db as never,
         catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
         logger: createMockLogger() as never,
       });
       expect(db._insertCalls.length).toBe(0);
@@ -241,7 +254,7 @@ describe("evaluateDrift", () => {
         templateConfig: defaultTemplate,
         db: db as never,
         catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
         logger: createMockLogger() as never,
       });
       expect(db._insertCalls.length).toBe(0);
@@ -259,7 +272,7 @@ describe("evaluateDrift", () => {
         templateConfig: defaultTemplate,
         db: db as never,
         catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
         logger: createMockLogger() as never,
         signalService: signalService as never,
       });
@@ -288,7 +301,7 @@ describe("evaluateDrift", () => {
         templateConfig: defaultTemplate,
         db: db as never,
         catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
         logger: createMockLogger() as never,
       });
       expect(db._updateCalls.length).toBe(1);
@@ -305,7 +318,7 @@ describe("evaluateDrift", () => {
       };
       const db = createMockDb({ existingAnomaly: existing });
       const catalog = createMockCatalogClient();
-      const notification = createMockNotificationClient();
+      const notification = createMockProblems();
       const signalService = createMockSignalService();
       await evaluateDrift({
         ...baseProps,
@@ -314,13 +327,13 @@ describe("evaluateDrift", () => {
         templateConfig: defaultTemplate,
         db: db as never,
         catalogClient: catalog as never,
-        notificationClient: notification as never,
+        problems: notification.problems,
         logger: createMockLogger() as never,
         signalService: signalService as never,
       });
       expect(db._updateCalls.length).toBe(1);
       expect(db._updateCalls[0].state).toBe("anomaly");
-      expect(notification.notifyForSubscription).toHaveBeenCalledTimes(1);
+      expect(notification.notifyFollowers).toHaveBeenCalledTimes(1);
       // Two signals: state change + trend detected
       expect(signalService.broadcast).toHaveBeenCalledTimes(2);
     });
@@ -334,7 +347,7 @@ describe("evaluateDrift", () => {
       };
       const db = createMockDb({ existingAnomaly: existing });
       const catalog = createMockCatalogClient();
-      const notification = createMockNotificationClient();
+      const notification = createMockProblems();
       await evaluateDrift({
         ...baseProps,
         baseline: driftingBaseline,
@@ -342,12 +355,12 @@ describe("evaluateDrift", () => {
         templateConfig: defaultTemplate,
         db: db as never,
         catalogClient: catalog as never,
-        notificationClient: notification as never,
+        problems: notification.problems,
         logger: createMockLogger() as never,
       });
       expect(db._updateCalls.length).toBe(1);
       expect(db._updateCalls[0].state).toBeUndefined();
-      expect(notification.notifyForSubscription).not.toHaveBeenCalled();
+      expect(notification.notifyFollowers).not.toHaveBeenCalled();
     });
 
     test("deletes suspicious row when drift goes away before confirmation", async () => {
@@ -365,14 +378,14 @@ describe("evaluateDrift", () => {
         templateConfig: defaultTemplate,
         db: db as never,
         catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
         logger: createMockLogger() as never,
       });
       expect(db._deleteCalls.length).toBe(1);
     });
 
     // Regression: the delete used to happen silently — no cache drop, no
-    // signal — so the dashboard's "Suspicious behaviour" signal survived a
+    // signal — so the dashboard's "Suspicious behavior" signal survived a
     // drift suspicion that never confirmed.
     test("invalidates the router cache and broadcasts 'cleared' when a drift suspicion clears", async () => {
       const existing = {
@@ -384,7 +397,7 @@ describe("evaluateDrift", () => {
       const db = createMockDb({ existingAnomaly: existing });
       const signalService = createMockSignalService();
       const invalidateAnomalies = mock(async () => 0);
-      const notificationClient = createMockNotificationClient();
+      const notificationClient = createMockProblems();
 
       await evaluateDrift({
         ...baseProps,
@@ -393,7 +406,7 @@ describe("evaluateDrift", () => {
         templateConfig: defaultTemplate,
         db: db as never,
         catalogClient: createMockCatalogClient() as never,
-        notificationClient: notificationClient as never,
+        problems: notificationClient.problems,
         logger: createMockLogger() as never,
         signalService: signalService as never,
         routerCache: { invalidateAnomalies },
@@ -403,13 +416,12 @@ describe("evaluateDrift", () => {
       expect(invalidateAnomalies).toHaveBeenCalledTimes(1);
       expect(signalService.broadcast).toHaveBeenCalledTimes(1);
       const args = signalService.broadcast.mock.calls[0] as unknown[];
-      expect(args[1] as Record<string, unknown>).toMatchObject({
+      expect((args[0] as { payload: Record<string, unknown> }).payload).toMatchObject({
         systemId: baseProps.systemId,
         anomalyId: "drift-1",
-        newState: "cleared",
       });
       // A never-confirmed suspicion never notified, so clearing must not either.
-      expect(notificationClient.notifyForSubscription).not.toHaveBeenCalled();
+      expect(notificationClient.notifyFollowers).not.toHaveBeenCalled();
     });
 
     test("invalidates the router cache on every drift row write", async () => {
@@ -454,7 +466,7 @@ describe("evaluateDrift", () => {
           templateConfig: defaultTemplate,
           db: db as never,
           catalogClient: createMockCatalogClient() as never,
-          notificationClient: createMockNotificationClient() as never,
+          problems: createMockProblems().problems,
           logger: createMockLogger() as never,
           routerCache: { invalidateAnomalies },
         });
@@ -471,7 +483,7 @@ describe("evaluateDrift", () => {
       };
       const db = createMockDb({ existingAnomaly: existing });
       const catalog = createMockCatalogClient();
-      const notification = createMockNotificationClient();
+      const notification = createMockProblems();
       await evaluateDrift({
         ...baseProps,
         baseline: stableBaseline,
@@ -479,12 +491,15 @@ describe("evaluateDrift", () => {
         templateConfig: defaultTemplate,
         db: db as never,
         catalogClient: catalog as never,
-        notificationClient: notification as never,
+        problems: notification.problems,
         logger: createMockLogger() as never,
       });
       expect(db._updateCalls.length).toBe(1);
       expect(db._updateCalls[0].state).toBe("recovered");
-      expect(notification.notifyForSubscription).toHaveBeenCalledTimes(1);
+      expect(notification.report.mock.calls[0]![0]).toMatchObject({
+        condition: "clear",
+        key: { anomalyKind: "drift" },
+      });
     });
 
     // ─── PART A: drift self-resolution (settled at a new level) ──────────
@@ -509,7 +524,7 @@ describe("evaluateDrift", () => {
         metadata: { stableDriftRunCount: STABLE_DRIFT_RESOLUTION_RUN_COUNT - 1 },
       };
       const db = createMockDb({ existingAnomaly: existing });
-      const notification = createMockNotificationClient();
+      const notification = createMockProblems();
       await evaluateDrift({
         ...baseProps,
         baseline: flatHighMeanBaseline,
@@ -517,12 +532,15 @@ describe("evaluateDrift", () => {
         templateConfig: defaultTemplate,
         db: db as never,
         catalogClient: createMockCatalogClient() as never,
-        notificationClient: notification as never,
+        problems: notification.problems,
         logger: createMockLogger() as never,
       });
       expect(db._updateCalls.length).toBe(1);
       expect(db._updateCalls[0].state).toBe("recovered");
-      expect(notification.notifyForSubscription).toHaveBeenCalledTimes(1);
+      expect(notification.report.mock.calls[0]![0]).toMatchObject({
+        condition: "clear",
+        key: { anomalyKind: "drift" },
+      });
     });
 
     test("accumulates the flat-run counter without resolving prematurely", async () => {
@@ -541,7 +559,7 @@ describe("evaluateDrift", () => {
         templateConfig: defaultTemplate,
         db: db as never,
         catalogClient: createMockCatalogClient() as never,
-        notificationClient: createMockNotificationClient() as never,
+        problems: createMockProblems().problems,
         logger: createMockLogger() as never,
       });
       expect(db._updateCalls.length).toBe(1);
@@ -568,7 +586,7 @@ describe("evaluateDrift", () => {
         templateConfig: defaultTemplate,
         db: db as never,
         catalogClient: createMockCatalogClient() as never,
-        notificationClient: createMockNotificationClient() as never,
+        problems: createMockProblems().problems,
         logger: createMockLogger() as never,
       });
       expect(db._updateCalls.length).toBe(1);
@@ -587,7 +605,7 @@ describe("evaluateDrift", () => {
         templateConfig: defaultTemplate,
         db: db as never,
         catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
         logger: createMockLogger() as never,
       });
       expect(db._insertCalls.length).toBe(0);
@@ -607,7 +625,7 @@ describe("evaluateDrift", () => {
         templateConfig: defaultTemplate,
         db: db as never,
         catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
         logger: createMockLogger() as never,
       });
       expect(db._insertCalls.length).toBe(0);
@@ -620,7 +638,7 @@ describe("evaluateDrift", () => {
         templateConfig: defaultTemplate,
         db: db2 as never,
         catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
         logger: createMockLogger() as never,
       });
       expect(db2._insertCalls.length).toBe(1);
@@ -640,7 +658,7 @@ describe("evaluateDrift", () => {
         templateConfig: defaultTemplate,
         db: db as never,
         catalogClient: createMockCatalogClient() as never,
-        notificationClient: createMockNotificationClient() as never,
+        problems: createMockProblems().problems,
         logger: createMockLogger() as never,
       });
       expect(db._insertCalls.length).toBe(1);
@@ -660,7 +678,7 @@ describe("evaluateDrift", () => {
         templateConfig: defaultTemplate,
         db: dbA as never,
         catalogClient: createMockCatalogClient() as never,
-        notificationClient: createMockNotificationClient() as never,
+        problems: createMockProblems().problems,
         logger: createMockLogger() as never,
       });
 
@@ -673,7 +691,7 @@ describe("evaluateDrift", () => {
         templateConfig: defaultTemplate,
         db: dbB as never,
         catalogClient: createMockCatalogClient() as never,
-        notificationClient: createMockNotificationClient() as never,
+        problems: createMockProblems().problems,
         logger: createMockLogger() as never,
       });
 
@@ -697,7 +715,7 @@ describe("evaluateDrift", () => {
         templateConfig: defaultTemplate,
         db: db as never,
         catalogClient: createMockCatalogClient() as never,
-        notificationClient: createMockNotificationClient() as never,
+        problems: createMockProblems().problems,
         logger: createMockLogger() as never,
       });
       expect(db._insertCalls[0].environmentId).toBeNull();
@@ -745,9 +763,9 @@ describe("evaluateDrift", () => {
         templateConfig: defaultTemplate,
         db: db as never,
         catalogClient: createMockCatalogClient() as never,
-        notificationClient: createMockNotificationClient() as never,
+        problems: createMockProblems().problems,
         logger: createMockLogger() as never,
-        existingDriftRows: preloaded as never,
+        existingDriftRows: { open: preloaded, settled: new Map() } as never,
       });
 
       // No SELECT against `anomalies` was issued — the row came from the map.
@@ -776,9 +794,9 @@ describe("evaluateDrift", () => {
         templateConfig: defaultTemplate,
         db: db as never,
         catalogClient: createMockCatalogClient() as never,
-        notificationClient: createMockNotificationClient() as never,
+        problems: createMockProblems().problems,
         logger: createMockLogger() as never,
-        existingDriftRows: new Map() as never,
+        existingDriftRows: { open: new Map(), settled: new Map() },
       });
 
       expect(db._anomalyWheres.length).toBe(0);
@@ -796,7 +814,7 @@ describe("evaluateDrift", () => {
       };
       const db = createMockDb({ existingAnomaly: row });
 
-      const map = await loadExistingDriftRows({
+      const { open } = await loadExistingDriftRows({
         db: db as never,
         systemId: "sys-1",
         configurationId: "config-1",
@@ -809,7 +827,7 @@ describe("evaluateDrift", () => {
       expect(where).toContain("kind = drift");
       expect(where).toContain("environment_id = env-prod");
       // The row is indexed by its fieldPath.
-      expect(map.get("collectors.http.request.responseTimeMs")).toMatchObject({
+      expect(open.get("collectors.http.request.responseTimeMs")).toMatchObject({
         id: "drift-1",
       });
     });

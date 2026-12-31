@@ -1,7 +1,8 @@
 import { describe, expect, test, mock, spyOn } from "bun:test";
 import { z } from "zod";
 
-import { configString } from "@checkstack/backend-api";
+import { configString } from "@checkstack/common";
+import { allowedHostsConfig } from "@checkstack/healthcheck-backend-api";
 import {
   buildTemplateContext,
   runHealthCheckCollection,
@@ -12,7 +13,7 @@ import type {
   CollectorRunContext,
   RegisteredCollector,
   HealthCheckStrategy,
-} from "@checkstack/backend-api";
+} from "@checkstack/healthcheck-backend-api";
 
 const silentLogger = {
   debug: mock(),
@@ -33,7 +34,9 @@ const runContext: CollectorRunContext = {
 
 /** A strategy whose config has a templatable `url` field. Records what it was
  * asked to connect with, so a test can assert the rendered value. */
-function makeStrategy(): {
+function makeStrategy(
+  schema: z.ZodType = z.object({ url: configString({ "x-templatable": true }) }),
+): {
   strategy: HealthCheckStrategy;
   connectedWith: { value?: unknown };
   closed: { count: number };
@@ -42,14 +45,12 @@ function makeStrategy(): {
   const closed = { count: 0 };
   const strategy = {
     id: "http",
-    config: {
-      schema: z.object({ url: configString({ "x-templatable": true }) }),
-    },
-    createClient: mock(async (config: unknown) => {
+    config: { schema },
+    createClient: mock(async ({ config }: { config: unknown }) => {
       connectedWith.value = config;
       return {
         client: { kind: "fake-client" },
-        close: () => {
+        close: async () => {
           closed.count += 1;
         },
       };
@@ -61,6 +62,7 @@ function makeStrategy(): {
 /** A collector whose config has a templatable `path` field. Records the config
  * it received so a test can assert templating happened before execute. */
 function makeCollector(props?: {
+  schema?: z.ZodType;
   execute?: (params: {
     config: unknown;
     secretEnv?: Record<string, string>;
@@ -73,7 +75,9 @@ function makeCollector(props?: {
     collector: {
       id: "probe",
       config: {
-        schema: z.object({ path: configString({ "x-templatable": true }) }),
+        schema:
+          props?.schema ??
+          z.object({ path: configString({ "x-templatable": true }) }),
       },
       result: { schema: z.object({}) },
       execute: mock(
@@ -93,6 +97,7 @@ function makeCollector(props?: {
 }
 
 interface Entry {
+  collectorId: string;
   storageKey: string;
   config: Record<string, unknown>;
 }
@@ -104,7 +109,6 @@ function passthroughHooks(
 ): HealthCheckCollectionHooks<Entry> {
   return {
     getCollector: () => registered,
-    storageKeyOf: (e) => e.storageKey,
     prepareCollectorConfig: async (e) => e.config,
     mapResult: ({ entry, collectorResult }): CollectorOutcome => ({
       storageKey: entry.storageKey,
@@ -124,6 +128,71 @@ function passthroughHooks(
   };
 }
 
+describe("the order items start in", () => {
+  test("is the order of the check, however long preparing one takes; a failed preparation is that item's own", async () => {
+    const started: unknown[] = [];
+    const { registered } = makeCollector({
+      schema: z.object({ path: z.string() }),
+      execute: async ({ config }) => {
+        started.push(config);
+        return { result: {} };
+      },
+    });
+    const outcome = await runHealthCheckCollection({
+      strategy: makeStrategy(z.object({})).strategy,
+      strategyConfig: {},
+      collectors: ["slow", "broken", "fast"].map((path) => ({ collectorId: "probe", storageKey: path, config: { path } })),
+      runContext,
+      pluginId: "http",
+      logger: silentLogger,
+      hooks: passthroughHooks(registered, {
+        prepareCollectorConfig: async ({ config }) => {
+          if (config.path === "slow") await Bun.sleep(20);
+          if (config.path === "broken") throw new Error("no secret");
+          return config;
+        },
+      }),
+    });
+    expect(started).toEqual([{ path: "slow" }, { path: "fast" }]);
+    expect(Object.keys(outcome.collectorResults)).toEqual(["slow", "broken", "fast"]);
+    expect(outcome.errorMessage).toContain("no secret");
+  });
+});
+
+describe("a problem the strategy finds with its connection", () => {
+  const run = async (collectors: Entry[]) => {
+    const { strategy } = makeStrategy(z.object({}));
+    const createClient = strategy.createClient.bind(strategy);
+    strategy.createClient = async (params) => ({
+      ...(await createClient(params)),
+      connectionProblem: "The certificate has expired",
+    });
+    return runHealthCheckCollection({
+      strategy,
+      strategyConfig: {},
+      collectors,
+      runContext,
+      pluginId: "tls",
+      logger: silentLogger,
+      hooks: passthroughHooks(makeCollector().registered),
+    });
+  };
+
+  test("fails a check without items, as a completed run", async () => {
+    expect(await run([])).toMatchObject({
+      connected: true,
+      aborted: false,
+      hasCollectorError: true,
+      verdict: "unhealthy",
+      errorMessage: "The certificate has expired",
+    });
+  });
+
+  test("is left to the items when there are any", async () => {
+    expect((await run([{ collectorId: "probe", storageKey: "a", config: { path: "/" } }])).verdict).toBe("healthy");
+  });
+});
+
 describe("buildTemplateContext", () => {
   test("exposes environment fields, check, and system (with metadata)", () => {
     expect(buildTemplateContext(runContext)).toEqual({
@@ -139,6 +208,67 @@ describe("buildTemplateContext", () => {
       system: { id: "s", name: "s" },
     });
     expect(ctx.environment).toEqual({});
+  });
+});
+
+describe("registerSecretValue (values a collector learns during the run)", () => {
+  test("hands the caller's masker to the collector, so an extracted value joins the run's secrets", async () => {
+    const { strategy } = makeStrategy();
+    const learned = new Set<string>();
+    const registered = {
+      qualifiedId: "http.probe",
+      ownerPlugin: { pluginId: "http" },
+      collector: {
+        id: "probe",
+        config: { schema: z.object({ path: configString({}) }) },
+        result: { schema: z.object({}) },
+        execute: async ({ registerSecretValue }: { registerSecretValue?: (value: string) => void }) => {
+          registerSecretValue?.("token-from-a-response");
+          return { result: { ok: true } };
+        },
+      },
+    } as unknown as RegisteredCollector;
+
+    await runHealthCheckCollection<Entry>({
+      strategy,
+      strategyConfig: { url: "https://x" },
+      collectors: [{ collectorId: "http.probe", storageKey: "c1", config: { path: "/" } }],
+      runContext,
+      pluginId: "http",
+      logger: silentLogger,
+      hooks: passthroughHooks(registered, {
+        registerSecretValue: (value) => learned.add(value),
+      }),
+    });
+    expect([...learned]).toEqual(["token-from-a-response"]);
+  });
+
+  test("a caller without a masker passes nothing (the collector must mask at the source)", async () => {
+    const { strategy } = makeStrategy();
+    let received: unknown = "unset";
+    const registered = {
+      qualifiedId: "http.probe",
+      ownerPlugin: { pluginId: "http" },
+      collector: {
+        id: "probe",
+        config: { schema: z.object({}) },
+        result: { schema: z.object({}) },
+        execute: async (params: { registerSecretValue?: unknown }) => {
+          received = params.registerSecretValue;
+          return { result: {} };
+        },
+      },
+    } as unknown as RegisteredCollector;
+    await runHealthCheckCollection<Entry>({
+      strategy,
+      strategyConfig: { url: "https://x" },
+      collectors: [{ collectorId: "http.probe", storageKey: "c1", config: {} }],
+      runContext,
+      pluginId: "http",
+      logger: silentLogger,
+      hooks: passthroughHooks(registered),
+    });
+    expect(received).toBeUndefined();
   });
 });
 
@@ -170,7 +300,7 @@ describe("runHealthCheckCollection", () => {
       strategy,
       strategyConfig: { url: "https://x" },
       collectors: [
-        { storageKey: "c1", config: { path: "/{{ system.metadata.region }}" } },
+        { collectorId: "http.probe", storageKey: "c1", config: { path: "/{{ system.metadata.region }}" } },
       ],
       runContext,
       pluginId: "http",
@@ -197,7 +327,7 @@ describe("runHealthCheckCollection", () => {
     await runHealthCheckCollection<Entry>({
       strategy,
       strategyConfig: { url: "https://x" },
-      collectors: [{ storageKey: "c1", config: { path: "/x" } }],
+      collectors: [{ collectorId: "http.probe", storageKey: "c1", config: { path: "/x" } }],
       runContext,
       pluginId: "http",
       logger: silentLogger,
@@ -226,7 +356,7 @@ describe("runHealthCheckCollection", () => {
     const outcome = await runHealthCheckCollection<Entry>({
       strategy,
       strategyConfig: { url: "https://x" },
-      collectors: [{ storageKey: "c1", config: { path: "/x" } }],
+      collectors: [{ collectorId: "http.probe", storageKey: "c1", config: { path: "/x" } }],
       runContext,
       pluginId: "http",
       logger: silentLogger,
@@ -248,7 +378,7 @@ describe("runHealthCheckCollection", () => {
     const outcome = await runHealthCheckCollection<Entry>({
       strategy,
       strategyConfig: { url: "https://x" },
-      collectors: [{ storageKey: "c1", config: { path: "/x" } }],
+      collectors: [{ collectorId: "http.probe", storageKey: "c1", config: { path: "/x" } }],
       runContext,
       pluginId: "http",
       logger: silentLogger,
@@ -261,22 +391,25 @@ describe("runHealthCheckCollection", () => {
     expect(outcome.collectorResults.c1).toEqual({ error: "Error: kaboom" });
   });
 
-  test("a missing collector is skipped, not failed", async () => {
+  test("a collector that is not installed fails the run and says so", async () => {
     const { strategy } = makeStrategy();
     const { registered } = makeCollector();
 
     const outcome = await runHealthCheckCollection<Entry>({
       strategy,
       strategyConfig: { url: "https://x" },
-      collectors: [{ storageKey: "gone", config: {} }],
+      collectors: [{ collectorId: "http.probe", storageKey: "gone", config: {} }],
       runContext,
       pluginId: "http",
       logger: silentLogger,
       hooks: passthroughHooks(registered, { getCollector: () => undefined }),
     });
 
-    expect(outcome.hasCollectorError).toBe(false);
-    expect(outcome.collectorResults).toEqual({});
+    const message = "Collector http.probe is not installed, so this check cannot run.";
+    expect(outcome.hasCollectorError).toBe(true);
+    expect(outcome.verdict).toBe("unhealthy");
+    expect(outcome.errorMessage).toContain(message);
+    expect(outcome.collectorResults.gone).toEqual({ error: expect.stringContaining(message) });
   });
 
   test("a failed client build reports connected:false and closes nothing", async () => {
@@ -291,7 +424,7 @@ describe("runHealthCheckCollection", () => {
     const outcome = await runHealthCheckCollection<Entry>({
       strategy,
       strategyConfig: { url: "https://x" },
-      collectors: [{ storageKey: "c1", config: { path: "/x" } }],
+      collectors: [{ collectorId: "http.probe", storageKey: "c1", config: { path: "/x" } }],
       runContext,
       pluginId: "http",
       logger: silentLogger,
@@ -311,7 +444,7 @@ describe("runHealthCheckCollection", () => {
     await runHealthCheckCollection<Entry>({
       strategy,
       strategyConfig: { url: "https://x" },
-      collectors: [{ storageKey: "c1", config: { path: "/x" } }],
+      collectors: [{ collectorId: "http.probe", storageKey: "c1", config: { path: "/x" } }],
       runContext,
       pluginId: "http",
       logger: silentLogger,
@@ -330,7 +463,7 @@ describe("runHealthCheckCollection", () => {
     const outcome = await runHealthCheckCollection<Entry>({
       strategy,
       strategyConfig: { url: "https://x" },
-      collectors: [{ storageKey: "c1", config: { path: "/x" } }],
+      collectors: [{ collectorId: "http.probe", storageKey: "c1", config: { path: "/x" } }],
       runContext,
       pluginId: "http",
       logger: silentLogger,
@@ -352,7 +485,7 @@ describe("runHealthCheckCollection", () => {
       const outcome = await runHealthCheckCollection<Entry>({
         strategy,
         strategyConfig: { url: "https://x" },
-        collectors: [{ storageKey: "c1", config: { path: "/x" } }],
+        collectors: [{ collectorId: "http.probe", storageKey: "c1", config: { path: "/x" } }],
         runContext,
         pluginId: "http",
         logger: silentLogger,
@@ -372,12 +505,10 @@ describe("runHealthCheckCollection", () => {
     const strategy = {
       id: "http",
       config: { schema: z.object({ url: configString({}) }) },
-      createClient: mock(
-        async (_config: unknown, options?: { signal?: AbortSignal }) => {
-          clientSignal = options?.signal;
-          return { client: {}, close: () => {} };
-        },
-      ),
+      createClient: mock(async ({ signal }: { signal?: AbortSignal }) => {
+        clientSignal = signal;
+        return { client: {}, close: async () => {} };
+      }),
     } as unknown as HealthCheckStrategy;
     const { registered } = makeCollector();
     (
@@ -392,7 +523,7 @@ describe("runHealthCheckCollection", () => {
     const outcome = await runHealthCheckCollection<Entry>({
       strategy,
       strategyConfig: { url: "https://x" },
-      collectors: [{ storageKey: "c1", config: { path: "/x" } }],
+      collectors: [{ collectorId: "http.probe", storageKey: "c1", config: { path: "/x" } }],
       runContext,
       pluginId: "http",
       logger: silentLogger,
@@ -411,12 +542,9 @@ describe("runHealthCheckCollection", () => {
     const strategy = {
       id: "http",
       config: { schema: z.object({ url: configString({}) }) },
-      createClient: async (
-        _config: unknown,
-        options?: { signal?: AbortSignal },
-      ) => {
-        clientSignal = options?.signal;
-        return { client: {}, close: () => {} };
+      createClient: async ({ signal }: { signal?: AbortSignal }) => {
+        clientSignal = signal;
+        return { client: {}, close: async () => {} };
       },
     } as unknown as HealthCheckStrategy;
     const { registered } = makeCollector();
@@ -424,7 +552,7 @@ describe("runHealthCheckCollection", () => {
     await runHealthCheckCollection<Entry>({
       strategy,
       strategyConfig: { url: "https://x" },
-      collectors: [{ storageKey: "c1", config: { path: "/x" } }],
+      collectors: [{ collectorId: "http.probe", storageKey: "c1", config: { path: "/x" } }],
       runContext,
       pluginId: "http",
       logger: silentLogger,
@@ -433,6 +561,67 @@ describe("runHealthCheckCollection", () => {
     });
 
     expect(clientSignal?.aborted).toBe(false);
+  });
+
+  test("flattens a structured collector failure to its message for the hooks", async () => {
+    const { strategy } = makeStrategy();
+    const { registered } = makeCollector();
+    (
+      registered.collector as unknown as {
+        execute: () => Promise<unknown>;
+      }
+    ).execute = async () => ({
+      result: {},
+      error: { message: "TLS handshake failed", kind: "tls", stage: "tls" },
+    });
+
+    const outcome = await runHealthCheckCollection<Entry>({
+      strategy,
+      strategyConfig: { url: "https://x" },
+      collectors: [{ collectorId: "http.probe", storageKey: "c1", config: { path: "/x" } }],
+      runContext,
+      pluginId: "http",
+      logger: silentLogger,
+      hooks: passthroughHooks(registered),
+    });
+
+    expect(outcome.hasCollectorError).toBe(true);
+    expect(outcome.errorMessage).toBe("TLS handshake failed");
+  });
+
+  test("awaits an async close, and never lets a hanging close stall the run", async () => {
+    let closeStarted = false;
+    const strategy = {
+      id: "http",
+      config: { schema: z.object({ url: configString({}) }) },
+      createClient: async () => ({
+        client: {},
+        // Never settles: the bounded teardown window must give up on it.
+        close: () => {
+          closeStarted = true;
+          return new Promise<void>(() => {});
+        },
+      }),
+    } as unknown as HealthCheckStrategy;
+    const { registered } = makeCollector();
+
+    const startedAt = Date.now();
+    const outcome = await runHealthCheckCollection<Entry>({
+      strategy,
+      strategyConfig: { url: "https://x" },
+      collectors: [{ collectorId: "http.probe", storageKey: "c1", config: { path: "/x" } }],
+      runContext,
+      pluginId: "http",
+      logger: silentLogger,
+      closeTimeoutMs: 30,
+      hooks: passthroughHooks(registered),
+    });
+
+    expect(closeStarted).toBe(true);
+    expect(outcome.aborted).toBe(false);
+    expect(Date.now() - startedAt).toBeLessThan(2000);
+    // The wait on the hung close is not part of the run's latency.
+    expect(outcome.latencyMs).toBeLessThan(30);
   });
 
   test("closes a client whose build completes AFTER the timeout fired", async () => {
@@ -446,7 +635,7 @@ describe("runHealthCheckCollection", () => {
           finishBuild = () =>
             resolve({
               client: {},
-              close: () => {
+              close: async () => {
                 closed += 1;
               },
             });
@@ -471,5 +660,66 @@ describe("runHealthCheckCollection", () => {
     finishBuild?.();
     await new Promise((r) => setTimeout(r, 5));
     expect(closed).toBe(1);
+  });
+});
+
+describe("allowed hosts", () => {
+  const destination = () =>
+    configString({ "x-templatable": true, "x-destination": true });
+  const run = async (props: {
+    host: string;
+    url: string;
+    allowedHosts?: string[];
+  }) => {
+    const { strategy, connectedWith } = makeStrategy(
+      z.object({ host: destination(), ...allowedHostsConfig }),
+    );
+    const { registered, executedWith } = makeCollector({
+      schema: z.object({ url: destination() }),
+    });
+    const outcome = await runHealthCheckCollection<Entry>({
+      strategy,
+      strategyConfig: { host: props.host, allowedHosts: props.allowedHosts },
+      collectors: [{ collectorId: "http.probe", storageKey: "k", config: { url: props.url } }],
+      runContext,
+      pluginId: "http",
+      logger: silentLogger,
+      hooks: passthroughHooks(registered),
+    });
+    return { outcome, connectedWith, executedWith };
+  };
+  const templated = "{{ environment.baseUrl }}";
+
+  test("lets the rendered address through when its host is listed", async () => {
+    for (const allowedHosts of [undefined, ["*.example.com"]]) {
+      const { outcome, executedWith } = await run({
+        host: templated,
+        url: `${templated}/health`,
+        allowedHosts,
+      });
+      expect(outcome.verdict).toBe("healthy");
+      expect(executedWith.config).toEqual({ url: "https://prod.example.com/health" });
+    }
+  });
+
+  test("never connects when a field sends the check to another host", async () => {
+    const { outcome, connectedWith } = await run({
+      host: templated,
+      url: "https://api.example.org",
+      allowedHosts: ["api.example.org"],
+    });
+    expect(outcome).toMatchObject({ aborted: true, verdict: "unhealthy" });
+    expect(outcome.errorMessage).toContain('"prod.example.com" is not one of the allowed hosts');
+    expect(connectedWith.value).toBeUndefined();
+  });
+
+  test("never executes a collector whose own address is not listed", async () => {
+    const { outcome, executedWith } = await run({
+      host: "api.example.org",
+      url: templated,
+      allowedHosts: ["api.example.org"],
+    });
+    expect(outcome.verdict).toBe("unhealthy");
+    expect(executedWith.config).toBeUndefined();
   });
 });

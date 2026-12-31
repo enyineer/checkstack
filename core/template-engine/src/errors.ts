@@ -1,10 +1,25 @@
+import { isBrandedInstance } from "@checkstack/common";
 import type { SourcePosition, SourceRange } from "./types";
+
+const TEMPLATE_ERROR_BRAND = Symbol.for("checkstack.template-engine.TemplateError");
 
 /**
  * Base error for all template-engine failures. Always carries a source
  * range so editors can render an inline marker.
  */
 export class TemplateError extends Error {
+  /** Recognized by `instanceof` across copies of this package. */
+  readonly [TEMPLATE_ERROR_BRAND] = true as const;
+
+  static [Symbol.hasInstance](value: unknown): boolean {
+    return isBrandedInstance({
+      self: this,
+      base: TemplateError,
+      brand: TEMPLATE_ERROR_BRAND,
+      value,
+    });
+  }
+
   readonly range: SourceRange;
   readonly source: string;
 
@@ -20,6 +35,9 @@ export class TemplateError extends Error {
   }
 }
 
+/**
+ * @public Thrown while a template is parsed; a caller catches it to show where.
+ */
 export class TemplateParseError extends TemplateError {
   constructor(args: {
     message: string;
@@ -31,6 +49,9 @@ export class TemplateParseError extends TemplateError {
   }
 }
 
+/**
+ * @public Thrown while a template is rendered; a caller catches it to show where.
+ */
 export class TemplateRenderError extends TemplateError {
   /** Path of access that failed, when the failure was a missing reference. */
   readonly path?: string;
@@ -47,6 +68,10 @@ export class TemplateRenderError extends TemplateError {
   }
 }
 
+/**
+ * @public Thrown for a filter nobody registered; a caller catches it to name the
+ * filter.
+ */
 export class UnknownFilterError extends TemplateRenderError {
   readonly filterName: string;
 

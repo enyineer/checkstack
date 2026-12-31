@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import type { ProcedureMetadata } from "@checkstack/common";
-import { gitopsAccess, gitopsAccessRules } from "./access";
+import { flattenAccessRules } from "@checkstack/common";
+import { gitopsAccess } from "./access";
+import { gitopsCapabilities } from "./capabilities";
 import { gitopsContract } from "./rpc-contract";
 
 function metaFor(procName: keyof typeof gitopsContract): ProcedureMetadata {
@@ -15,23 +17,24 @@ function metaFor(procName: keyof typeof gitopsContract): ProcedureMetadata {
 
 /**
  * Guards the GitOps default-access policy: regular users must NOT see the
- * GitOps page by default (`provider.read` / `secret.read` are not defaults),
+ * GitOps page by default (`provider.read` is not a default),
  * while the provenance-lock primitives every editor relies on stay on the
  * DEFAULT `provenance.read` rule - splitting them off `provider.read` is what
  * keeps editor lock indicators working when the page is admin-gated.
  */
 describe("gitops default-access policy", () => {
-  test("provider.read and secret.read are NOT defaults (page is admin-granted)", () => {
-    expect(gitopsAccess.provider.read.isDefault).toBeFalsy();
-    expect(gitopsAccess.secret.read.isDefault).toBeFalsy();
+  test("provider.read is NOT a default (page is admin-granted)", () => {
+    expect(gitopsCapabilities.viewProvenance.rules).not.toContain(gitopsAccess.provider.read);
+    expect(gitopsCapabilities.view.rules).toContain(gitopsAccess.provider.read);
   });
 
   test("provenance.read IS a default (editor lock indicators keep working)", () => {
-    expect(gitopsAccess.provenance.read.isDefault).toBe(true);
+    expect(gitopsCapabilities.viewProvenance.level).toBe("view");
+    expect(gitopsCapabilities.viewProvenance.rules).toContain(gitopsAccess.provenance.read);
   });
 
   test("provenance.read is registered with the plugin system", () => {
-    expect(gitopsAccessRules).toContain(gitopsAccess.provenance.read);
+    expect(flattenAccessRules(gitopsAccess)).toContain(gitopsAccess.provenance.read);
   });
 
   for (const procName of ["getProvenance", "listProvenance"] as const) {

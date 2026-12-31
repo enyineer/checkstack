@@ -1,0 +1,19 @@
+{
+  "package": "@checkstack/dashboards-backend-api",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "DashboardBlockExtensionPoint": "interface",
+      "DashboardDataSourceBlock": "type",
+      "DashboardSnapshotReadArgs": "interface",
+      "DashboardSnapshotReader": "interface",
+      "DashboardSnapshotResult": "type",
+      "DashboardWidgetBlock": "type",
+      "DashboardWidgetSnapshotReadArgs": "interface",
+      "DashboardWidgetSnapshotReader": "interface",
+      "DashboardWidgetSnapshotResult": "type",
+      "dashboardBlockExtensionPoint": "const"
+    }
+  },
+  "patterns": []
+}

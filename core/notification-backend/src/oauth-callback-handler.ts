@@ -5,14 +5,21 @@
  * Registered as HTTP handlers at `/api/notification/oauth/{strategyId}/callback`.
  */
 
+import { type NotificationStrategyRegistry } from "@checkstack/notification-backend-api";
 import {
   verifyOAuthState,
-  type NotificationStrategyRegistry,
   type ConfigService,
-  type Logger,
+  withBoundedBody,
+  boundedFetch,
 } from "@checkstack/backend-api";
 import type { SafeDatabase } from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  resolveRoute,
+  type Logger,
+} from "@checkstack/common";
+import { notificationRoutes } from "@checkstack/notification-common";
+import { linkingRefusal, sessionUserOf } from "./linking-user";
 import { createStrategyService } from "./strategy-service";
 import type * as schema from "./schema";
 
@@ -23,16 +30,20 @@ export interface OAuthCallbackDeps {
   baseUrl: string;
   logger: Logger;
   /**
-   * Resolve the id of the principal authenticated on the callback request (the
-   * browser's session cookie rides along on the top-level redirect). When it
-   * resolves to an id, it MUST equal the user the signed state was minted
-   * for. Optional so existing test setups keep working; production wires it.
+   * The user signed in on the callback request (the browser's session cookie
+   * rides along on the top-level redirect). It MUST be the user the signed
+   * state was minted for; without one nothing is linked.
    */
-  getRequestUserId?: (req: Request) => Promise<string | undefined>;
+  getRequestUserId: (req: Request) => Promise<string | undefined>;
 }
 
+/** Longest wait for the provider to exchange a code. */
+const TOKEN_EXCHANGE_TIMEOUT_MS = 15_000;
+
 /** Default post-link landing page. */
-export const NOTIFICATION_OAUTH_DEFAULT_RETURN_URL = "/notification/settings";
+export const NOTIFICATION_OAUTH_DEFAULT_RETURN_URL = resolveRoute(
+  notificationRoutes.routes.settings,
+);
 
 /**
  * The signed-state `purpose` for a notification strategy's OAuth flow. Binds a
@@ -84,7 +95,7 @@ export function createOAuthCallbackHandler(
     }
 
     // Find strategy
-    const strategy = strategyRegistry.getStrategy(strategyId);
+    const strategy = strategyRegistry.getStrategy({ qualifiedId: strategyId });
     if (!strategy) {
       return new Response(`Strategy not found: ${strategyId}`, { status: 404 });
     }
@@ -107,7 +118,7 @@ export function createOAuthCallbackHandler(
       const errorDescription =
         url.searchParams.get("error_description") || error;
       return Response.redirect(
-        `${baseUrl}/notification/settings?error=${encodeURIComponent(
+        `${baseUrl}${NOTIFICATION_OAUTH_DEFAULT_RETURN_URL}?error=${encodeURIComponent(
           errorDescription
         )}`,
         302
@@ -116,7 +127,7 @@ export function createOAuthCallbackHandler(
 
     if (!code || !state) {
       return Response.redirect(
-        `${baseUrl}/notification/settings?error=${encodeURIComponent(
+        `${baseUrl}${NOTIFICATION_OAUTH_DEFAULT_RETURN_URL}?error=${encodeURIComponent(
           "Missing code or state parameter"
         )}`,
         302
@@ -143,34 +154,23 @@ export function createOAuthCallbackHandler(
     // `returnUrl` is already sanitized to a same-site relative path.
     const { userId, returnUrl: finalReturnUrl } = stateData;
 
-    // When the request carries a session, it must be the user the flow was
-    // started for: otherwise someone is completing a flow in a different
-    // user's browser (account-linking CSRF).
-    if (getRequestUserId) {
-      let sessionUserId: string | undefined;
-      try {
-        sessionUserId = await getRequestUserId(req);
-      } catch {
-        sessionUserId = undefined;
-      }
-      if (sessionUserId !== undefined && sessionUserId !== userId) {
-        logger.warn(
-          `OAuth callback for ${strategyId} rejected: session user does not match the signed state`
-        );
-        return Response.redirect(
-          `${baseUrl}${finalReturnUrl}?error=${encodeURIComponent(
-            "This link was started by a different user. Please start linking again."
-          )}`,
-          302
-        );
-      }
+    // Only the signed-in user who started the flow may finish it. The settings
+    // page asks a signed-out browser to sign in and then shows the message.
+    const refusal = linkingRefusal({
+      sessionUserId: await sessionUserOf({ req, getRequestUserId, logger }),
+      startedBy: userId,
+    });
+    if (refusal) {
+      logger.warn(`OAuth callback for ${strategyId} rejected: ${refusal.reason}`);
+      return Response.redirect(
+        `${baseUrl}${finalReturnUrl}?error=${encodeURIComponent(refusal.message)}`,
+        302
+      );
     }
 
     try {
       // Get strategy config to pass to OAuth functions
-      const strategyConfig = await strategyService.getStrategyConfig(
-        strategyId
-      );
+      const strategyConfig = await strategyService.getStrategyConfig({ strategy });
       if (!strategyConfig) {
         return Response.redirect(
           `${baseUrl}${finalReturnUrl}?error=${encodeURIComponent(
@@ -183,13 +183,12 @@ export function createOAuthCallbackHandler(
       // Exchange code for tokens
       const callbackUrl = `${baseUrl}/api/notification/oauth/${strategyId}/callback`;
 
-      // Call OAuth config functions with strategy config
-      const clientId = oauth.clientId(strategyConfig);
-      const clientSecret = oauth.clientSecret(strategyConfig);
-      const tokenUrl = oauth.tokenUrl(strategyConfig);
+      // Ask the channel for its credentials and endpoints (may be async).
+      const { clientId, clientSecret } = await oauth.client({ config: strategyConfig });
+      const { tokenUrl } = await oauth.endpoints({ config: strategyConfig });
 
       // Exchange authorization code for tokens
-      const tokenResponse = await fetch(tokenUrl, {
+      const answer = await boundedFetch(tokenUrl, {
         method: "POST",
         headers: {
           "Content-Type": "application/x-www-form-urlencoded",
@@ -202,6 +201,11 @@ export function createOAuthCallbackHandler(
           client_id: clientId,
           client_secret: clientSecret,
         }),
+        signal: AbortSignal.timeout(TOKEN_EXCHANGE_TIMEOUT_MS),
+      });
+      const tokenResponse = withBoundedBody({
+        response: answer,
+        maxBytes: 1024 * 1024,
       });
 
       if (!tokenResponse.ok) {
@@ -217,18 +221,27 @@ export function createOAuthCallbackHandler(
 
       const tokens = (await tokenResponse.json()) as Record<string, unknown>;
 
-      // Extract tokens using strategy's extractors or defaults
+      // The channel says who the response links; token fields default to
+      // the standard response names.
+      const account = oauth.parseTokenResponse({ response: tokens });
       const accessToken =
-        oauth.extractAccessToken?.(tokens) || (tokens.access_token as string);
+        account.accessToken ??
+        (typeof tokens.access_token === "string" ? tokens.access_token : undefined);
+      if (!accessToken) {
+        throw new Error("The token response carries no access token");
+      }
       const refreshToken =
-        oauth.extractRefreshToken?.(tokens) ||
-        (tokens.refresh_token as string | undefined);
+        account.refreshToken ??
+        (typeof tokens.refresh_token === "string" ? tokens.refresh_token : undefined);
       const expiresIn =
-        oauth.extractExpiresIn?.(tokens) ||
+        account.expiresInSeconds ??
         (typeof tokens.expires_in === "number" ? tokens.expires_in : undefined);
-
-      // Extract external ID using strategy's extractor
-      const externalId = oauth.extractExternalId(tokens);
+      const externalId = account.externalId;
+      // Without it nothing can ever be delivered, yet the channel would look
+      // connected.
+      if (externalId.trim() === "") {
+        throw new Error("The token response does not say who signed in");
+      }
 
       // Calculate expiration date
       const expiresAt = expiresIn

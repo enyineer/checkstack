@@ -1,9 +1,12 @@
 // Export access rules
 export {
   {{pluginNameCamel}}Access,
-  {{pluginNameCamel}}AccessRules,
+  {{pluginNameCamel}}Resource,
   {{pluginNameCamel}}ResourceTypes,
 } from "./access";
+
+// Export capabilities
+export { {{pluginNameCamel}}Capabilities } from "./capabilities";
 
 // Export routes
 export { {{pluginNameCamel}}Routes } from "./routes";

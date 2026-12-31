@@ -8,7 +8,13 @@
       "path": "../common"
     },
     {
+      "path": "../frontend-api"
+    },
+    {
       "path": "../signal-common"
+    },
+    {
+      "path": "../tips-common"
     }
   ]
 }

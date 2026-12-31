@@ -1,70 +1,57 @@
-import type { Logger, SafeDatabase } from "@checkstack/backend-api";
+import {
+  withScopedTransaction,
+  type JobDefinition,
+  type SafeDatabase,
+  type ScopedTransaction,
+} from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
+import { retentionJob } from "./jobs";
 import * as schema from "./schema";
+import { latencySampleCount } from "./aggregation-utils";
 import {
   healthCheckRuns,
   systemHealthChecks,
   healthCheckAggregates,
   healthCheckStateTransitions,
+  healthCheckAnnouncedStates,
+  healthCheckSystemEnvironments,
   DEFAULT_RETENTION_CONFIG,
 } from "./schema";
-import { eq, and, lt, sql, desc } from "drizzle-orm";
+import {
+  CONFIG_CHANGE_RETENTION_DAYS,
+  pruneConfigChanges,
+} from "./config-change-log";
+import { eq, and, lt, sql, desc, notExists, notInArray } from "drizzle-orm";
 import {
   ASSERTIONS_AGG_KEY,
   mergeAssertionStats,
   readAssertionStats,
   type BucketAssertionStats,
 } from "@checkstack/healthcheck-common";
-import type { QueueManager } from "@checkstack/queue-api";
 
 type Db = SafeDatabase<typeof schema>;
 
 interface RetentionJobDeps {
   db: Db;
   logger: Logger;
-  queueManager: QueueManager;
-}
-
-const RETENTION_QUEUE = "health-check-retention";
-
-interface RetentionJobPayload {
-  trigger: "scheduled";
 }
 
 /**
- * Registers and runs the daily retention job that:
+ * The daily retention job, for `env.registerJob`:
  * 1. Aggregates old raw runs into hourly buckets
  * 2. Rolls up old hourly aggregates into daily
  * 3. Deletes expired daily aggregates
+ * 4. Does the same for the history of checks that are no longer assigned
  */
-export async function setupRetentionJob(deps: RetentionJobDeps) {
-  const { queueManager, logger, db } = deps;
-
-  const queue = queueManager.getQueue<RetentionJobPayload>(RETENTION_QUEUE);
-
-  // Register consumer for retention jobs
-  await queue.consume(
-    async () => {
+export function createRetentionJob({ db }: { db: Db }): JobDefinition {
+  return {
+    ...retentionJob,
+    run: async ({ logger }) => {
       logger.info("Starting health check retention job");
-      await runRetentionJob({
-        db,
-        logger,
-        queueManager,
-      });
+      await runRetentionJob({ db, logger });
       logger.info("Completed health check retention job");
     },
-    { consumerGroup: "retention-worker" },
-  );
-
-  // Schedule daily retention run (86400 seconds = 24 hours)
-  await queue.scheduleRecurring(
-    { trigger: "scheduled" },
-    {
-      jobId: "health-check-retention-daily",
-      intervalSeconds: 24 * 60 * 60, // Daily (24 hours)
-    },
-  );
-
-  logger.info("Health check retention job scheduled (runs daily)");
+  };
 }
 
 /**
@@ -73,6 +60,9 @@ export async function setupRetentionJob(deps: RetentionJobDeps) {
 export async function runRetentionJob(deps: RetentionJobDeps) {
   const { db, logger } = deps;
 
+  // Read before the assignments, so a check assigned meanwhile is in both and
+  // keeps its own retention.
+  const withHistory = await readPairsWithHistory({ db });
   // Get all unique system-config assignments
   const assignments = await db.select().from(systemHealthChecks);
 
@@ -91,6 +81,19 @@ export async function runRetentionJob(deps: RetentionJobDeps) {
     }
   }
 
+  // The configuration change log (system hub "recent changes") has one fixed
+  // window, independent of the per-assignment run retention.
+  try {
+    await pruneConfigChanges({
+      db,
+      olderThan: new Date(
+        Date.now() - CONFIG_CHANGE_RETENTION_DAYS * 24 * 60 * 60 * 1000,
+      ),
+    });
+  } catch (error) {
+    logger.error("Health check change-log prune failed", { error });
+  }
+
   for (const [systemId, rawRetentionDays] of rawRetentionBySystem) {
     try {
       await pruneStateTransitions({ db, systemId, rawRetentionDays });
@@ -99,40 +102,79 @@ export async function runRetentionJob(deps: RetentionJobDeps) {
     }
   }
 
-  for (const assignment of assignments) {
-    const retentionConfig =
-      assignment.retentionConfig ?? DEFAULT_RETENTION_CONFIG;
+  const assigned = new Set(assignments.map((assignment) => pairKey(assignment)));
+  // Runs outlive the assignment (and the system) they were made for, and
+  // nothing else ever removes them: they age out by the default retention.
+  const unassigned = withHistory
+    .filter((pair) => !assigned.has(pairKey(pair)))
+    .map((pair) => ({ ...pair, retentionConfig: null }));
+
+  for (const { systemId, configurationId, retentionConfig } of [...assignments, ...unassigned]) {
+    const { rawRetentionDays, hourlyRetentionDays, dailyRetentionDays } =
+      retentionConfig ?? DEFAULT_RETENTION_CONFIG;
+    const pair = { db, systemId, configurationId };
 
     try {
       // 1. Delete expired raw runs (aggregation now happens in real-time)
-      await deleteExpiredRawRuns({
-        db,
-        systemId: assignment.systemId,
-        configurationId: assignment.configurationId,
-        rawRetentionDays: retentionConfig.rawRetentionDays,
-      });
+      await deleteExpiredRawRuns({ ...pair, rawRetentionDays });
 
       // 2. Roll up old hourly aggregates into daily
-      await rollupHourlyAggregates({
-        db,
-        systemId: assignment.systemId,
-        configurationId: assignment.configurationId,
-        hourlyRetentionDays: retentionConfig.hourlyRetentionDays,
-      });
+      await rollupHourlyAggregates({ ...pair, hourlyRetentionDays });
 
       // 3. Delete expired daily aggregates
-      await deleteExpiredAggregates({
-        db,
-        systemId: assignment.systemId,
-        configurationId: assignment.configurationId,
-        dailyRetentionDays: retentionConfig.dailyRetentionDays,
-      });
+      await deleteExpiredAggregates({ ...pair, dailyRetentionDays });
     } catch (error) {
-      logger.error(
-        `Retention job failed for ${assignment.systemId}/${assignment.configurationId}`,
-        { error },
-      );
+      logger.error(`Retention job failed for ${systemId}/${configurationId}`, { error });
     }
+  }
+
+  try {
+    await pruneSystemsWithoutChecks({ db });
+  } catch (error) {
+    logger.error("Health check prune of systems without checks failed", { error });
+  }
+}
+
+type Pair = { systemId: string; configurationId: string };
+
+function pairKey({ systemId, configurationId }: Pair): string {
+  return `${configurationId}:${systemId}`;
+}
+
+/** Every (system, check) pair that has runs or summaries, assigned or not. */
+async function readPairsWithHistory({ db }: { db: Db }): Promise<Pair[]> {
+  const [runs, summaries] = await Promise.all(
+    [healthCheckRuns, healthCheckAggregates].map((table) =>
+      db
+        .selectDistinct({ systemId: table.systemId, configurationId: table.configurationId })
+        .from(table),
+    ),
+  );
+  return [
+    ...new Map([...(runs ?? []), ...(summaries ?? [])].map((pair) => [pairKey(pair), pair])).values(),
+  ];
+}
+
+/** Remove what is remembered per system once no check is assigned to it. */
+async function pruneSystemsWithoutChecks({ db }: { db: Db }): Promise<void> {
+  const cutoff = new Date();
+  cutoff.setDate(cutoff.getDate() - DEFAULT_RETENTION_CONFIG.rawRetentionDays);
+  for (const [table, changedAt] of [
+    [healthCheckStateTransitions, healthCheckStateTransitions.transitionedAt],
+    [healthCheckAnnouncedStates, healthCheckAnnouncedStates.announcedAt],
+    [healthCheckSystemEnvironments, healthCheckSystemEnvironments.updatedAt],
+  ] as const) {
+    await db.delete(table).where(
+      and(
+        lt(changedAt, cutoff),
+        notExists(
+          db
+            .select({ systemId: systemHealthChecks.systemId })
+            .from(systemHealthChecks)
+            .where(eq(systemHealthChecks.systemId, table.systemId)),
+        ),
+      ),
+    );
   }
 }
 
@@ -180,10 +222,8 @@ interface PruneStateTransitionsParams {
 
 /**
  * Prune aggregate state-transition rows older than the raw-run retention
- * window, but ALWAYS keep the single most-recent transition for the
- * system so "in current status since" never blanks for an active streak
- * (decision D3). Deletes rows that are both older than the cutoff AND
- * not the newest row.
+ * window, but ALWAYS keep the most recent transition of every environment so
+ * "in current status since" never blanks for an active streak.
  */
 export async function pruneStateTransitions(
   params: PruneStateTransitionsParams,
@@ -193,23 +233,29 @@ export async function pruneStateTransitions(
   const cutoffDate = new Date();
   cutoffDate.setDate(cutoffDate.getDate() - rawRetentionDays);
 
-  const [newest] = await db
-    .select({ id: healthCheckStateTransitions.id })
+  // The newest row of each environment (and of the env-less runs): "in status
+  // since" is asked per environment, however long ago it last changed.
+  const newestPerEnvironment = db
+    .selectDistinctOn([healthCheckStateTransitions.environmentId], {
+      id: healthCheckStateTransitions.id,
+    })
     .from(healthCheckStateTransitions)
     .where(eq(healthCheckStateTransitions.systemId, systemId))
-    .orderBy(desc(healthCheckStateTransitions.transitionedAt))
-    .limit(1);
+    .orderBy(
+      healthCheckStateTransitions.environmentId,
+      desc(healthCheckStateTransitions.transitionedAt),
+      desc(healthCheckStateTransitions.id),
+    );
 
-  const conditions = [
-    eq(healthCheckStateTransitions.systemId, systemId),
-    lt(healthCheckStateTransitions.transitionedAt, cutoffDate),
-  ];
-  if (newest) {
-    // Never delete the most-recent row, even if it predates the cutoff.
-    conditions.push(sql`${healthCheckStateTransitions.id} <> ${newest.id}`);
-  }
-
-  await db.delete(healthCheckStateTransitions).where(and(...conditions));
+  await db
+    .delete(healthCheckStateTransitions)
+    .where(
+      and(
+        eq(healthCheckStateTransitions.systemId, systemId),
+        lt(healthCheckStateTransitions.transitionedAt, cutoffDate),
+        notInArray(healthCheckStateTransitions.id, newestPerEnvironment),
+      ),
+    );
 }
 
 interface RollupParams {
@@ -236,10 +282,10 @@ export const DAILY_AGGREGATE_CONFLICT_TARGET = [
   healthCheckAggregates.sourceId,
 ] as const;
 
-/** Truncate a timestamp to the start of its (local) day. */
+/** The start of a timestamp's UTC day, as the readers of the summaries count days. */
 function dayStartOf(date: Date): Date {
   const day = new Date(date);
-  day.setHours(0, 0, 0, 0);
+  day.setUTCHours(0, 0, 0, 0);
   return day;
 }
 
@@ -254,6 +300,7 @@ export interface HourlyAggregateRow {
   degradedCount: number;
   unhealthyCount: number;
   latencySumMs: number | null;
+  latencyCount?: number | null;
   avgLatencyMs: number | null;
   minLatencyMs: number | null;
   maxLatencyMs: number | null;
@@ -273,6 +320,7 @@ export interface DailyAggregateValues {
   degradedCount: number;
   unhealthyCount: number;
   latencySumMs: number | undefined;
+  latencyCount: number;
   avgLatencyMs: number | undefined;
   minLatencyMs: number | undefined;
   maxLatencyMs: number | undefined;
@@ -318,6 +366,7 @@ export function buildDailyAggregates(
     let degradedCount = 0;
     let unhealthyCount = 0;
     let latencySumMs = 0;
+    let latencyCount = 0;
     let assertionStats: BucketAssertionStats | undefined;
 
     for (const a of rows) {
@@ -326,11 +375,14 @@ export function buildDailyAggregates(
       degradedCount += a.degradedCount;
       unhealthyCount += a.unhealthyCount;
       // Use latencySumMs if available, fallback to avg*count approximation.
-      if (a.latencySumMs !== null) {
-        latencySumMs += a.latencySumMs;
-      } else if (a.avgLatencyMs !== null) {
-        latencySumMs += a.avgLatencyMs * a.runCount;
-      }
+      const sum =
+        a.latencySumMs ?? (a.avgLatencyMs === null ? null : a.avgLatencyMs * a.runCount);
+      latencySumMs += sum ?? 0;
+      latencyCount += latencySampleCount({
+        latencyCount: a.latencyCount,
+        latencySumMs: sum,
+        runCount: a.runCount,
+      });
       assertionStats = mergeAssertionStats({
         a: assertionStats,
         b: readAssertionStats({
@@ -358,9 +410,10 @@ export function buildDailyAggregates(
       healthyCount,
       degradedCount,
       unhealthyCount,
-      latencySumMs: latencySumMs > 0 ? latencySumMs : undefined,
+      latencySumMs: latencyCount > 0 ? latencySumMs : undefined,
+      latencyCount,
       avgLatencyMs:
-        runCount > 0 ? Math.round(latencySumMs / runCount) : undefined,
+        latencyCount > 0 ? Math.round(latencySumMs / latencyCount) : undefined,
       minLatencyMs: minValues.length > 0 ? Math.min(...minValues) : undefined,
       maxLatencyMs: maxValues.length > 0 ? Math.max(...maxValues) : undefined,
       // Use max of hourly p95s as an upper-bound approximation.
@@ -380,12 +433,31 @@ async function rollupHourlyAggregates(params: RollupParams) {
 
   const cutoffDate = new Date();
   cutoffDate.setDate(cutoffDate.getDate() - hourlyRetentionDays);
-  cutoffDate.setHours(0, 0, 0, 0); // Round to day
+  cutoffDate.setUTCHours(0, 0, 0, 0); // Round to day
 
-  // Get old hourly aggregates
+  await withScopedTransaction({
+    db,
+    run: (tx) => foldIntoDaily({ db: tx, systemId, configurationId, cutoffDate }),
+  });
+}
+
+/**
+ * The hourly rows are taken out and added to their day in ONE transaction: an
+ * interruption leaves both untouched, so no hour is ever counted twice.
+ */
+async function foldIntoDaily({
+  db,
+  systemId,
+  configurationId,
+  cutoffDate,
+}: {
+  db: ScopedTransaction<typeof schema>;
+  systemId: string;
+  configurationId: string;
+  cutoffDate: Date;
+}) {
   const oldHourly = await db
-    .select()
-    .from(healthCheckAggregates)
+    .delete(healthCheckAggregates)
     .where(
       and(
         eq(healthCheckAggregates.systemId, systemId),
@@ -393,13 +465,15 @@ async function rollupHourlyAggregates(params: RollupParams) {
         eq(healthCheckAggregates.bucketSize, "hourly"),
         lt(healthCheckAggregates.bucketStart, cutoffDate),
       ),
-    );
+    )
+    .returning();
 
   if (oldHourly.length === 0) return;
 
   // Fold into daily aggregates, preserving (day, environmentId, sourceId) series.
   for (const daily of buildDailyAggregates(oldHourly)) {
     const newLatencySum = daily.latencySumMs;
+    const storedLatencyCount = sql`coalesce(${healthCheckAggregates.latencyCount}, case when ${healthCheckAggregates.latencySumMs} is null then 0 else ${healthCheckAggregates.runCount} end)`;
 
     // Assertion pass/fail counts are the ONLY aggregatedResult content that
     // survives the daily rollup (strategy/collector states cannot combine
@@ -456,6 +530,7 @@ async function rollupHourlyAggregates(params: RollupParams) {
         degradedCount: daily.degradedCount,
         unhealthyCount: daily.unhealthyCount,
         latencySumMs: newLatencySum,
+        latencyCount: daily.latencyCount,
         avgLatencyMs: daily.avgLatencyMs,
         minLatencyMs: daily.minLatencyMs,
         maxLatencyMs: daily.maxLatencyMs,
@@ -470,8 +545,15 @@ async function rollupHourlyAggregates(params: RollupParams) {
           healthyCount: sql`${healthCheckAggregates.healthyCount} + ${daily.healthyCount}`,
           degradedCount: sql`${healthCheckAggregates.degradedCount} + ${daily.degradedCount}`,
           unhealthyCount: sql`${healthCheckAggregates.unhealthyCount} + ${daily.unhealthyCount}`,
-          latencySumMs: sql`COALESCE(${healthCheckAggregates.latencySumMs}, 0) + ${newLatencySum ?? 0}`,
-          avgLatencyMs: sql`CASE WHEN (${healthCheckAggregates.runCount} + ${daily.runCount}) > 0 THEN (COALESCE(${healthCheckAggregates.latencySumMs}, 0) + ${newLatencySum ?? 0}) / (${healthCheckAggregates.runCount} + ${daily.runCount}) ELSE ${healthCheckAggregates.avgLatencyMs} END`,
+          latencySumMs:
+            newLatencySum === undefined
+              ? sql`${healthCheckAggregates.latencySumMs}`
+              : sql`COALESCE(${healthCheckAggregates.latencySumMs}, 0) + ${newLatencySum}`,
+          latencyCount: sql`${storedLatencyCount} + ${daily.latencyCount}`,
+          avgLatencyMs:
+            newLatencySum === undefined
+              ? sql`${healthCheckAggregates.avgLatencyMs}`
+              : sql`round((COALESCE(${healthCheckAggregates.latencySumMs}, 0) + ${newLatencySum})::numeric / (${storedLatencyCount} + ${daily.latencyCount}))`,
           minLatencyMs:
             daily.minLatencyMs === undefined
               ? sql`${healthCheckAggregates.minLatencyMs}`
@@ -490,13 +572,6 @@ async function rollupHourlyAggregates(params: RollupParams) {
             : { aggregatedResult: dailyAggregatedResult }),
         },
       });
-  }
-
-  // Delete the processed hourly aggregates (all were folded into daily rows).
-  for (const hourly of oldHourly) {
-    await db
-      .delete(healthCheckAggregates)
-      .where(eq(healthCheckAggregates.id, hourly.id));
   }
 }
 

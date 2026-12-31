@@ -19,6 +19,13 @@ function makeCapturingDb() {
       },
     }),
   };
+  // The parent-row lock of the write: the stream exists.
+  Object.assign(db, {
+    select: () => ({
+      from: () => ({ where: () => ({ for: async () => [{ id: "stream" }] }) }),
+    }),
+    transaction: (fn: (tx: unknown) => Promise<unknown>) => fn(db),
+  });
   return {
     db: db as unknown as SafeDatabase<typeof schema>,
     inserts,
@@ -61,10 +68,8 @@ describe("createImportantEventRecorder", () => {
       LOGSTREAM_IMPORTANT_EVENT.id,
     );
     expect(broadcasts).toHaveLength(1);
-    expect(broadcasts[0].payload).toMatchObject({
+    expect(broadcasts[0].payload).toEqual({
       streamId: "s1",
-      type: "spike",
-      title: "Error spike",
       patternId: "p1",
     });
   });

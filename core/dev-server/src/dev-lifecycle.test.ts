@@ -307,6 +307,43 @@ describe("createBackendLifecycle", () => {
     expect(children[0].killSignals).toEqual(["SIGTERM"]);
   });
 
+  it("restart() starts the backend again after it stopped with an error, as often as needed", () => {
+    const { spawner, children } = makeFakeSpawner();
+    const exits: Array<number | null> = [];
+    let spawns = 0;
+    const lc = createBackendLifecycle({
+      spawnArgs: SPAWN_ARGS,
+      spawner,
+      hooks: { onNaturalExit: (code) => exits.push(code), onSpawn: () => spawns++ },
+      onLog: () => {},
+    });
+    lc.start();
+    children[0].simulateExit(1); // a syntax error on the first boot
+    expect(children).toHaveLength(1); // no crash loop: it waits for a save
+    lc.restart(); // saved, still broken
+    children[1].simulateExit(1);
+    lc.restart(); // saved, fixed
+    expect(children).toHaveLength(3);
+    expect(children[2].killSignals).toEqual([]);
+    expect(exits).toEqual([1, 1]);
+    expect(spawns).toBe(3);
+    // ...and it is a normal running child again.
+    lc.restart();
+    expect(children[2].killSignals).toEqual(["SIGTERM"]);
+  });
+
+  it("restart() before start() does nothing", () => {
+    const { spawner, children } = makeFakeSpawner();
+    const lc = createBackendLifecycle({
+      spawnArgs: SPAWN_ARGS,
+      spawner,
+      hooks: { onNaturalExit: () => {} },
+      onLog: () => {},
+    });
+    lc.restart();
+    expect(children).toHaveLength(0);
+  });
+
   it("logs key lifecycle events through the injected onLog", () => {
     const { spawner, children } = makeFakeSpawner();
     const logs: string[] = [];

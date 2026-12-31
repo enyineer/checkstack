@@ -3,6 +3,11 @@ import type { AuditAdvisory } from "@checkstack/script-packages-common";
 import { countBySeverity, meetsThreshold, parseBunAudit } from "./audit-parse";
 
 describe("parseBunAudit", () => {
+  it("refuses an empty answer: a clean tree prints {}", () => {
+    expect(() => parseBunAudit("")).toThrow(/no result/);
+    expect(() => parseBunAudit(" \n")).toThrow(/no result/);
+  });
+
   it("parses the package-keyed advisory document", () => {
     const stdout = JSON.stringify({
       lodash: [
@@ -32,8 +37,6 @@ describe("parseBunAudit", () => {
   it("treats {} (clean tree) and [] (no deps) as no advisories", () => {
     expect(parseBunAudit("{}").advisories).toEqual([]);
     expect(parseBunAudit("[]").advisories).toEqual([]);
-    expect(parseBunAudit("   ").advisories).toEqual([]);
-    expect(parseBunAudit("").advisories).toEqual([]);
   });
 
   it("sorts deterministically by package then advisory id", () => {

@@ -39,7 +39,7 @@
  */
 
 /**
- * Minimal pool surface this module needs. Modelled on `pg.Pool` /
+ * Minimal pool surface this module needs. Modeled on `pg.Pool` /
  * `pg.PoolClient` without importing `pg` directly so the helper stays a
  * pure type-level contract; the backend wires in the real `adminPool`.
  */
@@ -56,7 +56,7 @@ export interface AdvisoryLockPoolClient {
    * (admin termination, failover, network drop) `pg` emits `'error'` on the
    * client, and an `'error'` with no listener is re-thrown by the EventEmitter
    * and would crash the pod. We attach a listener so that loss degrades
-   * gracefully instead. Modelled on `pg.Client.on`.
+   * gracefully instead. Modeled on `pg.Client.on`.
    */
   on(event: "error", listener: (err: Error) => void): void;
   /**
@@ -64,7 +64,7 @@ export interface AdvisoryLockPoolClient {
    * returning the client to the pool: pooled clients are reused, so attaching a
    * fresh listener on every checkout WITHOUT removing it on release leaks one
    * listener per acquisition on each long-lived physical connection (an
-   * unbounded `MaxListenersExceeded` leak). Modelled on `pg.Client.off`.
+   * unbounded `MaxListenersExceeded` leak). Modeled on `pg.Client.off`.
    */
   off(event: "error", listener: (err: Error) => void): void;
 }

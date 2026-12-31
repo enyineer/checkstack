@@ -1,0 +1,26 @@
+{
+  "extends": "@checkstack/tsconfig/frontend.json",
+  "include": [
+    "src"
+  ],
+  "references": [
+    {
+      "path": "../../core/common"
+    },
+    {
+      "path": "../../core/frontend-api"
+    },
+    {
+      "path": "../../core/healthcheck-common"
+    },
+    {
+      "path": "../../core/test-utils-frontend"
+    },
+    {
+      "path": "../../core/ui"
+    },
+    {
+      "path": "../healthcheck-push-common"
+    }
+  ]
+}

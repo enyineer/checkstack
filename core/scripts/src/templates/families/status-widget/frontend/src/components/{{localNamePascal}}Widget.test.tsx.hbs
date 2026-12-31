@@ -1,0 +1,14 @@
+import "@checkstack/test-utils-frontend/setup";
+import { describe, expect, it } from "bun:test";
+import { renderPlugin } from "@checkstack/test-utils-frontend";
+import { {{localNamePascal}}Widget } from "./{{localNamePascal}}Widget";
+
+describe("{{localNamePascal}}Widget", () => {
+  it("draws the resolved data", async () => {
+    const view = await renderPlugin({
+      ui: <{{localNamePascal}}Widget data=\{{ headline: "All good", message: "Nothing to report" }} />,
+    });
+    expect(view.getByText("All good")).toBeTruthy();
+    expect(view.getByText("Nothing to report")).toBeTruthy();
+  });
+});

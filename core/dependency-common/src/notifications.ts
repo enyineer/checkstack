@@ -1,38 +1,20 @@
 import {
   createCollapseKeyBuilder,
-  createSubscriptionFactory,
+  defineAlertType,
 } from "@checkstack/notification-common";
-import {
-  catalogSystemTarget,
-  catalogGroupTarget,
-} from "@checkstack/catalog-common";
+import { catalogSystemTarget } from "@checkstack/catalog-common";
 import { pluginMetadata } from "./plugin-metadata";
 
-export const dependencyUpstreamCollapseKey = createCollapseKeyBuilder(
-  pluginMetadata,
-  "upstream",
-);
+export const dependencyUpstreamCollapseKey = createCollapseKeyBuilder({ plugin: pluginMetadata, id: "upstream" });
 
-const { defineSubscription } = createSubscriptionFactory(pluginMetadata);
-
-export const dependencySystemSubscription = defineSubscription({
-  localId: "system",
-  target: catalogSystemTarget,
-  display: {
-    title: "Dependency Impact",
-    description:
-      "Alerts when this system is impacted by an upstream dependency outage.",
-    iconName: "GitBranch",
-  },
+export const dependencyAlertType = defineAlertType({
+  plugin: pluginMetadata,
+  id: "impact",
+  about: [catalogSystemTarget],
+  label: "Dependency impact",
+  things: "dependencies",
+  description: "A system that another one depends on fails or recovers.",
+  icon: "Network",
+  replacesSpecLocalIds: ["system", "group"],
 });
 
-export const dependencyGroupSubscription = defineSubscription({
-  localId: "group",
-  target: catalogGroupTarget,
-  display: {
-    title: "Dependency Impact",
-    description:
-      "Alerts when any system in this group is impacted by an upstream dependency outage.",
-    iconName: "GitBranch",
-  },
-});

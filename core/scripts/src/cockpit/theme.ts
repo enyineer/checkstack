@@ -15,15 +15,15 @@ const STATUS_COLORS: Record<ProcessStatus, string> = {
   stopped: "gray",
 };
 
-/** Terminal colour for a captured log line's level. */
+/** Terminal color for a captured log line's level. */
 export function levelColor(level: LogLevel): string {
   return LEVEL_COLORS[level] ?? "white";
 }
 
-/** Terminal colour for a process status dot. */
+/** Terminal color for a process status dot. */
 export function statusColor(status: ProcessStatus): string {
   return STATUS_COLORS[status] ?? "gray";
 }
 
-/** Cockpit accent colour used for headers / active items. */
+/** Cockpit accent color used for headers / active items. */
 export const ACCENT = "cyan";

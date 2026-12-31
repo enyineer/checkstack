@@ -1,6 +1,10 @@
-import type { EntityEnvelope } from "@checkstack/gitops-common";
-import { extractEntityRefs } from "@checkstack/gitops-common";
-import type { DiscoveredFile } from "../scrapers/types";
+import type { DeprecatedSpelling, EntityEnvelope } from "@checkstack/gitops-common";
+import {
+  entityKeyOf,
+  extractEntityRefs,
+  namespaceOf,
+} from "@checkstack/gitops-common";
+import type { DiscoveredFile } from "@checkstack/gitops-backend-api";
 
 // ─── Types ─────────────────────────────────────────────────────────────────
 
@@ -8,8 +12,35 @@ export interface CollectedEntity {
   entity: EntityEnvelope;
   contentHash: string;
   file: DiscoveredFile;
+  /** Places written the old way (the entity itself is in the current form). */
+  deprecations?: DeprecatedSpelling[];
   /** Secret names referenced via ${{ secrets.NAME }} in this entity's spec. */
   secretRefs?: string[];
+}
+
+const keyOf = ({ entity }: CollectedEntity): string =>
+  entityKeyOf({
+    namespace: namespaceOf(entity.apiVersion),
+    kind: entity.kind,
+    name: entity.metadata.name,
+  });
+
+/** Entities that reference each other in a circle, so no order exists. */
+export class DependencyCycleError extends Error {
+  /** The entities outside the cycle, in dependency order. */
+  readonly sorted: CollectedEntity[];
+  /** The entities in the cycle, and those that depend on one of them. */
+  readonly blocked: CollectedEntity[];
+  constructor({ sorted, blocked }: { sorted: CollectedEntity[]; blocked: CollectedEntity[] }) {
+    super(
+      `Dependency cycle detected among entities: ${blocked
+        .map((entry) => keyOf(entry))
+        .join(", ")}`,
+    );
+    this.name = "DependencyCycleError";
+    this.sorted = sorted;
+    this.blocked = blocked;
+  }
 }
 
 // ─── Topological Sort ──────────────────────────────────────────────────────
@@ -17,12 +48,12 @@ export interface CollectedEntity {
 /**
  * Sort entities by dependency order using entity refs found in their specs.
  *
- * 1. Build a map of all collected entities keyed by "Kind::name"
+ * 1. Build a map of all collected entities keyed by `entityKeyOf`
  * 2. For each entity, extract entity refs from its spec via extractEntityRefs()
  * 3. Filter to refs that exist in the collected set (ignore external/unknown refs)
  * 4. Exclude self-references (an entity referencing itself is not a dependency)
  * 5. Build adjacency list and run Kahn's algorithm (BFS topological sort)
- * 6. Throw on cycles with descriptive error
+ * 6. Throw a {@link DependencyCycleError} on cycles
  * 7. Entities at the same depth maintain their original discovery order
  */
 export function sortEntitiesByDependency({
@@ -35,7 +66,7 @@ export function sortEntitiesByDependency({
   // Build entity key → index map
   const keyToIndex = new Map<string, number>();
   for (const [i, e] of entities.entries()) {
-    keyToIndex.set(`${e.entity.kind}::${e.entity.metadata.name}`, i);
+    keyToIndex.set(keyOf(e), i);
   }
 
   // Build adjacency list: edges[i] = indices that i depends on
@@ -47,11 +78,15 @@ export function sortEntitiesByDependency({
     const spec = collected.entity.spec;
     if (!spec) continue;
 
-    const selfKey = `${collected.entity.kind}::${collected.entity.metadata.name}`;
+    const selfKey = keyOf(collected);
     const refs = extractEntityRefs(spec);
 
     for (const ref of refs) {
-      const refKey = `${ref.kind}::${ref.name}`;
+      const refKey = entityKeyOf({
+        namespace: namespaceOf(ref.apiVersion),
+        kind: ref.kind,
+        name: ref.name,
+      });
 
       // Skip self-references and refs to entities not in this batch
       if (refKey === selfKey) continue;
@@ -89,13 +124,10 @@ export function sortEntitiesByDependency({
   }
 
   if (sorted.length !== entities.length) {
-    // Find entities involved in the cycle
-    const cycleEntities = entities
-      .filter((_, i) => inDegree[i] > 0)
-      .map((e) => `${e.entity.kind}::${e.entity.metadata.name}`);
-    throw new Error(
-      `Dependency cycle detected among entities: ${cycleEntities.join(", ")}`,
-    );
+    throw new DependencyCycleError({
+      sorted,
+      blocked: entities.filter((_, i) => inDegree[i] > 0),
+    });
   }
 
   return sorted;

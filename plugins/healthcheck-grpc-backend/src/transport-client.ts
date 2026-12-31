@@ -1,4 +1,5 @@
-import type { TransportClient } from "@checkstack/common";
+import { defineTransportPlugin, type TransportClient } from "@checkstack/common";
+import { pluginMetadata } from "./plugin-metadata";
 
 /**
  * gRPC health check request.
@@ -22,3 +23,11 @@ export type GrpcTransportClient = TransportClient<
   GrpcHealthRequest,
   GrpcHealthResponse
 >;
+
+/**
+ * The gRPC strategy plugin, typed by its transport client. Collectors list
+ * it in `supportedPlugins`; the strategy declares it as its `transport`.
+ */
+export const grpcTransportPlugin = defineTransportPlugin<GrpcTransportClient>({
+  pluginMetadata,
+});

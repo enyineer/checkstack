@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import type { SatellitePullExecutor } from "@checkstack/telemetry-common";
+import type { SatellitePullExecutor } from "@checkstack/telemetry-common/host";
 import { TelemetryPullExecutorRegistry } from "./executor-registry";
 
 const executor = (sourceTypeId: string): SatellitePullExecutor => ({

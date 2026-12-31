@@ -1,0 +1,20 @@
+apiVersion: checkstack.io/v1alpha1
+kind: Automation
+metadata:
+  name: git-automation
+  title: Git automation
+  labels:
+    group: From Git
+spec:
+  name: Git automation
+  triggers:
+    - event: incident.created
+  conditions:
+    # The alias removed in 1.0.
+    - "trigger.eventId == 'incident.created'"
+  actions:
+    - id: log
+      action: automation.log
+      config:
+        message: "{{ trigger.eventId }} for {{ trigger.payload.title }}"
+  mode: single

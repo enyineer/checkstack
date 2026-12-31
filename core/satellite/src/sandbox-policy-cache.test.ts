@@ -1,9 +1,7 @@
+import { sandboxPolicySchema } from "@checkstack/common";
+import { FAIL_CLOSED_SANDBOX_PROFILE, resolveDefaultSandboxProfile } from "@checkstack/backend-api/sandbox";
 import { describe, expect, it } from "bun:test";
-import {
-  FAIL_CLOSED_SANDBOX_PROFILE,
-  resolveDefaultSandboxProfile,
-  sandboxPolicySchema,
-} from "@checkstack/backend-api";
+
 import { SatelliteSandboxPolicyCache } from "./sandbox-policy-cache";
 
 const RELAYED = sandboxPolicySchema.parse({

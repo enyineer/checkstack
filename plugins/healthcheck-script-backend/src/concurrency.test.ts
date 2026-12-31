@@ -1,10 +1,13 @@
 import { describe, expect, it } from "bun:test";
+import { useTestScriptSandbox } from "@checkstack/test-utils-backend";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { InlineScriptCollector } from "./inline-script-collector";
 import { ScriptHealthCheckStrategy } from "./strategy";
 import type { ScriptTransportClient } from "./transport-client";
+
+useTestScriptSandbox();
 
 /**
  * Concurrency + cleanup guarantees.
@@ -32,9 +35,8 @@ async function isolatedScope(): Promise<{
   cleanup: () => Promise<void>;
 }> {
   const base = await mkdtemp(join(tmpdir(), "cs-concurrency-test-"));
-  const collector = new InlineScriptCollector(
-    undefined,
-    () => Promise.resolve({ mode: "ready" as const, root: base }),
+  const collector = new InlineScriptCollector(undefined, () =>
+    Promise.resolve({ mode: "ready" as const, root: base }),
   );
   return {
     collector,
@@ -70,7 +72,7 @@ describe("inline-script concurrency", () => {
           // The config carries the index; the script returns it via `value`.
           config: {
             // @ts-expect-error — we deliberately pass an extra prop the
-            // schema doesn't know about; the runner serialises the whole
+            // schema doesn't know about; the runner serializes the whole
             // config object as `context.config`, so the script can read it.
             value: i,
             script: `
@@ -150,7 +152,9 @@ describe("shell-script concurrency", () => {
     // exercises the spawn-per-call guarantee. Each script echoes the
     // value of its own MY_RUN env var; we check no crossed values.
     const strategy = new ScriptHealthCheckStrategy();
-    const connected = await strategy.createClient({ timeout: 5000 });
+    const connected = await strategy.createClient({
+      config: { timeout: 5000 },
+    });
 
     const runs = Array.from({ length: PARALLELISM }, (_, i) => i);
 

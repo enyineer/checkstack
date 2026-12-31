@@ -1,9 +1,6 @@
+import { dbTransactionsCounter, dbQueriesCounter, dbQueryDurationHistogram, dbTransactionDurationHistogram } from "@checkstack/backend-api/host";
 import {
   SafeDatabase,
-  dbTransactionsCounter,
-  dbQueriesCounter,
-  dbQueryDurationHistogram,
-  dbTransactionDurationHistogram,
 } from "@checkstack/backend-api";
 import { sql, entityKind, type SQL } from "drizzle-orm";
 
@@ -141,6 +138,21 @@ const WRAPPABLE_ENTITY_KINDS = new Set([
   "PgRefreshMaterializedView",
 ]);
 
+/** Starts a recorded query again, on the connection of a transaction. */
+type StartQuery = (tx: object) => object;
+
+function callMethod({
+  target,
+  method,
+  args,
+}: {
+  target: object;
+  method: string;
+  args: unknown[];
+}): object {
+  return (target as Record<string, (...args: unknown[]) => object>)[method](...args);
+}
+
 /**
  * Checks if a value is a Drizzle query builder that should be wrapped.
  *
@@ -215,10 +227,10 @@ export function createScopedDb<TSchema extends Record<string, unknown>>(
   // `transactions - queries` approximates the batched (`withScopedTransaction`)
   // transactions. `schema` attributes both per plugin.
   const recordScopedTx = () =>
-    dbTransactionsCounter().add(1, { schema: schemaName });
+    dbTransactionsCounter().add({ value: 1, attributes: { schema: schemaName } });
   const recordScopedQuery = () => {
     recordScopedTx();
-    dbQueriesCounter().add(1, { schema: schemaName });
+    dbQueriesCounter().add({ value: 1, attributes: { schema: schemaName } });
   };
 
   // Duration profiling: time the underlying transaction promise and record it
@@ -232,18 +244,18 @@ export function createScopedDb<TSchema extends Record<string, unknown>>(
   ): Promise<T> => {
     const started = performance.now();
     return run().finally(() => {
-      dbQueryDurationHistogram().record(performance.now() - started, {
+      dbQueryDurationHistogram().record({ value: performance.now() - started, attributes: {
         schema: schemaName,
         operation,
-      });
+      } });
     });
   };
   const timeScopedTx = <T>(run: () => Promise<T>): Promise<T> => {
     const started = performance.now();
     return run().finally(() => {
-      dbTransactionDurationHistogram().record(performance.now() - started, {
+      dbTransactionDurationHistogram().record({ value: performance.now() - started, attributes: {
         schema: schemaName,
-      });
+      } });
     });
   };
 
@@ -263,7 +275,7 @@ export function createScopedDb<TSchema extends Record<string, unknown>>(
     object,
     {
       method: string;
-      args: unknown[];
+      start: StartQuery;
       chain: Array<{ method: string; args: unknown[] }>;
     }
   >();
@@ -284,13 +296,13 @@ export function createScopedDb<TSchema extends Record<string, unknown>>(
   function wrapBuilder<T extends object>(
     builder: T,
     initialMethod: string,
-    initialArgs: unknown[],
+    start: StartQuery,
     chain: Array<{ method: string; args: unknown[] }> = [],
   ): T {
     // Store chain info for this builder instance
     pendingChains.set(builder, {
       method: initialMethod,
-      args: initialArgs,
+      start,
       chain,
     });
 
@@ -331,7 +343,7 @@ export function createScopedDb<TSchema extends Record<string, unknown>>(
             }
 
             // Execute the query inside a transaction with search_path set,
-            // timing the standalone-query wall-clock (labelled by operation).
+            // timing the standalone-query wall-clock (labeled by operation).
             recordScopedQuery();
             const promise = timeScopedQuery(chainInfo.method, () =>
               baseDb.transaction(async (tx) => {
@@ -342,9 +354,7 @@ export function createScopedDb<TSchema extends Record<string, unknown>>(
                 // Rebuild the query on the transaction connection
                 // We call the same method (select/insert/etc.) on tx instead of target
                 type TxMethod = (...args: unknown[]) => unknown;
-                let txQuery = (
-                  tx[chainInfo.method as keyof typeof tx] as TxMethod
-                )(...chainInfo.args);
+                let txQuery: unknown = chainInfo.start(tx);
 
                 // Replay all the chained method calls (from, where, orderBy, etc.)
                 for (const call of chainInfo.chain) {
@@ -386,9 +396,7 @@ export function createScopedDb<TSchema extends Record<string, unknown>>(
                 await tx.execute(setSearchPathSql(schemaName));
 
                 type TxMethod = (...args: unknown[]) => unknown;
-                let txQuery = (
-                  tx[chainInfo.method as keyof typeof tx] as TxMethod
-                )(...chainInfo.args);
+                let txQuery: unknown = chainInfo.start(tx);
 
                 for (const call of chainInfo.chain) {
                   txQuery = (txQuery as Record<string, TxMethod>)[call.method](
@@ -433,7 +441,7 @@ export function createScopedDb<TSchema extends Record<string, unknown>>(
               return wrapBuilder(
                 result as object,
                 chainInfo?.method || initialMethod,
-                chainInfo?.args || initialArgs,
+                chainInfo?.start ?? start,
                 newChain,
               );
             }
@@ -547,6 +555,32 @@ export function createScopedDb<TSchema extends Record<string, unknown>>(
       }
 
       /**
+       * Handle db.with(...ctes).select() and its siblings.
+       *
+       * `with` returns a plain object of builder methods, not a query builder,
+       * so each method is wrapped here and replayed after `with` on the
+       * transaction.
+       */
+      if (prop === "with" && typeof value === "function") {
+        return (...ctes: unknown[]) => {
+          const methods = callMethod({ target, method: "with", args: ctes });
+          return Object.fromEntries(
+            Object.keys(methods).map((method) => [
+              method,
+              (...args: unknown[]) =>
+                wrapBuilder(callMethod({ target: methods, method, args }), method, (tx) =>
+                  callMethod({
+                    target: callMethod({ target: tx, method: "with", args: ctes }),
+                    method,
+                    args,
+                  }),
+                ),
+            ]),
+          );
+        };
+      }
+
+      /**
        * Dynamic detection of query builder methods.
        *
        * Instead of hardcoding method names, we:
@@ -565,10 +599,20 @@ export function createScopedDb<TSchema extends Record<string, unknown>>(
 
           // Check if the result is a query builder that needs wrapping
           if (isWrappableBuilder(result)) {
-            return wrapBuilder(result as object, prop, args);
+            return wrapBuilder(result as object, prop, (tx) =>
+              callMethod({ target: tx, method: prop, args }),
+            );
           }
 
-          return result;
+          // `$with` only names a subquery; `with` (above) runs it.
+          if (prop === "$with") return result;
+
+          // Anything else would reach the database without the search_path.
+          throw new Error(
+            `[Schema Isolation] db.${prop}() is not supported in schema-scoped ` +
+              `databases because it would run outside the schema it belongs to. ` +
+              `Current schema: "${schemaName}"`,
+          );
         };
       }
 

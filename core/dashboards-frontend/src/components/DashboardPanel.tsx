@@ -1,32 +1,37 @@
+import { type ResolvedTimeRange, type TimeRange } from "@checkstack/common";
 import React, { useMemo, useState } from "react";
 import {
   AlertTriangle,
   Copy,
   GripVertical,
   Info,
+  Lock,
   Maximize2,
   MoreVertical,
-  Pencil,
-  Trash2,
+  MousePointerClick,
+  PackageX,
 } from "lucide-react";
 import {
+  ActionIcon,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  MenuCloseContext,
+  IconButton,
+  MenuList,
   Popover,
   PopoverContent,
   PopoverTrigger,
+  QueryErrorState,
   Skeleton,
   Spinner,
+  Subheading,
   Tooltip,
   cn,
   usePerformance,
 } from "@checkstack/ui";
-import type {
-  DataSourceQueryContext,
-  Panel,
-  ResolvedTimeRange,
-  TimeRange,
+import {
+  currentVisualizationOptions,
+  type DataSourceQueryContext,
+  type Panel,
 } from "@checkstack/dashboards-common";
 import type {
   RegisteredDataSource,
@@ -35,6 +40,17 @@ import type {
 import { useElementSize } from "../hooks/useElementSize";
 import { QueryChain, type QueryResultEntry } from "./QueryChain";
 import { PanelMessage } from "./option-fields";
+import { PanelNote } from "./PanelNote";
+import {
+  EMPTY_PANEL_PX,
+  FIT_MAX_PX,
+  PANEL_NOTE_PX,
+} from "../lib/content-height";
+import {
+  panelBodyState,
+  panelQueryStatus,
+  partialResultNote,
+} from "../lib/panel-results";
 
 export const PANEL_DRAG_HANDLE = "dashboard-panel-drag-handle";
 
@@ -57,6 +73,15 @@ interface DashboardPanelProps extends PanelActions {
   editing?: boolean;
   /** Force data loading even before the panel scrolls into view. */
   eager?: boolean;
+  /**
+   * Take the height of the content instead of filling the parent (panels in one
+   * column). Only for a visualization that declares its `contentHeight`.
+   */
+  fitContent?: boolean;
+  /** The tallest a panel with `fitContent` gets before it scrolls. */
+  fitMaxPx?: number;
+  /** The panel fills a dialog, which already is its card: no border of its own. */
+  inDialog?: boolean;
   className?: string;
 }
 
@@ -71,16 +96,15 @@ export const PanelMenu: React.FC<PanelActions> = ({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button
-          type="button"
-          aria-label="Panel menu"
-          className="rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-accent hover:text-foreground focus-visible:opacity-100 group-hover/panel:opacity-100 data-[state=open]:opacity-100"
-        >
-          <MoreVertical className="h-4 w-4" />
-        </button>
+        <IconButton
+          size="sm"
+          label="Panel menu"
+          icon={<MoreVertical />}
+          className="opacity-0 transition-opacity focus-visible:opacity-100 group-hover/panel:opacity-100 [@media(hover:none)]:opacity-100 data-[state=open]:opacity-100"
+        />
       </PopoverTrigger>
       <PopoverContent className="w-44 p-1">
-        <MenuCloseContext.Provider value={{ onClose: () => setOpen(false) }}>
+        <MenuList ariaLabel="Panel actions" onClose={() => setOpen(false)}>
           {onView && (
             <DropdownMenuItem
               icon={<Maximize2 className="h-4 w-4" />}
@@ -91,7 +115,7 @@ export const PanelMenu: React.FC<PanelActions> = ({
           )}
           {onEdit && (
             <DropdownMenuItem
-              icon={<Pencil className="h-4 w-4" />}
+              icon={<ActionIcon kind="edit" />}
               onClick={onEdit}
             >
               Edit
@@ -109,15 +133,15 @@ export const PanelMenu: React.FC<PanelActions> = ({
             <>
               <DropdownMenuSeparator />
               <DropdownMenuItem
-                icon={<Trash2 className="h-4 w-4 text-destructive" />}
-                className="text-destructive"
+                icon={<ActionIcon kind="remove" />}
+                tone="danger"
                 onClick={onRemove}
               >
                 Remove
               </DropdownMenuItem>
             </>
           )}
-        </MenuCloseContext.Provider>
+        </MenuList>
       </PopoverContent>
     </Popover>
   );
@@ -130,6 +154,7 @@ const PanelBody: React.FC<{
   visualization: RegisteredVisualization;
   width: number;
   height: number;
+  fitContent: boolean;
   timeRange: ResolvedTimeRange;
   onTimeRangeChange?: (range: TimeRange) => void;
 }> = ({
@@ -138,26 +163,93 @@ const PanelBody: React.FC<{
   visualization,
   width,
   height,
+  fitContent,
   timeRange,
   onTimeRangeChange,
 }) => {
-  const frames = useMemo(() => results.flatMap((r) => r.frames), [results]);
-  const loading = results.some((r) => r.isLoading) && frames.length === 0;
-  if (loading) {
-    return <Skeleton variant="chart" className="h-full w-full" />;
+  const body = useMemo(() => panelBodyState({ results }), [results]);
+  if (body.kind === "loading") {
+    return (
+      <Skeleton
+        variant="chart"
+        className="h-full w-full"
+        style={fitContent ? { height: EMPTY_PANEL_PX } : undefined}
+      />
+    );
+  }
+  if (body.kind === "denied") {
+    return (
+      <PanelMessage
+        icon={<Lock className="h-6 w-6" />}
+        title="No access"
+        description="You do not have access to the data of this panel."
+      />
+    );
+  }
+  if (body.kind === "not-installed") {
+    return (
+      <PanelMessage
+        icon={<PackageX className="h-6 w-6" />}
+        title="Data source not installed"
+        description="The plugin that provides the data of this panel is not installed."
+      />
+    );
+  }
+  if (body.kind === "needs-input") {
+    return (
+      <PanelMessage
+        icon={<MousePointerClick className="h-6 w-6" />}
+        title={body.message}
+      />
+    );
+  }
+  if (body.kind === "error") {
+    return (
+      <div className="flex h-full w-full flex-col items-center gap-1 overflow-auto p-4 text-center">
+        {/* `my-auto`, not `justify-center`: a long reason stays scrollable. */}
+        <AlertTriangle className="mt-auto h-6 w-6 shrink-0 text-muted-foreground/60" aria-hidden />
+        <QueryErrorState
+          compact
+          resource="this panel"
+          error={body.problems[0].error}
+          onRetry={() => {
+            for (const { read } of results) {
+              if (read.state === "error") void read.refetch();
+            }
+          }}
+          className="mb-auto max-w-sm"
+        />
+      </div>
+    );
   }
   const { Component } = visualization;
-  return (
+  const { contentHeight } = visualization.metadata;
+  const options = currentVisualizationOptions({
+    metadata: visualization.metadata,
+    options: panel.options,
+  });
+  const ownHeight =
+    fitContent && typeof contentHeight === "function"
+      ? contentHeight({ frames: body.frames, options, width })
+      : undefined;
+  const drawing = (
     <Component
-      frames={frames}
-      options={panel.options}
+      frames={body.frames}
+      options={options}
       width={width}
-      height={height}
+      height={ownHeight ?? height}
       timeRange={timeRange}
       onTimeRangeChange={onTimeRangeChange}
       title={panel.title}
       description={panel.description}
     />
+  );
+  return ownHeight === undefined ? (
+    drawing
+  ) : (
+    <div className="shrink-0" style={{ height: ownHeight }}>
+      {drawing}
+    </div>
   );
 };
 
@@ -175,6 +267,9 @@ export const DashboardPanel: React.FC<DashboardPanelProps> = ({
   visualizations,
   editing,
   eager,
+  fitContent = false,
+  fitMaxPx = FIT_MAX_PX,
+  inDialog = false,
   className,
   ...actions
 }) => {
@@ -199,7 +294,7 @@ export const DashboardPanel: React.FC<DashboardPanelProps> = ({
     chromeless || (!editing && panel.title.trim() === "" && !panel.description);
   const inset = chromeless ? (editing ? 10 : 0) : 16;
   const width = Math.max(0, cardWidth - inset);
-  const height = Math.max(0, cardHeight - (headerless ? inset : 32 + 8));
+  const chromeHeight = headerless ? inset : 32 + 8;
   // Bucket the width so resizing doesn't refetch on every pixel.
   const widthBucket = Math.round(width / 200);
   const { isLowPower } = usePerformance();
@@ -218,16 +313,25 @@ export const DashboardPanel: React.FC<DashboardPanelProps> = ({
     <div
       ref={ref}
       className={cn(
-        "group/panel relative flex h-full w-full flex-col overflow-hidden",
+        "group/panel relative flex w-full flex-col overflow-hidden",
+        !fitContent && "h-full",
         chromeless
           ? editing &&
               `rounded-lg border border-dashed border-primary/40 bg-card px-1 ${PANEL_DRAG_HANDLE} cursor-move`
           : cn(
-              "rounded-lg border border-border bg-card shadow-sm",
-              !isLowPower && "transition-shadow hover:shadow-md",
+              "bg-card",
+              !inDialog && [
+                "rounded-lg border border-border hover:border-border-strong",
+                !isLowPower && "transition-colors",
+              ],
             ),
         className,
       )}
+      style={
+        fitContent && visualization?.metadata.contentHeight === "auto"
+          ? { maxHeight: fitMaxPx }
+          : undefined
+      }
     >
       <QueryChain
         queries={visualization?.metadata.acceptsQueries ? panel.queries : []}
@@ -237,14 +341,22 @@ export const DashboardPanel: React.FC<DashboardPanelProps> = ({
         context={context}
         enabled={seen || eager === true}
         render={(results) => {
-          const errors = results.filter((r) => r.error);
-          const fetching = results.some((r) => r.isLoading);
+          const { fetching } = panelQueryStatus({ results });
+          const partial = partialResultNote({ results });
+          const height = Math.max(
+            0,
+            (fitContent ? fitMaxPx : cardHeight) -
+              chromeHeight -
+              (partial === undefined ? 0 : PANEL_NOTE_PX),
+          );
           return (
             <>
               <div
                 className={cn(
                   "flex shrink-0 items-center gap-1",
                   headerless ? "absolute right-1 top-1 z-10" : "h-8 px-2",
+                  // The dialog's close button sits in this corner.
+                  inDialog && !headerless && "pr-8",
                   editing && !chromeless && `${PANEL_DRAG_HANDLE} cursor-move`,
                 )}
               >
@@ -252,26 +364,14 @@ export const DashboardPanel: React.FC<DashboardPanelProps> = ({
                   <GripVertical className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60" />
                 )}
                 {!headerless && (
-                  <h3
-                    className="min-w-0 flex-1 truncate text-sm font-medium text-foreground"
-                    title={panel.title}
-                  >
-                    {panel.title}
-                  </h3>
+                  <Subheading className="flex-1">
+                    <span className="block truncate" title={panel.title}>
+                      {panel.title}
+                    </span>
+                  </Subheading>
                 )}
                 {fetching && !isLowPower && (
                   <Spinner className="h-3 w-3 text-muted-foreground" />
-                )}
-                {errors.length > 0 && (
-                  <Tooltip
-                    content={errors
-                      .map((e) => `${e.refId}: ${e.error}`)
-                      .join("\n")}
-                  >
-                    <span className="text-destructive" aria-label="Query error">
-                      <AlertTriangle className="h-3.5 w-3.5" />
-                    </span>
-                  </Tooltip>
                 )}
                 {panel.description && !chromeless && (
                   <Tooltip content={panel.description}>
@@ -288,6 +388,9 @@ export const DashboardPanel: React.FC<DashboardPanelProps> = ({
               <div
                 className={cn(
                   "relative min-h-0 flex-1",
+                  // A flex column, so content with a natural height shrinks to
+                  // the panel's maximum and scrolls there.
+                  fitContent && "flex flex-col",
                   !chromeless && "px-2 pb-2",
                   chromeless && editing && "py-1",
                   headerless && !chromeless && "pt-2",
@@ -311,6 +414,7 @@ export const DashboardPanel: React.FC<DashboardPanelProps> = ({
                       visualization={visualization}
                       width={width}
                       height={height}
+                      fitContent={fitContent}
                       timeRange={timeRange}
                       onTimeRangeChange={onTimeRangeChange}
                     />
@@ -319,10 +423,15 @@ export const DashboardPanel: React.FC<DashboardPanelProps> = ({
                   <PanelMessage
                     icon={<AlertTriangle className="h-6 w-6" />}
                     title="Unknown visualization"
-                    description={`"${panel.type}" is not installed.`}
+                    description="The plugin that provides this visualization is not installed."
                   />
                 )}
               </div>
+              {partial !== undefined && (
+                <PanelNote tone="warning" className="px-2">
+                  {partial}
+                </PanelNote>
+              )}
             </>
           );
         }}

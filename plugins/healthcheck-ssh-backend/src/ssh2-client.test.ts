@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { EventEmitter } from "node:events";
 import { createHash } from "node:crypto";
 import type { Client } from "ssh2";
-import { createBoundedOutput, createSsh2Client } from "./ssh2-client";
+import { createBoundedOutput, createSsh2Client, resolveExitCode } from "./ssh2-client";
 import { parseHostKeyFingerprint } from "./host-key";
 
 const serverKey = Buffer.from("server-host-key");
@@ -27,6 +27,7 @@ class FakeSsh2Client extends EventEmitter {
     stdout?: Buffer[];
     stderr?: Buffer[];
     code: number | null;
+    signal?: string;
   } = { code: 0 };
   hang = false;
 
@@ -56,7 +57,7 @@ class FakeSsh2Client extends EventEmitter {
       for (const c of this.execOutput.stdout ?? []) stream.emit("data", c);
       for (const c of this.execOutput.stderr ?? [])
         stream.stderr.emit("data", c);
-      stream.emit("close", this.execOutput.code);
+      stream.emit("close", this.execOutput.code, this.execOutput.signal);
     });
   }
 
@@ -72,7 +73,7 @@ class FakeSsh2Client extends EventEmitter {
 }
 
 const baseConfig = {
-  host: "h",
+  host: "127.0.0.1",
   port: 22,
   username: "u",
   readyTimeout: 1000,
@@ -126,12 +127,24 @@ describe("createSsh2Client host key verification", () => {
   });
 });
 
+describe("createSsh2Client egress", () => {
+  it("dials the checked address and refuses a link-local one", async () => {
+    const { fake, client } = setup();
+    await expect(
+      client.connect({ ...baseConfig, host: "169.254.169.254" }),
+    ).rejects.toThrow(/denied egress range/);
+    expect(fake.connectOptions).toBeUndefined();
+  });
+});
+
 describe("createSsh2Client abort", () => {
   it("destroys the client and rejects when the signal aborts mid-handshake", async () => {
     const { fake, client } = setup();
     fake.hang = true;
     const controller = new AbortController();
     const pending = client.connect({ ...baseConfig, signal: controller.signal });
+    // The address is resolved first; abort once the client is connecting.
+    await Bun.sleep(1);
     controller.abort();
     await expect(pending).rejects.toThrow(/aborted/);
     expect(fake.destroyed).toBe(1);
@@ -187,5 +200,30 @@ describe("createBoundedOutput", () => {
     expect(out.read()).toBe("abcd");
     out.push(Buffer.from("e"));
     expect(out.read()).toBe("abcd\n[output truncated after 4 bytes]");
+  });
+});
+
+describe("exit code of a command killed by a signal", () => {
+  it("never reports success when ssh2 gives a null exit code", async () => {
+    const { fake, client } = setup();
+    fake.execOutput = { stdout: [], code: null, signal: "KILL" };
+    const conn = await client.connect(baseConfig);
+    const result = await conn.exec("sleep 100");
+    expect(result.exitCode).toBe(137);
+  });
+
+  it("maps signal names (with or without the SIG prefix) to 128 + signal number", () => {
+    expect(resolveExitCode({ code: null, signal: "TERM" })).toBe(143);
+    expect(resolveExitCode({ code: null, signal: "SIGSEGV" })).toBe(139);
+  });
+
+  it("falls back to 255 when neither code nor a known signal is reported", () => {
+    expect(resolveExitCode({ code: null })).toBe(255);
+    expect(resolveExitCode({ code: null, signal: "NOPE" })).toBe(255);
+  });
+
+  it("keeps a real exit code untouched, including 0", () => {
+    expect(resolveExitCode({ code: 0 })).toBe(0);
+    expect(resolveExitCode({ code: 7, signal: "TERM" })).toBe(7);
   });
 });

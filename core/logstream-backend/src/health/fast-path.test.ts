@@ -1,5 +1,5 @@
 import { describe, it, expect } from "bun:test";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import {
   fastPathJobId as sharedFastPathJobId,
   FAST_PATH_DEBOUNCE_MS,

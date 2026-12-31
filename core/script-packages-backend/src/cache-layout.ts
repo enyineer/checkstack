@@ -1,15 +1,17 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
+import { z } from "zod";
 
 /**
  * Map manifest entries to their on-disk Bun cache entry directory names.
  *
  * Bun extracts each package into `<cacheDir>/<name>@<version>@@@<n>` (the
- * `@@@<n>` suffix is an internal dedupe counter). We discover the actual
- * entry dir by listing the cache and matching the `<name>@<version>`
- * prefix, rather than hardcoding the suffix - keeping us tolerant of Bun's
- * internal counter. Scoped packages (`@scope/name`) live under a `@scope/`
- * subdir in the cache.
+ * `@@@<n>` suffix is an internal dedupe counter). A package of another
+ * registry than npmjs has `@@<registry>` before that suffix, and a prerelease
+ * or build version (`5.5.0-beta`) is named by its number and a hash. Neither
+ * can be recomputed, so we list the cache and compare, reading the
+ * `package.json` of an entry whose name does not say the version. Scoped
+ * packages (`@scope/name`) live under a `@scope/` subdir in the cache.
  *
  * Since Bun 1.4, the cache also holds registry packument metadata as
  * `<hash>.npm` files at the cache root (binary `bun-npm-manifest-cache`
@@ -24,55 +26,109 @@ import path from "node:path";
  */
 
 export interface CacheEntryLocation {
-  /** Directory the entry sits *under* (its parent), for tar's cwd. */
-  parentDir: string;
-  /** The entry dir name relative to `parentDir`. */
-  entryName: string;
+  /** The entry dir, relative to the cache dir. */
+  relPath: string;
+  /**
+   * The name a host seeds it under: the one Bun looks for with the default
+   * registry, whatever registry the package came from.
+   */
+  portableRelPath: string;
 }
 
-function specPrefix(name: string, version: string): string {
-  return `${name}@${version}@@@`;
+/** `<rest>@@<registry>@@@<n>`, the registry part only for a custom one. */
+const ENTRY_NAME = /^(?<spec>.+?)(?:@@(?<registry>[^@]+))?(?<counter>@@@\d+)$/;
+
+/** Bun shortens long registry host names in entry names. */
+const HOST_LABEL_LENGTH = 24;
+
+const PackageIdSchema = z.object({ name: z.string(), version: z.string() });
+
+async function holdsPackage({
+  dir,
+  name,
+  version,
+}: {
+  dir: string;
+  name: string;
+  version: string;
+}): Promise<boolean> {
+  try {
+    const id = PackageIdSchema.parse(
+      JSON.parse(await readFile(path.join(dir, "package.json"), "utf8")),
+    );
+    return id.name === name && id.version === version;
+  } catch {
+    return false;
+  }
+}
+
+/** The version in an entry name: Bun replaces a prerelease or build by a hash. */
+function isHashedForm({
+  spec,
+  bare,
+  version,
+}: {
+  spec: string;
+  bare: string;
+  version: string;
+}): boolean {
+  const core = version.split(/[-+]/, 1)[0];
+  return core !== version && spec.startsWith(`${bare}@${core}`);
 }
 
 /**
- * Find the cache entry dir for `name@version`. Returns undefined if the
- * cache doesn't contain it (caller treats as a resolve error).
+ * Find the cache entry dir for `name@version`, preferring the one that came
+ * from `registryUrl`. Returns undefined if the cache doesn't contain it.
  */
 export async function findCacheEntry({
   cacheDir,
   name,
   version,
+  registryUrl,
 }: {
   cacheDir: string;
   name: string;
   version: string;
+  registryUrl?: string;
 }): Promise<CacheEntryLocation | undefined> {
-  if (name.startsWith("@")) {
-    // Scoped: `<cacheDir>/@scope/name@version@@@n`
-    const [scope, bare] = name.split("/");
-    const scopeDir = `${cacheDir}/${scope}`;
-    const prefix = `${bare}@${version}@@@`;
-    const match = await firstMatch(scopeDir, prefix);
-    if (!match) return;
-    return { parentDir: scopeDir, entryName: match };
-  }
-  const prefix = specPrefix(name, version);
-  const match = await firstMatch(cacheDir, prefix);
-  if (!match) return;
-  return { parentDir: cacheDir, entryName: match };
-}
-
-async function firstMatch(
-  dir: string,
-  prefix: string,
-): Promise<string | undefined> {
+  const slash = name.indexOf("/");
+  const scope = name.startsWith("@") ? name.slice(0, slash) : "";
+  const bare = scope ? name.slice(slash + 1) : name;
+  const parent = path.join(cacheDir, scope);
   let names: string[];
   try {
-    names = await readdir(dir);
+    names = await readdir(parent);
   } catch {
     return;
   }
-  return names.find((n) => n.startsWith(prefix));
+
+  const found: { entryName: string; registry: string; portable: string }[] = [];
+  for (const entryName of names) {
+    if (!entryName.startsWith(`${bare}@`)) continue;
+    const groups = ENTRY_NAME.exec(entryName)?.groups;
+    if (!groups) continue;
+    const { spec, registry = "", counter } = groups;
+    const matches =
+      spec === `${bare}@${version}` ||
+      (isHashedForm({ spec, bare, version }) &&
+        (await holdsPackage({ dir: path.join(parent, entryName), name, version })));
+    if (matches) {
+      found.push({ entryName, registry, portable: `${spec}${counter}` });
+    }
+  }
+
+  const host = registryUrl
+    ? new URL(registryUrl).hostname.slice(0, HOST_LABEL_LENGTH)
+    : undefined;
+  const match =
+    found.find(({ registry }) => host && registry.startsWith(host)) ??
+    found.find(({ registry }) => registry === "") ??
+    found[0];
+  if (!match) return;
+  return {
+    relPath: path.join(scope, match.entryName),
+    portableRelPath: path.join(scope, match.portable),
+  };
 }
 
 /**

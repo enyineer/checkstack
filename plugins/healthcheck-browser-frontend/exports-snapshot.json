@@ -1,0 +1,12 @@
+{
+  "package": "@checkstack/healthcheck-browser-frontend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "BrowserStepsEditor": "const",
+      "BrowserStepsEditorProps": "interface",
+      "default": "const"
+    }
+  },
+  "patterns": []
+}

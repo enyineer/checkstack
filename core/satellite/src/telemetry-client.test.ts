@@ -216,3 +216,44 @@ describe("TelemetryClient dedupe / resend / drop", () => {
     expect(client.droppedSince("m")).toBe(0);
   });
 });
+
+describe("TelemetryClient frame limit", () => {
+  const item = (id: number, size: number) => ({ id, body: "x".repeat(size) });
+  /** An estimator that is far off, as every estimate can be. */
+  const tooLow = () => 1;
+
+  it("splits a batch whose real size is above the limit", () => {
+    const { client, sent } = makeHarness({ maxFrameBytes: 500, maxInflight: 9 });
+    client.onConnected();
+    client.enqueue({
+      kind: "m",
+      items: [item(1, 200), item(2, 200), item(3, 200)],
+      estimateBytes: tooLow,
+      groupKeyOf,
+    });
+    for (const batch of sent) {
+      expect(JSON.stringify(batch.payload).length).toBeLessThanOrEqual(500);
+    }
+    expect(sent.flatMap((batch) => batch.payload)).toEqual([
+      item(1, 200),
+      item(2, 200),
+      item(3, 200),
+    ]);
+  });
+
+  it("drops and counts an item that does not fit alone, and never retries it", () => {
+    const { client, sent } = makeHarness({ maxFrameBytes: 500, maxInflight: 9 });
+    client.onConnected();
+    client.enqueue({
+      kind: "m",
+      items: [item(1, 1000), item(2, 10)],
+      estimateBytes: tooLow,
+      groupKeyOf,
+    });
+    expect(sent.map((batch) => batch.payload)).toEqual([[item(2, 10)]]);
+    expect(sent[0].droppedByGroup).toEqual({ g: 1 });
+    client.onDisconnected();
+    client.onConnected();
+    expect(sent.at(-1)?.payload).toEqual([item(2, 10)]);
+  });
+});

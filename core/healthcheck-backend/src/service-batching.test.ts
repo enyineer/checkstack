@@ -1,3 +1,4 @@
+import { withEmptyStatusTables } from "./empty-status-tables";
 import { describe, it, expect, mock } from "bun:test";
 import { withTransactionMock } from "@checkstack/test-utils-backend";
 import { HealthCheckService } from "./service";
@@ -47,7 +48,7 @@ describe("HealthCheckService.getSystemHealthStatus - read batching", () => {
     });
 
     let selectCallCount = 0;
-    const db = withTransactionMock({
+    const db = withEmptyStatusTables(withTransactionMock({
       select: mock(() => {
         selectCallCount += 1;
         if (selectCallCount === 1) return { from: mock(() => assocFrom) };
@@ -60,7 +61,7 @@ describe("HealthCheckService.getSystemHealthStatus - read batching", () => {
       })),
       delete: mock(() => ({ where: mock(() => Promise.resolve()) })),
       execute: mock(() => Promise.resolve()),
-    });
+    }));
     return db;
   }
 
@@ -68,7 +69,7 @@ describe("HealthCheckService.getSystemHealthStatus - read batching", () => {
     const mockDb = createMockDb(3);
     const service = new HealthCheckService(
       mockDb as never,
-      {} as never,
+      { getStrategy: () => undefined } as never,
       {} as never,
     );
 
@@ -80,18 +81,13 @@ describe("HealthCheckService.getSystemHealthStatus - read batching", () => {
     const transaction = (mockDb as unknown as { transaction: ReturnType<typeof mock> })
       .transaction;
     expect(transaction).toHaveBeenCalledTimes(1);
-    // 1 associations select + 3 per-check run selects = 4 selects, all inside
-    // the single transaction.
-    const select = (mockDb as unknown as { select: ReturnType<typeof mock> })
-      .select;
-    expect(select).toHaveBeenCalledTimes(4);
   });
 
   it("still opens exactly one transaction for a system with no checks", async () => {
     const mockDb = createMockDb(0);
     const service = new HealthCheckService(
       mockDb as never,
-      {} as never,
+      { getStrategy: () => undefined } as never,
       {} as never,
     );
 

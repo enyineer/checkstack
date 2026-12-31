@@ -131,7 +131,7 @@ describe("k8s-events satellite executor", () => {
 
     expect(result.logs).toHaveLength(0);
     expect(warns).toHaveLength(1);
-    expect(warns[0]).toContain("page-scan budget");
+    expect(warns[0]).toContain("some recent events are missing");
   });
 
   it("throws when the bearer secret is missing", async () => {

@@ -8,29 +8,28 @@
  * `AnomalyBaselineDto` — the UI kit sits below anomaly-common in the layering.
  */
 
-import type { AnomalyBaselineDto } from "@checkstack/anomaly-common";
+import { collectorFieldPath, type AnomalyBaselineDto } from "@checkstack/anomaly-common";
 
 /**
  * Find the baseline for a field. Tries the exact aggregated field path first,
  * then maps aggregated names back to their raw counterparts (`avgLatencyMs` →
  * `latencyMs`, `successRate` → `success`), because baselines are learned on
  * RAW run fields while charts render AGGREGATED schema fields.
+ *
+ * A check with several items of one type has a baseline per item, so the
+ * item's own path (`instanceId`) is tried before the path of its type.
  */
 export function matchBaseline({
   baselines,
   fieldName,
   collectorId,
+  instanceId,
 }: {
   baselines: ReadonlyArray<AnomalyBaselineDto>;
   fieldName: string;
   collectorId?: string;
+  instanceId?: string;
 }): AnomalyBaselineDto | undefined {
-  const pathFor = (name: string) =>
-    collectorId === undefined ? name : `collectors.${collectorId}.${name}`;
-
-  const exact = baselines.find((b) => b.fieldPath === pathFor(fieldName));
-  if (exact !== undefined) return exact;
-
   let rawFieldName = fieldName;
   if (
     fieldName.startsWith("avg") ||
@@ -41,9 +40,19 @@ export function matchBaseline({
   } else if (fieldName === "successRate") {
     rawFieldName = "success";
   }
-  if (rawFieldName === fieldName) return undefined;
 
-  return baselines.find((b) => b.fieldPath === pathFor(rawFieldName));
+  const pathsFor = (name: string) => {
+    if (collectorId === undefined) return [name];
+    const shared = collectorFieldPath({ collectorId, fieldName: name });
+    return instanceId === undefined
+      ? [shared]
+      : [collectorFieldPath({ collectorId, instanceId, fieldName: name }), shared];
+  };
+  for (const path of [...pathsFor(fieldName), ...pathsFor(rawFieldName)]) {
+    const match = baselines.find((baseline) => baseline.fieldPath === path);
+    if (match !== undefined) return match;
+  }
+  return undefined;
 }
 
 /** The μ ± 3σ/√n̄ "expected" band for a bucket-averaged series. */

@@ -1,6 +1,8 @@
 import { describe, it, expect, mock, beforeEach } from "bun:test";
-import type { ReconcileContext } from "@checkstack/gitops-common";
+import { type ReconcileContext } from "@checkstack/gitops-backend-api";
 import type { AnomalyService } from "./service";
+import { createMockLogger } from "@checkstack/test-utils-backend";
+import { createAnomalyConfigWriter } from "./config-writes";
 import {
   buildHealthcheckAnomalyExtension,
   buildSystemAnomalyExtension,
@@ -33,7 +35,7 @@ const buildContext = (
     ...overrides,
   }) as ReconcileContext;
 
-const stubService = () => {
+const stubService = ({ overridden = [] }: { overridden?: string[] } = {}) => {
   const updateAnomalyConfig = mock(async () => ({}));
   const updateAnomalyAssignmentConfig = mock(async () => ({}));
   return {
@@ -42,9 +44,21 @@ const stubService = () => {
     service: {
       updateAnomalyConfig,
       updateAnomalyAssignmentConfig,
+      listOverriddenConfigurationIds: async () => overridden,
     } as unknown as AnomalyService,
   };
 };
+
+/** The REAL shared write path over the stub service. */
+const writerOver = (stub: ReturnType<typeof stubService>) =>
+  createAnomalyConfigWriter({
+    service: stub.service,
+    cache: {
+      invalidateAnomalies: async () => 0,
+      invalidateBaselines: async () => 0,
+    },
+    logger: createMockLogger(),
+  });
 
 describe("buildHealthcheckAnomalyExtension", () => {
   let stub: ReturnType<typeof stubService>;
@@ -53,7 +67,7 @@ describe("buildHealthcheckAnomalyExtension", () => {
   beforeEach(() => {
     stub = stubService();
     extension = buildHealthcheckAnomalyExtension({
-      getService: () => stub.service,
+      getConfigWriter: () => writerOver(stub),
     });
   });
 
@@ -99,13 +113,31 @@ describe("buildSystemAnomalyExtension", () => {
   beforeEach(() => {
     stub = stubService();
     extension = buildSystemAnomalyExtension({
-      getService: () => stub.service,
+      getConfigWriter: () => writerOver(stub),
     });
   });
 
   it("registers on the System kind under namespace 'anomaly'", () => {
     expect(extension.kind).toBe("System");
     expect(extension.namespace).toBe("anomaly");
+  });
+
+  it("accepts a sensitivity level and reads older YAML's multiplier as its level", () => {
+    const parsed = extension.specSchema.parse([
+      {
+        healthcheckRef: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "hc" },
+        fieldOverrides: { latencyMs: { sensitivity: 3 }, cpu: { sensitivity: "high" } },
+      },
+    ]);
+    expect(parsed?.[0]?.fieldOverrides).toEqual({
+      latencyMs: { sensitivity: "minimal" },
+      cpu: { sensitivity: "high" },
+    });
+    expect(
+      extension.specSchema.safeParse([
+        { healthcheckRef: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "hc" }, fieldOverrides: { cpu: { sensitivity: "loud" } } },
+      ]).success,
+    ).toBe(false);
   });
 
   it("resolves each healthcheckRef and writes assignment overrides", async () => {
@@ -118,14 +150,14 @@ describe("buildSystemAnomalyExtension", () => {
       entity: {} as never,
       extensionSpec: [
         {
-          healthcheckRef: { kind: "Healthcheck", name: "hc-cpu" },
+          healthcheckRef: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "hc-cpu" },
           enabled: false,
           fieldOverrides: {
-            "cpu.usage": { sensitivity: 0.5 },
+            "cpu.usage": { sensitivity: "very-high" },
           },
         },
         {
-          healthcheckRef: { kind: "Healthcheck", name: "hc-mem" },
+          healthcheckRef: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "hc-mem" },
           baselineWindow: "30d",
         },
       ],
@@ -142,7 +174,7 @@ describe("buildSystemAnomalyExtension", () => {
       "cfg-cpu",
       {
         enabled: false,
-        fieldOverrides: { "cpu.usage": { sensitivity: 0.5 } },
+        fieldOverrides: { "cpu.usage": { sensitivity: "very-high" } },
       },
     );
     expect(stub.updateAnomalyAssignmentConfig).toHaveBeenNthCalledWith(
@@ -159,7 +191,7 @@ describe("buildSystemAnomalyExtension", () => {
         entity: {} as never,
         extensionSpec: [
           {
-            healthcheckRef: { kind: "Healthcheck", name: "missing" },
+            healthcheckRef: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "missing" },
             enabled: false,
           },
         ],
@@ -171,19 +203,29 @@ describe("buildSystemAnomalyExtension", () => {
     ).rejects.toThrow(/Cannot resolve Healthcheck ref "missing"/);
   });
 
-  it("is a no-op for empty/undefined specs", async () => {
-    await extension.reconcile({
-      entity: {} as never,
-      extensionSpec: [],
-      entityId: "sys-1",
-      context: buildContext(),
-    });
-    await extension.reconcile({
-      entity: {} as never,
-      extensionSpec: undefined,
-      entityId: "sys-1",
-      context: buildContext(),
-    });
-    expect(stub.updateAnomalyAssignmentConfig).not.toHaveBeenCalled();
+  it("removes the overrides that are no longer listed, all of them for an empty list", async () => {
+    const sync = async (extensionSpec: Parameters<typeof extension.reconcile>[0]["extensionSpec"]) => {
+      const stored = stubService({ overridden: ["cfg-cpu", "cfg-old"] });
+      await buildSystemAnomalyExtension({
+        getConfigWriter: () => writerOver(stored),
+      }).reconcile({
+        entity: {} as never,
+        extensionSpec,
+        entityId: "sys-1",
+        context: buildContext({ resolveEntityRef: async () => "cfg-cpu" }),
+      });
+      return stored.updateAnomalyAssignmentConfig.mock.calls as unknown[];
+    };
+    expect(
+      await sync([{ healthcheckRef: { apiVersion: "checkstack.dev/v1", kind: "Healthcheck", name: "hc-cpu" }, enabled: false }]),
+    ).toEqual([
+      ["sys-1", "cfg-cpu", { enabled: false }],
+      ["sys-1", "cfg-old", {}],
+    ]);
+    expect(await sync([])).toEqual([
+      ["sys-1", "cfg-cpu", {}],
+      ["sys-1", "cfg-old", {}],
+    ]);
+    expect(await sync(undefined)).toEqual([]);
   });
 });

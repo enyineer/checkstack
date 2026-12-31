@@ -2,6 +2,10 @@ import { describe, it, expect } from "bun:test";
 import type { CachedScope } from "@checkstack/cache-utils";
 import { createSourceTokenKit } from "../token/source-token-kit";
 import {
+  MAX_CONCURRENT_LOOKUPS,
+  MAX_WAITING_LOOKUPS,
+  TOKEN_CACHE_TTL_MS,
+  TooManyLookupsError,
   createIngestAuthenticator,
   ingestTokenCacheKey,
   ingestTokenMissKey,
@@ -25,7 +29,7 @@ const hashToken = kit.hashToken;
 function memoryCache(nowMs: () => number = () => Date.now()): CachedScope {
   const store = new Map<string, { value: unknown; expiresAt: number }>();
   const provider = {
-    get: async <T>(key: string): Promise<T | undefined> => {
+    get: async <T>({ key }: { key: string }): Promise<T | undefined> => {
       const entry = store.get(key);
       if (!entry) return undefined;
       if (entry.expiresAt <= nowMs()) {
@@ -34,17 +38,17 @@ function memoryCache(nowMs: () => number = () => Date.now()): CachedScope {
       }
       return entry.value as T;
     },
-    set: async (key: string, value: unknown, ttlMs?: number) => {
+    set: async ({ key, value, ttlMs }: { key: string; value: unknown; ttlMs?: number }) => {
       store.set(key, {
         value,
         expiresAt: ttlMs !== undefined ? nowMs() + ttlMs : Number.POSITIVE_INFINITY,
       });
     },
-    delete: async (key: string) => {
+    delete: async ({ key }: { key: string }) => {
       store.delete(key);
     },
     deleteByPrefix: async () => 0,
-    has: async (key: string) => store.has(key),
+    has: async ({ key }: { key: string }) => store.has(key),
   };
   return { provider } as unknown as CachedScope;
 }
@@ -117,9 +121,7 @@ describe("createIngestAuthenticator", () => {
     const gen = kit.generateToken({ resourceId: "res-1" });
     const cache = memoryCache();
     await cache.provider.set(
-      ingestTokenCacheKey(gen.tokenHash),
-      { resourceId: "res-1", tokenId: "t1", revoked: true },
-      60_000,
+      { key: ingestTokenCacheKey(gen.tokenHash), value: { resourceId: "res-1", tokenId: "t1", revoked: true }, ttlMs: 60_000 },
     );
     const { lookup, calls } = countingLookup([]);
     const auth = createIngestAuthenticator({ lookup, cache, hashToken });
@@ -175,7 +177,7 @@ describe("createIngestAuthenticator", () => {
     const auth = createIngestAuthenticator({ lookup, cache, hashToken });
 
     await auth.verify(gen.secret);
-    expect(await cache.provider.get(ingestTokenMissKey(gen.tokenHash))).toBeUndefined();
+    expect(await cache.provider.get({ key: ingestTokenMissKey(gen.tokenHash) })).toBeUndefined();
     expect(await auth.verify(gen.secret)).toEqual({
       ok: true,
       resourceId: "res-1",
@@ -191,7 +193,27 @@ describe("createIngestAuthenticator", () => {
 
     expect(await auth.verify(gen.secret)).toEqual({ ok: false, reason: "unknown" });
     await auth.clearNegative?.(gen.tokenHash);
-    expect(await cache.provider.get(ingestTokenMissKey(gen.tokenHash))).toBeUndefined();
+    expect(await cache.provider.get({ key: ingestTokenMissKey(gen.tokenHash) })).toBeUndefined();
+  });
+
+  it("clearNegative forgets a cached revoked verdict, so a re-enabled token works", async () => {
+    const gen = kit.generateToken({ resourceId: "res-1" });
+    const row = {
+      tokenId: "tok-1",
+      resourceId: "res-1",
+      tokenHash: gen.tokenHash,
+      revokedAt: new Date() as Date | null,
+    };
+    const auth = createIngestAuthenticator({
+      lookup: async () => ({ ...row }),
+      cache: memoryCache(),
+      hashToken,
+    });
+
+    expect(await auth.verify(gen.secret)).toEqual({ ok: false, reason: "revoked" });
+    row.revokedAt = null;
+    await auth.clearNegative?.(gen.tokenHash);
+    expect(await auth.verify(gen.secret)).toMatchObject({ ok: true });
   });
 });
 
@@ -223,5 +245,86 @@ describe("NegativeTokenCache", () => {
     expect(cache.has("a", 20_000)).toBe(true);
     expect(cache.has("a", 31_001)).toBe(false);
     expect(cache.size).toBe(0); // expired entry pruned on read
+  });
+});
+
+describe("createIngestAuthenticator lookups", () => {
+  it("runs a few at a time and answers every request", async () => {
+    let running = 0;
+    let most = 0;
+    let calls = 0;
+    const auth = createIngestAuthenticator({
+      lookup: async () => {
+        calls += 1;
+        const failing = calls % 7 === 0;
+        running += 1;
+        most = Math.max(most, running);
+        await Bun.sleep(1);
+        running -= 1;
+        if (failing) throw new Error("database is away");
+        return null;
+      },
+      cache: memoryCache(),
+      hashToken: (token) => token,
+    });
+
+    const results = await Promise.allSettled(
+      Array.from({ length: 100 }, (_, i) => auth.verify(`random-${i}`)),
+    );
+
+    expect(most).toBe(MAX_CONCURRENT_LOOKUPS);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(86);
+    expect(results.filter((r) => r.status === "rejected")).toHaveLength(14);
+  });
+
+  it("answers a token accepted before without waiting behind unknown ones", async () => {
+    let t = 0;
+    let lookups = 0;
+    const auth = createIngestAuthenticator({
+      lookup: async (tokenHash) => {
+        lookups += 1;
+        await Bun.sleep(1);
+        return tokenHash === "good"
+          ? { tokenId: "t1", resourceId: "res-1", tokenHash, revokedAt: null }
+          : null;
+      },
+      cache: memoryCache(() => t),
+      hashToken: (token) => token,
+      now: () => t,
+    });
+    await auth.verify("good");
+    t += TOKEN_CACHE_TTL_MS + 1; // its cached verdict is gone
+
+    const flood = Array.from({ length: 500 }, (_, i) => auth.verify(`random-${i}`));
+    await Bun.sleep(0);
+    lookups = 0;
+    expect((await auth.verify("good")).ok).toBe(true);
+    // Those that ran already, and at most one that took a slot before it.
+    expect(lookups).toBeLessThanOrEqual(3 * MAX_CONCURRENT_LOOKUPS);
+    await Promise.all(flood);
+  });
+
+  it("lets a bounded number of unknown tokens wait, and works again after", async () => {
+    let open: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    const auth = createIngestAuthenticator({
+      lookup: async () => {
+        await gate;
+        return null;
+      },
+      cache: memoryCache(),
+      hashToken: (token) => token,
+    });
+    const fitting = MAX_CONCURRENT_LOOKUPS + MAX_WAITING_LOOKUPS;
+    const results = Promise.allSettled(
+      Array.from({ length: fitting + 25 }, (_, i) => auth.verify(`random-${i}`)),
+    );
+    await Bun.sleep(5);
+    open();
+    const refused = (await results).filter((r) => r.status === "rejected");
+    expect(refused).toHaveLength(25);
+    expect(refused.every((r) => r.reason instanceof TooManyLookupsError)).toBe(true);
+    // Not remembered as unknown: the token was never checked.
+    expect(await auth.verify(`random-${fitting + 1}`)).toEqual({ ok: false, reason: "unknown" });
   });
 });

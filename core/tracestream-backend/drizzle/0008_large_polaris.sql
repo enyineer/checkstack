@@ -1,0 +1,1 @@
+ALTER TABLE "trace_summaries" ADD COLUMN "last_received_at" timestamp with time zone;

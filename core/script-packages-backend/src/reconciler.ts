@@ -9,13 +9,21 @@ import { computeMissingBlobs } from "./reconcile-diff";
  *
  * Idempotent: a host already at `lockfileHash` is a no-op. Reconcile is
  * triggered on startup, on the `script-packages.changed` hook (core) /
- * `RefreshScriptPackages` push (satellite), and on assignment-sync
- * (backstop), so a host that missed the broadcast still converges.
+ * `RefreshScriptPackages` push (satellite), on assignment-sync and again at
+ * regular intervals, so a host that missed the broadcast or failed once still
+ * converges.
  *
  * The heavy I/O (cache seeding, `bun install --offline`, symlink flip) is
  * injected so the orchestration is unit-testable; the concrete adapter
  * lives in `reconcile-fs.ts`.
  */
+
+export interface MaterializeInput {
+  lockfileHash: string;
+  manifest: ManifestEntry[];
+  /** The `bun.lock` to install from; null for an install stored without one. */
+  bunLock: string | null;
+}
 
 export interface ReconcileDeps {
   /** Integrities already present in this host's local cache. */
@@ -29,11 +37,8 @@ export interface ReconcileDeps {
    * cache and atomically flip `current` at it. Returns when `current`
    * points at the new tree. No-op-safe if already materialized.
    */
-  materializeAndFlip(input: {
-    lockfileHash: string;
-    manifest: ManifestEntry[];
-  }): Promise<void>;
-  /** The lockfileHash `current` already points at, if any. */
+  materializeAndFlip(input: MaterializeInput): Promise<void>;
+  /** The lockfileHash of the complete tree `current` points at, if any. */
   currentLockfileHash(): Promise<string | undefined>;
   logger?: { debug(msg: string): void; error(msg: string): void };
 }
@@ -47,12 +52,9 @@ export interface ReconcileResult {
 export async function reconcileToHash({
   lockfileHash,
   manifest,
+  bunLock,
   deps,
-}: {
-  lockfileHash: string;
-  manifest: ManifestEntry[];
-  deps: ReconcileDeps;
-}): Promise<ReconcileResult> {
+}: MaterializeInput & { deps: ReconcileDeps }): Promise<ReconcileResult> {
   const current = await deps.currentLockfileHash();
   if (current === lockfileHash) {
     deps.logger?.debug(
@@ -69,7 +71,7 @@ export async function reconcileToHash({
     await deps.seedBlob({ entry, bytes });
   }
 
-  await deps.materializeAndFlip({ lockfileHash, manifest });
+  await deps.materializeAndFlip({ lockfileHash, manifest, bunLock });
 
   deps.logger?.debug(
     `Reconciled script packages to ${lockfileHash} (pulled ${missing.length} blob(s)).`,

@@ -1,18 +1,20 @@
+import { pluginMetadata } from "./plugin-metadata";
 import { createSlot } from "@checkstack/frontend-api";
 import type { IncidentWithSystems } from "./schemas";
 
 /**
- * Slot for extending incident detail views.
- * Plugins can add additional content or actions to incident details.
+ * Buttons in the header of the incident page: something to do about this
+ * incident right now ("Alert the people on call").
+ */
+export const IncidentActionsSlot = createSlot<{
+  incident: IncidentWithSystems;
+}>({ plugin: pluginMetadata, id: "actions" });
+
+/**
+ * The end of the incident page, under the affected systems: who can manage the
+ * incident and other facts about it. For a button use
+ * {@link IncidentActionsSlot}.
  */
 export const IncidentDetailsSlot = createSlot<{
   incident: IncidentWithSystems;
-}>("plugin.incident.details");
-
-/**
- * Slot for adding custom status indicators to incidents.
- * Can be used to show external integrations, alerts, etc.
- */
-export const IncidentStatusSlot = createSlot<{
-  incident: IncidentWithSystems;
-}>("plugin.incident.status");
+}>({ plugin: pluginMetadata, id: "details" });

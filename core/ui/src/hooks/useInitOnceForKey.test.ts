@@ -22,12 +22,12 @@ import { shouldInitForKey } from "./useInitOnceForKey";
  */
 
 describe("shouldInitForKey", () => {
-  it("returns true the first time value+key are defined and no key has been initialised", () => {
+  it("returns true the first time value+key are defined and no key has been initialized", () => {
     expect(
       shouldInitForKey({
         value: { name: "A" },
         key: "id-1",
-        initialisedKey: undefined,
+        initializedKey: undefined,
       }),
     ).toBe(true);
   });
@@ -37,7 +37,7 @@ describe("shouldInitForKey", () => {
       shouldInitForKey({
         value: undefined,
         key: "id-1",
-        initialisedKey: undefined,
+        initializedKey: undefined,
       }),
     ).toBe(false);
   });
@@ -47,7 +47,7 @@ describe("shouldInitForKey", () => {
       shouldInitForKey({
         value: null,
         key: "id-1",
-        initialisedKey: undefined,
+        initializedKey: undefined,
       }),
     ).toBe(false);
   });
@@ -57,7 +57,7 @@ describe("shouldInitForKey", () => {
       shouldInitForKey({
         value: { name: "A" },
         key: undefined,
-        initialisedKey: undefined,
+        initializedKey: undefined,
       }),
     ).toBe(false);
   });
@@ -67,20 +67,20 @@ describe("shouldInitForKey", () => {
       shouldInitForKey({
         value: { name: "A" },
         key: null,
-        initialisedKey: undefined,
+        initializedKey: undefined,
       }),
     ).toBe(false);
   });
 
-  it("returns false on a background refetch (same key already initialised)", () => {
+  it("returns false on a background refetch (same key already initialized)", () => {
     // THE regression case: react-query refetched the same record after an
     // invalidation, handing us a new `value` object reference. The
-    // `initialisedKey` already matches the new key, so we must not re-fire.
+    // `initializedKey` already matches the new key, so we must not re-fire.
     expect(
       shouldInitForKey({
         value: { name: "A (refetched)" },
         key: "id-1",
-        initialisedKey: "id-1",
+        initializedKey: "id-1",
       }),
     ).toBe(false);
   });
@@ -90,30 +90,30 @@ describe("shouldInitForKey", () => {
       shouldInitForKey({
         value: { name: "B" },
         key: "id-2",
-        initialisedKey: "id-1",
+        initializedKey: "id-1",
       }),
     ).toBe(true);
   });
 
   it("returns true when we're returning to a previously-seen key from a different one", () => {
-    // The hook only stores the LAST initialised key, so flipping between
-    // two records re-initialises each time. That's the correct behaviour:
+    // The hook only stores the LAST initialized key, so flipping between
+    // two records re-initializes each time. That's the correct behavior:
     // each visit shows fresh server data.
     expect(
       shouldInitForKey({
         value: { name: "A" },
         key: "id-1",
-        initialisedKey: "id-2",
+        initializedKey: "id-2",
       }),
     ).toBe(true);
   });
 
   it("treats numeric keys correctly (different number → re-init)", () => {
     expect(
-      shouldInitForKey({ value: "any", key: 1, initialisedKey: 1 }),
+      shouldInitForKey({ value: "any", key: 1, initializedKey: 1 }),
     ).toBe(false);
     expect(
-      shouldInitForKey({ value: "any", key: 2, initialisedKey: 1 }),
+      shouldInitForKey({ value: "any", key: 2, initializedKey: 1 }),
     ).toBe(true);
   });
 
@@ -121,7 +121,7 @@ describe("shouldInitForKey", () => {
     // If a caller starts passing IDs as numbers after passing strings (or
     // vice versa) we'd rather re-init than miss an update; strict !== handles it.
     expect(
-      shouldInitForKey({ value: "any", key: "1", initialisedKey: 1 }),
+      shouldInitForKey({ value: "any", key: "1", initializedKey: 1 }),
     ).toBe(true);
   });
 
@@ -137,7 +137,7 @@ describe("shouldInitForKey", () => {
       shouldInitForKey({
         value: staleCacheBeforeFreshFetch,
         key: "auto-1",
-        initialisedKey: undefined,
+        initializedKey: undefined,
       }),
     ).toBe(false);
 
@@ -147,7 +147,7 @@ describe("shouldInitForKey", () => {
       shouldInitForKey({
         value: { name: "A", definition: { triggers: [{ id: "majors" }] } },
         key: "auto-1",
-        initialisedKey: undefined,
+        initializedKey: undefined,
       }),
     ).toBe(true);
   });

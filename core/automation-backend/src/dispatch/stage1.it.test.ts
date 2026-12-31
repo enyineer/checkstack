@@ -3,7 +3,7 @@
  *
  * Part of the surgical integration lane (plan §14.4 #4). The Stage-1 router
  * subscribes to `ENTITY_CHANGED` in work-queue mode
- * (`workerGroup: "automation-entity-route"`); the event-bus realises that as
+ * (`workerGroup: "automation-entity-route"`); the event-bus realizes that as
  * a BullMQ consumer group, so exactly one of N competing workers claims a
  * given message. This pins that third-party contract directly against
  * BullMQ: two workers sharing one consumer group on one queue → a single

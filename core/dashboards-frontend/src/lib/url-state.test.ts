@@ -29,6 +29,8 @@ describe("url state", () => {
         viewPanel: undefined,
       },
     });
-    expect(next.toString()).toBe("tab=x&from=now-7d&to=now");
+    expect(next.toString()).toBe("tab=x&refresh=0&from=now-7d&to=now");
+    // Off stays off, instead of falling back to the dashboard's default.
+    expect(readUrlState({ params: next }).refreshSeconds).toBe(0);
   });
 });

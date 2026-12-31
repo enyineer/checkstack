@@ -60,7 +60,7 @@ export function collectMentionRefs({
  * A stable cache key for a set of refs.
  *
  * SORTED, so that reordering the prose - or an update arriving that mentions
- * the same records in a different order - is recognised as the same question
+ * the same records in a different order - is recognized as the same question
  * and does not refetch. Empty for no refs, which callers use to skip the query
  * entirely.
  */

@@ -1,6 +1,5 @@
-import type { Logger, RpcClient } from "@checkstack/backend-api";
+import type { RpcClient } from "@checkstack/backend-api";
 import { NotificationApi } from "@checkstack/notification-common";
-import { extractErrorMessage } from "@checkstack/common";
 
 /**
  * Outbound email for anonymous status-page subscribers.
@@ -12,7 +11,7 @@ import { extractErrorMessage } from "@checkstack/common";
  * Every message carries a mandatory unsubscribe link.
  */
 export interface SubscriberMailer {
-  /** Deliver an email to a raw address. */
+  /** Deliver an email to a raw address. Throws when it did not go out. */
   sendRaw(args: {
     to: string;
     subject: string;
@@ -26,33 +25,57 @@ export interface SubscriberMailer {
 /**
  * Real mailer: sends via notification-backend's `sendRawEmail` using the trusted
  * service RPC client (so it bypasses the per-user auth-account resolution).
- * Never throws to the caller - a delivery failure is logged and swallowed so the
- * subscribe/verify flow keeps its constant-time behaviour.
+ * Throws unless at least one email channel took the mail, naming what each of
+ * them answered, so the queue job that sends it is retried.
  */
 export function createNotificationSubscriberMailer({
   rpcClient,
-  logger,
 }: {
   rpcClient: RpcClient;
-  logger: Logger;
 }): SubscriberMailer {
   return {
     async sendRaw({ to, subject, body, unsubscribeUrl }) {
-      try {
-        await rpcClient.forPlugin(NotificationApi).sendRawEmail({
-          to,
-          subject,
-          body,
-          unsubscribeUrl,
-        });
-      } catch (error) {
-        logger.warn("[status-page] subscriber email send failed", {
-          subject,
-          error: extractErrorMessage(error),
-        });
-      }
+      const { deliveredCount, results } = await rpcClient
+        .forPlugin(NotificationApi)
+        .sendRawEmail({ to, subject, body, unsubscribeUrl });
+      if (deliveredCount > 0) return;
+      throw new Error(
+        results.length === 0
+          ? "no email channel is enabled"
+          : results
+              .map(({ strategyId, error }) => `${strategyId}: ${error ?? "not sent"}`)
+              .join("; "),
+      );
     },
   };
+}
+
+/** Where the page lives in this Checkstack, also for somebody not signed in. */
+function pageAddress({ baseUrl, slug }: { baseUrl: string; slug: string }): string {
+  return `${baseUrl.replace(/\/$/, "")}/statuspage/view/${encodeURIComponent(slug)}`;
+}
+
+/**
+ * The address a reader of the page opens: its own domain when that is verified
+ * and serves the page, otherwise the page's public path in this Checkstack.
+ */
+export function publicPageUrl({
+  baseUrl,
+  page,
+}: {
+  baseUrl: string;
+  page: {
+    slug: string;
+    visibility: string;
+    customDomain: string | null;
+    customDomainVerifiedAt: Date | null;
+  };
+}): string {
+  return page.customDomain &&
+    page.customDomainVerifiedAt &&
+    page.visibility === "public"
+    ? `https://${page.customDomain}`
+    : pageAddress({ baseUrl, slug: page.slug });
 }
 
 /** Build the public verification / unsubscribe URLs for a page's base origin. */
@@ -67,8 +90,7 @@ export function subscriberUrls({
   verificationToken: string;
   unsubscribeToken: string;
 }): { verifyUrl: string; unsubscribeUrl: string } {
-  const base = baseUrl.replace(/\/$/, "");
-  const view = `${base}/statuspage/view/${encodeURIComponent(slug)}`;
+  const view = pageAddress({ baseUrl, slug });
   return {
     verifyUrl: `${view}?verify=${encodeURIComponent(verificationToken)}`,
     unsubscribeUrl: `${view}?unsubscribe=${encodeURIComponent(unsubscribeToken)}`,

@@ -3,7 +3,7 @@ import {
   CreateSloObjectiveInputSchema,
   SLO_MAX_WINDOW_DAYS,
   SloWindowDaysSchema,
-} from "./schemas";
+} from "./form";
 
 /**
  * `windowDays` is the load-bearing bound: the engine derives window boundaries

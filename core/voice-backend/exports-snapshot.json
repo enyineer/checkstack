@@ -1,0 +1,36 @@
+{
+  "package": "@checkstack/voice-backend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "default": "const"
+    },
+    "./flow-nodes": {
+      "FlowNodeTypeRegistry": "type",
+      "builtInFlowNodeTypes": "const",
+      "createBuiltInFlowNodeTypeRegistry": "function",
+      "createFlowNodeTypeRegistry": "function",
+      "flowNodeTypeExtensionFor": "function",
+      "registerBuiltInFlowNodeTypes": "function"
+    },
+    "./library": {
+      "PrefetchDeps": "type",
+      "ReconcileResult": "interface",
+      "VOICE_SPEECH_NAMESPACE": "const",
+      "createDatabaseLeases": "function",
+      "createLibraryStoragePort": "function",
+      "createLibraryStore": "function",
+      "createReconcilerStorage": "function",
+      "desiredFromCatalog": "function",
+      "desiredFromInstalls": "function",
+      "newPodId": "function",
+      "pinsOf": "function",
+      "reconcileSpeechEngines": "function",
+      "resolveVoiceDir": "function",
+      "runPrefetch": "function",
+      "speechNamespaceDefinition": "function",
+      "voiceSchema": "namespace"
+    }
+  },
+  "patterns": []
+}

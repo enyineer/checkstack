@@ -35,7 +35,8 @@
  * harmless orphan, never an unresolvable bearer.
  */
 
-import type { AdvisoryLockService, Logger, RpcClient } from "@checkstack/backend-api";
+import type { AdvisoryLockService, RpcClient } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { InternalSecretsService } from "@checkstack/secrets-backend";
 import { isConfigSecretMarker } from "@checkstack/secrets-common";
 import { TelemetryApi } from "@checkstack/telemetry-common";
@@ -75,6 +76,7 @@ export async function rekeyMigratedScrapeBearers({
     });
 
     let rekeyed = 0;
+    let left = 0;
     for (const source of sources) {
       const bearer = source.config[PROMETHEUS_SCRAPE_BEARER_FIELD];
       if (typeof bearer !== "string") continue;
@@ -87,7 +89,7 @@ export async function rekeyMigratedScrapeBearers({
       // Isolate each source: one source whose updateSource is rejected (e.g. a
       // config the current schema no longer accepts) must NOT abort the pass and
       // leave every LATER source's marker un-re-keyed. Warn with the id and
-      // continue; the next boot retries the ones left behind.
+      // continue; the ones left behind are tried again.
       try {
         const plaintext = await internalSecrets.get({
           parts: scrapeBearerKeyParts(source.id),
@@ -128,9 +130,9 @@ export async function rekeyMigratedScrapeBearers({
           );
         }
       } catch (error) {
+        left += 1;
         logger.warn(
-          `metricstream: failed to re-key migrated scrape source ${source.id}; ` +
-            `leaving the marker for the next boot: ${String(error)}`,
+          `metricstream: could not re-key migrated scrape source ${source.id}: ${String(error)}`,
         );
       }
     }
@@ -141,11 +143,7 @@ export async function rekeyMigratedScrapeBearers({
           "into the telemetry secret store",
       );
     }
-  } catch (error) {
-    // Best-effort: a failure just leaves markers for the next boot to retry.
-    logger.warn(
-      `metricstream: Prometheus scrape bearer re-key pass failed: ${String(error)}`,
-    );
+    if (left > 0) throw new Error(`${left} Prometheus scrape source(s) are left`);
   } finally {
     await lock.release();
   }

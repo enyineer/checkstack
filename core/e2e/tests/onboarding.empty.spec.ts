@@ -27,60 +27,50 @@ test.describe("Catalog (empty state)", () => {
   test("browse shows the empty catalog state with a link to management", async ({
     page,
   }) => {
-    await page.goto("/catalog/", { timeout: NAV_TIMEOUT });
+    await page.goto("/systems", { timeout: NAV_TIMEOUT });
 
     await expect(
-      page.getByRole("heading", { name: "Catalog", exact: true }),
+      page.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible();
 
     // Onboarding empty state for a brand-new, system-less catalog.
-    await expect(
-      page.getByText("No systems in the catalog yet"),
-    ).toBeVisible();
+    await expect(page.getByText("No systems yet")).toBeVisible();
 
-    // The empty state offers a CTA into catalog management that opens the
-    // add-system editor directly.
-    const addFirst = page.getByRole("link", {
-      name: "Add your first system",
-    });
+    // The empty state offers the ONE "New system" CTA, straight into the
+    // "New system" page; the header does not repeat it.
+    const addFirst = page.getByRole("link", { name: "New system", exact: true });
+    await expect(addFirst).toHaveCount(1);
     await expect(addFirst).toBeVisible();
-    await expect(addFirst).toHaveAttribute(
-      "href",
-      "/catalog/config?action=create",
-    );
+    await expect(addFirst).toHaveAttribute("href", "/systems/new");
 
-    // The header carries prominent edit entry points for managers.
-    await expect(
-      page.getByRole("link", { name: "Manage catalog" }),
-    ).toHaveAttribute("href", "/catalog/config");
-    await expect(
-      page.getByRole("link", { name: "Add system", exact: true }),
-    ).toHaveAttribute("href", "/catalog/config?action=create");
+    // The header keeps the "Edit list" button for managers.
+    await expect(page.getByRole("button", { name: "Edit list" })).toBeVisible();
 
-    // Following the CTA lands on management with the create dialog open.
+    // Following the CTA opens the full-page create editor.
     await addFirst.click();
     await expect(
-      page.getByRole("dialog").getByRole("heading", { name: "Create System" }),
+      page.getByRole("main").getByRole("heading", { name: "New system" }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
   });
 
   test("management page shows empty systems and groups states", async ({
     page,
   }) => {
-    await page.goto("/catalog/config", { timeout: NAV_TIMEOUT });
+    await page.goto("/systems?configure=1", { timeout: NAV_TIMEOUT });
 
     await expect(
-      page.getByRole("heading", { name: "Catalog Management" }),
+      page.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible();
 
-    // The Systems tab (default) starts empty with its CTA.
+    // The Systems tab (default) starts empty; "New system" lives once, in
+    // the page header.
     await expect(page.getByText("No systems yet")).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Add System" }),
-    ).toBeVisible();
+      page.getByRole("link", { name: "New system", exact: true }),
+    ).toHaveCount(1);
 
     // The Groups tab starts empty too.
-    await page.getByRole("tab", { name: "Groups" }).click();
+    await page.goto("/systems/groups");
     await expect(page.getByText("No groups yet")).toBeVisible();
   });
 });
@@ -89,53 +79,63 @@ test.describe("Incidents (empty state)", () => {
   test("shows the empty incidents state on a fresh database", async ({
     page,
   }) => {
-    await page.goto("/incident/config", { timeout: NAV_TIMEOUT });
+    await page.goto("/incidents", { timeout: NAV_TIMEOUT });
 
     await expect(
       page.getByRole("heading", { name: "Incidents", exact: true }),
     ).toBeVisible();
 
-    // Empty state from IncidentConfigPage (EmptyState renders the title as a
+    // Empty state from IncidentsPage (EmptyState renders the title as a
     // paragraph, not a heading).
-    await expect(page.getByText("No incidents found")).toBeVisible();
+    await expect(page.getByText("No open incidents")).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Report incident manually" }),
+      page.getByRole("button", { name: "Report incident", exact: true }),
     ).toBeVisible();
   });
 });
 
 test.describe("Automations (empty state)", () => {
   test("list shows the empty state on a fresh install", async ({ page }) => {
-    await page.goto("/automation/");
+    await page.goto("/automations");
 
     await expect(
       page.getByRole("heading", { name: "Automations", exact: true }),
     ).toBeVisible({ timeout: 20_000 });
-    // The admin can manage, so the create affordance is present.
+    // The admin can manage: the empty state carries the way to start and the
+    // header does not repeat it as "New automation".
     await expect(
       page.getByRole("link", { name: "New automation" }),
+    ).toHaveCount(0);
+    // A manager's empty state teaches how to start instead of just saying "none".
+    await expect(page.getByText("Automate your first response")).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Start from a template" }),
     ).toBeVisible();
-    await expect(page.getByText("No automations yet")).toBeVisible();
   });
 });
 
 test.describe("Secrets (empty state)", () => {
   test("shows the empty state with no secrets", async ({ page }) => {
-    await page.goto("/secrets/", { waitUntil: "domcontentloaded" });
+    await page.goto("/settings/secrets", { waitUntil: "domcontentloaded" });
 
-    // The page-level title renders as an <h2>; the list card uses an <h3>
-    // also titled "Secrets", so scope to the heading level to disambiguate.
+    // The page title and the list section are both "Secrets" headings; the
+    // page title comes first in document order.
     await expect(
-      page.getByRole("heading", { name: "Secrets", level: 2 }),
+      page.getByRole("heading", { name: "Secrets", level: 1 }).first(),
     ).toBeVisible({ timeout: 30_000 });
 
-    // Create form is present (local backend is writable).
+    // The empty state carries the page's one "New secret" action (the header
+    // does not repeat it), and it opens the add dialog (local backend is
+    // writable).
     await expect(
-      page.getByRole("heading", { name: "Add a secret" }),
+      page.getByRole("button", { name: "New secret" }),
     ).toBeVisible();
 
     // Empty-state copy for a writable backend.
-    await expect(page.getByText("No secrets yet. Add one above.")).toBeVisible();
+    await expect(page.getByText("No secrets yet", { exact: true })).toBeVisible();
+    await expect(
+      page.getByText("Store passwords and API keys once, then pick them in health checks"),
+    ).toBeVisible();
   });
 });
 
@@ -143,63 +143,51 @@ test.describe("Announcements (empty state)", () => {
   test("shows the empty state when no announcements exist", async ({
     page,
   }) => {
-    await page.goto("/announcement/manage", { waitUntil: "domcontentloaded" });
+    await page.goto("/settings/announcements", {
+      waitUntil: "domcontentloaded",
+    });
 
-    // Page chrome from PageLayout.
+    // Page chrome: the settings shell titles the page from its descriptor
+    // label ("Announcements"); the list card repeats the word, so take the
+    // page-level heading.
     await expect(
-      page.getByRole("heading", { name: "Announcement Management" }),
+      page.getByRole("heading", { name: "Announcements", level: 1 }).first(),
     ).toBeVisible({ timeout: 30_000 });
 
     // Empty state copy from the manage page (EmptyState renders the title as a
     // paragraph, not a heading).
     await expect(page.getByText("No announcements yet")).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Create your first announcement" }),
+      page.getByRole("button", { name: "New announcement" }),
     ).toBeVisible();
   });
 });
 
 test.describe("SLOs (empty state)", () => {
-  test("overview renders its empty state when no SLOs exist", async ({
-    page,
-  }) => {
-    await page.goto("/slo/", { waitUntil: "domcontentloaded" });
+  test("index renders its empty state when no SLOs exist", async ({ page }) => {
+    await page.goto("/slos", { waitUntil: "domcontentloaded" });
 
-    await expect(
-      page.getByRole("heading", { name: "SLO Dashboard" }),
-    ).toBeVisible({ timeout: 30_000 });
-    await expect(
-      page.getByText("Service Level Objective performance across all systems"),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: "SLOs" })).toBeVisible({
+      timeout: 30_000,
+    });
 
-    // Empty state copy from SloOverviewPage. The shared EmptyState component
+    // Empty state copy from SlosPage. The shared EmptyState component
     // renders its title as a paragraph, not a heading.
-    await expect(page.getByText("No SLOs configured")).toBeVisible();
-
-    // The empty state links to SLO management.
+    await expect(page.getByText("No SLOs yet")).toBeVisible();
     await expect(
-      page.getByRole("link", { name: "Manage SLOs" }).first(),
+      page.getByRole("button", { name: "New SLO" }),
     ).toBeVisible();
 
     // We must not have landed on the catch-all 404.
-    await expect(page.locator("body")).not.toContainText("Route not found");
+    await expect(page.locator("body")).not.toContainText("Page not found");
   });
 
-  test("config page renders its empty state when no objectives exist", async ({
+  test("the old management URL redirects to the SLOs index", async ({
     page,
   }) => {
-    await page.goto("/slo/config", { waitUntil: "domcontentloaded" });
-
-    await expect(
-      page.getByRole("heading", { name: "SLO Management" }),
-    ).toBeVisible({ timeout: 30_000 });
-
-    // Empty state copy from SloConfigPage. The shared EmptyState component
-    // renders its title as a paragraph, not a heading.
-    await expect(page.getByText("No SLO objectives yet")).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Create your first SLO" }),
-    ).toBeVisible();
+    await page.goto("/slos/config", { waitUntil: "domcontentloaded" });
+    await expect(page).toHaveURL(/\/slos(\?|$)/, { timeout: 30_000 });
+    await expect(page.getByText("No SLOs yet")).toBeVisible();
   });
 });
 
@@ -207,51 +195,41 @@ test.describe("Health checks (empty state)", () => {
   test("config list shows the empty state before any checks exist", async ({
     page,
   }) => {
-    await page.goto("/healthcheck/config", { timeout: NAV_TIMEOUT });
+    await page.goto("/health-checks", { timeout: NAV_TIMEOUT });
 
     // Page chrome.
     await expect(
-      page.getByRole("heading", { name: "Health Checks", level: 2 }),
+      page.getByRole("heading", { name: "Health checks", level: 1 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
-    await expect(
-      page.getByRole("button", { name: "Create Check" }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Quick start" }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("link", { name: "View History" }),
-    ).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Runs" })).toBeVisible();
 
     // ListEmptyState renders "No {resource} yet" (a styled <p>, not a heading)
     // plus the descriptive copy and a guided-setup CTA.
     await expect(page.getByText("No health checks yet")).toBeVisible();
     await expect(
       page.getByText(
-        "The quickest way to start is the guided setup: name a system, paste a URL, and we create and start monitoring it for you.",
+        "Choose what to check (for example a website), add its address, then pick the system it belongs to.",
       ),
     ).toBeVisible();
+    // ONE "New health check": the empty state's (the header hides its own
+    // while the list is empty). "Create" is a submit word (UX re-check L3).
     await expect(
-      page.getByRole("button", { name: "Create your first check" }),
-    ).toBeVisible();
+      page.getByRole("button", { name: "New health check" }),
+    ).toHaveCount(1);
   });
 
-  test("history page renders its empty run table initially", async ({
-    page,
-  }) => {
-    await page.goto("/healthcheck/history", { timeout: NAV_TIMEOUT });
+  test("runs tab renders its empty run table initially", async ({ page }) => {
+    await page.goto("/health-checks/runs", { timeout: NAV_TIMEOUT });
 
     await expect(
-      page.getByRole("heading", { name: "Health Check History", level: 2 }),
+      page.getByRole("heading", { name: "Health checks", level: 1 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
-    await expect(
-      page.getByRole("heading", { name: "Run History" }),
-    ).toBeVisible();
-    // Empty-state message from HealthCheckRunsTable's default. It now renders in
-    // the DataTable's empty-state Card (not a table cell), so match by text.
-    await expect(
-      page.getByText("No health check runs found."),
-    ).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Runs" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    // The empty state every run list shares (RunsEmptyState).
+    await expect(page.getByText("Runs appear once a check is assigned to a system.")).toBeVisible();
   });
 });
 
@@ -259,59 +237,73 @@ test.describe("Satellites (empty state)", () => {
   test("renders the page chrome with title, subtitle and create action", async ({
     page,
   }) => {
-    await page.goto("/satellite/", { waitUntil: "load", timeout: 30_000 });
+    await page.goto("/settings/satellites", {
+      waitUntil: "load",
+      timeout: 30_000,
+    });
 
-    // PageLayout renders the title as an <h2> heading.
+    // The settings shell titles the page from its descriptor (label and
+    // description) as an <h2> heading.
     await expect(
-      page.getByRole("heading", { name: "Satellites" }),
+      page.getByRole("heading", { name: "Satellites", level: 1, exact: true }),
     ).toBeVisible();
     await expect(
       page.getByText(
-        "Manage distributed satellite nodes for remote health check execution",
+        "Remote agents that run health checks from other networks.",
       ),
     ).toBeVisible();
 
-    // The header action button to register a satellite.
+    // The empty list shows ONE "New satellite" button: the empty state's
+    // call to action (the header action is hidden while the list is empty).
     await expect(
-      page.getByRole("button", { name: "Create Satellite", exact: true }),
+      page.getByRole("button", { name: "New satellite", exact: true }),
+    ).toHaveCount(1);
+    await expect(
+      page.getByRole("button", { name: "New satellite", exact: true }),
     ).toBeVisible();
 
     // We must NOT be on the catch-all 404.
-    await expect(page.locator("body")).not.toContainText("Route not found");
+    await expect(page.locator("body")).not.toContainText("Page not found");
   });
 
   test("shows the onboarding empty state when no satellites are registered", async ({
     page,
   }) => {
-    await page.goto("/satellite/", { waitUntil: "load", timeout: 30_000 });
+    await page.goto("/settings/satellites", {
+      waitUntil: "load",
+      timeout: 30_000,
+    });
 
-    await expect(page.getByText("No satellites yet")).toBeVisible();
+    await expect(page.getByText("Run checks from another network")).toBeVisible();
     await expect(
       page.getByText(
-        /A satellite is a small Checkstack agent you run somewhere else/,
+        /A satellite is a small Checkstack program you start where this server cannot reach/,
       ),
     ).toBeVisible();
 
     // The numbered onboarding steps render as a list.
     await expect(
-      page.getByText(
-        "Create a satellite here to mint a registration token.",
-      ),
+      page.getByText("Create a satellite. You get its token and a ready-made command."),
     ).toBeVisible();
     await expect(
       page.getByText(
-        /Deploy the satellite container or binary on the target machine/,
+        "Run the command on the other machine.",
       ),
     ).toBeVisible();
     await expect(
-      page.getByText(/Once it's online, assign health checks to it/),
+      page.getByText("Choose which health checks run there."),
     ).toBeVisible();
 
-    // The empty state offers its own "Create satellite" CTA (distinct casing
-    // from the header button) since the admin has manage access.
+    // The empty state offers the "New satellite" CTA since the admin has manage access, and it is the ONLY one on the
+    // page: the header action is hidden while the list is empty.
     await expect(
-      page.getByRole("button", { name: "Create satellite", exact: true }),
+      page
+        .getByRole("main")
+        .getByRole("button", { name: "New satellite", exact: true }),
     ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "New satellite", exact: true }),
+    ).toHaveCount(1);
   });
 });
 
@@ -319,47 +311,47 @@ test.describe("Auth admin (empty state)", () => {
   test("applications tab starts empty and offers a create action", async ({
     page,
   }) => {
-    await page.goto("/auth/settings", { timeout: NAV_TIMEOUT });
+    await page.goto("/settings/access", { timeout: NAV_TIMEOUT });
     await expect(
-      page.getByRole("heading", { name: "Authentication Settings" }),
+      page.getByRole("heading", { name: "Teams and access", level: 1 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
     const tab = page.getByRole("tab", { name: "Applications" });
     await expect(tab).toBeVisible();
     await tab.click();
 
-    await expect(
-      page.getByRole("heading", { name: "External Applications" }),
-    ).toBeVisible();
     // Brand-new DB: no external applications yet.
     await expect(
-      page.getByText("No external applications configured yet."),
+      page.getByText("No applications yet", { exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Create Application" }),
+      page.getByRole("button", { name: "New application" }),
     ).toBeVisible();
   });
 
   test("teams page starts empty with a create action", async ({ page }) => {
-    await page.goto("/auth/teams", { timeout: NAV_TIMEOUT });
+    await page.goto("/settings/access/teams", { timeout: NAV_TIMEOUT });
 
+    // Teams is the first section of Settings > Teams and access; its tab is
+    // selected and the section body shows the team manager.
     await expect(
-      page.getByRole("heading", { name: "Teams" }),
+      page.getByRole("heading", { name: "Teams and access", level: 1 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
-    await expect(
-      page.getByText("Manage team membership, managers, and resource access."),
-    ).toBeVisible();
-
+    await expect(page.getByRole("tab", { name: "Teams" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     // Fresh DB: no teams exist yet.
-    await expect(page.getByText("No teams found.")).toBeVisible();
+    await expect(page.getByText("No teams yet", { exact: true })).toBeVisible();
+    // ONE "New team": the empty state's (the header hides its own while no team exists).
     await expect(
-      page.getByRole("button", { name: "Create Team" }),
-    ).toBeVisible();
+      page.getByRole("button", { name: "New team" }),
+    ).toHaveCount(1);
   });
 });
 
 test.describe("Status pages (empty state)", () => {
   test("list renders its empty state when no pages exist", async ({ page }) => {
-    await page.goto("/statuspage", { waitUntil: "domcontentloaded" });
+    await page.goto("/status-pages", { waitUntil: "domcontentloaded" });
 
     await expect(
       page.getByRole("heading", { name: "Status pages" }),
@@ -367,7 +359,7 @@ test.describe("Status pages (empty state)", () => {
     // Empty state copy from StatusPagesListPage.
     await expect(page.getByText("No status pages yet")).toBeVisible();
     // We must not have landed on the catch-all 404.
-    await expect(page.locator("body")).not.toContainText("Route not found");
+    await expect(page.locator("body")).not.toContainText("Page not found");
   });
 });
 
@@ -375,13 +367,13 @@ test.describe("Maintenance windows (empty state)", () => {
   test("shows the empty state before any maintenance exists", async ({
     page,
   }) => {
-    await page.goto("/maintenance/config", { waitUntil: "commit" });
+    await page.goto("/maintenance", { waitUntil: "commit" });
 
     await expect(
-      page.getByRole("heading", { name: "Maintenances", exact: true }),
+      page.getByRole("heading", { name: "Maintenance", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
-    await expect(page.getByText("No planned maintenances")).toBeVisible();
+    await expect(page.getByText("No planned maintenance")).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Schedule maintenance" }),
     ).toBeVisible();

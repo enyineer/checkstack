@@ -42,6 +42,8 @@ export interface RunSecretRegistry {
 export function createRunSecretRegistry(): RunSecretRegistry {
   const byRun = new Map<string, Set<string>>();
   const stepToRun = new Map<string, string>();
+  // The other direction, so dropping a run costs its own steps only.
+  const runSteps = new Map<string, Set<string>>();
 
   const maskTextForRun = (runId: string, text: string): string => {
     const set = byRun.get(runId);
@@ -68,6 +70,9 @@ export function createRunSecretRegistry(): RunSecretRegistry {
 
     linkStep(stepId, runId) {
       stepToRun.set(stepId, runId);
+      const steps = runSteps.get(runId);
+      if (steps) steps.add(stepId);
+      else runSteps.set(runId, new Set([stepId]));
     },
 
     maskText: maskTextForRun,
@@ -84,9 +89,8 @@ export function createRunSecretRegistry(): RunSecretRegistry {
 
     drop(runId) {
       byRun.delete(runId);
-      for (const [stepId, rid] of stepToRun) {
-        if (rid === runId) stepToRun.delete(stepId);
-      }
+      for (const stepId of runSteps.get(runId) ?? []) stepToRun.delete(stepId);
+      runSteps.delete(runId);
     },
   };
 }
@@ -109,20 +113,20 @@ export function wrapGetServiceForRun(input: {
   getService: <T>(ref: ServiceRef<T>) => Promise<T>;
   runId: string;
   registry: RunSecretRegistry;
-  /** Service-ref id of the secret resolver (`secretResolverRef`). */
-  resolverRefId: string;
+  /** Service-ref id of the secrets facade (`coreServices.secrets`). */
+  resolverRef: ServiceRef<unknown>;
   /** Service-ref id of the connection store (`connectionStoreRef`). */
-  connectionStoreRefId: string;
+  connectionStoreRef: ServiceRef<unknown>;
 }): <T>(ref: ServiceRef<T>) => Promise<T> {
-  const { getService, runId, registry, resolverRefId, connectionStoreRefId } =
+  const { getService, runId, registry, resolverRef, connectionStoreRef } =
     input;
 
   return async <T>(ref: ServiceRef<T>): Promise<T> => {
     const service = await getService(ref);
-    if (ref.id === resolverRefId) {
+    if (ref.id === resolverRef.id) {
       return wrapResolver(service, runId, registry);
     }
-    if (ref.id === connectionStoreRefId) {
+    if (ref.id === connectionStoreRef.id) {
       return wrapConnectionStore(service, runId, registry);
     }
     return service;
@@ -150,7 +154,13 @@ interface ResolverLike {
 interface ConnectionStoreLike {
   getConnectionWithCredentials(
     connectionId: string,
-  ): Promise<{ config: Record<string, unknown> } | undefined>;
+  ): Promise<ConnectionLike | undefined>;
+  getSecretValues(connection: ConnectionLike): string[];
+}
+
+interface ConnectionLike {
+  providerId: string;
+  config: Record<string, unknown>;
 }
 
 function hasResolverShape(s: unknown): s is ResolverLike {
@@ -171,18 +181,51 @@ function hasConnectionStoreShape(s: unknown): s is ConnectionStoreLike {
   );
 }
 
-/** Collect every string leaf in a JSON-like value (resolved cred values). */
-function collectStrings(value: unknown, out: string[]): void {
-  if (typeof value === "string") {
-    out.push(value);
-  } else if (Array.isArray(value)) {
-    for (const v of value) collectStrings(v, out);
-  } else if (value !== null && typeof value === "object") {
-    for (const v of Object.values(value)) collectStrings(v, out);
-  }
+/**
+ * The strings of `resolved` that are not in `value` at the same place: what the
+ * resolver put in. The rest is ordinary config, and masking it would damage
+ * every stored text that contains it.
+ */
+function resolvedStrings({
+  value,
+  resolved,
+}: {
+  value: unknown;
+  resolved: unknown;
+}): string[] {
+  if (typeof resolved === "string") return resolved === value ? [] : [resolved];
+  if (resolved === null || typeof resolved !== "object") return [];
+  const before = new Map(
+    value !== null && typeof value === "object" ? Object.entries(value) : [],
+  );
+  return Object.entries(resolved).flatMap(([key, entry]) =>
+    resolvedStrings({ value: before.get(key), resolved: entry }),
+  );
 }
 
+/**
+ * The secrets facade (`coreServices.secrets`) carries the resolver as its
+ * `resolver` member; wrap that member and forward everything else untouched.
+ */
 function wrapResolver<T>(service: T, runId: string, registry: RunSecretRegistry): T {
+  if (
+    typeof service === "object" &&
+    service !== null &&
+    hasResolverShape((service as { resolver?: unknown }).resolver)
+  ) {
+    const facade = service as { resolver: ResolverLike } & Record<string, unknown>;
+    const wrapped = wrapResolverMethods(facade.resolver, runId, registry);
+    return new Proxy(facade, {
+      get(target, prop, receiver) {
+        if (prop === "resolver") return wrapped;
+        return Reflect.get(target, prop, receiver);
+      },
+    }) as unknown as T;
+  }
+  return service;
+}
+
+function wrapResolverMethods<T>(service: T, runId: string, registry: RunSecretRegistry): T {
   if (!hasResolverShape(service)) return service;
   const inner = service as ResolverLike & Record<string, unknown>;
   // Proxy that intercepts ONLY the three value-returning methods (to
@@ -208,9 +251,10 @@ function wrapResolver<T>(service: T, runId: string, registry: RunSecretRegistry)
       if (prop === "resolveBySchema") {
         return async (input: { value: unknown; schema: unknown }) => {
           const result = await inner.resolveBySchema(input);
-          const strings: string[] = [];
-          collectStrings(result.resolved, strings);
-          registry.register(runId, strings);
+          registry.register(
+            runId,
+            resolvedStrings({ value: input.value, resolved: result.resolved }),
+          );
           return result;
         };
       }
@@ -233,11 +277,7 @@ function wrapConnectionStore<T>(
       if (prop === "getConnectionWithCredentials") {
         return async (connectionId: string) => {
           const conn = await inner.getConnectionWithCredentials(connectionId);
-          if (conn) {
-            const strings: string[] = [];
-            collectStrings(conn.config, strings);
-            registry.register(runId, strings);
-          }
+          if (conn) registry.register(runId, inner.getSecretValues(conn));
           return conn;
         };
       }

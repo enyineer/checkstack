@@ -19,17 +19,17 @@ describe("seriesUsageRatio", () => {
 
 describe("seriesUsageTone", () => {
   it("is default below 80%", () => {
-    expect(seriesUsageTone(0.79)).toBe("default");
+    expect(seriesUsageTone(0.79)).toBe("neutral");
   });
 
   it("warns from 80% up to the cap", () => {
-    expect(seriesUsageTone(0.8)).toBe("warn");
-    expect(seriesUsageTone(0.99)).toBe("warn");
+    expect(seriesUsageTone(0.8)).toBe("warning");
+    expect(seriesUsageTone(0.99)).toBe("warning");
   });
 
   it("is down at or above the cap (series being dropped)", () => {
-    expect(seriesUsageTone(1)).toBe("down");
-    expect(seriesUsageTone(1.4)).toBe("down");
+    expect(seriesUsageTone(1)).toBe("danger");
+    expect(seriesUsageTone(1.4)).toBe("danger");
   });
 });
 

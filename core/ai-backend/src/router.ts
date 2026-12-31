@@ -1,10 +1,14 @@
-import { implement, ORPCError } from "@orpc/server";
+import { ORPCError } from "@orpc/server";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
-  type RpcContext,
+  implementContract,
+  notFound,
 } from "@checkstack/backend-api";
-import { aiContract } from "@checkstack/ai-common";
+import {
+  aiContract,
+  DEFAULT_CONVERSATION_LIST_LIMIT,
+} from "@checkstack/ai-common";
+import { resolveText } from "@checkstack/common";
+import type { AiToolRegistry } from "./tool-registry";
 import type { AiToolResolver } from "./resolver";
 import { serializeTools } from "./serializer";
 import {
@@ -20,8 +24,8 @@ import {
 import type { AiConversationStore } from "./chat/conversation-store";
 import type { AiMemoryStore } from "./memory-store";
 import type { AiSkillStore } from "./skill-store";
-import type { AiSkillResolver } from "./skill-resolver";
-import type { SystemAccessResolver } from "./system-signals-contributor";
+import type { AiSkillResolver } from "@checkstack/ai-backend-api";
+import type { ScopedSystemAccessResolver } from "./system-access-resolver";
 import { accessibleSystems } from "./tools/memory-tools";
 import type {
   AiConversationRow,
@@ -76,14 +80,16 @@ export async function coerceConversationModel({
 
 interface AiRouterDeps {
   resolver: AiToolResolver;
+  /** The tool registry, for resolving tool names to their titles. */
+  registry: AiToolRegistry;
   proposeApply: ProposeApplyService;
   conversations: AiConversationStore;
   memoryStore: AiMemoryStore;
   /** Trusted-client-backed resolver for `system`-scoped memory access gating. */
-  systemAccessResolver: SystemAccessResolver;
+  systemAccessResolver: ScopedSystemAccessResolver;
   /** User-skill persistence (create/update/delete). */
   skillStore: AiSkillStore;
-  /** Merged builtin + user skill catalogue (for listSkills). */
+  /** Merged builtin + user skill catalog (for listSkills). */
   skillResolver: AiSkillResolver;
   integrations: ChatIntegrationLister;
   /** Loopback base URL for the user-scoped RPC client (re-enters `/api`). */
@@ -152,6 +158,7 @@ function toOrpcError(error: ProposeApplyError): ORPCError<string, unknown> {
  */
 export function createAiRouter({
   resolver,
+  registry,
   proposeApply,
   conversations,
   memoryStore,
@@ -161,10 +168,7 @@ export function createAiRouter({
   integrations,
   internalUrl,
 }: AiRouterDeps) {
-  const os = implement(aiContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(aiContract);
 
   return os.router({
     listTools: os.listTools.handler(async ({ context }) => {
@@ -172,8 +176,17 @@ export function createAiRouter({
       if (!principal) {
         return { tools: [] };
       }
-      const tools = resolver.resolveTools(principal);
+      const tools = await resolver.resolveToolsAsync(principal);
       return { tools: serializeTools({ tools }) };
+    }),
+
+    getToolTitles: os.getToolTitles.handler(({ input }) => {
+      const titles: Record<string, string> = {};
+      for (const name of input.names) {
+        const tool = registry.findTool(name);
+        if (tool) titles[name] = resolveText(tool.label);
+      }
+      return { titles };
     }),
 
     proposeTool: os.proposeTool.handler(async ({ context, input }) => {
@@ -200,6 +213,7 @@ export function createAiRouter({
           token: proposal.token,
           summary: proposal.summary,
           payload: proposal.payload,
+          details: proposal.details,
           toolCallId: proposal.toolCallId,
           expiresAt: proposal.expiresAt,
         };
@@ -246,13 +260,15 @@ export function createAiRouter({
       },
     ),
 
-    listConversations: os.listConversations.handler(async ({ context }) => {
+    listConversations: os.listConversations.handler(async ({ context, input }) => {
       const principal = context.user;
       if (!principal || principal.type !== "user") {
         throw new ORPCError("UNAUTHORIZED", { message: "Not authenticated" });
       }
       const rows = await conversations.listConversations({
         userId: principal.id,
+        limit: input?.limit ?? DEFAULT_CONVERSATION_LIST_LIMIT,
+        archived: input?.archived ?? false,
       });
       return { conversations: rows.map((r) => toConversationDto(r)) };
     }),
@@ -292,7 +308,7 @@ export function createAiRouter({
         userId: principal.id,
       });
       if (!conversation) {
-        throw new ORPCError("NOT_FOUND", { message: "Conversation not found" });
+        throw notFound({ what: "Conversation" });
       }
       const messages = await conversations.listMessages({
         conversationId: input.id,
@@ -319,9 +335,7 @@ export function createAiRouter({
             userId: principal.id,
           });
           if (!existing) {
-            throw new ORPCError("NOT_FOUND", {
-              message: "Conversation not found",
-            });
+            throw notFound({ what: "Conversation" });
           }
           model = await coerceConversationModel({
             integrations,
@@ -337,25 +351,9 @@ export function createAiRouter({
           permissionMode: input.permissionMode,
         });
         if (!row) {
-          throw new ORPCError("NOT_FOUND", {
-            message: "Conversation not found",
-          });
+          throw notFound({ what: "Conversation" });
         }
         return toConversationDto(row);
-      },
-    ),
-
-    archiveConversation: os.archiveConversation.handler(
-      async ({ context, input }) => {
-        const principal = context.user;
-        if (!principal || principal.type !== "user") {
-          throw new ORPCError("UNAUTHORIZED", { message: "Not authenticated" });
-        }
-        const archived = await conversations.archiveConversation({
-          id: input.id,
-          userId: principal.id,
-        });
-        return { archived };
       },
     ),
 
@@ -370,6 +368,20 @@ export function createAiRouter({
           userId: principal.id,
         });
         return { deleted };
+      },
+    ),
+
+    restoreConversation: os.restoreConversation.handler(
+      async ({ context, input }) => {
+        const principal = context.user;
+        if (!principal || principal.type !== "user") {
+          throw new ORPCError("UNAUTHORIZED", { message: "Not authenticated" });
+        }
+        const restored = await conversations.restoreConversation({
+          id: input.id,
+          userId: principal.id,
+        });
+        return { restored };
       },
     ),
 
@@ -444,7 +456,7 @@ export function createAiRouter({
     // ─── Skills (reusable prompt templates) ───────────────────────────────
 
     listSkills: os.listSkills.handler(async ({ input }) => {
-      // Skills are GLOBAL: everyone who can read skills sees the same catalogue
+      // Skills are GLOBAL: everyone who can read skills sees the same catalog
       // (no per-viewer scoping). Filtered to a target surface when requested.
       const skills = await skillResolver.list(input?.target);
       return { skills };
@@ -472,7 +484,8 @@ export function createAiRouter({
         allowAnyOwner,
       });
       if (!updated) {
-        throw new ORPCError("NOT_FOUND", {
+        throw notFound({
+          what: "Skill",
           message:
             "Skill not found, or you are not its author (builtin skills cannot be edited).",
         });

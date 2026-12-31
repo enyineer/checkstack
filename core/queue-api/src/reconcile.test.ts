@@ -24,8 +24,10 @@ function memoryQueue(): {
 
   const queue: Queue<TestPayload> = {
     enqueue: async () => "job",
-    consume: async () => {},
-    scheduleRecurring: async (data, options) => {
+    consume: async () => ({ close: async () => {} }),
+    movePending: async () => 0,
+    importPending: async () => {},
+    scheduleRecurring: async ({ data, options }) => {
       // The helper only ever schedules interval jobs (never cron).
       recurring.set(options.jobId, {
         data,
@@ -34,22 +36,23 @@ function memoryQueue(): {
       calls.scheduled.push(options.jobId);
       return options.jobId;
     },
-    cancelRecurring: async (jobId) => {
+    cancelRecurring: async ({ jobId }) => {
       recurring.delete(jobId);
       calls.cancelled.push(jobId);
     },
     listRecurringJobs: async () => [...recurring.keys()],
-    getRecurringJobDetails: async (jobId) => {
+    getRecurringJobDetails: async ({ jobId }) => {
       const job = recurring.get(jobId);
       return job
         ? { jobId, data: job.data, intervalSeconds: job.intervalSeconds }
         : undefined;
     },
     getInFlightCount: async () => 0,
-    testConnection: async () => {},
+    testConnection: async () => ({ ok: true, message: "ready" }),
     stop: async () => {},
     getStats: async () => ({
       pending: 0,
+      delayed: 0,
       processing: 0,
       completed: 0,
       failed: 0,
@@ -105,12 +108,10 @@ describe("reconcileRecurringJobs", () => {
   it("cancels owned jobs that are no longer desired", async () => {
     const { queue, recurring, calls } = memoryQueue();
     await queue.scheduleRecurring(
-      { ref: "gone" },
-      { jobId: "mine:gone", intervalSeconds: 30 },
+      { data: { ref: "gone" }, options: { jobId: "mine:gone", intervalSeconds: 30 } },
     );
     await queue.scheduleRecurring(
-      { ref: "keep" },
-      { jobId: "mine:keep", intervalSeconds: 30 },
+      { data: { ref: "keep" }, options: { jobId: "mine:keep", intervalSeconds: 30 } },
     );
 
     const result = await reconcileRecurringJobs({
@@ -128,12 +129,10 @@ describe("reconcileRecurringJobs", () => {
     const { queue, recurring } = memoryQueue();
     // Another plugin's job and the reconcile job itself - neither is "mine:".
     await queue.scheduleRecurring(
-      { ref: "other" },
-      { jobId: "other:x", intervalSeconds: 30 },
+      { data: { ref: "other" }, options: { jobId: "other:x", intervalSeconds: 30 } },
     );
     await queue.scheduleRecurring(
-      { ref: "reconcile" },
-      { jobId: "reconcile", intervalSeconds: 60 },
+      { data: { ref: "reconcile" }, options: { jobId: "reconcile", intervalSeconds: 60 } },
     );
 
     await reconcileRecurringJobs({ queue, desired: [], ownsJobId: owns });
@@ -144,8 +143,7 @@ describe("reconcileRecurringJobs", () => {
   it("cancels an owned orphan while scheduling a new desired job in one pass", async () => {
     const { queue, recurring, calls } = memoryQueue();
     await queue.scheduleRecurring(
-      { ref: "old" },
-      { jobId: "mine:old", intervalSeconds: 30 },
+      { data: { ref: "old" }, options: { jobId: "mine:old", intervalSeconds: 30 } },
     );
 
     const result = await reconcileRecurringJobs({

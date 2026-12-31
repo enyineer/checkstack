@@ -1,126 +1,141 @@
-import type {
-  CollectorRegistry,
-  Logger,
-  SafeDatabase,
-  VersionedRecord,
-} from "@checkstack/backend-api";
+import type { JobDefinition, SafeDatabase } from "@checkstack/backend-api";
+import type { CollectorRegistry } from "@checkstack/healthcheck-backend-api";
 import { withScopedTransaction } from "@checkstack/backend-api";
-import { sql } from "drizzle-orm";
+import { baselineAnalyzerJob } from "../jobs";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { CacheProvider } from "@checkstack/cache-api";
 import type { CatalogApi } from "@checkstack/catalog-common";
-import type { NotificationApi } from "@checkstack/notification-common";
-import type { InferClient } from "@checkstack/common";
-import type { HealthCheckApi, HealthCheckRunResult } from "@checkstack/healthcheck-common";
-import { getHealthResultMeta } from "@checkstack/healthcheck-common";
+import type { AnomalyProblems } from "../problems";
+import { countLabel, type InferClient, type Logger } from "@checkstack/common";
+import type { HealthCheckApi } from "@checkstack/healthcheck-common";
 import {
   ANOMALY_BASELINE_UPDATED,
   computeDominance,
   computeLinearRegressionSlope,
   computeMean,
   computeStdDev,
-  type AnomalyDirection,
-  type AnomalySettings,
+  baselineWindowMs,
+  collectorFieldPath,
+  collectorPathOwner,
   type FieldBaseline,
-  type PartialAnomalySettings,
 } from "@checkstack/anomaly-common";
-import type { QueueManager } from "@checkstack/queue-api";
 import type { SignalService } from "@checkstack/signal-common";
-import type { z } from "zod";
+import { z } from "zod";
 import * as schema from "../schema";
-import { AnomalyService, anomalyAssignmentKey } from "../service";
+import {
+  AnomalyService,
+  anomalyAssignmentKey,
+  parseAnomalyAssignmentKey,
+  type LoadedAnomalySettings,
+} from "../service";
+import {
+  instancesByType,
+  lookupSchemaInfo,
+  readCollectorFields,
+  type CollectorFields,
+  type FieldValue,
+} from "../collector-fields";
 import { evaluateDrift, loadExistingDriftRows } from "../drift-evaluator";
+import {
+  removeExpiredAnomalies,
+  settleOpenAnomalies,
+  type AnomalyLifecycleDeps,
+} from "../open-anomalies";
+import { createDirectAnomalyEntityWriter, type AnomalyEntityWriter } from "../anomaly-entity";
 import type { AnomalyCacheInvalidator } from "../router-cache";
 
-export const BASELINE_ANALYZER_QUEUE = "anomaly-baseline-analyzer";
+/**
+ * Stored run results (`HealthCheckRunResult`) span every past version of the
+ * run shape, so the analyzer reads only the fields it uses, each on its own: a
+ * field that is missing or malformed reads as absent instead of dropping the
+ * whole run.
+ */
+const RunResultRecordSchema = z.record(z.string(), z.unknown());
 
 /** Minimum data points required before any baseline is persisted (cold start). */
 const MIN_BASELINE_SAMPLES = 24;
 
-export async function setupBaselineAnalyzerJob({
+/** The hourly baseline analyzer, for `env.registerJob`. */
+export function createBaselineAnalyzerJob({
   db,
   cache,
   logger,
-  queueManager,
   healthCheckClient,
   signalService,
   catalogClient,
-  notificationClient,
+  problems,
   collectorRegistry,
   routerCache,
+  entityWriter = createDirectAnomalyEntityWriter({ db }),
 }: {
   db: SafeDatabase<typeof schema>;
   cache: CacheProvider;
   logger: Logger;
-  queueManager: QueueManager;
   healthCheckClient: InferClient<typeof HealthCheckApi>;
   signalService?: SignalService;
   catalogClient: InferClient<typeof CatalogApi>;
-  notificationClient: InferClient<typeof NotificationApi>;
+  /** The "Metric anomaly" problem handle confirmed and recovered anomalies are reported to. */
+  problems: AnomalyProblems;
   collectorRegistry: CollectorRegistry;
   /** Dropped by the drift evaluator after every anomaly-row write. */
   routerCache?: AnomalyCacheInvalidator;
-}) {
-  const queue = queueManager.getQueue(BASELINE_ANALYZER_QUEUE);
+  /** Routes drift writes that change the `anomaly` entity through it. */
+  entityWriter?: AnomalyEntityWriter;
+}): JobDefinition {
   const anomalyService = new AnomalyService(db);
+  const lifecycle: AnomalyLifecycleDeps = {
+    db,
+    entityWriter,
+    routerCache,
+    signalService,
+    problems,
+    catalogClient,
+    logger,
+  };
 
-  await queue.consume(
-    async (_job) => {
+  return {
+    ...baselineAnalyzerJob,
+    run: async () => {
       logger.debug("Running anomaly baseline analyzer background job...");
 
-      const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+      const startedAt = new Date();
 
-      const activeAssignments = await healthCheckClient.getRunsForAnalysis({
-        startDate: sevenDaysAgo,
-        limitPerAssignment: 200,
+      // Pure-DB reads, in one scoped transaction. A failure stops the run (the
+      // job retries): without the settings, values nobody watches would be
+      // evaluated and anomalies would be learned over the wrong period.
+      const settings = await withScopedTransaction({
+        db,
+        run: (tx) => anomalyService.loadAnomalySettings({ runner: tx }),
       });
-
-      // Batch fix: preload BOTH per-assignment config reads for ALL assignments
-      // set-based (one `inArray`/`OR` read each) under a SINGLE scoped
-      // transaction, instead of 2 standalone SELECTs per assignment (an N+1
-      // across the run). `getRunsForAnalysis` above is an RPC and stays OUTSIDE
-      // the transaction; only these two pure-DB reads run inside it.
-      let templateConfigs: Map<string, VersionedRecord<AnomalySettings>> =
-        new Map();
-      let assignmentConfigs: Map<
-        string,
-        VersionedRecord<PartialAnomalySettings>
-      > = new Map();
-      try {
-        const preload = await withScopedTransaction(db, async (tx) => {
-          const templates = await anomalyService.getAnomalyConfigsByIds({
-            configurationIds: activeAssignments.map((a) => a.configurationId),
-            runner: tx,
-          });
-          const assignments =
-            await anomalyService.getAnomalyAssignmentConfigsByKeys({
-              keys: activeAssignments.map((a) => ({
-                systemId: a.systemId,
-                configurationId: a.configurationId,
-              })),
-              runner: tx,
-            });
-          return { templates, assignments };
-        });
-        templateConfigs = preload.templates;
-        assignmentConfigs = preload.assignments;
-      } catch (error) {
+      if (settings.unreadable.size > 0) {
         logger.warn(
-          "Failed to preload anomaly configs for baseline analysis; proceeding without config overrides",
-          error,
+          `The anomaly settings of ${countLabel({ count: settings.unreadable.size, singular: "health check" })} cannot be read, skipping: ${[...settings.unreadable].join(", ")}`,
         );
       }
 
+      const activeAssignments = await healthCheckClient.getRunsForAnalysis({
+        ...learningPeriods({ settings, now: startedAt }),
+        limitPerAssignment: 200,
+        sample: "even",
+      });
+
+      /** The check items each active slice measures, by {@link sliceKey}. */
+      const measuredItems = new Map<string, Set<string>>();
+      /** Active slices with a run in the learned period, and their assignments. */
+      const running = new Set<string>();
+      const activeKeys = new Set(
+        activeAssignments.map((assignment) => assignmentKey(assignment)),
+      );
+
       for (const assignment of activeAssignments) {
+        if (settings.unreadable.has(assignment.configurationId)) continue;
         // Per-assignment configuration comes from the batch preload above,
         // reused across every per-environment fan-out within this assignment.
-        // Missing ids fall back to the default template (see
-        // getAnomalyConfigsByIds); a missing assignment override is `undefined`.
-        const templateConfig = templateConfigs.get(
-          assignment.configurationId,
-        )?.data;
-        const assignmentConfig = assignmentConfigs.get(
+        // A missing record means the defaults.
+        const templateConfig = settings.templates.get(assignment.configurationId);
+        const assignmentConfig = settings.assignments.get(
           anomalyAssignmentKey(assignment.systemId, assignment.configurationId),
-        )?.data;
+        );
 
         // Fan out per environment so each env gets its own baseline. `null`
         // is the env-less slice (no environment membership) — preserved as a
@@ -131,9 +146,16 @@ export async function setupBaselineAnalyzerJob({
         const runsByEnv = groupRunsByEnvironment(assignment.runs);
 
         for (const [environmentId, envRuns] of runsByEnv) {
-          const fieldValues: Record<string, (string | boolean | number)[]> = {};
+          running.add(assignmentKey(assignment));
+          running.add(sliceKey({ ...assignment, environmentId }));
+          const fieldValues: Record<string, FieldValue[]> = {};
           const fieldCollectorIds: Record<string, string> = {};
           const fieldNames: Record<string, string> = {};
+
+          // The newest run that got as far as the check items says which items
+          // the check has now. Older runs may hold items that were removed.
+          const itemsPerRun = envRuns.map((run) => readRunItems(run.result));
+          const current = instancesByType(itemsPerRun.find((items) => items.length > 0) ?? []);
 
           // `getRunsForAnalysis` returns runs in DESCENDING timestamp order.
           // Iterate in reverse so per-field arrays end up chronologically
@@ -142,7 +164,9 @@ export async function setupBaselineAnalyzerJob({
             const row = envRuns[i];
             if (!row.result) continue;
 
-            const result = row.result as HealthCheckRunResult;
+            const parsed = RunResultRecordSchema.safeParse(row.result);
+            if (!parsed.success) continue;
+            const result = parsed.data;
 
             if (typeof result.latencyMs === "number") {
               const fullPath = "latencyMs";
@@ -150,31 +174,53 @@ export async function setupBaselineAnalyzerJob({
               fieldValues[fullPath].push(result.latencyMs);
             }
 
-            const collectors = result.metadata?.collectors;
-            if (!collectors) continue;
+            const items = itemsPerRun[i] ?? [];
+            const inThisRun = instancesByType(items);
+            for (const { instanceId, collectorId, values } of items) {
+              const instances = current.get(collectorId);
+              if (!instances) continue;
+              const several = instances.size > 1;
+              // Values of another item belong to this one only when it replaced
+              // the other: both were the single item of their type.
+              const replaced = !several && inThisRun.get(collectorId)?.size === 1;
+              if (!instances.has(instanceId) && !replaced) continue;
 
-            for (const collectorData of Object.values(collectors)) {
-              if (typeof collectorData !== "object" || collectorData === null) continue;
-              const data = collectorData as Record<string, unknown>;
-              const realCollectorId = data._collectorId;
-              if (typeof realCollectorId !== "string") continue;
-
-              for (const [fieldName, value] of Object.entries(data)) {
-                if (fieldName === "_collectorId" || fieldName.startsWith("_")) continue;
-                if (
-                  typeof value !== "number" &&
-                  typeof value !== "string" &&
-                  typeof value !== "boolean"
-                ) {
-                  continue;
-                }
-                const fullPath = `collectors.${realCollectorId}.${fieldName}`;
+              for (const { fieldName, value } of values) {
+                const fullPath = collectorFieldPath({
+                  collectorId,
+                  instanceId: several ? instanceId : undefined,
+                  fieldName,
+                });
                 if (!fieldValues[fullPath]) fieldValues[fullPath] = [];
                 fieldValues[fullPath].push(value);
-                fieldCollectorIds[fullPath] = realCollectorId;
+                fieldCollectorIds[fullPath] = collectorId;
                 fieldNames[fullPath] = fieldName;
               }
             }
+          }
+
+          if (current.size > 0) {
+            const owners = new Set(
+              [...current].flatMap(([collectorId, instances]) =>
+                [...instances].map((instanceId) =>
+                  collectorPathOwner({
+                    fieldPath: collectorFieldPath({
+                      collectorId,
+                      instanceId: instances.size > 1 ? instanceId : undefined,
+                      fieldName: "",
+                    }),
+                  }),
+                ),
+              ),
+            );
+            measuredItems.set(sliceKey({ ...assignment, environmentId }), owners);
+            await removeStaleBaselines({
+              db,
+              systemId: assignment.systemId,
+              configurationId: assignment.configurationId,
+              environmentId,
+              owners,
+            });
           }
 
           // Pass 1 (pure CPU): compute each field's baseline stats and collect
@@ -286,23 +332,20 @@ export async function setupBaselineAnalyzerJob({
             // so a per-env baseline never shadows another env's cached entry.
             const cacheKey = `baseline:${assignment.configurationId}:${assignment.systemId}:${environmentId ?? "<none>"}:${f.path}`;
             await cache.set(
-              cacheKey,
-              {
+              { key: cacheKey, value: {
                 ...f.baseline,
                 computedAt: f.baseline.computedAt.toISOString(),
-              },
-              1000 * 60 * 60 * 24,
+              }, ttlMs: 1000 * 60 * 60 * 24 },
             );
 
             if (signalService && f.isNumeric) {
-              await signalService.broadcast(ANOMALY_BASELINE_UPDATED, {
-                systemId: assignment.systemId,
-                configurationId: assignment.configurationId,
-                environmentId,
-                fieldPath: f.path,
-                mean: f.baseline.mean,
-                stdDev: f.baseline.stdDev,
-                sampleCount: f.baseline.sampleCount,
+              await signalService.broadcast({
+                signal: ANOMALY_BASELINE_UPDATED,
+                payload: {
+                  systemId: assignment.systemId,
+                  configurationId: assignment.configurationId,
+                  environmentId,
+                },
               });
             }
           }
@@ -341,7 +384,7 @@ export async function setupBaselineAnalyzerJob({
               db,
               logger,
               catalogClient,
-              notificationClient,
+              problems,
               signalService,
               routerCache,
               systemId: assignment.systemId,
@@ -359,38 +402,137 @@ export async function setupBaselineAnalyzerJob({
               templateConfig,
               assignmentConfig,
               existingDriftRows,
+              entityWriter,
             });
           }
         }
       }
 
+      // Backstop for everything no run can end: detection that was turned off,
+      // checks and check items that are gone.
+      await settleOpenAnomalies({
+        ...lifecycle,
+        collectorRegistry,
+        loadSettings: async () => settings,
+        isMeasured: (row) => {
+          // Opened while this job ran: what it knows may be older.
+          if (row.startedAt >= startedAt) return true;
+          if (!activeKeys.has(assignmentKey(row))) return false;
+          // The check runs, but for a whole period not in this environment.
+          if (running.has(assignmentKey(row)) && !running.has(sliceKey(row))) return false;
+          const owners = measuredItems.get(sliceKey(row));
+          const owner = collectorPathOwner({ fieldPath: row.fieldPath });
+          return !owners || !owner || owners.has(owner);
+        },
+      });
+      const { removed } = await removeExpiredAnomalies({ db, routerCache });
+      if (removed > 0) {
+        logger.debug(
+          `Removed ${countLabel({ count: removed, singular: "recovered anomaly", plural: "recovered anomalies" })} from the history`,
+        );
+      }
+
       logger.debug("Anomaly baselines successfully recomputed.");
     },
-    {
-      consumerGroup: "anomaly-workers",
-    },
-  );
-
-  // Schedule to run every hour
-  await queue.scheduleRecurring(
-    { trigger: "scheduled" },
-    {
-      jobId: "hourly-baseline-analysis",
-      cronPattern: "0 * * * *",
-    },
-  );
-
-  logger.debug("Anomaly baseline analyzer job scheduled.");
+  };
 }
 
-interface SchemaInfo {
-  direction?: AnomalyDirection;
-  sensitivity?: number;
-  confirmationWindow?: number;
-  driftEnabled?: boolean;
-  driftThreshold?: number;
-  minAbsoluteDelta?: number;
-  minRelativeDelta?: number;
+const DEFAULT_PERIOD_MS = baselineWindowMs({ window: undefined });
+
+/** The period to learn from: the default, and every check or system that differs. */
+export function learningPeriods({
+  settings,
+  now,
+}: {
+  settings: Pick<LoadedAnomalySettings, "templates" | "assignments">;
+  now: Date;
+}): {
+  startDate: Date;
+  periods: { configurationId: string; systemId?: string; startDate: Date }[];
+} {
+  const before = (ms: number) => new Date(now.getTime() - ms);
+  const periods: ReturnType<typeof learningPeriods>["periods"] = [];
+  for (const [configurationId, { baselineWindow }] of settings.templates) {
+    const ms = baselineWindowMs({ window: baselineWindow });
+    if (ms !== DEFAULT_PERIOD_MS) periods.push({ configurationId, startDate: before(ms) });
+  }
+  for (const [key, { baselineWindow }] of settings.assignments) {
+    if (baselineWindow === undefined) continue;
+    periods.push({
+      ...parseAnomalyAssignmentKey(key),
+      startDate: before(baselineWindowMs({ window: baselineWindow })),
+    });
+  }
+  return { startDate: before(DEFAULT_PERIOD_MS), periods };
+}
+
+/** The check items of one stored run, whatever version wrote it. */
+function readRunItems(stored: unknown): CollectorFields[] {
+  const result = RunResultRecordSchema.safeParse(stored);
+  const metadata = RunResultRecordSchema.safeParse(result.data?.metadata);
+  const collectors = RunResultRecordSchema.safeParse(metadata.data?.collectors);
+  return collectors.success ? readCollectorFields(collectors.data) : [];
+}
+
+const assignmentKey = ({
+  systemId,
+  configurationId,
+}: {
+  systemId: string;
+  configurationId: string;
+}) => anomalyAssignmentKey(systemId, configurationId);
+
+const sliceKey = ({
+  systemId,
+  configurationId,
+  environmentId,
+}: {
+  systemId: string;
+  configurationId: string;
+  environmentId: string | null;
+}) => JSON.stringify([systemId, configurationId, environmentId]);
+
+/**
+ * Drop the baselines of check items the check does not have anymore (or keeps
+ * under another path since a second item of the type was added), or charts would
+ * go on showing them as what is usual.
+ */
+async function removeStaleBaselines({
+  db,
+  systemId,
+  configurationId,
+  environmentId,
+  owners,
+}: {
+  db: SafeDatabase<typeof schema>;
+  systemId: string;
+  configurationId: string;
+  environmentId: string | null;
+  owners: ReadonlySet<string>;
+}): Promise<void> {
+  const stored = await db
+    .select({ id: schema.anomalyBaselines.id, fieldPath: schema.anomalyBaselines.fieldPath })
+    .from(schema.anomalyBaselines)
+    .where(
+      and(
+        eq(schema.anomalyBaselines.systemId, systemId),
+        eq(schema.anomalyBaselines.configurationId, configurationId),
+        environmentId === null
+          ? isNull(schema.anomalyBaselines.environmentId)
+          : eq(schema.anomalyBaselines.environmentId, environmentId),
+      ),
+    );
+  const stale = stored.filter(({ fieldPath }) => {
+    const owner = collectorPathOwner({ fieldPath });
+    return owner !== "" && !owners.has(owner);
+  });
+  if (stale.length === 0) return;
+  await db.delete(schema.anomalyBaselines).where(
+    inArray(
+      schema.anomalyBaselines.id,
+      stale.map(({ id }) => id),
+    ),
+  );
 }
 
 /**
@@ -422,32 +564,4 @@ function groupRunsByEnvironment(
     bucket.push(run);
   }
   return groups;
-}
-
-function lookupSchemaInfo({
-  collectorRegistry,
-  collectorId,
-  fieldName,
-}: {
-  collectorRegistry: CollectorRegistry;
-  collectorId: string;
-  fieldName: string;
-}): SchemaInfo {
-  const collector = collectorRegistry.getCollector(collectorId);
-  if (!collector) return {};
-  const collectorSchema = collector.collector.result.schema;
-  if (!("shape" in collectorSchema)) return {};
-  const shape = collectorSchema.shape as Record<string, z.ZodTypeAny>;
-  const fieldSchema = shape[fieldName];
-  if (!fieldSchema) return {};
-  const meta = getHealthResultMeta(fieldSchema);
-  return {
-    direction: meta?.["x-anomaly-direction"],
-    sensitivity: meta?.["x-anomaly-sensitivity"],
-    confirmationWindow: meta?.["x-anomaly-confirmation-window"],
-    driftEnabled: meta?.["x-anomaly-drift-enabled"],
-    driftThreshold: meta?.["x-anomaly-drift-threshold"],
-    minAbsoluteDelta: meta?.["x-anomaly-min-absolute-delta"],
-    minRelativeDelta: meta?.["x-anomaly-min-relative-delta"],
-  };
 }

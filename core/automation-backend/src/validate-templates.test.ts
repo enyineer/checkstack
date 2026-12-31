@@ -1,46 +1,42 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { Versioned } from "@checkstack/backend-api";
+import { Versioned, defineHook } from "@checkstack/common";
 import type { AutomationTemplate } from "@checkstack/automation-common";
 import { createActionRegistry } from "./action-registry";
 import { createTriggerRegistry } from "./trigger-registry";
 import { createArtifactTypeRegistry } from "./artifact-type-registry";
-import type {
-  ActionDefinition,
-  TriggerDefinition,
-} from "./action-types";
-import { createHook } from "@checkstack/backend-api";
 import { validateTemplates } from "./validate-templates";
+import { defineAction, defineTrigger } from "@checkstack/automation-backend-api";
 
 // ─── Fixtures: a registry seeded with `core.log` + `core.system_degraded` ──
 
-const logAction: ActionDefinition<{ message: string }, void> = {
+const logAction = defineAction({
   id: "log",
-  displayName: "Log",
+  label: "Log",
   category: "Test",
-  config: new Versioned({ version: 1, schema: z.object({ message: z.string() }) }),
-  execute: async () => ({ success: true }),
-};
+  config: new Versioned({ version: 1, schema: z.object({ message: z.string().max(1000).describe("Message") }) }),
+  execute: async () => ({ ok: true }),
+});
 
-const degradedHook = createHook<{ systemId: string }>("core.system_degraded");
-const degradedTrigger: TriggerDefinition<{ systemId: string }> = {
+const degradedHook = defineHook({ plugin: { pluginId: "core" }, id: "system-degraded", payload: z.custom<{ systemId: string }>() });
+const degradedTrigger = defineTrigger({
   id: "system_degraded",
-  displayName: "System Degraded",
+  label: "System Degraded",
   category: "Test",
   payloadSchema: z.object({ systemId: z.string() }),
   hook: degradedHook,
-  contextKey: (p) => p.systemId,
-};
+  contextKey: ({ payload: p }) => p.systemId,
+});
 
 function seededRegistries() {
   const actionRegistry = createActionRegistry();
   actionRegistry.register(
-    logAction as ActionDefinition<unknown, unknown>,
+    logAction,
     { pluginId: "core" } as never,
   );
   const triggerRegistry = createTriggerRegistry();
   triggerRegistry.register(
-    degradedTrigger as TriggerDefinition<unknown, unknown>,
+    degradedTrigger,
     { pluginId: "core" } as never,
   );
   return { actionRegistry, triggerRegistry, artifactTypeRegistry: createArtifactTypeRegistry() };

@@ -104,3 +104,50 @@ export function isClientRejection(
     error instanceof ORPCError && error.status >= 400 && error.status < 500
   );
 }
+
+/**
+ * SQLSTATE classes and codes that say "the database cannot answer right now":
+ * connection exceptions (08), too few resources such as connections or memory
+ * (53), a canceled statement or a statement timeout (57014), a server that
+ * starts or stops (57P01 to 57P03) and a lock that was not free in time (55P03).
+ */
+const PG_UNAVAILABLE = /^(08|53)[0-9A-Z]{3}$|^57014$|^57P0[123]$|^55P03$/;
+
+/** What the driver itself says when it gets no connection or loses it: these errors have no code. */
+const DRIVER_UNAVAILABLE =
+  /^(timeout exceeded when trying to connect|Connection terminated|Query read timeout|Client has encountered a connection error)/;
+
+const errorLinkSchema = z.object({
+  /** A driver's code may be a number or missing: then only the message counts. */
+  code: z.unknown().optional().transform((code) => (typeof code === "string" ? code : "")),
+  message: z.unknown().optional().transform((message) => (typeof message === "string" ? message : "")),
+  cause: z.unknown().optional(),
+});
+
+/** Longest chain of causes to follow: a cycle must end. */
+const MAX_CAUSES = 5;
+
+/**
+ * A query that failed because the database is slow or away, as a 503. It is not
+ * a fault of the request, and trying again is right: a 500 says "broken" to an
+ * API client and to the page, which then does not wait for the server.
+ *
+ * Undefined for every other error. The driver's text stays in `cause`.
+ */
+export function mapDatabaseUnavailable(error: unknown): ORPCError<string, unknown> | undefined {
+  if (error instanceof ORPCError) return undefined;
+  let link: unknown = error;
+  for (let depth = 0; depth < MAX_CAUSES; depth++) {
+    const parsed = errorLinkSchema.safeParse(link);
+    if (!parsed.success) return undefined;
+    const { code, message, cause } = parsed.data;
+    if (PG_UNAVAILABLE.test(code) || DRIVER_UNAVAILABLE.test(message)) {
+      return new ORPCError("SERVICE_UNAVAILABLE", {
+        message: "The database does not answer right now. Try again in a moment.",
+        cause: error,
+      });
+    }
+    link = cause;
+  }
+  return undefined;
+}

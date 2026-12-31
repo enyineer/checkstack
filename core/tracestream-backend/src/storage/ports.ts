@@ -1,3 +1,5 @@
+import type { ReadScope } from "@checkstack/common";
+import type { OutboxExecutor } from "@checkstack/backend-api";
 /**
  * Storage PORTS: the ONLY surface the jobs, ingest and API areas see. Every
  * type here is a pure domain type (drawn from `@checkstack/tracestream-common`
@@ -18,6 +20,9 @@ import type {
   RecordImportantEventInput,
   SearchTraces,
   SearchTracesResult,
+  SearchTracesAcrossStreams,
+  StreamTraceSummary,
+  MultiStreamTraceCursor,
   StreamForPicker,
   TraceOpBucket,
   TraceOperationInfo,
@@ -34,6 +39,7 @@ import type {
   LinkedStreamStatus,
 } from "@checkstack/telemetry-common";
 import type { DecisionCandidate } from "./decision";
+import type { TraceOperationKey } from "./search-terms";
 
 // ===========================================================================
 // SHARED DOMAIN INPUT / ROW TYPES
@@ -83,6 +89,20 @@ export interface SummaryFlushInput {
   hasError: boolean;
   rootServiceName: string | null;
   rootSpanName: string | null;
+  /** When the spans arrived (platform clock). */
+  receivedAt: Date;
+  /** The distinct services and operations of these spans (what search finds). */
+  operations: TraceOperationKey[];
+}
+
+/** What is already stored of a trace (see {@link TraceSummaryStore.storedTraces}). */
+export interface StoredTrace {
+  /** Every span that arrived, also those the cap did not store. */
+  spanCount: number;
+  /** Whether its first (parentless) span arrived. */
+  hasRoot: boolean;
+  /** Whether a failed span arrived. */
+  hasError: boolean;
 }
 
 /**
@@ -124,8 +144,10 @@ export interface InsertedSpanKey {
 
 /** Over-cap drops from a {@link ServiceOpCatalogStore.touch}, for events. */
 export interface CatalogDrops {
-  droppedServices: number;
-  droppedOperations: number;
+  /** Services past the cap, with every operation of them. */
+  droppedServices: ReadonlySet<string>;
+  /** Service (known) -> its operations past the cap. */
+  droppedOperations: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
 /** A stream's denormalized activity row (overview + silence detection). */
@@ -175,12 +197,23 @@ export interface TraceWindowLatency {
 export interface StreamStore {
   /** Every stream's id + defaulted policy (maintenance jobs iterate these). */
   listPolicies(): Promise<StreamPolicy[]>;
-  list(): Promise<TraceStream[]>;
-  listForPicker(): Promise<StreamForPicker[]>;
+  /** `scope`: the caller's read scope, applied in the query (absent = every stream). */
+  list(args?: { scope?: ReadScope }): Promise<TraceStream[]>;
+  listForPicker(args?: { scope?: ReadScope }): Promise<StreamForPicker[]>;
+  /** Id, name and environment of every stream (multi-stream scope resolution). */
+  listForScope(): Promise<
+    { id: string; name: string; environmentId: string | null }[]
+  >;
   get(args: { id: string }): Promise<TraceStream | null>;
+  /**
+   * Keep the stream from being deleted until the running transaction ends; false
+   * when it is gone, so a flush writes nothing for it.
+   */
+  lock(args: { id: string }): Promise<boolean>;
   create(args: {
     name: string;
     description?: string | null;
+    environmentId?: string | null;
     config?: TraceStreamConfigInput;
   }): Promise<TraceStream>;
   /** Merge `config` over the stored policy and re-parse; null when not found. */
@@ -188,10 +221,12 @@ export interface StreamStore {
     id: string;
     name?: string;
     description?: string | null;
+    environmentId?: string | null;
     config?: TraceStreamConfigInput;
   }): Promise<TraceStream | null>;
   /** Delete the stream ROW only (the data cascade is the per-port sweeps). */
-  delete(args: { id: string }): Promise<void>;
+  /** Resolves true when a row was deleted, false when no such stream existed. */
+  delete(args: { id: string }): Promise<boolean>;
 }
 
 /** Raw stored spans of retained (or in-flight) traces. */
@@ -203,9 +238,19 @@ export interface SpanStore {
    * inserted, so the caller can fold aggregates over exactly the new spans.
    */
   insertSpans(args: { spans: InsertSpanInput[] }): Promise<InsertedSpanKey[]>;
+  /** Which of these spans are stored already. */
+  listStoredKeys(args: {
+    streamId: string;
+    keys: InsertedSpanKey[];
+  }): Promise<InsertedSpanKey[]>;
+  /**
+   * The spans of a trace, oldest first: at most `limit`, with first steps and
+   * failures preferred when there are more.
+   */
   listSpansForTrace(args: {
     streamId: string;
     traceId: string;
+    limit: number;
   }): Promise<TraceSpan[]>;
   /** Delete every span of the given trace ids (hot-sweep of unretained traces). */
   deleteSpansOfTraces(args: {
@@ -227,23 +272,37 @@ export interface SpanStore {
 
 /** Lightweight per-trace summaries: the search index + decision surface. */
 export interface TraceSummaryStore {
-  upsertFromFlush(args: { summaries: SummaryFlushInput[] }): Promise<void>;
   /**
-   * Undecided traces (`retained IS NULL`) whose last span landed at/before
-   * `olderThan` (settled past the completion grace). Returns the decision
-   * projection, oldest first, capped at `limit`.
+   * Fold a flush into the summaries. A trace that was sampled out and now turns
+   * out to have failed or to take longer becomes undecided again.
+   */
+  upsertFromFlush(args: { summaries: SummaryFlushInput[] }): Promise<void>;
+  /** What is stored of these traces so far; unknown ones are absent. */
+  storedTraces(args: {
+    streamId: string;
+    traceIds: string[];
+  }): Promise<Map<string, StoredTrace>>;
+  /**
+   * Undecided traces (`retained IS NULL`) whose last span ended AND arrived
+   * at/before `olderThan` (settled past the completion grace). Returns the
+   * decision projection, oldest first, capped at `limit`.
    */
   listUndecidedReadyForDecision(args: {
     streamId: string;
     olderThan: Date;
     limit: number;
   }): Promise<DecisionCandidate[]>;
-  /** Set the tail-sampling verdict for a batch of trace ids in one stream. */
+  /**
+   * Set the tail-sampling verdict for a batch of trace ids in one stream. A trace
+   * that received a span after `settledBefore` is skipped: the verdict does not
+   * know that span, so the next pass decides again.
+   */
   markDecided(args: {
     streamId: string;
     traceIds: string[];
     retained: boolean;
     decidedAt: Date;
+    settledBefore: Date;
   }): Promise<void>;
   /**
    * Count already-decided-RETAINED traces per start-hour for the given hour
@@ -255,6 +314,27 @@ export interface TraceSummaryStore {
     hourStarts: Date[];
   }): Promise<Map<number, number>>;
   searchSummaries(args: SearchTraces): Promise<SearchTracesResult>;
+  /**
+   * Keyset search over SEVERAL streams (the Signals explorer). The caller has
+   * already narrowed `streamIds` to the readable ones.
+   */
+  searchSummariesInStreams(
+    args: Omit<SearchTracesAcrossStreams, "streamIds" | "systemIds"> & {
+      streamIds: string[];
+    },
+  ): Promise<{
+    traces: StreamTraceSummary[];
+    nextCursor: MultiStreamTraceCursor | null;
+  }>;
+  /**
+   * Traces that STARTED in `[from, to)` across several streams, with how many
+   * contain an error: ONE grouped query on `trace_summaries_stream_start_idx`.
+   */
+  countSummariesInStreams(args: {
+    streamIds: string[];
+    from: Date;
+    to: Date;
+  }): Promise<{ streamId: string; total: number; errors: number }[]>;
   getSummary(args: {
     streamId: string;
     traceId: string;
@@ -262,6 +342,8 @@ export interface TraceSummaryStore {
   /** Cross-stream jump-to-trace: every stream holding this trace id. */
   findByTraceId(args: {
     traceId: string;
+    /** The caller's read scope over streams, applied in the query. */
+    scope?: ReadScope;
   }): Promise<{ streamId: string; summary: TraceSummary }[]>;
   /**
    * Unretained trace ids whose last span is older than `cutoff` and whose
@@ -322,7 +404,11 @@ export interface OpBucketStore {
     minuteCutoff: Date;
     batchSize?: number;
   }): Promise<number>;
-  /** Aggregate the tier's buckets for a `(service?, op?)` selection over `[from,to)`. */
+  /**
+   * Aggregate a `(service?, op?)` selection over `[from,to)` into buckets of
+   * `grain`. Hour grain reads both tiers (a bucket is in exactly one of them) and
+   * counts the hour that contains `from` whole.
+   */
   queryBuckets(args: {
     streamId: string;
     serviceName?: string;
@@ -345,11 +431,10 @@ export interface OpBucketStore {
     spanName?: string;
     from: Date;
     to: Date;
-    grain: BucketGrain;
   }): Promise<TraceWindowLatency>;
   /**
-   * SUM of span + error counts across a `[from, to)` window at one tier, computed
-   * ENTIRELY in SQL (`SUM(...)`). The health window collector and the error-spike
+   * SUM of span + error counts across a `[from, to)` window over both tiers (the
+   * hourly one from the hour containing `from`), computed ENTIRELY in SQL (`SUM(...)`). The health window collector and the error-spike
    * detection need only these two integers; going through {@link queryBuckets}
    * would fetch every bucket's t-digest blob and run `mergeTDigestStates` +
    * `percentileFromState` per bucket only to discard all of it - a real hot-path
@@ -360,7 +445,6 @@ export interface OpBucketStore {
     streamId: string;
     from: Date;
     to: Date;
-    grain: BucketGrain;
   }): Promise<{ spanCount: number; errorSpanCount: number }>;
   /** Top services by span volume since `since` (overview). */
   topServices(args: {
@@ -381,8 +465,9 @@ export interface ServiceOpCatalogStore {
   /**
    * Fold sightings into the catalog, enforcing `serviceCap` /
    * `operationCapPerService`: a sighting that would introduce a NEW service (or
-   * a new operation for a service) past its cap is dropped. Returns the drop
-   * counts so the caller can record cap-exceeded important events.
+   * a new operation for a service) past its cap is dropped. Returns what was
+   * dropped, so the caller can count it as "(other)" and record cap-exceeded
+   * important events.
    */
   touch(args: {
     streamId: string;
@@ -413,7 +498,8 @@ export interface ActivityStore {
   touch(args: {
     streamId: string;
     receivedAt: Date;
-    rateEstimate: number;
+    /** How many spans this flush received. They count into the per-minute rate. */
+    received: number;
     droppedSpans?: number;
     droppedTraces?: number;
   }): Promise<void>;
@@ -479,19 +565,44 @@ export interface SystemLinkStore {
   }): Promise<void>;
   /**
    * Streams linked to one system, id+name, for the catalog system page. `id` is
-   * the STREAM id (the field the `listKey` RLAC filter keys on).
+   * the STREAM id (the id the caller's read scope is applied to).
    */
-  listStreamsForSystem(args: { systemId: string }): Promise<LinkedStream[]>;
+  listStreamsForSystem(args: {
+    systemId: string;
+    /** The caller's read scope over streams, applied in the query. */
+    scope?: ReadScope;
+  }): Promise<LinkedStream[]>;
+  /**
+   * The systems each stream is linked to (ONE set-based query): the `parentsOf`
+   * half of the team-access inheritance edge. Unlinked streams are absent.
+   */
+  listSystemIdsByStreams(args: {
+    streamIds: string[];
+  }): Promise<Map<string, string[]>>;
+  /**
+   * The streams linked to each system (ONE set-based query): the `childrenOf`
+   * half of the inheritance edge. Systems without a stream are absent.
+   */
+  listStreamIdsBySystems(args: {
+    systemIds: string[];
+  }): Promise<Map<string, string[]>>;
+  /**
+   * Drop every link to a deleted catalog system, so a stream is not left
+   * inheriting through a system that no longer exists. Returns the ids of the streams whose links were removed.
+   */
+  removeLinksForSystem(args: { systemId: string }): Promise<string[]>;
   /**
    * Bulk signal-state lookup for the dashboard: for every stream linked to ANY
    * of `systemIds`, its name, the subset of the requested systems it links to,
    * and its newest important event at/after `since` (the 24h window) if any.
    * Computed set-based across all streams (no per-stream N+1). `id` is the
-   * STREAM id (listKey).
+   * STREAM id.
    */
   listLinkedStreamStatuses(args: {
     systemIds: string[];
     since: Date;
+    /** The caller's read scope over streams, applied in the query. */
+    scope?: ReadScope;
   }): Promise<LinkedStreamStatus[]>;
   deleteAllForStream(args: { streamId: string }): Promise<void>;
 }
@@ -503,11 +614,24 @@ export interface SystemLinkStore {
  * port surface (no drizzle runner leaks to the caller).
  */
 export interface FlushPorts {
-  spans: Pick<SpanStore, "insertSpans">;
-  summaries: Pick<TraceSummaryStore, "upsertFromFlush">;
+  streams: Pick<StreamStore, "lock">;
+  spans: Pick<SpanStore, "insertSpans" | "listStoredKeys">;
+  summaries: Pick<TraceSummaryStore, "upsertFromFlush" | "storedTraces">;
   opBuckets: Pick<OpBucketStore, "foldSpans">;
   serviceOps: Pick<ServiceOpCatalogStore, "touch">;
   activity: Pick<ActivityStore, "touch">;
+}
+
+/**
+ * The ports a stream WRITE composes with its lifecycle event, each bound to ONE
+ * shared transaction (see {@link Storage.withWriteTransaction}). `tx` is the
+ * opaque handle of that transaction: pass it to `emitResourceLifecycle` so the
+ * outbox event row commits or rolls back with the write.
+ */
+export interface WritePorts {
+  tx: OutboxExecutor;
+  streams: StreamStore;
+  systemLinks: SystemLinkStore;
 }
 
 /** The full port set returned by `createStorage`. */
@@ -522,12 +646,21 @@ export interface Storage {
   systemLinks: SystemLinkStore;
   /** Cascade every stream-scoped table's `deleteAllForStream` (data only). */
   deleteStreamData(args: { streamId: string }): Promise<void>;
+  /** Remove the rows of streams that no longer exist. */
+  deleteOrphanedStreamData(): Promise<void>;
   /**
    * Run a flush's writes in ONE transaction: `fn` receives write ports bound to
    * the transaction, so either every write commits or none do. The caller never
-   * sees the transaction runner (drizzle stays behind the ports). The returned
-   * `ServiceOpCatalogStore.touch` drop counts are only valid AFTER the
-   * transaction commits, so read them from `fn`'s captured result post-return.
+   * sees the transaction runner (drizzle stays behind the ports). Resolves to
+   * what `fn` returned, after the commit.
    */
-  withFlushTransaction(fn: (ports: FlushPorts) => Promise<void>): Promise<void>;
+  withFlushTransaction<R>(fn: (ports: FlushPorts) => Promise<R>): Promise<R>;
+  /**
+   * Run a stream/link write PLUS its outbox lifecycle event in ONE transaction:
+   * `fn` receives write ports bound to the transaction and the `tx` handle to
+   * record the event through. The transaction commits only when `fn` resolves,
+   * so a write that throws leaves no event and an event is never left behind a
+   * rolled-back write. Do side effects outside the database AFTER this resolves.
+   */
+  withWriteTransaction<R>(fn: (ports: WritePorts) => Promise<R>): Promise<R>;
 }

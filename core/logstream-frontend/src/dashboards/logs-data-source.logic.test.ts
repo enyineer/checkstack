@@ -115,11 +115,14 @@ describe("flattenAttributes", () => {
         },
       }),
     ).toEqual({
-      "http.method": "GET",
-      "http.status": "500",
-      tags: '["a","b"]',
-      ok: "true",
-      none: "",
+      shown: {
+        "http.method": "GET",
+        "http.status": "500",
+        tags: '["a","b"]',
+        ok: "true",
+        none: "",
+      },
+      omitted: 0,
     });
   });
 
@@ -127,11 +130,12 @@ describe("flattenAttributes", () => {
     const many = Object.fromEntries(
       Array.from({ length: 30 }, (_, i) => [`k${i}`, i]),
     );
-    expect(Object.keys(flattenAttributes({ attributes: many }) ?? {})).toHaveLength(20);
+    const capped = flattenAttributes({ attributes: many });
+    expect(Object.keys(capped?.shown ?? {})).toHaveLength(20);
+    expect(capped?.omitted).toBe(10);
     expect(flattenAttributes({ attributes: many, max: 3 })).toEqual({
-      k0: "0",
-      k1: "1",
-      k2: "2",
+      shown: { k0: "0", k1: "1", k2: "2" },
+      omitted: 27,
     });
     expect(flattenAttributes({ attributes: null })).toBeUndefined();
     expect(flattenAttributes({ attributes: {} })).toBeUndefined();
@@ -141,6 +145,7 @@ describe("flattenAttributes", () => {
 describe("eventsToLogsFrame", () => {
   test("maps events to log entries", () => {
     const frame = eventsToLogsFrame({
+      hasMore: false,
       events: [
         event({
           id: "7",
@@ -166,6 +171,33 @@ describe("eventsToLogsFrame", () => {
         { id: "8", ts: T0, level: "info", message: "hello" },
       ],
     });
+  });
+});
+
+describe("what a frame leaves out is said", () => {
+  test("older log lines", () => {
+    const frame = eventsToLogsFrame({ events: [event({ id: "1" }), event({ id: "2" })], hasMore: true });
+    expect(frame.notice).toBe("Newest 2 lines shown, there are older ones.");
+  });
+
+  test("attributes over the cap", () => {
+    const attributes = Object.fromEntries(Array.from({ length: 25 }, (_, i) => [`k${i}`, i]));
+    const frame = eventsToLogsFrame({ events: [event({ id: "1", attributes })], hasMore: false });
+    expect(frame.entries[0].omittedAttributes).toBe(5);
+  });
+
+  test("patterns after the top N", () => {
+    const points = ["a", "b", "c"].map((patternId) => ({
+      bucketStart: new Date(T0),
+      patternId,
+      count: 1,
+    }));
+    expect(patternBucketsToFrame({ points, patterns: [], bands: [], top: 2 }).notice).toBe(
+      "2 of 3 patterns shown.",
+    );
+    expect(
+      patternBucketsToFrame({ points, patterns: [], bands: [], top: 3 }).notice,
+    ).toBeUndefined();
   });
 });
 

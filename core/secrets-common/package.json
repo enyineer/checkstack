@@ -16,7 +16,8 @@
   },
   "checkstack": {
     "type": "common",
-    "pluginId": "secrets"
+    "pluginId": "secrets",
+    "publicApi": true
   },
   "scripts": {
     "pack": "bunx @checkstack/scripts plugin-pack",
@@ -26,13 +27,12 @@
   },
   "dependencies": {
     "@checkstack/common": "workspace:*",
-    "@orpc/contract": "^1.15.7",
     "zod": "^4.2.1"
   },
   "devDependencies": {
     "@checkstack/scripts": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
-    "@types/bun": "^1.3.5",
+    "@types/bun": "^1.5.0",
     "typescript": "^5.7.2"
   }
 }

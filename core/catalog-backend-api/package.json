@@ -1,0 +1,38 @@
+{
+  "name": "@checkstack/catalog-backend-api",
+  "version": "0.0.0",
+  "license": "Elastic-2.0",
+  "description": "Backend contract of the catalog plugin: the system hub extension point, the situation relay, the catalog hooks and the reactive entity kind ids that other domain plugins contribute to.",
+  "type": "module",
+  "main": "src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "import": "./src/index.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "checkstack": {
+    "type": "backend-api",
+    "publicApi": true
+  },
+  "dependencies": {
+    "@checkstack/backend-api": "workspace:*",
+    "@checkstack/catalog-common": "workspace:*",
+    "@checkstack/common": "workspace:*",
+    "@checkstack/signal-common": "workspace:*",
+    "zod": "^4.2.1"
+  },
+  "devDependencies": {
+    "@checkstack/scripts": "workspace:*",
+    "@checkstack/tsconfig": "workspace:*",
+    "@types/bun": "^1.5.0",
+    "typescript": "^5.0.0"
+  },
+  "scripts": {
+    "typecheck": "tsgo -b",
+    "lint": "bun run lint:code",
+    "lint:code": "eslint . --max-warnings 0",
+    "test": "bun test"
+  }
+}

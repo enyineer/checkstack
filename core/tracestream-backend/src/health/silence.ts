@@ -6,7 +6,7 @@
  * matching `silence_recovered`.
  */
 
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { ImportantEventType } from "@checkstack/tracestream-common";
 import type { Storage } from "../storage";
 import type { ImportantEventRecorder } from "../events/recorder";

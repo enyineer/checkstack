@@ -1,0 +1,1 @@
+ALTER TABLE "problems" ADD COLUMN "backfilled" boolean DEFAULT false NOT NULL;

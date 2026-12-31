@@ -1,0 +1,100 @@
+import {
+  DEFAULT_AUDIO_FORMAT,
+  TELEPHONY_SAMPLE_RATE,
+  pcm16ToBytes,
+  prepareSpeechText,
+  type SpeechToTextEngine,
+  type SpeechTranscript,
+  type TranscribeRequest,
+  type TtsEngine,
+} from "@checkstack/voice-backend-api";
+import { ENTRY_ID } from "./library-entry";
+
+const CHARACTER_MS = 40;
+const SPACE_MS = 60;
+
+/**
+ * A text-to-speech engine. It does not speak: it turns each character into a
+ * short tone, which proves the whole path (text in, telephony audio out) and
+ * is easy to test. Replace `synthesize` with your synthesizer and keep the
+ * contract: raw 16-bit little-endian PCM at 8 kHz, no container header.
+ */
+export function createTtsEngine(): TtsEngine {
+  return {
+    // Stored as `{{pluginBaseName}}.{{localName}}`.
+    id: "{{localName}}",
+    libraryEntryId: ENTRY_ID,
+    label: "{{localTitle}} (tones)",
+    description: "Turns text into a tone per character (replace it with a synthesizer)",
+    locales: ["en"],
+    async checkAvailable() {
+      return { available: true };
+    },
+    async synthesize({ text }) {
+      const spoken = prepareSpeechText({ text });
+      const chunks: Int16Array[] = [];
+      for (const character of spoken) {
+        const silent = character === " ";
+        const length = Math.round(
+          (TELEPHONY_SAMPLE_RATE * (silent ? SPACE_MS : CHARACTER_MS)) / 1000,
+        );
+        const frequency = 300 + (character.codePointAt(0)! % 20) * 20;
+        const samples = new Int16Array(length);
+        if (!silent) {
+          for (let i = 0; i < length; i++) {
+            samples[i] = Math.round(
+              8000 * Math.sin((2 * Math.PI * frequency * i) / TELEPHONY_SAMPLE_RATE),
+            );
+          }
+        }
+        chunks.push(samples);
+      }
+      const all = new Int16Array(chunks.reduce((sum, chunk) => sum + chunk.length, 0));
+      let offset = 0;
+      for (const chunk of chunks) {
+        all.set(chunk, offset);
+        offset += chunk.length;
+      }
+      return {
+        audio: pcm16ToBytes({ samples: all }),
+        format: DEFAULT_AUDIO_FORMAT,
+        durationMs: Math.round((all.length / TELEPHONY_SAMPLE_RATE) * 1000),
+      };
+    },
+  };
+}
+
+/** Your recognizer: the audio of a caller's answer in, what was heard out. */
+export type Recognizer = (
+  args: TranscribeRequest & { signal?: AbortSignal },
+) => Promise<SpeechTranscript>;
+
+/**
+ * A speech-to-text engine around a recognizer function. With no recognizer it
+ * reports itself unavailable (the administrator sees why and the platform
+ * picks another engine); pass yours from `index.ts` to switch it on.
+ */
+export function createSttEngine({
+  recognizer,
+}: {
+  recognizer?: Recognizer;
+} = {}): SpeechToTextEngine {
+  return {
+    id: "{{localName}}",
+    libraryEntryId: ENTRY_ID,
+    label: "{{localTitle}}",
+    description: "Turns a caller's spoken answer into text through your recognizer",
+    async checkAvailable() {
+      return recognizer
+        ? { available: true }
+        : {
+            available: false,
+            reason: "No recognizer is wired in: pass one to createSttEngine() in src/index.ts.",
+          };
+    },
+    async transcribe(args) {
+      if (!recognizer) throw new Error("No recognizer is wired in.");
+      return recognizer(args);
+    },
+  };
+}

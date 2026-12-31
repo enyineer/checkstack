@@ -1,0 +1,10 @@
+{
+  "package": "@checkstack/queue-memory-common",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "pluginMetadata": "const"
+    }
+  },
+  "patterns": []
+}

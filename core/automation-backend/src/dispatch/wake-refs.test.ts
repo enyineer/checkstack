@@ -156,3 +156,28 @@ describe("extractWakeRefs — wildcard fallback (uncertain id/kind)", () => {
     expect(r1.indeterminate).toBe(false);
   });
 });
+
+describe("extractWakeRefs — outcome conditions", () => {
+  const outcome: Condition = {
+    outcome: {
+      id: "maintenance.system_in_maintenance",
+      target: { groups: ["g1"] },
+      match: "any",
+    },
+  };
+
+  it("wakes on any change of the outcome's entity kind (kind wildcard)", () => {
+    const { refs, indeterminate } = extractWakeRefs(
+      { and: ["true", { not: outcome }] },
+      { outcomeEntityKind: (id) => (id === "maintenance.system_in_maintenance" ? "maintenance" : undefined) },
+    );
+    expect(refStrings(refs)).toEqual(["maintenance:*"]);
+    expect(indeterminate).toBe(false);
+  });
+
+  it("is indeterminate when the outcome's kind is unknown", () => {
+    const { refs, indeterminate } = extractWakeRefs(outcome);
+    expect(refs).toHaveLength(0);
+    expect(indeterminate).toBe(true);
+  });
+});

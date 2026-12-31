@@ -1,0 +1,11 @@
+{
+  "package": "@checkstack/storage-frontend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "StorageApi": "const",
+      "default": "const"
+    }
+  },
+  "patterns": []
+}

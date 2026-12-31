@@ -1,6 +1,7 @@
 {
   "name": "@checkstack/signal-backend",
   "version": "0.3.36",
+  "description": "The websocket service behind live updates: sends signals to signed-in browsers across all instances.",
   "license": "Elastic-2.0",
   "type": "module",
   "exports": {
@@ -11,12 +12,12 @@
   "dependencies": {
     "@checkstack/common": "workspace:*",
     "@checkstack/signal-common": "workspace:*",
-    "@checkstack/backend-api": "workspace:*"
+    "@checkstack/backend-api": "workspace:*",
+    "zod": "^4.0.0"
   },
   "devDependencies": {
-    "@types/bun": "latest",
+    "@types/bun": "^1.5.0",
     "typescript": "^5.7.2",
-    "zod": "^4.0.0",
     "@checkstack/tsconfig": "workspace:*",
     "@checkstack/scripts": "workspace:*"
   },
@@ -26,6 +27,7 @@
     "lint:code": "eslint . --max-warnings 0"
   },
   "checkstack": {
-    "type": "tooling"
+    "type": "tooling",
+    "publicApi": false
   }
 }

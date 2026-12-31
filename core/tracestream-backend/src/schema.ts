@@ -37,6 +37,9 @@ export const traceStreams = pgTable("trace_streams", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   description: text("description"),
+  // Catalog environment the stream belongs to (a bare id: environments live in
+  // the catalog plugin's schema, so no FK). NULL = every environment.
+  environmentId: text("environment_id"),
   config: jsonb("config").$type<TraceStreamConfig>().notNull(),
   createdAt: timestamp("created_at", { withTimezone: true })
     .defaultNow()
@@ -120,12 +123,23 @@ export const traceSummaries = pgTable(
     decidedAt: timestamp("decided_at", { withTimezone: true }),
     lastSpanAt: timestamp("last_span_at", { withTimezone: true }).notNull(),
     /**
+     * When the newest span ARRIVED (`lastSpanAt` is when it ended, by the clock of
+     * its sender). A trace settles by both. NULL on rows from before the column.
+     */
+    lastReceivedAt: timestamp("last_received_at", { withTimezone: true }),
+    /**
      * When the hourly hot sweep deleted this UNRETAINED trace's raw spans.
      * NULL = not swept yet. The summary outlives its spans, so without this
      * marker the sweep would re-select the same summaries forever. Reset to
      * NULL when a late span arrives, so that span is swept too.
      */
     spansSweptAt: timestamp("spans_swept_at", { withTimezone: true }),
+    /**
+     * The services and operations of the trace's spans as search terms (see
+     * `storage/search-terms.ts`). NULL on rows from before the column: they are
+     * found by their first span alone, until they age out.
+     */
+    searchTerms: bigint("search_terms", { mode: "number" }).array(),
   },
   (t) => [
     primaryKey({ columns: [t.streamId, t.traceId] }),
@@ -143,6 +157,12 @@ export const traceSummaries = pgTable(
     index("trace_summaries_sweep_idx")
       .on(t.streamId, t.lastSpanAt)
       .where(sql`${t.retained} = false and ${t.spansSweptAt} is null`),
+    // The search by service and operation, and the rows without terms (none are
+    // added, so that index only shrinks).
+    index("trace_summaries_search_idx").using("gin", t.searchTerms),
+    index("trace_summaries_no_terms_idx")
+      .on(t.streamId, t.startTs.desc())
+      .where(sql`${t.searchTerms} is null`),
   ],
 );
 
@@ -151,7 +171,8 @@ export const traceSummaries = pgTable(
  * `(serviceName, spanName)` seen, driving the service/operation autocomplete
  * WITHOUT scanning spans. `kind` is the last-seen span kind for the operation.
  * Bounded by `serviceCap` / `operationCapPerService` at fold time (over-cap
- * entries are dropped and surfaced as an important event).
+ * entries are dropped and surfaced as an important event; their numbers go to
+ * the "(other)" buckets).
  */
 export const traceServiceOps = pgTable(
   "trace_service_ops",
@@ -240,7 +261,8 @@ export const traceOpHourlyBuckets = pgTable(
 export const traceStreamActivity = pgTable("trace_stream_activity", {
   streamId: text("stream_id").primaryKey(),
   lastReceivedAt: timestamp("last_received_at", { withTimezone: true }),
-  approxSpansPerMinute: bigint("approx_spans_per_minute", { mode: "number" })
+  /** Fractions matter: see `rateAfterFlushSql`. */
+  approxSpansPerMinute: doublePrecision("approx_spans_per_minute")
     .notNull()
     .default(0),
   droppedSpansCount: bigint("dropped_spans_count", { mode: "number" })

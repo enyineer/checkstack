@@ -1,6 +1,7 @@
 
 import {
   BaseEdge,
+  EdgeLabelRenderer,
   getBezierPath,
   type EdgeProps,
   type Edge,
@@ -82,21 +83,19 @@ export function DependencyEdgeComponent({
         }}
       />
 
-      {/* Edge label */}
+      {/* Drawn in the layer above ALL edges on an opaque box, so no line
+          crosses the text. */}
       {data?.label && (
-        <foreignObject
-          x={labelX - 40}
-          y={labelY - 10}
-          width={80}
-          height={20}
-          className="pointer-events-none overflow-visible"
-        >
-          <div className="flex justify-center">
-            <span className="text-[10px] bg-background/90 border border-border rounded px-1.5 py-0.5 text-muted-foreground whitespace-nowrap">
-              {data.label}
-            </span>
-          </div>
-        </foreignObject>
+        <EdgeLabelRenderer>
+          <span
+            className="pointer-events-none absolute max-w-40 truncate rounded border border-border bg-card px-1.5 py-0.5 text-xs text-muted-foreground"
+            style={{
+              transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
+            }}
+          >
+            {data.label}
+          </span>
+        </EdgeLabelRenderer>
       )}
     </>
   );

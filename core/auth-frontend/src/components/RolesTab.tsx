@@ -1,383 +1,309 @@
-import React, { useState } from "react";
+import React from "react";
+import { Link, useNavigate } from "react-router";
+import { Lock, Plus } from "lucide-react";
 import {
-  Card,
-  CardHeader,
-  CardHeaderRow,
-  CardTitle,
-  CardContent,
-  DataTable,
-  type DataTableColumn,
+  Badge,
   Button,
-  RowActions,
-  RowAction,
-  ConfirmationModal,
-  useToast,
-  toastError,
+  useConfirm,
+  DataTable,
+  ActionIcon,
+  type ListColumns,
+  QueryErrorState,
+  usePageCreateAction,
+  SettingsSection,
 } from "@checkstack/ui";
-import { Plus, Edit, Copy, Trash2 } from "lucide-react";
-import { usePluginClient } from "@checkstack/frontend-api";
-import { AuthApi } from "@checkstack/auth-common";
-import type { Role, AccessRuleEntry } from "../api";
-import { RoleDialog, type RoleDialogMode } from "./RoleDialog";
+import {
+  accessApiRef,
+  readyData,
+  useApi,
+  usePluginClient,
+} from "@checkstack/frontend-api";
+import { resolveRoute, doneText } from "@checkstack/common";
+import {
+  AuthApi,
+  authRoutes,
+  type CapabilityCatalog,
+  type RoleDto,
+} from "@checkstack/auth-common";
+import { useCapabilityCatalog } from "../hooks/useCapabilityCatalog";
+import { duplicateRolePath } from "./role-editor-routes";
+import { plural } from "../lib/capability-registry";
+import { visitorSummary } from "./access/guest-access.logic";
 
 export interface RolesTabProps {
-  roles: Role[];
-  accessRulesList: AccessRuleEntry[];
+  roles: RoleDto[];
   userRoleIds: string[];
   canReadRoles: boolean;
-  canCreateRoles: boolean;
-  canUpdateRoles: boolean;
-  canDeleteRoles: boolean;
-  onDataChange: () => Promise<void>;
 }
 
+/**
+ * Settings > Teams and access > Roles. Three kinds of role are shown apart:
+ * the built-in ones (duplicate one to change the copy), your own and what
+ * visitors who are not signed in can see, which has its own section.
+ */
 export const RolesTab: React.FC<RolesTabProps> = ({
   roles,
-  accessRulesList,
   userRoleIds,
   canReadRoles,
-  canCreateRoles,
-  canUpdateRoles,
-  canDeleteRoles,
-  onDataChange,
 }) => {
   const authClient = usePluginClient(AuthApi);
-  const toast = useToast();
+  const accessApi = useApi(accessApiRef);
+  const catalogRead = useCapabilityCatalog({ enabled: canReadRoles });
+  // Without the catalog the role editors stay disabled; a failure is shown
+  // above the roles.
+  const catalog = readyData(catalogRead);
 
-  const [roleToDelete, setRoleToDelete] = useState<string>();
-  const [roleDialogOpen, setRoleDialogOpen] = useState(false);
-  const [editingRole, setEditingRole] = useState<Role | undefined>();
-  const [dialogMode, setDialogMode] = useState<RoleDialogMode>("create");
-
-  // Mutations
-  const createRoleMutation = authClient.createRole.useMutation({
-    onSuccess: () => {
-      toast.success("Role created successfully");
-      void onDataChange();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to create role", error);
-    },
+  // One verdict per write, derived from the procedure the control calls.
+  const canCreate = accessApi.useProcedureAccess(
+    AuthApi.contract.createCustomRole,
+  );
+  const canUpdate = accessApi.useProcedureAccess(
+    AuthApi.contract.updateCustomRole,
+  );
+  const deleteRole = authClient.deleteRole.useGatedMutation({
+    toast: { ok: doneText({ thing: "Role", done: "deleted" }), fail: "Could not delete the role" },
   });
-
-  const updateRoleMutation = authClient.updateRole.useMutation({
-    onSuccess: () => {
-      toast.success("Role updated successfully");
-      void onDataChange();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to update role", error);
-    },
-  });
-
-  const deleteRoleMutation = authClient.deleteRole.useMutation({
-    onSuccess: () => {
-      toast.success("Role deleted successfully");
-      setRoleToDelete(undefined);
-      void onDataChange();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to delete role", error);
-    },
-  });
-
-  const handleCreateRole = () => {
-    setEditingRole(undefined);
-    setDialogMode("create");
-    setRoleDialogOpen(true);
+  const confirm = useConfirm();
+  const requestDeleteRole = async (id: string) => {
+    const confirmed = await confirm.confirmDelete({
+      type: "role",
+      name: roles.find((role) => role.id === id)?.name ?? "this role",
+      loses: "People who have it lose the access it gives.",
+    });
+    if (confirmed) deleteRole.mutate({ id });
   };
+  const navigate = useNavigate();
 
-  const handleEditRole = (role: Role) => {
-    setEditingRole(role);
-    setDialogMode("edit");
-    setRoleDialogOpen(true);
+  const presets = roles.filter((role) => role.kind === "preset");
+  const customRoles = roles.filter((role) => role.kind === "custom");
+  const anonymous = roles.find((role) => role.kind === "anonymous");
+
+  // The role editor is a page of its own (create, duplicate, edit).
+  const openCreate = () => void navigate(resolveRoute(authRoutes.routes.roleCreate));
+  const openDuplicate = (role: RoleDto) =>
+    void navigate(duplicateRolePath({ roleId: role.id }));
+
+  /** Why a write is off: the caller may not, or the role editor cannot open yet. */
+  const writeBlocker = ({
+    allowed,
+    denied,
+  }: {
+    allowed: boolean;
+    denied: string;
+  }): string | undefined => {
+    if (!allowed) return denied;
+    if (catalog === undefined) return "The list of permissions is still loading";
+    return undefined;
   };
-
-  /**
-   * Open the dialog seeded from `role` but saving as a CREATE. The source role
-   * is never mutated, and the copy carries no link back to it.
-   */
-  const handleCloneRole = (role: Role) => {
-    setEditingRole(role);
-    setDialogMode("clone");
-    setRoleDialogOpen(true);
+  const deleteBlocker = (role: RoleDto): string | undefined => {
+    if (!deleteRole.allowed) return "Your role does not let you delete roles";
+    if (role.isSystem === true) return "Built-in roles cannot be deleted";
+    if (userRoleIds.includes(role.id)) return "You cannot delete your own role";
+    return undefined;
   };
-
-  const handleSaveRole = async (params: {
-    id?: string;
-    name: string;
-    description?: string;
-    accessRules: string[];
-  }) => {
-    await (params.id
-      ? updateRoleMutation.mutateAsync({
-          id: params.id,
-          name: params.name,
-          description: params.description,
-          accessRules: params.accessRules,
-        })
-      : createRoleMutation.mutateAsync({
-          name: params.name,
-          description: params.description,
-          accessRules: params.accessRules,
-        }));
-  };
-
-  const handleDeleteRole = () => {
-    if (!roleToDelete) return;
-    deleteRoleMutation.mutate(roleToDelete);
-  };
-
-  const columns: DataTableColumn<Role>[] = [
-    {
+  const editHref = (role: RoleDto) =>
+    resolveRoute(authRoutes.routes.roleEdit, { roleId: role.id });
+  const columns: ListColumns<RoleDto> = {
+    name: {
       id: "role",
-      header: "Role",
-      sortValue: (role) => role.name,
-      searchValue: (role) => `${role.name} ${role.description ?? ""}`,
-      cell: (role) => {
-        const isUserRole = userRoleIds.includes(role.id);
-        return (
-          <div className="flex flex-col gap-1">
-            <span className="text-sm font-semibold text-foreground">
-              {role.name}
-            </span>
-            {role.description && (
-              <span className="text-xs text-muted-foreground">
-                {role.description}
+      text: (role) => role.name,
+      description: (role) => role.description,
+      searchValue: (role) => role.description,
+      badge: (role) =>
+        userRoleIds.includes(role.id) ? (
+          <Badge variant="outline">Your role</Badge>
+        ) : undefined,
+    },
+    facts: [
+      {
+        id: "base",
+        header: "Based on",
+        priority: "medium",
+        card: true,
+        width: "8rem",
+        sortValue: (role) => role.basePreset,
+        cell: (role) => (
+          <span>
+            {roles.find((other) => other.id === role.basePreset)?.name ?? "From scratch"}
+          </span>
+        ),
+      },
+      {
+        id: "capabilities",
+        header: "Permissions",
+        priority: "high",
+        card: true,
+        width: "11rem",
+        numeric: true,
+        sortValue: (role) => role.capabilities.effective.length,
+        cell: (role) => (
+          <span className="tabular-nums text-foreground">
+            {role.capabilities.effective.length}
+            {role.extraRules.length > 0 && (
+              <span className="ml-1 text-xs text-muted-foreground">
+                + {plural({ count: role.extraRules.length, word: "detailed permission" })}
               </span>
             )}
-            <div className="flex gap-2 mt-1">
-              {role.isSystem && <RoleTag>System</RoleTag>}
-              {isUserRole && <RoleTag accent>Your Role</RoleTag>}
-            </div>
-          </div>
-        );
+          </span>
+        ),
       },
-    },
-    {
-      id: "accessRules",
-      header: "Access Rules",
-      headClassName: "text-right",
-      cellClassName: "text-right",
-      sortValue: (role) => role.accessRules?.length ?? 0,
-      cell: (role) => (
-        <>
-          <span className="text-sm font-semibold tabular-nums text-foreground">
-            {role.accessRules?.length || 0}
-          </span>{" "}
-          <span className="text-xs text-muted-foreground">access rules</span>
-        </>
-      ),
-    },
-    {
-      id: "actions",
-      header: "Actions",
-      headClassName: "text-right",
-      cellClassName: "text-right",
-      cell: (role) => (
-        <RoleActions
-          role={role}
-          isUserRole={userRoleIds.includes(role.id)}
-          isSystem={role.isSystem}
-          canCreateRoles={canCreateRoles}
-          canUpdateRoles={canUpdateRoles}
-          canDeleteRoles={canDeleteRoles}
-          onEdit={handleEditRole}
-          onClone={handleCloneRole}
-          onDelete={setRoleToDelete}
-        />
-      ),
-    },
-  ];
+    ],
+    actions: (role) => ({
+      primary: {
+        kind: "edit",
+        to: editHref(role),
+        disabledReason: writeBlocker({
+          allowed: canUpdate.allowed,
+          denied: "Your role does not let you change roles",
+        }),
+      },
+      more: [
+        {
+          kind: "duplicate",
+          onClick: () => openDuplicate(role),
+          disabledReason: writeBlocker({
+            allowed: canCreate.allowed,
+            denied: "Your role does not let you create roles",
+          }),
+        },
+        {
+          kind: "delete",
+          onClick: () => void requestDeleteRole(role.id),
+          disabledReason: deleteBlocker(role),
+        },
+      ],
+    }),
+  };
+
+  usePageCreateAction(
+    canReadRoles && canCreate.allowed && (
+      <Button disabled={catalog === undefined} onClick={openCreate}>
+        <Plus className="h-4 w-4" />
+        New role
+      </Button>
+    ),
+  );
+
+  if (!canReadRoles) {
+    return (
+      <p className="text-muted-foreground">
+        Your role does not let you see the roles.
+      </p>
+    );
+  }
 
   return (
-    <>
-      <Card>
-        <CardHeader>
-          <CardHeaderRow>
-            <CardTitle>Role Management</CardTitle>
-            {canCreateRoles && (
-              <Button onClick={handleCreateRole} size="sm">
-                <Plus className="h-4 w-4 mr-2" />
-                Create Role
-              </Button>
-            )}
-          </CardHeaderRow>
-        </CardHeader>
-        <CardContent>
-          {canReadRoles ? (
-            <DataTable
-              data={roles}
-              columns={columns}
-              getRowId={(role) => role.id}
-              searchPlaceholder="Search roles..."
-              defaultSort={{ columnId: "role", direction: "asc" }}
-              getRowProps={() => ({
-                className: "hover:bg-surface-inset transition-colors",
-              })}
-              emptyState={
-                <p className="text-muted-foreground">No roles found.</p>
-              }
-              noResultsState={
-                <p className="text-muted-foreground">
-                  No roles match your search.
-                </p>
-              }
-              renderMobileCard={(role) => {
-                const isUserRole = userRoleIds.includes(role.id);
-                return (
-                  <div className="group">
-                    <div className="relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)] transition-all group-hover:-translate-y-0.5 group-hover:border-primary/40 group-hover:shadow-xl">
-                      {isUserRole && (
-                        <span
-                          className="absolute inset-y-0 left-0 w-1 bg-primary/60"
-                          aria-hidden
-                        />
-                      )}
-                      <div className="flex items-start justify-between gap-3 pl-2">
-                        <div className="min-w-0">
-                          <div className="flex items-baseline gap-1.5">
-                            <span className="text-3xl font-bold leading-none tabular-nums text-foreground">
-                              {role.accessRules?.length || 0}
-                            </span>
-                            <span className="text-xs text-muted-foreground">
-                              access rules
-                            </span>
-                          </div>
-                          <p className="mt-2 truncate text-sm font-semibold text-foreground">
-                            {role.name}
-                          </p>
-                          {role.description && (
-                            <p className="truncate text-xs text-muted-foreground">
-                              {role.description}
-                            </p>
-                          )}
-                          <div className="mt-2 flex flex-wrap gap-2">
-                            {role.isSystem && <RoleTag>System</RoleTag>}
-                            {isUserRole && <RoleTag accent>Your Role</RoleTag>}
-                          </div>
-                        </div>
-                        <RoleActions
-                          role={role}
-                          isUserRole={isUserRole}
-                          isSystem={role.isSystem}
-                          canCreateRoles={canCreateRoles}
-                          canUpdateRoles={canUpdateRoles}
-                          canDeleteRoles={canDeleteRoles}
-                          onEdit={handleEditRole}
-                          onClone={handleCloneRole}
-                          onDelete={setRoleToDelete}
-                        />
-                      </div>
-                    </div>
+    <div className="flex flex-col gap-6">
+      {catalogRead.state === "error" && (
+        <QueryErrorState
+          error={catalogRead.error}
+          onRetry={() => void catalogRead.refetch()}
+          resource="the list of permissions"
+        />
+      )}
+      <SettingsSection id="built-in-roles" title="Built-in roles">
+        <p className="mb-4 text-sm text-muted-foreground">
+          Built-in roles cannot be changed. Duplicate one to change the copy.
+          New people get Viewer.
+        </p>
+        <ul className="grid gap-3 sm:grid-cols-2">
+          {presets.map((role) => (
+            <li
+              key={role.id}
+              className="flex flex-col gap-2 rounded-lg border border-border bg-card p-[var(--d-pad)]"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground">
+                    {role.name}
+                    <Badge variant="outline">
+                      <Lock className="mr-1 h-3 w-3" aria-hidden />
+                      Built-in
+                    </Badge>
+                    {userRoleIds.includes(role.id) && (
+                      <Badge variant="outline">Your role</Badge>
+                    )}
                   </div>
-                );
-              }}
-            />
-          ) : (
+                  {role.description && (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {role.description}
+                    </p>
+                  )}
+                </div>
+              </div>
+              <div className="mt-auto flex items-center justify-between gap-2">
+                <span className="text-xs text-muted-foreground">
+                  {presetSummary({ role, catalog })}
+                </span>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={!canCreate.allowed || catalog === undefined}
+                  onClick={() => openDuplicate(role)}
+                >
+                  <ActionIcon kind="duplicate" className="mr-2 h-3.5 w-3.5" />
+                  Duplicate
+                  <span className="sr-only"> {role.name}</span>
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </SettingsSection>
+
+      <SettingsSection id="your-own-roles" title="Your own roles">
+        <DataTable
+          surface={false}
+          noun={{ singular: "role", plural: "roles" }}
+          data={customRoles}
+          columns={columns}
+          getRowId={(role) => role.id}
+          defaultSort={{ columnId: "role", direction: "asc" }}
+          emptyState={
             <p className="text-muted-foreground">
-              You don't have access to view roles.
+              No roles of your own yet. The built-in ones are enough for most
+              teams.
             </p>
-          )}
-        </CardContent>
-      </Card>
+          }
+        />
+      </SettingsSection>
 
-      <RoleDialog
-        open={roleDialogOpen}
-        onOpenChange={setRoleDialogOpen}
-        role={editingRole}
-        mode={dialogMode}
-        accessRulesList={accessRulesList}
-        // A clone is a NEW role the viewer does not hold, so the own-role
-        // elevation lock never applies to it - only to a genuine edit.
-        isUserRole={
-          dialogMode === "edit" && editingRole
-            ? userRoleIds.includes(editingRole.id)
-            : false
-        }
-        onSave={handleSaveRole}
-      />
+      {anonymous && (
+        <SettingsSection id="visitors-who-are-not-signed-in" title="Visitors who are not signed in">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="max-w-prose text-sm text-muted-foreground">
+              {visitorSummary({ role: anonymous, catalog })}
+            </p>
+            <Button asChild variant="secondary" size="sm">
+              <Link
+                to={resolveRoute(authRoutes.routes.accessSection, {
+                  section: "guests",
+                })}
+              >
+                Choose what they can see
+              </Link>
+            </Button>
+          </div>
+        </SettingsSection>
+      )}
 
-      <ConfirmationModal
-        isOpen={!!roleToDelete}
-        onClose={() => setRoleToDelete(undefined)}
-        onConfirm={handleDeleteRole}
-        title="Delete Role"
-        message="Are you sure you want to delete this role? This action cannot be undone."
-      />
-    </>
+    </div>
   );
 };
 
-/**
- * Pill-shaped role tag. The neutral variant marks a System role; the accent
- * variant marks the viewer's own role, pairing with the card's left accent
- * stripe so the "this is yours" signal reads at a glance.
- */
-const RoleTag: React.FC<{ children: React.ReactNode; accent?: boolean }> = ({
-  children,
-  accent = false,
-}) => (
-  <span
-    className={
-      accent
-        ? "inline-flex w-fit items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary"
-        : "inline-flex w-fit items-center rounded-full border border-border/70 px-2.5 py-0.5 text-xs font-medium text-muted-foreground"
-    }
-  >
-    {children}
-  </span>
-);
-
-interface RoleActionsProps {
-  role: Role;
-  isUserRole: boolean;
-  isSystem: boolean | undefined;
-  canCreateRoles: boolean;
-  canUpdateRoles: boolean;
-  canDeleteRoles: boolean;
-  onEdit: (role: Role) => void;
-  onClone: (role: Role) => void;
-  onDelete: (roleId: string) => void;
-}
-
-/**
- * Shared per-role action buttons, rendered both in the desktop table cell
- * and the mobile card so action availability stays consistent.
- */
-const RoleActions: React.FC<RoleActionsProps> = ({
+function presetSummary({
   role,
-  isUserRole,
-  isSystem,
-  canCreateRoles,
-  canUpdateRoles,
-  canDeleteRoles,
-  onEdit,
-  onClone,
-  onDelete,
-}) => (
-  <RowActions>
-    <RowAction
-      icon={Edit}
-      label={`Edit ${role.name}`}
-      onClick={() => onEdit(role)}
-      disabled={!canUpdateRoles}
-    />
-    {/* Cloning writes a NEW role, so it is gated on create - not update. A
-        system role can be cloned even though it cannot be edited: the copy is
-        an ordinary role and the original is untouched. */}
-    <RowAction
-      icon={Copy}
-      label={`Clone ${role.name}`}
-      onClick={() => onClone(role)}
-      disabled={!canCreateRoles}
-    />
-    <RowAction
-      icon={Trash2}
-      label={`Delete ${role.name}`}
-      tone="destructive"
-      onClick={() => onDelete(role.id)}
-      disabled={isSystem || isUserRole || !canDeleteRoles}
-    />
-  </RowActions>
-);
+  catalog,
+}: {
+  role: RoleDto;
+  catalog: CapabilityCatalog | undefined;
+}): string {
+  if (role.id === "admin") return "Everything";
+  const count =
+    role.capabilities.effective.length > 0
+      ? role.capabilities.effective.length
+      : (catalog?.presets.find((preset) => preset.id === role.id)
+          ?.capabilityIds.length ?? 0);
+  return plural({ count, word: "permission" });
+}

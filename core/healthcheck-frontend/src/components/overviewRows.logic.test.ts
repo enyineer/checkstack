@@ -1,6 +1,7 @@
 import { describe, it, expect } from "bun:test";
 import {
   buildOverviewRows,
+  groupOverviewRows,
   type OverviewCheckLike,
 } from "./overviewRows.logic";
 
@@ -313,7 +314,7 @@ describe("buildOverviewRows – last successful run", () => {
               recentRuns: [run("unhealthy")],
             },
             {
-              // Never succeeded → no timestamp → row shows "Never healthy".
+              // Never succeeded → no timestamp → row shows "Never passed".
               environmentId: "env-staging",
               status: "unhealthy",
               recentRuns: [run("unhealthy")],
@@ -340,7 +341,7 @@ describe("buildOverviewRows – last successful run", () => {
  * satellite therefore has a live env slice (local) alongside a null slice that
  * is still being written to (the satellite). The old rule called the null slice
  * orphaned on the structural test alone, so the freshest data on the page was
- * labelled "Old checks" the instant the satellite first reported.
+ * labeled "Old checks" the instant the satellite first reported.
  */
 describe("buildOverviewRows – env-less slice that is still being written", () => {
   const NOW = new Date("2026-07-03T12:00:00.000Z");
@@ -605,5 +606,21 @@ describe("buildOverviewRows – per-location slices", () => {
     });
 
     expect(rows.find((r) => r.sourceLabel === "EU West")?.isOrphaned).toBe(false);
+  });
+});
+
+describe("groupOverviewRows", () => {
+  it("groups the per-environment rows under their check, in first-seen order", () => {
+    const row = (configurationId: string, rowKey: string, name: string) =>
+      ({ configurationId, rowKey, name }) as unknown as Parameters<
+        typeof groupOverviewRows
+      >[0]["rows"][number];
+    const groups = groupOverviewRows({
+      rows: [row("a", "a1", "API"), row("b", "b1", "TLS"), row("a", "a2", "API")],
+    });
+    expect(groups.map((g) => [g.name, g.rows.map((r) => r.rowKey)])).toEqual([
+      ["API", ["a1", "a2"]],
+      ["TLS", ["b1"]],
+    ]);
   });
 });

@@ -1,5 +1,10 @@
 import React from "react";
-import { fetchApiRef, useApi, usePluginClient } from "@checkstack/frontend-api";
+import {
+  fetchApiRef,
+  readyData,
+  useApi,
+  usePluginClient,
+} from "@checkstack/frontend-api";
 import type { AcquireTypes, AcquiredTypeFile } from "@checkstack/ui";
 import { importablePackageNames } from "@checkstack/ui";
 import {
@@ -40,12 +45,13 @@ export function useScriptPackageTypeAcquisition(): {
   // The current desired install state. Cached generously — it only changes on
   // an install. The hash keys the route + gates/resets acquisition; the
   // manifest is the source of importable names.
-  const installStateQuery = client.getInstallState.useQuery(
-    {},
-    { staleTime: 5 * 60 * 1000 },
+  // Editor type acquisition is a convenience: with no answer (failed, denied)
+  // the editor simply runs without package types.
+  const installState = readyData(
+    client.getInstallState.useGatedQuery({}, { staleTime: 5 * 60 * 1000 }),
   );
-  const lockfileHash = installStateQuery.data?.lockfileHash ?? undefined;
-  const manifest = installStateQuery.data?.manifest;
+  const lockfileHash = installState?.lockfileHash ?? undefined;
+  const manifest = installState?.manifest;
 
   // Importable package names from the manifest, `@types/*`-free, deduped +
   // sorted. The manifest includes transitive deps too, all of which resolve

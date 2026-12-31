@@ -1,7 +1,8 @@
+import { testPluginMetadata, Versioned } from "@checkstack/common";
 import { describe, it, expect } from "bun:test";
 import { createHmac } from "node:crypto";
 import { z } from "zod";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import { createMockLogger } from "@checkstack/test-utils-backend";
 import {
   createSourceTokenKit,
@@ -14,12 +15,8 @@ import {
   webhookPath,
   type WebhookSourceRow,
 } from "./webhooks";
-import {
-  createTelemetrySourceRegistry,
-  defineTelemetrySourceType,
-  type TelemetrySinkRegistry,
-  type TelemetrySourceRegistry,
-} from "./extension-points";
+import { createTelemetrySourceRegistry, type TelemetrySinkRegistry, type TelemetrySourceRegistry } from "./extension-points";
+import { defineTelemetrySourceType } from "@checkstack/telemetry-backend-api";
 
 const kit = createSourceTokenKit({ prefix: "ckwh_" });
 
@@ -34,33 +31,33 @@ function registry(): TelemetrySourceRegistry {
   r.register(
     defineTelemetrySourceType({
       id: "hook",
-      displayName: "Hook",
+      label: "Hook",
       description: "",
       signals: ["logs"],
-      configSchema: z.object({}),
+      config: new Versioned({ version: 1, schema: z.object({}) }),
       webhook: { handle },
     }),
-    { pluginId: "p" },
+    testPluginMetadata({ pluginId: "p" }),
   );
   r.register(
     defineTelemetrySourceType({
       id: "pullonly",
-      displayName: "Pull only",
+      label: "Pull only",
       description: "",
       signals: ["logs"],
-      configSchema: z.object({}),
+      config: new Versioned({ version: 1, schema: z.object({}) }),
       pull: { defaultIntervalSeconds: 60, minIntervalSeconds: 30, execute: async () => {} },
     }),
-    { pluginId: "p" },
+    testPluginMetadata({ pluginId: "p" }),
   );
   // GitHub-style: HMAC-SHA256, hex, `sha256=` prefix, over the raw body.
   r.register(
     defineTelemetrySourceType({
       id: "ghhook",
-      displayName: "GitHub hook",
+      label: "GitHub hook",
       description: "",
       signals: ["logs"],
-      configSchema: z.object({}),
+      config: new Versioned({ version: 1, schema: z.object({}) }),
       webhook: {
         handle,
         signature: {
@@ -72,16 +69,16 @@ function registry(): TelemetrySourceRegistry {
         },
       },
     }),
-    { pluginId: "p" },
+    testPluginMetadata({ pluginId: "p" }),
   );
   // Slack-style: HMAC-SHA256, hex, `v0=` prefix, over `v0:<ts>:<body>`.
   r.register(
     defineTelemetrySourceType({
       id: "slackhook",
-      displayName: "Slack hook",
+      label: "Slack hook",
       description: "",
       signals: ["logs"],
-      configSchema: z.object({}),
+      config: new Versioned({ version: 1, schema: z.object({}) }),
       webhook: {
         handle,
         signature: {
@@ -95,16 +92,16 @@ function registry(): TelemetrySourceRegistry {
         },
       },
     }),
-    { pluginId: "p" },
+    testPluginMetadata({ pluginId: "p" }),
   );
   // Base64 encoding path: HMAC-SHA256, base64, no prefix, over the raw body.
   r.register(
     defineTelemetrySourceType({
       id: "b64hook",
-      displayName: "Base64 hook",
+      label: "Base64 hook",
       description: "",
       signals: ["logs"],
-      configSchema: z.object({}),
+      config: new Versioned({ version: 1, schema: z.object({}) }),
       webhook: {
         handle,
         signature: {
@@ -115,7 +112,23 @@ function registry(): TelemetrySourceRegistry {
         },
       },
     }),
-    { pluginId: "p" },
+    testPluginMetadata({ pluginId: "p" }),
+  );
+  // Escape hatch: a vendor scheme the descriptor cannot express.
+  r.register(
+    defineTelemetrySourceType({
+      id: "customverify",
+      label: "Custom verify",
+      description: "",
+      signals: ["logs"],
+      config: new Versioned({ version: 1, schema: z.object({}) }),
+      webhook: {
+        handle,
+        verify: async ({ request, secret, rawBody }) =>
+          request.headers.get("x-token") === `${secret}:${rawBody.length}`,
+      },
+    }),
+    testPluginMetadata({ pluginId: "p" }),
   );
   return r;
 }
@@ -140,12 +153,16 @@ function makeHandler(
     now?: () => Date;
     logger?: Logger;
     unverifiableCalls?: Array<{ sourceId: string; message: string }>;
+    deliveries?: string[];
   } = {},
 ) {
   lastHandled = null;
   const unverifiableCalls = opts.unverifiableCalls;
   return createWebhookHandler({
     loadSource: async () => row,
+    recordDelivery: async (input) => {
+      opts.deliveries?.push(input.sourceId);
+    },
     sourceRegistry: registry(),
     sinkRegistry: emptySinks,
     resolveRunnableConfig: async ({ config }) => config,
@@ -178,6 +195,7 @@ const goodRow: WebhookSourceRow = {
   bindings: [{ signal: "logs", streamId: "stream-1" }],
   enabled: true,
   webhookSecretHash: kit.hashToken(secret),
+  lastError: null,
 };
 
 function post(headers: Record<string, string> = {}): Request {
@@ -237,6 +255,27 @@ describe("webhook handler", () => {
       post({ "x-checkstack-webhook-secret": secret }),
     );
     expect(res.status).toBe(202);
+  });
+
+  it("records an accepted delivery, throttled unless an error is shown", async () => {
+    const deliveries: string[] = [];
+    const bearer = () => post({ authorization: `Bearer ${secret}` });
+    const handler = makeHandler(goodRow, { deliveries });
+    await handler(bearer());
+    await handler(bearer());
+    expect(deliveries).toEqual(["src-1"]);
+
+    const failed = makeHandler({ ...goodRow, lastError: "boom" }, { deliveries });
+    await failed(bearer());
+    await failed(bearer());
+    expect(deliveries).toHaveLength(3);
+  });
+
+  it("records nothing for a refused delivery", async () => {
+    const deliveries: string[] = [];
+    const handler = makeHandler(goodRow, { deliveries });
+    await handler(post({ authorization: "Bearer wrong" }));
+    expect(deliveries).toEqual([]);
   });
 
   it("rejects a wrong secret with 401", async () => {
@@ -315,14 +354,16 @@ describe("webhook handler", () => {
     expect(blocked.status).toBe(429);
     expect(Number(blocked.headers.get("retry-after"))).toBeGreaterThan(0);
 
-    // A legitimate sender from another address is unaffected.
-    expect(
-      (
-        await handler(
-          post({ authorization: `Bearer ${secret}`, "x-forwarded-for": "198.51.100.1" }),
-        )
-      ).status,
-    ).toBe(202);
+    // The right secret is accepted from any address, that one included.
+    for (const address of ["198.51.100.1", "203.0.113.9"]) {
+      expect(
+        (
+          await handler(
+            post({ authorization: `Bearer ${secret}`, "x-forwarded-for": address }),
+          )
+        ).status,
+      ).toBe(202);
+    }
   });
 
   it("a rotated secret invalidates the old one", async () => {
@@ -484,7 +525,7 @@ describe("webhook HMAC signature verification", () => {
       expect(unverifiableCalls.length).toBe(1);
       expect(unverifiableCalls[0]!.sourceId).toBe("src-1");
       expect(unverifiableCalls[0]!.message).toContain(
-        "Rotate the webhook secret",
+        "Replace the webhook secret",
       );
     });
   });
@@ -541,5 +582,64 @@ describe("webhook body size cap (pre-auth)", () => {
     );
     expect(res.status).toBe(202);
     expect(lastHandled?.body).toBe(body);
+  });
+});
+
+describe("webhook handler: custom verify escape hatch", () => {
+  it("accepts a delivery the contributor's verify approves and forwards the body", async () => {
+    const body = "hello";
+    const res = await makeHandler(sigRow("p.customverify"))(
+      postBody(body, { "x-token": `${HMAC_KEY}:${body.length}` }),
+    );
+    expect(res.status).toBe(202);
+    expect(lastHandled?.body).toBe(body);
+  });
+
+  it("answers 401 when verify returns false and never invokes handle", async () => {
+    const res = await makeHandler(sigRow("p.customverify"))(
+      postBody("hello", { "x-token": "nope" }),
+    );
+    expect(res.status).toBe(401);
+    expect(lastHandled).toBeNull();
+  });
+
+  it("treats a throwing verify as a rejection, not a 500", async () => {
+    const r = createTelemetrySourceRegistry();
+    r.register(
+      defineTelemetrySourceType({
+        id: "boom",
+        label: "Boom",
+        description: "",
+        signals: ["logs"],
+        config: new Versioned({ version: 1, schema: z.object({}) }),
+        webhook: {
+          handle: async () => new Response("ok"),
+          verify: async () => {
+            throw new Error("bad scheme");
+          },
+        },
+      }),
+      testPluginMetadata({ pluginId: "p" }),
+    );
+    const handler = createWebhookHandler({
+      loadSource: async () => sigRow("p.boom"),
+      sourceRegistry: r,
+      sinkRegistry: emptySinks,
+      resolveRunnableConfig: async ({ config }) => config,
+      webhookKit: kit,
+      recordDelivery: async () => {},
+      resolveWebhookSecret: async () => HMAC_KEY,
+      markSignatureUnverifiable: async () => {},
+      rateLimiter: new RateLimiter(),
+      logger: createMockLogger(),
+    });
+    expect((await handler(postBody("x"))).status).toBe(401);
+  });
+
+  it("fails closed (401) when no raw secret is stored", async () => {
+    const res = await makeHandler(sigRow("p.customverify"), {
+      webhookSecret: undefined,
+    })(postBody("hello", { "x-token": "anything" }));
+    expect(res.status).toBe(401);
   });
 });

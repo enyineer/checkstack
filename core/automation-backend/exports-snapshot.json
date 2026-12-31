@@ -1,0 +1,14 @@
+{
+  "package": "@checkstack/automation-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "TemplateHarnessContribution": "interface",
+      "TemplateValidationResult": "interface",
+      "collectOutcomeSpecs": "function",
+      "default": "const",
+      "validateTemplateContributions": "function"
+    }
+  },
+  "patterns": []
+}

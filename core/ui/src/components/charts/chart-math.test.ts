@@ -1,23 +1,18 @@
 import { describe, expect, test } from "bun:test";
 import {
   bandIndexAtX,
-  clampFraction,
   computeDelta,
-  deltaSentiment,
+  deltaTone,
   downsampleStacked,
   extentOf,
   layoutDistribution,
-  layoutWaterfall,
   padRange,
   nearestIndexByFraction,
-  pickTickFormat,
   pointIndexAtX,
   projectSeries,
   scaleLinear,
-  semicircleGauge,
   stackFractions,
   summarizeCategories,
-  summarizeRibbon,
   toAreaPaths,
   toPolylineSegments,
   type SeriesPoint,
@@ -162,86 +157,6 @@ describe("toAreaPaths", () => {
   });
 });
 
-describe("layoutWaterfall", () => {
-  test("positions phases cumulatively on a shared scale", () => {
-    const { phases, totalMs, slowestId } = layoutWaterfall({
-      phases: [
-        { id: "dns", label: "DNS", durationMs: 12 },
-        { id: "tcp", label: "TCP", durationMs: 38 },
-        { id: "wait", label: "Wait", durationMs: 250 },
-      ],
-    });
-    expect(totalMs).toBe(300);
-    expect(slowestId).toBe("wait");
-    expect(phases[0].startMs).toBe(0);
-    expect(phases[1].startMs).toBe(12);
-    expect(phases[2].startMs).toBe(50);
-    expect(phases[2].widthFraction).toBeCloseTo(250 / 300, 5);
-    expect(phases[2].isSlowest).toBe(true);
-    expect(phases[0].isSlowest).toBe(false);
-  });
-
-  test("the slowest phase is literally the widest fraction", () => {
-    const { phases } = layoutWaterfall({
-      phases: [
-        { id: "a", label: "A", durationMs: 10 },
-        { id: "b", label: "B", durationMs: 90 },
-      ],
-    });
-    const widest = phases.toSorted((x, y) => y.widthFraction - x.widthFraction)[0];
-    expect(widest.isSlowest).toBe(true);
-  });
-
-  test("clamps negative durations to zero and tolerates an all-zero total", () => {
-    const { totalMs, slowestId, phases } = layoutWaterfall({
-      phases: [
-        { id: "a", label: "A", durationMs: -5 },
-        { id: "b", label: "B", durationMs: 0 },
-      ],
-    });
-    expect(totalMs).toBe(0);
-    expect(slowestId).toBeNull();
-    expect(phases.every((p) => p.widthFraction === 0 && !p.isSlowest)).toBe(true);
-  });
-});
-
-describe("summarizeRibbon", () => {
-  test("tallies by status and computes uptime excluding unknown", () => {
-    const s = summarizeRibbon({
-      cells: [
-        { id: "1", status: "ok" },
-        { id: "2", status: "ok" },
-        { id: "3", status: "down" },
-        { id: "4", status: "unknown" },
-      ],
-    });
-    expect(s).toEqual({
-      total: 4,
-      ok: 2,
-      warn: 0,
-      down: 1,
-      unknown: 1,
-      uptimeFraction: 2 / 3,
-    });
-  });
-
-  test("empty / all-unknown ribbon reads as 100% uptime", () => {
-    expect(summarizeRibbon({ cells: [] }).uptimeFraction).toBe(1);
-    expect(
-      summarizeRibbon({ cells: [{ id: "1", status: "unknown" }] }).uptimeFraction,
-    ).toBe(1);
-  });
-});
-
-describe("clampFraction", () => {
-  test("clamps to [0,1] and rejects non-finite", () => {
-    expect(clampFraction(-0.5)).toBe(0);
-    expect(clampFraction(1.5)).toBe(1);
-    expect(clampFraction(0.42)).toBe(0.42);
-    expect(clampFraction(Number.NaN)).toBe(0);
-  });
-});
-
 describe("downsampleStacked", () => {
   const bucket = (
     start: number,
@@ -252,14 +167,14 @@ describe("downsampleStacked", () => {
   test("passes buckets through when under the cap, adding totals", () => {
     const out = downsampleStacked({
       buckets: [
-        bucket(0, 10, { ok: 3, down: 1 }),
-        bucket(10, 20, { warn: 2 }),
+        bucket(0, 10, { success: 3, danger: 1 }),
+        bucket(10, 20, { warning: 2 }),
       ],
       maxBars: 60,
     });
     expect(out).toEqual([
-      { start: 0, end: 10, counts: { ok: 3, down: 1 }, total: 4 },
-      { start: 10, end: 20, counts: { warn: 2 }, total: 2 },
+      { start: 0, end: 10, counts: { success: 3, danger: 1 }, total: 4 },
+      { start: 10, end: 20, counts: { warning: 2 }, total: 2 },
     ]);
   });
 
@@ -267,16 +182,16 @@ describe("downsampleStacked", () => {
     // 4 buckets into max 2 bars => groups of 2.
     const out = downsampleStacked({
       buckets: [
-        bucket(0, 10, { ok: 1 }),
-        bucket(10, 20, { ok: 2, down: 1 }),
-        bucket(20, 30, { warn: 4 }),
-        bucket(30, 40, { ok: 1, warn: 1 }),
+        bucket(0, 10, { success: 1 }),
+        bucket(10, 20, { success: 2, danger: 1 }),
+        bucket(20, 30, { warning: 4 }),
+        bucket(30, 40, { success: 1, warning: 1 }),
       ],
       maxBars: 2,
     });
     expect(out).toEqual([
-      { start: 0, end: 20, counts: { ok: 3, down: 1 }, total: 4 },
-      { start: 20, end: 40, counts: { ok: 1, warn: 5 }, total: 6 },
+      { start: 0, end: 20, counts: { success: 3, danger: 1 }, total: 4 },
+      { start: 20, end: 40, counts: { success: 1, warning: 5 }, total: 6 },
     ]);
   });
 
@@ -284,14 +199,14 @@ describe("downsampleStacked", () => {
     // 3 buckets into max 2 bars => group size ceil(3/2)=2, so groups of 2 + 1.
     const out = downsampleStacked({
       buckets: [
-        bucket(0, 10, { ok: 1 }),
-        bucket(10, 20, { ok: 1 }),
-        bucket(20, 30, { down: 1 }),
+        bucket(0, 10, { success: 1 }),
+        bucket(10, 20, { success: 1 }),
+        bucket(20, 30, { danger: 1 }),
       ],
       maxBars: 2,
     });
     expect(out.length).toBe(2);
-    expect(out[1]).toEqual({ start: 20, end: 30, counts: { down: 1 }, total: 1 });
+    expect(out[1]).toEqual({ start: 20, end: 30, counts: { danger: 1 }, total: 1 });
   });
 
   test("empty input yields empty output", () => {
@@ -300,10 +215,10 @@ describe("downsampleStacked", () => {
 
   test("ignores negative and non-finite counts", () => {
     const out = downsampleStacked({
-      buckets: [bucket(0, 10, { ok: -3, down: Number.NaN, warn: 2 })],
+      buckets: [bucket(0, 10, { success: -3, danger: Number.NaN, warning: 2 })],
       maxBars: 10,
     });
-    expect(out[0].counts).toEqual({ warn: 2 });
+    expect(out[0].counts).toEqual({ warning: 2 });
     expect(out[0].total).toBe(2);
   });
 });
@@ -311,43 +226,28 @@ describe("downsampleStacked", () => {
 describe("stackFractions", () => {
   test("stacks tones bottom-up in the given order as cumulative fractions", () => {
     const out = stackFractions({
-      counts: { ok: 3, warn: 1, down: 0, unknown: 0 },
+      counts: { success: 3, warning: 1, danger: 0, muted: 0 },
     });
     // ok occupies [0, 0.75), warn [0.75, 1); zero-count tones are omitted.
     expect(out).toEqual([
-      { tone: "ok", y0: 0, y1: 0.75 },
-      { tone: "warn", y0: 0.75, y1: 1 },
+      { tone: "success", y0: 0, y1: 0.75 },
+      { tone: "warning", y0: 0.75, y1: 1 },
     ]);
   });
 
   test("respects a custom order", () => {
     const out = stackFractions({
-      counts: { ok: 1, down: 1 },
-      order: ["down", "ok"],
+      counts: { success: 1, danger: 1 },
+      order: ["danger", "success"],
     });
-    expect(out[0].tone).toBe("down");
+    expect(out[0].tone).toBe("danger");
     expect(out[0].y1).toBeCloseTo(0.5, 5);
-    expect(out[1].tone).toBe("ok");
+    expect(out[1].tone).toBe("success");
   });
 
   test("all-zero counts yield no segments", () => {
-    expect(stackFractions({ counts: { ok: 0 } })).toEqual([]);
+    expect(stackFractions({ counts: { success: 0 } })).toEqual([]);
     expect(stackFractions({ counts: {} })).toEqual([]);
-  });
-});
-
-describe("pickTickFormat", () => {
-  test("daily and coarser buckets show the date only", () => {
-    expect(pickTickFormat({ intervalSeconds: 86_400 })).toBe("MMM d");
-    expect(pickTickFormat({ intervalSeconds: 7 * 86_400 })).toBe("MMM d");
-  });
-
-  test("hourly buckets show date and time", () => {
-    expect(pickTickFormat({ intervalSeconds: 3600 })).toBe("MMM d HH:mm");
-  });
-
-  test("sub-hourly buckets show time only", () => {
-    expect(pickTickFormat({ intervalSeconds: 300 })).toBe("HH:mm");
   });
 });
 
@@ -454,7 +354,7 @@ describe("layoutDistribution", () => {
     expect(other?.id).toBe("__other");
     // Other = the 3 smallest values: 7 + 6 + 5 = 18.
     expect(other?.value).toBe(18);
-    expect(other?.label).toBe("Other");
+    expect(other?.label).toBe("Other (3)");
   });
 
   test("drops non-positive and non-finite values", () => {
@@ -545,41 +445,20 @@ describe("computeDelta", () => {
   });
 });
 
-describe("deltaSentiment", () => {
+describe("deltaTone", () => {
   test("matches direction against goodDirection", () => {
-    expect(deltaSentiment({ direction: "up", goodDirection: "up" })).toBe("good");
-    expect(deltaSentiment({ direction: "down", goodDirection: "up" })).toBe("bad");
-    expect(deltaSentiment({ direction: "up", goodDirection: "down" })).toBe("bad");
-    expect(deltaSentiment({ direction: "down", goodDirection: "down" })).toBe(
-      "good",
+    expect(deltaTone({ direction: "up", goodDirection: "up" })).toBe("success");
+    expect(deltaTone({ direction: "down", goodDirection: "up" })).toBe("danger");
+    expect(deltaTone({ direction: "up", goodDirection: "down" })).toBe("danger");
+    expect(deltaTone({ direction: "down", goodDirection: "down" })).toBe(
+      "success",
     );
   });
 
   test("flat or unknown goodness is neutral", () => {
-    expect(deltaSentiment({ direction: "flat", goodDirection: "up" })).toBe(
+    expect(deltaTone({ direction: "flat", goodDirection: "up" })).toBe(
       "neutral",
     );
-    expect(deltaSentiment({ direction: "up" })).toBe("neutral");
-  });
-});
-
-describe("semicircleGauge", () => {
-  test("dashOffset reveals the right portion of the arc", () => {
-    const g = semicircleGauge({ width: 200, height: 100, strokeWidth: 10, fraction: 0.5 });
-    expect(g.dashOffset).toBeCloseTo(g.arcLength * 0.5, 5);
-    expect(g.centerX).toBe(100);
-  });
-
-  test("full and empty extremes", () => {
-    const full = semicircleGauge({ width: 200, height: 100, strokeWidth: 10, fraction: 1 });
-    expect(full.dashOffset).toBeCloseTo(0, 5);
-    const empty = semicircleGauge({ width: 200, height: 100, strokeWidth: 10, fraction: 0 });
-    expect(empty.dashOffset).toBeCloseTo(empty.arcLength, 5);
-  });
-
-  test("arc path starts at the left endpoint and sweeps to the right", () => {
-    const g = semicircleGauge({ width: 200, height: 100, strokeWidth: 20, fraction: 1 });
-    // radius = min(100, 100) - 10 = 90; start x = 100 - 90 = 10
-    expect(g.trackPath.startsWith("M10 100 A90 90 0 0 1 190 100")).toBe(true);
+    expect(deltaTone({ direction: "up" })).toBe("neutral");
   });
 });

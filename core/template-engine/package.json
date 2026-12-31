@@ -1,6 +1,7 @@
 {
   "name": "@checkstack/template-engine",
   "version": "0.5.1",
+  "description": "The template language of automations and notifications: parse, render, inspect and validate.",
   "license": "Elastic-2.0",
   "type": "module",
   "exports": {
@@ -25,6 +26,7 @@
     "test": "bun test"
   },
   "checkstack": {
-    "type": "common"
+    "type": "common",
+    "publicApi": true
   }
 }

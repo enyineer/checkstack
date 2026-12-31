@@ -5,13 +5,13 @@
   ],
   "references": [
     {
+      "path": "../auth-common"
+    },
+    {
       "path": "../auth-frontend"
     },
     {
       "path": "../catalog-common"
-    },
-    {
-      "path": "../catalog-frontend"
     },
     {
       "path": "../common"
@@ -20,22 +20,16 @@
       "path": "../dashboards-common"
     },
     {
-      "path": "../dev-server"
-    },
-    {
-      "path": "../frontend"
-    },
-    {
       "path": "../frontend-api"
     },
     {
       "path": "../healthcheck-common"
     },
     {
-      "path": "../healthcheck-frontend"
+      "path": "../logstream-common"
     },
     {
-      "path": "../logstream-common"
+      "path": "../problems-common"
     },
     {
       "path": "../telemetry-common"
@@ -45,6 +39,9 @@
     },
     {
       "path": "../test-utils-frontend"
+    },
+    {
+      "path": "../tips-common"
     },
     {
       "path": "../tracestream-common"

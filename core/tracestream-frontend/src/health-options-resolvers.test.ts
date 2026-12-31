@@ -1,7 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import type { ConfigOptionsResolverContext } from "@checkstack/healthcheck-frontend";
 import {
-  TRACESTREAM_STREAM_OPTIONS_RESOLVER,
   TRACESTREAM_SERVICE_OPTIONS_RESOLVER,
   TRACESTREAM_OPERATION_OPTIONS_RESOLVER,
   type ListOperationsResult,
@@ -12,6 +10,7 @@ import {
 } from "@checkstack/tracestream-common";
 import {
   buildTracestreamOptionsResolvers,
+  type ConfigOptionsResolverContext,
   operationToOption,
   readCollectorServiceName,
   readSelectedStreamId,
@@ -114,25 +113,6 @@ describe("readCollectorServiceName", () => {
 });
 
 describe("buildTracestreamOptionsResolvers", () => {
-  it("maps the stream picker options from listStreamsForPicker", async () => {
-    const resolvers = buildTracestreamOptionsResolvers(
-      makeCtx({
-        client: {
-          listStreamsForPicker: async () => [
-            { id: "s1", name: "prod" },
-            { id: "s2", name: "staging" },
-          ],
-        },
-      }),
-    );
-    const options =
-      await resolvers[TRACESTREAM_STREAM_OPTIONS_RESOLVER]({});
-    expect(options).toEqual([
-      { value: "s1", label: "prod" },
-      { value: "s2", label: "staging" },
-    ]);
-  });
-
   it("returns [] for the service resolver when no stream is selected", async () => {
     const listServices = async (): Promise<ListServicesResult> => {
       throw new Error("listServices should not be called without a stream");
@@ -140,7 +120,7 @@ describe("buildTracestreamOptionsResolvers", () => {
     const resolvers = buildTracestreamOptionsResolvers(
       makeCtx({ strategyConfig: {}, client: { listServices } }),
     );
-    expect(await resolvers[TRACESTREAM_SERVICE_OPTIONS_RESOLVER]({})).toEqual([]);
+    expect(await resolvers[TRACESTREAM_SERVICE_OPTIONS_RESOLVER.id]({})).toEqual([]);
   });
 
   it("maps the service options from listServices for the selected stream", async () => {
@@ -157,7 +137,7 @@ describe("buildTracestreamOptionsResolvers", () => {
         },
       }),
     );
-    expect(await resolvers[TRACESTREAM_SERVICE_OPTIONS_RESOLVER]({})).toEqual([
+    expect(await resolvers[TRACESTREAM_SERVICE_OPTIONS_RESOLVER.id]({})).toEqual([
       { value: "cart", label: "cart" },
       { value: "auth", label: "auth" },
     ]);
@@ -170,7 +150,7 @@ describe("buildTracestreamOptionsResolvers", () => {
     const resolvers = buildTracestreamOptionsResolvers(
       makeCtx({ strategyConfig: { streamId: "s1" }, client: { listOperations } }),
     );
-    expect(await resolvers[TRACESTREAM_OPERATION_OPTIONS_RESOLVER]({})).toEqual(
+    expect(await resolvers[TRACESTREAM_OPERATION_OPTIONS_RESOLVER.id]({})).toEqual(
       [],
     );
   });
@@ -180,7 +160,7 @@ describe("buildTracestreamOptionsResolvers", () => {
       makeCtx({ strategyConfig: {}, client: {} }),
     );
     expect(
-      await resolvers[TRACESTREAM_OPERATION_OPTIONS_RESOLVER]({
+      await resolvers[TRACESTREAM_OPERATION_OPTIONS_RESOLVER.id]({
         serviceName: "cart",
       }),
     ).toEqual([]);
@@ -205,7 +185,7 @@ describe("buildTracestreamOptionsResolvers", () => {
       }),
     );
     expect(
-      await resolvers[TRACESTREAM_OPERATION_OPTIONS_RESOLVER]({
+      await resolvers[TRACESTREAM_OPERATION_OPTIONS_RESOLVER.id]({
         serviceName: "cart",
       }),
     ).toEqual([

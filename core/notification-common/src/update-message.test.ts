@@ -92,7 +92,7 @@ describe("cross-entity mentions never reach a channel", () => {
   it("flattens a mention to its label", () => {
     // REGRESSION: `checkstack:` is an internal scheme. Slack's mrkdwn happily
     // emitted `<checkstack:maintenance/9f1c-abc|Database upgrade>`, showing the
-    // internal URI to the recipient; the email sanitiser left a dead `<a>`.
+    // internal URI to the recipient; the email sanitizer left a dead `<a>`.
     const out = sanitizeUpdateMessage(`Rolled back. See ${mention()}.`);
 
     expect(out).toBe("Rolled back. See Database upgrade.");

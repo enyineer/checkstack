@@ -4,10 +4,9 @@ import {
   withTestDb,
   isIntegrationEnabled,
   createMockLogger,
-  type TestDb,
-} from "@checkstack/test-utils-backend";
+  type TestDb, stubRpcClient } from "@checkstack/test-utils-backend";
 import type { RpcClient } from "@checkstack/backend-api";
-import type { TelemetrySourceLifecycle } from "@checkstack/telemetry-backend";
+import type { TelemetrySourceLifecycle } from "@checkstack/telemetry-backend-api";
 import { DEFAULT_TRACE_STREAM_CONFIG } from "@checkstack/tracestream-common";
 import * as schema from "../schema";
 import { createStorage, type Storage } from "../storage";
@@ -58,6 +57,8 @@ function flush(
     hasError: false,
     rootServiceName: "gateway",
     rootSpanName: "GET /pay",
+    receivedAt: over.lastSpanAt,
+    operations: [],
     ...over,
   };
 }
@@ -108,7 +109,7 @@ describe.skipIf(!isIntegrationEnabled())("tracestream service (integration)", ()
     const created = await service.createStream({
       name: "IT stream",
       config: { serviceCap: 7 },
-    });
+    }, { emitHook: async () => {} });
     // The partial is defaulted through the schema: serviceCap honored, the rest
     // keep their defaults.
     expect(created.config.serviceCap).toBe(7);
@@ -120,7 +121,7 @@ describe.skipIf(!isIntegrationEnabled())("tracestream service (integration)", ()
     const updated = await service.updateStream({
       id: created.id,
       body: { name: "Renamed", config: { serviceCap: 9 } },
-    });
+    }, { emitHook: async () => {} });
     expect(updated.name).toBe("Renamed");
     // Merge: the new serviceCap wins, previously-defaulted fields survive.
     expect(updated.config.serviceCap).toBe(9);
@@ -129,10 +130,10 @@ describe.skipIf(!isIntegrationEnabled())("tracestream service (integration)", ()
     );
 
     await expect(
-      service.updateStream({ id: "missing", body: { name: "x" } }),
+      service.updateStream({ id: "missing", body: { name: "x" } }, { emitHook: async () => {} }),
     ).rejects.toThrow(/not found/i);
 
-    await service.deleteStream({ id: created.id });
+    await service.deleteStream({ id: created.id }, { emitHook: async () => {} });
     await expect(service.getStream({ id: created.id })).rejects.toThrow(
       /not found/i,
     );
@@ -140,7 +141,7 @@ describe.skipIf(!isIntegrationEnabled())("tracestream service (integration)", ()
 
   it("deleteStream cleans grants AND cascades the deletion to bound telemetry sources", async () => {
     let grantCleanup: { objectType: string; objectId: string } | undefined;
-    const rpcClient = {
+    const rpcClient = stubRpcClient({
       forPlugin: () => ({
         deleteObjectRelations: async (arg: {
           objectType: string;
@@ -149,7 +150,7 @@ describe.skipIf(!isIntegrationEnabled())("tracestream service (integration)", ()
           grantCleanup = arg;
         },
       }),
-    } as unknown as RpcClient;
+    });
     // Push tokens are platform-owned now: instead of surviving untouched, a
     // stream deletion drives the telemetry platform's source cascade. Assert the
     // lifecycle is invoked with this signal + stream id (a stub records it - the
@@ -164,9 +165,9 @@ describe.skipIf(!isIntegrationEnabled())("tracestream service (integration)", ()
       },
     } as unknown as TelemetrySourceLifecycle;
     const service = buildService({ rpcClient, sourceLifecycle });
-    const stream = await service.createStream({ name: "Doomed" });
+    const stream = await service.createStream({ name: "Doomed" }, { emitHook: async () => {} });
 
-    await service.deleteStream({ id: stream.id });
+    await service.deleteStream({ id: stream.id }, { emitHook: async () => {} });
 
     expect(grantCleanup).toEqual({
       objectType: "tracestream.stream",
@@ -185,7 +186,7 @@ describe.skipIf(!isIntegrationEnabled())("tracestream service (integration)", ()
 
   it("searchTraces pages across multiple pages via the keyset cursor", async () => {
     const service = buildService();
-    const stream = await service.createStream({ name: "Search stream" });
+    const stream = await service.createStream({ name: "Search stream" }, { emitHook: async () => {} });
     // Five traces at distinct, descending start times inside the window.
     const flushes: SummaryFlushInput[] = [];
     for (let i = 0; i < 5; i++) {
@@ -224,7 +225,7 @@ describe.skipIf(!isIntegrationEnabled())("tracestream service (integration)", ()
 
   it("getTrace returns the summary + spans, and NOT_FOUND when absent", async () => {
     const service = buildService();
-    const stream = await service.createStream({ name: "Trace stream" });
+    const stream = await service.createStream({ name: "Trace stream" }, { emitHook: async () => {} });
     await storage.summaries.upsertFromFlush({
       summaries: [
         flush({
@@ -250,8 +251,48 @@ describe.skipIf(!isIntegrationEnabled())("tracestream service (integration)", ()
     });
 
     const result = await service.getTrace({ streamId: stream.id, traceId: "trace-1" });
+    expect(result.spanLimit).toBeUndefined();
     expect(result.summary.traceId).toBe("trace-1");
     expect(result.spans).toHaveLength(2);
+
+    // More steps ran than are stored: the answer says how many it holds.
+    await storage.summaries.upsertFromFlush({
+      summaries: [
+        flush({
+          streamId: stream.id,
+          traceId: "trace-1",
+          startTs: hoursAgo(1),
+          lastSpanAt: hoursAgo(1),
+          spanCount: 7,
+        }),
+      ],
+    });
+    const partial = await service.getTrace({ streamId: stream.id, traceId: "trace-1" });
+    expect(partial).toMatchObject({ spanLimit: 2, summary: { spanCount: 9 } });
+    expect(partial.spans).toHaveLength(2);
+
+    // A lowered cap reads less, and what it leaves out is no first or failed step,
+    // whenever those started.
+    await service.updateStream(
+      { id: stream.id, body: { config: { maxSpansPerTrace: 1 } } },
+      { emitHook: async () => {} },
+    );
+    await storage.spans.insertSpans({
+      spans: [
+        span({
+          streamId: stream.id,
+          traceId: "trace-1",
+          spanId: "failed-last",
+          parentSpanId: "s1",
+          startTs: hoursAgo(0.5),
+          statusCode: "error",
+        }),
+        span({ streamId: stream.id, traceId: "trace-1", spanId: "s3", parentSpanId: "s1", startTs: hoursAgo(1) }),
+      ],
+    });
+    const limited = await service.getTrace({ streamId: stream.id, traceId: "trace-1" });
+    expect(limited.spanLimit).toBe(3);
+    expect(limited.spans.map((s) => s.spanId)).toEqual(["s1", "s2", "failed-last"]);
 
     await expect(
       service.getTrace({ streamId: stream.id, traceId: "nope" }),
@@ -260,7 +301,7 @@ describe.skipIf(!isIntegrationEnabled())("tracestream service (integration)", ()
 
   it("getStreamOverview reports totals, lastReceivedAt, slowest retained and top services", async () => {
     const service = buildService();
-    const stream = await service.createStream({ name: "Overview stream" });
+    const stream = await service.createStream({ name: "Overview stream" }, { emitHook: async () => {} });
     // Three traces: two retained (one slow, one fast), one dropped error trace.
     await storage.summaries.upsertFromFlush({
       summaries: [
@@ -305,18 +346,18 @@ describe.skipIf(!isIntegrationEnabled())("tracestream service (integration)", ()
       streamId: stream.id,
       traceIds: ["slow", "fast"],
       retained: true,
-      decidedAt: NOW,
+      decidedAt: NOW, settledBefore: new Date("2100-01-01"),
     });
     await storage.summaries.markDecided({
       streamId: stream.id,
       traceIds: ["err"],
       retained: false,
-      decidedAt: NOW,
+      decidedAt: NOW, settledBefore: new Date("2100-01-01"),
     });
     await storage.activity.touch({
       streamId: stream.id,
       receivedAt: hoursAgo(1),
-      rateEstimate: 42,
+      received: 42,
       droppedSpans: 9,
       droppedTraces: 4,
     });
@@ -369,8 +410,8 @@ describe.skipIf(!isIntegrationEnabled())("tracestream service (integration)", ()
 
   it("listStreamSummaries batches per-stream counts across two streams (no N+1)", async () => {
     const service = buildService();
-    const a = await service.createStream({ name: "Alpha" });
-    const b = await service.createStream({ name: "Bravo" });
+    const a = await service.createStream({ name: "Alpha" }, { emitHook: async () => {} });
+    const b = await service.createStream({ name: "Bravo" }, { emitHook: async () => {} });
     await storage.summaries.upsertFromFlush({
       summaries: [
         flush({ streamId: a.id, traceId: "a1", startTs: hoursAgo(1), lastSpanAt: hoursAgo(1) }),
@@ -397,7 +438,7 @@ describe.skipIf(!isIntegrationEnabled())("tracestream service (integration)", ()
     await storage.activity.touch({
       streamId: b.id,
       receivedAt: hoursAgo(1),
-      rateEstimate: 10,
+      received: 10,
     });
 
     const { summaries } = await service.listStreamSummaries();
@@ -420,8 +461,8 @@ describe.skipIf(!isIntegrationEnabled())("tracestream service (integration)", ()
 
   it("findTraceById returns every stream a trace id appears in, with names", async () => {
     const service = buildService();
-    const a = await service.createStream({ name: "Alpha" });
-    const b = await service.createStream({ name: "Bravo" });
+    const a = await service.createStream({ name: "Alpha" }, { emitHook: async () => {} });
+    const b = await service.createStream({ name: "Bravo" }, { emitHook: async () => {} });
     await storage.summaries.upsertFromFlush({
       summaries: [
         flush({ streamId: a.id, traceId: "shared", startTs: hoursAgo(1), lastSpanAt: hoursAgo(1) }),

@@ -25,9 +25,13 @@ export interface AiMemoryStore {
    * re-encountering the same fact never spawns a second row or a repeat
    * confirmation. Returns whether an existing memory was updated.
    */
-  saveOrUpdate(input: SaveMemoryInput): Promise<{ row: AiMemoryRow; updated: boolean }>;
+  saveOrUpdate(
+    input: SaveMemoryInput & { author: MemoryAuthor },
+  ): Promise<{ row: AiMemoryRow; updated: boolean }>;
   /** The dedup target `saveOrUpdate` would hit, without writing (for dry-run previews). */
-  findDuplicate(args: DuplicateQuery): Promise<AiMemoryRow | undefined>;
+  findDuplicate(
+    args: DuplicateQuery & { author: MemoryAuthor },
+  ): Promise<AiMemoryRow | undefined>;
   /** Ranked recall: owner's `user` memories + `system` memories for readable systems. */
   search(args: {
     ownerId: string;
@@ -43,6 +47,12 @@ export interface AiMemoryStore {
     ownerId: string;
     manageableSystemIds: string[];
   }): Promise<boolean>;
+  /**
+   * Delete every `system`-scoped memory of a deleted system (a memory has at
+   * most one system, so none can survive with a narrower scope). Returns the
+   * number of rows removed. No authorization: the system no longer exists.
+   */
+  deleteForSystem(args: { systemId: string }): Promise<number>;
   /** Distinct system ids that have a `system`-scoped memory (to gate recall). */
   systemIdsWithMemories(): Promise<string[]>;
   /** Fetch one row by id with no scope check (caller enforces authority). */
@@ -71,6 +81,38 @@ export interface SaveMemoryInput {
   /** Prepend to the system prompt every turn (always-apply preference). */
   alwaysInject?: boolean;
   sourceConversationId?: string;
+}
+
+/** What decides which existing memories a save may take over. */
+export interface MemoryAuthor {
+  /** The caller may manage the memory's system. */
+  managesSystem: boolean;
+  /** Nobody confirms the save (an automation's AI action). */
+  unattended: boolean;
+}
+
+/**
+ * Whether a save may take over an existing memory instead of being stored next
+ * to it. The match is a guess from similar wording, so it must never give a
+ * caller more than they could do on purpose:
+ *
+ * - an always-applied memory shapes other conversations, so on a system it takes
+ *   manage access, and an unattended run never touches one;
+ * - somebody else's note about a system takes manage access as well.
+ */
+export function mayReplaceMemory({
+  memory,
+  ownerId,
+  author,
+}: {
+  memory: Pick<AiMemoryRow, "scope" | "ownerId" | "alwaysInject">;
+  ownerId: string;
+  author: MemoryAuthor;
+}): boolean {
+  if (memory.alwaysInject && author.unattended) return false;
+  if (memory.scope === "user") return memory.ownerId === ownerId;
+  if (author.managesSystem) return true;
+  return !memory.alwaysInject && memory.ownerId === ownerId;
 }
 
 interface DuplicateQuery {
@@ -196,7 +238,13 @@ function manageAuthority(ownerId: string, manageableSystemIds: string[]): SQL {
  */
 async function findDuplicateOn(
   runner: ScopedQueryRunner<typeof schema>,
-  { ownerId, scope, systemId, recallHint }: DuplicateQuery,
+  {
+    ownerId,
+    scope,
+    systemId,
+    recallHint,
+    author,
+  }: DuplicateQuery & { author: MemoryAuthor },
 ): Promise<AiMemoryRow | undefined> {
   // user dedup is within the owner; system dedup is within the system (shared).
   const candidates = await runner
@@ -216,6 +264,7 @@ async function findDuplicateOn(
   let best: AiMemoryRow | undefined;
   let bestScore = 0;
   for (const row of candidates) {
+    if (!mayReplaceMemory({ memory: row, ownerId, author })) continue;
     const sim = recallHintSimilarity(recallHint, row.recallHint);
     if (sim >= DEDUP_THRESHOLD && sim > bestScore) {
       best = row;
@@ -228,11 +277,8 @@ async function findDuplicateOn(
 export function createAiMemoryStore({ db }: { db: AiDatabase }): AiMemoryStore {
   // Standalone dedup preview (`findDuplicate` on the interface) runs on the
   // scoped db directly.
-  const findDuplicate = (args: DuplicateQuery): Promise<AiMemoryRow | undefined> =>
-    findDuplicateOn(db, args);
-
   return {
-    findDuplicate,
+    findDuplicate: (args) => findDuplicateOn(db, args),
 
     async saveOrUpdate(input) {
       const recallHint = scrubText(input.recallHint);
@@ -240,37 +286,43 @@ export function createAiMemoryStore({ db }: { db: AiDatabase }): AiMemoryStore {
       // Dedup select + the update/insert share ONE scoped transaction: a single
       // SET LOCAL search_path, and the read the write depends on runs on the
       // same handle.
-      return withScopedTransaction(db, async (tx) => {
-        const existing = await findDuplicateOn(tx, input);
-        if (existing) {
+      return withScopedTransaction({
+        db,
+        run: async (tx) => {
+          const existing = await findDuplicateOn(tx, input);
+          if (existing) {
+            const [row] = await tx
+              .update(schema.aiMemory)
+              .set({
+                // The text is the new author's now, and is shown as theirs.
+                ownerId: input.ownerId,
+                recallHint,
+                content,
+                // Left out means "as it was", not "none".
+                tags: input.tags ?? existing.tags,
+                alwaysInject: input.alwaysInject ?? existing.alwaysInject,
+                sourceConversationId: input.sourceConversationId,
+                updatedAt: new Date(),
+              })
+              .where(eq(schema.aiMemory.id, existing.id))
+              .returning();
+            return { row, updated: true };
+          }
           const [row] = await tx
-            .update(schema.aiMemory)
-            .set({
+            .insert(schema.aiMemory)
+            .values({
+              ownerId: input.ownerId,
+              scope: input.scope,
+              systemId: input.scope === "system" ? input.systemId : null,
               recallHint,
               content,
               tags: input.tags,
               alwaysInject: input.alwaysInject ?? false,
               sourceConversationId: input.sourceConversationId,
-              updatedAt: new Date(),
             })
-            .where(eq(schema.aiMemory.id, existing.id))
             .returning();
-          return { row, updated: true };
-        }
-        const [row] = await tx
-          .insert(schema.aiMemory)
-          .values({
-            ownerId: input.ownerId,
-            scope: input.scope,
-            systemId: input.scope === "system" ? input.systemId : null,
-            recallHint,
-            content,
-            tags: input.tags,
-            alwaysInject: input.alwaysInject ?? false,
-            sourceConversationId: input.sourceConversationId,
-          })
-          .returning();
-        return { row, updated: false };
+          return { row, updated: false };
+        },
       });
     },
 
@@ -294,7 +346,7 @@ export function createAiMemoryStore({ db }: { db: AiDatabase }): AiMemoryStore {
         .from(schema.aiMemory)
         .where(visibilityClause(ownerId, readableSystemIds))
         .orderBy(desc(schema.aiMemory.updatedAt));
-      // Final authoritative gate (defence-in-depth over the SQL clause).
+      // Final authoritative gate (defense-in-depth over the SQL clause).
       return rows.filter((row) =>
         isMemoryVisibleTo(row, { ownerId, readableSystemIds }),
       );
@@ -321,7 +373,7 @@ export function createAiMemoryStore({ db }: { db: AiDatabase }): AiMemoryStore {
           ),
         )
         .orderBy(desc(schema.aiMemory.updatedAt));
-      // Authoritative gate again (defence-in-depth over the SQL clause).
+      // Authoritative gate again (defense-in-depth over the SQL clause).
       return rows.filter((row) =>
         isMemoryVisibleTo(row, { ownerId, readableSystemIds }),
       );
@@ -336,6 +388,19 @@ export function createAiMemoryStore({ db }: { db: AiDatabase }): AiMemoryStore {
         )
         .returning({ id: schema.aiMemory.id });
       return updated.length > 0;
+    },
+
+    async deleteForSystem({ systemId }) {
+      const deleted = await db
+        .delete(schema.aiMemory)
+        .where(
+          and(
+            eq(schema.aiMemory.scope, "system"),
+            eq(schema.aiMemory.systemId, systemId),
+          ),
+        )
+        .returning({ id: schema.aiMemory.id });
+      return deleted.length;
     },
 
     async systemIdsWithMemories() {

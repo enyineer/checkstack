@@ -1,5 +1,5 @@
+import { TIME_RANGE_PRESETS } from "@checkstack/common";
 import { describe, expect, it } from "bun:test";
-import { TIME_RANGE_PRESETS } from "@checkstack/dashboards-common";
 import {
   parseTimeRangeKey,
   timeRangeKey,
@@ -39,7 +39,7 @@ describe("timeRangeOptions", () => {
   it("puts a custom range first so it stays selectable", () => {
     const custom = { from: "now-3d", to: "now-1d" };
     const [first, ...rest] = timeRangeOptions({ current: custom });
-    expect(first).toEqual({ id: timeRangeKey({ range: custom }), label: "now-3d → now-1d" });
+    expect(first).toEqual({ id: timeRangeKey({ range: custom }), label: "3 days ago to 1 day ago" });
     expect(parseTimeRangeKey({ key: first.id })).toEqual(custom);
     expect(rest).toHaveLength(TIME_RANGE_PRESETS.length);
   });

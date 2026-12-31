@@ -7,16 +7,16 @@ This guide takes you from nothing to logs flowing into a Checkstack log stream. 
 
 ## 1. Create a stream
 
-Sign in as a user who can manage log streams (the `logstream.stream.manage` access rule, held by team owners of the stream and by global stream managers). Open **Telemetry > Log Streams** in the sidebar and create a stream. Give it a name; you can leave the sampling and retention settings on their defaults and change them later.
+Sign in as a user who can manage log streams (the `logstream.stream.manage` access rule, held by team owners of the stream and by global stream managers). Open **Settings > Organization > Telemetry > Log streams** (`/settings/telemetry/log-streams`) and click **New stream**. Give it a name; you can leave the sampling and retention settings on their defaults and change them later.
 
 ## 2. Add a push source
 
-Open the stream, go to its **Sources** tab, click **Add source**, and pick **Push (OTLP / native)**. Give the source a name and create it. On success the source token is shown **once** and starts with `ckls_`. Copy it now and store it wherever your shipper reads secrets; Checkstack keeps only a hash and cannot show it again. The same panel shows ready-to-paste shipper snippets with the token already filled in.
+Open the stream, go to its **Sources** tab, click **New source**, and pick **Send logs (OpenTelemetry or JSON)** in the source editor. Give the source a name and click **Create source**. A dialog then shows the token **once**; it starts with `ckls_`. Copy it now and store it wherever your shipper reads secrets; Checkstack keeps only a hash and cannot show it again. The same panel shows ready-to-paste shipper snippets with the token already filled in.
 
-If you lose the token, rotate it from the source's **rotate** action (the key icon on the source row) and update your shipper with the new value. To revoke access entirely, disable or delete the source.
+If you lose the token, choose **Replace token** in the source's "..." menu and update your shipper with the new value. The old token stops working at once. To stop the source entirely, turn it off or delete it.
 
 > [!CAUTION]
-> A source token grants ingest access to this one stream. Treat it like a password: never commit it, and rotate it if it leaks. Rotation and revocation take effect within about a minute.
+> A source token grants ingest access to this one stream. Treat it like a password: never commit it, and replace it if it leaks. A replaced token stops working within about a minute.
 
 The endpoints and headers below use `ckls_...` as a placeholder. Substitute your real token.
 
@@ -30,7 +30,10 @@ Checkstack accepts logs on three surfaces. All HTTP endpoints authenticate with 
 | Native | `/api/logstream/ingest` | `application/x-ndjson` and `application/json` |
 | Syslog | TCP (optionally TLS) | RFC 5424 |
 
-The native endpoint recognizes `ts` (ISO-8601 or epoch millis; defaults to now), `level` or `severity` (a level name or an OpenTelemetry severity number), and `message` or `body`. Any other fields become attributes; `traceId`, `spanId`, and `resource` are lifted out.
+The native endpoint recognizes `ts` (ISO-8601 or epoch millis; defaults to now), `level` or `severity` (a level name, an OpenTelemetry severity number from 1 to 24, or a pino/bunyan level such as `50` for error), and `message` or `body`. Any other fields become attributes; `traceId`, `spanId`, and `resource` are lifted out.
+
+> [!NOTE]
+> Two pino/bunyan levels are also OpenTelemetry numbers and are read as such: `20` (debug in pino) is stored as error and `10` (trace) as info. If your logger writes debug or trace lines, let it write level names, or map `20` to `debug` and `10` to `trace` in the stream's [value mapping](/checkstack/user-guide/concepts/log-streams/). In pino, names come from `formatters: { level: (label) => ({ level: label }) }`.
 
 ## 4. Configure a shipper
 
@@ -118,12 +121,12 @@ Back in the stream's **Overview** tab you should see the last-received time upda
 
 The endpoints protect the platform, so a well-behaved shipper should handle these responses:
 
-- **`429 Too Many Requests`**: the per-pod ingest buffer is saturated or the stream's soft rate limit (60,000 lines per minute by default) was exceeded. Respect the `Retry-After` header and back off; most shippers do this automatically.
+- **`429 Too Many Requests`**: the per-pod ingest buffer is saturated or the stream's soft rate limit (60,000 lines per minute by default) was exceeded, or too many tokens the server does not know yet are waiting to be checked. Respect the `Retry-After` header and back off; most shippers do this automatically.
 - **`413 Payload Too Large`**: a request body exceeded 10 MB compressed (or 50 MB after gzip decompression). Send smaller batches.
-- **`401 Unauthorized`**: the token is missing, malformed, or revoked.
+- **`401 Unauthorized`**: the token is missing, malformed, or revoked. After 120 such requests a minute from one address, the next ones get `429`. Requests with a valid token are not affected, even from the same address.
 - **`400 Bad Request`**: the body could not be parsed. The OTLP endpoint accepts partial batches and reports rejected records in its `partialSuccess` response rather than failing the whole request.
 
-Individual lines longer than the stream's max line size (32 KB by default) are truncated, and oversized attribute blobs are capped. Neither is an error; the line is still stored.
+Individual lines longer than the stream's max line size (32 KB by default) are truncated, and oversized attribute blobs are capped. Neither is an error; the line is still stored. Characters the database cannot store, such as NUL, are replaced.
 
 ## Add a syslog source
 
@@ -134,7 +137,7 @@ Syslog ingestion is a configurable **source** bound to a stream, not an environm
 - **TLS** (optional) - filesystem paths to a certificate and private key mounted into the Checkstack container. When both are set the listener serves syslog over TLS. Paths, not inline PEM, so infrastructure can mount the material as a volume.
 - **Max connections** - a ceiling on concurrent inbound connections.
 
-The source binds to this one stream, so every RFC 5424 line received on the port is stored in it - there is no per-message token. On Kubernetes (per-pod network namespaces) every Checkstack pod binds the port and a Service or load balancer distributes connections across them, just like the HTTP endpoints. On a shared host network only one pod can hold the port; the others record `EADDRINUSE` as the source's last error, which is expected.
+The source binds to this one stream, so every RFC 5424 line received on the port is stored in it - there is no per-message token. On Kubernetes (per-pod network namespaces) every Checkstack pod binds the port and a Service or load balancer distributes connections across them, just like the HTTP endpoints. On a shared host network one process holds the port, and another one takes over within a minute when it stops.
 
 > [!NOTE]
 > A syslog source owns a whole port and routes everything on it to one stream. To split syslog traffic across streams, add one source per stream on a distinct port.
@@ -149,7 +152,7 @@ firewall hole to Checkstack.
 
 The satellite is a relay, not a new trust boundary: it forwards the same `ckls_`
 source token your shipper would otherwise send to the core, and the core verifies
-it identically (rotation included). Add the push source exactly as in step 2 above.
+it identically (a replaced token included). Add the push source exactly as in step 2 above.
 
 ### 1. Enable the receiver on the satellite
 
@@ -209,4 +212,4 @@ token belongs to. Confirm ingestion the same way as step 5, on the stream's
 
 ## Next steps
 
-With logs flowing, attach a **Log Stream** health check to a system and assert on the stream's metrics. See [Log health checks](/checkstack/user-guide/concepts/log-streams/#log-health-checks) for the collectors and example assertions, including how to alert when a stream goes silent.
+With logs flowing, attach a **Log stream** health check to a system and assert on the stream's metrics. See [Log health checks](/checkstack/user-guide/concepts/log-streams/#log-health-checks) for the collectors and example assertions, including how to alert when a stream goes silent.

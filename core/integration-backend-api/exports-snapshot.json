@@ -1,0 +1,24 @@
+{
+  "package": "@checkstack/integration-backend-api",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "ConnectionConfigInvalidError": "class",
+      "ConnectionOption": "interface",
+      "ConnectionStore": "interface",
+      "ConnectionUsageContributor": "interface",
+      "ConnectionUsageExtensionPoint": "interface",
+      "ConnectionUse": "interface",
+      "GetConnectionOptionsParams": "interface",
+      "IntegrationProvider": "interface",
+      "IntegrationProviderExtensionPoint": "interface",
+      "ProviderDocumentation": "interface",
+      "TypedProviderConnection": "type",
+      "connectionStoreRef": "const",
+      "connectionUsageExtensionPoint": "const",
+      "integrationProviderExtensionPoint": "const",
+      "parseConnectionConfig": "function"
+    }
+  },
+  "patterns": []
+}

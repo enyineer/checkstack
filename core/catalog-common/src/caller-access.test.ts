@@ -33,7 +33,7 @@ function makeAuth({
       listAccessibleObjectIds: async (params: {
         objectType: string;
         objectIds: string[];
-        action: "read" | "manage";
+        action: "read" | "operate" | "manage";
         hasGlobalAccess: boolean;
       }) => {
         if (fail) throw new Error("down");
@@ -169,14 +169,15 @@ describe("filterCatalogIdsForCaller", () => {
     expect([...result]).toEqual(["pub", "team"]);
   });
 
-  it("fails closed when the auth service errors", async () => {
-    const result = await filterCatalogIdsForCaller({
-      user: { type: "user", id: "u", accessRules: ["*"] },
-      auth: makeAuth({ fail: true }).auth,
-      kind: "system",
-      ids,
-    });
-    expect(result.size).toBe(0);
+  it("throws when the auth service errors, never an empty answer", async () => {
+    await expect(
+      filterCatalogIdsForCaller({
+        user: { type: "user", id: "u", accessRules: ["*"] },
+        auth: makeAuth({ fail: true }).auth,
+        kind: "system",
+        ids,
+      }),
+    ).rejects.toThrow("down");
   });
 });
 
@@ -204,7 +205,7 @@ describe("findUnattachableSystems (update-time create.parent gate)", () => {
     }: {
       objectIds: string[];
       hasGlobalAccess: boolean;
-      action: "read" | "manage";
+      action: "read" | "operate" | "manage";
     }) => {
       expect(action).toBe("manage");
       return objectIds.filter(

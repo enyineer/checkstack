@@ -1,9 +1,56 @@
-import { createFrontendPlugin } from "@checkstack/frontend-api";
-import { Boxes } from "lucide-react";
-import { {{pluginNameCamel}}Routes, pluginMetadata, {{pluginNameCamel}}Access } from "{{scoped pluginBaseName}}-common";
+import { createFrontendPlugin{{#if monorepo}}, extensionScope{{/if}} } from "@checkstack/frontend-api";
+{{#if monorepo}}
+import { defineTourChapters, defineTourContribution } from "@checkstack/tips-common";
+{{/if}}
+import {
+  {{pluginNameCamel}}Access,
+  {{pluginNameCamel}}Routes,
+  pluginMetadata,
+} from "{{commonImport}}";
+{{#if monorepo}}
+
+const ext = extensionScope({ plugin: pluginMetadata });
+
+/**
+ * Every listed page of this repository belongs to a chapter of the welcome tour
+ * or says here why it does not (`bun run check:tour`). Write a chapter once the
+ * page does something people should be shown:
+ * https://enyineer.github.io/checkstack/developer-guide/frontend/tour-chapters/
+ */
+const tourContribution = defineTourContribution({
+  exempt: [
+    {
+      route: {{pluginNameCamel}}Routes.routes.home,
+      reason: "Scaffolded example page with nothing to introduce yet.",
+    },
+  ],
+});
+{{/if}}
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
+
+  // Show NAMES, never ids. If this plugin OWNS a kind of definition that other
+  // pages list by id (a thing other plugins reference as `{{pluginBaseName}}.<id>`),
+  // register ONE display-name namespace here and render it with
+  // `<DefinitionName namespace="..." id={id} />` from `@checkstack/ui`:
+  //
+  //   displayNames: [
+  //     {
+  //       namespace: "{{pluginNameCamel}}Item",
+  //       noun: "item", // "Unknown item" when the id is gone
+  //       resolve: async ({ ids, client }) => {
+  //         const items = await client({{pluginNamePascal}}Api).listItems.call({});
+  //         return Object.fromEntries(
+  //           items.filter((i) => ids.includes(i.id)).map((i) => [i.id, i.name]),
+  //         );
+  //       },
+  //     },
+  //   ],
+  //
+  // The definition itself must declare its name (`label`,
+  // required by its interface) and `pluginMetadata.title` names
+  // this plugin. See the developer guide: "Display names for ids".
 
   // Register routes using typed route definitions. Each route declares a `load`
   // thunk: the framework code-splits the page and wraps it in Suspense + a
@@ -17,26 +64,21 @@ export default createFrontendPlugin({
         import("./components/{{pluginNamePascal}}ListPage").then((m) => ({
           default: m.{{pluginNamePascal}}ListPage,
         })),
-      title: "{{pluginNamePascal}}",
-      accessRule: {{pluginNameCamel}}Access.read,
-      // If you TEAM-SCOPE this resource (add instanceAccess in the contract),
-      // a management route/nav gated on `{{pluginNameCamel}}Access.manage` MUST
-      // also declare `manageCapability`, or team-scoped users (a team grant, no
-      // global rule) never see it. The objectType is the exported constant:
-      //   manageCapability: { objectType: {{pluginNameCamel}}ResourceTypes.item }
-      // (add `parentType` when the create is authorized via a parent gate). The
-      // CI guard `bun run check:manage-capabilities` enforces this - see
-      // `.claude/rules/rlac.md`. A global-only route needs no manageCapability.
-      // `nav` opts this route into the left sidebar. Without it the page is
-      // still reachable by URL but not listed. Pick the section heading
-      // (group) and icon that fit your plugin.
-      nav: {
-        group: "Workspace",
-        icon: Boxes,
-        label: "{{pluginNamePascal}}",
-      },
+      // ONE gate guards the route AND shows its sidebar entry. A plain rule:
+      // `{ anyRule: [{{pluginNameCamel}}Access.read] }`. For a TEAM-SCOPED resource
+      // (instanceAccess in the contract) name the procedure the page calls:
+      // `{ procedure: {{pluginNamePascal}}Api.contract.listItems }` derives the rule AND the
+      // team capability from the contract, so a team-scoped user (a team
+      // grant, no global rule) is let in too. The route's place in the
+      // sidebar, its label, order and icon come from `ia` in the plugin's
+      // common routes. See https://enyineer.github.io/checkstack/developer-guide/frontend/access-gating/
+      gate: { anyRule: [{{pluginNameCamel}}Access.read] },
     },
   ],
-});
+{{#if monorepo}}
 
-export * from "./api";
+  extensions: [
+    defineTourChapters({ scope: ext, contribution: tourContribution }),
+  ],
+{{/if}}
+});

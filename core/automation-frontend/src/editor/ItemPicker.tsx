@@ -1,11 +1,13 @@
 import React from "react";
-import { ChevronDown, Search } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import {
   Button,
-  Input,
+  SearchInput,
   Popover,
   PopoverContent,
   PopoverTrigger,
+  IdText,
+  ListboxOption,
 } from "@checkstack/ui";
 
 export interface PickerItem {
@@ -17,9 +19,12 @@ export interface PickerItem {
 
 export interface ItemPickerProps {
   items: PickerItem[];
-  value?: string;
+  /** The picked item's id; `null` while nothing is picked. */
+  value: string | null;
   onSelect: (id: string) => void;
   placeholder?: string;
+  /** What the picker lists, in the plural: "events". It words the search field. */
+  searchFor: string;
   emptyText?: string;
   disabled?: boolean;
   className?: string;
@@ -39,6 +44,7 @@ export const ItemPicker: React.FC<ItemPickerProps> = ({
   value,
   onSelect,
   placeholder = "Select…",
+  searchFor,
   emptyText = "No matches",
   disabled,
   className,
@@ -75,7 +81,7 @@ export const ItemPicker: React.FC<ItemPickerProps> = ({
       <PopoverTrigger asChild>
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           disabled={disabled}
           className={`w-full justify-between font-normal ${className ?? ""}`.trim()}
         >
@@ -87,55 +93,44 @@ export const ItemPicker: React.FC<ItemPickerProps> = ({
       </PopoverTrigger>
       <PopoverContent className="w-96 p-0" align="start">
         <div className="border-b border-border p-2">
-          <div className="relative">
-            <Search className="absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              autoFocus
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Filter…"
-              className="h-7 pl-7 text-xs"
-            />
-          </div>
+          <SearchInput
+            controlSize="sm"
+            autoFocus
+            value={query}
+            onValueChange={setQuery}
+            what={searchFor}
+          />
         </div>
-        <div className="max-h-80 overflow-y-auto py-1">
+        <div role="listbox" aria-label={placeholder ?? "Options"} className="max-h-80 overflow-y-auto py-1">
           {filtered.length === 0 ? (
             <p className="px-3 py-4 text-center text-xs italic text-muted-foreground">
               {emptyText}
             </p>
           ) : (
             grouped.map(([category, list]) => (
-              <div key={category || "default"}>
+              <div key={category || "default"} role="group" aria-label={category || undefined}>
                 {category && (
-                  <p className="px-2 pt-1 text-[10px] uppercase tracking-wide text-muted-foreground">
+                  <p className="px-2 pt-1 text-xs text-muted-foreground">
                     {category}
                   </p>
                 )}
                 {list.map((item) => (
-                  <button
+                  <ListboxOption
                     key={item.id}
-                    type="button"
-                    onClick={() => {
+                    selected={item.id === value}
+                    description={item.description}
+                    className="rounded-none px-3 text-xs"
+                    onSelect={() => {
                       onSelect(item.id);
                       setOpen(false);
                       setQuery("");
                     }}
-                    className={`flex w-full flex-col gap-0.5 px-3 py-1.5 text-left text-xs hover:bg-accent hover:text-accent-foreground ${
-                      item.id === value ? "bg-accent/50" : ""
-                    }`}
                   >
                     <span className="flex items-center gap-2">
                       <span className="font-medium">{item.label}</span>
-                      <code className="font-mono text-[10px] text-muted-foreground">
-                        {item.id}
-                      </code>
+                      <IdText value={item.id} kind="key" className="text-muted-foreground" />
                     </span>
-                    {item.description && (
-                      <span className="text-[10px] text-muted-foreground">
-                        {item.description}
-                      </span>
-                    )}
-                  </button>
+                  </ListboxOption>
                 ))}
               </div>
             ))

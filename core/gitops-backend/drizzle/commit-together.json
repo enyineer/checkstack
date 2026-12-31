@@ -1,0 +1,9 @@
+{
+  "ranges": [
+    {
+      "from": "0007_pale_gargoyle",
+      "to": "0009_narrow_sunspot",
+      "reason": "0007 writes qualified GitHub and GitLab provider types, which a 0.x instance that still runs would misread. 0009 restores the old values."
+    }
+  ]
+}

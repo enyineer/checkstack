@@ -7,7 +7,7 @@ Checkstack uses [Changesets](https://github.com/changesets/changesets) to versio
 
 ## When to add a changeset
 
-Add a changeset for any change that affects the runtime behaviour of a package or plugin:
+Add a changeset for any change that affects the runtime behavior of a package or plugin:
 
 - Bug fixes
 - New features
@@ -23,7 +23,7 @@ You typically do not need a changeset for:
 - Development tooling changes
 
 > [!IMPORTANT]
-> Checkstack is currently in BETA. Do NOT bump packages with a major version - use a minor bump and add `BREAKING CHANGES:` to the changeset body instead.
+> Checkstack follows semantic versioning from 1.0. A breaking change to a package is a **major** bump, with a `BREAKING CHANGES:` heading in the changeset body (one bullet per change, naming what to do instead). The exception is an RPC contract: a breaking contract change ships as a new contract version next to the old one, so the package bump is minor. See [API versioning and stability](/checkstack/developer-guide/architecture/api-versioning/).
 
 ## Creating a changeset
 

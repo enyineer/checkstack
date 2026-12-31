@@ -8,6 +8,7 @@ import {
   json,
   boolean,
   index,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 // =============================================================================
@@ -114,7 +115,8 @@ export const sloDailySnapshots = pgTable("slo_daily_snapshots", {
   streakDays: integer("streak_days").notNull().default(0),
 }, (t) => ({
   // Trend read per chart request: snapshots for an objective ordered by date.
-  objectiveDateIdx: index("slo_daily_snapshots_objective_date_idx").on(
+  // One snapshot per objective and day.
+  objectiveDateIdx: uniqueIndex("slo_daily_snapshots_objective_date_unique").on(
     t.objectiveId,
     t.date,
   ),
@@ -137,6 +139,26 @@ export const sloStreaks = pgTable("slo_streaks", {
   bestStreak: integer("best_streak").notNull().default(0),
   streakStart: timestamp("streak_start"),
   bestStreakEnd: timestamp("best_streak_end"),
+});
+
+/**
+ * The last PUBLISHED error budget of each objective (1:1), i.e. the
+ * `budgetRemainingPercent` the reactive `slo` entity reports.
+ *
+ * The live budget is a function of time (an open downtime consumes it every
+ * minute), so a compute-on-read view would snapshot `prev` and `next` at the
+ * same instant and never see a threshold crossing. The entity therefore reads
+ * this row, and every budget evaluation (downtime writes, the open-downtime
+ * re-evaluation job, the daily snapshot) recomputes the live budget and
+ * publishes it here through `handle.mutate`, so `prev -> next` is the change
+ * since the last evaluation. Derived data, kept only for that edge detection.
+ */
+export const sloBudgetEvaluations = pgTable("slo_budget_evaluations", {
+  objectiveId: text("objective_id")
+    .primaryKey()
+    .references(() => sloObjectives.id, { onDelete: "cascade" }),
+  budgetRemainingPercent: doublePrecision("budget_remaining_percent").notNull(),
+  evaluatedAt: timestamp("evaluated_at").notNull(),
 });
 
 // =============================================================================

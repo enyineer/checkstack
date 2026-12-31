@@ -1,15 +1,26 @@
+import { markdownMessageFormat } from "@checkstack/notification-backend-api";
+import { type NotificationStrategyRegistry, type RegisteredNotificationStrategy } from "@checkstack/notification-backend-api";
 import { describe, it, expect, beforeEach, mock } from "bun:test";
 import {
   createStrategyService,
-  type StrategyService,
-} from "./strategy-service";
-import type {
-  ConfigService,
-  NotificationStrategyRegistry,
-  RegisteredNotificationStrategy,
-} from "@checkstack/backend-api";
-import { Versioned } from "@checkstack/backend-api";
+  type StrategyService, isAccountLinked } from "./strategy-service";
+import type { ConfigService } from "@checkstack/backend-api";
+import { secret, Versioned } from "@checkstack/common";
 import { z } from "zod";
+
+const NO_CAPABILITIES = {
+  digest: false,
+  interactions: false,
+  connectionTest: false,
+  team: false,
+  personal: false,
+  oauth: false,
+  threads: false,
+  images: false,
+  urgentPage: false,
+  requiresPublicBaseUrl: false,
+} as const;
+
 
 /**
  * Unit tests for StrategyService.
@@ -29,15 +40,32 @@ function createMockConfigService(): ConfigService & {
 
   return {
     storage,
-    async set(_configId, _schema, version, data) {
-      storage.set(_configId, { data, version });
+    async set({ id, config, data }) {
+      storage.set(id, { data, version: config.version });
     },
-    get: (async (configId: string) => {
-      const stored = storage.get(configId);
+    get: (async ({ id }: { id: string }) => {
+      const stored = storage.get(id);
       return stored?.data;
     }) as ConfigService["get"],
-    getRedacted: (async (configId: string) => {
-      const stored = storage.get(configId);
+    getMany: (async ({
+      entries,
+      onUnreadable,
+    }: Parameters<ConfigService["getMany"]>[0]) => {
+      const found = new Map<string, unknown>();
+      for (const { id } of entries) {
+        if (storage.get(id)?.data === "broken") {
+          const error = new Error("cannot decrypt");
+          if (!onUnreadable) throw error;
+          onUnreadable({ id, error });
+          continue;
+        }
+        const stored = storage.get(id);
+        if (stored) found.set(id, stored.data);
+      }
+      return found;
+    }) as ConfigService["getMany"],
+    getRedacted: (async ({ id }: { id: string }) => {
+      const stored = storage.get(id);
       if (!stored) return undefined;
 
       // Strip fields branded as secret (accessToken, refreshToken)
@@ -47,8 +75,8 @@ function createMockConfigService(): ConfigService & {
       delete redacted.refreshToken;
       return redacted;
     }) as ConfigService["getRedacted"],
-    async delete(configId) {
-      storage.delete(configId);
+    async delete({ id }) {
+      storage.delete(id);
     },
     async list() {
       return [...storage.keys()];
@@ -73,11 +101,11 @@ const testUserConfig = new Versioned({
 });
 
 function createMockRegistry(): NotificationStrategyRegistry & {
-  strategies: Map<string, RegisteredNotificationStrategy<unknown, unknown>>;
+  strategies: Map<string, RegisteredNotificationStrategy>;
 } {
   const strategies = new Map<
     string,
-    RegisteredNotificationStrategy<unknown, unknown>
+    RegisteredNotificationStrategy
   >();
 
   // Add test strategy
@@ -86,32 +114,36 @@ function createMockRegistry(): NotificationStrategyRegistry & {
     qualifiedId: "test-plugin.smtp",
     ownerPluginId: "test-plugin",
     accessRuleId: "test-plugin.strategy.smtp.manage",
-    displayName: "SMTP Email",
+    label: "SMTP Email",
     description: "Send emails via SMTP",
     contactResolution: { type: "auth-email" },
+    messageFormat: markdownMessageFormat,
+    capabilities: NO_CAPABILITIES,
     config: testStrategyConfig,
-    send: async () => ({ success: true }),
-  } as RegisteredNotificationStrategy<unknown, unknown>);
+    send: async () => ({ ok: true }),
+  } satisfies RegisteredNotificationStrategy);
 
   strategies.set("test-plugin.sms", {
     id: "sms",
     qualifiedId: "test-plugin.sms",
     ownerPluginId: "test-plugin",
     accessRuleId: "test-plugin.strategy.sms.manage",
-    displayName: "SMS",
+    label: "SMS",
     description: "Send SMS messages",
     contactResolution: { type: "user-config", field: "phoneNumber" },
+    messageFormat: markdownMessageFormat,
+    capabilities: NO_CAPABILITIES,
     config: testStrategyConfig,
     userConfig: testUserConfig,
-    send: async () => ({ success: true }),
-  } as RegisteredNotificationStrategy<unknown, unknown>);
+    send: async () => ({ ok: true }),
+  } satisfies RegisteredNotificationStrategy);
 
   return {
     strategies,
-    register: mock(() => {}),
-    getStrategy: (id) => strategies.get(id),
+    forPlugin: () => ({ register: mock(() => {}) }),
+    getStrategy: ({ qualifiedId: id }: { qualifiedId: string }) => strategies.get(id),
     getStrategies: () => [...strategies.values()],
-    getStrategiesForUser: () => [...strategies.values()],
+    getStrategiesForUser: ({ accessRules: _rules }: { accessRules: ReadonlySet<string> }) => [...strategies.values()],
   };
 }
 
@@ -122,6 +154,13 @@ describe("StrategyService", () => {
   let configService: ReturnType<typeof createMockConfigService>;
   let registry: ReturnType<typeof createMockRegistry>;
   let strategyService: StrategyService;
+
+  /** The registered strategy the typed config accessors take. */
+  const strategyRef = (id: string): RegisteredNotificationStrategy => {
+    const strategy = registry.strategies.get(id);
+    if (!strategy) throw new Error(`test strategy ${id} missing`);
+    return strategy;
+  };
 
   beforeEach(() => {
     configService = createMockConfigService();
@@ -235,32 +274,7 @@ describe("StrategyService", () => {
     });
   });
 
-  describe("getUserPreferenceRedacted", () => {
-    it("returns preference without secret fields", async () => {
-      // Store preference with tokens
-      configService.storage.set("user-pref.user-123.test-plugin.smtp", {
-        data: {
-          enabled: true,
-          accessToken: "secret-token",
-          refreshToken: "secret-refresh",
-          externalId: "ext-123",
-        },
-        version: 1,
-      });
-
-      const pref = await strategyService.getUserPreferenceRedacted(
-        "user-123",
-        "test-plugin.smtp"
-      );
-
-      expect(pref?.enabled).toBe(true);
-      expect(pref?.externalId).toBe("ext-123");
-      expect(pref?.accessToken).toBeUndefined();
-      expect(pref?.refreshToken).toBeUndefined();
-    });
-  });
-
-  describe("getAllUserPreferences", () => {
+  describe("getUserPreferences", () => {
     it("returns all preferences for a user", async () => {
       await strategyService.setUserPreference("user-123", "test-plugin.smtp", {
         enabled: true,
@@ -269,13 +283,44 @@ describe("StrategyService", () => {
         enabled: false,
       });
 
-      const prefs = await strategyService.getAllUserPreferences("user-123");
+      const prefs = await strategyService.getUserPreferences({
+        userId: "user-123",
+        strategyIds: ["test-plugin.smtp", "test-plugin.sms", "test-plugin.none"],
+      });
 
-      expect(prefs.length).toBe(2);
-      expect(prefs.map((p) => p.strategyId).sort()).toEqual([
+      expect(prefs.size).toBe(2);
+      expect([...prefs.keys()].sort()).toEqual([
         "test-plugin.sms",
         "test-plugin.smtp",
       ]);
+    });
+
+    it("reports a preference that cannot be read and returns the others", async () => {
+      await strategyService.setUserPreference("user-123", "test-plugin.smtp", {
+        enabled: true,
+      });
+      await strategyService.setUserPreference("user-123", "test-plugin.sms", {
+        enabled: true,
+      });
+      const broken = [...configService.storage.keys()].find((id) =>
+        id.includes("test-plugin.sms"),
+      );
+      configService.storage.set(broken!, { data: "broken", version: 1 });
+      const args = {
+        userId: "user-123",
+        strategyIds: ["test-plugin.smtp", "test-plugin.sms"],
+      };
+      const unreadable: string[] = [];
+      const prefs = await strategyService.getUserPreferences({
+        ...args,
+        onUnreadable: ({ strategyId }) => unreadable.push(strategyId),
+      });
+      expect([...prefs.keys()]).toEqual(["test-plugin.smtp"]);
+      expect(unreadable).toEqual(["test-plugin.sms"]);
+      // Without a way to report it, the read still fails.
+      await expect(strategyService.getUserPreferences(args)).rejects.toThrow(
+        "cannot decrypt",
+      );
     });
   });
 
@@ -290,8 +335,11 @@ describe("StrategyService", () => {
 
       await strategyService.deleteUserPreferences("user-123");
 
-      const prefs = await strategyService.getAllUserPreferences("user-123");
-      expect(prefs.length).toBe(0);
+      const prefs = await strategyService.getUserPreferences({
+        userId: "user-123",
+        strategyIds: ["test-plugin.smtp", "test-plugin.sms"],
+      });
+      expect(prefs.size).toBe(0);
     });
   });
 
@@ -388,11 +436,28 @@ describe("StrategyService", () => {
   // Strategy Cleanup
   // ─────────────────────────────────────────────────────────────────────────
 
+  describe("getStoredStrategySecretFields", () => {
+    const secretConfig = new Versioned({
+      version: 1,
+      schema: z.object({
+        host: z.string().default("h"),
+        password: secret().optional(),
+      }),
+    });
+    const ref = { qualifiedId: "test-plugin.secretive", config: secretConfig };
+
+    it("is empty until the secret is saved with a value", async () => {
+      expect(await strategyService.getStoredStrategySecretFields({ strategy: ref })).toEqual([]);
+      await strategyService.setStrategyConfig({ strategy: ref, config: { host: "h" } });
+      expect(await strategyService.getStoredStrategySecretFields({ strategy: ref })).toEqual([]);
+      await strategyService.setStrategyConfig({ strategy: ref, config: { host: "h", password: "p" } });
+      expect(await strategyService.getStoredStrategySecretFields({ strategy: ref })).toEqual(["password"]);
+    });
+  });
+
   describe("getStrategyConfig", () => {
     it("returns undefined when nothing is stored and the schema requires fields", async () => {
-      const config = await strategyService.getStrategyConfig(
-        "test-plugin.smtp"
-      );
+      const config = await strategyService.getStrategyConfig({ strategy: strategyRef("test-plugin.smtp") });
       expect(config).toBeUndefined();
     });
 
@@ -403,30 +468,28 @@ describe("StrategyService", () => {
         qualifiedId: "test-plugin.discord",
         ownerPluginId: "test-plugin",
         accessRuleId: "test-plugin.strategy.discord.manage",
-        displayName: "Discord",
+        label: "Discord",
         description: "Discord webhooks",
         contactResolution: { type: "user-config", field: "webhookUrl" },
+        messageFormat: markdownMessageFormat,
+        capabilities: NO_CAPABILITIES,
         config: new Versioned({
           version: 1,
           schema: z.object({ username: z.string().default("Checkstack") }),
         }),
-        send: async () => ({ success: true }),
-      } as RegisteredNotificationStrategy<unknown, unknown>);
+            send: async () => ({ ok: true }),
+      } satisfies RegisteredNotificationStrategy);
 
-      const config = await strategyService.getStrategyConfig(
-        "test-plugin.discord"
-      );
+      const config = await strategyService.getStrategyConfig({ strategy: strategyRef("test-plugin.discord") });
       expect(config).toEqual({ username: "Checkstack" });
     });
 
     it("prefers the stored config over schema defaults", async () => {
-      await strategyService.setStrategyConfig("test-plugin.smtp", {
+      await strategyService.setStrategyConfig({ strategy: strategyRef("test-plugin.smtp"), config: {
         smtpHost: "mail.example.com",
         smtpPort: 587,
-      });
-      const config = await strategyService.getStrategyConfig(
-        "test-plugin.smtp"
-      );
+      } });
+      const config = await strategyService.getStrategyConfig({ strategy: strategyRef("test-plugin.smtp") });
       expect(config).toEqual({ smtpHost: "mail.example.com", smtpPort: 587 });
     });
   });
@@ -434,16 +497,14 @@ describe("StrategyService", () => {
   describe("deleteStrategyConfig", () => {
     it("deletes admin config for a strategy", async () => {
       // Set config first
-      await strategyService.setStrategyConfig("test-plugin.smtp", {
+      await strategyService.setStrategyConfig({ strategy: strategyRef("test-plugin.smtp"), config: {
         smtpHost: "mail.example.com",
         smtpPort: 587,
-      });
+      } });
 
       await strategyService.deleteStrategyConfig("test-plugin.smtp");
 
-      const config = await strategyService.getStrategyConfig(
-        "test-plugin.smtp"
-      );
+      const config = await strategyService.getStrategyConfig({ strategy: strategyRef("test-plugin.smtp") });
       expect(config).toBeUndefined();
     });
   });
@@ -454,17 +515,15 @@ describe("StrategyService", () => {
       await strategyService.setStrategyMeta("test-plugin.smtp", {
         enabled: true,
       });
-      await strategyService.setStrategyConfig("test-plugin.smtp", {
+      await strategyService.setStrategyConfig({ strategy: strategyRef("test-plugin.smtp"), config: {
         smtpHost: "mail.example.com",
         smtpPort: 587,
-      });
+      } });
 
       await strategyService.deleteAllStrategyConfigs("test-plugin.smtp");
 
       const meta = await strategyService.getStrategyMeta("test-plugin.smtp");
-      const config = await strategyService.getStrategyConfig(
-        "test-plugin.smtp"
-      );
+      const config = await strategyService.getStrategyConfig({ strategy: strategyRef("test-plugin.smtp") });
 
       expect(meta.enabled).toBe(false); // Default when not found
       expect(config).toBeUndefined();
@@ -516,6 +575,47 @@ describe("StrategyService", () => {
         "test-plugin.sms"
       );
       expect(smsPref?.enabled).toBe(true);
+    });
+  });
+});
+
+describe("isAccountLinked", () => {
+  it("a link without an external id does not count", () => {
+    const linkedAt = new Date(0).toISOString();
+    expect(isAccountLinked({ preference: undefined })).toBe(false);
+    expect(isAccountLinked({ preference: { linkedAt, externalId: "" } })).toBe(false);
+    expect(isAccountLinked({ preference: { linkedAt, externalId: undefined } })).toBe(false);
+    expect(isAccountLinked({ preference: { linkedAt, externalId: "oid-1" } })).toBe(true);
+  });
+});
+
+describe("getStrategySettings", () => {
+  it("marks a strategy whose settings cannot be read and still reads the others", async () => {
+    const configService = createMockConfigService();
+    const registry = createMockRegistry();
+    const service = createStrategyService({
+      db: {} as never,
+      configService,
+      strategyRegistry: registry,
+    });
+    const strategies = registry.getStrategies();
+    for (const strategy of strategies) {
+      await service.setStrategyMeta(strategy.qualifiedId, { enabled: true });
+      await service.setStrategyConfig({
+        strategy,
+        config: { smtpHost: "mail", smtpPort: 25 },
+      });
+    }
+    const brokenKey = [...configService.storage.keys()].find(
+      (key) => key.includes("test-plugin.sms") && !key.endsWith(".meta"),
+    );
+    configService.storage.set(brokenKey ?? "", { data: "broken", version: 1 });
+    const settings = await service.getStrategySettings({ strategies });
+    expect(settings.get("test-plugin.sms")?.unreadable).toBe(true);
+    expect(settings.get("test-plugin.smtp")).toMatchObject({
+      unreadable: false,
+      meta: { enabled: true },
+      config: { smtpHost: "mail", smtpPort: 25 },
     });
   });
 });

@@ -1,23 +1,24 @@
+import { mintToolName } from "@checkstack/common";
 import { describe, expect, test } from "bun:test";
 import { PROVIDER_TOOL_NAME_PATTERN, toProviderToolName } from "./tool-name";
 
 describe("toProviderToolName", () => {
   test("maps the '.' namespace separator to '_'", () => {
-    expect(toProviderToolName("incident.list")).toBe("incident_list");
+    expect(toProviderToolName("incident.list")).toBe(mintToolName("incident_list"));
     expect(toProviderToolName("catalog.listSystems")).toBe(
-      "catalog_listSystems",
+      mintToolName("catalog_listSystems"),
     );
-    expect(toProviderToolName("dependency.list")).toBe("dependency_list");
+    expect(toProviderToolName("dependency.list")).toBe(mintToolName("dependency_list"));
   });
 
   test("maps every '.' in a multi-dot name", () => {
-    expect(toProviderToolName("a.b.c")).toBe("a_b_c");
+    expect(toProviderToolName("a.b.c")).toBe(mintToolName("a_b_c"));
   });
 
   test("leaves an already provider-safe name unchanged", () => {
-    expect(toProviderToolName("incident_list")).toBe("incident_list");
-    expect(toProviderToolName("get-status")).toBe("get-status");
-    expect(toProviderToolName("Tool_123")).toBe("Tool_123");
+    expect(toProviderToolName("incident_list")).toBe(mintToolName("incident_list"));
+    expect(toProviderToolName("get-status")).toBe(mintToolName("get-status"));
+    expect(toProviderToolName("Tool_123")).toBe(mintToolName("Tool_123"));
   });
 
   test("the result always matches the provider pattern", () => {

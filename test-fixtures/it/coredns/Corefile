@@ -1,0 +1,4 @@
+it.test:53 {
+    file /zones/it.test.zone
+    errors
+}

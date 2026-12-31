@@ -1,13 +1,17 @@
+import { defaultEsmScriptRunner } from "@checkstack/backend-api/sandbox";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { useTestScriptSandbox } from "@checkstack/test-utils-backend";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { defaultEsmScriptRunner } from "@checkstack/backend-api";
-import { performInstall, type BlobIndex } from "./install-service";
+
+import { performInstall, type BlobIndex, type BlobPublisher } from "./install-service";
 import { createCentralResolver } from "./resolver";
 import { reconcileToHash } from "./reconciler";
 import { createReconcileFsDeps } from "./reconcile-fs";
 import { storePaths } from "./data-dir";
+
+useTestScriptSandbox();
 
 /**
  * End-to-end proof of the central-store + core-reconciliation pipeline
@@ -49,19 +53,22 @@ describe.skipIf(!E2E_ENABLED)("e2e: install + reconcile + import", () => {
         },
       });
 
-      const index: BlobIndex = { record: async () => {} };
-      const blobStore = {
-        id: "memory",
-        has: async ({ integrity }: { integrity: string }) =>
-          blobs.has(integrity),
-        put: async ({
-          integrity,
-          bytes,
-        }: {
-          integrity: string;
-          bytes: Uint8Array;
-        }) => {
-          blobs.set(integrity, bytes);
+      // The index maps integrity -> SHA-256; the archives are keyed by SHA-256
+      // (the in-memory pair stands in for the Storage platform).
+      const published = new Map<string, string>();
+      const index: BlobIndex = {
+        record: async ({ integrity, sha256 }) => {
+          published.set(integrity, sha256);
+        },
+      };
+      const blobStore: BlobPublisher = {
+        find: async ({ integrity }) => {
+          const sha256 = published.get(integrity);
+          const bytes = sha256 ? blobs.get(sha256) : undefined;
+          return sha256 && bytes ? { sha256, sizeBytes: bytes.byteLength } : undefined;
+        },
+        put: async ({ sha256, bytes }) => {
+          blobs.set(sha256, bytes);
         },
       };
 
@@ -74,7 +81,7 @@ describe.skipIf(!E2E_ENABLED)("e2e: install + reconcile + import", () => {
       });
 
       expect(installResult.manifest.length).toBeGreaterThanOrEqual(1);
-      expect(installResult.lockfileHash.length).toBe(64);
+      expect(installResult.lockfileHash).toMatch(/^lock-[0-9a-f]{64}$/);
       expect(blobs.size).toBeGreaterThanOrEqual(1);
 
       // ── Fresh host reconcile (cold cache, pulls all blobs from the store) ──
@@ -82,7 +89,8 @@ describe.skipIf(!E2E_ENABLED)("e2e: install + reconcile + import", () => {
       const deps = createReconcileFsDeps({
         storeRoot,
         fetchBlob: async ({ integrity }) => {
-          const bytes = blobs.get(integrity);
+          const sha256 = published.get(integrity);
+          const bytes = sha256 ? blobs.get(sha256) : undefined;
           if (!bytes) throw new Error(`blob ${integrity} not in store`);
           return bytes;
         },
@@ -91,6 +99,7 @@ describe.skipIf(!E2E_ENABLED)("e2e: install + reconcile + import", () => {
       const recRes = await reconcileToHash({
         lockfileHash: installResult.lockfileHash,
         manifest: installResult.manifest,
+        bunLock: installResult.bunLock,
         deps,
       });
       expect(recRes.alreadyConverged).toBe(false);
@@ -100,6 +109,7 @@ describe.skipIf(!E2E_ENABLED)("e2e: install + reconcile + import", () => {
       const again = await reconcileToHash({
         lockfileHash: installResult.lockfileHash,
         manifest: installResult.manifest,
+        bunLock: installResult.bunLock,
         deps,
       });
       expect(again.alreadyConverged).toBe(true);

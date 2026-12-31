@@ -21,22 +21,6 @@ import {
  * result.
  */
 
-export {
-  onUnavailableSchema,
-  resourceLimitsSchema,
-  filesystemPolicySchema,
-  networkPolicySchema,
-  privilegePolicySchema,
-  sandboxPolicySchema,
-  type OnUnavailable,
-  type ResourceLimits,
-  type FilesystemPolicy,
-  type NetworkPolicy,
-  type PrivilegePolicy,
-  type SandboxPolicy,
-  type SandboxPolicyInput,
-} from "@checkstack/common";
-
 /**
  * The shipped global default profile (DP) - plan §6.1.
  *

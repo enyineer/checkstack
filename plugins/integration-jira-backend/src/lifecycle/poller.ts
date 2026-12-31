@@ -26,8 +26,8 @@
  * `deleted` event; an issue that moved to another project comes back with its
  * new project key and is diffed like any update (so it stops matching).
  */
-import type { Logger } from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import type { Logger } from "@checkstack/common";
+import { countLabel, extractErrorMessage } from "@checkstack/common";
 import {
   diffSnapshots,
   normalizeJiraIssue,
@@ -41,10 +41,15 @@ import {
 
 /** How far back the initial (silent) baseline import looks. */
 export const BASELINE_LOOKBACK_DAYS = 90;
-/** Cap on issues imported by one baseline. Older issues stay untracked. */
+/** Cap on issues imported by one baseline: the most recently updated ones. */
 export const BASELINE_MAX_ISSUES = 2000;
-/** Cap on issues processed by one incremental poll (the rest follow next tick). */
+/** Cap on changed issues processed by one incremental poll (the rest follow next tick). */
 export const MAX_ISSUES_PER_POLL = 500;
+/**
+ * Cap on result pages (up to 100 issues each) read by one query. Changed issues
+ * are capped above; this ends a query whose pages hold only known issues.
+ */
+export const MAX_PAGES_PER_QUERY = 300;
 /** Overlap added to every incremental window to absorb clock skew. */
 export const WINDOW_OVERLAP_MINUTES = 2;
 /**
@@ -76,7 +81,11 @@ export interface PollWatchArgs {
   store: IssueLifecycleStore;
   /** Jira base URL, for building browse links. */
   baseUrl: string;
-  emit: (payload: IssueChangedPayload) => Promise<void>;
+  /** `occurredAt`: when Jira says it changed; an old change starts nothing. */
+  emit: (
+    payload: IssueChangedPayload,
+    options?: { occurredAt?: Date },
+  ) => Promise<void>;
   now: Date;
   logger: Logger;
 }
@@ -94,47 +103,50 @@ function quoteJql(value: string): string {
 }
 
 /**
- * Pages through a JQL query, normalizing issues, stopping after `max`.
- * Yields one page of normalized snapshots at a time.
+ * Pages through a JQL query, one page of normalized snapshots at a time. When
+ * the last page says `hasMore`, the query was given up before its end.
  */
 async function* fetchPages({
   client,
   jql,
-  max,
-}: {
-  client: IssuePageSource;
+  watch,
+  logger,
+}: Pick<PollWatchArgs, "client" | "watch" | "logger"> & {
   jql: string;
-  max: number;
-}): AsyncGenerator<{ snapshots: IssueSnapshot[]; capped: boolean }> {
+}): AsyncGenerator<{ snapshots: IssueSnapshot[]; hasMore: boolean }> {
   let next: string | undefined;
-  let fetched = 0;
-  do {
+  for (let pages = 1; ; pages++) {
     const page = await client.searchIssuesPage({ jql, next });
     const snapshots = page.issues
       .map((raw) => normalizeJiraIssue(raw))
       .filter((s): s is IssueSnapshot => s !== undefined);
-    fetched += page.issues.length;
-    next = page.next;
-    const capped = fetched >= max && next !== undefined;
-    yield { snapshots, capped };
-    if (capped || page.issues.length === 0) return;
-  } while (next);
+    const following = page.issues.length === 0 ? undefined : page.next;
+    yield { snapshots, hasMore: following !== undefined };
+    if (following === undefined) return;
+    if (following === next || pages >= MAX_PAGES_PER_QUERY) {
+      logger.warn(
+        `Jira issue lifecycle: stopped reading ${watch.projectKey} on connection ${watch.connectionId} after ${countLabel({ count: pages, singular: "page" })}: ${
+          following === next ? "Jira answered with the same page again" : "too many results"
+        }`,
+      );
+      return;
+    }
+    next = following;
+  }
 }
 
 async function baseline(args: PollWatchArgs): Promise<PollWatchResult> {
-  const { watch, client, store, now } = args;
-  const jql = `project = ${quoteJql(watch.projectKey)} AND updated >= -${BASELINE_LOOKBACK_DAYS}d ORDER BY updated ASC`;
+  const { watch, client, store, now, logger } = args;
+  // Newest first, so the cap leaves out the issues least likely to change.
+  const jql = `project = ${quoteJql(watch.projectKey)} AND updated >= -${BASELINE_LOOKBACK_DAYS}d ORDER BY updated DESC`;
   let processed = 0;
-  for await (const { snapshots } of fetchPages({
-    client,
-    jql,
-    max: BASELINE_MAX_ISSUES,
-  })) {
+  for await (const { snapshots } of fetchPages({ client, jql, watch, logger })) {
     await store.upsertSnapshots({
       connectionId: watch.connectionId,
       snapshots,
     });
     processed += snapshots.length;
+    if (processed >= BASELINE_MAX_ISSUES) break;
   }
   await store.saveCursor({
     ...watch,
@@ -142,7 +154,7 @@ async function baseline(args: PollWatchArgs): Promise<PollWatchResult> {
     baselinedAt: now,
     polledAt: now,
   });
-  args.logger.info(
+  logger.info(
     `Jira issue lifecycle: baselined ${processed} issue(s) of ${watch.projectKey} on connection ${watch.connectionId}`,
   );
   return { mode: "baseline", processed, emitted: 0, deleted: 0 };
@@ -186,6 +198,7 @@ export function buildIssueChangedPayload({
   baseUrl,
   previous,
   current,
+  contextIssueKey = current.issueKey,
 }: {
   event: "created" | "updated" | "deleted";
   connectionId: string;
@@ -193,11 +206,13 @@ export function buildIssueChangedPayload({
   previous: IssueSnapshot | undefined;
   /** For `deleted`: the last known state (same as `previous`). */
   current: IssueSnapshot;
+  /** The key the event is scoped to, when it is not the current one. */
+  contextIssueKey?: string;
 }): IssueChangedPayload {
   return {
     event,
     connectionId,
-    contextKey: buildIssueContextKey({ connectionId, issueKey: current.issueKey }),
+    contextKey: buildIssueContextKey({ connectionId, issueKey: contextIssueKey }),
     issueKey: current.issueKey,
     issueUrl: `${baseUrl.replace(/\/$/, "")}/browse/${current.issueKey}`,
     projectKey: current.projectKey,
@@ -209,6 +224,48 @@ export function buildIssueChangedPayload({
   };
 }
 
+/**
+ * Emit one classified change; returns how many events that took.
+ *
+ * Moving an issue to another project gives it a new key, while everything
+ * earlier runs stored (the mirrored incident, wait steps) is scoped to the old
+ * one. A move is therefore told twice: first under the old key, for automations
+ * whose filter it left, then under the new key, for those it entered. The
+ * trigger gates take only the one meant for them.
+ */
+async function emitChange({
+  args,
+  event,
+  previous,
+  current,
+  options,
+}: {
+  args: PollWatchArgs;
+  event: "created" | "updated";
+  previous: IssueSnapshot | undefined;
+  current: IssueSnapshot;
+  options?: { occurredAt?: Date };
+}): Promise<number> {
+  const contextIssueKeys =
+    previous && previous.issueKey !== current.issueKey
+      ? [previous.issueKey, current.issueKey]
+      : [current.issueKey];
+  for (const contextIssueKey of contextIssueKeys) {
+    await args.emit(
+      buildIssueChangedPayload({
+        event,
+        connectionId: args.watch.connectionId,
+        baseUrl: args.baseUrl,
+        previous,
+        current,
+        contextIssueKey,
+      }),
+      options,
+    );
+  }
+  return contextIssueKeys.length;
+}
+
 async function incremental(
   args: PollWatchArgs & {
     cursor: Date;
@@ -217,19 +274,19 @@ async function incremental(
     lastSweepCompletedAt: Date | null;
   },
 ): Promise<PollWatchResult> {
-  const { watch, client, store, now, cursor, baselinedAt } = args;
+  const { watch, client, store, now, logger, cursor, baselinedAt } = args;
   const minutes =
     Math.max(0, Math.ceil((now.getTime() - cursor.getTime()) / 60_000)) +
     WINDOW_OVERLAP_MINUTES;
   const jql = `project = ${quoteJql(watch.projectKey)} AND updated >= -${minutes}m ORDER BY updated ASC`;
 
   let processed = 0;
+  let changed = 0;
   let emitted = 0;
   let newestSeen = cursor.getTime();
   let capped = false;
 
-  for await (const page of fetchPages({ client, jql, max: MAX_ISSUES_PER_POLL })) {
-    capped = page.capped;
+  for await (const page of fetchPages({ client, jql, watch, logger })) {
     const previousById = await store.getSnapshots({
       connectionId: watch.connectionId,
       issueIds: page.snapshots.map((s) => s.issueId),
@@ -238,18 +295,16 @@ async function incremental(
       const previous = previousById.get(current.issueId);
       const decision = classifyIssue({ previous, current, baselinedAt });
       if (decision.emit) {
-        await args.emit(
-          buildIssueChangedPayload({
-            event: decision.emit,
-            connectionId: watch.connectionId,
-            baseUrl: args.baseUrl,
-            previous,
-            current,
-          }),
-        );
-        emitted++;
+        emitted += await emitChange({
+          args,
+          event: decision.emit,
+          previous,
+          current,
+          options: { occurredAt: new Date(current.updatedAt) },
+        });
       }
       if (decision.store) {
+        changed++;
         // After the emit: a crash in between re-emits next tick (at-least-once).
         await store.upsertSnapshots({
           connectionId: watch.connectionId,
@@ -259,10 +314,16 @@ async function incremental(
       newestSeen = Math.max(newestSeen, Date.parse(current.updatedAt));
       processed++;
     }
+    capped = page.hasMore;
+    // Only changed issues count. The window overlaps the previous one, so after
+    // a mass edit it can start with more already processed issues than one poll
+    // may handle; counting those would fetch the same ones on every tick.
+    if (changed >= MAX_ISSUES_PER_POLL) break;
   }
 
-  // Uncapped: everything up to `now` has been seen. Capped (ordered by
-  // `updated` ASC): resume from the newest processed issue next tick.
+  // Uncapped: everything up to `now` has been seen. Capped, here or
+  // in `fetchPages` (ordered by `updated` ASC): resume from the newest processed
+  // issue next tick.
   const nextCursor = capped ? new Date(newestSeen) : now;
   await store.saveCursor({ ...watch, cursor: nextCursor, baselinedAt, polledAt: now });
 
@@ -340,16 +401,7 @@ async function sweepDeletions(
       // project's search - diff it here so it stops matching.
       const decision = classifyIssue({ previous, current, baselinedAt });
       if (decision.emit === "updated") {
-        await args.emit(
-          buildIssueChangedPayload({
-            event: "updated",
-            connectionId: watch.connectionId,
-            baseUrl: args.baseUrl,
-            previous,
-            current,
-          }),
-        );
-        emitted++;
+        emitted += await emitChange({ args, event: "updated", previous, current });
       }
       if (decision.store) {
         await store.upsertSnapshots({ connectionId: watch.connectionId, snapshots: [current] });
@@ -395,7 +447,7 @@ export interface PollTickDeps {
   store: IssueLifecycleStore;
   /** Try to take the per-watch lock; null when another tick holds it. */
   tryLock(key: string): Promise<{ release(): Promise<void> } | null>;
-  emit: (payload: IssueChangedPayload) => Promise<void>;
+  emit: PollWatchArgs["emit"];
   logger: Logger;
   now?: () => Date;
 }

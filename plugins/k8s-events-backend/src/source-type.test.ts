@@ -1,9 +1,10 @@
 import { describe, it, expect } from "bun:test";
-import type { Logger } from "@checkstack/common";
+import { z } from "zod";
+import { isDestinationSchema, type Logger } from "@checkstack/common";
 import type {
   BoundTelemetrySink,
   TelemetryEmitResult,
-} from "@checkstack/telemetry-backend";
+} from "@checkstack/telemetry-backend-api";
 import type { TelemetryRecord } from "@checkstack/telemetry-common";
 import { k8sEventsConfigSchema } from "@checkstack/k8s-events-common";
 import { k8sEventsSourceType } from "./index";
@@ -26,10 +27,13 @@ function fakeSink(): {
   const emits: Array<{ signal: string; records: readonly unknown[] }> = [];
   const sink: BoundTelemetrySink = {
     boundSignals: ["logs"],
-    async emit<S extends "logs" | "metrics" | "traces">(
-      signal: S,
-      records: TelemetryRecord<S>[],
-    ): Promise<TelemetryEmitResult> {
+    async emit<S extends "logs" | "metrics" | "traces">({
+      signal,
+      records,
+    }: {
+      signal: S;
+      records: TelemetryRecord<S>[];
+    }): Promise<TelemetryEmitResult> {
       emits.push({ signal, records });
       return { bound: true, accepted: records.length, rejected: 0 };
     },
@@ -128,4 +132,12 @@ describe("k8sEventsSourceType.pull.execute", () => {
       }),
     ).rejects.toThrow(/HTTP 500/);
   });
+});
+
+it("the address decides where the stored token goes", () => {
+  expect(isDestinationSchema(k8sEventsConfigSchema.shape.apiServerUrl)).toBe(true);
+  // Also in the schema the platform reads.
+  const registered = k8sEventsSourceType.config.schema;
+  if (!(registered instanceof z.ZodObject)) throw new Error("expected an object schema");
+  expect(isDestinationSchema(registered.shape.apiServerUrl)).toBe(true);
 });

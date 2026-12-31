@@ -1,18 +1,14 @@
 import React from "react";
 import {
-  Button,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
+  FactList,
+  Panel,
+  DialogCancel,
 } from "@checkstack/ui";
 import type { Environment } from "../api";
 import { toFieldEntries } from "./environment-access.logic";
@@ -39,7 +35,7 @@ export const EnvironmentFieldsDialog: React.FC<
       open={environment !== undefined}
       onOpenChange={(isOpen) => !isOpen && onClose()}
     >
-      <DialogContent size="default">
+      <DialogContent size="md">
         <DialogHeader>
           <DialogTitle>{environment?.name ?? "Environment"}</DialogTitle>
           <DialogDescription>
@@ -52,38 +48,26 @@ export const EnvironmentFieldsDialog: React.FC<
             This environment has no custom fields.
           </p>
         ) : (
-          <div className="overflow-hidden rounded-md border border-border bg-card">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Key</TableHead>
-                  <TableHead>Value</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {entries.map((entry) => (
-                  <TableRow key={entry.key}>
-                    <TableCell className="align-top">
-                      <code
-                        className="font-mono text-xs"
-                        title={`{{ environment.${entry.key} }}`}
-                      >
-                        {entry.key}
-                      </code>
-                    </TableCell>
-                    <TableCell className="break-all font-mono text-xs">
-                      {entry.value}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+          <Panel>
+            <FactList
+              divided
+              mono
+              size="sm"
+              labelWidth="10rem"
+              facts={entries.map((entry) => ({
+                key: entry.key,
+                label: (
+                  <code className="[overflow-wrap:anywhere]" title={`{{ environment.${entry.key} }}`}>
+                    {entry.key}
+                  </code>
+                ),
+                value: <span className="[overflow-wrap:anywhere]">{entry.value}</span>,
+              }))}
+            />
+          </Panel>
         )}
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            Close
-          </Button>
+          <DialogCancel onClick={onClose}>Close</DialogCancel>
         </DialogFooter>
       </DialogContent>
     </Dialog>

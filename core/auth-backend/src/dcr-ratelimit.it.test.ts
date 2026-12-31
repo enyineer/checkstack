@@ -7,62 +7,41 @@
  * the same key and asserts the combined count respects the single shared cap.
  *
  * Gated behind `CHECKSTACK_IT=1`; connection from `CHECKSTACK_IT_PG_URL`. Runs
- * in a freshly created, self-cleaning schema.
+ * in a freshly created, self-cleaning schema built from the real migrations.
  */
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import { drizzle } from "drizzle-orm/node-postgres";
 import { sql } from "drizzle-orm";
-import { Pool } from "pg";
-import type { SafeDatabase } from "@checkstack/backend-api";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
+import {
+  isIntegrationEnabled,
+  withTestDb,
+  type TestDb,
+  type TestDbPool,
+} from "@checkstack/test-utils-backend";
 import * as schema from "./schema";
 import { checkRateLimit } from "./rate-limit";
+import { pruneExpiredRateLimitRows } from "./login-throttle";
 
-const PG_URL =
-  process.env.CHECKSTACK_IT_PG_URL ??
-  "postgres://postgres:postgres@localhost:5432/postgres";
+const migrationsFolder = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "drizzle",
+);
 
-const SCHEMA = `it_dcr_ratelimit_${crypto.randomUUID().replace(/-/g, "")}`;
-
-interface Pod {
-  pool: Pool;
-  db: SafeDatabase<typeof schema>;
-  end(): Promise<void>;
-}
-
-function makePod(): Pod {
-  const pool = new Pool({
-    connectionString: PG_URL,
-    options: `-c search_path=${SCHEMA}`,
-  });
-  const db = drizzle(pool, { schema }) as unknown as SafeDatabase<typeof schema>;
-  return { pool, db, end: () => pool.end() };
-}
-
-describe.skipIf(!process.env.CHECKSTACK_IT)("DCR rate-limit (shared Postgres)", () => {
-  let admin: Pool;
-  let podA: Pod;
-  let podB: Pod;
+describe.skipIf(!isIntegrationEnabled())("DCR rate-limit (shared Postgres)", () => {
+  let testDb: TestDb<typeof schema>;
+  let podA: TestDbPool<typeof schema>;
+  let podB: TestDbPool<typeof schema>;
 
   beforeAll(async () => {
-    admin = new Pool({ connectionString: PG_URL });
-    await admin.query(`CREATE SCHEMA "${SCHEMA}"`);
-    await admin.query(
-      `CREATE TABLE "${SCHEMA}".ai_rate_limit (
-        key text NOT NULL,
-        window_start timestamp NOT NULL,
-        count integer NOT NULL DEFAULT 0,
-        PRIMARY KEY (key, window_start)
-      )`,
-    );
-    podA = makePod();
-    podB = makePod();
+    testDb = await withTestDb({ schema, migrationsFolder });
+    podA = testDb.openPool();
+    podB = testDb.openPool();
   });
 
   afterAll(async () => {
-    await podA?.end();
-    await podB?.end();
-    await admin.query(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
-    await admin.end();
+    await testDb?.dispose();
   });
 
   it("enforces ONE shared cap across two pods (no N x cap leak)", async () => {
@@ -129,5 +108,23 @@ describe.skipIf(!process.env.CHECKSTACK_IT)("DCR rate-limit (shared Postgres)", 
         sql`${schema.aiRateLimit.key} = ${key} AND ${schema.aiRateLimit.windowStart} = ${windowStart}`,
       );
     expect(rows[0]?.count).toBe(1);
+  });
+
+  it("prunes registration counters once their window is long over, and only then", async () => {
+    const day = 86_400_000;
+    const now = new Date("2030-01-10T00:00:00.000Z");
+    const count = (key: string, at: Date) =>
+      checkRateLimit({ db: podA.db, key, max: 5, windowSeconds: 3600, now: at });
+    await count("dcr:old", new Date(now.getTime() - 3 * day));
+    await count("dcr:recent", new Date(now.getTime() - 3_600_000));
+    const keys = async () =>
+      (await testDb.db.select().from(schema.aiRateLimit)).map((row) => row.key);
+
+    // A window longer than a day is still being counted in.
+    await pruneExpiredRateLimitRows({ db: testDb.db, longestWindowSeconds: 7 * 86_400, now: now.getTime() });
+    expect(await keys()).toContain("dcr:old");
+    await pruneExpiredRateLimitRows({ db: testDb.db, longestWindowSeconds: 3600, now: now.getTime() });
+    expect(await keys()).not.toContain("dcr:old");
+    expect(await keys()).toContain("dcr:recent");
   });
 });

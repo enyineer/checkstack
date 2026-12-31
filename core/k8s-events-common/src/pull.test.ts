@@ -129,40 +129,47 @@ describe("runK8sEventsPull", () => {
     expect(new URL(calls[1]!.url).searchParams.get("continue")).toBe("next-1");
   });
 
-  it("caps EMITTED in-window records at maxEventsPerPull and stops paging early", async () => {
-    const many = Array.from({ length: 400 }, (_, i) => eventObj(i));
+  it("reads every page and keeps the NEWEST records when more than maxEventsPerPull are in the window", async () => {
+    // Kubernetes lists by namespace and name, not by time: the newest events
+    // here belong to the namespace that sorts last.
+    const at = (secondsAgo: number) => new Date(NOW().getTime() - secondsAgo * 1000).toISOString();
+    const early = Array.from({ length: 400 }, (_, i) => eventObj(i, at(80 - i / 10)));
+    const last = Array.from({ length: 300 }, (_, i) => eventObj(1000 + i, at(30 - i / 100)));
     const calls: Array<{ url: string; init?: FetchInit }> = [];
-    const fetchImpl = stubFetch(
-      [
-        { items: many, continue: "p2" },
-        { items: many, continue: "p3" },
-        { items: many },
-      ],
-      calls,
-    );
-
     const result = await runK8sEventsPull({
       config: makeConfig({ maxEventsPerPull: 500 }),
-      fetchImpl,
+      fetchImpl: stubFetch(
+        [{ items: early, continue: "p2" }, { items: last, continue: "p3" }, { items: [eventObj(5000, at(1))] }],
+        calls,
+      ),
       now: NOW,
     });
 
-    // 400 in-window records (page 1) + 100 (page 2) => the cap is on records.
+    expect(result.fetched).toBe(701);
     expect(result.records.length).toBe(500);
-    expect(result.fetched).toBe(500);
+    expect(result.truncated).toBe(true);
+    const uids = result.records.map((record) => String(record.attributes?.["k8s.event.uid"]));
+    expect(uids.at(-1)).toBe("uid-5000");
+    expect(uids.filter((uid) => Number(uid.slice(4)) >= 1000).length).toBe(301);
+    // The 199 newest of the first namespace fill the rest.
+    expect(uids[0]).toBe("uid-201");
+    for (const call of calls) expect(new URL(call.url).searchParams.get("limit")).toBe("500");
+    expect(calls.length).toBe(3);
+  });
+
+  it("is complete when exactly maxEventsPerPull events are in the window", async () => {
+    const result = await runK8sEventsPull({
+      config: makeConfig({ maxEventsPerPull: 2 }),
+      fetchImpl: stubFetch([{ items: [eventObj(1)], continue: "p2" }, { items: [eventObj(2)] }]),
+      now: NOW,
+    });
+    expect(result.records.length).toBe(2);
     expect(result.truncated).toBe(false);
-    // 2 requests: paging stops the moment 500 in-window records are collected,
-    // so the third page is never issued.
-    expect(calls.length).toBe(2);
-    // Every page requests the FULL page limit now (scanned != emitted).
-    expect(new URL(calls[0]!.url).searchParams.get("limit")).toBe("500");
-    expect(new URL(calls[1]!.url).searchParams.get("limit")).toBe("500");
   });
 
   it("pages PAST an out-of-window backlog to reach in-window events on a later page", async () => {
-    // The list API returns events roughly oldest-first with no time filter, so
-    // the recent (in-window) events sit on the last pages. The old scanned-item
-    // cap spent the whole budget on the backlog and returned ZERO recent events.
+    // The list API has no time filter, so recent events can sit behind any
+    // number of old ones.
     const backlog = Array.from({ length: 500 }, (_, i) =>
       eventObj(i, OUT_OF_WINDOW),
     );

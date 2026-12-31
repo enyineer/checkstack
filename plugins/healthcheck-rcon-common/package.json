@@ -8,7 +8,8 @@
   "main": "src/index.ts",
   "checkstack": {
     "type": "common",
-    "pluginId": "healthcheck-rcon"
+    "pluginId": "healthcheck-rcon",
+    "publicApi": true
   },
   "scripts": {
     "typecheck": "tsgo -b",
@@ -20,7 +21,7 @@
     "@checkstack/common": "workspace:*"
   },
   "devDependencies": {
-    "@types/bun": "^1.0.0",
+    "@types/bun": "^1.5.0",
     "typescript": "^5.0.0",
     "@checkstack/tsconfig": "workspace:*",
     "@checkstack/scripts": "workspace:*"

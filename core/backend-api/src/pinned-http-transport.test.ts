@@ -1,8 +1,8 @@
+import type { Logger } from "@checkstack/common";
 import { describe, it, expect, mock, beforeAll, afterAll } from "bun:test";
 import http from "node:http";
 import zlib from "node:zlib";
 import type { AddressInfo } from "node:net";
-import type { Logger } from "./types";
 import { createGuardedFetch, GuardedFetchError } from "./guarded-fetch";
 import type { GuardedLookupFn } from "./guarded-fetch";
 import { createPinnedLookup } from "./pinned-http-transport";

@@ -8,10 +8,11 @@
 # inside. The profile travels WITH this image, so it works fully offline /
 # air-gapped (no GitHub, no core round-trip):
 #
-#   docker run --rm ghcr.io/enyineer/checkstack-satellite:latest print-seccomp > checkstack-userns.json
+#   docker run --rm ghcr.io/enyineer/checkstack-satellite:<version> print-seccomp > checkstack-userns.json
 #
 # Then start the satellite with:
-#   --security-opt seccomp=checkstack-userns.json --security-opt systempaths=unconfined
+#   --security-opt seccomp=checkstack-userns.json --security-opt systempaths=unconfined \
+#   --security-opt apparmor=unconfined
 SECCOMP_PROFILE=/app/deploy/seccomp/checkstack-userns.json
 
 if [ "$1" = "print-seccomp" ]; then

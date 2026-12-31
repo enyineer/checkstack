@@ -5,16 +5,13 @@
   ],
   "references": [
     {
+      "path": "../auth-common"
+    },
+    {
+      "path": "../auth-frontend"
+    },
+    {
       "path": "../catalog-common"
-    },
-    {
-      "path": "../catalog-frontend"
-    },
-    {
-      "path": "../command-common"
-    },
-    {
-      "path": "../command-frontend"
     },
     {
       "path": "../common"
@@ -26,22 +23,16 @@
       "path": "../healthcheck-common"
     },
     {
-      "path": "../incident-common"
-    },
-    {
-      "path": "../maintenance-common"
-    },
-    {
-      "path": "../notification-common"
-    },
-    {
-      "path": "../queue-frontend"
-    },
-    {
       "path": "../signal-frontend"
     },
     {
+      "path": "../test-utils-frontend"
+    },
+    {
       "path": "../tips-frontend"
+    },
+    {
+      "path": "../triage-common"
     },
     {
       "path": "../ui"

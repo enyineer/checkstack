@@ -6,4 +6,5 @@ import { definePluginMetadata } from "@checkstack/common";
  */
 export const pluginMetadata = definePluginMetadata({
   pluginId: "healthcheck-snmp",
+  title: "SNMP health check",
 });

@@ -99,8 +99,14 @@ describe("MinecraftServerCollector", () => {
       ];
 
       // Merge incrementally through all runs
-      let aggregated = collector.mergeResult(undefined, runs[0]);
-      aggregated = collector.mergeResult(aggregated, runs[1]);
+      let aggregated = collector.mergeResult({
+        existing: undefined,
+        run: runs[0],
+      });
+      aggregated = collector.mergeResult({
+        existing: aggregated,
+        run: runs[1],
+      });
 
       expect(aggregated.avgTps.avg).toBe(19.0);
       expect(aggregated.minTps.min).toBe(18.0);
@@ -116,7 +122,7 @@ describe("MinecraftServerCollector", () => {
         timestamp: new Date(),
         metadata: { tps: undefined },
       };
-      const aggregated = collector.mergeResult(undefined, run);
+      const aggregated = collector.mergeResult({ existing: undefined, run });
 
       expect(aggregated.avgTps.avg).toBe(0);
       expect(aggregated.minTps.min).toBe(0);
@@ -128,7 +134,7 @@ describe("MinecraftServerCollector", () => {
       const collector = new MinecraftServerCollector();
 
       expect(collector.id).toBe("minecraft-server");
-      expect(collector.displayName).toBe("Minecraft Server");
+      expect(collector.label).toBe("Minecraft server");
       expect(collector.allowMultiple).toBe(false);
     });
   });

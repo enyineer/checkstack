@@ -1,0 +1,19 @@
+{
+  "package": "@checkstack/notification-backstage-backend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "BackstageConfig": "type",
+      "UPDATE_TOPIC": "const",
+      "backstageConfig": "const",
+      "backstageConfigSchemaV1": "const",
+      "backstageConfigSchemaV2": "const",
+      "backstageStrategy": "const",
+      "createBackstageStrategy": "function",
+      "default": "const",
+      "mapImportanceToSeverity": "function",
+      "topicFor": "function"
+    }
+  },
+  "patterns": []
+}

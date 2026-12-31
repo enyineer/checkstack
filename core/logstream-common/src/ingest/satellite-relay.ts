@@ -6,7 +6,8 @@
  *   the shared parsers, then serializes each line with {@link toWireLogLine} and
  *   enqueues `{ streamToken, lines }` items on its telemetry client;
  * - the core LOGSTREAM handler validates the batch with
- *   {@link SatelliteLogBatchSchema}, verifies each `streamToken` with the
+ *   {@link ReceivedSatelliteLogBatchSchema} and each line with
+ *   {@link readSatelliteLogLine}, verifies each `streamToken` with the
  *   existing ingest authenticator, re-clamps the timestamps against ITS OWN
  *   clock and feeds the resolved lines into the existing ingest pipeline.
  *
@@ -52,8 +53,33 @@ export const SatelliteLogBatchItemSchema = z.object({
 });
 export type SatelliteLogBatchItem = z.infer<typeof SatelliteLogBatchItemSchema>;
 
-/** The whole "logstream" telemetry batch payload: an array of per-token items. */
-export const SatelliteLogBatchSchema = z.array(SatelliteLogBatchItemSchema);
+/**
+ * The batch as core reads it. The lines stay unchecked here: a batch carries
+ * lines of many applications, so one that cannot be read must not cost the
+ * others. Core reads each line with {@link readSatelliteLogLine}.
+ */
+export const ReceivedSatelliteLogBatchSchema = z.array(
+  SatelliteLogBatchItemSchema.extend({ lines: z.array(z.unknown()) }),
+);
+
+/**
+ * A line as core accepts it. An older satellite forwards the severity number
+ * its sender used, which can be a logger level such as 50, so any number is
+ * read, and core derives the band from it.
+ */
+const ReceivedSatelliteLogLineSchema = SatelliteLogLineSchema.omit({
+  band: true,
+}).extend({ severityNumber: z.number() });
+export type ReceivedSatelliteLogLine = z.infer<
+  typeof ReceivedSatelliteLogLineSchema
+>;
+
+/** One line of a received batch, or undefined when it cannot be read. */
+export function readSatelliteLogLine(
+  line: unknown,
+): ReceivedSatelliteLogLine | undefined {
+  return ReceivedSatelliteLogLineSchema.safeParse(line).data;
+}
 
 /** Serialize a parsed {@link IngestedLine} to its wire shape (Dates -> ISO). */
 export function toWireLogLine(line: IngestedLine): SatelliteLogLine {

@@ -20,22 +20,21 @@
  * unlike the metric receiver there is NO 415 path for OTLP JSON.
  */
 
+import { BodyTooLargeError, readCappedBody } from "@checkstack/ingest-utils";
 import {
-  BodyTooLargeError,
   chunkTelemetryBatchItems,
-  encodeExportServiceResponse,
   estimateTelemetryItemBytes,
-  readCappedBody,
-} from "@checkstack/ingest-utils";
+} from "@checkstack/ingest-utils/host";
+import { encodeExportServiceResponse } from "@checkstack/otlp-wire";
 import {
   decodeExportTraceServiceRequest,
   exportTraceServiceResponseJson,
   extractIngestToken,
   parseNativeTraces,
   parseOtlpTracesJson,
-  toWireSpan,
   type SatelliteTraceBatchItem,
 } from "@checkstack/tracestream-common";
+import { toWireSpan } from "@checkstack/tracestream-common/host";
 import type { NormalizedSpan } from "@checkstack/telemetry-common";
 import { TRACESTREAM_TELEMETRY_KIND } from "./trace-wire";
 import type { TelemetryEnqueuer } from "./enqueuer";

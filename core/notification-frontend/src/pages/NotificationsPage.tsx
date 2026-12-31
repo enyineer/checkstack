@@ -1,54 +1,29 @@
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useMemo, useEffect } from "react";
 import { Link } from "react-router";
-import { Bell, Check, Trash2, ChevronDown, ChevronUp } from "lucide-react";
+import { Bell, Check, ChevronDown } from "lucide-react";
 import {
   PageLayout,
-  Badge,
   Button,
   Card,
-  cn,
+  EmptyState,
   ListEmptyState,
-  QueryErrorState,
   Skeleton,
-  useToast,
-  toastError,
-  toastSuccess,
-  formatRelativeTime,
   Popover,
   PopoverContent,
   PopoverTrigger,
   DropdownMenuItem,
-  MenuCloseContext,
-  Markdown,
+  MenuList,
+  KpiValue,
+  QueryBoundary,
 } from "@checkstack/ui";
-import { usePluginClient, useQueryClient } from "@checkstack/frontend-api";
-import { NotificationApi } from "@checkstack/notification-common";
-import { type InferClient } from "@checkstack/common";
-import { NotificationSubjects } from "../components/NotificationSubjects";
-import { groupByCollapseKey } from "../components/collapse";
-import { CollapsedGroupTimeline } from "../components/CollapsedGroupTimeline";
-import { StatusPill } from "../components/StatusPill";
-import {
-  presentImportance,
-  inboxRowAccentTone,
-  toneStyles,
-} from "../components/notificationDisplay.logic";
-
-/**
- * Cached output of the `notification.getNotifications` query, derived
- * directly from the contract so a future change to the procedure's
- * output shape surfaces as a typecheck error in this file rather than
- * a runtime mismatch between the cache and the optimistic patch.
- */
-type NotificationsQueryData = Awaited<
-  ReturnType<InferClient<typeof NotificationApi>["getNotifications"]>
->;
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
+import { NotificationApi, notificationRoutes } from "@checkstack/notification-common";
+import { resolveRoute, doneText } from "@checkstack/common";
+import { InboxCard } from "../components/InboxCard";
+import { markThreadsRead } from "../components/threads.logic";
 
 export const NotificationsPage = () => {
   const notificationClient = usePluginClient(NotificationApi);
-  const queryClient = useQueryClient();
-  const toast = useToast();
-
   const [filter, setFilter] = useState<"all" | "unread">("all");
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(
     () => new Set(),
@@ -84,95 +59,82 @@ export const NotificationsPage = () => {
 
   // Mirrors oRPC's `generateOperationKey([path], { type, input })` shape;
   // see `docs/frontend/optimistic-updates.md` for the contract.
-  const notificationsQueryKey = useMemo(
-    () =>
-      [
-        ["notification", "getNotifications"],
-        { input: notificationsQueryInput, type: "query" },
-      ] as const,
-    [notificationsQueryInput],
-  );
-
-  // Query: Fetch notifications
+  // Query: Fetch one page of inbox THREADS. Pagination runs over threads on
+  // the server, so a thread's "+N updates" count and timeline are always whole.
   const notificationsQuery =
-    notificationClient.getNotifications.useQuery(notificationsQueryInput);
-  const {
-    data: notificationsData,
-    isLoading: loading,
-    refetch,
-  } = notificationsQuery;
+    notificationClient.getNotificationThreads.useGatedQuery(notificationsQueryInput);
+  const cachedThreads =
+    notificationClient.getNotificationThreads.useCachedRead(notificationsQueryInput);
+  const { refetch } = notificationsQuery;
 
-  const notifications = notificationsData?.items ?? [];
+  // The list renders inside the QueryBoundary below (denied / error / empty
+  // handled there); the header count and pager use the ready data only.
+  const notificationsData = readyData(notificationsQuery);
+  const threads = notificationsData?.items ?? [];
   const total = notificationsData?.total ?? 0;
+  // How many conversations still have something unread: the same unit as
+  // `total` (a "+3 updates" card counts once), so the two read together.
+  // false-all-clear-safe: only decides whether "Mark all read" is enabled and what the count line says; a failed read leaves both as if unknown.
+  const unreadQuery = notificationClient.getNotificationThreads.useGatedQuery({
+    limit: 1,
+    offset: 0,
+    unreadOnly: true,
+  });
+  const unreadTotal = readyData(unreadQuery)?.total;
+  const noun = total === 1 ? "notification" : "notifications";
+
+  // Deleting or reading the last card of a page can leave it empty while
+  // earlier pages still exist: step back instead of showing an empty state.
+  const pageEmpty = notificationsData !== undefined && notificationsData.items.length === 0;
+  useEffect(() => {
+    if (pageEmpty && page > 0) {
+      setPage((p) => Math.max(0, p - 1));
+    }
+  }, [pageEmpty, page]);
 
   // Mutation: Mark as read — optimistic.
   //
   // High-frequency click; the perceived latency win matters. Four-step
   // pattern per `docs/frontend/optimistic-updates.md`:
-  // 1. onMutate: cancel in-flight refetches, snapshot, patch.
-  // 2. onError: roll back from the snapshot, surface a toast.
+  // 1. onMutate: patch the cached threads.
+  // 2. onError: undo the patch; the toast says why.
   // 3. onSettled: invalidate the exact key so the cache reconciles
   //    with server truth on both branches.
   // 4. No success toast — the row fades; that IS the feedback.
   const markAsReadMutation = notificationClient.markAsRead.useMutation({
-    onMutate: async ({ notificationId }) => {
-      await queryClient.cancelQueries({ queryKey: notificationsQueryKey });
-      const previous =
-        queryClient.getQueryData<NotificationsQueryData>(notificationsQueryKey);
-      if (previous) {
-        queryClient.setQueryData<NotificationsQueryData>(
-          notificationsQueryKey,
-          {
-            ...previous,
-            items: previous.items.map((n) =>
-              notificationId === undefined || n.id === notificationId
-                ? { ...n, isRead: true }
-                : n,
-            ),
-          },
-        );
-      }
-      return { previous };
-    },
-    onError: (error, _vars, ctx) => {
-      if (ctx?.previous) {
-        queryClient.setQueryData(notificationsQueryKey, ctx.previous);
-      }
-      toastError(toast, "Failed to mark as read", error);
-    },
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: notificationsQueryKey });
-    },
+    toast: { fail: "Could not mark it as read" },
+    onMutate: async ({ threadKey }) => ({
+      undo: await cachedThreads.patch((threads) => ({
+        ...threads,
+        items: markThreadsRead({ items: threads.items, threadKey }),
+      })),
+    }),
+    onError: (_error, _vars, ctx) => ctx?.undo(),
+    onSettled: () => void cachedThreads.invalidate(),
   });
 
   // Mutation: Delete notification
-  const deleteMutation = notificationClient.deleteNotification.useMutation({
+  const deleteMutation = notificationClient.deleteNotificationThread.useMutation({
+    toast: { ok: doneText({ thing: "Notification", done: "deleted" }), fail: "Could not delete the notification" },
     onSuccess: () => {
       void refetch();
-      toastSuccess(toast, "Notification deleted");
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to delete notification", error);
     },
   });
 
   // Mutation: Mark all as read
   const markAllAsReadMutation = notificationClient.markAsRead.useMutation({
+    toast: { ok: "All notifications marked as read.", fail: "Could not mark all as read" },
     onSuccess: () => {
       void refetch();
-      toastSuccess(toast, "All notifications marked as read");
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to mark all as read", error);
     },
   });
 
-  const handleMarkAsRead = (notificationId: string) => {
-    markAsReadMutation.mutate({ notificationId });
+  const handleMarkThreadAsRead = (threadKey: string) => {
+    markAsReadMutation.mutate({ threadKey });
   };
 
-  const handleDelete = (notificationId: string) => {
-    deleteMutation.mutate({ notificationId });
+  const handleDeleteThread = (threadKey: string) => {
+    deleteMutation.mutate({ threadKey });
   };
 
   const handleMarkAllAsRead = () => {
@@ -180,42 +142,42 @@ export const NotificationsPage = () => {
   };
 
   return (
-    <PageLayout title="Notifications" icon={Bell}>
+    <PageLayout title="Notifications">
       <div className="space-y-4">
-        {/* Number-led summary header: the page's one hero moment. */}
-        <div className="flex flex-wrap items-end justify-between gap-4 rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]">
-          <div>
+        {/* Number-led summary header: the page's one hero moment. Nothing to
+            summarize on an empty inbox, so the empty state speaks alone. */}
+        {!(notificationsData && total === 0 && filter === "all") && (
+        <div className="flex flex-wrap items-end justify-between gap-4 rounded-lg border border-border bg-card p-[var(--d-pad)]">
+          {/* No count line until the count is known, also after an error. */}
+          {notificationsData && (
             <p className="leading-none">
-              <span className="text-3xl font-bold tabular-nums text-foreground">
-                {total}
-              </span>{" "}
+              <KpiValue value={total} />{" "}
               <span className="text-xs text-muted-foreground">
-                {filter === "unread" ? "unread" : "notifications"}
+                {filter === "unread"
+                  ? "unread"
+                  : unreadTotal === undefined
+                    ? noun
+                    : `${noun}, ${unreadTotal} unread`}
               </span>
             </p>
-          </div>
-          <div className="flex items-center gap-2">
+          )}
+          <div className="ml-auto flex items-center gap-2">
             <Popover
               open={filterDropdownOpen}
               onOpenChange={setFilterDropdownOpen}
             >
               <PopoverTrigger asChild>
-                <Button variant="outline" size="sm">
+                <Button variant="secondary" size="sm">
                   {filter === "all" ? "All" : "Unread"}{" "}
                   <ChevronDown className="h-4 w-4 ml-1" />
                 </Button>
               </PopoverTrigger>
               <PopoverContent align="start" className="w-56 p-1">
-                <MenuCloseContext.Provider
-                  value={{
-                    onClose: () => {
-                      setFilterDropdownOpen(false);
-                    },
-                  }}
-                >
+                <MenuList ariaLabel="Show notifications" onClose={() => setFilterDropdownOpen(false)}>
                   <DropdownMenuItem
                     onClick={() => {
                       setFilter("all");
+                      setPage(0);
                     }}
                   >
                     All notifications
@@ -223,33 +185,38 @@ export const NotificationsPage = () => {
                   <DropdownMenuItem
                     onClick={() => {
                       setFilter("unread");
+                      setPage(0);
                     }}
                   >
                     Unread only
                   </DropdownMenuItem>
-                </MenuCloseContext.Provider>
+                </MenuList>
               </PopoverContent>
             </Popover>
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={handleMarkAllAsRead}
-              disabled={markAllAsReadMutation.isPending}
+              disabled={markAllAsReadMutation.isPending || !unreadTotal}
             >
               <Check className="h-4 w-4 mr-1" /> Mark all read
             </Button>
           </div>
         </div>
+        )}
 
         {/* Notifications list */}
-        {loading ? (
-          <div className="space-y-2">
+        <QueryBoundary
+          query={notificationsQuery}
+          resource="notifications"
+          loading={
+            <div className="space-y-2">
             {Array.from({ length: 3 }, (_, index) => (
               <Card key={index} className="p-4">
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex-1 min-w-0 space-y-2">
                     <div className="flex items-center gap-2">
-                      <Skeleton className="h-5 w-16 rounded-full" />
+                      <Skeleton className="h-5 w-16 rounded" />
                       <Skeleton className="h-3 w-20" />
                     </div>
                     <Skeleton className="h-5 w-2/3" />
@@ -264,160 +231,55 @@ export const NotificationsPage = () => {
               </Card>
             ))}
           </div>
-        ) : notificationsQuery.isError ? (
-          <QueryErrorState
-            error={notificationsQuery.error}
-            onRetry={() => void notificationsQuery.refetch()}
-            resource="notifications"
-          />
-        ) : notifications.length === 0 ? (
+          }
+          isEmpty={(data) => data.items.length === 0}
+          empty={
+          filter === "unread" ? (
+            // Read ones may exist, so this never says "yet".
+            <EmptyState
+              title="No unread notifications"
+              description="Switch the filter to All to see earlier ones."
+              icon={<Bell className="h-10 w-10" />}
+            />
+          ) : (
           <ListEmptyState
             resource="notifications"
-            description="You're all caught up. New notifications about systems you're subscribed to will show up here."
+            description="New alerts from the systems you follow appear here."
             icon={<Bell className="h-10 w-10" />}
+            actions={
+              <Button variant="secondary" asChild>
+                <Link to={resolveRoute(notificationRoutes.routes.subscriptions)}>
+                  See what you follow
+                </Link>
+              </Button>
+            }
           />
-        ) : (
+          )
+          }
+        >
+          {() => (
           <div className="space-y-2">
-            {groupByCollapseKey(notifications).map((group) => {
-              const notification = group.representative;
-              const isExpanded = expandedGroups.has(group.key);
-              const importance = presentImportance({
-                importance: notification.importance,
-              });
-              const accentTone = inboxRowAccentTone({
-                importance: notification.importance,
-                isRead: notification.isRead,
-              });
-              return (
-                <div key={group.key} className="group relative">
-                  <Card className="relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)] transition-all group-hover:-translate-y-0.5 group-hover:border-primary/40 group-hover:shadow-xl">
-                    {/* Status accent stripe: importance by position + hue. */}
-                    <span
-                      className={cn(
-                        "absolute inset-y-0 left-0 w-1",
-                        toneStyles[accentTone].accent,
-                      )}
-                      aria-hidden
-                    />
-                    <div className="flex items-start justify-between gap-4 pl-3">
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 mb-1.5">
-                          <StatusPill
-                            tone={importance.tone}
-                            label={importance.label}
-                          />
-                          <span className="text-xs text-muted-foreground">
-                            {formatRelativeTime(notification.createdAt)}
-                          </span>
-                          {group.collapsed && (
-                            <button
-                              type="button"
-                              onClick={() => toggleExpanded(group.key)}
-                              aria-label={
-                                isExpanded
-                                  ? "Collapse update history"
-                                  : "Show update history"
-                              }
-                            >
-                              <Badge
-                                variant="secondary"
-                                className="text-[10px] cursor-pointer hover:bg-accent"
-                              >
-                                +{group.count - 1} updates
-                                {isExpanded ? (
-                                  <ChevronUp className="ml-0.5 h-3 w-3" />
-                                ) : (
-                                  <ChevronDown className="ml-0.5 h-3 w-3" />
-                                )}
-                              </Badge>
-                            </button>
-                          )}
-                        </div>
-                        <h3
-                          className={cn(
-                            "text-sm font-semibold leading-snug",
-                            notification.isRead
-                              ? "text-muted-foreground"
-                              : "text-foreground",
-                          )}
-                        >
-                          {notification.title}
-                        </h3>
-                        <Markdown
-                          size="sm"
-                          className="text-muted-foreground mt-1"
-                        >
-                          {notification.body}
-                        </Markdown>
-                        {notification.subjects &&
-                          notification.subjects.length > 0 && (
-                            <NotificationSubjects
-                              subjects={notification.subjects}
-                              maxVisible={5}
-                            />
-                          )}
-                        {notification.action && (
-                          <div className="flex gap-2 mt-2">
-                            <Link
-                              to={notification.action.url}
-                              className="text-sm text-primary hover:text-primary/80"
-                            >
-                              {notification.action.label}
-                            </Link>
-                          </div>
-                        )}
-                        {group.collapsed && isExpanded && (
-                          <CollapsedGroupTimeline
-                            notifications={group.notifications}
-                            variant="page"
-                          />
-                        )}
-                      </div>
-                      <div className="flex items-center gap-1 opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
-                        {!notification.isRead && (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => {
-                              // Mark every notification in the group as read
-                              // so the badge clears in one shot.
-                              for (const n of group.notifications) {
-                                handleMarkAsRead(n.id);
-                              }
-                            }}
-                            disabled={markAsReadMutation.isPending}
-                            title="Mark as read"
-                          >
-                            <Check className="h-4 w-4" />
-                          </Button>
-                        )}
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => {
-                            for (const n of group.notifications) {
-                              handleDelete(n.id);
-                            }
-                          }}
-                          disabled={deleteMutation.isPending}
-                          title="Delete"
-                        >
-                          <Trash2 className="h-4 w-4 text-destructive" />
-                        </Button>
-                      </div>
-                    </div>
-                  </Card>
-                </div>
-              );
-            })}
+            {threads.map((thread) => (
+              <InboxCard
+                key={thread.key}
+                thread={thread}
+                expanded={expandedGroups.has(thread.key)}
+                onToggleExpanded={() => toggleExpanded(thread.key)}
+                onMarkRead={() => handleMarkThreadAsRead(thread.key)}
+                onDelete={() => handleDeleteThread(thread.key)}
+                markingRead={markAsReadMutation.isPending}
+                deleting={deleteMutation.isPending}
+              />
+            ))}
           </div>
-        )}
+          )}
+        </QueryBoundary>
 
         {/* Pagination */}
         {total > pageSize && (
           <div className="flex items-center justify-center gap-2">
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               disabled={page === 0}
               onClick={() => {
@@ -430,7 +292,7 @@ export const NotificationsPage = () => {
               Page {page + 1} of {Math.ceil(total / pageSize)}
             </span>
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               disabled={(page + 1) * pageSize >= total}
               onClick={() => {

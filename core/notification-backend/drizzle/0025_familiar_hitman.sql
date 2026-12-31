@@ -1,0 +1,1 @@
+ALTER TABLE "notification_channel_delivery_prefs" ADD COLUMN "filter" jsonb;

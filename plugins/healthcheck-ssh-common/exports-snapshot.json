@@ -1,0 +1,13 @@
+{
+  "package": "@checkstack/healthcheck-ssh-common",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "SshResult": "interface",
+      "SshTransportClient": "type",
+      "pluginMetadata": "const",
+      "sshTransportPlugin": "const"
+    }
+  },
+  "patterns": []
+}

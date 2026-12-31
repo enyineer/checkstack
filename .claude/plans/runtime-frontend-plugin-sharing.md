@@ -1,8 +1,8 @@
 # Runtime frontend-plugin sharing contract
 
 > **RESOLUTION (2026-06-06): DONE via Module Federation 2.0.** The hand-rolled
-> import-map externalisation below hit an unsolvable rolldown CJS-interop wall
-> (externalising CJS React makes transitive CJS deps call a runtime
+> import-map externalization below hit an unsolvable rolldown CJS-interop wall
+> (externalizing CJS React makes transitive CJS deps call a runtime
 > `__require("react")` that throws). After a spike confirmed MF 2.0
 > (`@module-federation/vite` + `@module-federation/runtime`) works on our Vite 8
 > stack — its share scope hands separately-built remotes the host's React /
@@ -47,7 +47,7 @@ anchor verified against the tree at draft time.
   the browser `import(remoteUrl)` (`core/frontend/src/plugin-loader.ts:96`)
   fails, and the plugin's nav entry never appears.
 - **Verified empirically:** a Vite library build of the installed
-  `widget-frontend` (externalising the shared surface) compiles cleanly to
+  `widget-frontend` (externalizing the shared surface) compiles cleanly to
   ESM in ~35ms (20 modules → `index.js` + a lazy page chunk + a chunk
   holding the bundled intra-plugin `widget-common`). So the *build* is
   easy; it just does not exist yet.
@@ -146,7 +146,7 @@ Rationale:
 
 **The non-obvious requirement that makes it correct:** the host's own app
 bundle must **stop bundling** the shared set and instead import it from the
-import map too (externalise it in `core/frontend/vite.config.ts`), so host
+import map too (externalize it in `core/frontend/vite.config.ts`), so host
 and plugins resolve to the *same* `/vendor/*` modules. Without this, §1d's
 two-instance bug persists. This is the single biggest change and the main
 risk surface (it alters how the host app itself loads React/RQ/UI).
@@ -162,7 +162,7 @@ risk surface (it alters how the host app itself loads React/RQ/UI).
    entry; ensure those packages are built first (workspace build ordering).
 2. Expand the import map in `core/frontend/index.html` to match, 1:1 with
    the vendor file names. Add `react/jsx-runtime` (subpath key).
-3. Externalise the shared set in the host's main build
+3. Externalize the shared set in the host's main build
    (`core/frontend/vite.config.ts`) so the host loads them via the import
    map — host + plugins now share one instance. Verify the host SPA still
    boots (this is where regressions will surface).
@@ -173,7 +173,7 @@ risk surface (it alters how the host app itself loads React/RQ/UI).
    be utility-only).
 
 **Phase 2 — build frontend plugins in `plugin-pack`.**
-- Add a frontend build (Vite lib mode, proven in §1a) that externalises the
+- Add a frontend build (Vite lib mode, proven in §1a) that externalizes the
   exact Phase-1 shared set and bundles everything else, emitting
   `dist/index.js` (+ lazy chunks) and `dist/index.css`. Wire it into
   `core/scripts/src/commands/plugin-pack.ts` for `type: "frontend"`
@@ -192,16 +192,16 @@ risk surface (it alters how the host app itself loads React/RQ/UI).
   (Widget nav link visible, page renders, no error boundary).
 - Document the runtime frontend-plugin contract under
   `docs/src/content/docs/frontend/` (the shared-singleton list is the
-  public contract third-party authors must externalise against).
+  public contract third-party authors must externalize against).
 
 ---
 
 ## 4. Decisions (signed off 2026-06-06)
 
-1. **Host build change blast radius — DECIDED: full externalise (Option A,
-   Phase 1.3).** Externalise React/RQ/UI/frontend-api from the host's own
+1. **Host build change blast radius — DECIDED: full externalize (Option A,
+   Phase 1.3).** Externalize React/RQ/UI/frontend-api from the host's own
    bundle so host + plugins share one instance via the import map. **Must be
-   re-tested afterwards** — externalising the shared set changes how the
+   re-tested afterwards** — externalizing the shared set changes how the
    primary SPA loads; verify the host app boots and behaves identically
    (login, navigation, a data-heavy page, theme/toast/perf) before relying
    on it. No hybrid `window` shim.
@@ -212,7 +212,7 @@ risk surface (it alters how the host app itself loads React/RQ/UI).
    revisit whether a frontend compatibility gate is needed (mirror
    `core/backend/src/services/compatibility-checker.ts:85-94`).
 3. **Shared-vs-bundled package list — LOCKED.**
-   Host provides (plugins externalise): `react`, `react-dom`,
+   Host provides (plugins externalize): `react`, `react-dom`,
    `react-dom/client`, `react/jsx-runtime`, `react-router-dom`,
    `@tanstack/react-query`, `@orpc/client`, `@orpc/tanstack-query`,
    `@checkstack/frontend-api`, `@checkstack/ui`, `@checkstack/common`,
@@ -231,11 +231,11 @@ Hands-on investigation refined the plan with correctness subtleties:
 
 - **The current vendor build may already be subtly wrong.**
   `vite.config.vendor.ts:20-31` builds `react` and `react-dom` as separate
-  lib entries with **no externalisation**, so `react-dom.js` likely bundles
+  lib entries with **no externalization**, so `react-dom.js` likely bundles
   its **own** copy of `react` — a second React instance even within
   `/vendor`. This was never caught because runtime frontend plugins have
   never actually run (§1d). Phase 1 must make every vendor bundle
-  **externalise the other shared specifiers** (and reference them via the
+  **externalize the other shared specifiers** (and reference them via the
   import map) so there is exactly one instance of each.
 - **Entry resolution must not hardcode bun store paths.** Under bun's
   isolated store, real entries live at
@@ -246,7 +246,7 @@ Hands-on investigation refined the plan with correctness subtleties:
   emit ESM).
 - **`@orpc/*` probably should NOT be separate shared entries.** Plugins
   import `@checkstack/frontend-api`, not `@orpc/*` directly (verified in the
-  §1a scout: with `frontend-api` externalised, `@orpc/*` never entered the
+  §1a scout: with `frontend-api` externalized, `@orpc/*` never entered the
   plugin bundle). `@orpc/client` + `@orpc/tanstack-query` are internal to
   `frontend-api` and should be **bundled into the `frontend-api` vendor
   bundle** (whose `createRouterUtils`/client instance is the shared one).
@@ -271,14 +271,14 @@ Researched how host↔plugin module sharing is normally done (Module
 Federation; native import maps / single-spa / Native Federation). Findings:
 
 - **Two mainstream patterns, and in BOTH the shared singletons are
-  externalised from EVERYONE — including the host — and loaded once via a
+  externalized from EVERYONE — including the host — and loaded once via a
   loader/import map.** Nobody re-exports the host's in-bundle copy through a
   shim. **→ Option A2 (host-facade) is dropped: it is non-standard, has no
   prior art, and the export-drift shim is a long-term liability.**
-- **Chosen mechanism: native import maps (Option A1 family).** Externalise
+- **Chosen mechanism: native import maps (Option A1 family).** Externalize
   the shared set from the host's own bundle too (this is the *standard*
   practice, not exotic) and resolve via the browser import map to one copy.
-  Plugin-author contract is simply "externalise this known list" — friendlier
+  Plugin-author contract is simply "externalize this known list" — friendlier
   for third parties than Module Federation, which would force authors onto
   the `vite-plugin-federation` toolchain.
 - **Standard guidance: share the MINIMAL singleton set, bundle the rest**
@@ -315,8 +315,8 @@ packages, which have no prebuilt `dist` in-repo):
 
 - **Option A1 (recommended): per-package vendor bundles with code-splitting
   preserved.** Build `@checkstack/ui` → `/vendor/checkstack-ui.js` (+ lazy
-  Monaco chunks + css), externalising react/react-query/etc.; host
-  externalises `@checkstack/ui` too. Preserves lazy Monaco and shares one
+  Monaco chunks + css), externalizing react/react-query/etc.; host
+  externalizes `@checkstack/ui` too. Preserves lazy Monaco and shares one
   instance. Most work, cleanest result.
 - **Option A2: host-exposed module facade.** Keep the host bundling
   `@checkstack/ui` (with its existing splitting) and expose its module via a
@@ -329,7 +329,7 @@ packages, which have no prebuilt `dist` in-repo):
 
 `react` / `react-dom` / `react-router-dom` / `@tanstack/react-query` /
 `react/jsx-runtime` / `lucide-react` are mechanical either way (true vendor
-bundles, cross-externalised). The fork is only about the heavy
+bundles, cross-externalized). The fork is only about the heavy
 `@checkstack/*` source packages.
 
 ## 4c. Phase 1 implementation progress (2026-06-06, branch `feat/frontend-plugin-sharing`)
@@ -339,7 +339,7 @@ the React ecosystem + frontend-api.** Key correctness learnings (these are
 load-bearing — do not regress):
 
 - **Never mark the React-cluster `external` in the vendor build.** React 18 is
-  CJS; rolldown turns an externalised `require("react")` into a runtime
+  CJS; rolldown turns an externalized `require("react")` into a runtime
   `__require("react")` that THROWS in the browser (import maps rewrite ESM
   `import`s only). Instead build all React packages together with **no
   externals** so rolldown emits ONE shared `react-*` chunk that every entry
@@ -359,7 +359,7 @@ load-bearing — do not regress):
 **Update (2026-06-06, later): `@checkstack/ui` decision changed — NOT shared.**
 Building `@checkstack/ui` as a vendor bundle made a ~2 MB EAGER entry (a lib
 entry exports its whole public API, so it can't be tree-shaken), regressing
-the optimised login path. Industry norm ("eager-load only true singletons;
+the optimized login path. Industry norm ("eager-load only true singletons;
 bundle the rest") + the `@indeedeng/react-singleton-context` pattern give the
 right answer: **`@checkstack/ui` is bundled per consumer (tree-shaken); its
 three React contexts (Theme/Toast/Performance) use a registered, globalThis-
@@ -384,7 +384,7 @@ fixed, all confirmed in the emitted bundles:
   `react-core` and @tanstack → `tanstack-query`; every entry imports those
   shared chunks (verified one react-core chunk; QueryClient defined once).
 
-**REMAINING BLOCKER — host externalisation triggers a CJS `require("react")`.**
+**REMAINING BLOCKER — host externalization triggers a CJS `require("react")`.**
 Adding the shared set to `build.rollupOptions.external` in
 `core/frontend/vite.config.ts` makes the host load `/vendor/*` (verified: host
 entry emits bare `import … from "react"`, React no longer in `/assets`). BUT
@@ -399,7 +399,7 @@ dep, then either make rolldown's commonjs transform convert that `require` to
 an external ESM import, pre-convert the dep, or provide a `require` shim that
 delegates to the import-mapped modules.
 
-**BLOCKER INVESTIGATION RESULT (2026-06-06): host externalisation is blocked
+**BLOCKER INVESTIGATION RESULT (2026-06-06): host externalization is blocked
 by rolldown-vite CJS interop — two fixes attempted, both failed.**
 Root cause: with React external, rolldown emits a runtime `__require("react")`
 for any bundled CJS dep that does `require("react")`. In the host that dep is
@@ -416,11 +416,11 @@ for any bundled CJS dep that does `require("react")`. In the host that dep is
   the shim installs before such an early-evaluating CJS dep. Reverted.
 This is a fundamental rolldown-vite limitation for the hand-rolled import-map
 approach, and it will recur for ANY CJS dep (host or plugin) that requires an
-externalised package — not just recharts. **Strategic options:** (a) adopt
+externalized package — not just recharts. **Strategic options:** (a) adopt
 `vite-plugin-federation` (Module Federation handles shared-dep CJS interop +
 singleton negotiation internally, at the cost of plugin authors using the MF
 plugin); (b) a build pre-pass that converts all CJS deps to ESM before
-externalisation; (c) eliminate the CJS culprits (fragile, whack-a-mole).
+externalization; (c) eliminate the CJS culprits (fragile, whack-a-mole).
 Awaiting a decision before proceeding. The vendor build + registered UI
 contexts (committed) are sound and independent of this decision.
 
@@ -434,10 +434,10 @@ contexts (committed) are sound and independent of this decision.
   -> `/vendor/react-jsx-runtime.js`, `@tanstack/react-query` ->
   `/vendor/react-query.js`, `@checkstack/frontend-api` ->
   `/vendor/frontend-api.js`, `@checkstack/ui` -> `/vendor/checkstack-ui.js`.
-- Externalise the shared set in the HOST build (`core/frontend/vite.config.ts`)
+- Externalize the shared set in the HOST build (`core/frontend/vite.config.ts`)
   so host + plugins share the same `/vendor/*` instance. **Risky step — full
   host build + boot re-test required (decision §4.1).**
-- `plugin-pack` frontend build (externalise the shared set; bundle the rest)
+- `plugin-pack` frontend build (externalize the shared set; bundle the rest)
   + scaffold ships `dist`.
 - Re-enable the E2E frontend assertions.
 

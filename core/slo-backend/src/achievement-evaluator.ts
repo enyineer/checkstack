@@ -1,7 +1,8 @@
 import type { SloService } from "./service";
 import type { SloEngine } from "./slo-engine";
-import type { Logger } from "@checkstack/backend-api";
-import type { AchievementType } from "@checkstack/slo-common";
+import type { EmitHookFn } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
+import { sloHooks, type AchievementType } from "@checkstack/slo-common";
 
 /**
  * Achievement definitions with their evaluation criteria.
@@ -40,7 +41,7 @@ const ACHIEVEMENT_DEFINITIONS: Array<{
   },
   {
     type: "budget_miser",
-    description: "Used less than 10% of error budget over a full window",
+    description: "Used less than 10% of the allowed downtime over a full window",
     evaluate: ({ budgetRemainingPercent }) =>
       budgetRemainingPercent !== undefined && budgetRemainingPercent >= 90,
   },
@@ -75,18 +76,21 @@ interface AchievementContext {
 
 /**
  * Evaluates and unlocks achievements for a specific system.
- * Called after daily snapshot processing or on significant events.
+ * Called after daily snapshot processing or on significant events. Every
+ * newly unlocked achievement is announced on `slo.achievement.unlocked`.
  */
 export async function evaluateAchievements({
   systemId,
   service,
   engine,
   logger,
+  emitHook,
 }: {
   systemId: string;
   service: SloService;
   engine: SloEngine;
   logger: Logger;
+  emitHook: EmitHookFn;
 }): Promise<AchievementType[]> {
   const objectives = await service.getObjectivesForSystem({ systemId });
   if (objectives.length === 0) return [];
@@ -183,21 +187,15 @@ export async function evaluateAchievements({
         logger.info(
           `🏆 Achievement unlocked for system ${systemId}: ${definition.type}`,
         );
+        await emitHook({
+          hook: sloHooks.achievementUnlocked,
+          payload: { systemId, achievement: definition.type },
+        });
       }
     }
   }
 
   return newlyUnlocked;
-}
-
-/**
- * Get metadata for all achievement types (for display in the frontend).
- */
-export function getAchievementDefinitions() {
-  return ACHIEVEMENT_DEFINITIONS.map((d) => ({
-    type: d.type,
-    description: d.description,
-  }));
 }
 
 // Export for testing

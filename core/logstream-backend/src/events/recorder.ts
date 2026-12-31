@@ -1,4 +1,5 @@
-import type { SafeDatabase, Logger } from "@checkstack/backend-api";
+import type { SafeDatabase } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { SignalService } from "@checkstack/signal-common";
 import {
   LOGSTREAM_IMPORTANT_EVENT,
@@ -8,6 +9,7 @@ import {
 import type { ScopedQueryRunner } from "@checkstack/backend-api";
 import * as schema from "../schema";
 import { logImportantEvents } from "../schema";
+import { whileStreamExists } from "../storage/ownership";
 
 type Runner = ScopedQueryRunner<typeof schema>;
 
@@ -43,16 +45,21 @@ export function createImportantEventRecorder({
       const runner = options?.runner ?? db;
       const id = crypto.randomUUID();
       const createdAt = new Date();
-      await runner.insert(logImportantEvents).values({
-        id,
+      await whileStreamExists({
+        runner,
         streamId: input.streamId,
-        ts: input.ts,
-        type: input.type,
-        severityNumber: input.severityNumber ?? null,
-        patternId: input.patternId ?? null,
-        title: input.title,
-        detail: input.detail ?? null,
-        createdAt,
+        write: (tx) =>
+          tx.insert(logImportantEvents).values({
+            id,
+            streamId: input.streamId,
+            ts: input.ts,
+            type: input.type,
+            severityNumber: input.severityNumber ?? null,
+            patternId: input.patternId ?? null,
+            title: input.title,
+            detail: input.detail ?? null,
+            createdAt,
+          }),
       });
 
       const event: ImportantEvent = {
@@ -68,11 +75,12 @@ export function createImportantEventRecorder({
       };
 
       try {
-        await signalService.broadcast(LOGSTREAM_IMPORTANT_EVENT, {
-          streamId: input.streamId,
-          type: input.type,
-          title: input.title,
-          patternId: input.patternId,
+        await signalService.broadcast({
+          signal: LOGSTREAM_IMPORTANT_EVENT,
+          payload: {
+            streamId: input.streamId,
+            patternId: input.patternId,
+          },
         });
       } catch (error) {
         // A broadcast failure must never fail the write path.

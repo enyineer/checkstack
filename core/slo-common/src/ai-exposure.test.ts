@@ -36,7 +36,7 @@ describe("slo-common AI exposure", () => {
     const known = new Set<string>();
     for (const key of Object.keys(procedures)) {
       const ai = metaOf(key).ai;
-      if (ai && "effect" in ai) known.add(ai.name ?? `${PLUGIN_ID}.${key}`);
+      if (ai && "effect" in ai) known.add(ai.id ?? `${PLUGIN_ID}.${key}`);
     }
     for (const key of Object.keys(procedures)) {
       const ai = metaOf(key).ai;
@@ -54,7 +54,7 @@ describe("slo-common AI exposure", () => {
   });
 
   it("keeps the established tool name and core flag", () => {
-    expect(exposed("listObjectives").name).toBe("slo.listObjectives");
+    expect(exposed("listObjectives").id).toBe("slo.listObjectives");
     expect(exposed("listObjectives").core).toBe(true);
   });
 

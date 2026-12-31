@@ -8,17 +8,16 @@ import { z } from "zod";
  */
 
 /**
- * WHERE a script lives. The available SDK symbols + the test runner differ per
- * value, so the model must name the context before it asks for symbols or runs
- * a draft. The enum carries all four contexts from day one so the wire contract
- * never has to widen (OQ-1).
+ * WHERE a script lives, as an OPEN id contributed through the ai-owned
+ * script-context extension point (`aiScriptContextExtensionPoint` in
+ * `@checkstack/ai-backend-api`). The available SDK symbols + the test runner
+ * differ per context, so the model must name the context before it asks for
+ * symbols or runs a draft. The platform ships no list: the health-check plugin
+ * contributes `healthcheck-script` / `healthcheck-shell`, the automation plugin
+ * `automation-action-script` / `automation-action-shell`, and a third party
+ * contributes its own.
  */
-export const ScriptContextKindSchema = z.enum([
-  "healthcheck-script", // inline TS health-check collector
-  "healthcheck-shell", // shell health-check collector
-  "automation-action-script", // run_script automation action (TS)
-  "automation-action-shell", // run_shell automation action
-]);
+export const ScriptContextKindSchema = z.string().min(1).max(100);
 export type ScriptContextKind = z.infer<typeof ScriptContextKindSchema>;
 
 /**
@@ -35,11 +34,6 @@ export const CapabilityContextKindSchema = z.enum([
 export type CapabilityContextKind = z.infer<typeof CapabilityContextKindSchema>;
 
 // ───────────────────────── ai.getScriptContext (§2.2) ─────────────────────
-
-export const GetScriptContextInputSchema = z.object({
-  context: ScriptContextKindSchema,
-});
-export type GetScriptContextInput = z.infer<typeof GetScriptContextInputSchema>;
 
 /** A single injected `CHECKSTACK_*` env var the shell runner exposes. */
 export const ShellEnvVarSchema = z.object({
@@ -88,7 +82,6 @@ export const TestScriptInputSchema = z.object({
   /** Bounded; defaults to a short ceiling well under the runner's max. */
   timeoutMs: z.number().int().min(100).max(30_000).default(10_000),
 });
-export type TestScriptInput = z.infer<typeof TestScriptInputSchema>;
 
 export const TestScriptOutputSchema = z.object({
   /** The default-export / return value the script produced (masked). */
@@ -113,8 +106,13 @@ export const CapabilityRoleSchema = z.enum([
   "trigger",
   "action",
   "artifact-type",
+  /** Automation: a purpose-specific trigger over a target of systems. */
+  "outcome_trigger",
+  /** Automation: an outcome used as a condition over a target. */
+  "outcome_condition",
+  /** Automation: a built-in step kind (find_artifact, close_artifact). */
+  "step",
 ]);
-export type CapabilityRole = z.infer<typeof CapabilityRoleSchema>;
 
 /**
  * A COMPACT description of one config field, derived from the entry's full
@@ -132,6 +130,30 @@ export type CapabilityFieldSummary = z.infer<
   typeof CapabilityFieldSummarySchema
 >;
 
+/**
+ * Automation OUTCOME entries only: what the target may name and how the
+ * outcome behaves, so an agent can draft a target and behavior without a
+ * second call.
+ */
+export const CapabilityOutcomeSchema = z.object({
+  domain: z.string().describe("Domain the outcome is grouped under, e.g. health."),
+  targetDimensions: z
+    .array(z.string())
+    .describe("Dimensions a target may use: systems, groups, environments, teams."),
+  conditionLabel: z
+    .string()
+    .optional()
+    .describe("Condition label, e.g. System is down (outcome_condition)."),
+  behaviors: z
+    .array(z.string())
+    .optional()
+    .describe("Trigger behaviors it supports: each, first, all (outcome_trigger)."),
+  conditionFor: z
+    .boolean()
+    .optional()
+    .describe("The condition may take a for (outcome_condition)."),
+});
+
 /** A catalog entry, normalized across both registries. */
 export const CapabilityEntrySchema = z.object({
   /** Fully-qualified id (e.g. "healthcheck-http.http", "incident.created"). */
@@ -145,13 +167,15 @@ export const CapabilityEntrySchema = z.object({
    * required). Omitted when the entry's schema has no derivable object fields.
    */
   configSummary: z.array(CapabilityFieldSummarySchema).optional(),
+  /** Automation outcome entries only (see {@link CapabilityOutcomeSchema}). */
+  outcome: CapabilityOutcomeSchema.optional(),
+  /**
+   * A complete, valid example of using this kind (e.g. a whole trigger or
+   * condition object). Dropped with the config summary for large catalogs.
+   */
+  example: z.unknown().optional(),
 });
 export type CapabilityEntry = z.infer<typeof CapabilityEntrySchema>;
-
-export const ListCapabilitiesInputSchema = z.object({
-  context: CapabilityContextKindSchema,
-});
-export type ListCapabilitiesInput = z.infer<typeof ListCapabilitiesInputSchema>;
 
 export const ListCapabilitiesOutputSchema = z.object({
   context: CapabilityContextKindSchema,
@@ -165,15 +189,6 @@ export const ListCapabilitiesOutputSchema = z.object({
 });
 export type ListCapabilitiesOutput = z.infer<
   typeof ListCapabilitiesOutputSchema
->;
-
-export const GetCapabilitySchemaInputSchema = z.object({
-  context: CapabilityContextKindSchema,
-  /** The fully-qualified kind id from a `listCapabilities` entry. */
-  kind: z.string().min(1),
-});
-export type GetCapabilitySchemaInput = z.infer<
-  typeof GetCapabilitySchemaInputSchema
 >;
 
 export const GetCapabilitySchemaOutputSchema = z.object({
@@ -194,11 +209,25 @@ export const GetCapabilitySchemaOutputSchema = z.object({
    */
   resultSchema: z.record(z.string(), z.unknown()).optional(),
   /**
-   * Health-check COLLECTORS only: the valid assertion operators per JSON type
-   * (and `jsonpath`). An assertion's `operator` MUST be one of these full words
-   * (e.g. `equals`, `greaterThanOrEqual`), never an abbreviation like `eq`.
+   * Health-check COLLECTORS only: the fields a rule may read, from the
+   * collector's result contract, each with its label, kind, unit and the
+   * operators valid for it. A rule's `operator` MUST be one of these full
+   * words (e.g. `equals`, `greaterThanOrEqual`), never an abbreviation.
    */
-  assertionOperators: z.record(z.string(), z.array(z.string())).optional(),
+  assertable: z
+    .array(
+      z.object({
+        field: z.string(),
+        label: z.string(),
+        kind: z.string(),
+        unit: z.string().optional(),
+        description: z.string().optional(),
+        operators: z.array(z.string()),
+      }),
+    )
+    .optional(),
+  /** Health-check COLLECTORS only: the rules a new check starts with. */
+  defaultRules: z.array(z.unknown()).optional(),
   /**
    * Automation ACTIONS only: the access rules the automation's `runAs` service
    * account must hold for this action to execute (e.g.
@@ -208,6 +237,10 @@ export const GetCapabilitySchemaOutputSchema = z.object({
    * needs no special grant.
    */
   requiredAccessRules: z.array(z.string()).optional(),
+  /** Automation OUTCOMES only: target dimensions, behaviors, condition label. */
+  outcome: CapabilityOutcomeSchema.optional(),
+  /** A complete, valid example of using this kind. */
+  example: z.unknown().optional(),
 });
 export type GetCapabilitySchemaOutput = z.infer<
   typeof GetCapabilitySchemaOutputSchema

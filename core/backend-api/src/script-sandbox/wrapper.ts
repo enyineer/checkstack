@@ -1,3 +1,4 @@
+import type { SandboxPolicy } from "@checkstack/common";
 import type { SandboxCapabilities } from "./capabilities";
 import { buildSubprocessEnv } from "./env-guard";
 import {
@@ -5,8 +6,12 @@ import {
   type FilesystemRunInputs,
 } from "./filesystem";
 import { buildNetworkLayer, type NetworkDecision } from "./network";
-import type { SandboxPolicy } from "./policy";
 import { buildRootlessLauncherScript } from "./rootless-egress";
+import {
+  type HostResolvConf,
+  readHostResolvConf,
+  resolveSandboxResolvConf,
+} from "./sandbox-resolv-conf";
 import {
   type EffectiveSandbox,
   type EnforcedLayers,
@@ -26,7 +31,7 @@ import {
  *    `maxOutputBytes` surfaced for runner-side truncation (portable);
  *  - privilege drop via `uid`/`gid` (when euid is root);
  *  - the env denylist (via {@link buildSubprocessEnv});
- *  - filesystem isolation via a namespace wrapper (`bwrap`/`nsjail`) when one
+ *  - filesystem isolation via a namespace wrapper (`bwrap`) when one
  *    is present and the runner supplies a scratch dir (Phase 2, see
  *    {@link buildFilesystemLayer}); otherwise the layer degrades (or fails per
  *    `onUnavailable`) and the gap is surfaced;
@@ -35,7 +40,7 @@ import {
  *    `unrestricted`), COMPOSED into the SAME wrapper invocation as the FS layer
  *    so the two never fight over the net namespace — when network confinement
  *    is on the wrapper takes a fresh net namespace instead of `--share-net`,
- *    and for `allowlist` an nftables egress filter is installed (nsjail).
+ *    and for `allowlist` egress is plumbed and filtered with nftables.
  */
 
 export interface BuildSpawnHardeningInput {
@@ -57,26 +62,15 @@ export interface BuildSpawnHardeningInput {
   filesystem?: FilesystemRunInputs;
   /**
    * Path at which the runner WILL write the nftables egress ruleset (for the
-   * network allowlist / metadata-block filter installed via
-   * `nsjail --nftables_file`). The runner reads back {@link SpawnHardening.nftRuleset}
+   * network allowlist / metadata-block filter). The runner reads back {@link SpawnHardening.nftRuleset}
    * and writes it here before spawn. Omit on runners that cannot stage a file
    * (the network filter then degrades).
    */
   nftRulesetPath?: string;
   /**
-   * Path at which the runner WILL write the ROOTLESS egress launcher script
-   * (see {@link SpawnHardening.rootlessLauncher}). When the resolved network
-   * decision picks the rootless slirp4netns path, the prelude becomes
-   * `["sh", rootlessLauncherPath]`; the runner stages the script here (and the
-   * nft ruleset at {@link nftRulesetPath}) before spawn. Omit on runners that
-   * cannot stage a file — the rootless path then degrades-and-surfaces (host
-   * net), never a blackhole.
-   */
-  rootlessLauncherPath?: string;
-  /**
    * Whether THIS runner actually applies the JS-heap memory cap
    * (`NODE_OPTIONS=--max-old-space-size`) to the spawned child. The ESM runner
-   * execs a Node/Bun interpreter that honours it, so it passes `true`. The
+   * execs a Node/Bun interpreter that honors it, so it passes `true`. The
    * SHELL runner execs `sh -c`, which ignores `NODE_OPTIONS`, so it passes
    * `false` (or omits it): for shell scripts there is NO per-run memory
    * enforcement and the ceiling is purely the container cgroup. When a
@@ -87,6 +81,8 @@ export interface BuildSpawnHardeningInput {
    * provide).
    */
   appliesNodeMemoryCap?: boolean;
+  /** The host's resolver configuration. Tests inject a fake. */
+  readResolvConf?: () => HostResolvConf | undefined;
 }
 
 export interface SpawnHardening {
@@ -99,7 +95,7 @@ export interface SpawnHardening {
   /**
    * The privilege-drop UID/GID, for OBSERVABILITY only. These are NEVER passed
    * to `Bun.spawn` (its uid/gid is a silent no-op today, and a forward-compat
-   * hazard if Bun starts honouring it: it would spawn the namespace wrapper
+   * hazard if Bun starts honoring it: it would spawn the namespace wrapper
    * ITSELF as the dropped id and break userns creation). The actual drop is
    * delivered by the wrapper's `--uid`/`--gid` (root supervisor) or by
    * inheritance from a non-root supervisor. Present only on the genuine
@@ -116,18 +112,24 @@ export interface SpawnHardening {
   nodeMemoryFlagEnv?: Record<string, string>;
   /**
    * The nftables egress ruleset the runner must write to `nftRulesetPath`
-   * before spawn (consumed by `nsjail --nftables_file`). Undefined when no
+   * before spawn (loaded by the egress launcher). Undefined when no
    * filter is needed (FS-only, host net, or pure `deny`).
    */
   nftRuleset?: string;
   /**
-   * The ROOTLESS egress launcher script the runner must write to
-   * `rootlessLauncherPath` before spawn (then the prelude execs it as
-   * `sh <path>`). Undefined unless the network decision picked the rootless
-   * slirp4netns path AND it could be staged. The launcher orchestrates
-   * slirp4netns + the fail-closed nftables filter; see `rootless-egress.ts`.
+   * The ROOTLESS egress launcher script, for observability and tests. It is
+   * already part of what {@link wrapCmd} returns, as the text of `sh -c`, never
+   * as a file: the launcher keeps running OUTSIDE the sandbox while the
+   * confined command runs, and a shell reads a script FILE as it goes, so a
+   * file the command can write must not be its source. Undefined unless the
+   * network decision picked the rootless slirp4netns path.
    */
   rootlessLauncher?: string;
+  /**
+   * Set when the run starts in its temporary folder instead of the requested
+   * working directory. For the user who owns the script.
+   */
+  workingDirectoryNotice?: string;
   /** What was actually enforced / degraded. */
   effective: EffectiveSandbox;
 }
@@ -228,8 +230,8 @@ export function buildSpawnHardening({
   envOverrides,
   filesystem,
   nftRulesetPath,
-  rootlessLauncherPath,
   appliesNodeMemoryCap,
+  readResolvConf = readHostResolvConf,
 }: BuildSpawnHardeningInput): SpawnHardening {
   const downgrades: SandboxDowngrade[] = [];
   const notes: SandboxNote[] = [];
@@ -286,7 +288,7 @@ export function buildSpawnHardening({
   //     root. `enforced.privilege` is therefore TRUE.
   //
   //  2. ROOT supervisor (legacy / some deployments: euid 0). The drop MUST be
-  //     performed by the NAMESPACE WRAPPER (`bwrap --uid` / `nsjail --user`),
+  //     performed by the NAMESPACE WRAPPER (`bwrap --uid`),
   //     NOT by `Bun.spawn`'s uid/gid (Bun silently ignores those - the child
   //     stays root). So a `drop-to-uid` only actually drops when the wrapper is
   //     engaged; the `enforced.privilege` verdict is deferred until after the FS
@@ -373,7 +375,7 @@ export function buildSpawnHardening({
 
   // --- ESM memory cap (the JS-heap limit) --------------------------------
   // Memory is enforced via the JS heap cap `NODE_OPTIONS=--max-old-space-size`
-  // (a REAL heap limit the runtime honours) rather than `prlimit --as` (which
+  // (a REAL heap limit the runtime honors) rather than `prlimit --as` (which
   // breaks the interpreter - see buildPrlimitPrelude). Applied whenever a memory
   // cap is requested, on every host (it is portable and does not depend on any
   // namespace primitive). The shell runner ignores this env; for shell scripts
@@ -403,7 +405,7 @@ export function buildSpawnHardening({
         layer: "resources",
         note:
           "per-run memory (memoryBytes) is NOT enforced for this run: the " +
-          "NODE_OPTIONS=--max-old-space-size heap cap is honoured only by the " +
+          "NODE_OPTIONS=--max-old-space-size heap cap is honored only by the " +
           "ESM/Node interpreter, not by `sh -c`. The hard memory ceiling for " +
           "shell scripts is the container cgroup limit (Docker --memory / " +
           "Kubernetes resources.limits.memory), which the deployment supplies.",
@@ -412,27 +414,17 @@ export function buildSpawnHardening({
   }
 
   // --- Layer: network (Phase 3) — resolved FIRST so it composes into the FS
-  // wrapper invocation (FS + net share ONE bwrap/nsjail call). The decision is
+  // wrapper invocation (FS + net share ONE bwrap call). The decision is
   // also what tells the FS layer whether to keep `--share-net` or take a fresh
   // net namespace.
   const networkDecision = buildNetworkLayer({ policy: policy.network, caps });
   let nftRuleset: string | undefined;
-  // The rootless slirp4netns path additionally needs a launcher-script staging
-  // path (the orchestration cannot be a plain argv prelude). Track whether the
-  // chosen decision is rootless AND fully stageable.
-  const wantsRootlessEgress =
-    networkDecision.kind === "namespaced" &&
-    networkDecision.egressPath === "rootless";
-  const rootlessStageable =
-    wantsRootlessEgress &&
-    nftRulesetPath !== undefined &&
-    rootlessLauncherPath !== undefined;
   if (networkDecision.kind === "host") {
     if (networkDecision.metadataBlockUnenforceable) {
       downgrades.push({
         layer: "network",
         reason:
-          "metadata/link-local egress block requested but not enforceable on this host: it needs a net namespace WITH real egress plumbed in (privileged macvlan: nsjail + CAP_NET_ADMIN + a usable host interface; or rootless: bwrap + an unprivileged user+net namespace + slirp4netns) so ordinary traffic still flows; a routeless namespace would sever ALL egress, so host net is kept; egress unrestricted (metadata NOT blocked)",
+          "metadata/link-local egress block requested but not enforceable on this host: it needs a net namespace WITH real egress plumbed in (bwrap + an unprivileged user+net namespace + slirp4netns) so ordinary traffic still flows; a routeless namespace would sever ALL egress, so host net is kept; egress unrestricted (metadata NOT blocked)",
       });
     } else {
       enforced.network = true;
@@ -450,28 +442,20 @@ export function buildSpawnHardening({
         reason:
           "network egress filter could not be staged (no ruleset file path available from this runner); egress unrestricted",
       });
-    } else if (wantsRootlessEgress && !rootlessStageable) {
-      // The rootless launcher script could not be staged by this runner.
-      // Degrade rather than take a routeless namespace (which would blackhole).
-      downgrades.push({
-        layer: "network",
-        reason:
-          "rootless egress (slirp4netns) requires staging a launcher script, but this runner provided no launcher path; egress unrestricted",
-      });
     } else {
       enforced.network = true;
     }
   } else {
     downgrades.push({ layer: "network", reason: networkDecision.reason });
   }
-  // If the network filter / launcher could not be staged, fall back to keeping
+  // If the network filter could not be staged, fall back to keeping
   // host net in the wrapper (so we don't take a netns we can't filter and
   // accidentally cut off all egress under what the operator asked to be an
   // allowlist).
   const netUnstageable =
     networkDecision.kind === "namespaced" &&
-    ((networkDecision.nftRuleset !== undefined && nftRulesetPath === undefined) ||
-      (wantsRootlessEgress && !rootlessStageable));
+    networkDecision.nftRuleset !== undefined &&
+    nftRulesetPath === undefined;
   const effectiveNetDecision: NetworkDecision = netUnstageable
     ? { kind: "host", metadataBlockUnenforceable: false }
     : networkDecision;
@@ -479,9 +463,8 @@ export function buildSpawnHardening({
   // --- Layer: filesystem (Phase 2) — composed with the network decision ---
   let fsPrelude: string[] = [];
   // For the ROOTLESS egress path the prelude is a generated launcher script
-  // (slirp4netns + the fail-closed nft filter) that wraps the bwrap argv. The
-  // launcher is staged by the runner; here we only build the script text and
-  // the `sh <launcher> -- <inner cmd>` invocation in `wrapCmd`.
+  // (slirp4netns + the fail-closed nft filter) that wraps the bwrap argv,
+  // passed as `sh -c <launcher>` in `wrapCmd`.
   let rootlessLauncher: string | undefined;
   const fsLayer = buildFilesystemLayer({
     policy: policy.filesystem,
@@ -491,7 +474,6 @@ export function buildSpawnHardening({
     // uid/gid is ignored). `uid`/`gid` are undefined unless a drop was resolved.
     inputs: { ...filesystem, dropUid: uid, dropGid: gid },
     network: effectiveNetDecision,
-    nftRulesetPath,
   });
   switch (fsLayer.kind) {
     case "off": {
@@ -509,20 +491,21 @@ export function buildSpawnHardening({
       // the bwrap argv + the nft ruleset path; the real command is appended at
       // `wrapCmd` time as the launcher's positional args.
       enforced.filesystem = true;
-      if (nftRulesetPath !== undefined && rootlessLauncherPath !== undefined) {
-        rootlessLauncher = buildRootlessLauncherScript({
-          bwrapArgv: fsLayer.bwrapArgv,
-          nftRulesetPath,
-        });
-      } else {
-        // Should not happen: effectiveNetDecision is only rootless when
-        // rootlessStageable. Defensive — degrade the network layer if it does.
+      if (nftRulesetPath === undefined) {
+        // Should not happen: an unstageable ruleset already fell back to the
+        // host net above. Defensive: degrade the network layer if it does.
         enforced.network = false;
         nftRuleset = undefined;
         downgrades.push({
           layer: "network",
           reason:
-            "rootless egress launcher could not be staged (missing ruleset/launcher path); egress unrestricted",
+            "rootless egress launcher could not be built (missing ruleset path); egress unrestricted",
+        });
+      } else {
+        rootlessLauncher = buildRootlessLauncherScript({
+          bwrapArgv: fsLayer.bwrapArgv,
+          nftRulesetPath,
+          resolvConf: resolveSandboxResolvConf({ host: readResolvConf() }),
         });
       }
       break;
@@ -544,6 +527,14 @@ export function buildSpawnHardening({
       }
       break;
     }
+  }
+
+  const workingDirectoryNotice =
+    fsLayer.kind === "enforced" || fsLayer.kind === "enforced-rootless-egress"
+      ? fsLayer.cwdNotice
+      : undefined;
+  if (workingDirectoryNotice !== undefined) {
+    notes.push({ layer: "filesystem", note: workingDirectoryNotice });
   }
 
   // --- Privilege verdict (root-supervisor path only) ---------------------
@@ -572,7 +563,7 @@ export function buildSpawnHardening({
         layer: "privilege",
         reason:
           "privilege drop-to-uid could not be enforced: it is performed by the " +
-          "namespace wrapper (bwrap/nsjail), which is not engaged for this run " +
+          "namespace wrapper (bwrap), which is not engaged for this run " +
           "(no filesystem confinement and no network namespace), and Bun's spawn " +
           "uid/gid is silently ignored; the child would run as host-root. Run " +
           "the supervisor as a non-root uid (the shipped images do) so the child " +
@@ -593,7 +584,7 @@ export function buildSpawnHardening({
   //
   // The wrapper engages a user namespace exactly when the FS/net layer built a
   // prelude (`enforced`) or the rootless-egress launcher (`enforced-rootless-
-  // egress`). Both `bwrap --unshare-all` and `nsjail` create the user (and PID)
+  // egress`). `bwrap --unshare-all` creates the user (and PID)
   // namespace, so the cap isolates the run and a single kill of the wrapper
   // reaps the whole fork tree.
   const runsInWrapperUserns =
@@ -665,7 +656,7 @@ export function buildSpawnHardening({
     throw new SandboxUnavailableError(downgrades);
   }
 
-  // Compose preludes outer-to-inner: the FS/net wrapper (bwrap/nsjail) sets up
+  // Compose preludes outer-to-inner: the FS/net wrapper (bwrap) sets up
   // the namespaces FIRST, then `prlimit` applies the rlimits INSIDE that
   // namespace, then the real command. Each prelude terminates with its own `--`.
   const captureCmdPrelude = [...fsPrelude, ...rlimitPrelude];
@@ -676,20 +667,22 @@ export function buildSpawnHardening({
   const finalEnv =
     tmpdirOverrideEnv === undefined ? env : { ...env, ...tmpdirOverrideEnv };
 
-  // For the rootless egress path, the prelude is the staged launcher script.
-  // The launcher wraps bwrap; the rlimit prelude + real command are appended as
-  // the launcher's positional args (forwarded verbatim into the namespace and
-  // exec'd after slirp4netns + the nft filter are up). `wrapCmd` therefore
-  // produces `sh <launcher> <rlimit-prelude...> <cmd...>`.
-  const launcherPath: string | undefined =
-    rootlessLauncher === undefined ? undefined : rootlessLauncherPath;
-
+  // For the rootless egress path the prelude is the launcher script. It wraps
+  // bwrap; the rlimit prelude + real command are appended as the launcher's
+  // positional args (forwarded verbatim into the namespace and exec'd after
+  // slirp4netns + the nft filter are up). The text goes in through `sh -c`, so
+  // the unconfined shell never reads a file the confined command could change.
   return {
     wrapCmd: (cmd) => {
-      if (launcherPath !== undefined) {
-        // Rootless: `sh <launcher> <rlimit-prelude...> <cmd...>`. The launcher
-        // threads its positional args through bwrap into the namespace.
-        return ["sh", launcherPath, ...rlimitPrelude, ...cmd];
+      if (rootlessLauncher !== undefined) {
+        return [
+          "sh",
+          "-c",
+          rootlessLauncher,
+          "checkstack-egress-launcher",
+          ...rlimitPrelude,
+          ...cmd,
+        ];
       }
       return captureCmdPrelude.length > 0
         ? [...captureCmdPrelude, ...cmd]
@@ -703,6 +696,7 @@ export function buildSpawnHardening({
     nodeMemoryFlagEnv,
     nftRuleset,
     rootlessLauncher,
+    ...(workingDirectoryNotice === undefined ? {} : { workingDirectoryNotice }),
     effective: {
       requested: policy,
       enforced,

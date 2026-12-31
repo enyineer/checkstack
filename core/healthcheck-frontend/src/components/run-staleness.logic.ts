@@ -51,7 +51,7 @@ export function isRunStale({
    * for this assignment, or its satellite was unassigned. It is quiet because
    * it is finished, not because anything is wrong.
    *
-   * This is the difference between "nobody is checking this any more, and
+   * This is the difference between "nobody is checking this anymore, and
    * someone should look" and "this correctly stopped". Warning about the second
    * is the classic false alarm - an operator who removes a satellite from an
    * assignment immediately gets a stale warning about the slice they just

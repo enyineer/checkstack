@@ -1,5 +1,5 @@
 import { describe, test, expect } from "bun:test";
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type {
   SloObjective,
   SloStatus,
@@ -82,7 +82,7 @@ interface Recorder {
   inserted: SnapshotInput[];
   incremented: string[];
   reset: string[];
-  voided: string[];
+  reconciled: string[];
 }
 
 /**
@@ -109,51 +109,68 @@ function makeDeps(args: {
     inserted: [],
     incremented: [],
     reset: [],
-    voided: [],
+    reconciled: [],
   };
   const streaks: Record<string, SloStreak | undefined> = args.streaks ?? {};
+  const budgets = new Map<
+    string,
+    { budgetRemainingPercent: number; evaluatedAt: Date }
+  >();
 
   const service = {
+    getBudgetEvaluations: async (ids: ReadonlyArray<string>) =>
+      new Map(
+        ids.flatMap((id) => {
+          const row = budgets.get(id);
+          return row ? [[id, row] as const] : [];
+        }),
+      ),
+    publishBudgetEvaluation: async ({
+      objectiveId,
+      budgetRemainingPercent,
+      evaluatedAt,
+    }: {
+      objectiveId: string;
+      budgetRemainingPercent: number;
+      evaluatedAt: Date;
+    }) => {
+      budgets.set(objectiveId, { budgetRemainingPercent, evaluatedAt });
+    },
     listObjectives: async () => args.objectives,
     getObjective: async ({ id }: { id: string }) =>
       args.objectives.find((o) => o.id === id) ?? null,
     getStreak: async ({ objectiveId }: { objectiveId: string }) =>
       streaks[objectiveId] ?? null,
-    insertDailySnapshot: async ({
+    recordDay: async ({
       snapshot,
+      streak: change,
     }: {
       snapshot: SnapshotInput;
+      streak: "increment" | "reset" | "keep";
     }) => {
       rec.inserted.push(snapshot);
-    },
-    incrementStreak: async ({ objectiveId }: { objectiveId: string }) => {
-      rec.incremented.push(objectiveId);
-      const prev = streaks[objectiveId];
-      const nextStreak = (prev?.currentStreak ?? 0) + 1;
-      streaks[objectiveId] = streak({
-        objectiveId,
-        currentStreak: nextStreak,
-        bestStreak: Math.max(prev?.bestStreak ?? 0, nextStreak),
-      });
-    },
-    resetStreak: async ({ objectiveId }: { objectiveId: string }) => {
-      rec.reset.push(objectiveId);
-      const prev = streaks[objectiveId];
-      streaks[objectiveId] = streak({
-        objectiveId,
-        currentStreak: 0,
-        bestStreak: prev?.bestStreak ?? 0,
-      });
+      if (change === "increment") rec.incremented.push(snapshot.objectiveId);
+      if (change === "reset") rec.reset.push(snapshot.objectiveId);
+      const prev = streaks[snapshot.objectiveId];
+      if (change !== "keep") {
+        const currentStreak = change === "increment" ? (prev?.currentStreak ?? 0) + 1 : 0;
+        streaks[snapshot.objectiveId] = streak({
+          objectiveId: snapshot.objectiveId,
+          currentStreak,
+          bestStreak: Math.max(prev?.bestStreak ?? 0, currentStreak),
+        });
+      }
+      return { recorded: true };
     },
   } as unknown as SloService;
 
   const engine = {
-    reconcileOrphanedDowntime: async ({
+    reconcileObjective: async ({
       objective: o,
     }: {
       objective: SloObjective;
     }) => {
-      rec.voided.push(o.id);
+      rec.reconciled.push(o.id);
     },
     computeStatus: async ({ objective: o }: { objective: SloObjective }) => {
       if (args.computeThrowsFor?.has(o.id)) {
@@ -281,7 +298,7 @@ describe("runDailySnapshotJob — snapshot persistence", () => {
     expect(rec.inserted[0].streakDays).toBe(0);
   });
 
-  test("voids orphaned downtime before snapshotting each objective", async () => {
+  test("brings the downtime up to date before snapshotting each objective", async () => {
     const { deps, rec } = makeDeps({
       objectives: [objective({ id: "obj-1" })],
       statusFor: () => status({}),
@@ -289,11 +306,33 @@ describe("runDailySnapshotJob — snapshot persistence", () => {
 
     await runDailySnapshotJob(deps);
 
-    expect(rec.voided).toEqual(["obj-1"]);
+    expect(rec.reconciled).toEqual(["obj-1"]);
   });
 });
 
 describe("runDailySnapshotJob — resilience", () => {
+  test("announces the budget of every objective, so a missed SLO can close", async () => {
+    const { deps } = makeDeps({
+      objectives: [objective({ id: "obj-1" })],
+      statusFor: () => status({ errorBudgetRemainingPercent: 80, currentAvailability: 99.98 }),
+    });
+    const announced: unknown[] = [];
+    await runDailySnapshotJob({
+      ...deps,
+      onPublished: async (published) => {
+        announced.push(published);
+      },
+    });
+    expect(announced).toEqual([
+      {
+        objectiveId: "obj-1",
+        budgetRemainingPercent: 80,
+        availability: 99.98,
+        evaluatedAt: expect.any(Date),
+      },
+    ]);
+  });
+
   test("processes every objective even when one throws (per-objective try/catch)", async () => {
     const { deps, rec } = makeDeps({
       objectives: [

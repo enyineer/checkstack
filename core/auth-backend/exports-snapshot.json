@@ -1,0 +1,21 @@
+{
+  "package": "@checkstack/auth-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "IntrospectedOAuthSession": "interface",
+      "LivePrincipal": "interface",
+      "RateLimitResult": "interface",
+      "SCOPE_BUNDLE": "const",
+      "checkRateLimit": "function",
+      "default": "const",
+      "expandBundles": "function",
+      "introspectOpaqueToken": "function",
+      "narrowScopes": "function",
+      "narrowedPrincipalFromSession": "function",
+      "opaqueBearerToken": "function",
+      "windowStartFor": "function"
+    }
+  },
+  "patterns": []
+}

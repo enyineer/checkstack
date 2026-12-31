@@ -1,3 +1,4 @@
+import { configString, field } from "@checkstack/common";
 import { z } from "zod";
 
 /**
@@ -15,6 +16,11 @@ import { z } from "zod";
  * internal-secret marker round-trips through it (see the telemetry secret-field
  * validator, which probes every `x-secret` field with a marker string).
  */
+
+/** A Kubernetes namespace name is a DNS label (at most 63 chars); 253 is the DNS name cap. */
+export const K8S_EVENTS_NAMESPACE_MAX_CHARS = 253;
+/** Upper bound on a field / label selector query string. */
+export const K8S_EVENTS_SELECTOR_MAX_CHARS = 2048;
 
 /** Bounds for `maxEventsPerPull`. */
 export const K8S_EVENTS_MAX_PER_PULL_MIN = 1;
@@ -36,8 +42,9 @@ export const K8S_EVENTS_LOOKBACK_MAX = 3600;
 export const K8S_EVENTS_LOOKBACK_DEFAULT = 90;
 
 export const k8sEventsConfigSchema = z.object({
-  apiServerUrl: z
-    .string()
+  // The stored token is not sent to a changed address (see `x-destination`).
+  apiServerUrl: configString({ "x-destination": true })
+    .max(2048)
     .url()
     .refine(
       (value) => {
@@ -61,32 +68,39 @@ export const k8sEventsConfigSchema = z.object({
     ),
   namespace: z
     .string()
+    .max(K8S_EVENTS_NAMESPACE_MAX_CHARS)
     .optional()
     .describe("Namespace to list events from. Empty = all namespaces."),
   fieldSelector: z
     .string()
+    .max(K8S_EVENTS_SELECTOR_MAX_CHARS)
     .optional()
-    .describe("Optional Kubernetes fieldSelector query filter."),
+    .describe("Kubernetes field selector that narrows the events."),
   labelSelector: z
     .string()
+    .max(K8S_EVENTS_SELECTOR_MAX_CHARS)
     .optional()
-    .describe("Optional Kubernetes labelSelector query filter."),
+    .describe("Kubernetes label selector that narrows the events."),
   maxEventsPerPull: z
     .number()
     .int()
     .min(K8S_EVENTS_MAX_PER_PULL_MIN)
     .max(K8S_EVENTS_MAX_PER_PULL_MAX)
     .default(K8S_EVENTS_MAX_PER_PULL_DEFAULT)
-    .describe("Maximum events fetched (across pages) in one pull."),
-  lookbackSeconds: z
-    .number()
+    .describe("Most recent events kept from one pull. When more fall in the lookback, the newest are kept and a warning is logged."),
+  // Stored in seconds (unchanged); edited as a duration.
+  lookbackSeconds: field
+    .duration({
+      label: "Lookback",
+      description:
+        "Client-side time window (seconds) of events to emit each pull. Set slightly above the pull interval.",
+      storedAs: "s",
+      presets: ["1m", "90s", "5m", "15m"],
+      min: `${K8S_EVENTS_LOOKBACK_MIN}s`,
+      max: `${K8S_EVENTS_LOOKBACK_MAX}s`,
+    })
     .int()
-    .min(K8S_EVENTS_LOOKBACK_MIN)
-    .max(K8S_EVENTS_LOOKBACK_MAX)
-    .default(K8S_EVENTS_LOOKBACK_DEFAULT)
-    .describe(
-      "Client-side time window (seconds) of events to emit each pull. Set slightly above the pull interval.",
-    ),
+    .default(K8S_EVENTS_LOOKBACK_DEFAULT),
 });
 
 /** Resolved config as handed to the pull driver (secrets already resolved). */
@@ -101,4 +115,3 @@ export type K8sEventsConfig = z.infer<typeof k8sEventsConfigSchema>;
 export const k8sEventsPublicConfigSchema = k8sEventsConfigSchema.omit({
   bearerToken: true,
 });
-export type K8sEventsPublicConfig = z.infer<typeof k8sEventsPublicConfigSchema>;

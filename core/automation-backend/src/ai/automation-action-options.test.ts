@@ -2,12 +2,13 @@ import { describe, expect, test, mock } from "bun:test";
 import type { RpcClient } from "@checkstack/backend-api";
 import { AutomationApi } from "@checkstack/automation-common";
 import { createAutomationResolveOptionsTool } from "./automation-action-options";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 const tool = createAutomationResolveOptionsTool();
 
 const CREATE_ISSUE_ACTION = {
   qualifiedId: "integration-jira.create_issue",
-  displayName: "Create Jira Issue",
+  displayName: "Create Jira issue",
   category: "Jira",
   ownerPluginId: "integration-jira",
   consumes: [],
@@ -62,16 +63,16 @@ function fakeRpcClient({
       return Promise.resolve(optionsByResolver[args.resolverName] ?? []);
     }),
   };
-  const rpcClient = {
+  const rpcClient = stubRpcClient({
     forPlugin: (api: unknown) =>
       api === AutomationApi ? automationSurface : integrationSurface,
-  } as unknown as RpcClient;
+  });
   return { rpcClient, resolveCalls };
 }
 
 describe("automation.resolveActionOptions tool", () => {
   test("is a read tool gated by the automation read rule", () => {
-    expect(tool.name).toBe("automation.resolveActionOptions");
+    expect(tool.id).toBe("automation.resolveActionOptions");
     expect(tool.effect).toBe("read");
     expect(tool.requiredAccessRules).toEqual(["automation.automation.read"]);
     expect(tool.dryRun).toBeUndefined();

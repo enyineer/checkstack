@@ -77,7 +77,6 @@ const PREPARE_ARGS = {
   lines: LINES,
   config: CONFIG,
   now: new Date(100 * 60_000),
-  flushIntervalMs: 500,
 };
 
 const loadPatternRows = async (): Promise<DrainPatternRow[]> => [...SEED_ROWS];

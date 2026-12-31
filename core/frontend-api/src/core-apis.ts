@@ -1,9 +1,12 @@
 import {
   AccessRule,
   ClientDefinition,
+  Gate,
+  GatePrincipal,
   InferClient,
   ProcedureWithMeta,
   ResourceType,
+  corePlugin,
 } from "@checkstack/common";
 import { createApiRef } from "./api-ref";
 
@@ -21,8 +24,36 @@ export interface FetchApi {
   };
 }
 
-export const loggerApiRef = createApiRef<LoggerApi>("core.logger");
-export const fetchApiRef = createApiRef<FetchApi>("core.fetch");
+/**
+ * @public A plugin logs in the browser through it.
+ */
+export const loggerApiRef = createApiRef<LoggerApi>({ plugin: corePlugin, id: "logger" });
+export const fetchApiRef = createApiRef<FetchApi>({ plugin: corePlugin, id: "fetch" });
+
+/**
+ * The caller's access could not be asked for: the request got no answer, or the
+ * server had a fault. It is NOT "no access": the verdict stays `loading`, the
+ * app keeps asking on its own, and `retry` asks at once.
+ */
+export interface AccessFailure {
+  error: Error;
+  retry: () => void;
+}
+
+/** A gate's verdict. `failure` is set while a fact it needs cannot be loaded. */
+export interface AccessVerdict {
+  loading: boolean;
+  allowed: boolean;
+  failure?: AccessFailure;
+}
+
+/** The caller facts behind every gate (see {@link AccessApi.useGatePrincipal}). */
+export interface GatePrincipalResult {
+  loading: boolean;
+  principal: GatePrincipal;
+  /** Set while the facts cannot be loaded; `loading` stays true then. */
+  failure?: AccessFailure;
+}
 
 /**
  * Unified access API for checking user access via AccessRules.
@@ -80,21 +111,23 @@ export interface AccessApi {
     procedure: ProcedureWithMeta,
   ): { loading: boolean; allowed: boolean };
   /**
-   * Route/nav guard gate. Resolves visibility for a route that may declare an
-   * `accessRule` and/or a `manageCapability`: allowed when the global rule is
-   * satisfied OR (when a capability is declared) the user can create/manage the
-   * type or its parent via a team. Unlike composing `useAccess` /
-   * `useCanAccessType` conditionally, this calls a CONSTANT set of hooks
-   * regardless of which fields are present, so it is safe to call from a guard
-   * component that is reused across route changes (React's rules of hooks).
+   * Evaluate a {@link Gate} for the current caller: the ONE verdict behind the
+   * route guard, the sidebar, the settings shell and the command palette. A
+   * gate is data (`{ procedure }`, `{ anyRule }`, `{ signedIn }`, ...), so the
+   * hook calls a CONSTANT set of hooks whatever the gate is: it is safe in a
+   * guard component reused across route changes (rules of hooks).
+   *
+   * Gates only ever add ways in (no negation), so a gate already satisfied by
+   * the facts loaded so far is reported `allowed` without waiting for the rest.
    */
-  useRouteAccess(params: {
-    accessRule?: AccessRule;
-    manageCapability?: {
-      objectType: ResourceType;
-      parentType?: ResourceType;
-    };
-  }): { loading: boolean; allowed: boolean };
+  useGateAccess(gate: Gate): AccessVerdict;
+  /**
+   * The caller facts every {@link Gate} is evaluated against (signed in, granted
+   * rules, team membership, team-grant types), loaded once and shared. Use it
+   * to evaluate MANY gates at once (sidebar, palette, settings landing) with
+   * `evaluateGate`; for one gate prefer `useGateAccess`.
+   */
+  useGatePrincipal(): GatePrincipalResult;
   /**
    * Per-resource access gate. Given a list of resource ids, resolves which the
    * current user may act on at `action` level, considering BOTH the global
@@ -110,18 +143,18 @@ export interface AccessApi {
    * ```tsx
    * const { canAccess } = accessApi.useResourceAccess({
    *   accessRule: catalogAccess.system.manage,
-   *   objectType: "catalog.system",
+   *   objectType: catalogResourceTypes.system,
    *   resourceIds: systems.map((s) => s.id),
    * });
    * // ...
-   * {canAccess(system.id) && <EditButton />}
+   * return <>{canAccess(system.id) && <EditButton />}</>;
    * ```
    */
   useResourceAccess(params: {
     accessRule: AccessRule;
     objectType: ResourceType;
     resourceIds: string[];
-    action?: "read" | "manage";
+    action?: "read" | "operate" | "manage";
   }): {
     loading: boolean;
     /** True when the user has the global rule (every id is accessible). */
@@ -151,11 +184,11 @@ export interface AccessApi {
    *
    * Pass the contract procedure (e.g. `AutomationApi.contract.updateAutomation`)
    * and, for per-instance modes, the input about to be sent. The hook reads the
-   * declared mode and dispatches: `global` → `useAccess`, `idParam` →
+   * declared mode and dispatches: `global` → `useAccess`, `id` →
    * per-instance grant on the resolved id, `create` → create capability,
-   * `typeScoped` → global-or-any-team-grant, `listKey`/`recordKey`/`bulkManage`
-   * → open (server post-filters). `parentScope` (a for-parent read/write) is
-   * normalized to an `idParam`/`open` gate on the parent type + a reconstructed
+   * `type` → global-or-any-team-grant, `listFilter`/`record`/`bulk`
+   * → open (server post-filters). `parent` (a for-parent read/write) is
+   * normalized to an `id`/`open` gate on the parent type + a reconstructed
    * parent rule. Because the mode is derived, a call site can no longer gate on
    * the wrong thing - the drift class the "global-only team-grant" audit
    * surfaced.
@@ -163,27 +196,65 @@ export interface AccessApi {
    * @example
    * ```tsx
    * // Per-instance edit gate - no hand-picked hook, no restated objectType:
-   * const { allowed } = accessApi.useProcedureAccess(
-   *   AutomationApi.contract.updateAutomation,
-   *   { id: automationId },
-   * );
+   * const update = accessApi.useProcedureAccess(AutomationApi.contract.updateAutomation, { id });
    * // Create gate:
-   * const { allowed } = accessApi.useProcedureAccess(
-   *   AutomationApi.contract.createAutomation,
-   * );
+   * const create = accessApi.useProcedureAccess(AutomationApi.contract.createAutomation);
+   *
+   * return <>{create.allowed && <Button>New automation</Button>}{update.allowed && <EditButton />}</>;
    * ```
    */
   useProcedureAccess(
     procedure: ProcedureWithMeta,
     input?: unknown,
+  ): AccessVerdict & {
+    /**
+     * The caller holds the procedure's rule globally (or it has none), so a
+     * filtered list returns everything. `false`: allowed through a team grant
+     * only, so an empty list means "nothing you can see". Omitted = `true`.
+     */
+    viaGlobalRule?: boolean;
+  };
+  /**
+   * "Is this feature relevant to me?": may the user USE the surface a procedure
+   * belongs to on at least ONE object, at the procedure's own level? Derived
+   * from the contract like `useProcedureAccess`, and it always includes the team
+   * path: the global rule, OR a team grant (viewer / responder / editor / owner,
+   * including types that follow a system) on any object of the type, OR - for a
+   * create procedure - the create capability (a team `creator` grant or a role on
+   * a parent). Use it for onboarding and discovery (the welcome tour, "new for
+   * you"), never to authorize a call: for a specific input use
+   * `useProcedureAccess`.
+   *
+   * @example
+   * ```tsx
+   * const { allowed } = accessApi.useUsableAccess(IncidentApi.contract.listIncidents);
+   * ```
+   */
+  useUsableAccess(
+    procedure: ProcedureWithMeta,
   ): { loading: boolean; allowed: boolean };
 }
 
-export const accessApiRef = createApiRef<AccessApi>("core.access");
+export const accessApiRef = createApiRef<AccessApi>({ plugin: corePlugin, id: "access" });
 
 export interface RpcApi {
   client: unknown;
   forPlugin<T extends ClientDefinition>(def: T): InferClient<T>;
 }
 
-export const rpcApiRef = createApiRef<RpcApi>("core.rpc");
+export const rpcApiRef = createApiRef<RpcApi>({ plugin: corePlugin, id: "rpc" });
+
+/**
+ * Api refs the host owns: no plugin may provide an implementation for one of
+ * them (the registry rejects the plugin). `accessApiRef` is deliberately NOT
+ * here: the host registers a placeholder for it and the platform auth plugin
+ * (first-party) supplies the real one.
+ */
+export const HOST_OWNED_API_REF_IDS: readonly string[] = [
+  loggerApiRef.id,
+  fetchApiRef.id,
+  rpcApiRef.id,
+];
+
+/** Id namespace reserved for the host's own refs; only first-party plugins may use it. */
+export const CORE_API_REF_NAMESPACE = "core.";

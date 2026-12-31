@@ -1,5 +1,6 @@
-import type { PluginMetadata } from "@checkstack/common";
+import { corePlugin } from "@checkstack/common";
 import { createExtensionPoint } from "./extension-point";
+import type { Text } from "@checkstack/common";
 
 /**
  * A match for an incoming `Host` header that belongs to a public, custom-domain
@@ -14,7 +15,11 @@ import { createExtensionPoint } from "./extension-point";
  * contract; the owning domain plugin SUPPLIES the resolver).
  */
 export interface PublicHostMatch {
-  /** The plugin that owns this host. Used for logging/metrics only. */
+  /**
+   * The plugin that owns this host. Used for logging/metrics only. Set by the
+   * platform from the plugin that registered the resolver; a resolver cannot
+   * claim another plugin's id (it is not part of {@link PublicHostResolution}).
+   */
   pluginId: string;
   /**
    * Opaque bootstrap hint surfaced verbatim to the public bundle via
@@ -33,20 +38,33 @@ export interface PublicHostMatch {
   allowedApiPaths: readonly string[];
 }
 
+/** What a resolver returns for a host it owns: the match, minus the owner. */
+export type PublicHostResolution = Omit<PublicHostMatch, "pluginId">;
+
 /**
  * Resolves an incoming Host to a public surface. Contributed by the owning
  * domain plugin via {@link publicHostResolverExtensionPoint}.
  */
 export interface PublicHostResolver {
   /**
+   * Local id, unique within the contributing plugin (`"custom-domains"`); the
+   * platform qualifies it as `<pluginId>.<id>`.
+   */
+  id: string;
+  /** What people call this resolver ("Custom domains"), shown in diagnostics. */
+  label: Text;
+  /**
    * Resolve a normalized (lowercased, port-stripped) Host header to a public
-   * surface, or `null` if this resolver does not own the host.
+   * surface, or `null` if this resolver does not own the host. A host the
+   * resolver owns but cannot serve right now (unverified, unpublished) is still
+   * claimed: return a match with an empty `allowedApiPaths` so the platform
+   * serves the public "not available" page instead of the admin app.
    *
    * MUST be cheap and cached: it runs on every request whose Host is not the
    * primary app host. Implementations should cache both hits AND misses with a
    * short TTL so stray/unknown Host headers cannot hammer the database.
    */
-  resolve(host: string): Promise<PublicHostMatch | null>;
+  resolve(args: { host: string }): Promise<PublicHostResolution | null>;
 }
 
 /**
@@ -56,13 +74,20 @@ export interface PublicHostResolver {
  * never imports the contributing plugin.
  */
 export interface PublicHostResolverExtensionPoint {
-  registerResolver(
-    resolver: PublicHostResolver,
-    pluginMetadata: PluginMetadata,
-  ): void;
+  /** Throws, naming both plugins, when the id is already registered. */
+  register(resolver: PublicHostResolver): void;
 }
 
+/**
+ * Register a resolver that maps a custom-domain Host header to a public
+ * surface (for example a status page).
+ */
 export const publicHostResolverExtensionPoint =
-  createExtensionPoint<PublicHostResolverExtensionPoint>(
-    "core.publicHostResolver",
+  createExtensionPoint<PublicHostResolverExtensionPoint>({
+    plugin: corePlugin,
+    id: "publicHost",
+    contributions: { register: { ids: "local" } },
+    description: "Register a resolver that maps a custom-domain Host header to a public surface (for example a status page).",
+    since: "1.0.0",
+  }
   );

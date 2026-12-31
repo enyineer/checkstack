@@ -38,6 +38,7 @@ function isInAllowedContext() {
   return false;
 }
 
+/** @type {import("eslint").Rule.RuleModule} */
 export const noDirectRpcInComponents = {
   meta: {
     type: "suggestion",

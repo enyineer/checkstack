@@ -5,12 +5,12 @@ import { useState } from "react";
  * it can be unit-tested without a DOM (the hook itself wraps this with
  * a `useRef` + `useEffect`).
  *
- * Returns `true` iff the caller should run their initialiser:
+ * Returns `true` iff the caller should run their initializer:
  *
  *  - `value` is defined (the query has finished loading), AND
  *  - `key` is defined (we have a discriminator to track init-per-record),
  *    AND
- *  - we haven't yet initialised for this key (i.e. `initialisedKey !== key`).
+ *  - we haven't yet initialized for this key (i.e. `initializedKey !== key`).
  *
  * Background refetches of the same record produce a new `value` reference
  * but the same `key`, so the function returns `false` for them — that's
@@ -19,19 +19,19 @@ import { useState } from "react";
 export function shouldInitForKey({
   value,
   key,
-  initialisedKey,
+  initializedKey,
 }: {
   value: unknown;
   key: string | number | null | undefined;
-  initialisedKey: string | number | null | undefined;
+  initializedKey: string | number | null | undefined;
 }): boolean {
   if (value === undefined || value === null) return false;
   if (key === undefined || key === null) return false;
-  return initialisedKey !== key;
+  return initializedKey !== key;
 }
 
 /**
- * Run a one-shot initialiser exactly once per `key`, ignoring subsequent
+ * Run a one-shot initializer exactly once per `key`, ignoring subsequent
  * `value` changes that keep the same key.
  *
  * Built for forms that need to seed local state from a react-query result
@@ -41,15 +41,15 @@ export function shouldInitForKey({
  * on every run, which would otherwise wipe the user's in-progress edits
  * via a naive `useEffect([data], () => setState(data))`.
  *
- * Behaviour:
+ * Behavior:
  *  - Calls `onInit(value)` the first time `value` is defined for a given
  *    `key`.
  *  - **Does NOT** call it again if `value` changes but `key` stays the
  *    same. Background refetches keep the same key (= the same record's
- *    primary id) and therefore don't re-run the initialiser.
+ *    primary id) and therefore don't re-run the initializer.
  *  - **Does** call it again when `key` changes — e.g. when the user
  *    navigates to a different record without unmounting the page.
- *  - Skips initialisation entirely while either `value` or `key` is
+ *  - Skips initialization entirely while either `value` or `key` is
  *    `undefined`/`null`.
  *
  * Seeding runs **during render** (not in a `useEffect`). This is deliberate:
@@ -63,28 +63,36 @@ export function shouldInitForKey({
  * must therefore be pure aside from calling this component's state setters.
  *
  * @example
- *   useInitOnceForKey(existingConfig, existingConfig?.id, (config) => {
- *     setFormState({
- *       name: config.name,
- *       collectors: config.collectors ?? [],
- *     });
- *   });
+ * const [name, setName] = useState("");
+ * const station = usePluginClient(StationApi).getStation.useGatedQuery({ id }, { gcTime: 0 });
+ * const loaded = station.state === "ready" ? station.data : undefined;
+ * useInitOnceForKey({
+ *   value: loaded,
+ *   key: loaded?.id,
+ *   onInit: (value) => setName(value.name),
+ * });
  */
-export function useInitOnceForKey<T>(
-  value: T | undefined | null,
-  key: string | number | null | undefined,
-  onInit: (value: T) => void,
-): void {
-  const [initialisedKey, setInitialisedKey] =
+export function useInitOnceForKey<T>({
+  value,
+  key,
+  onInit,
+}: {
+  /** The loaded record; nothing happens while it is missing. */
+  value: T | undefined | null;
+  /** Identity of the record: `onInit` runs again only when it changes. */
+  key: string | number | null | undefined;
+  onInit: (value: T) => void;
+}): void {
+  const [initializedKey, setInitializedKey] =
     useState<string | number | null | undefined>();
 
-  if (shouldInitForKey({ value, key, initialisedKey })) {
+  if (shouldInitForKey({ value, key, initializedKey })) {
     // Setting state + invoking `onInit` (which sets this component's state)
     // during render is the supported "store info from previous renders"
     // pattern: React restarts this component's render with the new state
-    // before committing, and the `initialisedKey` guard makes it idempotent
+    // before committing, and the `initializedKey` guard makes it idempotent
     // (no loop; background refetches of the same key are ignored).
-    setInitialisedKey(key);
+    setInitializedKey(key);
     onInit(value as T);
   }
 }

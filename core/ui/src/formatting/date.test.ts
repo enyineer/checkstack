@@ -1,6 +1,11 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test, beforeAll, afterAll } from "bun:test";
+import { setClockPreference } from "./clock";
 
-import { formatDate, formatDateTime, formatTime } from "./date";
+import { formatDate, formatDateTime, formatDateTimeMilliseconds, formatTime } from "./date";
+
+// These assertions are about the 24-hour rendering; the locale-driven default is covered in clock.test.ts.
+beforeAll(() => setClockPreference("24h"));
+afterAll(() => setClockPreference(undefined));
 
 describe("formatDate", () => {
   test("formats a Date object", () => {
@@ -89,5 +94,14 @@ describe("formatTime", () => {
 
   test("returns empty string for invalid input", () => {
     expect(formatTime("nope")).toBe("");
+  });
+});
+
+describe("formatDateTimeMilliseconds", () => {
+  test("tells two moments in one second apart", () => {
+    const [a, b] = [5, 123].map((ms) => formatDateTimeMilliseconds(Date.UTC(2025, 0, 5, 12, 0, 7, ms)));
+    expect(a).toMatch(/07[.,]005/);
+    expect(b).toMatch(/07[.,]123/);
+    expect(formatDateTimeMilliseconds(null)).toBe("");
   });
 });

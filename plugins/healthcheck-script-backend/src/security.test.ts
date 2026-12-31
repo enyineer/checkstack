@@ -1,12 +1,17 @@
 import { describe, expect, it } from "bun:test";
+import { useTestScriptSandbox } from "@checkstack/test-utils-backend";
 import { ScriptHealthCheckStrategy } from "./strategy";
+
+useTestScriptSandbox();
 
 describe("ScriptHealthCheckStrategy Security", () => {
   it("should not leak sensitive environment variables to child process", async () => {
     process.env.TEST_SECRET_KEY = "SUPER_SECRET_KEY_DO_NOT_LEAK";
 
     const strategy = new ScriptHealthCheckStrategy();
-    const connectedClient = await strategy.createClient({ timeout: 5000 });
+    const connectedClient = await strategy.createClient({
+      config: { timeout: 5000 },
+    });
 
     const result = await connectedClient.client.exec({
       script: "env",
@@ -29,7 +34,9 @@ describe("ScriptHealthCheckStrategy Security", () => {
     // literal argv[0] and failed with ENOENT. With `sh -c`, the shell parses
     // the whole thing — pipes and awk included.
     const strategy = new ScriptHealthCheckStrategy();
-    const connectedClient = await strategy.createClient({ timeout: 5000 });
+    const connectedClient = await strategy.createClient({
+      config: { timeout: 5000 },
+    });
 
     const result = await connectedClient.client.exec({
       script:
@@ -54,7 +61,9 @@ describe("ScriptHealthCheckStrategy Security", () => {
     // asserts a numeric float comes out. Don't compare to a specific
     // value — load on the test runner is whatever it is.
     const strategy = new ScriptHealthCheckStrategy();
-    const connectedClient = await strategy.createClient({ timeout: 5000 });
+    const connectedClient = await strategy.createClient({
+      config: { timeout: 5000 },
+    });
 
     const result = await connectedClient.client.exec({
       script:
@@ -71,7 +80,9 @@ describe("ScriptHealthCheckStrategy Security", () => {
 
   it("propagates non-zero exit codes from the user's script", async () => {
     const strategy = new ScriptHealthCheckStrategy();
-    const connectedClient = await strategy.createClient({ timeout: 5000 });
+    const connectedClient = await strategy.createClient({
+      config: { timeout: 5000 },
+    });
 
     const result = await connectedClient.client.exec({
       script: "echo 'load too high' && exit 1",

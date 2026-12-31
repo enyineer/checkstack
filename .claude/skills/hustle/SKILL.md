@@ -63,7 +63,7 @@ infrastructure a one-line fix doesn't need; don't under-build a 20-issue board.
    one exists and resolve it yourself. **Only escalate decisions that are
    genuinely the user's** — high blast radius, irreversible, architectural, or
    product calls — batched into `AskUserQuestion` (recommended option first,
-   labelled "(Recommended)"). Don't start the autonomous phase until answered.
+   labeled "(Recommended)"). Don't start the autonomous phase until answered.
 
 ## Phase 2 — Isolated branch / worktree per task
 

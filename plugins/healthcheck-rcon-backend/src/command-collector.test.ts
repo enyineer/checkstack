@@ -82,8 +82,14 @@ describe("CommandCollector", () => {
         },
       ];
 
-      let aggregated = collector.mergeResult(undefined, runs[0]);
-      aggregated = collector.mergeResult(aggregated, runs[1]);
+      let aggregated = collector.mergeResult({
+        existing: undefined,
+        run: runs[0],
+      });
+      aggregated = collector.mergeResult({
+        existing: aggregated,
+        run: runs[1],
+      });
 
       expect(aggregated.avgExecutionTimeMs.avg).toBe(75);
     });
@@ -98,7 +104,7 @@ describe("CommandCollector", () => {
         timestamp: new Date(),
         metadata: { response: "", executionTimeMs: 0 },
       };
-      const aggregated = collector.mergeResult(undefined, run);
+      const aggregated = collector.mergeResult({ existing: undefined, run });
 
       expect(aggregated.avgExecutionTimeMs.avg).toBe(0);
     });
@@ -109,7 +115,7 @@ describe("CommandCollector", () => {
       const collector = new CommandCollector();
 
       expect(collector.id).toBe("command");
-      expect(collector.displayName).toBe("RCON Command");
+      expect(collector.label).toBe("RCON command");
       expect(collector.allowMultiple).toBe(true);
       expect(collector.supportedPlugins).toHaveLength(1);
     });

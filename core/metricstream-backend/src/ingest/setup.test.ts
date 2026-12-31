@@ -6,7 +6,7 @@ import {
   ingestTokenMissKey,
   type IngestAuthenticator,
 } from "@checkstack/ingest-utils";
-import type { TelemetryPushTokenInvalidatedPayload } from "@checkstack/telemetry-backend";
+import type { TelemetryPushTokenInvalidatedPayload } from "@checkstack/telemetry-backend-api";
 import { applyPushTokenInvalidation } from "./setup";
 
 const PUSH_TYPE = "metricstream.push";
@@ -18,14 +18,14 @@ function createInMemoryCacheManager(): {
 } {
   const store = new Map<string, unknown>();
   const provider: CacheProvider = {
-    get: async <T>(key: string) => store.get(key) as T | undefined,
-    set: async (key, value) => {
+    get: async <T>({ key }: { key: string }) => store.get(key) as T | undefined,
+    set: async ({ key, value }) => {
       store.set(key, value);
     },
-    delete: async (key) => {
+    delete: async ({ key }) => {
       store.delete(key);
     },
-    deleteByPrefix: async (prefix) => {
+    deleteByPrefix: async ({ prefix }) => {
       let removed = 0;
       for (const key of store.keys()) {
         if (key.startsWith(prefix)) {
@@ -35,7 +35,7 @@ function createInMemoryCacheManager(): {
       }
       return removed;
     },
-    has: async (key) => store.has(key),
+    has: async ({ key }) => store.has(key),
   };
   return {
     manager: { getProvider: () => provider } as unknown as CacheManager,
@@ -74,8 +74,8 @@ describe("applyPushTokenInvalidation", () => {
     });
     const auth = fakeAuth();
     // Seed the exact keys the authenticator writes for this hash.
-    await cache.provider.set(ingestTokenCacheKey("hashA"), { revoked: false });
-    await cache.provider.set(ingestTokenMissKey("hashA"), true);
+    await cache.provider.set({ key: ingestTokenCacheKey("hashA"), value: { revoked: false } });
+    await cache.provider.set({ key: ingestTokenMissKey("hashA"), value: true });
 
     await applyPushTokenInvalidation({
       payload: payload({ reason: "revoked", tokenHash: "hashA" }),
@@ -83,8 +83,8 @@ describe("applyPushTokenInvalidation", () => {
       cache,
     });
 
-    expect(await cache.provider.get(ingestTokenCacheKey("hashA"))).toBeUndefined();
-    expect(await cache.provider.get(ingestTokenMissKey("hashA"))).toBeUndefined();
+    expect(await cache.provider.get({ key: ingestTokenCacheKey("hashA") })).toBeUndefined();
+    expect(await cache.provider.get({ key: ingestTokenMissKey("hashA") })).toBeUndefined();
     // No underlying key remains for the hash.
     expect([...store.keys()].some((k) => k.includes("hashA"))).toBe(false);
     // Revoke is served by the cache delete, not the negative-cache clear.
@@ -115,7 +115,7 @@ describe("applyPushTokenInvalidation", () => {
       pluginId: "metricstream",
     });
     const auth = fakeAuth();
-    await cache.provider.set(ingestTokenCacheKey("hashC"), { revoked: false });
+    await cache.provider.set({ key: ingestTokenCacheKey("hashC"), value: { revoked: false } });
 
     await applyPushTokenInvalidation({
       payload: payload({
@@ -129,7 +129,7 @@ describe("applyPushTokenInvalidation", () => {
 
     // Untouched: not this plugin's push type.
     expect(
-      await cache.provider.get<{ revoked: boolean }>(ingestTokenCacheKey("hashC")),
+      await cache.provider.get<{ revoked: boolean }>({ key: ingestTokenCacheKey("hashC") }),
     ).toEqual({ revoked: false });
     expect([...store.keys()].some((k) => k.includes("hashC"))).toBe(true);
     expect(auth.cleared).toEqual([]);

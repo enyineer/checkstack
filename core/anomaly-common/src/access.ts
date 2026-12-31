@@ -1,27 +1,26 @@
-import { accessPair } from "@checkstack/common";
+import { defineAccessRule } from "@checkstack/common";
 
 import { pluginMetadata } from "./plugin-metadata";
 
 export const anomalyAccess = {
-  feed: accessPair(
-    "anomaly_feed",
-    {
-      read: {
-        description: "View anomaly feed and status badges",
-        isDefault: true,
-        isPublic: true,
-      },
-      manage: {
-        description: "Manage anomaly configuration and noise floors",
-      },
-    },
-    {
-      pluginId: pluginMetadata.pluginId,
-    }
-  ),
+  feed: {
+    read: defineAccessRule({
+      plugin: pluginMetadata,
+      resource: "anomaly_feed", label: "Anomaly", labelPlural: "Anomalies",
+      level: "read",
+      description: "View anomaly feed and status badges",
+    }),
+    operate: defineAccessRule({
+      plugin: pluginMetadata,
+      resource: "anomaly_feed", label: "Anomaly", labelPlural: "Anomalies",
+      level: "operate",
+      description: "Ignore anomalies and stop ignoring them",
+    }),
+    manage: defineAccessRule({
+      plugin: pluginMetadata,
+      resource: "anomaly_feed", label: "Anomaly", labelPlural: "Anomalies",
+      level: "manage",
+      description: "Change the anomaly detection settings",
+    }),
+  },
 };
-
-export const anomalyAccessRules = [
-  anomalyAccess.feed.read,
-  anomalyAccess.feed.manage,
-];

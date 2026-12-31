@@ -1,0 +1,42 @@
+name: Twilio smoke test
+
+# Places a REAL call through your Twilio account to check the provider against
+# the live API. Manual only: it costs a few cents and rings TWILIO_TO_NUMBER.
+# Without the repository secrets below every test is skipped, so a missing
+# secret never fails the run.
+#
+# Secrets: TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM_NUMBER (a Twilio
+# number), TWILIO_TO_NUMBER (a phone that may be called; verified on a trial).
+# TWILIO_PUBLIC_BASE_URL (optional) enables the interactive test, which needs a
+# human to answer, so it normally stays unset here and is run locally instead.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Twilio smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun and install dependencies
+        uses: ./.github/actions/bun-install
+        with:
+          cache: "false"
+
+      - name: Run the Twilio smoke test
+        env:
+          TWILIO_ACCOUNT_SID: ${{ secrets.TWILIO_ACCOUNT_SID }}
+          TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
+          TWILIO_FROM_NUMBER: ${{ secrets.TWILIO_FROM_NUMBER }}
+          TWILIO_TO_NUMBER: ${{ secrets.TWILIO_TO_NUMBER }}
+          TWILIO_PUBLIC_BASE_URL: ${{ secrets.TWILIO_PUBLIC_BASE_URL }}
+        run: bun test twilio.smoke

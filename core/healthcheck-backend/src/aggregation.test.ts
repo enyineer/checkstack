@@ -20,9 +20,9 @@ describe("HealthCheckService.getAggregatedHistory", () => {
 
     // Create a mock that handles:
     // 1. Config query (uses limit(1))
-    // 2. Raw runs query (first orderBy after where)
-    // 3. Hourly aggregates query (second orderBy after where)
-    // 4. Daily aggregates query (third orderBy after where)
+    // 2. Hourly aggregates query (first orderBy after where)
+    // 3. Daily aggregates query (second orderBy after where)
+    // 4. Raw runs query (third orderBy after where)
     const createSelectChain = () => {
       const currentCall = selectCallCount++;
 
@@ -35,12 +35,12 @@ describe("HealthCheckService.getAggregatedHistory", () => {
             ),
             // For runs/aggregates queries: uses .orderBy()
             orderBy: mock(() => {
-              // Call 1: raw runs, Call 2: hourly, Call 3: daily
-              if (currentCall === 1) return Promise.resolve(mockRunsResult);
-              if (currentCall === 2)
+              // Call 1: hourly, Call 2: daily, Call 3: raw runs
+              if (currentCall === 1)
                 return Promise.resolve(mockHourlyAggregates);
-              if (currentCall === 3)
+              if (currentCall === 2)
                 return Promise.resolve(mockDailyAggregates);
+              if (currentCall === 3) return Promise.resolve(mockRunsResult);
               return Promise.resolve([]);
             }),
           })),
@@ -418,13 +418,16 @@ describe("HealthCheckService.getAggregatedHistory", () => {
           if (collectorId === "healthcheck-http.request") {
             return {
               collector: {
-                mergeResult: (
-                  existing: Record<string, unknown> | undefined,
-                  newRun: {
+                mergeResult: ({
+                  existing,
+                  run: newRun,
+                }: {
+                  existing: Record<string, unknown> | undefined;
+                  run: {
                     status: string;
                     metadata?: Record<string, unknown>;
-                  },
-                ) => {
+                  };
+                }) => {
                   const prevSum = (existing?.sumResponseTimeMs as number) ?? 0;
                   const prevCount = (existing?.count as number) ?? 0;
                   const responseTime =

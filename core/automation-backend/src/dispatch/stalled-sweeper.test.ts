@@ -152,6 +152,47 @@ describe("stalled sweeper — H4 + C1c: recoverStalledRun refuses a run holding 
   });
 });
 
+describe("stalled sweeper — expired waits", () => {
+  it("goes on with the other waits when ending one fails", async () => {
+    const actionsReg = createActionRegistry();
+    const rec = makeRecordingAction();
+    actionsReg.register(rec.definition, testPlugin);
+    const { deps, runs } = makeDispatchDeps({ actions: actionsReg });
+    const auto = automation([
+      { delay: { seconds: 5 } },
+      { action: "test.record", config: { value: "{{ trigger.payload.n }}" } },
+    ]);
+    const start = (n: string) =>
+      dispatchTrigger(deps, {
+        automation: auto,
+        triggerId: "test_event",
+        triggerEventId: "test.event",
+        payload: { n },
+        contextKey: n,
+      });
+    const broken = await start("broken");
+    await start("fine");
+    for (const lock of runs.waitLocks.values()) lock.timeoutAt = new Date(Date.now() - 1000);
+    const loadRun = deps.runStore.loadRun.bind(deps.runStore);
+    deps.runStore.loadRun = async (runId) => {
+      if (runId === broken.runId) throw new Error("row cannot be read");
+      return await loadRun(runId);
+    };
+
+    const sweeper = startStalledSweeper({
+      deps,
+      automationStore: storeFor(auto),
+      logger: deps.logger,
+      staleAfterMs: 1,
+      intervalMs: 1_000_000,
+    });
+    await sweeper.sweep();
+    sweeper.stop();
+
+    expect(rec.calls.map((c) => c.value)).toEqual(["fine"]);
+  });
+});
+
 describe("stalled sweeper — windowed-count occurrence prune", () => {
   it("deletes occurrence rows older than the 24h cap, keeping fresh ones", async () => {
     const { deps, windows } = makeDispatchDeps({});
@@ -194,5 +235,52 @@ describe("stalled sweeper — windowed-count occurrence prune", () => {
     expect(windows.events[0]!.occurredAt.getTime()).toBeGreaterThan(
       Date.now() - 60_000,
     );
+  });
+});
+
+describe("stalled sweeper shutdown", () => {
+  it("stopAndWait stops the timer and waits for a sweep that is running", async () => {
+    let sweeps = 0;
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { deps: base } = makeDispatchDeps();
+    const deps = {
+      ...base,
+      runStore: {
+        ...base.runStore,
+        sweepExpiredWaitLocks: async () => {
+          sweeps += 1;
+          await gate;
+          // Fail the rest of the cycle: the sweeper logs it and carries on.
+          throw new Error("stop here");
+        },
+      },
+    } as unknown as typeof base;
+    const sweeper = startStalledSweeper({
+      deps,
+      automationStore: storeFor(automation([])),
+      logger: deps.logger,
+      intervalMs: 5,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    // The timer fired once and the slow sweep never overlaps the next tick.
+    expect(sweeps).toBe(1);
+
+    let finished = false;
+    const stopping = sweeper.stopAndWait().then(() => {
+      finished = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(finished).toBe(false);
+    release();
+    await stopping;
+    expect(finished).toBe(true);
+
+    // No further ticks after stopping; stopping again is a no-op.
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(sweeps).toBe(1);
+    await sweeper.stopAndWait();
   });
 });

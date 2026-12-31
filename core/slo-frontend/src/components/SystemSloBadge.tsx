@@ -1,15 +1,25 @@
 import React from "react";
-import { usePluginClient, type SlotContext } from "@checkstack/frontend-api";
-import { SystemStateBadgesSlot } from "@checkstack/catalog-common";
+import {
+  readyData,
+  usePluginClient,
+  type SlotContext,
+} from "@checkstack/frontend-api";
+import {
+  SystemStateBadgesSlot,
+  systemBadgeOrderClass,
+} from "@checkstack/catalog-common";
+import { SLO_TIER_LABEL, classifySloStatus } from "@checkstack/slo-common";
 import { SloApi } from "../api";
 import { StatusBadge } from "@checkstack/ui";
-import { Target } from "lucide-react";
 import { useSloBadgeDataOptional } from "./SloBadgeDataProvider";
 
 type Props = SlotContext<typeof SystemStateBadgesSlot>;
 
+/** The tiers a system shows, worst first. */
+const PROBLEM_TIERS = ["breaching", "degraded", "at-risk"] as const;
+
 /**
- * Badge displaying if a system's SLO is breaching, degraded, or at risk.
+ * Badge displaying if a system's SLO is missed, losing time now or at risk.
  * Rendered in SystemStateBadgesSlot on the catalog/dashboard.
  *
  * On the catalog browse view a `SloBadgeDataProvider` (installed via
@@ -25,33 +35,30 @@ export const SystemSloBadge: React.FC<Props> = ({ system }) => {
   const sloClient = usePluginClient(SloApi);
   const badgeCtx = useSloBadgeDataOptional();
 
-  const { data: ownData } = sloClient.getObjectivesForSystem.useQuery(
-    { systemId: system?.id ?? "" },
-    { enabled: !!system?.id && !badgeCtx },
+  // A badge only flags a problem; a failed or denied read shows no badge
+  // (it never claims a healthy state), so the ready data is enough here.
+  const ownData = readyData(
+    sloClient.getObjectivesForSystem.useGatedQuery(
+      { systemId: system?.id ?? "" },
+      { enabled: !!system?.id && !badgeCtx },
+    ),
   );
 
   const data = badgeCtx ? badgeCtx.getObjectives(system?.id ?? "") : ownData;
 
   if (!data || data.length === 0) return;
 
-  // Determine worst status across all SLOs for this system
-  const hasBreaching = data.some((item) => item.status.isBreaching);
-  const hasDegraded = data.some((item) => item.status.hasOpenDowntime);
-  const hasAtRisk = data.some(
-    (item) => item.status.errorBudgetRemainingPercent <= 20,
+  // The worst SLO decides. It is Degraded at most: an SLO never makes a system
+  // Down (see `deriveSloSignal`).
+  const tiers = new Set(data.map((item) => classifySloStatus(item.status)));
+  const worst = PROBLEM_TIERS.find((tier) => tiers.has(tier));
+  if (!worst) return;
+  return (
+    <StatusBadge
+      status="degraded"
+      size="sm"
+      label={SLO_TIER_LABEL[worst]}
+      className={systemBadgeOrderClass({ status: "degraded" })}
+    />
   );
-
-  if (hasBreaching) {
-    return <StatusBadge tone="error" icon={Target} label="SLO breaching" />;
-  }
-
-  if (hasDegraded) {
-    return <StatusBadge tone="warn" icon={Target} label="SLO degraded" />;
-  }
-
-  if (hasAtRisk) {
-    return <StatusBadge tone="warn" icon={Target} label="SLO at risk" />;
-  }
-
-  return;
 };

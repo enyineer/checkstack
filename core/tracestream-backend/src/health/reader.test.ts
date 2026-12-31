@@ -14,6 +14,7 @@ const sampleStream: TraceStream = {
   id: "stream-1",
   name: "Traces",
   description: null,
+  environmentId: null,
   config: DEFAULT_TRACE_STREAM_CONFIG,
   createdAt: STREAM_CREATED,
   updatedAt: STREAM_CREATED,
@@ -122,7 +123,6 @@ describe("createStorageReader", () => {
       streamId: "stream-1",
       from,
       to,
-      grain: "minute",
     });
   });
 
@@ -194,7 +194,6 @@ describe("createStorageReader", () => {
       spanName: "POST /pay",
       from,
       to,
-      grain: "minute",
     });
   });
 

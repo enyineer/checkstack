@@ -9,7 +9,7 @@ describe("projectCreatedSatelliteForModel", () => {
     });
     expect(out).toEqual({
       satellite: { id: "s1", name: "eu-1" },
-      token: "[redacted: rotate the token and copy it in the UI]",
+      token: "[redacted: replace the token and copy it in the UI]",
     });
     expect(JSON.stringify(out)).not.toContain("hunter2");
   });

@@ -17,13 +17,15 @@
  */
 
 import { z } from "zod";
+import { field, Versioned } from "@checkstack/common";
 import {
+  DERIVE_INPUT_LOG_STREAM_TYPE,
   LOG_TO_TRACE_LOCAL_ID,
   type NormalizedLogRecord,
   type NormalizedSpan,
   type TelemetrySignal,
 } from "@checkstack/telemetry-common";
-import { defineTelemetrySourceType } from "../extension-points";
+import { defineTelemetrySourceType } from "@checkstack/telemetry-backend-api";
 import { getLabelByPath, getNumberByPath } from "./attribute-path";
 
 /** OTel severity number at/above which a span is marked `error` (ERROR=17). */
@@ -36,18 +38,60 @@ export const SERVICE_NAME_FROM_RESOURCE = "resource";
 
 export const LogToTraceConfigSchema = z.object({
   /** The INPUT log stream this instance derives from (a log stream id). */
-  inputStreamId: z.string().min(1),
+  inputStreamId: field
+    .resource({
+      type: DERIVE_INPUT_LOG_STREAM_TYPE,
+      action: "manage",
+      label: "Log stream to read",
+      description:
+        "The log stream to make traces from. Only lines that carry a W3C trace id and span id count. You must be able to change this stream.",
+    })
+    .max(100),
   /** Dot-path to a numeric duration in MILLISECONDS; span start = ts - duration. */
-  durationAttribute: z.string().min(1).optional(),
+  durationAttribute: field
+    .text({
+      label: "Duration attribute",
+      description:
+        "Path of the attribute that holds the duration in milliseconds. Without it the step has no length.",
+      placeholder: "duration_ms",
+      minLength: 1,
+      maxLength: 500,
+    })
+    .optional(),
   /** Dot-path whose string value names the span (wins over fixedName). */
-  nameAttribute: z.string().min(1).optional(),
+  nameAttribute: field
+    .text({
+      label: "Name attribute",
+      description: "Path of the attribute that names the step. Without it the fixed name is used.",
+      placeholder: "http.route",
+      minLength: 1,
+      maxLength: 500,
+    })
+    .optional(),
   /** Constant span name used when nameAttribute is absent/unresolved. */
-  fixedName: z.string().min(1).optional(),
+  fixedName: field
+    .text({
+      label: "Fixed name",
+      description: "The name of a step whose line has no name attribute.",
+      placeholder: "log span",
+      minLength: 1,
+      maxLength: 200,
+    })
+    .optional(),
   /**
    * Where the span's service name comes from: the literal "resource" (the
    * record's resource.serviceName, the default) or an attribute dot-path.
    */
-  serviceNameFrom: z.string().min(1).optional(),
+  serviceNameFrom: field
+    .text({
+      label: "Service name source",
+      description:
+        "Leave empty to use the service the log line came from, or enter the path of an attribute.",
+      placeholder: "service.name",
+      minLength: 1,
+      maxLength: 500,
+    })
+    .optional(),
 });
 
 export type LogToTraceConfig = z.infer<typeof LogToTraceConfigSchema>;
@@ -152,13 +196,13 @@ export function foldLogsToTrace({
 export function createLogToTraceSourceType() {
   return defineTelemetrySourceType<LogToTraceConfig>({
     id: LOG_TO_TRACE_LOCAL_ID,
-    displayName: "Logs to trace",
+    label: "Turn logs into traces",
     description:
-      "Synthesize spans from log records that carry W3C trace and span ids, " +
-      "correlating logs into your trace view.",
+      "Builds traces from log lines that carry a trace id, so related logs " +
+      "show up together in your trace view.",
     icon: "Spline",
     signals: ["traces"] satisfies TelemetrySignal[],
-    configSchema: LogToTraceConfigSchema,
+    config: new Versioned({ version: 1, schema: LogToTraceConfigSchema }),
     derive: {
       fromSignal: "logs",
       getInputStreamId: (config) => config.inputStreamId,
@@ -172,7 +216,7 @@ export function createLogToTraceSourceType() {
             `telemetry log-to-trace: skipped ${skippedNoTrace} record(s) with no trace context`,
           );
         }
-        if (spans.length > 0) await sink.emit("traces", spans);
+        if (spans.length > 0) await sink.emit({ signal: "traces", records: spans });
       },
     },
   });

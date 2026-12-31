@@ -1,0 +1,11 @@
+{
+  "package": "@checkstack/integration-jira-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "default": "const",
+      "jiraPlugin": "const"
+    }
+  },
+  "patterns": []
+}

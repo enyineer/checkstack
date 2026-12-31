@@ -1,23 +1,81 @@
-@import "@checkstack/ui/src/themes.css";
+@import "@checkstack/ui/fonts.css";
+@import "@checkstack/ui/themes.css";
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-.editor pre,
-.editor code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace !important;
+/*
+ * Full-height surfaces use h-dvh / min-h-dvh (the dynamic viewport), never the
+ * screen-height utilities: on a phone 100vh is the viewport with the browser
+ * toolbars hidden, which pushes the bottom of the page under the toolbar.
+ * Browsers without dynamic-viewport units fall back to vh (the only allowed
+ * use, marked vh-fallback for scripts/viewport-units.test.ts).
+ */
+@supports not (height: 100dvh) {
+  .h-dvh {
+    height: 100vh; /* vh-fallback */
+  }
+  .min-h-dvh {
+    min-height: 100vh; /* vh-fallback */
+  }
 }
 
-/* Subtle pulse animation for navbar search */
-@keyframes pulse-glow {
+/*
+ * Shell scrolling contract (core/ui `shell-scroll`). Below lg the DOCUMENT
+ * scrolls and the shell's top bar is `position: sticky`; `--shell-top-offset`
+ * is that bar's height (3.5rem plus the top safe-area inset), so sticky
+ * sub-headers pin below it (`top-[var(--shell-top-offset,0px)]`) and
+ * `scrollIntoView` / anchor jumps / focus never land under it
+ * (`scroll-padding-top`). From lg up the bar sits above `<main>`, which
+ * scrolls itself, so the offset is 0.
+ *
+ * `--shell-bottom-offset` is the height of a bar pinned to the bottom of the
+ * page (a save bar); `useShellBottomBar` sets it while the bar is mounted.
+ * Whatever scrolls the page keeps that much free, too.
+ */
+:root {
+  --shell-top-offset: 0px;
+  /* The space left and right of the page column. The shell pads with it and
+     `PageBleed` takes it back, so the two can never differ. */
+  --page-gutter: 0.75rem;
+}
+@media (min-width: 768px) {
+  :root {
+    --page-gutter: 2rem;
+  }
+}
+html,
+[data-shell-scroll] {
+  scroll-padding-bottom: calc(var(--shell-bottom-offset, 0px) + 0.5rem);
+}
+@media not all and (min-width: 1024px) {
+  :root {
+    --shell-top-offset: calc(3.5rem + env(safe-area-inset-top));
+  }
+  html {
+    scroll-padding-top: calc(var(--shell-top-offset) + 0.5rem);
+  }
+}
 
+/* Code blocks use the Porcelain mono face (Atkinson Hyperlegible Mono). */
+.editor pre,
+.editor code {
+  font-family: var(--font-mono) !important;
+}
+
+/* Content-area loader (PageSkeleton): the same slow, subtle pulse as the boot
+   shell's placeholder bars (src/boot/boot-shell.ts), so the loader reads as one
+   family before and after the app shell mounts. */
+@keyframes page-skeleton-pulse {
   0%,
   100% {
-    box-shadow: 0 0 0 0 hsl(var(--primary) / 0);
+    opacity: 1;
   }
-
   50% {
-    box-shadow: 0 0 8px 2px hsl(var(--primary) / 0.15);
+    opacity: 0.55;
   }
+}
+.page-skeleton .animate-pulse {
+  animation: page-skeleton-pulse 3s ease-in-out infinite;
 }

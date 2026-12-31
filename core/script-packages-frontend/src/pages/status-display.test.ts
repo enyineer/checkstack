@@ -1,89 +1,82 @@
 import { describe, expect, it } from "bun:test";
 import {
-  auditPostureTone,
-  installStatusTone,
-  satelliteStatusTone,
-  severityTone,
+  auditPostureKind,
+  installStatusKind,
+  satelliteSyncKind,
 } from "./status-display";
 
-describe("installStatusTone", () => {
-  it("maps known install statuses to triad tones", () => {
-    expect(installStatusTone("ready")).toBe("ok");
-    expect(installStatusTone("installing")).toBe("warn");
-    expect(installStatusTone("error")).toBe("down");
-    expect(installStatusTone("idle")).toBe("unknown");
+describe("installStatusKind", () => {
+  it("maps known install statuses through the common mapper", () => {
+    expect(installStatusKind("ready")).toBe("up");
+    expect(installStatusKind("installing")).toBe("neutral");
+    expect(installStatusKind("error")).toBe("down");
+    expect(installStatusKind("idle")).toBe("neutral");
   });
 
-  it("falls back to unknown for undefined or unrecognized values", () => {
-    expect(installStatusTone(undefined)).toBe("unknown");
-    expect(installStatusTone("bogus")).toBe("unknown");
-  });
-});
-
-describe("satelliteStatusTone", () => {
-  it("maps known satellite sync statuses to triad tones", () => {
-    expect(satelliteStatusTone("ready")).toBe("ok");
-    expect(satelliteStatusTone("syncing")).toBe("warn");
-    expect(satelliteStatusTone("pending")).toBe("warn");
-    expect(satelliteStatusTone("error")).toBe("down");
-  });
-
-  it("falls back to unknown for unrecognized values", () => {
-    expect(satelliteStatusTone("bogus")).toBe("unknown");
+  it("falls back to neutral for undefined or unrecognized values", () => {
+    expect(installStatusKind(undefined)).toBe("neutral");
+    expect(installStatusKind("bogus")).toBe("neutral");
   });
 });
 
-describe("severityTone", () => {
-  it("maps advisory severities to triad tones", () => {
-    expect(severityTone("critical")).toBe("down");
-    expect(severityTone("high")).toBe("down");
-    expect(severityTone("moderate")).toBe("warn");
-    expect(severityTone("low")).toBe("ok");
+describe("satelliteSyncKind", () => {
+  it("maps known satellite sync statuses through the common mapper", () => {
+    expect(satelliteSyncKind("ready")).toBe("up");
+    expect(satelliteSyncKind("syncing")).toBe("neutral");
+    expect(satelliteSyncKind("pending")).toBe("neutral");
+    expect(satelliteSyncKind("error")).toBe("down");
+  });
+
+  it("falls back to neutral for unrecognized values", () => {
+    expect(satelliteSyncKind("bogus")).toBe("neutral");
   });
 });
 
-describe("auditPostureTone", () => {
-  it("is ok when there are no open advisories", () => {
-    expect(auditPostureTone({ total: 0 })).toBe("ok");
+describe("auditPostureKind", () => {
+  it("is up when there are no open advisories", () => {
+    expect(auditPostureKind({ total: 0 })).toBe("up");
     expect(
-      auditPostureTone({
+      auditPostureKind({
         total: 0,
         counts: { critical: 0, high: 0, moderate: 0, low: 0 },
       }),
-    ).toBe("ok");
+    ).toBe("up");
   });
 
-  it("is down when any critical or high advisory is present", () => {
+  it("is down when any critical advisory is present", () => {
     expect(
-      auditPostureTone({
-        total: 1,
-        counts: { critical: 1, high: 0, moderate: 0, low: 0 },
+      auditPostureKind({
+        total: 3,
+        counts: { critical: 1, high: 2, moderate: 0, low: 0 },
       }),
     ).toBe("down");
+  });
+
+  it("is degraded when the worst advisory is high", () => {
     expect(
-      auditPostureTone({
+      auditPostureKind({
         total: 2,
         counts: { critical: 0, high: 2, moderate: 0, low: 0 },
       }),
-    ).toBe("down");
+    ).toBe("degraded");
   });
 
-  it("is warn when only moderate or low advisories remain", () => {
+  it("is neutral when only moderate or low advisories remain", () => {
     expect(
-      auditPostureTone({
+      auditPostureKind({
         total: 3,
         counts: { critical: 0, high: 0, moderate: 1, low: 2 },
       }),
-    ).toBe("warn");
-    expect(
-      auditPostureTone({
-        total: 1,
-        counts: { critical: 0, high: 0, moderate: 0, low: 1 },
-      }),
-    ).toBe("warn");
+    ).toBe("neutral");
   });
 
   it("falls back to down when advisories exist without a breakdown", () => {
-    expect(auditPostureTone({ total: 5 })).toBe("down");
+    expect(auditPostureKind({ total: 5 })).toBe("down");
+    expect(
+      auditPostureKind({
+        total: 5,
+        counts: { critical: 0, high: 0, moderate: 0, low: 0 },
+      }),
+    ).toBe("down");
   });
 });

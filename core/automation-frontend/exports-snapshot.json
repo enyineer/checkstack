@@ -1,0 +1,20 @@
+{
+  "package": "@checkstack/automation-frontend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "ArtifactDataView": "const",
+      "GenerateAutomationContextTypesInput": "interface",
+      "GenerateAutomationContextTypesResult": "interface",
+      "RunStatusPill": "const",
+      "artifactFiltersToParams": "function",
+      "artifactTypeLabel": "function",
+      "default": "const",
+      "generateAutomationContextTypes": "function",
+      "generateSecretEnvTypes": "function",
+      "runElapsed": "function",
+      "secretEnvEnvNames": "function"
+    }
+  },
+  "patterns": []
+}

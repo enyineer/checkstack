@@ -2,6 +2,7 @@ import React from "react";
 import { Loader2 } from "lucide-react";
 import { cn } from "../utils";
 import { usePerformance } from "./PerformanceProvider";
+import type { IconComponent } from "./primitive-props";
 
 const sizeClasses = {
   sm: "h-4 w-4",
@@ -9,13 +10,24 @@ const sizeClasses = {
   lg: "h-6 w-6",
 } as const;
 
-export interface SpinnerProps
-  extends Omit<React.ComponentProps<typeof Loader2>, "ref"> {
+export interface SpinnerProps {
+  /**
+   * The icon that spins. Default `Loader2`; pass `RefreshCw` for a refresh
+   * button, so the low-power gate lives here and not in each caller.
+   */
+  icon?: IconComponent;
+  /**
+   * Visible text after the spinner ("Loading..."): renders a `role="status"`
+   * row, replacing the bare "Loading..." paragraph.
+   */
+  label?: string;
   /**
    * Visual size of the spinner. Defaults to `sm` (`h-4 w-4`), the dominant
    * inline-in-button need.
    */
   size?: keyof typeof sizeClasses;
+  /** Announces the spinner on its own, when no text next to it does. */
+  ariaLabel?: string;
   className?: string;
 }
 
@@ -29,17 +41,33 @@ export interface SpinnerProps
  * guard without re-implementing it.
  *
  * Accessibility: decorative by default (`aria-hidden`), for the common case of
- * sitting next to visible text like "Saving...". Pass `aria-label` to announce
+ * sitting next to visible text like "Saving...". Pass `ariaLabel` to announce
  * it on its own; that switches the icon to `role="status"` and drops
  * `aria-hidden`.
  */
 export const Spinner: React.FC<SpinnerProps> = ({
   size = "sm",
   className,
-  "aria-label": ariaLabel,
-  ...props
+  icon: Icon = Loader2,
+  label,
+  ariaLabel,
 }) => {
   const { isLowPower } = usePerformance();
+
+  if (label !== undefined) {
+    return (
+      <span
+        role="status"
+        className="inline-flex items-center gap-2 text-sm text-muted-foreground"
+      >
+        <Icon
+          aria-hidden
+          className={cn(!isLowPower && "animate-spin", sizeClasses[size], className)}
+        />
+        {label}
+      </span>
+    );
+  }
 
   const accessibility =
     ariaLabel === undefined
@@ -47,10 +75,9 @@ export const Spinner: React.FC<SpinnerProps> = ({
       : { "aria-label": ariaLabel, role: "status" as const };
 
   return (
-    <Loader2
+    <Icon
       className={cn(!isLowPower && "animate-spin", sizeClasses[size], className)}
       {...accessibility}
-      {...props}
     />
   );
 };

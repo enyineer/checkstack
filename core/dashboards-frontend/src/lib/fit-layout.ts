@@ -22,7 +22,7 @@ function desiredRows({
  * overlap. Each band takes the height its tallest member needs (a fitted
  * widget's content rows, or a regular panel's stored height); panels that
  * reached the band's bottom in the stored layout are stretched to the new
- * bottom, so neighbours stay aligned; and every later band moves up or down
+ * bottom, so neighbors stay aligned; and every later band moves up or down
  * by the change. A band whose members are all empty widgets collapses to zero
  * rows. Horizontal placement is never changed.
  *
@@ -76,4 +76,23 @@ export function fitLayout({
     shift += height - storedHeight;
   }
   return result;
+}
+
+/**
+ * Panels the fitted layout collapsed to zero rows (widgets that render
+ * nothing, e.g. a Home section the visitor may not see). The grid must hide
+ * these explicitly: react-grid-layout keeps rendering an item at its previous
+ * pixel height when its `h` drops to 0, while the container shrinks to the
+ * fitted size, so the stale cells overflow the page and add a scrollbar. Pure.
+ */
+export function collapsedPanelIds({
+  positions,
+}: {
+  positions: ReadonlyMap<string, GridPos> | undefined;
+}): Set<string> {
+  const ids = new Set<string>();
+  for (const [id, pos] of positions ?? []) {
+    if (pos.h === 0) ids.add(id);
+  }
+  return ids;
 }

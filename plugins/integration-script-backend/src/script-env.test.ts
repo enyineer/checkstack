@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import type { ActionRunScope } from "@checkstack/automation-backend";
+import type { ActionRunScope } from "@checkstack/automation-backend-api";
 import { SYSTEM_ACTOR } from "@checkstack/common";
 import { flattenScopeToShellEnv } from "./script-env";
 

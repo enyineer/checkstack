@@ -1,6 +1,7 @@
 import { describe, it, expect, mock } from "bun:test";
 import { createMockLogger } from "@checkstack/test-utils-backend";
 import type { SafeDatabase } from "@checkstack/backend-api";
+import { TooManyLookupsError } from "@checkstack/ingest-utils";
 import {
   DEFAULT_LOG_STREAM_CONFIG,
   LogStreamConfigSchema,
@@ -37,6 +38,13 @@ function recordingDb(): {
     // The handler only ever calls `insert` for in-transit drops; a real
     // SafeDatabase has many more members, hence the cast (test-only stub).
   } as unknown as SafeDatabase<typeof schema>;
+  // The parent-row lock of the write: the stream exists.
+  Object.assign(db, {
+    select: () => ({
+      from: () => ({ where: () => ({ for: async () => [{ id: "stream" }] }) }),
+    }),
+    transaction: (fn: (tx: unknown) => Promise<unknown>) => fn(db),
+  });
   return { db, drops };
 }
 
@@ -134,6 +142,64 @@ describe("logstream satellite capability handler", () => {
     // Timestamps were rehydrated to Dates before feeding the pipeline.
     expect(call.lines[0]!.ts).toBeInstanceOf(Date);
     expect(call.lines[0]!.observedAt).toBeInstanceOf(Date);
+  });
+
+  it("keeps the other lines when some cannot be read, and counts those", async () => {
+    const { pipeline, ingest } = pipelineReturning(accepted(2));
+    const { db, drops } = recordingDb();
+    const handler = createLogstreamSatelliteCapabilityHandler({
+      db,
+      auth: auth(),
+      configResolver: configResolver(),
+      pipeline,
+      logger: createMockLogger(),
+    });
+
+    // As it arrives over the channel: checked by the capability's own schema.
+    const payload = handler.payload.schema.parse([
+      {
+        streamToken: GOOD,
+        lines: [
+          // An older satellite forwards a logger's own severity number.
+          { ...line({ severityText: "50" }), severityNumber: 50, band: "fatal" },
+          { ...line(), body: 7 },
+          line({ body: "world" }),
+          null,
+        ],
+      },
+    ]);
+    const outcome = await handler.handleTelemetryBatch!({
+      satelliteId: "sat-1",
+      payload,
+    });
+
+    expect(outcome).toEqual({ accepted: 2, rejected: 2, retryable: false });
+    const { lines } = ingest.mock.calls[0]![0] as Parameters<
+      IngestPipeline["ingest"]
+    >[0];
+    expect(lines.map((l) => [l.body, l.band, l.severityNumber])).toEqual([
+      ["hello", "error", 18],
+      ["world", "info", 9],
+    ]);
+    expect(drops).toEqual([{ streamId: "s1", dropped: 2 }]);
+  });
+
+  it("does not count unreadable lines of a batch that comes again", async () => {
+    const { pipeline } = pipelineReturning(saturated(1));
+    const { db, drops } = recordingDb();
+    const handler = createLogstreamSatelliteCapabilityHandler({
+      db,
+      auth: auth(),
+      configResolver: configResolver(),
+      pipeline,
+      logger: createMockLogger(),
+    });
+    const outcome = await handler.handleTelemetryBatch!({
+      satelliteId: "sat-1",
+      payload: [{ streamToken: GOOD, lines: [line(), null] }],
+    });
+    expect(outcome.retryable).toBe(true);
+    expect(drops).toEqual([]);
   });
 
   it("rejects lines authorized by a revoked token WITHOUT feeding the pipeline", async () => {
@@ -292,8 +358,8 @@ describe("logstream satellite capability handler", () => {
     expect(outcome).toEqual({ accepted: 1, rejected: 2, retryable: false });
   });
 
-  it("drops a malformed payload terminally", async () => {
-    const { pipeline, ingest } = pipelineReturning(accepted(0));
+  it("declares the batch shape, so the platform refuses a malformed one", async () => {
+    const { pipeline } = pipelineReturning(accepted(0));
     const handler = createLogstreamSatelliteCapabilityHandler({
       db: stubDb(),
       auth: auth(),
@@ -302,13 +368,8 @@ describe("logstream satellite capability handler", () => {
       logger: createMockLogger(),
     });
 
-    const outcome = await handler.handleTelemetryBatch!({
-      satelliteId: "sat-1",
-      payload: { not: "an array" },
-    });
-
-    expect(outcome).toEqual({ accepted: 0, rejected: 0, retryable: false });
-    expect(ingest).not.toHaveBeenCalled();
+    const read = await handler.payload.safeParse({ version: 1, data: { not: "an array" } });
+    expect(read.ok).toBe(false);
   });
 
   it("records a group's in-transit drops against its resolved stream", async () => {
@@ -416,5 +477,33 @@ describe("logstream satellite capability handler", () => {
     });
 
     expect(drops).toEqual([]);
+  });
+
+  it("keeps the ack of an accepted batch when a drop's token cannot be checked", async () => {
+    const { pipeline } = pipelineReturning(accepted(1));
+    const { db, drops } = recordingDb();
+    const known = auth();
+    const handler = createLogstreamSatelliteCapabilityHandler({
+      db,
+      auth: {
+        verify: async (token) => {
+          if (token === "ckls_s3_new") throw new TooManyLookupsError();
+          return known.verify(token);
+        },
+      },
+      configResolver: configResolver(),
+      pipeline,
+      logger: createMockLogger(),
+    });
+
+    // A throw would make the satellite send the accepted line again.
+    const outcome = await handler.handleTelemetryBatch!({
+      satelliteId: "sat-1",
+      payload: [item(GOOD, [line()])],
+      droppedByGroup: { ckls_s3_new: 5, [GOOD2]: 2 },
+    });
+
+    expect(outcome).toEqual({ accepted: 1, rejected: 0, retryable: false });
+    expect(drops).toEqual([{ streamId: "s2", dropped: 2 }]);
   });
 });

@@ -7,7 +7,20 @@ import {
   SelectTrigger,
   SelectValue,
 } from "./Select";
+import { countLabel } from "@checkstack/common";
 import { cn } from "../utils";
+import type { ListNoun } from "./DataTable/list-columns";
+
+/** The sizes on offer, smallest first, with the current one among them. */
+export function pageSizeOptions({
+  pageSizes,
+  limit,
+}: {
+  pageSizes: readonly number[];
+  limit: number;
+}): number[] {
+  return [...new Set([...pageSizes, limit])].toSorted((a, b) => a - b);
+}
 
 export interface PaginationProps {
   /** Current page (1-indexed) */
@@ -20,7 +33,10 @@ export interface PaginationProps {
   total?: number;
   /** Items per page (for page size selector) */
   limit?: number;
-  /** Available page sizes */
+  /**
+   * Page sizes to choose from. The current `limit` is always one of them, so
+   * the box is never blank.
+   */
   pageSizes?: number[];
   /** Callback when page size changes */
   onPageSizeChange?: (limit: number) => void;
@@ -28,6 +44,8 @@ export interface PaginationProps {
   showPageSize?: boolean;
   /** Show total items count */
   showTotal?: boolean;
+  /** What is counted, for the total: "3 incidents". */
+  noun: ListNoun;
   /** Additional class name */
   className?: string;
 }
@@ -38,7 +56,7 @@ export interface PaginationProps {
  *
  * @example
  * ```tsx
- * const { items, pagination } = usePagination({ ... });
+ * const pagination = usePagination({ defaultLimit: 20 });
  *
  * <Pagination
  *   page={pagination.page}
@@ -49,6 +67,7 @@ export interface PaginationProps {
  *   total={pagination.total}
  *   showPageSize
  *   showTotal
+ *   noun={{ singular: "incident", plural: "incidents" }}
  * />
  * ```
  */
@@ -62,6 +81,7 @@ export function Pagination({
   onPageSizeChange,
   showPageSize = false,
   showTotal = false,
+  noun,
   className,
 }: PaginationProps) {
   const hasPrev = page > 1;
@@ -122,11 +142,11 @@ export function Pagination({
               value={String(limit)}
               onValueChange={(value) => onPageSizeChange(Number(value))}
             >
-              <SelectTrigger className="h-8 w-[70px]">
+              <SelectTrigger className="w-[70px]" aria-label="Rows per page">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {pageSizes.map((size) => (
+                {pageSizeOptions({ pageSizes, limit }).map((size) => (
                   <SelectItem key={size} value={String(size)}>
                     {size}
                   </SelectItem>
@@ -138,15 +158,16 @@ export function Pagination({
 
         {showTotal && total !== undefined && (
           <span className="text-sm text-muted-foreground">
-            {total} {total === 1 ? "item" : "items"}
+            {countLabel({ count: total, ...noun })}
           </span>
         )}
       </div>
 
-      {/* Right side: Page navigation */}
-      <div className="flex items-center gap-1">
+      {/* Right side: page navigation. Seven 44 px buttons are wider than a
+          phone, so there the position is said in words between the arrows. */}
+      <div className="flex flex-wrap items-center gap-1">
         <Button
-          variant="outline"
+          variant="secondary"
           size="icon"
           className="h-8 w-8"
           onClick={() => onPageChange(page - 1)}
@@ -156,31 +177,36 @@ export function Pagination({
           <ChevronLeft className="h-4 w-4" />
         </Button>
 
-        {getPageNumbers().map((pageNum, idx) =>
-          pageNum === "ellipsis" ? (
-            <span
-              key={`ellipsis-${idx}`}
-              className="px-2 text-muted-foreground"
-            >
-              ...
-            </span>
-          ) : (
-            <Button
-              key={pageNum}
-              variant={pageNum === page ? "primary" : "outline"}
-              size="sm"
-              className="h-8 w-8 p-0"
-              onClick={() => onPageChange(pageNum)}
-              aria-label={`Page ${pageNum}`}
-              aria-current={pageNum === page ? "page" : undefined}
-            >
-              {pageNum}
-            </Button>
-          )
-        )}
+        <span className="px-2 text-sm tabular-nums text-muted-foreground sm:hidden">
+          Page {page} of {totalPages}
+        </span>
+        <div data-pagination-numbers="" className="hidden items-center gap-1 sm:flex">
+          {getPageNumbers().map((pageNum, idx) =>
+            pageNum === "ellipsis" ? (
+              <span
+                key={`ellipsis-${idx}`}
+                className="px-2 text-muted-foreground"
+              >
+                ...
+              </span>
+            ) : (
+              <Button
+                key={pageNum}
+                variant={pageNum === page ? "primary" : "secondary"}
+                size="sm"
+                className="h-8 w-8 p-0"
+                onClick={() => onPageChange(pageNum)}
+                aria-label={`Page ${pageNum}`}
+                aria-current={pageNum === page ? "page" : undefined}
+              >
+                {pageNum}
+              </Button>
+            )
+          )}
+        </div>
 
         <Button
-          variant="outline"
+          variant="secondary"
           size="icon"
           className="h-8 w-8"
           onClick={() => onPageChange(page + 1)}

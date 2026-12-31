@@ -1,5 +1,5 @@
 /**
- * Behaviour tests for the per-provider translation rules.
+ * Behavior tests for the per-provider translation rules.
  *
  * The full `runWebhookSubscriptionMigration` path needs a database and
  * an RPC client, so it's covered by the existing dispatch-engine
@@ -236,5 +236,12 @@ describe("buildDefinitionFor", () => {
     expect(result.definition.triggers[0]?.event).toBe(
       "incident.incident.created",
     );
+  });
+
+  it("delivers every event, also while an earlier delivery is under way", () => {
+    const result = buildDefinitionFor(sub({}));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.definition).toMatchObject({ mode: "parallel", max_runs: 1000 });
   });
 });

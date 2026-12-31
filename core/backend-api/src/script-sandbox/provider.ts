@@ -1,4 +1,8 @@
-import { sandboxPolicySchema, type SandboxPolicy } from "./policy";
+import {
+  sharedState,
+  sandboxPolicySchema,
+  type SandboxPolicy,
+} from "@checkstack/common";
 
 /**
  * Process-wide active sandbox policy provider.
@@ -40,15 +44,14 @@ export const FAIL_CLOSED_DOWNGRADE_REASON =
  * writable and the reconciled managed-package tree
  * (`resolutionRoot/node_modules`) is bound READ-ONLY so a script can still
  * `import` its allowlisted packages, while the rest of the host FS stays
- * hidden. `onUnavailable` stays `degrade` so an unenforceable layer on a weak
- * host still RUNS the most restrictive subset it can (and surfaces the gap)
- * rather than refusing every run on a host that lacks the strong primitives —
- * refusing all runs would be a worse, silent-everything-breaks failure mode
- * than enforcing the portable subset.
+ * hidden. `onUnavailable` is `fail`, like the shipped default: the operator's
+ * policy is unknown here, so a host that cannot enforce the layers refuses the
+ * run with a clear message. Degrading instead would turn a failed policy read
+ * into an unconfined run on exactly the hosts where the stored policy refuses.
  */
 export const FAIL_CLOSED_SANDBOX_PROFILE: SandboxPolicy = sandboxPolicySchema.parse({
   enabled: true,
-  onUnavailable: "degrade",
+  onUnavailable: "fail",
   resources: {
     cpuSeconds: 60,
     memoryBytes: 512 * 1024 * 1024,
@@ -89,7 +92,12 @@ export interface ResolvedActiveSandboxPolicy {
 // value, NOT per-run state — every run on this process wants the same answer —
 // so a module-level provider closure is scale-correct. (Per-run state would be
 // a bug; there is none here.)
-let activeProvider: SandboxPolicyProvider | undefined;
+const active = sharedState({
+  key: "backend-api.sandboxPolicyProvider",
+  create: (): { provider: SandboxPolicyProvider | undefined } => ({
+    provider: undefined,
+  }),
+});
 
 /**
  * Register the process-wide active sandbox policy provider. Called ONCE at
@@ -101,7 +109,7 @@ let activeProvider: SandboxPolicyProvider | undefined;
 export function registerSandboxPolicyProvider(
   provider: SandboxPolicyProvider,
 ): void {
-  activeProvider = provider;
+  active.provider = provider;
 }
 
 /**
@@ -109,7 +117,7 @@ export function registerSandboxPolicyProvider(
  * fail-closed path and reset between cases. Not part of the production flow.
  */
 export function resetSandboxPolicyProvider(): void {
-  activeProvider = undefined;
+  active.provider = undefined;
 }
 
 /**
@@ -120,11 +128,11 @@ export function resetSandboxPolicyProvider(): void {
  *   `failedClosed: true`. NEVER the permissive shipped default.
  */
 export async function resolveActiveSandboxPolicy(): Promise<ResolvedActiveSandboxPolicy> {
-  if (activeProvider === undefined) {
+  if (active.provider === undefined) {
     return { policy: FAIL_CLOSED_SANDBOX_PROFILE, failedClosed: true };
   }
   try {
-    const policy = await activeProvider();
+    const policy = await active.provider();
     return { policy, failedClosed: false };
   } catch {
     // A provider that throws (e.g. a transient DB error reading the durable

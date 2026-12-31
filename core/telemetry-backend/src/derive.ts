@@ -28,13 +28,13 @@
  * rule (shared PG source, hook-invalidated, not a bespoke TTL map).
  */
 
-import type {
-  EventBus,
-  HookUnsubscribe,
-  Logger,
-} from "@checkstack/backend-api";
 import {
-  pluginMetadata,
+  createOwnedList,
+  type EventBus,
+  type HookUnsubscribe,
+} from "@checkstack/backend-api";
+import { extractErrorMessage, type Logger } from "@checkstack/common";
+import {
   type SourceBinding,
   type TelemetryRecord,
   type TelemetrySignal,
@@ -44,13 +44,8 @@ import { resolveRunnableConfig } from "./service";
 import { truncateError } from "./runner";
 import { telemetrySourceReconcileHook } from "./events";
 import type { SourceSecretStore } from "./secrets";
-import type {
-  RegisteredTelemetrySourceType,
-  TelemetryDeriveDispatch,
-  TelemetryDeriveTapExtensionPoint,
-  TelemetrySinkRegistry,
-  TelemetrySourceRegistry,
-} from "./extension-points";
+import type { RegisteredTelemetrySourceType, TelemetrySinkRegistry, TelemetrySourceRegistry } from "./extension-points";
+import type { TelemetryDeriveDispatch, TelemetryDeriveTapExtensionPoint } from "@checkstack/telemetry-backend-api";
 
 /**
  * How the platform wires the dispatcher to the tap extension point across the
@@ -107,7 +102,7 @@ interface DeriveEntry {
 export interface DeriveDispatcher {
   /**
    * Build the dispatch bound to one input signal. Pass this to the derive tap
-   * point's `activate(...)` so a sink-owning plugin's `connectTap({ signal })`
+   * point's `activate(...)` so a sink-owning plugin's `register({ signal })`
    * receives its signal-bound {@link TelemetryDeriveDispatch}.
    */
   dispatchForSignal(signal: TelemetrySignal): TelemetryDeriveDispatch;
@@ -120,37 +115,66 @@ export interface DeriveDispatcher {
 }
 
 /**
- * A buffered derive-tap extension point. A `connectTap` before {@link activate}
+ * A buffered derive-tap extension point. A `register` before {@link activate}
  * is buffered; once activated (the dispatcher exists) every buffered tap's
  * `onReady` fires with its signal-bound dispatch, and later taps resolve
  * immediately. Exported so the buffering is unit-testable without a dispatcher.
  */
 export function createDeriveTapPoint(): {
-  point: TelemetryDeriveTapExtensionPoint;
+  /** The extension point bound to the connecting plugin (buffered taps leave with it on uninstall). */
+  forPlugin(args: { owner: { pluginId: string } }): TelemetryDeriveTapExtensionPoint;
   activate(resolve: (signal: TelemetrySignal) => TelemetryDeriveDispatch): void;
 } {
-  const buffered: { signal: TelemetrySignal; onReady(d: TelemetryDeriveDispatch): void }[] = [];
+  // Taps have no id of their own: an owner-tracked list, so a tap buffered by
+  // a plugin that is uninstalled before activation is never fired.
+  interface Tap {
+    signal: TelemetrySignal;
+    onReady(d: TelemetryDeriveDispatch): void;
+    /** Cleared when its plugin leaves; such a tap never fires or dispatches. */
+    active: boolean;
+  }
+  const buffered = createOwnedList<Tap>({ name: "telemetry.deriveTap" });
+  // Every connected tap, so an uninstalled owner's taps go quiet.
+  const connected = createOwnedList<Tap>({
+    name: "telemetry.deriveTap.connected",
+    onRemoved: ({ item }) => {
+      item.active = false;
+    },
+  });
   let resolveDispatch:
     | ((signal: TelemetrySignal) => TelemetryDeriveDispatch)
     | null = null;
 
+  const fire = ({
+    tap,
+    resolve,
+  }: {
+    tap: Tap;
+    resolve: (signal: TelemetrySignal) => TelemetryDeriveDispatch;
+  }) => {
+    const dispatch = resolve(tap.signal);
+    tap.onReady((input) => (tap.active ? dispatch(input) : Promise.resolve()));
+  };
+
   return {
-    point: {
-      connectTap({ signal, onReady }) {
-        if (resolveDispatch) {
-          onReady(resolveDispatch(signal));
-          return;
-        }
-        buffered.push({ signal, onReady });
+    forPlugin: ({ owner }) => ({
+      register({ signal, onReady }) {
+        const tap: Tap = { signal, onReady, active: true };
+        connected.add({ owner, item: tap });
+        if (resolveDispatch) fire({ tap, resolve: resolveDispatch });
+        else buffered.add({ owner, item: tap });
       },
-    },
+    }),
     activate(resolve) {
       resolveDispatch = resolve;
       // Flush in registration order; each buffered tap gets its signal-bound
-      // dispatch exactly once.
-      while (buffered.length > 0) {
-        const tap = buffered.shift()!;
-        tap.onReady(resolve(tap.signal));
+      // dispatch exactly once, then leaves the buffer.
+      const pending = buffered.items();
+      for (const { item: tap } of pending) {
+        if (tap.active) fire({ tap, resolve });
+      }
+      for (const owner of new Set(pending.map((entry) => entry.ownerPluginId))) {
+        buffered.removeByOwner({ pluginId: owner });
       }
     },
   };
@@ -211,7 +235,13 @@ export function createDeriveDispatcher({
         // Parse (no secret resolution needed to READ the input stream id - it is
         // a plain field; secret markers still parse as strings). A broken config
         // is skipped, never fatal to the whole rebuild.
-        const parsed = type.configSchema.parse(row.config);
+        const parsed = await type.config.parseStoredAssumingV1({
+          rawData: row.config,
+          onBoundViolation: ({ paths }) =>
+            logger.debug(
+              `telemetry derive: source ${row.id} config is above a newer limit at: ${paths.join(", ")}. Its values keep working as stored.`,
+            ),
+        });
         inputStreamId = type.derive.getInputStreamId(parsed);
       } catch (error) {
         logger.warn(
@@ -311,7 +341,7 @@ export function createDeriveDispatcher({
       });
       await recordSuccess(entry.row.id);
     } catch (error) {
-      await recordFailure(entry.row.id, String(error));
+      await recordFailure(entry.row.id, extractErrorMessage(error));
       logger.warn(
         `telemetry derive: source ${entry.row.id} process failed: ${String(error)}`,
       );
@@ -344,18 +374,17 @@ export function createDeriveDispatcher({
     async start() {
       if (!eventBus) return;
       try {
-        unsubscribe = await eventBus.subscribe(
-          pluginMetadata.pluginId,
-          telemetrySourceReconcileHook,
-          async () => {
+        unsubscribe = await eventBus.subscribe({
+          hook: telemetrySourceReconcileHook,
+          listener: async () => {
             // Any source CRUD may add/remove/re-point a derive instance; drop the
             // whole cache and rebuild lazily on the next batch. Bump the
             // generation too, so a build already in flight when this fires does
             // not adopt its pre-CRUD snapshot.
             invalidate();
           },
-          { mode: "broadcast" },
-        );
+          options: { mode: "broadcast" },
+        });
       } catch (error) {
         logger.warn(
           `telemetry derive: failed to subscribe to source-changed hook: ${String(error)}`,

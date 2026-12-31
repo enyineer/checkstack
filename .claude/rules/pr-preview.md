@@ -15,7 +15,7 @@ isolated per instance. See
 and the RRB [`dependencies`](./dependencies.md) rules. Nothing user-visible is
 suppressed - notifications, integrations, AI and probes all run in the preview.
 
-## When to offer a preview (agent behaviour)
+## When to offer a preview (agent behavior)
 
 After you finish a PR (branch pushed, PR opened), **check for other open PRs**
 and offer to preview this PR together with them:

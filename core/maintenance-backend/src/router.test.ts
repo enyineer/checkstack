@@ -1,12 +1,20 @@
+import { testPluginMetadata } from "@checkstack/common";
 import { describe, it, expect, mock } from "bun:test";
 import { call } from "@orpc/server";
-import { createMockRpcContext, type RpcContext } from "@checkstack/backend-api";
+import { type RpcContext } from "@checkstack/backend-api";
+import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { createRouter } from "./router";
+import {
+  maintenanceAlertType,
+  maintenanceTarget,
+  type MaintenanceStatus,
+} from "@checkstack/maintenance-common";
+import { catalogSystemTarget } from "@checkstack/catalog-common";
 
 /**
  * Bulk-action authorization + per-id partial-success tests for the maintenance
  * router. These drive the REAL `bulkDeleteMaintenances` / `bulkCloseMaintenances`
- * procedures through `call`, so the platform `bulkManage` middleware runs and
+ * procedures through `call`, so the platform `bulk` middleware runs and
  * pre-partitions `input.ids` before the handler. The "resolve"-equivalent for a
  * maintenance is CLOSE (status -> completed), so mass-resolve == bulk close.
  *
@@ -48,17 +56,34 @@ function makeMaintenance(id: string, status = "scheduled"): FakeMaintenance {
 
 const PRESENT = new Set(["m-ok", "m-throw"]);
 
-function buildRouter() {
+function buildRouter({
+  storedStatus = "scheduled",
+  readsAs = "scheduled",
+  privateIds = async () => [],
+}: {
+  /** The status the database holds. */
+  storedStatus?: MaintenanceStatus;
+  /** The status a read reports, which follows the clock. */
+  readsAs?: MaintenanceStatus;
+  privateIds?: () => Promise<string[]>;
+} = {}) {
   const deleteMaintenance = mock(async (id: string) => {
     if (id === "m-throw") throw new Error("db exploded");
     return PRESENT.has(id);
   });
-  const closeMaintenance = mock(async (id: string) => {
+  const closeMaintenance = mock(async (id: string): Promise<
+    { maintenance: FakeMaintenance; outcome: "closed" | "cancelled" } | undefined
+  > => {
     if (id === "m-throw") throw new Error("db exploded");
-    return PRESENT.has(id) ? makeMaintenance(id, "completed") : undefined;
+    return PRESENT.has(id)
+      ? {
+          maintenance: makeMaintenance(id, "completed"),
+          outcome: "closed" as const,
+        }
+      : undefined;
   });
   const getMaintenance = mock(async (id: string) =>
-    PRESENT.has(id) ? makeMaintenance(id) : undefined,
+    PRESENT.has(id) ? makeMaintenance(id, readsAs) : undefined,
   );
   const addUpdate = mock(
     async (input: { maintenanceId: string; message: string }) => ({
@@ -71,18 +96,25 @@ function buildRouter() {
     }),
   );
 
-  // Existence only - the READ post-filter is the platform middleware's job,
+  // Existence only - the READ scope comes from the platform middleware,
   // which is what the resolveMaintenanceRefs tests below prove.
   const findExistingMaintenanceIds = mock(async (ids: string[]) =>
     ids.filter((id) => PRESENT.has(id)),
   );
 
+  const getBulkMaintenanceUpdates = mock(async (_ids: string[]): Promise<Record<string, unknown[]>> => ({}));
+  const getUserById = mock(async (_input: { userId: string }): Promise<{ name: string } | undefined> => undefined);
+
   const service = {
     getMaintenance,
+    getBulkMaintenanceUpdates,
     deleteMaintenance,
     closeMaintenance,
     addUpdate,
     findExistingMaintenanceIds,
+    getManyEntityStates: async (ids: string[]) =>
+      Object.fromEntries(ids.map((id) => [id, { status: storedStatus }])),
+    listSystemIdsByMaintenance: async () => new Map<string, string[]>(),
   } as unknown as Parameters<typeof createRouter>[0]["service"];
 
   // Fake entity handle: run apply directly (mirrors withEntityWrite's no-handle
@@ -98,7 +130,8 @@ function buildRouter() {
 
   const broadcast = mock(async () => {});
   const invalidateForMutation = mock(async () => {});
-  const notifyForSubscription = mock(async () => {});
+  const notifyFollowers = mock(async () => {});
+  const removeNotificationResource = mock(async () => ({ removedFollows: 0 }));
 
   const router = createRouter({
     service,
@@ -109,13 +142,18 @@ function buildRouter() {
       getSystem: mock(async () => undefined),
     } as unknown as Parameters<typeof createRouter>[0]["catalogClient"],
     notificationClient: {
-      notifyForSubscription,
+      notifyFollowers,
+      removeNotificationResource,
     } as unknown as Parameters<typeof createRouter>[0]["notificationClient"],
     authClient: {
-      getUserById: mock(async () => undefined),
+      getUserById,
+      listPrivateObjectIds: privateIds,
     } as unknown as Parameters<typeof createRouter>[0]["authClient"],
     logger: createMockRpcContext().logger,
-    cache: { invalidateForMutation } as unknown as Parameters<
+    cache: {
+      invalidateForMutation,
+      wrapMaintenance: (_id: string, load: () => Promise<unknown>) => load(),
+    } as unknown as Parameters<
       typeof createRouter
     >[0]["cache"],
     entityHandle,
@@ -123,17 +161,21 @@ function buildRouter() {
 
   return {
     router,
+    getMaintenance,
+    getBulkMaintenanceUpdates,
+    getUserById,
     deleteMaintenance,
     closeMaintenance,
     addUpdate,
     findExistingMaintenanceIds,
-    notifyForSubscription,
+    notifyFollowers,
+    removeNotificationResource,
   };
 }
 
 function teamScopedContext(granted: string[]): RpcContext {
   const base = createMockRpcContext({
-    pluginMetadata: { pluginId: "maintenance" },
+    pluginMetadata: testPluginMetadata({ pluginId: "maintenance" }),
     user: { type: "user", id: "u1", accessRules: [] },
   });
   return {
@@ -142,6 +184,8 @@ function teamScopedContext(granted: string[]): RpcContext {
       ...base.auth,
       listAccessibleObjectIds: (p: { objectIds: string[] }) =>
         Promise.resolve(p.objectIds.filter((id) => granted.includes(id))),
+      resolveReadScope: () =>
+        Promise.resolve({ kind: "ids" as const, ids: granted }),
     },
   };
 }
@@ -166,6 +210,23 @@ describe("maintenance router bulkDeleteMaintenances", () => {
     const deletedIds = deleteMaintenance.mock.calls.map((c) => c[0]);
     expect(deletedIds).not.toContain("m-forbidden");
     expect(deletedIds).toContain("m-ok");
+  });
+
+  it("removes the follows of each deleted maintenance, and only those", async () => {
+    const { router, removeNotificationResource } = buildRouter();
+    const ctx = teamScopedContext(["m-ok", "m-missing", "m-throw"]);
+
+    await call(
+      router.bulkDeleteMaintenances,
+      { ids: ["m-ok", "m-missing", "m-throw", "m-forbidden"] },
+      { context: ctx },
+    );
+
+    expect(removeNotificationResource).toHaveBeenCalledTimes(1);
+    expect(removeNotificationResource).toHaveBeenCalledWith({
+      targetTypeId: maintenanceTarget.id,
+      resourceKey: "m-ok",
+    });
   });
 });
 
@@ -196,8 +257,33 @@ describe("maintenance router bulkCloseMaintenances (mass resolve == complete)", 
 });
 
 describe("maintenance router addUpdate notification", () => {
-  it("carries the latest update text into the subscriber notification body", async () => {
-    const { router, notifyForSubscription } = buildRouter();
+  it("notifies followers of the maintenance with its affected systems as parents", async () => {
+    const { router, notifyFollowers } = buildRouter();
+    const ctx = teamScopedContext(["m-ok"]);
+
+    await call(
+      router.addUpdate,
+      { maintenanceId: "m-ok", message: "Started", visibility: "public" },
+      { context: ctx },
+    );
+
+    const payload = (
+      notifyFollowers.mock.calls[0] as unknown[] | undefined
+    )?.[0] as { alertTypeId?: string; about?: unknown } | undefined;
+    expect(payload?.alertTypeId).toBe(maintenanceAlertType.id);
+    expect(payload?.about).toEqual([
+      {
+        targetTypeId: maintenanceTarget.id,
+        resourceKey: "m-ok",
+        parents: [
+          { targetTypeId: catalogSystemTarget.id, resourceKey: "sys-1" },
+        ],
+      },
+    ]);
+  });
+
+  it("carries the latest update text into the follower notification body", async () => {
+    const { router, notifyFollowers } = buildRouter();
     const ctx = teamScopedContext(["m-ok"]);
 
     await call(
@@ -211,17 +297,17 @@ describe("maintenance router addUpdate notification", () => {
     );
 
     // A message-only (no status change) PUBLIC update still notifies, mirroring
-    // the incident router, so the latest update text reaches subscribers.
-    expect(notifyForSubscription).toHaveBeenCalledTimes(1);
+    // the incident router, so the latest update text reaches followers.
+    expect(notifyFollowers).toHaveBeenCalledTimes(1);
     const payload = (
-      notifyForSubscription.mock.calls[0] as unknown[] | undefined
+      notifyFollowers.mock.calls[0] as unknown[] | undefined
     )?.[0] as { body?: string } | undefined;
     expect(payload?.body).toContain("has been updated");
     expect(payload?.body).toContain("\n\nPatch applied, verifying replicas");
   });
 
   it("carries the update text as markdown, unescaped (the reported bug)", async () => {
-    const { router, notifyForSubscription } = buildRouter();
+    const { router, notifyFollowers } = buildRouter();
     const ctx = teamScopedContext(["m-ok"]);
 
     await call(
@@ -235,7 +321,7 @@ describe("maintenance router addUpdate notification", () => {
     );
 
     const payload = (
-      notifyForSubscription.mock.calls[0] as unknown[] | undefined
+      notifyFollowers.mock.calls[0] as unknown[] | undefined
     )?.[0] as { body?: string } | undefined;
     // The markdown reaches the body intact so downstream renderers turn it into
     // a real link/emphasis - it is no longer escaped to raw text. Active-content
@@ -246,8 +332,77 @@ describe("maintenance router addUpdate notification", () => {
     expect(payload?.body).not.toContain("\\[the page\\]");
   });
 
-  it("does NOT notify subscribers (and never leaks text) for an internal-only update", async () => {
-    const { router, notifyForSubscription } = buildRouter();
+  const toldAfter = async ({
+    input,
+    ...setup
+  }: Parameters<typeof buildRouter>[0] & {
+    input: { statusChange?: MaintenanceStatus; visibility?: "public" | "logged_in" };
+  }) => {
+    const { router, notifyFollowers } = buildRouter(setup);
+    await call(
+      router.addUpdate,
+      { maintenanceId: "m-ok", message: "customer X moves first", ...input },
+      { context: teamScopedContext(["m-ok"]) },
+    );
+    return (notifyFollowers.mock.calls[0] as unknown[] | undefined)?.[0] as {
+      title: string;
+      body: string;
+      externalBody?: string | null;
+      thread: { event: string };
+    };
+  };
+
+  it("says started and completed when the job posts them, though the clock already says so", async () => {
+    const started = await toldAfter({
+      storedStatus: "scheduled",
+      readsAs: "in_progress",
+      input: { statusChange: "in_progress" },
+    });
+    expect(started.title).toStartWith("Maintenance started");
+    const completed = await toldAfter({
+      storedStatus: "in_progress",
+      readsAs: "completed",
+      input: { statusChange: "completed" },
+    });
+    expect(completed.title).toStartWith("Maintenance completed");
+    expect(completed.thread.event).toBe("resolve");
+    const again = await toldAfter({
+      storedStatus: "completed",
+      input: { statusChange: "completed" },
+    });
+    expect(again.title).toStartWith("Maintenance updated");
+  });
+
+  it("keeps the text of a signed-in-only update from readers without an account", async () => {
+    const note = await toldAfter({ input: { visibility: "logged_in" } });
+    expect(note.body).toContain("customer X moves first");
+    expect(note.externalBody).toBeNull();
+
+    const withStatus = await toldAfter({
+      input: { visibility: "logged_in", statusChange: "in_progress" },
+    });
+    expect(withStatus.externalBody).toContain("has been started");
+    expect(withStatus.externalBody).not.toContain("customer X");
+
+    const open = await toldAfter({ input: { visibility: "public" } });
+    expect(open.externalBody).toBe(open.body);
+  });
+
+  it("tells readers without an account nothing about a private window, or when privacy is unknown", async () => {
+    const hidden = await toldAfter({ input: {}, privateIds: async () => ["m-ok"] });
+    expect(hidden.body).toContain("customer X moves first");
+    expect(hidden.externalBody).toBeNull();
+    const unknown = await toldAfter({
+      input: {},
+      privateIds: async () => {
+        throw new Error("auth is down");
+      },
+    });
+    expect(unknown.externalBody).toBeNull();
+  });
+
+  it("does NOT notify followers (and never leaks text) for an internal-only update", async () => {
+    const { router, notifyFollowers } = buildRouter();
     const ctx = teamScopedContext(["m-ok"]);
 
     await call(
@@ -260,16 +415,16 @@ describe("maintenance router addUpdate notification", () => {
       { context: ctx },
     );
 
-    // An internal operator note must never reach system subscribers.
-    expect(notifyForSubscription).not.toHaveBeenCalled();
+    // An internal operator note must never reach followers.
+    expect(notifyFollowers).not.toHaveBeenCalled();
   });
 });
 
 /**
  * `resolveMaintenanceRefs` backs viewability-aware mention rendering. Driven
- * through `call` so the contract's `listKey: "maintenances"` post-filter runs -
- * that middleware, not the handler, is what turns "exists" into "and you may
- * read it". Mirrors the incident-backend suite.
+ * through `call` so the contract's `listFilter` read scope is resolved -
+ * that middleware scope, not the handler, is what turns "exists" into "and you
+ * may read it". Mirrors the incident-backend suite.
  */
 describe("maintenance router resolveMaintenanceRefs", () => {
   it("returns only ids the team-scoped caller may READ", async () => {
@@ -349,5 +504,89 @@ describe("maintenance router resolveMaintenanceRefs", () => {
         { context: ctx },
       ),
     ).rejects.toThrow();
+  });
+});
+
+describe("maintenance router: who wrote an update", () => {
+  const update = (id: string, createdBy: string) => ({
+    id,
+    maintenanceId: "m-ok",
+    message: id,
+    visibility: "public" as const,
+    createdAt: new Date("2026-01-01T00:00:00Z"),
+    createdBy,
+  });
+  const updates = [update("own", "u1"), update("other", "u2")];
+  const callerWith = (rules: string[]): RpcContext => {
+    const base = createMockRpcContext({
+      pluginMetadata: testPluginMetadata({ pluginId: "maintenance" }),
+      user: { type: "user", id: "u1", accessRules: ["maintenance.maintenance.read", ...rules] },
+    });
+    return {
+      ...base,
+      auth: {
+        ...base.auth,
+        check: async ({ hasGlobalAccess }: { hasGlobalAccess: boolean }) => ({
+          hasAccess: hasGlobalAccess,
+        }),
+        listAccessibleObjectIds: async ({ objectIds }: { objectIds: string[] }) => objectIds,
+      },
+    };
+  };
+  const routerWithUpdates = () => {
+    const built = buildRouter();
+    built.getMaintenance.mockImplementation(
+      async (id: string) => ({ ...makeMaintenance(id), updates }) as never,
+    );
+    built.getBulkMaintenanceUpdates.mockImplementation(async () => ({ "m-ok": updates }));
+    built.getUserById.mockImplementation(async ({ userId }) => ({ name: `Name of ${userId}` }));
+    return built;
+  };
+
+  it("is not told to a reader, except for their own updates", async () => {
+    const { router, getUserById } = routerWithUpdates();
+    const context = callerWith([]);
+    const single = await call(router.getMaintenance, { id: "m-ok" }, { context });
+    const bulk = await call(router.getBulkMaintenanceUpdates, { maintenanceIds: ["m-ok"] }, { context });
+    for (const list of [single?.updates, bulk.updates["m-ok"]]) {
+      expect(list?.map((u) => [u.id, u.createdBy, u.createdByName])).toEqual([
+        ["own", "u1", "Name of u1"],
+        ["other", undefined, undefined],
+      ]);
+    }
+    expect(getUserById).not.toHaveBeenCalledWith({ userId: "u2" });
+  });
+
+  it("is told to a manager", async () => {
+    const { router } = routerWithUpdates();
+    const single = await call(
+      router.getMaintenance,
+      { id: "m-ok" },
+      { context: callerWith(["maintenance.maintenance.manage"]) },
+    );
+    expect(single?.updates.map((u) => u.createdByName)).toEqual(["Name of u1", "Name of u2"]);
+  });
+});
+
+describe("maintenance router closing a finished window", () => {
+  const canceled = () => ({
+    maintenance: makeMaintenance("m-ok", "cancelled"),
+    outcome: "cancelled" as const,
+  });
+
+  it("refuses a canceled one and tells nobody", async () => {
+    const { router, closeMaintenance, notifyFollowers } = buildRouter();
+    closeMaintenance.mockImplementation(async () => canceled());
+    const context = teamScopedContext(["m-ok"]);
+    await expect(
+      call(router.closeMaintenance, { id: "m-ok" }, { context }),
+    ).rejects.toThrow("canceled");
+    const { results } = await call(
+      router.bulkCloseMaintenances,
+      { ids: ["m-ok"] },
+      { context },
+    );
+    expect(results).toEqual([{ id: "m-ok", status: "cancelled" }]);
+    expect(notifyFollowers).not.toHaveBeenCalled();
   });
 });

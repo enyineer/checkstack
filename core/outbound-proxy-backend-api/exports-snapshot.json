@@ -1,0 +1,18 @@
+{
+  "package": "@checkstack/outbound-proxy-backend-api",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "DownloadError": "class",
+      "DownloadProgress": "interface",
+      "ExternalFetchOptions": "interface",
+      "FetchVerifiedInput": "interface",
+      "OutboundNetworkService": "interface",
+      "PinnedArtifactExtensionPoint": "interface",
+      "PinnedArtifactProvider": "interface",
+      "outboundNetworkRef": "const",
+      "pinnedArtifactExtensionPoint": "const"
+    }
+  },
+  "patterns": []
+}

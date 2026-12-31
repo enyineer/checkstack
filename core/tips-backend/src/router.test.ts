@@ -1,127 +1,144 @@
 import { describe, it, expect, mock } from "bun:test";
-import { createTipsRouter } from "./router";
-import { createMockRpcContext } from "@checkstack/backend-api";
-import { createMockDb } from "@checkstack/test-utils-backend";
-import { call } from "@orpc/server";
+import {
+  callRouter,
+  callRouterError,
+  createMockDb,
+  createTestPlugin,
+  userPrincipal,
+  anonymousPrincipal,
+} from "@checkstack/test-utils-backend";
+import tipsBackend from "./index";
+import type { createTipsRouter } from "./router";
+
+/** The plugin's real router, built by its own `init` against a mock database. */
+async function setup() {
+  const db = createMockDb();
+  const t = createTestPlugin({ plugin: tipsBackend, database: db });
+  await t.init();
+  return { db, router: t.routerAt<ReturnType<typeof createTipsRouter>>() };
+}
+
+/** Tips are personal state: a signed-in user with no rules at all. */
+const signedIn = userPrincipal({ id: "test-user-123" });
 
 describe("Tips Router", () => {
-  const mockUser = {
-    type: "user" as const,
-    id: "test-user-123",
-    accessRules: [],
-    roles: [],
-  } as any;
-
-  const mockDb = createMockDb();
-  const router = createTipsRouter(mockDb as any);
-
   describe("listDismissed", () => {
     it("returns the dismissed tips for the current user", async () => {
-      const context = createMockRpcContext({ user: mockUser });
-
+      const { db, router } = await setup();
       const dismissedAt = new Date("2026-05-04T00:00:00Z");
       const rows = [
         { tipId: "catalog.systems.create", dismissedAt },
         { tipId: "healthcheck.results.filter", dismissedAt },
       ];
-      const mockWhereChain = Promise.resolve(rows);
-      const mockFromChain = {
-        where: mock(() => mockWhereChain),
-      };
-      mockDb.select.mockReturnValueOnce({
-        from: mock(() => mockFromChain),
-      } as any);
+      db.select.mockReturnValueOnce({
+        from: mock(() => ({ where: mock(() => Promise.resolve(rows)) })),
+      } as never);
 
-      const result = await call(router.listDismissed, undefined, { context });
+      const result = await callRouter({
+        procedure: router.listDismissed,
+        input: undefined,
+        as: signedIn,
+      });
+
       expect(result.dismissed).toHaveLength(2);
       expect(result.dismissed[0]?.tipId).toBe("catalog.systems.create");
     });
 
     it("returns an empty array when the user has not dismissed anything", async () => {
-      const context = createMockRpcContext({ user: mockUser });
+      const { db, router } = await setup();
+      db.select.mockReturnValueOnce({
+        from: mock(() => ({ where: mock(() => Promise.resolve([])) })),
+      } as never);
 
-      const mockWhereChain = Promise.resolve([]);
-      const mockFromChain = {
-        where: mock(() => mockWhereChain),
-      };
-      mockDb.select.mockReturnValueOnce({
-        from: mock(() => mockFromChain),
-      } as any);
+      const result = await callRouter({
+        procedure: router.listDismissed,
+        input: undefined,
+        as: signedIn,
+      });
 
-      const result = await call(router.listDismissed, undefined, { context });
       expect(result.dismissed).toEqual([]);
     });
 
     it("requires authentication", async () => {
-      const context = createMockRpcContext({ user: undefined });
+      const { router } = await setup();
 
-      await expect(
-        call(router.listDismissed, undefined, { context }),
-      ).rejects.toThrow("Authentication required");
+      const error = await callRouterError({
+        procedure: router.listDismissed,
+        input: undefined,
+        as: anonymousPrincipal(),
+      });
+
+      expect(error.message).toContain("Authentication required");
     });
   });
 
   describe("dismiss", () => {
     it("inserts a dismissal idempotently", async () => {
-      const context = createMockRpcContext({ user: mockUser });
+      const { db, router } = await setup();
 
-      await call(
-        router.dismiss,
-        { tipId: "catalog.systems.create" },
-        { context },
-      );
+      await callRouter({
+        procedure: router.dismiss,
+        input: { tipId: "catalog.systems.create" },
+        as: signedIn,
+      });
 
-      expect(mockDb.insert).toHaveBeenCalled();
+      expect(db.insert).toHaveBeenCalled();
     });
 
     it("rejects malformed tip IDs at the contract layer", async () => {
-      const context = createMockRpcContext({ user: mockUser });
+      const { router } = await setup();
 
-      await expect(
-        call(
-          router.dismiss,
-          { tipId: "has spaces and !!! illegal chars" } as any,
-          { context },
-        ),
-      ).rejects.toThrow();
+      await callRouterError({
+        procedure: router.dismiss,
+        input: { tipId: "has spaces and !!! illegal chars" },
+        as: signedIn,
+      });
     });
 
     it("requires authentication", async () => {
-      const context = createMockRpcContext({ user: undefined });
+      const { router } = await setup();
 
-      await expect(
-        call(router.dismiss, { tipId: "catalog.systems.create" }, { context }),
-      ).rejects.toThrow("Authentication required");
+      const error = await callRouterError({
+        procedure: router.dismiss,
+        input: { tipId: "catalog.systems.create" },
+        as: anonymousPrincipal(),
+      });
+
+      expect(error.message).toContain("Authentication required");
     });
   });
 
   describe("reset", () => {
     it("deletes a specific subset of dismissals when tipIds are provided", async () => {
-      const context = createMockRpcContext({ user: mockUser });
+      const { db, router } = await setup();
 
-      await call(
-        router.reset,
-        { tipIds: ["catalog.systems.create"] },
-        { context },
-      );
+      await callRouter({
+        procedure: router.reset,
+        input: { tipIds: ["catalog.systems.create"] },
+        as: signedIn,
+      });
 
-      expect(mockDb.delete).toHaveBeenCalled();
+      expect(db.delete).toHaveBeenCalled();
     });
 
     it("clears every dismissal when tipIds is omitted", async () => {
-      const context = createMockRpcContext({ user: mockUser });
+      const { db, router } = await setup();
 
-      await call(router.reset, {}, { context });
+      await callRouter({ procedure: router.reset, input: {}, as: signedIn });
 
-      expect(mockDb.delete).toHaveBeenCalled();
+      expect(db.delete).toHaveBeenCalled();
     });
 
     it("requires authentication", async () => {
-      const context = createMockRpcContext({ user: undefined });
+      const { router } = await setup();
 
-      await expect(
-        call(router.reset, {}, { context }),
-      ).rejects.toThrow("Authentication required");
+      const error = await callRouterError({
+        procedure: router.reset,
+        input: {},
+        as: anonymousPrincipal(),
+      });
+
+      expect(error.message).toContain("Authentication required");
     });
   });
 });

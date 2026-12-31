@@ -1,17 +1,18 @@
 import { useState, type ReactNode } from "react";
-import { ChevronDown, type LucideIcon } from "lucide-react";
-import { cn } from "../utils";
+import { ChevronDown } from "lucide-react";
+import { cn, focusRing, touchTargetHeight } from "../utils";
 import { DetailCard } from "./DetailCard";
 import { usePerformance } from "./PerformanceProvider";
+import type { IconComponent } from "./primitive-props";
 
 export interface CollapsibleDetailCardProps {
   /** Leading icon rendered before the title. */
-  icon?: LucideIcon;
+  icon?: IconComponent;
   /** Header title (e.g. "Logs", "Dependencies"). */
   title: ReactNode;
   /**
    * Small muted count/summary shown next to the title (e.g. a stream count or
-   * total neighbour count). Rendered only when provided.
+   * total neighbor count). Rendered only when provided.
    */
   count?: ReactNode;
   /**
@@ -40,7 +41,7 @@ export interface CollapsibleDetailCardProps {
  * doubles as an expand/collapse toggle (icon + title + optional count +
  * rotating chevron), with the body revealed on demand. Single-sources the
  * header layout so every collapsible card (Dependencies, Logs / Metrics /
- * Traces, ...) is vertically centred and behaves identically - the manual
+ * Traces, ...) is vertically centered and behaves identically - the manual
  * `CardHeader`/`pb-0`/`pb-3` variant drifted and left some headers
  * mis-aligned when collapsed.
  *
@@ -94,7 +95,11 @@ export function CollapsibleDetailCard({
           type="button"
           onClick={() => setExpanded((open) => !open)}
           aria-expanded={expanded}
-          className="flex w-full items-center gap-2 p-[var(--d-pad)] text-left"
+          className={cn(
+            "flex w-full items-center gap-2 rounded-lg p-[var(--d-pad)] text-left focus-visible:ring-inset",
+            focusRing,
+            touchTargetHeight,
+          )}
         >
           {headerInner}
         </button>

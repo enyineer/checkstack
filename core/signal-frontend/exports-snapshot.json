@@ -1,0 +1,17 @@
+{
+  "package": "@checkstack/signal-frontend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "SignalAllCallback": "type",
+      "SignalProvider": "const",
+      "useSignal": "function",
+      "useSignalActivity": "function",
+      "useSignalConnection": "function",
+      "useSignalContext": "const",
+      "useSignalReconnected": "function",
+      "useSubscribeAllSignals": "function"
+    }
+  },
+  "patterns": []
+}

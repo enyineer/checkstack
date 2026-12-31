@@ -15,7 +15,7 @@
  *
  * So a user reading "v0.25.6" on the About page has no way to connect it to the
  * "v0.136.0" release they installed. This generator makes the release number
- * available to the running app so both can be shown, correctly labelled.
+ * available to the running app so both can be shown, correctly labeled.
  *
  * ## Why generated rather than read at runtime
  *

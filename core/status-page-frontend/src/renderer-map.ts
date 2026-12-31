@@ -7,9 +7,11 @@ export type WidgetRenderer = React.ComponentType<StatusWidgetRendererProps>;
 export type WidgetRendererMap = ReadonlyMap<string, WidgetRenderer>;
 
 /**
- * Merge built-in renderers with plugin-contributed ones. Built-ins WIN on an id
- * clash (the `statuspage.*` namespace is reserved), so a third-party plugin
- * cannot shadow a built-in renderer. Pure (no React/UI imports), so it is
+ * Merge the built-in content renderers with plugin-contributed ones. Built-ins
+ * WIN on an id clash, so a contribution cannot shadow a content widget.
+ * (`defineStatusWidgetRenderer` already refuses a namespace the plugin does not
+ * own or is not aliased to, so a plugin cannot claim another plugin's widget
+ * id in the first place.) Pure (no React/UI imports), so it is
  * unit-testable without pulling in the heavy renderer components.
  */
 export function mergeWidgetRenderers(

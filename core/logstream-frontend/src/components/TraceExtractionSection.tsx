@@ -1,25 +1,21 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
+import { useStreamSettingsPart } from "@checkstack/telemetry-frontend";
 import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-  CardFooter,
   Input,
   Label,
   Button,
-  useToast,
-  toastError,
-  useInitOnceForKey,
+  DeleteIconButton,
+  Panel,
+  useEditorForm,
+  SettingsSection,
 } from "@checkstack/ui";
 import {
   LogstreamApi,
   MAX_TRACE_EXTRACTION_PATHS,
   type LogStream,
 } from "@checkstack/logstream-common";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus } from "lucide-react";
 import {
   formToTraceExtraction,
   traceExtractionToForm,
@@ -42,12 +38,12 @@ const FIELD_META: Record<
   { label: string; pathExample: string; regexExample: string }
 > = {
   traceId: {
-    label: "Trace id",
+    label: "Trace ID",
     pathExample: "ctx.trace_id",
     regexExample: "trace_id=([0-9a-f]+)",
   },
   spanId: {
-    label: "Span id",
+    label: "Step ID",
     pathExample: "ctx.span_id",
     regexExample: "span_id=([0-9a-f]+)",
   },
@@ -75,12 +71,12 @@ function FieldRuleEditor({
     onChange({ ...form, attributePaths });
 
   return (
-    <div className="space-y-3 rounded-md border bg-surface-inset p-3">
+    <Panel surface="inset" className="space-y-3">
       <Label>{meta.label}</Label>
       <div className="space-y-2">
         <p className="text-xs text-muted-foreground">
-          Attribute paths, tried in order. The first string value found wins
-          (dot notation into the line attributes, e.g. <code>{meta.pathExample}</code>).
+          Where it stands in the attributes of a line. The first one found is
+          used, for example <code>{meta.pathExample}</code>.
         </p>
         <div className="space-y-2">
           {form.attributePaths.map((row) => (
@@ -89,7 +85,7 @@ function FieldRuleEditor({
                 value={row.path}
                 disabled={disabled}
                 placeholder={meta.pathExample}
-                aria-label={`${meta.label} attribute path`}
+                aria-label={`${meta.label} attribute`}
                 className="min-w-0 flex-1 font-mono text-xs"
                 onChange={(e) =>
                   setPaths(
@@ -99,53 +95,51 @@ function FieldRuleEditor({
                   )
                 }
               />
-              <Button
+              <DeleteIconButton
                 type="button"
-                variant="ghost"
-                size="icon"
                 disabled={disabled}
-                aria-label={`Remove ${meta.label} attribute path`}
+                label={`Remove ${meta.label} attribute`}
                 onClick={() =>
                   setPaths(form.attributePaths.filter((r) => r.id !== row.id))
                 }
-              >
-                <Trash2 className="size-4" />
-              </Button>
+              />
             </div>
           ))}
         </div>
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           size="sm"
-          disabled={disabled || form.attributePaths.length >= MAX_TRACE_EXTRACTION_PATHS}
+          disabled={
+            disabled || form.attributePaths.length >= MAX_TRACE_EXTRACTION_PATHS
+          }
           onClick={() =>
             setPaths([...form.attributePaths, { id: mintId(), path: "" }])
           }
         >
           <Plus className="size-4" />
-          Add path
+          Add an attribute
         </Button>
       </div>
 
       <div className="space-y-2">
-        <Label className="text-xs font-medium text-muted-foreground">
-          Body regex
+        <Label className="text-xs font-medium text-muted-foreground" optional>
+          Regular expression
         </Label>
         <p className="text-xs text-muted-foreground">
-          Optional. Applied to the line body when no attribute path matched;
-          capture group 1 is the id (e.g. <code>{meta.regexExample}</code>).
+          Used on the message when no attribute holds it. The part in brackets is
+          the ID, for example <code>{meta.regexExample}</code>.
         </p>
         <Input
           value={form.bodyRegex}
           disabled={disabled}
           placeholder={meta.regexExample}
-          aria-label={`${meta.label} body regex`}
+          aria-label={`${meta.label} regular expression`}
           className="font-mono text-xs"
           onChange={(e) => onChange({ ...form, bodyRegex: e.target.value })}
         />
       </div>
-    </div>
+    </Panel>
   );
 }
 
@@ -164,48 +158,52 @@ export function TraceExtractionSection({
   canManage,
 }: TraceExtractionSectionProps) {
   const client = usePluginClient(LogstreamApi);
-  const toast = useToast();
-  const [form, setForm] = useState<TraceExtractionFormState>(() =>
-    traceExtractionToForm(stream.config.traceExtraction),
-  );
+  // Seeded once per stream id: a background refetch never clobbers edits.
+  const editor = useEditorForm<LogStream, TraceExtractionFormState>({
+    data: stream,
+    key: (s) => s.id,
+    toForm: (s) => traceExtractionToForm(s.config.traceExtraction),
+    initial: traceExtractionToForm(stream.config.traceExtraction),
+  });
+  const { form, setForm } = editor;
   // Fresh ids for rows added after the initial seed (which uses index ids).
   const nextId = useRef(0);
   const mintId = () => `path-new-${nextId.current++}`;
 
-  useInitOnceForKey(stream, stream.id, (s) =>
-    setForm(traceExtractionToForm(s.config.traceExtraction)),
-  );
-
   const updateMutation = client.updateStream.useGatedMutation({
+    toast: { fail: "Could not save how to find the trace" },
     gateInput: { id: stream.id },
-    onSuccess: () => toast.success("Trace extraction rules saved"),
-    onError: (error) =>
-      toastError(toast, "Failed to save trace extraction rules", error),
   });
 
-  const disabled = !canManage || updateMutation.isPending;
-
-  const handleSave = () => {
+  const { pending } = useStreamSettingsPart({
+    id: "trace-ids",
+    dirty: editor.dirty,
+    canSave: canManage,
+    reset: editor.reset,
     // `{}` (not undefined) clears any previously-saved rules, since the config
     // merge replaces the key with whatever we send.
-    updateMutation.mutate({
-      id: stream.id,
-      body: { config: { traceExtraction: formToTraceExtraction(form) ?? {} } },
-    });
-  };
+    save: () =>
+      editor.submit((value) =>
+        updateMutation.mutateAsync({
+          id: stream.id,
+          body: { config: { traceExtraction: formToTraceExtraction(value) ?? {} } },
+        }),
+      ),
+  });
+  const disabled = !canManage || pending;
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Trace correlation</CardTitle>
-        <CardDescription>
-          Pull trace and span ids out of sources that don&apos;t send them
-          natively (plain-text logs, syslog, custom JSON). Rules apply only when a
-          line has no id yet - OTLP ids always win. Extracted ids are normalized
-          (dashes stripped, lowercased) before they are stored.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <SettingsSection
+      id="trace-correlation"
+      title="Find the trace of a line"
+      description={
+        <>
+          Read the trace ID from logs that do not send it on their own, such as
+          plain text or syslog. A line that already has one keeps it.
+        </>
+      }
+    >
+      <div className="space-y-4">
         {TRACE_EXTRACTION_FIELDS.map((field) => (
           <FieldRuleEditor
             key={field}
@@ -216,14 +214,7 @@ export function TraceExtractionSection({
             onChange={(next) => setForm((f) => ({ ...f, [field]: next }))}
           />
         ))}
-      </CardContent>
-      {canManage && (
-        <CardFooter className="justify-end">
-          <Button type="button" onClick={handleSave} disabled={disabled}>
-            {updateMutation.isPending ? "Saving..." : "Save trace extraction"}
-          </Button>
-        </CardFooter>
-      )}
-    </Card>
+      </div>
+    </SettingsSection>
   );
 }

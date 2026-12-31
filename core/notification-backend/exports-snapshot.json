@@ -1,0 +1,10 @@
+{
+  "package": "@checkstack/notification-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "default": "const"
+    }
+  },
+  "patterns": []
+}

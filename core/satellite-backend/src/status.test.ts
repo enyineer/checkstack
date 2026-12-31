@@ -12,7 +12,7 @@ describe("resolveOfflineThresholdMs", () => {
     );
   });
 
-  test("honours a positive override", () => {
+  test("honors a positive override", () => {
     expect(resolveOfflineThresholdMs({ offlineThresholdMs: 600_000 })).toBe(
       600_000,
     );

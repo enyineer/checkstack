@@ -1,4 +1,5 @@
 import { spawn, type Subprocess } from "bun";
+import { killDetachedChild, trackSubprocess } from "./tracked-subprocess";
 import { realpathSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -7,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { detectSandboxCapabilities } from "./script-sandbox/capabilities";
 import { readCappedOutput } from "./script-sandbox/capped-output";
+import { createEgressStaging } from "./script-sandbox/egress-staging";
 import { pickSafeEnv } from "./script-sandbox/env-guard";
 import { truncateCapturedOutput } from "./script-sandbox/output-truncation";
 import {
@@ -88,7 +90,7 @@ export interface EsmScriptRunResult {
 export interface EsmScriptRunOptions {
   /** User-supplied script source (modern ESM with `import`/`export`, or legacy `return X;`). */
   script: string;
-  /** Object to expose as `globalThis.context` inside the subprocess. JSON-serialised; no functions / cycles. */
+  /** Object to expose as `globalThis.context` inside the subprocess. JSON-serialized; no functions / cycles. */
   context: unknown;
   /** Maximum execution time in milliseconds. */
   timeoutMs: number;
@@ -152,10 +154,13 @@ export interface EsmScriptRunner {
 }
 
 // =============================================================================
-// USER-SCRIPT NORMALISATION
+// USER-SCRIPT NORMALIZATION
 // =============================================================================
 
-const ESM_AT_TOP_LEVEL = /^\s*(import\s|export\s)/m;
+// Only same-line indentation before the keyword: a `\s*` that crosses newlines
+// rescans every blank-line run from each line start (quadratic). Any match the
+// old `^\s*` found also starts at the keyword's own line, so `.test` agrees.
+const ESM_AT_TOP_LEVEL = /^[^\S\n\r\u2028\u2029]*(?:import|export)\s/m;
 
 /**
  * Make the user's source loadable as an ES module.
@@ -166,7 +171,7 @@ const ESM_AT_TOP_LEVEL = /^\s*(import\s|export\s)/m;
  *     async IIFE whose return value becomes the default export.
  *  3. **Side-effect only** — treated as healthy unless it throws.
  */
-export function normaliseUserScript(userScript: string): string {
+export function normalizeUserScript(userScript: string): string {
   if (ESM_AT_TOP_LEVEL.test(userScript)) {
     return userScript;
   }
@@ -226,6 +231,60 @@ export function ${helperFunctionName}(value) { return value; }
 `;
 }
 
+/** The literal that starts the scratch directory name (`checkstack-script-<id>`). */
+const SCRATCH_PREFIX = "checkstack-script-";
+
+/** Characters that end a path token in an error message. */
+const PATH_DELIMITERS = new Set([" ", "\t", "\n", "\r", '"', "'", "`", "(", ")"]);
+
+const isIdChar = (ch: string): boolean => /[\w-]/.test(ch);
+
+/**
+ * Remove the server's scratch directory from text a script run shows to the
+ * user (build errors, resolve errors, stacks): "5 errors building
+ * \"/private/var/folders/.../checkstack-script-XXXX/user.mjs\"" leaked the
+ * server's temp path (UX re-check N5). The user's module reads "your script";
+ * other scratch files keep only their name. Works however the OS spells the
+ * temp root (`/var/...`, `/private/var/...`, `C:\\...`).
+ *
+ * A hand-written linear scan, not a regex: `checkstack-script-[\w-]+[\\/]`
+ * backtracks quadratically on text that repeats the prefix (CodeQL
+ * js/polynomial-redos). Each character is visited a bounded number of times.
+ */
+export function scrubScratchPaths({ text }: { text: string }): string {
+  let out = "";
+  let copied = 0;
+  let from = 0;
+  while (from < text.length) {
+    const index = text.indexOf(SCRATCH_PREFIX, from);
+    if (index === -1) break;
+    let cursor = index + SCRATCH_PREFIX.length;
+    const idStart = cursor;
+    while (cursor < text.length && isIdChar(text[cursor] ?? "")) cursor++;
+    const separator = text[cursor];
+    if (cursor === idStart || (separator !== "/" && separator !== "\\")) {
+      // Not a scratch path. Resume after the id run: any prefix inside it
+      // would fail the same way, so the scan stays linear.
+      from = Math.max(cursor, index + 1);
+      continue;
+    }
+    const fileStart = cursor + 1;
+    let fileEnd = fileStart;
+    while (fileEnd < text.length && !PATH_DELIMITERS.has(text[fileEnd] ?? " ")) fileEnd++;
+    if (fileEnd === fileStart) {
+      from = fileStart;
+      continue;
+    }
+    let start = index;
+    while (start > copied && !PATH_DELIMITERS.has(text[start - 1] ?? " ")) start--;
+    const file = text.slice(fileStart, fileEnd);
+    out += text.slice(copied, start) + (file === "user.mjs" ? "your script" : file);
+    copied = fileEnd;
+    from = fileEnd;
+  }
+  return out + text.slice(copied);
+}
+
 function buildRunnerSource({
   userScriptUrl,
   contextJson,
@@ -275,10 +334,30 @@ try {
   }
   __emit({ ok: true, result: __result ?? null });
 } catch (err) {
-  const __message =
+  let __message =
     err && typeof err === "object" && "message" in err
       ? String(err.message)
       : String(err);
+  // A build with several errors throws an AggregateError whose message is only
+  // "N errors building <file>": show the FIRST error, where it is, and how
+  // many more there are.
+  if (err && typeof err === "object" && Array.isArray(err.errors) && err.errors.length > 0) {
+    const __first = err.errors[0];
+    const __firstText =
+      __first && typeof __first === "object" && "message" in __first
+        ? String(__first.message)
+        : String(__first);
+    const __pos = __first && typeof __first === "object" ? __first.position : undefined;
+    const __at =
+      __pos && typeof __pos.line === "number"
+        ? " (line " + __pos.line + ", column " + __pos.column + ")"
+        : "";
+    const __more = err.errors.length - 1;
+    __message =
+      __firstText +
+      __at +
+      (__more > 0 ? " and " + __more + (__more === 1 ? " more error" : " more errors") : "");
+  }
   const __stack =
     err && typeof err === "object" && "stack" in err
       ? String(err.stack)
@@ -339,6 +418,10 @@ export const defaultEsmScriptRunner: EsmScriptRunner = {
     // `onUnavailable`.
     const { policy, failedClosed } = await resolveActiveSandboxPolicy();
 
+    // The egress ruleset lives outside the scratch dir, which the script can
+    // write to.
+    const egress = await createEgressStaging({ policy, caps });
+
     const sessionId = randomUUID();
     const markerStart = `##__CS_SCRIPT_RESULT_${sessionId}_START__##`;
     const markerEnd = `##__CS_SCRIPT_RESULT_${sessionId}_END__##`;
@@ -362,16 +445,6 @@ export const defaultEsmScriptRunner: EsmScriptRunner = {
         ? undefined
         : path.join(resolutionRoot, "node_modules");
 
-    // Path at which we stage the network egress nftables ruleset (consumed by
-    // `nsjail --nftables_file`, or the rootless launcher's fail-closed `nft
-    // -f`). Resolved on the host before the namespace is entered, so a path
-    // inside the per-run dir is fine.
-    const nftRulesetPath = path.join(tmpDir, "egress.nft");
-    // Path at which we stage the rootless egress launcher script (slirp4netns +
-    // the fail-closed nft filter) when the network decision picks the rootless
-    // path. Same per-run dir.
-    const rootlessLauncherPath = path.join(tmpDir, "rootless-egress.sh");
-
     let hardening;
     try {
       hardening = buildSpawnHardening({
@@ -391,9 +464,8 @@ export const defaultEsmScriptRunner: EsmScriptRunner = {
           // child cannot exec the runtime.
           interpreterPath: realpathSync(process.execPath),
         },
-        nftRulesetPath,
-        rootlessLauncherPath,
-        // The ESM runner execs a Bun/Node interpreter that honours
+        nftRulesetPath: egress.nftRulesetPath,
+        // The ESM runner execs a Bun/Node interpreter that honors
         // NODE_OPTIONS=--max-old-space-size, so the per-run JS-heap memory cap
         // IS applied here (unlike the shell runner).
         appliesNodeMemoryCap: true,
@@ -408,10 +480,11 @@ export const defaultEsmScriptRunner: EsmScriptRunner = {
         });
       }
     } catch (error) {
+      await rm(tmpDir, { recursive: true, force: true }).catch(() => {
+        // Best-effort: nothing was written yet; the OS reaps any straggler.
+      });
+      await egress.dispose();
       if (error instanceof SandboxUnavailableError) {
-        await rm(tmpDir, { recursive: true, force: true }).catch(() => {
-          // Best-effort: nothing was written yet; the OS reaps any straggler.
-        });
         return {
           stdout: "",
           stderr: "",
@@ -453,7 +526,7 @@ export const defaultEsmScriptRunner: EsmScriptRunner = {
     const timeoutPromise = new Promise<never>((_, reject) => {
       timeoutHandle = setTimeout(() => {
         timedOut = true;
-        proc?.kill();
+        killDetachedChild({ proc });
         reject(new Error("__TIMEOUT__"));
       }, timeoutMs);
     });
@@ -466,15 +539,15 @@ export const defaultEsmScriptRunner: EsmScriptRunner = {
         await writeFile(helperPath, buildHelperSource(helperFunctionName), "utf8");
       }
 
-      const normalisedSource = normaliseUserScript(script);
+      const normalizedSource = normalizeUserScript(script);
       const userSource =
         hasHelper && helperUrl
           ? rewriteHelperImports({
-              userScript: normalisedSource,
+              userScript: normalizedSource,
               helperModuleName: helperModuleName!,
               helperUrl,
             })
-          : normalisedSource;
+          : normalizedSource;
 
       // Disable Bun auto-install in the per-run dir ALWAYS. Without this,
       // `import "any-package"` silently fetches from the registry (verified
@@ -484,19 +557,7 @@ export const defaultEsmScriptRunner: EsmScriptRunner = {
       // degradation the package feature requires.
       await writeFile(bunfigPath, '[install]\nauto = "disable"\n', "utf8");
 
-      // Stage the network egress ruleset (if the sandbox produced one) so the
-      // wrapper can install it inside the child's net namespace.
-      if (hardening.nftRuleset !== undefined) {
-        await writeFile(nftRulesetPath, hardening.nftRuleset, "utf8");
-      }
-      // Stage the rootless egress launcher (slirp4netns orchestration) when the
-      // sandbox picked the rootless path. The prelude execs it as `sh <path>`.
-      if (hardening.rootlessLauncher !== undefined) {
-        await writeFile(rootlessLauncherPath, hardening.rootlessLauncher, {
-          encoding: "utf8",
-          mode: 0o700,
-        });
-      }
+      await egress.write({ hardening });
 
       await writeFile(userScriptPath, userSource, "utf8");
       await writeFile(
@@ -511,7 +572,7 @@ export const defaultEsmScriptRunner: EsmScriptRunner = {
         "utf8",
       );
 
-      proc = spawn({
+      proc = trackSubprocess(spawn({
         // The sandbox may prepend an rlimit prelude (e.g. `prlimit --as=... --`)
         // to the argv. CWD stays the per-run dir.
         cmd: hardening.wrapCmd([process.execPath, runnerPath]),
@@ -529,12 +590,14 @@ export const defaultEsmScriptRunner: EsmScriptRunner = {
         // shipped Bun versions it is a silent no-op (the privilege drop is
         // carried by the namespace wrapper's `--uid`, or by inheritance from a
         // non-root supervisor), AND passing it is a forward-compat hazard: a
-        // future Bun that honours it would spawn the WRAPPER itself as the
+        // future Bun that honors it would spawn the WRAPPER itself as the
         // dropped id, breaking unprivileged-userns creation. `hardening.uid` is
         // observability-only. See wrapper.ts.
         stdout: "pipe",
         stderr: "pipe",
-      });
+        // Its own process group, so a timeout reaches everything it started.
+        detached: true,
+      }));
 
       let stdout: string;
       let stderr: string;
@@ -555,7 +618,7 @@ export const defaultEsmScriptRunner: EsmScriptRunner = {
               stdout: captureProc.stdout as ReadableStream<Uint8Array>,
               stderr: captureProc.stderr as ReadableStream<Uint8Array>,
               maxOutputBytes: hardening.maxOutputBytes,
-              onExceeded: () => captureProc.kill(),
+              onExceeded: () => killDetachedChild({ proc: captureProc }),
             }),
             captureProc.exited,
           ]),
@@ -622,15 +685,16 @@ export const defaultEsmScriptRunner: EsmScriptRunner = {
         // The runner never got far enough to emit — typically a syntax
         // error in the user module or a hard crash. Surface whatever the
         // subprocess wrote to stderr as the error.
+        const scrubbedStderr = scrubScratchPaths({ text: cappedStderr });
         return {
-          stdout: cappedStdout,
-          stderr: cappedStderr,
+          stdout: scrubScratchPaths({ text: cappedStdout }),
+          stderr: scrubbedStderr,
           timedOut: false,
           outputTruncated,
           sandbox: hardening.effective,
           error:
-            cappedStderr.length > 0
-              ? cappedStderr
+            scrubbedStderr.length > 0
+              ? scrubbedStderr
               : "Script exited without producing a result",
         };
       }
@@ -647,10 +711,13 @@ export const defaultEsmScriptRunner: EsmScriptRunner = {
       }
 
       return {
-        error: payload.error,
-        stack: payload.stack,
-        stdout: cappedStdout,
-        stderr: cappedStderr,
+        error: scrubScratchPaths({ text: payload.error }),
+        stack:
+          payload.stack === undefined
+            ? undefined
+            : scrubScratchPaths({ text: payload.stack }),
+        stdout: scrubScratchPaths({ text: cappedStdout }),
+        stderr: scrubScratchPaths({ text: cappedStderr }),
         timedOut: false,
         outputTruncated,
         sandbox: hardening.effective,
@@ -659,17 +726,17 @@ export const defaultEsmScriptRunner: EsmScriptRunner = {
       // Order matters:
       //   1. Clear the timer (otherwise a fast script leaks an
       //      event-loop handle for up to `timeoutMs`).
-      //   2. Kill any straggler subprocess. `.kill()` is idempotent on
-      //      an already-exited process.
+      //   2. Kill the process group: the script and anything it left running.
       //   3. Remove the tempdir last — after the subprocess can no
       //      longer be touching its files.
       if (timeoutHandle !== undefined) {
         clearTimeout(timeoutHandle);
       }
-      proc?.kill();
+      killDetachedChild({ proc });
       await rm(tmpDir, { recursive: true, force: true }).catch(() => {
         // Best-effort. Anything left in /tmp will be reaped by the OS.
       });
+      await egress.dispose();
     }
   },
 };

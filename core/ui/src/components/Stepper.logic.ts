@@ -61,7 +61,7 @@ export const isStepSelectable = ({
 /**
  * Whether the connector segment LEAVING `fromIndex` (towards the next step) is
  * complete - i.e. the step it starts at has already been finished. Used to fill
- * the line between two indicators in the active (primary) colour.
+ * the line between two indicators in the active (primary) color.
  */
 export const isConnectorComplete = ({
   fromIndex,

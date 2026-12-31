@@ -1,3 +1,5 @@
+import { DOCS_BASE_PATH, stripApiVersionFromPath } from "@checkstack/common/host";
+
 /**
  * How a request on a matched custom-domain (public) host should be treated.
  *
@@ -49,14 +51,24 @@ export function classifyPublicHostRequest({
 }): PublicHostRequestKind {
   if (ALWAYS_ALLOWED_PATHS.has(path)) return "navigational";
   if (path.startsWith("/api/")) {
-    if (ALWAYS_ALLOWED_API_PATHS.has(path) || allowedApiPaths.includes(path)) {
+    // The allow-list is declared as `/api/<pluginId>/<procedure>`; a versioned
+    // request (`/api/<pluginId>/v<N>/<procedure>`, which every client sends) is
+    // matched on its unversioned form, so a plugin moving to v2 never needs the
+    // allow-list re-declared. Everything NOT on the list stays blocked at every
+    // version.
+    const unversioned = stripApiVersionFromPath({ pathname: path });
+    if (
+      ALWAYS_ALLOWED_API_PATHS.has(path) ||
+      allowedApiPaths.includes(path) ||
+      allowedApiPaths.includes(unversioned)
+    ) {
       return "api-allowed";
     }
     return "api-blocked";
   }
   if (path.startsWith("/rest/")) return "rest-blocked";
   // The in-app user guide (admin docs) must not be reachable from a public host.
-  if (path === "/checkstack" || path.startsWith("/checkstack/")) {
+  if (path === DOCS_BASE_PATH || path.startsWith(`${DOCS_BASE_PATH}/`)) {
     return "docs-blocked";
   }
   // Platform + other well-known endpoints (readiness with plugin-check names,

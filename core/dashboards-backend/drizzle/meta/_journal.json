@@ -22,6 +22,20 @@
       "when": 1796475748476,
       "tag": "0002_flat_hex",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796951362027,
+      "tag": "0003_abnormal_nightshade",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796951369869,
+      "tag": "0004_illegal_johnny_blaze",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,18 @@
+{
+  "package": "@checkstack/integration-jira-common",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "JiraField": "type",
+      "JiraFieldSchema": "const",
+      "JiraIssueType": "type",
+      "JiraIssueTypeSchema": "const",
+      "JiraProject": "type",
+      "JiraProjectSchema": "const",
+      "jiraAccess": "const",
+      "jiraCapabilities": "const",
+      "pluginMetadata": "const"
+    }
+  },
+  "patterns": []
+}

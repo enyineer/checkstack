@@ -1,17 +1,43 @@
 import { z } from "zod";
+import { registryMetaDtoSchema } from "@checkstack/common";
 
 /**
- * DTO for cache plugin information
+ * What a cache backend declares about itself (mirrors `CacheCapabilities` in
+ * `@checkstack/cache-api`). The settings page decides what to warn about and
+ * what to show from these flags, never from a backend's id.
  */
-export const CachePluginDtoSchema = z.object({
-  id: z.string(),
-  displayName: z.string(),
-  description: z.string().optional(),
-  configVersion: z.number(),
-  configSchema: z.record(z.string(), z.unknown()),
+export const CacheCapabilitiesSchema = z.object({
+  distributed: z
+    .boolean()
+    .describe("Every replica shares one cache. False means one instance only."),
+  persistent: z.boolean().describe("Cached values survive a restart."),
+  stats: z.boolean().describe("The backend reports runtime statistics."),
+  listEntries: z.boolean().describe("The backend can list its entries."),
 });
 
+export type CacheCapabilitiesDto = z.infer<typeof CacheCapabilitiesSchema>;
+
+/**
+ * DTO for cache plugin information: the shared registry metadata (label,
+ * description, icon, ...) with the backend's declared capabilities.
+ */
+export const CachePluginDtoSchema = registryMetaDtoSchema
+  .omit({ capabilities: true })
+  .extend({
+    capabilities: CacheCapabilitiesSchema,
+    /** The backend a fresh install starts on. */
+    isDefault: z.boolean(),
+    configVersion: z.number(),
+    configSchema: z.record(z.string(), z.unknown()),
+  });
+
 export type CachePluginDto = z.infer<typeof CachePluginDtoSchema>;
+
+/**
+ * Where the active backend stands: `unavailable` when its plugin is not
+ * installed (uninstalled), with the reason shown to the operator.
+ */
+export const CacheBackendStatusSchema = z.enum(["active", "unavailable"]);
 
 /**
  * DTO for current cache configuration
@@ -19,41 +45,63 @@ export type CachePluginDto = z.infer<typeof CachePluginDtoSchema>;
 export const CacheConfigurationDtoSchema = z.object({
   pluginId: z.string(),
   config: z.record(z.string(), z.unknown()),
+  status: CacheBackendStatusSchema,
+  unavailableReason: z.string().optional(),
+  /**
+   * The secrets of `config` that hold a stored value, as dotted paths. `config`
+   * itself never contains them; saving with one left blank keeps it.
+   */
+  storedSecretFields: z.array(z.string()),
 });
 
-export type CacheConfigurationDto = z.infer<typeof CacheConfigurationDtoSchema>;
+/**
+ * Input of `testConnection`: a candidate backend and config, tested without
+ * saving it.
+ */
+export const TestCacheConnectionInputSchema = z.object({
+  pluginId: z
+    .string()
+    .min(1)
+    .max(200)
+    .describe("ID of the cache plugin to test, from cache.getPlugins."),
+  config: z
+    .record(z.string(), z.unknown())
+    .describe("Candidate configuration, shaped by the plugin's config schema."),
+});
 
 /**
  * Schema for updating cache configuration
  */
 export const UpdateCacheConfigurationSchema = z.object({
-  pluginId: z.string().describe("ID of the cache plugin to use"),
+  pluginId: z
+    .string()
+    .min(1)
+    .max(200)
+    .describe("ID of the cache plugin to use, from cache.getPlugins."),
   config: z
     .record(z.string(), z.unknown())
-    .describe("Plugin-specific configuration"),
+    .describe("Plugin-specific configuration, shaped by the plugin's config schema."),
 });
-
-export type UpdateCacheConfiguration = z.infer<
-  typeof UpdateCacheConfigurationSchema
->;
 
 /**
  * Scope of a cache stats response: `"instance"` if the figures reflect just
  * the local process, `"cluster"` if they're shared across the deployment.
  */
 export const CacheStatsScopeSchema = z.enum(["instance", "cluster"]);
-export type CacheStatsScope = z.infer<typeof CacheStatsScopeSchema>;
 
 /**
  * Runtime stats DTO for the Infrastructure UI.
  *
  * Each numeric field is nullable to signal "backend can't report it cheaply".
- * `pluginId` is the active cache backend id at read time. `scope` lets the
+ * `pluginId` is the id of the active cache backend (`memory`, `redis`) at read
+ * time: a registry entry of `getPlugins`, not a plugin id. `scope` lets the
  * UI warn the operator when in-memory backends are running with horizontal
  * scaling.
  */
 export const CacheRuntimeStatsSchema = z.object({
-  pluginId: z.string(),
+  pluginId: z
+    .string()
+    .describe("The active cache backend: the `id` of an entry of cache.getPlugins."),
   keyCount: z.number().int().nonnegative().nullable(),
   sizeBytes: z.number().int().nonnegative().nullable(),
   hits: z.number().int().nonnegative().nullable(),
@@ -72,14 +120,25 @@ export const CacheEntrySummaryDtoSchema = z.object({
 export type CacheEntrySummaryDto = z.infer<typeof CacheEntrySummaryDtoSchema>;
 
 export const ListCacheEntriesInputSchema = z.object({
-  offset: z.number().int().nonnegative().default(0),
-  limit: z.number().int().min(1).max(200),
-  sortBy: z.enum(["biggest", "newest"]),
+  offset: z
+    .number()
+    .int()
+    .nonnegative()
+    .max(1_000_000)
+    .default(0)
+    .describe("Number of entries to skip."),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(200)
+    .default(50)
+    .describe("Maximum number of entries to return."),
+  sortBy: z
+    .enum(["biggest", "newest"])
+    .default("biggest")
+    .describe("Order entries by byte size or by creation time."),
 });
-
-export type ListCacheEntriesInput = z.infer<
-  typeof ListCacheEntriesInputSchema
->;
 
 /**
  * Response DTO for `listEntries`. `supported` is `false` when the active
@@ -95,7 +154,3 @@ export const ListCacheEntriesResultSchema = z.object({
   total: z.number().int().nonnegative().nullable(),
   hasMore: z.boolean(),
 });
-
-export type ListCacheEntriesResult = z.infer<
-  typeof ListCacheEntriesResultSchema
->;

@@ -1,6 +1,6 @@
 ---
 title: Permission mode
-description: The per-conversation approve/auto permission mode, the three gating tiers keyed on a tool's effect, and the invariant that destructive tools can never auto-apply.
+description: The approve and auto modes of a conversation, the three tiers a tool's effect puts it in, and why destructive tools never apply on their own.
 ---
 
 Each chat conversation carries a permission mode, Claude-Code-style, that decides how a non-destructive change a model proposes reaches effect. The mode governs the `mutate` tool branch only: reads always run and destructive tools always require a human approval, regardless of the mode. The default for a new conversation is `approve` (safe-by-default).
@@ -34,12 +34,33 @@ export function decideToolDisposition({
 }
 ```
 
+## One tool, two effects
+
+Some tools are harmless with one input and not with another: renaming an application is a normal change, replacing its roles can take access away. Such a tool stays `mutate` and declares `destructiveWhen`, a check on the input. A call it matches is handled like a destructive one everywhere: a card in both chat modes, a refusal over MCP when the connection only allows non-destructive changes, and a refusal in an unattended run.
+
+```ts
+import { whenInput } from "@checkstack/common";
+
+ai: {
+  label: "Update application",
+  effect: "mutate",
+  destructiveWhen: whenInput({
+    // Name only the fields the check looks at.
+    schema: z.object({ roles: z.unknown().optional() }),
+    is: ({ roles }) => roles !== undefined,
+  }),
+  description: "...",
+}
+```
+
+`aiCallEffect({ tool, input })` in `@checkstack/common` gives the effect of one call. An input the check cannot read counts as destructive. The contract also decides that `healthcheck.testNow` needs a card in `auto` mode when the draft uses a stored secret, runs a script or edits a saved check (`existingConfigurationId`), because the server then fills in the secrets the check has.
+
 ## Security invariant: destructive can never auto-apply
 
 The mode has no parameter into the destructive apply path. It is consulted only on the `mutate` branch, so there is no `(effect, mode)` pair that routes a destructive tool to `auto-apply`. A test asserts that no permission-mode value changes a destructive tool's requirement for a human `applyTool` call, and that `auto-apply` is reachable only via `(mutate, auto)`.
 
 > [!IMPORTANT]
-> Setting a conversation to `auto` only ever skips the human click for non-destructive `mutate` tools. Deletes and other irreversible actions still require explicit confirmation.
+> Setting a conversation to `auto` only ever skips the human click for non-destructive `mutate` calls. Deletes and other irreversible actions still require explicit confirmation.
 
 ## Where the mode lives
 

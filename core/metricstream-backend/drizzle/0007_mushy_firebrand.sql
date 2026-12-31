@@ -1,0 +1,1 @@
+ALTER TABLE "metric_stream_activity" ALTER COLUMN "approx_datapoints_per_minute" SET DATA TYPE double precision;

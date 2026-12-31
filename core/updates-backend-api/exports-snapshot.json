@@ -1,0 +1,13 @@
+{
+  "package": "@checkstack/updates-backend-api",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "UpgradeNotice": "interface",
+      "UpgradeNoticeContext": "interface",
+      "UpgradeNoticeExtensionPoint": "interface",
+      "upgradeNoticeExtensionPoint": "const"
+    }
+  },
+  "patterns": []
+}

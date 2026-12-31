@@ -7,19 +7,40 @@
  * and consistency concerns live in the calling code (the dispatcher and
  * trigger subscriber).
  */
-import { and, desc, eq, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
-import type { Logger, SafeDatabase } from "@checkstack/backend-api";
+import { automationRunsCounter } from "../usage-counter";
+import { toRecord } from "@checkstack/common";
+import {
+  and,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  sql,
+  gte,
+} from "drizzle-orm";
+import type { SafeDatabase } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
+import {
+  normalizeRunSubject,
+  type RunSubject,
+} from "@checkstack/automation-common";
 
 import {
+  automationDwellTimers,
   automationRunState,
   automationRunSteps,
   automationRuns,
   automationWaitLocks,
   automationWakeIndex,
+  automations,
 } from "../schema";
+import { DwellGoneError } from "./types";
 import type {
   CreateRunInput,
   CreateStepInput,
+  QueuedRun,
   CreateWaitLockInput,
   CreateWaitLockWithRefsInput,
   LoadedRun,
@@ -37,6 +58,7 @@ type Schema = {
   automationWaitLocks: typeof automationWaitLocks;
   automationRunState: typeof automationRunState;
   automationWakeIndex: typeof automationWakeIndex;
+  automationDwellTimers: typeof automationDwellTimers;
 };
 
 /** The kind-level wildcard ref for a `${kind}:${id}` ref. */
@@ -46,7 +68,23 @@ function wildcardRefFor(ref: string): string {
   return `${kind}:*`;
 }
 
-const ACTIVE_STATUSES = ["pending", "running", "waiting"] as const;
+/** What a run store announces after a create / status change. */
+export interface RunChange {
+  runId: string;
+  automationId: string;
+  /** The run's context key, else null. */
+  contextKey: string | null;
+  /** Every system the run is or was about. */
+  systemIds: string[];
+  status: "pending" | "running" | "waiting" | "success" | "failed" | "cancelled" | "skipped";
+  /** The masked run error (terminal changes only). */
+  errorMessage?: string | null;
+  /** The trigger event that started the run. */
+  triggerEventId?: string | null;
+}
+
+/** A run that has not ended. */
+export const ACTIVE_RUN_STATUSES = ["pending", "running", "waiting"] as const;
 
 /**
  * Predicate for "active runs of this automation". When `contextKey` is
@@ -61,7 +99,7 @@ function activeRunsPredicate(
 ) {
   const conditions = [
     eq(automationRuns.automationId, automationId),
-    inArray(automationRuns.status, [...ACTIVE_STATUSES]),
+    inArray(automationRuns.status, [...ACTIVE_RUN_STATUSES]),
   ];
   if (contextKey !== undefined) {
     conditions.push(
@@ -71,6 +109,54 @@ function activeRunsPredicate(
     );
   }
   return and(...conditions);
+}
+
+/** Waiting runs of this automation; `contextKey` as in {@link activeRunsPredicate}. */
+function queuedRunsPredicate(automationId: string, contextKey?: string | null) {
+  return and(
+    activeRunsPredicate(automationId, contextKey),
+    eq(automationRuns.status, "pending"),
+  );
+}
+
+/**
+ * The database's clock, as UTC: arrival order across instances. The time of the
+ * statement, so two columns of one insert get the same value; it is sent after
+ * the bucket's lock is held, so the order holds.
+ */
+const queuedNow = sql`(statement_timestamp() AT TIME ZONE 'UTC')`;
+
+/** Delete what a canceled run could continue from. */
+export async function deleteSuspendedState({
+  tx,
+  runIds,
+}: {
+  tx: Pick<SafeDatabase<Schema>, "delete">;
+  runIds: string[];
+}): Promise<void> {
+  if (runIds.length === 0) return;
+  await tx
+    .delete(automationWaitLocks)
+    .where(inArray(automationWaitLocks.runId, runIds));
+  await tx
+    .delete(automationRunState)
+    .where(inArray(automationRunState.runId, runIds));
+}
+
+function toLoadedRun(row: typeof automationRuns.$inferSelect): LoadedRun {
+  return {
+    id: row.id,
+    automationId: row.automationId,
+    triggerId: row.triggerId,
+    triggerEventId: row.triggerEventId,
+    triggerPayload: row.triggerPayload,
+    contextKey: row.contextKey,
+    subject: row.subject === null ? null : normalizeRunSubject(row.subject),
+    status: row.status,
+    errorMessage: row.errorMessage,
+    startedAt: row.startedAt,
+    finishedAt: row.finishedAt,
+  };
 }
 
 export function createRunStore(
@@ -84,25 +170,103 @@ export function createRunStore(
    * boots degrade to no masking.
    */
   secretRegistry?: RunSecretRegistry,
+  /**
+   * Called (fire-and-forget) after a run row is created or changes status,
+   * with the run's systems, its context key and its new status. Lets a consumer refresh the views that list
+   * runs. A throw is swallowed: announcing must never fail the run.
+   */
+  onRunChanged?: (change: RunChange) => void,
 ): RunStore {
+  const announce = (change: RunChange) => {
+    if (!onRunChanged) return;
+    try {
+      onRunChanged(change);
+    } catch (error) {
+      logger?.warn(`automation run change announcement failed: ${String(error)}`);
+    }
+  };
   return {
     async createRun(input: CreateRunInput): Promise<string> {
-      const [row] = await db
-        .insert(automationRuns)
-        .values({
-          automationId: input.automationId,
-          triggerId: input.triggerId,
-          triggerEventId: input.triggerEventId,
-          triggerPayload: input.triggerPayload,
-          contextKey: input.contextKey,
-          status: "running",
-        })
-        .returning({ id: automationRuns.id });
-      if (!row) throw new Error("createRun: insert returned no rows");
+      const subject = normalizeRunSubject(input.subject);
+      const { dwellId, initialState } = input;
+      const status: RunChange["status"] =
+        input.skipped === undefined ? (input.queued ? "pending" : "running") : "skipped";
+      const row = await db.transaction(async (tx) => {
+        if (dwellId !== undefined) {
+          const deleted = await tx
+            .delete(automationDwellTimers)
+            .where(eq(automationDwellTimers.id, dwellId))
+            .returning({ id: automationDwellTimers.id });
+          if (deleted.length === 0) throw new DwellGoneError({ dwellId });
+        }
+        const [inserted] = await tx
+          .insert(automationRuns)
+          .values({
+            automationId: input.automationId,
+            triggerId: input.triggerId,
+            triggerEventId: input.triggerEventId,
+            triggerPayload: input.triggerPayload,
+            triggerPayloadVersion: input.triggerPayloadVersion ?? 1,
+            contextKey: input.contextKey,
+            dispatchKey: input.dispatchKey,
+            subject,
+            systemIds: subject.systems,
+            status,
+            queuedAt: input.queued ? queuedNow : null,
+            queuedEvent: input.queued ?? null,
+            // `runHasStarted` compares it with `queuedAt`: equal until it starts.
+            ...(input.queued || input.skipped !== undefined ? { startedAt: queuedNow } : {}),
+            ...(input.skipped === undefined
+              ? {}
+              : {
+                  errorMessage: input.skipped,
+                  finishedAt: new Date(),
+                }),
+          })
+          .returning({ id: automationRuns.id });
+        if (!inserted) throw new Error("createRun: insert returned no rows");
+        // Nothing to mask yet: the run has not resolved any secret.
+        if (initialState) {
+          await tx.insert(automationRunState).values({
+            runId: inserted.id,
+            scopeSnapshot: initialState.scopeSnapshot,
+            owner: initialState.owner,
+            // The instance's clock, as every later heartbeat: the column has
+            // no zone, so a database default would follow the session's.
+            lastHeartbeatAt: new Date(),
+            updatedAt: new Date(),
+          });
+        }
+        return inserted;
+      });
+      automationRunsCounter.current?.increment();
+      announce({
+        runId: row.id,
+        automationId: input.automationId,
+        triggerEventId: input.triggerEventId ?? null,
+        contextKey: input.contextKey ?? null,
+        systemIds: subject.systems,
+        status,
+        ...(input.skipped === undefined ? {} : { errorMessage: input.skipped }),
+      });
       return row.id;
     },
 
-    async updateRunStatus(runId, status, errorMessage): Promise<void> {
+    async hasRunFor({ automationId, dispatchKey }): Promise<boolean> {
+      const rows = await db
+        .select({ id: automationRuns.id })
+        .from(automationRuns)
+        .where(
+          and(
+            eq(automationRuns.automationId, automationId),
+            eq(automationRuns.dispatchKey, dispatchKey),
+          ),
+        )
+        .limit(1);
+      return rows.length > 0;
+    },
+
+    async updateRunStatus(runId, status, errorMessage): Promise<boolean> {
       const isTerminal =
         status === "success" ||
         status === "failed" ||
@@ -114,16 +278,39 @@ export function createRunStore(
         errorMessage === undefined
           ? null
           : (secretRegistry?.maskText(runId, errorMessage) ?? errorMessage);
-      await db
+      const updatedRows = await db
         .update(automationRuns)
         .set({
           status,
           errorMessage: maskedError,
           finishedAt: isTerminal ? new Date() : null,
         })
-        .where(eq(automationRuns.id, runId));
+        .where(
+          and(
+            eq(automationRuns.id, runId),
+            inArray(automationRuns.status, [...ACTIVE_RUN_STATUSES]),
+          ),
+        )
+        .returning({
+          contextKey: automationRuns.contextKey,
+          systemIds: automationRuns.systemIds,
+          automationId: automationRuns.automationId,
+          triggerEventId: automationRuns.triggerEventId,
+        });
       // Drop the run's accumulated mask set once it is terminal (memory-only).
       if (isTerminal) secretRegistry?.drop(runId);
+      const updated = updatedRows[0];
+      if (!updated) return false;
+      announce({
+        runId,
+        automationId: updated.automationId,
+        contextKey: updated.contextKey,
+        systemIds: updated.systemIds,
+        status,
+        errorMessage: maskedError,
+        triggerEventId: updated.triggerEventId,
+      });
+      return true;
     },
 
     async loadRun(runId: string): Promise<LoadedRun | undefined> {
@@ -133,19 +320,23 @@ export function createRunStore(
         .where(eq(automationRuns.id, runId))
         .limit(1);
       const row = rows[0];
-      if (!row) return undefined;
-      return {
-        id: row.id,
-        automationId: row.automationId,
-        triggerId: row.triggerId,
-        triggerEventId: row.triggerEventId,
-        triggerPayload: row.triggerPayload,
-        contextKey: row.contextKey,
-        status: row.status,
-        errorMessage: row.errorMessage,
-        startedAt: row.startedAt,
-        finishedAt: row.finishedAt,
-      };
+      return row && toLoadedRun(row);
+    },
+
+    async updateRunSubject(runId: string, subject: RunSubject): Promise<void> {
+      const after = normalizeRunSubject(subject);
+      await db
+        .update(automationRuns)
+        .set({
+          subject: after,
+          // The run stays listed for the systems it was about before.
+          ...(after.systems.length > 0
+            ? {
+                systemIds: sql`(SELECT array_agg(DISTINCT id) FROM unnest(${automationRuns.systemIds} || ${sql.param(after.systems, automationRuns.systemIds)}) AS id)`,
+              }
+            : {}),
+        })
+        .where(eq(automationRuns.id, runId));
     },
 
     async countActiveRuns(
@@ -176,33 +367,152 @@ export function createRunStore(
       reason: string,
       contextKey?: string | null,
     ): Promise<string[]> {
+      // The status and the teardown commit together: a wake that sees the
+      // canceled status finds no wait lock, and an execution in progress finds
+      // its state row gone before its next step and stops.
+      const ids = await db.transaction(async (tx) => {
+        const rows = await tx
+          .update(automationRuns)
+          .set({
+            status: "cancelled",
+            errorMessage: reason,
+            finishedAt: new Date(),
+          })
+          .where(activeRunsPredicate(automationId, contextKey))
+          .returning({ id: automationRuns.id });
+        const cancelled = rows.map((r) => r.id);
+        await deleteSuspendedState({ tx, runIds: cancelled });
+        return cancelled;
+      });
+      // The mask sets stay: a canceled run may be in the middle of a step here,
+      // whose output is still stored. Its execution drops them when it stops.
+      return ids;
+    },
+
+    async countQueuedRuns(automationId, contextKey): Promise<number> {
+      const rows = await db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(automationRuns)
+        .where(queuedRunsPredicate(automationId, contextKey));
+      return rows[0]?.count ?? 0;
+    },
+
+    async hasQueueFullRun({ automationId, contextKey, reason }): Promise<boolean> {
+      const oldestWaiting = db
+        .select({ at: sql`min(${automationRuns.queuedAt})` })
+        .from(automationRuns)
+        .where(queuedRunsPredicate(automationId, contextKey));
+      const rows = await db
+        .select({ id: automationRuns.id })
+        .from(automationRuns)
+        .where(
+          and(
+            eq(automationRuns.automationId, automationId),
+            eq(automationRuns.status, "skipped"),
+            eq(automationRuns.errorMessage, reason),
+            contextKey === undefined
+              ? undefined
+              : contextKey === null
+                ? isNull(automationRuns.contextKey)
+                : eq(automationRuns.contextKey, contextKey),
+            gte(automationRuns.startedAt, sql`(${oldestWaiting})`),
+          ),
+        )
+        .limit(1);
+      return rows.length > 0;
+    },
+
+    async recordSkippedEvent(automationId): Promise<void> {
+      // One statement, so events dropped at once on several instances all count.
+      await db
+        .update(automations)
+        .set({
+          skippedCount: sql`${automations.skippedCount} + 1`,
+          lastSkippedAt: new Date(),
+        })
+        .where(eq(automations.id, automationId));
+    },
+
+    async listQueuedContextKeys(automationId) {
+      const rows = await db
+        .selectDistinct({ contextKey: automationRuns.contextKey })
+        .from(automationRuns)
+        .where(queuedRunsPredicate(automationId));
+      return rows.map((row) => row.contextKey);
+    },
+
+    async nextQueuedRun({ automationId, contextKey }): Promise<QueuedRun | undefined> {
+      const [row] = await db
+        .select()
+        .from(automationRuns)
+        .where(queuedRunsPredicate(automationId, contextKey))
+        .orderBy(automationRuns.queuedAt, automationRuns.id)
+        .limit(1);
+      return (
+        row && {
+          ...toLoadedRun(row),
+          triggerPayloadVersion: row.triggerPayloadVersion,
+          queuedEvent: row.queuedEvent,
+        }
+      );
+    },
+
+    async claimQueuedRun({
+      runId,
+      startedAt,
+      triggerPayload,
+      triggerPayloadVersion,
+      initialState,
+    }): Promise<boolean> {
+      const claimed = await db.transaction(async (tx) => {
+        const [row] = await tx
+          .update(automationRuns)
+          .set({ status: "running", startedAt, triggerPayload, triggerPayloadVersion })
+          .where(and(eq(automationRuns.id, runId), eq(automationRuns.status, "pending")))
+          .returning({
+            automationId: automationRuns.automationId,
+            contextKey: automationRuns.contextKey,
+            systemIds: automationRuns.systemIds,
+            triggerEventId: automationRuns.triggerEventId,
+          });
+        if (!row) return;
+        await tx.insert(automationRunState).values({
+          runId,
+          scopeSnapshot: initialState.scopeSnapshot,
+          owner: initialState.owner,
+          lastHeartbeatAt: new Date(),
+          updatedAt: new Date(),
+        });
+        return row;
+      });
+      if (!claimed) return false;
+      announce({ runId, status: "running", ...claimed });
+      return true;
+    },
+
+    async cancelQueuedRuns({ automationId, reason }): Promise<number> {
       const rows = await db
         .update(automationRuns)
-        .set({
-          status: "cancelled",
-          errorMessage: reason,
-          finishedAt: new Date(),
-        })
-        .where(activeRunsPredicate(automationId, contextKey))
-        .returning({ id: automationRuns.id });
-      const ids = rows.map((r) => r.id);
-      // Tear down the cancelled runs' suspension state in the SAME
-      // operation: delete their wait locks and durable run-state so a
-      // later wake (wakeWaitingRuns / delay-expiry / a racing queue job)
-      // can't resurrect a cancelled run. Mirrors the operator cancelRun
-      // path. (resumeRun also guards on status, but cleaning up here stops
-      // the sweeper from even re-ticking an orphaned lock.)
-      if (ids.length > 0) {
-        await db
-          .delete(automationWaitLocks)
-          .where(inArray(automationWaitLocks.runId, ids));
-        await db
-          .delete(automationRunState)
-          .where(inArray(automationRunState.runId, ids));
-        // Drop each run's in-memory mask set (terminal).
-        for (const id of ids) secretRegistry?.drop(id);
+        .set({ status: "cancelled", errorMessage: reason, finishedAt: new Date() })
+        .where(queuedRunsPredicate(automationId))
+        .returning({
+          runId: automationRuns.id,
+          contextKey: automationRuns.contextKey,
+          systemIds: automationRuns.systemIds,
+          triggerEventId: automationRuns.triggerEventId,
+        });
+      for (const row of rows) {
+        announce({ ...row, automationId, status: "cancelled", errorMessage: reason });
       }
-      return ids;
+      return rows.length;
+    },
+
+    async findAutomationsWithQueuedRuns(): Promise<string[]> {
+      const rows = await db
+        .selectDistinct({ automationId: automationRuns.automationId })
+        .from(automationRuns)
+        .where(eq(automationRuns.status, "pending"));
+      return rows.map((row) => row.automationId);
     },
 
     async createStep(input: CreateStepInput): Promise<string> {
@@ -298,11 +608,8 @@ export function createRunStore(
           contextKey: input.contextKey,
           filterTemplate: input.filterTemplate,
           timeoutAt: input.timeoutAt,
-          // Serialisation boundary: UntilWaitConfig is a plain JSON object
-          // but its `condition` union isn't structurally a Record, so cast.
-          waitConfig: input.waitConfig
-            ? (input.waitConfig as unknown as Record<string, unknown>)
-            : undefined,
+          // Serialization boundary: UntilWaitConfig is a plain JSON object.
+          waitConfig: input.waitConfig ? toRecord(input.waitConfig) : undefined,
         })
         .returning({ id: automationWaitLocks.id });
       if (!row) throw new Error("createWaitLock: insert returned no rows");
@@ -323,8 +630,8 @@ export function createRunStore(
             contextKey: input.contextKey,
             filterTemplate: null,
             timeoutAt: input.timeoutAt,
-            // Serialisation boundary — see createWaitLock.
-            waitConfig: input.waitConfig as unknown as Record<string, unknown>,
+            // Serialization boundary — see createWaitLock.
+            waitConfig: toRecord(input.waitConfig),
           })
           .returning({ id: automationWaitLocks.id });
         if (!row) {
@@ -423,6 +730,30 @@ export function createRunStore(
       await db.delete(automationWaitLocks).where(eq(automationWaitLocks.id, id));
     },
 
+    async markWaitLockWoken({ id, wokenAt, payload }) {
+      await db
+        .update(automationWaitLocks)
+        .set({ wokenAt, wakePayload: payload })
+        .where(
+          and(eq(automationWaitLocks.id, id), isNull(automationWaitLocks.wokenAt)),
+        );
+      return this.loadWaitLock(id);
+    },
+
+    async findWokenWaitLocks(): Promise<LoadedWaitLock[]> {
+      const rows = await db
+        .select({ lock: automationWaitLocks })
+        .from(automationWaitLocks)
+        .innerJoin(automationRuns, eq(automationRuns.id, automationWaitLocks.runId))
+        .where(
+          and(
+            isNotNull(automationWaitLocks.wokenAt),
+            eq(automationRuns.status, "waiting"),
+          ),
+        );
+      return rows.map((r) => mapWaitLock(r.lock, logger));
+    },
+
     async sweepExpiredWaitLocks(now: Date): Promise<LoadedWaitLock[]> {
       const rows = await db
         .select()
@@ -460,6 +791,8 @@ function mapWaitLock(
       logger,
       context: `Wait lock ${row.id}`,
     }),
+    wokenAt: row.wokenAt,
+    wakePayload: row.wakePayload,
     createdAt: row.createdAt,
   };
 }

@@ -38,7 +38,7 @@ import { deriveTriggerId, resolveVariableScope } from "@checkstack/automation-co
 // `@checkstack/ui` barrel — the barrel pulls in MonacoEditor which
 // side-effect imports Vite-only `?worker` modules, which break bun's
 // test runner. The helper itself has no DOM/Vite dependencies.
-import { jsonSchemaToTypeScript } from "@checkstack/ui/src/components/CodeEditor/generateTypeDefinitions";
+import { jsonSchemaToTypeScript } from "@checkstack/ui/type-definitions";
 
 export interface GenerateAutomationContextTypesInput {
   /** The automation definition being edited. */

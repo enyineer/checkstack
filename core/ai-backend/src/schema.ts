@@ -117,11 +117,9 @@ export const aiConversations = pgTable(
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
     /**
-     * Soft-delete marker (Phase 7). The user-facing "Delete" action ARCHIVES a
-     * conversation by stamping this column rather than hard-deleting the row, so
-     * the transcript is retained for later abuse introspection. `listConversations`
-     * filters `archivedAt IS NULL`, so archived chats disappear from the sidebar
-     * but the rows (and their messages) live on. Null = active.
+     * Set on chats a 0.x "Delete" only hid. Since 1.0 a delete removes the row,
+     * so nothing sets this anymore; the owner can still list these chats and
+     * restore or delete them. Null = a normal chat.
      */
     archivedAt: timestamp("archived_at"),
     /**
@@ -226,10 +224,20 @@ export const aiToolCalls = pgTable(
      */
     appliedByKind: text("applied_by_kind"),
     appliedById: text("applied_by_id"),
-    /** dryRun preview / execute result snapshot (masked). */
+    /**
+     * What a proposal does (`summary`) and, for a short while after it was
+     * applied, what the call returned as the model may see it (`result`).
+     */
     resultSnapshot: jsonb("result_snapshot").$type<Record<string, unknown>>(),
-    /** The validated, ready-to-apply payload captured at propose time. */
-    proposedPayload: jsonb("proposed_payload").$type<Record<string, unknown>>(),
+    /**
+     * The validated, ready-to-apply payload captured at propose time, sealed
+     * (see `propose-apply/payload-seal.ts`). Only an open proposal has one: it
+     * is cleared once the proposal was applied or expired. An object is a row
+     * a server of an older version wrote.
+     */
+    proposedPayload: jsonb("proposed_payload").$type<
+      string | Record<string, unknown>
+    >(),
     error: text("error"),
     proposedAt: timestamp("proposed_at"),
     appliedAt: timestamp("applied_at"),
@@ -387,15 +395,8 @@ export const aiSkill = pgTable(
   }),
 );
 
-export type AiSpendRow = typeof aiSpend.$inferSelect;
-export type AiSpendInsert = typeof aiSpend.$inferInsert;
 export type AiSkillRow = typeof aiSkill.$inferSelect;
-export type AiSkillInsert = typeof aiSkill.$inferInsert;
 export type AiMemoryRow = typeof aiMemory.$inferSelect;
-export type AiMemoryInsert = typeof aiMemory.$inferInsert;
 export type AiToolCallRow = typeof aiToolCalls.$inferSelect;
-export type AiToolCallInsert = typeof aiToolCalls.$inferInsert;
 export type AiConversationRow = typeof aiConversations.$inferSelect;
-export type AiConversationInsert = typeof aiConversations.$inferInsert;
 export type AiMessageRow = typeof aiMessages.$inferSelect;
-export type AiMessageInsert = typeof aiMessages.$inferInsert;

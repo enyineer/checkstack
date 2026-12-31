@@ -1,6 +1,7 @@
 {
   "name": "@checkstack/integration-backend",
   "version": "0.7.18",
+  "description": "The integrations platform: stores connections and serves the registered integration providers.",
   "license": "Elastic-2.0",
   "type": "module",
   "main": "src/index.ts",
@@ -9,23 +10,23 @@
   },
   "scripts": {
     "typecheck": "tsgo -b",
-    "generate": "drizzle-kit generate",
+    "generate": "checkstack-migrate-generate",
     "lint": "bun run lint:code",
     "lint:code": "eslint . --max-warnings 0",
     "test": "bun test"
   },
   "dependencies": {
-    "@checkstack/integration-common": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
-    "@checkstack/signal-common": "workspace:*",
-    "@checkstack/queue-api": "workspace:*",
+    "@checkstack/command-backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
-    "@checkstack/command-backend": "workspace:*",
-    "@checkstack/secrets-common": "workspace:*",
+    "@checkstack/integration-backend-api": "workspace:*",
+    "@checkstack/integration-common": "workspace:*",
     "@checkstack/secrets-backend": "workspace:*",
+    "@checkstack/secrets-backend-api": "workspace:*",
+    "@checkstack/secrets-common": "workspace:*",
+    "@orpc/server": "1.15.0",
     "drizzle-orm": "^0.45.0",
-    "zod": "^4.2.1",
-    "@orpc/server": "1.15.0"
+    "zod": "^4.2.1"
   },
   "devDependencies": {
     "@checkstack/drizzle-helper": "workspace:*",

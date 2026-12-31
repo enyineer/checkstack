@@ -10,12 +10,14 @@
 import { and, eq, gt, isNull, ne, or, sql } from "drizzle-orm";
 import type {
   EventBus,
+  JobDefinition,
   InstanceRuntime,
-  Logger,
   RpcClient,
   RpcService,
   SafeDatabase,
+  WorkerRegistrar,
 } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { SignalService } from "@checkstack/signal-common";
 import type { QueueManager } from "@checkstack/queue-api";
 import type { InternalSecretsService } from "@checkstack/secrets-backend";
@@ -26,7 +28,7 @@ import {
 } from "./derive";
 import type { SecretResolverService } from "@checkstack/secrets-backend";
 import { createSourceTokenKit, RateLimiter } from "@checkstack/ingest-utils";
-import type { SatelliteCapabilityRegistry } from "@checkstack/satellite-backend";
+import type { SatelliteCapabilityRegistry } from "@checkstack/satellite-backend-api";
 import {
   telemetryContract,
   TELEMETRY_PULL_CAPABILITY_KIND,
@@ -34,11 +36,10 @@ import {
 import * as schema from "./schema";
 import { telemetrySources } from "./schema";
 import { createSourceSecretStore } from "./secrets";
-import {
-  createTelemetryService,
-  type TelemetrySourceLifecycle,
-} from "./service";
-import { createPushTokenVerifier, type PushTokenVerifier } from "./push-tokens";
+import type { TelemetrySourceLifecycle } from "@checkstack/telemetry-backend-api";
+import { createTelemetryService } from "./service";
+import { createPushTokenVerifier } from "./push-tokens";
+import { type PushTokenVerifier } from "@checkstack/telemetry-backend-api";
 import { createTelemetryRouter } from "./router";
 import {
   createWebhookHandler,
@@ -46,17 +47,17 @@ import {
 } from "./webhooks";
 import {
   createPullReconciler,
+  registerPullWork,
   type PullSourceLister,
   type ReconcileSourceRow,
 } from "./reconciler";
 import { createPullRunner, type PullRunStore } from "./runner";
+import type { TelemetrySourceHealthEvent, TelemetrySourceHealthReporter } from "./problems";
 import { createListenerManager, type ListenerStore } from "./listeners";
 import { createSatelliteBindingAuthorizer } from "./satellite/binding-auth-client";
+import { createSatelliteRemovedHandler } from "./satellite/removed";
 import { registerSatellitePullCapability } from "./satellite/setup";
-import type {
-  TelemetrySinkRegistry,
-  TelemetrySourceRegistry,
-} from "./extension-points";
+import type { TelemetrySinkRegistry, TelemetrySourceRegistry } from "./extension-points";
 
 /** FROZEN webhook-secret token prefix. */
 export const TELEMETRY_WEBHOOK_TOKEN_PREFIX = "ckwh_";
@@ -66,6 +67,8 @@ type Db = SafeDatabase<typeof schema>;
 export interface TelemetryTeardown {
   /** Converge every pull schedule (call after plugins are ready). */
   reconcileAll(): Promise<void>;
+  /** A satellite was deleted: its sources cannot run any more, say so. */
+  satelliteRemoved(input: { satelliteId: string }): Promise<void>;
   /** Start pod-local listeners (call after plugins are ready). */
   startListeners(): Promise<void>;
   /**
@@ -94,12 +97,16 @@ export function registerTelemetry({
   signalService,
   eventBus,
   queueManager,
+  registerJob,
+  registerWorker,
   satelliteCapabilities,
   deriveTapPoint,
   secretResolver,
   instanceRuntime,
   internalUrl,
   logger,
+  onSourceHealth,
+  onSourceDeleted,
 }: {
   rpc: RpcService;
   /** S2S client, threaded to the service for team-grant cleanup on delete. */
@@ -111,6 +118,9 @@ export function registerTelemetry({
   signalService: SignalService;
   eventBus: EventBus;
   queueManager: QueueManager;
+  /** `env.registerJob` / `env.registerWorker`: the pull worker and reconcile job. */
+  registerJob: (job: JobDefinition) => void;
+  registerWorker: WorkerRegistrar;
   /** Which instance this backend runs as; gates pod-local listeners on a
    * namespaced secondary instance (port isolation). */
   instanceRuntime: InstanceRuntime;
@@ -124,6 +134,13 @@ export function registerTelemetry({
   /** Internal URL for the caller-scoped satellite-binding gate re-entry. */
   internalUrl: string;
   logger: Logger;
+  /**
+   * Source-health edges (failing / recovered) of EVERY run path, for the
+   * "Telemetry source failing" problem. Best-effort: errors are logged.
+   */
+  onSourceHealth?: TelemetrySourceHealthReporter;
+  /** A source was deleted (its problems go with it). Best-effort. */
+  onSourceDeleted?: (args: { sourceId: string }) => Promise<void>;
 }): TelemetryTeardown {
   const webhookKit = createSourceTokenKit({
     prefix: TELEMETRY_WEBHOOK_TOKEN_PREFIX,
@@ -131,6 +148,18 @@ export function registerTelemetry({
   const secretStore = createSourceSecretStore({ internalSecrets });
   // Shared pod-local soft limiter for the webhook endpoint (keyed per instance).
   const webhookRateLimiter = new RateLimiter();
+
+  /** Report a health edge without ever failing the run that observed it. */
+  const reportHealth = async (event: TelemetrySourceHealthEvent): Promise<void> => {
+    if (!onSourceHealth) return;
+    try {
+      await onSourceHealth(event);
+    } catch (error) {
+      logger.warn(
+        `telemetry: reporting source health for ${event.sourceId} failed: ${String(error)}`,
+      );
+    }
+  };
 
   /**
    * Shared failure bookkeeping used by the pull runner and listener manager.
@@ -158,7 +187,9 @@ export function registerTelemetry({
       .returning({
         consecutiveFailures: telemetrySources.consecutiveFailures,
       });
-    return { consecutiveFailures: updated?.consecutiveFailures ?? 0 };
+    const consecutiveFailures = updated?.consecutiveFailures ?? 0;
+    await reportHealth({ sourceId, condition: "failing", consecutiveFailures, error });
+    return { consecutiveFailures };
   }
 
   // Pull scheduling: DB-backed lister + run store, the runner, then the
@@ -229,11 +260,15 @@ export function registerTelemetry({
           ),
         )
         .returning({ id: telemetrySources.id });
-      if (recovered.length > 0) return { recovered: true };
-      // Already healthy: just stamp the run time (no counter change needed).
+      if (recovered.length > 0) {
+        await reportHealth({ sourceId, condition: "recovered" });
+        return { recovered: true };
+      }
+      // No failures to reset: stamp the run time. An error noted without a
+      // failed run (a missing signing key) is over too.
       await db
         .update(telemetrySources)
-        .set({ lastRunAt: at, updatedAt: at })
+        .set({ lastRunAt: at, lastError: null, updatedAt: at })
         .where(eq(telemetrySources.id, sourceId));
       return { recovered: false };
     },
@@ -288,7 +323,6 @@ export function registerTelemetry({
   const reconciler = createPullReconciler({
     queueManager,
     lister,
-    runner,
     sourceRegistry,
     logger,
   });
@@ -303,6 +337,8 @@ export function registerTelemetry({
           enabled: telemetrySources.enabled,
           config: telemetrySources.config,
           bindings: telemetrySources.bindings,
+          consecutiveFailures: telemetrySources.consecutiveFailures,
+          lastRunAt: telemetrySources.lastRunAt,
         })
         .from(telemetrySources)
         .where(eq(telemetrySources.enabled, true));
@@ -315,6 +351,8 @@ export function registerTelemetry({
           enabled: telemetrySources.enabled,
           config: telemetrySources.config,
           bindings: telemetrySources.bindings,
+          consecutiveFailures: telemetrySources.consecutiveFailures,
+          lastRunAt: telemetrySources.lastRunAt,
         })
         .from(telemetrySources)
         .where(eq(telemetrySources.id, sourceId))
@@ -324,6 +362,9 @@ export function registerTelemetry({
     // The listener store's markFailure is void; drop the shared count return.
     markFailure: async (input) => {
       await markFailure(input);
+    },
+    markListening: async (input) => {
+      await runStore.markSuccess(input);
     },
   };
 
@@ -335,6 +376,18 @@ export function registerTelemetry({
     instanceRuntime,
     eventBus,
     logger,
+  });
+
+  // An uninstalled plugin's source type must stop mattering at once: its
+  // running listeners stop and the derive dispatcher forgets cached instances
+  // of it. (Pull runs and webhooks already skip an unknown type.)
+  sourceRegistry.onRemoved(({ sourceTypeId }) => {
+    deriveDispatcher.invalidate();
+    void listenerManager.stopForType({ sourceTypeId }).catch((error: unknown) => {
+      logger.warn(
+        `telemetry: stopping listeners of removed source type ${sourceTypeId} failed: ${String(error)}`,
+      );
+    });
   });
 
   const service = createTelemetryService({
@@ -353,12 +406,19 @@ export function registerTelemetry({
     // SSRF-pivot guard for a caller-supplied satelliteId (re-enters getSatellite
     // as the caller over the internal URL, same convention as metricstream).
     assertSatelliteBindable: createSatelliteBindingAuthorizer({ internalUrl }),
+    onSourceDeleted: async ({ sourceId }) => {
+      try {
+        await onSourceDeleted?.({ sourceId });
+      } catch (error) {
+        logger.warn(`telemetry: removing problems of deleted source ${sourceId} failed: ${String(error)}`);
+      }
+    },
     // Low-latency satellite re-push on a source CRUD that touches a bound
     // instance; the satellite's reconnect re-push is the convergence backstop.
     satellitePush: {
       notifyConfigChanged: ({ satelliteId }) =>
         satelliteCapabilities.notifyCapabilityConfigChanged({
-          kind: TELEMETRY_PULL_CAPABILITY_KIND,
+          capabilityId: TELEMETRY_PULL_CAPABILITY_KIND,
           satelliteId,
         }),
     },
@@ -375,16 +435,17 @@ export function registerTelemetry({
     secretStore,
     secretResolver,
     logger,
+    reportHealth,
   });
 
   // Push-token verifier: the READ side endpoint-owning plugins consume through
   // `telemetryPushTokenVerifierRef` to authenticate presented push tokens.
   const pushTokenVerifier = createPushTokenVerifier({ db, logger });
 
-  rpc.registerRouter(createTelemetryRouter({ service }), telemetryContract);
+  rpc.registerRouter({ router: createTelemetryRouter({ service }), contract: telemetryContract });
 
-  rpc.registerHttpHandler(
-    createWebhookHandler({
+  rpc.registerHttpHandler({
+    handler: createWebhookHandler({
       loadSource: async (sourceId) => {
         const [row] = await db
           .select({
@@ -394,11 +455,15 @@ export function registerTelemetry({
             bindings: telemetrySources.bindings,
             enabled: telemetrySources.enabled,
             webhookSecretHash: telemetrySources.webhookSecretHash,
+            lastError: telemetrySources.lastError,
           })
           .from(telemetrySources)
           .where(eq(telemetrySources.id, sourceId))
           .limit(1);
         return row ?? null;
+      },
+      recordDelivery: async (input) => {
+        await runStore.markSuccess(input);
       },
       sourceRegistry,
       sinkRegistry,
@@ -426,18 +491,25 @@ export function registerTelemetry({
       rateLimiter: webhookRateLimiter,
       logger,
     }),
-    TELEMETRY_WEBHOOK_PATH_PREFIX,
+    path: TELEMETRY_WEBHOOK_PATH_PREFIX,
+  }
   );
 
   // Register the pull + reconcile consumers and the recurring reconcile job.
-  void reconciler.start().catch((error: unknown) => {
-    logger.warn(
-      `telemetry: failed to start pull reconciler: ${String(error)}`,
-    );
+  registerPullWork({
+    registerJob,
+    registerWorker,
+    reconciler,
+    runner,
+    listNames: () =>
+      db
+        .select({ id: schema.telemetrySources.id, name: schema.telemetrySources.name })
+        .from(schema.telemetrySources),
   });
 
   return {
     reconcileAll: () => reconciler.reconcileAll(),
+    satelliteRemoved: createSatelliteRemovedHandler({ db, reportHealth, logger }),
     startListeners: () => listenerManager.start(),
     pushTokenVerifier,
     sourceLifecycle: service,

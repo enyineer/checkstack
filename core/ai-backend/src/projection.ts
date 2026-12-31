@@ -1,19 +1,38 @@
 import { z } from "zod";
 import {
-  qualifyAccessRuleId,
+  CALL_FACT_KEYS,
+  readPreviewPath,
+  renderPreviewSummary,
   replaceAiToolPlaceholders,
+  resolveProcedureGate,
+  toJsonSchema,
+  isMessageRef,
+  type AiPreviewSpec,
+  type Text,
 } from "@checkstack/common";
+import {
+  computeFieldDiff,
+  type AiToolTeamGate,
+  type JsonSchemaNode,
+} from "@checkstack/ai-common";
 import type {
   AccessRule,
+  ProcedureWithMeta,
   AiProcedureExposure,
   ProcedureMetadata,
 } from "@checkstack/common";
 import { isContractProcedure } from "@orpc/contract";
 import type { AnyContractProcedure } from "@orpc/contract";
-import type { RegisteredAiTool } from "./tool-registry";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import { callPluginProcedure } from "./rpc-call";
 import { validateToolInput } from "./tool-input";
-import { ToolValidationError } from "./propose-apply/validation-error";
+import { AUTH_RECORD_TYPES, namePreview, type NamingContext } from "./preview-names";
+import { ToolValidationError } from "@checkstack/ai-backend-api";
+import {
+  collectRegistryConfigFields,
+  validateRegistryConfigs,
+  type RegistryConfigValidators,
+} from "./registry-config-validation";
 
 /** The `effect` variant of {@link AiProcedureExposure}: a procedure that becomes a tool. */
 export type AiToolExposure = Extract<AiProcedureExposure, { effect: unknown }>;
@@ -35,23 +54,97 @@ const ProjectResultSchema = z.custom<(output: unknown) => unknown>(
   (value) => typeof value === "function",
   "projectResult must be a function",
 );
+const DestructiveWhenSchema = z.custom<(input: unknown) => boolean>(
+  (value) => typeof value === "function",
+  "destructiveWhen must be a function",
+);
 
 /**
  * Runtime validation of a contract's `ai` metadata. The contract type already
  * constrains it, but the registry walks contracts loaded from runtime-installed
  * plugins, so the shape is verified (never trusted) before a tool is built.
  */
+const PreviewSchema = z.object({
+  summary: z.string().trim().min(1),
+  current: z
+    .object({
+      procedure: z.string().min(1),
+      args: z.record(z.string(), z.string()),
+      match: z.object({ field: z.string(), input: z.string() }).optional(),
+      notFound: z.string().trim().min(1),
+    })
+    .optional(),
+  diff: z.record(z.string(), z.string()).optional(),
+});
+
+const NameSpecSchema = z.union([
+  z.strictObject({ noun: z.string().optional(), resource: z.string().min(1) }),
+  z.strictObject({
+    noun: z.string().optional(),
+    resourceFrom: z.string().min(1),
+    types: z.record(z.string(), z.string()).optional(),
+  }),
+  z.strictObject({
+    noun: z.string().optional(),
+    read: z.strictObject({
+      procedure: z.string().min(1),
+      plugin: z.string().min(1).optional(),
+      args: z.record(z.string(), z.string()).optional(),
+      input: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional(),
+      each: z
+        .strictObject({
+          procedure: z.string().min(1),
+          plugin: z.string().min(1).optional(),
+          arg: z.string().min(1),
+        })
+        .optional(),
+      paging: z.enum(["offset", "cursor"]).optional(),
+      partial: z.literal(true).optional(),
+      items: z.string().optional(),
+      match: z.string().optional(),
+      label: z.string().optional(),
+    }),
+  }),
+  z.strictObject({ noun: z.string().optional(), readable: z.literal(true) }),
+  z.strictObject({ noun: z.string().optional(), internal: z.literal(true) }),
+]);
+
+/** A required human label: a non-empty string or a message ref. */
+const LabelSchema = z.union([
+  z.string().trim().min(1),
+  z.custom<Text>((value) => isMessageRef(value)),
+]);
+
 export const AiExposureSchema = z.union([
   z.object({
+    label: LabelSchema,
     effect: AiEffectSchema,
     description: z.string().trim().min(1),
-    name: z.string().min(1).optional(),
+    id: z.string().min(1).optional(),
     transports: AiTransportsSchema.optional(),
     core: z.boolean().optional(),
+    callAssistant: z.literal(true).optional(),
+    callAssistantFirst: z.literal(true).optional(),
+    callAssistantFacts: z
+      .record(z.string().min(1), z.enum(CALL_FACT_KEYS))
+      .optional(),
+    callAssistantNameLookup: z
+      .strictObject({
+        fact: z.enum(CALL_FACT_KEYS),
+        variable: z.string().min(1),
+        input: z.string().min(1),
+        items: z.string().min(1),
+        id: z.string().min(1),
+        name: z.string().min(1),
+      })
+      .optional(),
     projectResult: ProjectResultSchema.optional(),
+    preview: PreviewSchema.optional(),
+    names: z.record(z.string(), NameSpecSchema).optional(),
+    destructiveWhen: DestructiveWhenSchema.optional(),
   }),
   z.object({ exclude: z.string().trim().min(1) }),
-  z.object({ coveredBy: z.string().trim().min(1) }),
+  z.object({ handTool: z.object({ id: z.string().trim().min(1) }) }),
 ]);
 
 /** One procedure that is projected into a tool. */
@@ -62,12 +155,12 @@ export interface ProjectedToolSpec {
   exposure: AiToolExposure;
 }
 
-/** A `coveredBy` declaration awaiting validation against the registered tools. */
-export interface CoveredByDeclaration {
+/** A `handTool` declaration awaiting validation against the registered tools. */
+export interface HandToolDeclaration {
   pluginId: string;
   procedureKey: string;
   /** The hand-authored tool name the contract says covers this procedure. */
-  coveredBy: string;
+  handTool: string;
 }
 
 /** A procedure whose `ai` metadata could not be used. */
@@ -79,7 +172,7 @@ export interface InvalidExposure {
 
 export interface CollectedExposures {
   projections: ProjectedToolSpec[];
-  coveredBy: CoveredByDeclaration[];
+  handTools: HandToolDeclaration[];
   invalid: InvalidExposure[];
 }
 
@@ -91,14 +184,15 @@ export function projectedToolName({
 }: {
   pluginId: string;
   procedureKey: string;
-  exposure: Pick<AiToolExposure, "name">;
+  exposure: Pick<AiToolExposure, "id">;
 }): string {
-  return exposure.name ?? `${pluginId}.${procedureKey}`;
+  return exposure.id ?? `${pluginId}.${procedureKey}`;
 }
 
 /**
  * Walk every plugin contract and sort each procedure's `ai` metadata into the
- * three outcomes: projected into a tool, covered by a hand-authored tool, or
+ * three outcomes: projected into a tool, covered by a hand-authored tool (typed
+ * `handTool` ref), or
  * invalid (malformed metadata, or exposure declared on a procedure that is never
  * exposed). `exclude` procedures and procedures without `ai` produce nothing.
  */
@@ -107,7 +201,7 @@ export function collectContractExposures({
 }: {
   contracts: ReadonlyMap<string, unknown>;
 }): CollectedExposures {
-  const out: CollectedExposures = { projections: [], coveredBy: [], invalid: [] };
+  const out: CollectedExposures = { projections: [], handTools: [], invalid: [] };
   for (const [pluginId, contract] of contracts) {
     if (typeof contract !== "object" || contract === null) continue;
     for (const [procedureKey, procedure] of Object.entries(contract)) {
@@ -129,11 +223,11 @@ export function collectContractExposures({
       }
       const exposure = parsed.data;
       if ("exclude" in exposure) continue;
-      if ("coveredBy" in exposure) {
-        out.coveredBy.push({
+      if ("handTool" in exposure) {
+        out.handTools.push({
           pluginId,
           procedureKey,
-          coveredBy: exposure.coveredBy,
+          handTool: exposure.handTool.id,
         });
         continue;
       }
@@ -143,6 +237,17 @@ export function collectContractExposures({
           procedureKey,
           reason: `a ${meta.userType} procedure is never exposed as a tool`,
         });
+        continue;
+      }
+      const previewProblem =
+        "preview" in exposure && exposure.preview
+          ? checkPreviewAgainstContract({
+              preview: exposure.preview,
+              contract: contract as Record<string, unknown>,
+            })
+          : undefined;
+      if (previewProblem !== undefined) {
+        out.invalid.push({ pluginId, procedureKey, reason: previewProblem });
         continue;
       }
       out.projections.push({
@@ -155,6 +260,52 @@ export function collectContractExposures({
     }
   }
   return out;
+}
+
+/**
+ * The preview's `current.procedure` must be a READ procedure of the same
+ * contract, and every key of `current.args` a field of its input, so a renamed
+ * procedure or field fails the surface guard (and logs at boot) instead of
+ * failing at the first dry run.
+ */
+function checkPreviewAgainstContract({
+  preview,
+  contract,
+}: {
+  preview: AiPreviewSpec;
+  contract: Record<string, unknown>;
+}): string | undefined {
+  if (preview.current === undefined) return undefined;
+  const target = contract[preview.current.procedure];
+  if (!isContractProcedure(target)) {
+    return `ai.preview.current.procedure "${preview.current.procedure}" is not a procedure of this contract`;
+  }
+  const def = (target as unknown as { "~orpc": ProjectableProcedureDef })[
+    "~orpc"
+  ];
+  if (def.meta?.operationType !== "query") {
+    return `ai.preview.current.procedure "${preview.current.procedure}" must be a read (query) procedure`;
+  }
+  if (def.inputSchema !== undefined) {
+    let properties: string[] | undefined;
+    try {
+      const json = z.toJSONSchema(def.inputSchema, {
+        io: "input",
+        unrepresentable: "any",
+      }) as { properties?: Record<string, unknown> };
+      properties = json.properties ? Object.keys(json.properties) : undefined;
+    } catch {
+      properties = undefined;
+    }
+    if (properties !== undefined) {
+      for (const field of Object.keys(preview.current.args)) {
+        if (!properties.includes(field)) {
+          return `ai.preview.current.args names "${field}", which is not an input field of ${preview.current.procedure}`;
+        }
+      }
+    }
+  }
+  return undefined;
 }
 
 /** Name of the single field a wrapped (non-object) procedure input travels in. */
@@ -254,16 +405,144 @@ function firstSentence(description: string): string {
  * zod-validates the input and previews the validated payload; a plugin that
  * wants a richer diff authors a hand-authored tool instead.
  */
-export function buildProjectedTool({
+/**
+ * The team-grant gate of a procedure, derived from its contract exactly as the
+ * frontend derives its button gate (`resolveProcedureGate`). Undefined for
+ * global-only procedures, whose tool needs the global rule.
+ */
+export function deriveTeamGate({
+  procedure,
+}: {
+  procedure: AnyContractProcedure;
+}): AiToolTeamGate | undefined {
+  const rules = (procedure as unknown as { "~orpc": ProjectableProcedureDef })[
+    "~orpc"
+  ].meta?.access;
+  if (!rules || rules.length === 0) return undefined;
+  const gate = resolveProcedureGate({
+    procedure: procedure as unknown as ProcedureWithMeta,
+  });
+  if (gate.kind === "noRule" || gate.kind === "global") return undefined;
+  const rule = gate.accessRule;
+  return {
+    ruleId: rule.qualifiedId,
+    objectType: gate.objectType,
+    action: gate.action,
+  };
+}
+
+/** Every resource type a card can name: the team-scoped ones of all contracts, and auth's records. */
+export function collectNamedResourceTypes({
+  contracts,
+}: {
+  contracts: ReadonlyMap<string, unknown>;
+}): Set<string> {
+  const types = new Set<string>(AUTH_RECORD_TYPES);
+  for (const [pluginId, contract] of contracts) {
+    if (typeof contract !== "object" || contract === null) continue;
+    for (const procedure of Object.values(contract)) {
+      if (!isContractProcedure(procedure)) continue;
+      for (const type of instanceTargets({ procedure, pluginId }).values()) {
+        types.add(type);
+      }
+    }
+  }
+  return types;
+}
+
+/** Input path -> resource type, as the procedure's `instanceAccess` checks it. */
+function instanceTargets({
+  procedure,
+  pluginId,
+}: {
+  procedure: AnyContractProcedure;
+  pluginId: string;
+}): Map<string, string> {
+  const meta = (procedure as unknown as { "~orpc": ProjectableProcedureDef })["~orpc"].meta;
+  const access = meta?.instanceAccess;
+  const resource = meta?.access?.[0]?.resource;
+  const own = resource === undefined ? undefined : `${pluginId}.${resource}`;
+  const targets = new Map<string, string>();
+  if (!access) return targets;
+  if (access.by === "id" && own) targets.set(access.idParam, own);
+  if (access.by === "bulk" && own) targets.set(access.idsParam, own);
+  if (access.by === "parent") targets.set(access.idParam, access.type);
+  if (access.by === "create" && access.parent) {
+    targets.set(access.parent.idParam, access.parent.type);
+  }
+  return targets;
+}
+
+/** Input path -> resource type, from the `x-resource` hints of the input schema. */
+export function resourceHints({ schema }: { schema: z.ZodType<unknown> }): Map<string, string> {
+  const hints = new Map<string, string>();
+  const visit = (node: unknown, path: string): void => {
+    if (typeof node !== "object" || node === null) return;
+    const { properties, items, anyOf, oneOf, allOf } = node as JsonSchemaNode;
+    const type = (node as JsonSchemaNode)["x-resource"]?.type;
+    if (type && path !== "") hints.set(path, type);
+    for (const [key, child] of Object.entries(properties ?? {})) {
+      visit(child, path === "" ? key : `${path}.${key}`);
+    }
+    visit(items, path);
+    for (const branch of anyOf ?? oneOf ?? allOf ?? []) visit(branch, path);
+  };
+  try {
+    visit(toJsonSchema(schema, { io: "input" }), "");
+  } catch {
+    // Not expressible as JSON Schema: no hints.
+  }
+  return hints;
+}
+
+export function namingContextOf({
   procedure,
   pluginId,
   procedureKey,
   exposure,
+  resourceTypes,
 }: {
   procedure: AnyContractProcedure;
   pluginId: string;
   procedureKey: string;
   exposure: AiToolExposure;
+  resourceTypes: ReadonlySet<string>;
+}): NamingContext {
+  const def = (procedure as unknown as { "~orpc": ProjectableProcedureDef })["~orpc"];
+  const plan = planProjectedInput({ schema: def.inputSchema });
+  return {
+    pluginId,
+    procedureKey,
+    names: exposure.effect === "read" ? undefined : exposure.names,
+    hints: resourceHints({ schema: plan.schema }),
+    targets: instanceTargets({ procedure, pluginId }),
+    resourceTypes,
+  };
+}
+
+export function buildProjectedTool({
+  procedure,
+  pluginId,
+  procedureKey,
+  exposure,
+  apiVersion,
+  registryValidators,
+  resourceTypes = new Set(AUTH_RECORD_TYPES),
+}: {
+  procedure: AnyContractProcedure;
+  pluginId: string;
+  procedureKey: string;
+  exposure: AiToolExposure;
+  /** Resource types a card can name by field name (see {@link collectNamedResourceTypes}). */
+  resourceTypes?: ReadonlySet<string>;
+  /** Contract version the tool calls (the plugin's current version; default 1). */
+  apiVersion?: number;
+  /**
+   * Validators of the opaque plugin configs (`registryConfig` markers) the
+   * dry run checks against the part schema. Absent: those configs are only
+   * checked as objects.
+   */
+  registryValidators?: RegistryConfigValidators;
 }): RegisteredAiTool {
   if (!isContractProcedure(procedure)) {
     throw new Error(
@@ -275,44 +554,208 @@ export function buildProjectedTool({
   ];
   const accessRules: AccessRule[] = def.meta?.access ?? [];
   const requiredAccessRules = accessRules.map((rule) =>
-    qualifyAccessRuleId({ pluginId }, rule),
+    rule.qualifiedId,
   );
   const plan = planProjectedInput({ schema: def.inputSchema });
   const input = plan.schema;
+  const destructiveWhen =
+    exposure.effect === "read" ? undefined : exposure.destructiveWhen;
+  const teamGate = deriveTeamGate({ procedure });
 
   const tool: RegisteredAiTool = {
-    name: projectedToolName({ pluginId, procedureKey, exposure }),
-    description: exposure.description,
+    id: projectedToolName({ pluginId, procedureKey, exposure }),
+    description: def.meta?.deprecated
+      ? `DEPRECATED, avoid this tool${def.meta.deprecated.use ? ` and use ${def.meta.deprecated.use} instead` : ""}. ${exposure.description}`
+      : exposure.description,
+    label: exposure.label,
     effect: exposure.effect,
+    // The contract's check sees the procedure's own input, not the wrapper.
+    destructiveWhen: destructiveWhen
+      ? (toolInput) =>
+          destructiveWhen(unwrapProjectedInput({ plan, input: toolInput }))
+      : undefined,
     input,
     output: def.outputSchema,
     requiredAccessRules,
+    teamGate,
+    interactiveOnly: def.meta?.interactiveOnly,
     transports: exposure.transports,
     core: exposure.core,
+    callAssistant: exposure.effect === "read" ? exposure.callAssistant : undefined,
+    callAssistantFirst:
+      exposure.effect === "read" ? exposure.callAssistantFirst : undefined,
+    callAssistantFacts:
+      exposure.effect === "read" ? exposure.callAssistantFacts : undefined,
+    callAssistantNameLookup:
+      exposure.effect === "read" ? exposure.callAssistantNameLookup : undefined,
     projectResult: exposure.projectResult,
     execute: ({ input: toolInput, rpcClient }) =>
       callPluginProcedure({
         rpcClient,
         pluginId,
         procedureKey,
+        apiVersion,
         input: unwrapProjectedInput({ plan, input: toolInput }),
       }),
   };
 
   if (exposure.effect !== "read") {
-    tool.dryRun = ({ input: toolInput }) => {
+    const preview = exposure.preview;
+    // Only an object input keeps its paths (a wrapped value has no config).
+    const registryConfigFields =
+      plan.kind === "object"
+        ? collectRegistryConfigFields({ schema: def.inputSchema })
+        : [];
+    const naming = namingContextOf({
+      procedure,
+      pluginId,
+      procedureKey,
+      exposure,
+      resourceTypes,
+    });
+    tool.dryRun = async ({ input: toolInput, rpcClient }) => {
       const validated = validateToolInput({ schema: input, input: toolInput });
       if (!validated.success) {
-        throw new ToolValidationError(
-          `Invalid input for ${pluginId}.${procedureKey}.`,
-          validated.issues,
-        );
+        throw new ToolValidationError({
+          message: `Invalid input for ${pluginId}.${procedureKey}.`,
+          issues: validated.issues,
+        });
       }
-      return Promise.resolve({
-        summary: firstSentence(exposure.description),
-        payload: validated.data,
+      if (registryValidators && registryConfigFields.length > 0) {
+        const configIssues = await validateRegistryConfigs({
+          fields: registryConfigFields,
+          input: validated.data,
+          validators: registryValidators,
+        });
+        if (configIssues.length > 0) {
+          throw new ToolValidationError({
+            message: `Invalid config for ${pluginId}.${procedureKey}.`,
+            issues: configIssues,
+          });
+        }
+      }
+      const current =
+        preview?.current === undefined
+          ? undefined
+          : await loadCurrent({
+              current: preview.current,
+              input: validated.data,
+              rpcClient,
+              pluginId,
+              apiVersion,
+            });
+      return buildCardPreview({
+        preview,
+        fallbackSummary: firstSentence(exposure.description),
+        input: validated.data,
+        current,
+        context: naming,
+        rpcClient,
       });
     };
   }
   return tool;
+}
+
+/**
+ * The confirm card of a validated call. It never shows a record id: the
+ * summary, the changes and (through `names`) the rows use the records' names.
+ */
+export async function buildCardPreview({
+  preview,
+  fallbackSummary,
+  input,
+  current,
+  context,
+  rpcClient,
+}: {
+  preview: AiPreviewSpec | undefined;
+  /** Used when the procedure declares no preview. */
+  fallbackSummary: string;
+  input: unknown;
+  current: unknown;
+  context: NamingContext;
+  rpcClient: Parameters<typeof namePreview>[0]["rpcClient"];
+}) {
+  const named = await namePreview({ input, current, context, rpcClient });
+  return {
+    summary:
+      preview === undefined
+        ? fallbackSummary
+        : renderPreviewSummary({
+            template: preview.summary,
+            input: named.input,
+            current: named.current,
+          }),
+    payload: input,
+    diff: buildPreviewDiff({ diff: preview?.diff, input, current }),
+    names: named.byId,
+  };
+}
+
+/**
+ * Load the object a mutating call changes (through the user-scoped client, so a
+ * caller who cannot read it gets the same "not found" as everyone else), for the
+ * confirm card's name and before -> after diff.
+ */
+async function loadCurrent({
+  current,
+  input,
+  rpcClient,
+  pluginId,
+  apiVersion,
+}: {
+  current: NonNullable<AiPreviewSpec["current"]>;
+  input: unknown;
+  rpcClient: Parameters<typeof callPluginProcedure>[0]["rpcClient"];
+  pluginId: string;
+  apiVersion?: number;
+}): Promise<unknown> {
+  const args = Object.fromEntries(
+    Object.entries(current.args).map(([field, path]) => [
+      field,
+      readPreviewPath({ root: input, path }),
+    ]),
+  );
+  const result = await callPluginProcedure({
+    rpcClient,
+    pluginId,
+    procedureKey: current.procedure,
+    apiVersion,
+    input: Object.keys(args).length === 0 ? undefined : args,
+  });
+  const found =
+    current.match !== undefined && Array.isArray(result)
+      ? result.find(
+          (item: unknown) =>
+            readPreviewPath({ root: item, path: current.match?.field ?? "" }) ===
+            readPreviewPath({ root: input, path: current.match?.input ?? "" }),
+        )
+      : result;
+  if (found === undefined || found === null) {
+    throw new Error(current.notFound);
+  }
+  return found;
+}
+
+/** before -> after over the declared fields; a field the call omits keeps its current value. */
+function buildPreviewDiff({
+  diff,
+  input,
+  current,
+}: {
+  diff: Record<string, string> | undefined;
+  input: unknown;
+  current: unknown;
+}) {
+  if (diff === undefined) return;
+  const before: Record<string, unknown> = {};
+  const after: Record<string, unknown> = {};
+  for (const [field, inputPath] of Object.entries(diff)) {
+    const existing = readPreviewPath({ root: current, path: field });
+    const next = readPreviewPath({ root: input, path: inputPath });
+    before[field] = existing;
+    after[field] = next === undefined ? existing : next;
+  }
+  return computeFieldDiff({ before, after });
 }

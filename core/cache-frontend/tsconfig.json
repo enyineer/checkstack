@@ -1,7 +1,8 @@
 {
   "extends": "@checkstack/tsconfig/frontend.json",
   "include": [
-    "src"
+    "src",
+    "stories"
   ],
   "references": [
     {
@@ -14,7 +15,7 @@
       "path": "../frontend-api"
     },
     {
-      "path": "../infrastructure-common"
+      "path": "../test-utils-frontend"
     },
     {
       "path": "../ui"

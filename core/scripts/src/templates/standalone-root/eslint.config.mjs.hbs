@@ -1,11 +1,15 @@
 import js from "@eslint/js";
 import tseslint from "typescript-eslint";
 import reactHooks from "eslint-plugin-react-hooks";
+import checkstack from "@checkstack/eslint-plugin";
 
 // Standalone Checkstack plugin lint config. Mirrors the subset of the
 // monorepo's rules that apply to plugin source. The monorepo-only custom
 // `checkstack/*` rules and the project-references plumbing are intentionally
-// omitted - they depend on the monorepo's internal tooling.
+// omitted - they depend on the monorepo's internal tooling. The published
+// `@checkstack/eslint-plugin` is applied to the frontend {{#if singlePackage}}part (`src/frontend`){{else}}package{{/if}} only: its
+// Porcelain visual rules flag Tailwind classes that break the app's flat,
+// token-based look (gradients, shadows, palette colours, ...).
 export default tseslint.config(
   {
     ignores: [
@@ -20,6 +24,10 @@ export default tseslint.config(
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
+  {
+    ...checkstack.configs.recommended,
+    files: ["packages/{{#if singlePackage}}*/src/frontend{{else}}*-frontend{{/if}}/**/*.{ts,tsx}"],
+  },
   {
     plugins: {
       "react-hooks": reactHooks,

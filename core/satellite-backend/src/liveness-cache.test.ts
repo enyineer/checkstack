@@ -15,16 +15,25 @@ function fakeProvider(overrides: Partial<CacheProvider> = {}): {
   const store = new Map<string, unknown>();
   const ttls = new Map<string, number | undefined>();
   const provider: CacheProvider = {
-    get: async <T>(key: string) => (store.get(key) as T) ?? undefined,
-    set: async <T>(key: string, value: T, ttlMs?: number) => {
+    get: async <T>({ key }: { key: string }) =>
+      (store.get(key) as T) ?? undefined,
+    set: async <T>({
+      key,
+      value,
+      ttlMs,
+    }: {
+      key: string;
+      value: T;
+      ttlMs?: number;
+    }) => {
       store.set(key, value);
       ttls.set(key, ttlMs);
     },
-    delete: async (key: string) => {
+    delete: async ({ key }: { key: string }) => {
       store.delete(key);
     },
     deleteByPrefix: async () => 0,
-    has: async (key: string) => store.has(key),
+    has: async ({ key }: { key: string }) => store.has(key),
     ...overrides,
   };
   return { provider, store, ttls };

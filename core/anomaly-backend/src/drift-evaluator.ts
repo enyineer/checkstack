@@ -1,7 +1,6 @@
-import type { Logger, SafeDatabase } from "@checkstack/backend-api";
+import type { SafeDatabase } from "@checkstack/backend-api";
 import type { CatalogApi } from "@checkstack/catalog-common";
-import type { NotificationApi } from "@checkstack/notification-common";
-import type { InferClient } from "@checkstack/common";
+import type { InferClient, Logger } from "@checkstack/common";
 import type { SignalService } from "@checkstack/signal-common";
 import {
   ANOMALY_STATE_CHANGED,
@@ -17,37 +16,49 @@ import {
 } from "@checkstack/anomaly-common";
 import { and, eq, isNull } from "drizzle-orm";
 import * as schema from "./schema";
-import { dispatchAnomalyNotification } from "./notification";
+import { reportAnomalyProblem, type AnomalyProblems } from "./problems";
+import {
+  closeUnwatchedAnomaly,
+  forgetSettledLevel,
+  groupDetectorRows,
+  isDetectorRow,
+  type DetectorRows,
+} from "./open-anomalies";
+import { watchedDirection } from "./collector-fields";
 import type { AnomalyCacheInvalidator } from "./router-cache";
+import {
+  createDirectAnomalyEntityWriter,
+  type AnomalyEntityWriter,
+} from "./anomaly-entity";
 
 /** Minimum analyzer-run count required before suspicious drift is confirmed. */
 const DRIFT_CONFIRMATION_THRESHOLD = 2;
 /** Minimum sample count before drift detection runs (matches spike cold-start). */
 const DRIFT_MIN_SAMPLES = 24;
 
-/** A row from the `anomalies` table. */
-export type AnomalyRow = typeof schema.anomalies.$inferSelect;
-
 /**
- * Load ALL existing 'drift' anomaly rows for a (system, config, env) slice in
- * ONE set-based SELECT, keyed by fieldPath. The baseline analyzer calls this
+ * Load the 'drift' anomaly rows that matter now (see `isDetectorRow`) for a
+ * (system, config, env) slice in ONE set-based SELECT, keyed by fieldPath. The baseline analyzer calls this
  * once per env before its field loop and threads the map into
  * {@link evaluateDrift} as `existingDriftRows`, so the per-field drift lookup is
  * an in-memory map read instead of an N+1 SELECT per field. Each field maps to a
  * distinct fieldPath (and thus a distinct row), so a preloaded snapshot is
- * behaviourally identical to a fresh per-field query.
+ * behaviorally identical to a fresh per-field query.
  */
 export async function loadExistingDriftRows({
   db,
   systemId,
   configurationId,
   environmentId,
+  fieldPath,
 }: {
   db: SafeDatabase<typeof schema>;
   systemId: string;
   configurationId: string;
   environmentId: string | null;
-}): Promise<Map<string, AnomalyRow>> {
+  /** Only this field; every field when omitted. */
+  fieldPath?: string;
+}): Promise<DetectorRows> {
   const envPredicate =
     environmentId === null
       ? isNull(schema.anomalies.environmentId)
@@ -60,21 +71,20 @@ export async function loadExistingDriftRows({
         eq(schema.anomalies.systemId, systemId),
         eq(schema.anomalies.configurationId, configurationId),
         envPredicate,
+        fieldPath === undefined ? undefined : eq(schema.anomalies.fieldPath, fieldPath),
         eq(schema.anomalies.kind, "drift"),
+        isDetectorRow(),
       ),
     );
-  const map = new Map<string, AnomalyRow>();
-  for (const row of rows) {
-    map.set(row.fieldPath, row);
-  }
-  return map;
+  return groupDetectorRows(rows);
 }
 
 export interface EvaluateDriftInput {
   db: SafeDatabase<typeof schema>;
   logger: Logger;
   catalogClient: InferClient<typeof CatalogApi>;
-  notificationClient: InferClient<typeof NotificationApi>;
+  /** The "Metric anomaly" problem handle confirmed and recovered anomalies are reported to. */
+  problems: AnomalyProblems;
   signalService?: SignalService;
   /**
    * Router-level anomaly list cache. Dropped after every write so a dashboard
@@ -119,7 +129,13 @@ export interface EvaluateDriftInput {
    * avoid an N+1. When omitted (standalone use), evaluateDrift resolves the row
    * itself.
    */
-  existingDriftRows?: Map<string, AnomalyRow>;
+  existingDriftRows?: DetectorRows;
+  /**
+   * Routes the writes that change the reactive `anomaly` entity (create,
+   * confirm, recover, clear) through `handle.mutate` / `handle.remove`.
+   * Per-run bookkeeping writes stay plain table writes.
+   */
+  entityWriter?: AnomalyEntityWriter;
 }
 
 /**
@@ -136,7 +152,7 @@ export async function evaluateDrift({
   db,
   logger,
   catalogClient,
-  notificationClient,
+  problems,
   signalService,
   routerCache,
   systemId,
@@ -154,16 +170,9 @@ export async function evaluateDrift({
   templateConfig,
   assignmentConfig,
   existingDriftRows,
+  entityWriter = createDirectAnomalyEntityWriter({ db }),
 }: EvaluateDriftInput): Promise<void> {
-  const {
-    enabled,
-    sensitivity,
-    direction: configDirection,
-    driftEnabled,
-    driftThreshold,
-    minAbsoluteDelta,
-    minRelativeDelta,
-  } = resolveEffectiveConfig(fieldPath, templateConfig, assignmentConfig, {
+  const config = resolveEffectiveConfig(fieldPath, templateConfig, assignmentConfig, {
     sensitivity: schemaSensitivity,
     confirmationWindow: schemaConfirmationWindow,
     driftEnabled: schemaDriftEnabled,
@@ -171,12 +180,33 @@ export async function evaluateDrift({
     minAbsoluteDelta: schemaMinAbsoluteDelta,
     minRelativeDelta: schemaMinRelativeDelta,
   });
+  const direction = watchedDirection({ kind: "drift", config, schemaDirection });
 
-  const direction = configDirection ?? schemaDirection;
+  // The per-env drift row: from the caller's batch preload (analyzer path), else
+  // read here. The env predicate mirrors the per-env baseline lookup so a drift
+  // for this check in env A is a distinct row from env B.
+  const rows =
+    existingDriftRows ??
+    (await loadExistingDriftRows({ db, systemId, configurationId, environmentId, fieldPath }));
+  const existing = rows.open.get(fieldPath);
+  const settled = rows.settled.get(fieldPath);
 
-  // Skip when feature is off, direction unsupported, or in cold start.
-  if (!enabled || !driftEnabled) return;
-  if (!direction || direction === "dominance") return;
+  if (!direction) {
+    // Nobody watches the trend (anymore), so no later run ends its anomaly.
+    if (existing) {
+      await closeUnwatchedAnomaly({
+        row: existing,
+        db,
+        entityWriter,
+        routerCache,
+        signalService,
+        problems,
+        catalogClient,
+        logger,
+      });
+    }
+    return;
+  }
   if (baseline.sampleCount < DRIFT_MIN_SAMPLES) return;
 
   const driftResult = detectDrift({
@@ -184,70 +214,65 @@ export async function evaluateDrift({
     stdDev: baseline.stdDev,
     sampleCount: baseline.sampleCount,
     direction,
-    sensitivity,
-    threshold: driftThreshold,
+    sensitivity: config.sensitivity,
+    threshold: config.driftThreshold,
     mean: baseline.mean,
-    minAbsoluteDelta,
-    minRelativeDelta,
+    minAbsoluteDelta: config.minAbsoluteDelta,
+    minRelativeDelta: config.minRelativeDelta,
+  });
+  const flat = isDriftFlatRelative({
+    projectedChange: driftResult.projectedChange,
+    mean: baseline.mean,
   });
 
-  // Resolve the per-env drift row. When the caller batch-preloaded the drift
-  // rows (analyzer path), read the row from that map in memory; otherwise issue
-  // the per-field SELECT. The env predicate mirrors the per-env baseline lookup
-  // so a drift for this check in env A is a distinct row from env B.
-  let existing: AnomalyRow | undefined;
-  if (existingDriftRows) {
-    existing = existingDriftRows.get(fieldPath);
-  } else {
-    const envPredicate =
-      environmentId === null
-        ? isNull(schema.anomalies.environmentId)
-        : eq(schema.anomalies.environmentId, environmentId);
-    [existing] = await db
-      .select()
-      .from(schema.anomalies)
-      .where(
-        and(
-          eq(schema.anomalies.systemId, systemId),
-          eq(schema.anomalies.configurationId, configurationId),
-          envPredicate,
-          eq(schema.anomalies.fieldPath, fieldPath),
-          eq(schema.anomalies.kind, "drift"),
-        ),
-      )
-      .limit(1);
+  // The trend went flat at a new level before the learned period moved past the
+  // change. While it stays flat it is no new drift; once the period agrees, the
+  // level is forgotten.
+  if (settled && !driftResult.drifting) {
+    await forgetSettledLevel({ db, ids: settled.ids });
   }
+  const drifting = driftResult.drifting && !(settled?.metadata.settledDrift && flat);
 
-  if (driftResult.drifting) {
+  if (drifting) {
     if (!existing) {
-      const [inserted] = await db
-        .insert(schema.anomalies)
-        .values({
-          systemId,
-          configurationId,
-          environmentId,
-          fieldPath,
-          kind: "drift",
-          state: "suspicious",
-          direction: driftResult.driftDirection,
-          baselineValue: baseline.mean,
-          baselineStdDev: baseline.stdDev,
-          observedValue: baseline.mean.toString(),
-          deviation: driftResult.deviationSigmas,
-          suspiciousRunCount: 1,
-          confirmationThreshold: DRIFT_CONFIRMATION_THRESHOLD,
-        })
-        .returning({ id: schema.anomalies.id });
+      const anomalyId = crypto.randomUUID();
+      let inserted: { id: string } | undefined;
+      await entityWriter.write({
+        id: anomalyId,
+        apply: async ({ tx }) => {
+          [inserted] = await tx
+            .insert(schema.anomalies)
+            .values({
+              id: anomalyId,
+              systemId,
+              configurationId,
+              environmentId,
+              fieldPath,
+              kind: "drift",
+              state: "suspicious",
+              direction: driftResult.driftDirection,
+              baselineValue: baseline.mean,
+              baselineStdDev: baseline.stdDev,
+              observedValue: baseline.mean.toString(),
+              deviation: driftResult.deviationSigmas,
+              suspiciousRunCount: 1,
+              confirmationThreshold: DRIFT_CONFIRMATION_THRESHOLD,
+            })
+            .returning({ id: schema.anomalies.id });
+        },
+      });
 
       if (inserted) {
         await routerCache?.invalidateAnomalies();
       }
 
       if (signalService && inserted) {
-        await signalService.broadcast(ANOMALY_STATE_CHANGED, {
-          systemId,
-          anomalyId: inserted.id,
-          newState: "suspicious",
+        await signalService.broadcast({
+          signal: ANOMALY_STATE_CHANGED,
+          payload: {
+            systemId,
+            anomalyId: inserted.id,
+          },
         });
       }
       return;
@@ -256,34 +281,46 @@ export async function evaluateDrift({
     if (existing.state === "suspicious") {
       const newCount = existing.suspiciousRunCount + 1;
       if (newCount >= existing.confirmationThreshold) {
-        await db
-          .update(schema.anomalies)
-          .set({
-            state: "anomaly",
-            confirmedAt: new Date(),
-            observedValue: baseline.mean.toString(),
-            deviation: driftResult.deviationSigmas,
-          })
-          .where(eq(schema.anomalies.id, existing.id));
+        await entityWriter.write({
+          id: existing.id,
+          apply: async ({ tx }) => {
+            await tx
+              .update(schema.anomalies)
+              .set({
+                state: "anomaly",
+                confirmedAt: new Date(),
+                observedValue: baseline.mean.toString(),
+                deviation: driftResult.deviationSigmas,
+              })
+              .where(eq(schema.anomalies.id, existing.id));
+          },
+        });
         logger.debug(`Drift confirmed for ${systemId} on ${fieldPath}`);
 
         await routerCache?.invalidateAnomalies();
 
         if (signalService) {
-          await signalService.broadcast(ANOMALY_STATE_CHANGED, {
-            systemId,
-            anomalyId: existing.id,
-            newState: "anomaly",
+          await signalService.broadcast({
+            signal: ANOMALY_STATE_CHANGED,
+            payload: {
+              systemId,
+              anomalyId: existing.id,
+            },
           });
-          await signalService.broadcast(ANOMALY_TREND_DETECTED, {
-            systemId,
-            anomalyId: existing.id,
-            fieldPath,
+          await signalService.broadcast({
+            signal: ANOMALY_TREND_DETECTED,
+            payload: {
+              systemId,
+              anomalyId: existing.id,
+            },
           });
         }
 
-        await dispatchAnomalyNotification({
-          action: "drift_confirmed",
+        await reportAnomalyProblem({
+          edge: "drift_confirmed",
+          anomalyKind: "drift",
+          configurationId,
+          startedAt: existing.startedAt,
           systemId,
           environmentId,
           fieldPath,
@@ -291,8 +328,7 @@ export async function evaluateDrift({
           baselineMean: baseline.mean,
           projectedChange: driftResult.projectedChange,
           catalogClient,
-          notificationClient,
-          db,
+          problems,
           logger,
         });
         return;
@@ -317,25 +353,27 @@ export async function evaluateDrift({
       // run-count lives on the row's metadata (shared Postgres) so it survives
       // across whichever pod claims the analyzer job.
       const metadata = (existing.metadata ?? {}) as AnomalyMetadata;
-      const flat = isDriftFlatRelative({
-        projectedChange: driftResult.projectedChange,
-        mean: baseline.mean,
-      });
       const stableDriftRunCount = flat
         ? (metadata.stableDriftRunCount ?? 0) + 1
         : 0;
 
       if (stableDriftRunCount >= STABLE_DRIFT_RESOLUTION_RUN_COUNT) {
-        await db
-          .update(schema.anomalies)
-          .set({
-            state: "recovered",
-            recoveredAt: new Date(),
-            observedValue: baseline.mean.toString(),
-            deviation: driftResult.deviationSigmas,
-            metadata: { ...metadata, stableDriftRunCount: 0 },
-          })
-          .where(eq(schema.anomalies.id, existing.id));
+        await entityWriter.write({
+          id: existing.id,
+          apply: async ({ tx }) => {
+            await tx
+              .update(schema.anomalies)
+              .set({
+                state: "recovered",
+                recoveredAt: new Date(),
+                observedValue: baseline.mean.toString(),
+                deviation: driftResult.deviationSigmas,
+                metadata: { ...metadata, stableDriftRunCount: 0, settledDrift: true },
+              })
+              .where(eq(schema.anomalies.id, existing.id));
+          },
+        });
+        await forgetSettledLevel({ db, ids: settled?.ids ?? [] });
         logger.debug(
           `Drift self-resolved (settled at new level) for ${systemId} on ${fieldPath}`,
         );
@@ -343,23 +381,27 @@ export async function evaluateDrift({
         await routerCache?.invalidateAnomalies();
 
         if (signalService) {
-          await signalService.broadcast(ANOMALY_STATE_CHANGED, {
-            systemId,
-            anomalyId: existing.id,
-            newState: "recovered",
+          await signalService.broadcast({
+            signal: ANOMALY_STATE_CHANGED,
+            payload: {
+              systemId,
+              anomalyId: existing.id,
+            },
           });
         }
 
-        await dispatchAnomalyNotification({
-          action: "drift_recovered",
+        await reportAnomalyProblem({
+          edge: "drift_recovered",
+          anomalyKind: "drift",
+          configurationId,
+          startedAt: existing.startedAt,
           systemId,
           environmentId,
           fieldPath,
           observedValue: baseline.mean,
           baselineMean: baseline.mean,
           catalogClient,
-          notificationClient,
-          db,
+          problems,
           logger,
         });
         return;
@@ -376,8 +418,6 @@ export async function evaluateDrift({
       return;
     }
 
-    // For 'recovered' rows: leave the historical record alone — a fresh drift
-    // would create a new row on the next cycle.
     return;
   }
 
@@ -385,58 +425,76 @@ export async function evaluateDrift({
   if (!existing) return;
 
   if (existing.state === "suspicious") {
-    await db.delete(schema.anomalies).where(eq(schema.anomalies.id, existing.id));
+    await entityWriter.remove({
+      id: existing.id,
+      apply: async ({ tx }) => {
+        await tx
+          .delete(schema.anomalies)
+          .where(eq(schema.anomalies.id, existing.id));
+      },
+    });
 
     // A cleared suspicion is a dashboard-visible state going away, so it needs
     // the same cache-drop + signal every other transition does — otherwise the
-    // "Suspicious behaviour" badge/signal sticks around until an incidental
+    // "Suspicious behavior" badge/signal sticks around until an incidental
     // refetch.
     await routerCache?.invalidateAnomalies();
 
     if (signalService) {
-      await signalService.broadcast(ANOMALY_STATE_CHANGED, {
-        systemId,
-        anomalyId: existing.id,
-        newState: "cleared",
+      await signalService.broadcast({
+        signal: ANOMALY_STATE_CHANGED,
+        payload: {
+          systemId,
+          anomalyId: existing.id,
+        },
       });
     }
     return;
   }
 
   if (existing.state === "anomaly") {
-    await db
-      .update(schema.anomalies)
-      .set({
-        state: "recovered",
-        recoveredAt: new Date(),
-        observedValue: baseline.mean.toString(),
-        suppressedAt: null,
-        suppressedValue: null,
-        suppressedBaseline: null,
-      })
-      .where(eq(schema.anomalies.id, existing.id));
+    await entityWriter.write({
+      id: existing.id,
+      apply: async ({ tx }) => {
+        await tx
+          .update(schema.anomalies)
+          .set({
+            state: "recovered",
+            recoveredAt: new Date(),
+            observedValue: baseline.mean.toString(),
+            suppressedAt: null,
+            suppressedValue: null,
+            suppressedBaseline: null,
+          })
+          .where(eq(schema.anomalies.id, existing.id));
+      },
+    });
     logger.debug(`Drift recovered for ${systemId} on ${fieldPath}`);
 
     await routerCache?.invalidateAnomalies();
 
     if (signalService) {
-      await signalService.broadcast(ANOMALY_STATE_CHANGED, {
-        systemId,
-        anomalyId: existing.id,
-        newState: "recovered",
+      await signalService.broadcast({
+        signal: ANOMALY_STATE_CHANGED,
+        payload: {
+          systemId,
+          anomalyId: existing.id,
+        },
       });
     }
 
-    await dispatchAnomalyNotification({
-      action: "drift_recovered",
+    await reportAnomalyProblem({
+      edge: "drift_recovered",
+      anomalyKind: "drift",
+      configurationId,
+      startedAt: existing.startedAt,
       systemId,
       environmentId,
       fieldPath,
       observedValue: baseline.mean,
       baselineMean: baseline.mean,
       catalogClient,
-      notificationClient,
-      db,
+      problems,
       logger,
     });
   }

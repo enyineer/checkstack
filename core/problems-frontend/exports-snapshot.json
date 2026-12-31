@@ -1,0 +1,12 @@
+{
+  "package": "@checkstack/problems-frontend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "ProblemsList": "function",
+      "ProblemsListProps": "interface",
+      "default": "const"
+    }
+  },
+  "patterns": []
+}

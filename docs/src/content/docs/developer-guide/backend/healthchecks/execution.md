@@ -1,7 +1,9 @@
 ---
-title: "Health Check Execution & Scheduling"
-description: "Per-environment recurring jobs, the convergence reconciler, the event-driven rollup, and the slow-check bulkhead that keep health-check execution scale-correct."
+title: "Health check execution and scheduling"
+description: "How the platform runs health checks: one job per environment, a reconciler, the system rollup and a separate lane for slow checks."
 ---
+
+You do not need this page to write a plugin. It explains how the platform runs checks.
 
 Health checks run as recurring queue jobs. This page describes how those jobs
 are scheduled, how the per-system rollup is kept up to date, and how the
@@ -37,31 +39,64 @@ gates the whole system.
 > IDs are per-environment. This is an internal queue contract with no external
 > package API surface.
 
+## Unknown and missing strategies
+
+Strategy ids are fully qualified: `<pluginId>.<strategyId>` (for example `healthcheck-tcp.tcp`), as listed by `healthcheck/getStrategies`. Every write of a configuration goes through `config-mutations.ts`, which refuses an id nothing is registered under with a `BAD_REQUEST` naming the id and the available ones. The same holds for collector ids and, on `createConfiguration` and `createAndAssign`, for a strategy or collector config that violates its schema. An update only checks what it changes, so a stored check whose plugin was uninstalled can still be renamed, paused or deleted.
+
+A stored configuration whose strategy is no longer registered is not skipped. Each tick records an `unhealthy` run with an error (`Strategy <id> is not installed, so this check cannot run.`), because a probe that cannot run is a transport failure. The stored configuration is untouched, so installing the plugin again makes the next tick run normally.
+
+```ts
+// core/healthcheck-backend/src/missing-strategy.ts
+buildMissingStrategyRun({ environmentId: null, strategyId: "healthcheck-tcp.tcp" });
+// { status: "unhealthy", result: { metadata: { strategyMissing: true, ... } }, ... }
+```
+
 ## The convergence reconciler
 
 Rather than imperatively scheduling and unscheduling jobs from every mutation
 site, the desired job set is **reconciled** k8s-controller style
 (`schedule-reconciler.ts`). The reconciler derives the desired per-slice job set
-from Postgres (enabled, non-paused configurations and their assignments) joined
-with catalog system membership, diffs it against what the queue currently holds,
+from Postgres (configurations and their assignments) joined with the systems'
+environments in the catalog, diffs it against what the queue currently holds,
 and converges:
 
 ```ts
 // pure diff, unit-tested in isolation
-planReconcile({ desired, current }); // -> { toSchedule, toCancel, toReschedule }
+planReconcile({ desired, actualJobIds, actualIntervalsById, inScope });
+// -> { toSchedule, toCancel, toReschedule }
 ```
 
-- **Full reconcile** (boot): takes the `health:reconcile` advisory lock so only
-  one pod converges at a time, then schedules missing slices, reschedules
-  interval changes, and **cancels orphans** (jobs whose slice no longer exists,
-  including old-format env-less jobs from before this change).
-- **System-scoped reconcile**: after an assignment edit or a GitOps sync, only
-  the affected system's slices are added or updated (no global orphan sweep).
+- **Full reconcile** (at boot and every minute, the job `schedule-reconcile`):
+  takes the `health:reconcile` advisory lock so only one pod converges at a
+  time, then schedules missing slices, reschedules interval changes, and
+  **cancels orphans** (jobs whose slice no longer exists). It is the safety net:
+  a missed event or a queue that lost its data costs at most a minute.
+- **System-scoped reconcile**: the same for the affected systems only, right
+  after a change. Assignment and configuration writes (UI, API, GitOps and
+  automations) call it, and `catalog-changes.ts` does when a system's
+  environments change. Deleting an environment starts a full one.
 
-Because the desired set is derived from durable state on every run, scheduling is
-self-healing across pods and stays correct as catalog membership changes.
-`run_now` bypasses the recurring set and enqueues one one-off job per effective
-environment.
+Which slices an assignment has is decided in one place,
+`resolveRunSlices` (`effective-environments.ts`), for the reconciler, the
+executor, satellites, push checks and `run_now`:
+
+| Selection | System's environments | Runs |
+| --- | --- | --- |
+| all (`null`) | some | one per environment |
+| all (`null`) | none | one without an environment |
+| none (`[]`) | any | one without an environment |
+| specific | at least one matches | one per match |
+| specific | none matches | **none** |
+
+A failed read of the catalog or the database is never "nothing there": the
+reconcile throws before it changed anything, and the next run tries again.
+
+The reconcile also closes the open problem of every slice nothing checks
+anymore (the check was removed, turned off, paused, or moved to other
+environments), because no later run would close it.
+
+A paused check keeps its jobs; the executor skips the tick. `run_now` bypasses
+the recurring set and enqueues one one-off job per slice.
 
 ## The event-driven rollup
 
@@ -81,7 +116,7 @@ tick. Instead a debounced consumer owns it (`rollup-consumer.ts`):
 
 Notifications stay owned by the per-environment runs. The consumer never
 notifies, so the system-level notification is **structurally deduplicated** - a
-system going unhealthy across three environments no longer emits three rollup
+system going unhealthy across three environments does not emit three rollup
 notifications.
 
 ## The slow-check bulkhead
@@ -91,7 +126,8 @@ can pin a concurrency slot per check for the full timeout and let the backlog
 climb unbounded while healthy checks wait. The bulkhead
 (`slow-check-admission.ts`) prevents that.
 
-For each slice the admission logic classifies the recent runs:
+For each slice the admission logic classifies the recent runs of the core. Runs
+that a satellite reported for the same slice do not count:
 
 - A **healthy** slice is never gated: it always runs at the full configured
   timeout.
@@ -99,10 +135,22 @@ For each slice the admission logic classifies the recent runs:
   the slot ~the full timeout) is admitted to a capped, **pod-local lane**
   (single-flight per slice), and probed with an **adaptive timeout** shrunk
   toward its own healthy-latency baseline.
-- When the lane is at capacity (`lane_full`) or a prior run of the same slice is
-  still in flight (`in_flight`), the run is **deferred**: it records nothing and
-  frees the slot immediately, incrementing
-  `checkstack.healthcheck.deferred{reason}`.
+- A **heavy** slice (its strategy declares `capabilities.heavy`, such as a
+  browser) takes a slot for every run, in a lane of its own strategy, so hanging
+  checks cannot keep browser checks from running. The lane is no larger than the
+  strategy's `capabilities.maxConcurrent`.
+- When the lane is at capacity (`lane_full`), the run is **deferred**: it frees
+  its worker slot and starts when it is its turn, first come, first served. A
+  slice waits at most once, so later ticks do not pile up and no slice starves.
+- When a prior run of the same slice is still in flight (`in_flight`), the tick
+  is skipped.
+
+Both cases increment `checkstack.healthcheck.deferred{reason}`.
+
+A failed run that had a shortened timeout stores it as
+`metadata.shortenedTimeoutMs`. The classifier compares a run's latency with the
+timeout that run had, so a shortened probe that timed out still counts as slow
+and the slice stays in the lane.
 
 The adaptive timeout has four deadlock guardrails so a check whose legitimate
 runs are slow can never have its timeout shrunk below what it needs:
@@ -116,26 +164,7 @@ runs are slow can never have its timeout shrunk below what it needs:
 4. **Absolute floor** - the timeout never shrinks below a hard floor.
 
 Deferral records *nothing* (no synthetic unhealthy run) so the bulkhead never
-manufactures a health signal; it only decides *whether* a suspect probe runs
-this tick.
-
-### Measured effect
-
-Scale harness (`scripts/healthcheck-scale-harness.ts`, `BULKHEAD=1`), 240
-checks, 20% unreachable, concurrency 10, 5s timeout, over 35s:
-
-| Metric                         | Bulkhead off       | Bulkhead on (lane cap 3) |
-| ------------------------------ | ------------------ | ------------------------ |
-| Final queue backlog            | 774 (climbing)     | 0 (bounded, draining)    |
-| Completions                    | 288                | 862 (~3x)                |
-| Slot-pinning timeouts          | 60                 | 12                       |
-| Suspect runs deferred          | -                  | 207                      |
-| p50 / p99 latency              | 4ms / 5014ms       | 4ms / 5005ms             |
-
-With the bulkhead off the 60 slow checks pin slots and the backlog grows without
-bound; with it on the backlog stays bounded, throughput roughly triples, and the
-slow checks are deferred instead of starving the healthy ones. Healthy-check
-latency is unchanged.
+manufactures a health signal; it only decides *when* a probe runs.
 
 ## Scale correctness
 

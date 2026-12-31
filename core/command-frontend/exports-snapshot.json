@@ -1,0 +1,17 @@
+{
+  "package": "@checkstack/command-frontend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "GlobalShortcuts": "function",
+      "commandPlugin": "const",
+      "formatShortcut": "function",
+      "openSearchPalette": "function",
+      "useCommands": "function",
+      "useDebouncedSearch": "function",
+      "useFormatShortcut": "function",
+      "useGlobalShortcuts": "function"
+    }
+  },
+  "patterns": []
+}

@@ -1,4 +1,5 @@
-import { describe, expect, test } from "bun:test";
+import { it, describe, expect, test } from "bun:test";
+import { whenInput } from "@checkstack/common";
 import { z } from "zod";
 import type {
   AuthService,
@@ -7,12 +8,13 @@ import type {
 } from "@checkstack/backend-api";
 import { GetDocOutputSchema, type AiSkill } from "@checkstack/ai-common";
 import type { McpWriteToolsPolicy } from "@checkstack/auth-common";
+import { writeToolsLevelScope } from "@checkstack/auth-common";
 import { buildMcpResourceMetadataUrl, createMcpRequestHandler } from "./server";
 import type { McpToolExecutor } from "./server";
 import { createProposeApplyMutator, type McpToolMutator } from "./mutator";
 import { createAiToolResolver } from "../resolver";
 import { createAiToolRegistry } from "../tool-registry";
-import type { RegisteredAiTool } from "../tool-registry";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import { createProposeApplyService } from "../propose-apply/service";
 import type { AiToolCallStore } from "../propose-apply/store";
 import type { AiToolCallRow } from "../schema";
@@ -20,8 +22,9 @@ import { generateProposalNonce } from "../propose-apply/token";
 import { DOCS_INDEX, type DocsIndexEntry } from "../generated/docs-index";
 import { createGetDocTool } from "../tools/docs-tools";
 import { shapeResultForModel } from "../tool-executor";
-import { ToolValidationError } from "../propose-apply/validation-error";
+import { ToolValidationError } from "@checkstack/ai-backend-api";
 import { MAX_TOOL_RESULT_CHARS } from "../chat/result-clamp.logic";
+import { createMockRpcClient } from "@checkstack/test-utils-backend";
 
 /** The JSON body of a single `<untrusted_data>` text block, tags unescaped. */
 function unwrapUntrustedText(text: string): string {
@@ -34,7 +37,8 @@ function unwrapUntrustedText(text: string): string {
 
 function readTool(name: string, rule: string): RegisteredAiTool {
   return {
-    name,
+    id: name,
+    label: `Fixture ${name}`,
     description: `${name} (read-only)`,
     effect: "read",
     input: z.object({}),
@@ -55,7 +59,8 @@ function writeTool({
   onExecute?: (input: unknown) => void;
 }): RegisteredAiTool {
   return {
-    name,
+    id: name,
+    label: `Fixture ${name}`,
     description: `${name} (${effect})`,
     effect,
     input: z.object({ id: z.string() }),
@@ -137,6 +142,7 @@ function createFakeStore(): AiToolCallStore & {
       const updated = {
         ...row,
         status: "applied",
+        proposedPayload: null,
         appliedAt: new Date(),
         appliedByKind: applier.kind,
         appliedById: applier.id,
@@ -144,6 +150,7 @@ function createFakeStore(): AiToolCallStore & {
       rows.set(rowId, updated);
       return updated;
     },
+    async finishProposal() {},
     async recordFailed() {
       return undefined;
     },
@@ -153,7 +160,7 @@ function createFakeStore(): AiToolCallStore & {
   };
 }
 
-const rpcClientStub = {} as RpcClient;
+const rpcClientStub = createMockRpcClient();
 
 const skills: AiSkill[] = [
   {
@@ -270,7 +277,6 @@ function buildHarness({
 
   const auth: AuthService = {
     authenticate: () => Promise.resolve(principal),
-    getCredentials: () => Promise.resolve({ headers: {} }),
     getAnonymousAccessRules: () => Promise.resolve([]),
     check: () => Promise.resolve(false),
   } as unknown as AuthService;
@@ -292,7 +298,7 @@ function buildHarness({
       policyFails ? Promise.reject(new Error("down")) : Promise.resolve(policy),
     getGuidanceSections: ({ principalTools }) =>
       withGuidance &&
-      principalTools.some((tool) => tool.name === "incident_list")
+      principalTools.some((tool) => tool.id === "incident_list")
         ? [{ id: "incident.guide", title: "Incident guide", body: "Use incident tools." }]
         : [],
     listSkills: () => Promise.resolve(skills),
@@ -363,6 +369,8 @@ const managerPrincipal: AuthUser = {
   ],
 };
 
+process.env.ENCRYPTION_MASTER_KEY = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
+
 describe("MCP server (stateless Streamable-HTTP)", () => {
   test("initialize returns the protocol version and sends NO session header", async () => {
     const { handler } = buildHarness({ principal: limitedPrincipal });
@@ -432,7 +440,7 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
     const { json } = await rpc({ handler, method: "initialize" });
     const text: string = json.result.instructions;
     expect(text).toContain("## Task guides");
-    expect(text).toContain("`incident.guide`: Incident guide");
+    expect(text).toContain("- incident.guide: Incident guide");
     expect(text).toContain("ai_getGuidance");
     expect(text).not.toContain("Use incident tools.");
   });
@@ -479,13 +487,14 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
         inputSchema: { type: string; properties: Record<string, unknown> };
         annotations: Record<string, unknown>;
       };
-      expect(resolve.title).toBe("Incident resolve");
+      // The title is the plugin-supplied one, never derived from the name.
+      expect(resolve.title).toBe("Fixture incident_resolve");
       expect(resolve.inputSchema.type).toBe("object");
       expect(Object.keys(resolve.inputSchema.properties)).toEqual(["id"]);
       // Output schemas are never advertised (see describeMcpTool).
       expect("outputSchema" in resolve).toBe(false);
       expect(resolve.annotations).toEqual({
-        title: "Incident resolve",
+        title: "Fixture incident_resolve",
         readOnlyHint: false,
         destructiveHint: false,
         openWorldHint: false,
@@ -499,7 +508,7 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
         annotations: Record<string, unknown>;
       };
       expect(list.annotations).toEqual({
-        title: "Incident list",
+        title: "Fixture incident_list",
         readOnlyHint: true,
         idempotentHint: true,
         openWorldHint: false,
@@ -621,9 +630,10 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
       const failing: McpToolMutator = {
         apply: () =>
           Promise.reject(
-            new ToolValidationError("bad", [
-              { path: ["connectionId"], message: "Unknown connection" },
-            ]),
+            new ToolValidationError({
+              message: "bad",
+              issues: [{ path: ["connectionId"], message: "Unknown connection" }],
+            }),
           ),
       };
       const { handler } = buildHarness({
@@ -690,6 +700,36 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
       expect(applied).toHaveLength(0);
     });
 
+    test("writeTools=non-destructive refuses the calls of a mutate tool that count as destructive", async () => {
+      const { handler, applied } = buildHarness({
+        principal: managerPrincipal,
+        policy: "non-destructive",
+        extraTools: [
+          {
+            ...writeTool({
+              name: "storage_select",
+              rule: "incident.incident.manage",
+              effect: "mutate",
+            }),
+            destructiveWhen: whenInput({
+              schema: z.object({ id: z.string() }),
+              is: ({ id }) => id === "off",
+            }),
+          },
+        ],
+      });
+      const call = (id: string) =>
+        rpc({
+          handler,
+          method: "tools/call",
+          params: { name: "storage_select", arguments: { id } },
+        });
+      const refused = await call("off");
+      expect(refused.res.status).toBe(403);
+      expect(applied).toHaveLength(0);
+      expect((await call("on")).res.status).toBe(200);
+    });
+
     test("writeTools=non-destructive lists mutate but not destructive, and refuses destructive calls", async () => {
       const { handler, applied } = buildHarness({
         principal: managerPrincipal,
@@ -733,6 +773,114 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
         policyFails: true,
       });
       expect(await listNames(handler)).toEqual(["incident_list"]);
+    });
+  });
+
+  describe("per-connection write level (min(choice, ceiling))", () => {
+    const withChoice = (level: McpWriteToolsPolicy): AuthUser => ({
+      ...managerPrincipal,
+      credential: {
+        kind: "oauth-token",
+        scopes: ["checkstack:read", writeToolsLevelScope(level)],
+        grantedRules: managerPrincipal.accessRules ?? [],
+        maxEffect: "destructive",
+      },
+    });
+
+    test("the user's read-only choice caps a permissive ceiling", async () => {
+      const { handler, applied } = buildHarness({
+        principal: withChoice("none"),
+        policy: "all",
+      });
+      expect(await listNames(handler)).toEqual(["incident_list"]);
+      const { res } = await rpc({
+        handler,
+        method: "tools/call",
+        params: { name: "incident_resolve", arguments: { id: "i1" } },
+      });
+      expect(res.status).toBe(403);
+      expect(applied).toHaveLength(0);
+    });
+
+    test("a choice above the ceiling is rejected server-side", async () => {
+      // The user asked for everything, but an admin capped the server at
+      // read-only: the effective level is none, so writes are refused.
+      const { handler, applied } = buildHarness({
+        principal: withChoice("all"),
+        policy: "none",
+      });
+      expect(await listNames(handler)).toEqual(["incident_list"]);
+      const { res } = await rpc({
+        handler,
+        method: "tools/call",
+        params: { name: "incident_resolve", arguments: { id: "i1" } },
+      });
+      expect(res.status).toBe(403);
+      expect(applied).toHaveLength(0);
+    });
+
+    test("the user's non-destructive choice keeps delete off under a permissive ceiling", async () => {
+      const { handler, applied } = buildHarness({
+        principal: withChoice("non-destructive"),
+        policy: "all",
+      });
+      expect(await listNames(handler)).toEqual([
+        "incident_list",
+        "incident_resolve",
+      ]);
+      const refused = await rpc({
+        handler,
+        method: "tools/call",
+        params: { name: "incident_delete", arguments: { id: "i1" } },
+      });
+      expect(refused.res.status).toBe(403);
+      const allowed = await rpc({
+        handler,
+        method: "tools/call",
+        params: { name: "incident_resolve", arguments: { id: "i1" } },
+      });
+      expect(allowed.json.result.isError).toBe(false);
+      expect(applied).toEqual([{ id: "i1" }]);
+    });
+
+    test("the ceiling caps the user's stronger choice", async () => {
+      const { handler } = buildHarness({
+        principal: withChoice("all"),
+        policy: "non-destructive",
+      });
+      expect(await listNames(handler)).toEqual([
+        "incident_list",
+        "incident_resolve",
+      ]);
+    });
+
+    test("an OAuth token that names no level is read-only", async () => {
+      const { handler } = buildHarness({
+        principal: {
+          ...managerPrincipal,
+          credential: {
+            kind: "oauth-token",
+            scopes: ["checkstack:read", "incident.incident.manage"],
+            grantedRules: managerPrincipal.accessRules ?? [],
+            maxEffect: "destructive",
+          },
+        },
+        policy: "all",
+      });
+      expect(await listNames(handler)).toEqual(["incident_list"]);
+    });
+
+    test("a principal without an OAuth token uses the ceiling", async () => {
+      // No connection, so nobody chose a level: only the ceiling applies:
+      // a non-destructive one still lists mutate but not delete.
+      const { handler } = buildHarness({
+        principal: managerPrincipal,
+        policy: "non-destructive",
+      });
+      expect(await listNames(handler)).toEqual([
+        "incident_list",
+        "incident_resolve",
+      ]);
     });
   });
 
@@ -844,7 +992,8 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
 
     test("no tool advertises an outputSchema and no call returns structuredContent", async () => {
       const withOutput: RegisteredAiTool = {
-        name: "system_issues",
+        id: "system_issues",
+        label: "Test tool",
         description: "issues (read-only)",
         effect: "read",
         input: z.object({}),
@@ -883,7 +1032,8 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
         MAX_TOOL_RESULT_CHARS,
       );
       const bigTool: RegisteredAiTool = {
-        name: "incident_search",
+        id: "incident_search",
+        label: "Test tool",
         description: "search (read-only)",
         effect: "read",
         input: z.object({}),
@@ -925,7 +1075,7 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
     test("ai_getDoc pages every docs page through the production clamp without truncation", async () => {
       const getDoc: RegisteredAiTool = {
         ...(createGetDocTool() as unknown as RegisteredAiTool),
-        name: "ai_getDoc",
+        id: "ai_getDoc",
         requiredAccessRules: ["incident.incident.read"],
       };
       const clampingExecutor: McpToolExecutor = {
@@ -985,6 +1135,28 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
       );
     });
 
+    test("serves the full working rules the instructions only summarize", async () => {
+      const { handler } = buildHarness({
+        principal: limitedPrincipal,
+        extraTools: [readTool("ai_findTools", "incident.incident.read")],
+      });
+      const init = await rpc({ handler, method: "initialize" });
+      expect(init.json.result.instructions).toContain("- platform.working-rules:");
+      const { json } = await rpc({
+        handler,
+        method: "tools/call",
+        params: {
+          name: "ai_getGuidance",
+          arguments: { topic: "platform.working-rules" },
+        },
+      });
+      expect(json.result.isError).toBe(false);
+      expect(json.result.content[0].text).toContain(
+        "Search before you tell the operator",
+      );
+      expect(json.result.content[0].text).toContain("RFC 3339");
+    });
+
     test("an unknown topic is a tool error naming the available guides", async () => {
       const { handler } = buildHarness({
         principal: limitedPrincipal,
@@ -1026,7 +1198,7 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
     };
     const findInvoke: FakeInvoke = ({ tool }) =>
       Promise.resolve(
-        tool.name === "ai_findTools"
+        tool.id === "ai_findTools"
           ? {
               tools: [
                 {
@@ -1054,6 +1226,8 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
         "ai_callTool",
         "ai_callWriteTool",
         "ai_findTools",
+        // The working-rules guide is served for principals with ai_findTools.
+        "ai_getGuidance",
         "system_issues",
       ]);
       // The full toolset is unchanged.
@@ -1066,7 +1240,11 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
         policy: "none",
         extraTools: [findTools],
       });
-      expect(await compactNames(handler)).toEqual(["ai_callTool", "ai_findTools"]);
+      expect(await compactNames(handler)).toEqual([
+        "ai_callTool",
+        "ai_findTools",
+        "ai_getGuidance",
+      ]);
     });
 
     test("ai_findTools results carry each tool's inputSchema", async () => {
@@ -1398,6 +1576,14 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
       });
     }
 
+    test("the body of an anonymous request is not read", async () => {
+      const { handler } = buildHarness({ principal: undefined });
+      const req = mcpPost({ jsonrpc: "2.0", id: 7, method: "initialize" });
+      const res = await handler(req);
+      expect(res.status).toBe(401);
+      expect(req.bodyUsed).toBe(false);
+    });
+
     test("an authenticated initialize is unaffected", async () => {
       const { handler } = buildHarness({
         principal: limitedPrincipal,
@@ -1482,5 +1668,55 @@ describe("MCP server (stateless Streamable-HTTP)", () => {
     const { handler } = buildHarness({ principal: limitedPrincipal });
     const { json } = await rpc({ handler, method: "bogus/method" });
     expect(json.error.code).toBe(-32601);
+  });
+});
+
+describe("JSON-RPC messages", () => {
+  const post = async (body: unknown, headers: Record<string, string> = {}) => {
+    const { handler } = buildHarness({ principal: limitedPrincipal });
+    const response = await handler(
+      new Request("http://localhost/api/ai/mcp", {
+        method: "POST",
+        headers: { authorization: "Bearer t", ...headers },
+        body: JSON.stringify(body),
+      }),
+    );
+    const text = await response.text();
+    return { status: response.status, json: text ? JSON.parse(text) : undefined };
+  };
+  const ping = { jsonrpc: "2.0", id: 1, method: "ping" };
+  const notification = { jsonrpc: "2.0", method: "notifications/initialized" };
+  const clientResponse = { jsonrpc: "2.0", id: 9, result: {} };
+
+  it("answers a body that is no message with Invalid Request", async () => {
+    for (const body of [null, 5, "x", {}, { id: 1, method: "ping" }, []]) {
+      const { status, json } = await post(body);
+      expect(status).toBe(400);
+      expect(json).toMatchObject({ id: null, error: { code: -32_600 } });
+    }
+  });
+
+  it("accepts notifications and client responses without a body", async () => {
+    for (const body of [notification, clientResponse, [notification, clientResponse]]) {
+      expect(await post(body)).toEqual({ status: 202, json: undefined });
+    }
+  });
+
+  it("answers the requests of a batch, in order", async () => {
+    const { status, json } = await post([ping, notification, { ...ping, id: 2 }, 7]);
+    expect(status).toBe(200);
+    expect(json).toMatchObject([
+      { id: 1, result: {} },
+      { id: 2, result: {} },
+      { id: null, error: { code: -32_600 } },
+    ]);
+  });
+
+  it("refuses a batch from a client on a protocol without batches", async () => {
+    const { status, json } = await post([ping], {
+      "mcp-protocol-version": "2025-06-18",
+    });
+    expect(status).toBe(400);
+    expect(json).toMatchObject({ error: { code: -32_600 } });
   });
 });

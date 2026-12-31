@@ -20,12 +20,11 @@
  * `severityRules.valueMap` and re-clamps timestamps under its own clock.
  */
 
+import { BodyTooLargeError, readCappedBody } from "@checkstack/ingest-utils";
 import {
-  BodyTooLargeError,
   chunkTelemetryBatchItems,
   estimateTelemetryItemBytes,
-  readCappedBody,
-} from "@checkstack/ingest-utils";
+} from "@checkstack/ingest-utils/host";
 import {
   DEFAULT_LOG_STREAM_CONFIG,
   decodeExportLogsServiceRequest,
@@ -38,7 +37,7 @@ import {
   type SatelliteLogBatchItem,
 } from "@checkstack/logstream-common";
 
-export const LOGSTREAM_CAPABILITY_KIND = "logstream";
+export const LOGSTREAM_CAPABILITY_KIND = "logstream.forward";
 
 /**
  * Max lines carried in ONE forwarded batch item. A single HTTP request can carry

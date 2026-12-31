@@ -2,7 +2,6 @@
 export type {
   System,
   Group,
-  View,
   Environment,
 } from "@checkstack/catalog-common";
 // Client definition is in @checkstack/catalog-common - use with usePluginClient

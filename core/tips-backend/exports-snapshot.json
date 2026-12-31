@@ -1,0 +1,10 @@
+{
+  "package": "@checkstack/tips-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "default": "const"
+    }
+  },
+  "patterns": []
+}

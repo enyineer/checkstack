@@ -1,0 +1,11 @@
+{
+  "package": "@checkstack/usage-reporting-frontend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "default": "const",
+      "usageReportingPlugin": "const"
+    }
+  },
+  "patterns": []
+}

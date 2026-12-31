@@ -1,15 +1,16 @@
 import { createGuardedFetch, type GuardedLookupFn } from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/common";
+import { type WirePullRecords } from "@checkstack/telemetry-common";
 import {
   normalizedLogRecordToWire,
   type SatellitePullExecutor,
-  type WirePullRecords,
-} from "@checkstack/telemetry-common";
+} from "@checkstack/telemetry-common/host";
 import {
   K8S_EVENTS_SOURCE_TYPE_ID,
-  k8sEventsPublicConfigSchema,
+  K8S_EVENTS_TRUNCATED_MESSAGE,
   runK8sEventsPull,
 } from "@checkstack/k8s-events-common";
+import { k8sEventsPublicConfigSchema } from "@checkstack/k8s-events-common/host";
 
 /**
  * Agent-side pull executor for the Kubernetes-events source type.
@@ -75,11 +76,7 @@ export function createK8sEventsPullExecutor(
         ...(abortSignal ? { abortSignal } : {}),
       });
       if (truncated) {
-        // Same operator guidance as the core-side execute in
-        // plugins/k8s-events-backend: a partial window needs a narrower list.
-        logger?.warn(
-          "kubernetes events pull hit the page-scan budget before reaching the end of the cluster's event backlog; emitted records are a partial view of the window. Narrow the stream with a namespace or fieldSelector to keep every recent event in budget.",
-        );
+        logger?.warn(K8S_EVENTS_TRUNCATED_MESSAGE);
       }
 
       return { logs: records.map((record) => normalizedLogRecordToWire(record)) };

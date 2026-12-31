@@ -1,5 +1,6 @@
 import { describe, it, expect, mock } from "bun:test";
-import type { SafeDatabase, Logger } from "@checkstack/backend-api";
+import type { SafeDatabase } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/common";
 import type { Storage } from "../storage";
 import type { ImportantEventRecorder } from "../events/recorder";
 import * as schema from "../schema";

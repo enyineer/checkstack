@@ -39,21 +39,20 @@ import {
   createGuardedFetch,
   resolveAndValidateHost,
   DEFAULT_EGRESS_DENY_CIDRS,
-  type Logger,
 } from "@checkstack/backend-api";
+import { extractErrorMessage, type Logger } from "@checkstack/common";
 import {
   SCRAPE_TARGET_URL_SCHEMES,
   capScrapeSeries,
   parsePrometheusText,
   readCappedText,
 } from "@checkstack/metricstream-common";
+import { type WireMetricPoint, type WirePullRecords } from "@checkstack/telemetry-common";
 import {
   normalizedMetricPointToWire,
   type SatellitePullExecutor,
   type SatellitePullExecutorContext,
-  type WireMetricPoint,
-  type WirePullRecords,
-} from "@checkstack/telemetry-common";
+} from "@checkstack/telemetry-common/host";
 
 /** Default response-size cap for one pull (streamed body cap). */
 export const DEFAULT_SCRAPE_MAX_BYTES = 5 * 1024 * 1024;
@@ -161,7 +160,7 @@ export async function executePrometheusPull({
       ...(lookupFn === undefined ? {} : { lookupFn }),
     });
   } catch (error) {
-    throw new ScrapeError(`scrape target rejected: ${String(error)}`);
+    throw new ScrapeError(`scrape target rejected: ${extractErrorMessage(error)}`);
   }
 
   // Bearer is a secret field: fetched JIT (never rides the pushed config).
@@ -188,7 +187,7 @@ export async function executePrometheusPull({
           controller.abort();
         }, timeoutMs);
 
-  let response: Response;
+  let text: string;
   try {
     // Redirect hops are re-validated against the same denylist (see header).
     const guardedFetch = createGuardedFetch({
@@ -200,32 +199,34 @@ export async function executePrometheusPull({
       ...(fetchImpl === undefined ? {} : { fetchImpl }),
       ...(lookupFn === undefined ? {} : { lookupFn }),
     });
-    response = await guardedFetch(url, { headers, signal: controller.signal });
+    const response = await guardedFetch(url, {
+      headers,
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new ScrapeError(`scrape returned HTTP ${response.status}`);
+    }
+    // Inside the time limit: a target can stall in the middle of its answer.
+    text = await readCappedText({
+      response,
+      maxBytes,
+      makeError: (message) => new ScrapeError(message),
+    });
   } catch (error) {
+    if (error instanceof ScrapeError) throw error;
     if (timedOut) {
       throw new ScrapeError(`scrape timed out after ${timeoutMs}ms`);
     }
     if (controller.signal.aborted) {
       throw new ScrapeError("scrape aborted before completion");
     }
-    throw new ScrapeError(`scrape request failed: ${String(error)}`);
+    throw new ScrapeError(`scrape request failed: ${extractErrorMessage(error)}`);
   } finally {
-    // The timer bounds the connect/fetch; the body read below is bounded by the
-    // size cap, so clear the timer once the response resolves (matches core).
     if (timer) clearTimeout(timer);
     abortSignal.removeEventListener("abort", onParentAbort);
   }
 
-  if (!response.ok) {
-    await response.body?.cancel();
-    throw new ScrapeError(`scrape returned HTTP ${response.status}`);
-  }
-
-  const text = await readCappedText({
-    response,
-    maxBytes,
-    makeError: (message) => new ScrapeError(message),
-  });
   const parsed = parsePrometheusText({ text, now: now() });
   const { kept } = capScrapeSeries({
     datapoints: parsed.datapoints,

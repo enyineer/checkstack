@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { MetricstreamApi } from "@checkstack/metricstream-common";
 import {
   SERVICE_NAME_LABEL_KEYS,
@@ -28,11 +28,13 @@ export function useServiceNameSuggestions(streamId: string): {
 } {
   const client = usePluginClient(MetricstreamApi);
 
-  const { data: namesData, isPending: namesLoading } =
-    client.listMetricNames.useQuery(
-      { streamId, limit: METRIC_SAMPLE_LIMIT },
-      { staleTime: 60_000 },
-    );
+  // Suggestions are a hint only: a failed or denied probe yields no chips.
+  const namesRead = client.listMetricNames.useGatedQuery(
+    { streamId, limit: METRIC_SAMPLE_LIMIT },
+    { staleTime: 60_000 },
+  );
+  const namesData = readyData(namesRead);
+  const namesLoading = namesRead.state === "loading";
 
   // The highest-cardinality metric carries the widest label set, so it is the
   // best single-metric probe for resource attributes shared across services.
@@ -43,23 +45,26 @@ export function useServiceNameSuggestions(streamId: string): {
   }, [namesData]);
 
   const [dottedKey, underscoreKey] = SERVICE_NAME_LABEL_KEYS;
-  const dottedQuery = client.listLabelValues.useQuery(
+  const dottedQuery = client.listLabelValues.useGatedQuery(
     { streamId, metricName: sampleMetric ?? "", key: dottedKey, limit: LABEL_VALUE_LIMIT },
     { enabled: !!sampleMetric, staleTime: 60_000 },
   );
-  const underscoreQuery = client.listLabelValues.useQuery(
+  const underscoreQuery = client.listLabelValues.useGatedQuery(
     { streamId, metricName: sampleMetric ?? "", key: underscoreKey, limit: LABEL_VALUE_LIMIT },
     { enabled: !!sampleMetric, staleTime: 60_000 },
   );
 
+  const dottedValues = readyData(dottedQuery)?.values;
+  const underscoreValues = readyData(underscoreQuery)?.values;
   const serviceNames = useMemo(
-    () => mergeServiceNames(dottedQuery.data?.values, underscoreQuery.data?.values),
-    [dottedQuery.data, underscoreQuery.data],
+    () => mergeServiceNames(dottedValues, underscoreValues),
+    [dottedValues, underscoreValues],
   );
 
   const loading =
     namesLoading ||
-    (!!sampleMetric && (dottedQuery.isPending || underscoreQuery.isPending));
+    (!!sampleMetric &&
+      (dottedQuery.state === "loading" || underscoreQuery.state === "loading"));
 
   return { serviceNames, loading };
 }

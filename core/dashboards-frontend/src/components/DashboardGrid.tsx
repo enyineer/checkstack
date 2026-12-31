@@ -1,3 +1,4 @@
+import { type ResolvedTimeRange, type TimeRange } from "@checkstack/common";
 import React, { useCallback, useMemo, useState } from "react";
 import ReactGridLayout, {
   noCompactor,
@@ -8,14 +9,7 @@ import ReactGridLayout, {
 import "react-grid-layout/css/styles.css";
 import "./dashboard-grid.css";
 import { cn, usePerformance } from "@checkstack/ui";
-import {
-  DASHBOARD_WIDGET_PANEL_TYPE,
-  DASHBOARD_GRID_COLUMNS,
-  DASHBOARD_MAX_PANEL_HEIGHT,
-  type Panel,
-  type ResolvedTimeRange,
-  type TimeRange,
-} from "@checkstack/dashboards-common";
+import { DASHBOARD_WIDGET_PANEL_TYPE, DASHBOARD_GRID_COLUMNS, DASHBOARD_MAX_PANEL_HEIGHT, type Panel } from "@checkstack/dashboards-common";
 import type {
   RegisteredDataSource,
   RegisteredVisualization,
@@ -27,8 +21,8 @@ import {
   rowsForHeight,
   setWidgetHeightMode,
   widgetHeightMode,
-} from "../lib/home";
-import { fitLayout } from "../lib/fit-layout";
+} from "../lib/widget-panels";
+import { collapsedPanelIds, fitLayout } from "../lib/fit-layout";
 import { DashboardPanel, PANEL_DRAG_HANDLE } from "./DashboardPanel";
 import { WidgetPanel, widgetForPanel } from "./WidgetPanel";
 
@@ -81,9 +75,52 @@ function minPanelSize({
   return visualizations.get(panel.type)?.metadata.minSize ?? { w: 2, h: 2 };
 }
 
+/**
+ * Whether a panel takes the height of its content when panels stand in one
+ * column: everything but charts, which have no height of their own. (A panel
+ * whose visualization is not installed only shows a message.)
+ */
+function fitsContent({
+  panel,
+  visualizations,
+}: {
+  panel: Panel;
+  visualizations: ReadonlyMap<string, RegisteredVisualization>;
+}): boolean {
+  const visualization = visualizations.get(panel.type);
+  return (
+    visualization === undefined ||
+    visualization.metadata.contentHeight !== undefined
+  );
+}
+
+/** The lowest a chart gets when panels stand in one column, in rows. */
+const STACKED_MIN_ROWS = 6;
+
 /** Pixel height of a panel `h` rows tall (matches the grid's own math). */
 export function panelPixelHeight(h: number): number {
   return h * GRID_ROW_HEIGHT + Math.max(0, h - 1) * GRID_MARGIN;
+}
+
+/** The fixed height of a panel in one column; none when it fits its content. */
+function stackedPanelStyle({
+  panel,
+  visualizations,
+}: {
+  panel: Panel;
+  visualizations: ReadonlyMap<string, RegisteredVisualization>;
+}): React.CSSProperties | undefined {
+  if (isAutoWidget(panel)) return undefined;
+  const isWidget = panel.type === DASHBOARD_WIDGET_PANEL_TYPE;
+  if (!isWidget && fitsContent({ panel, visualizations })) return undefined;
+  // Layout elements (sections, dividers) keep their slim height.
+  const chromeless =
+    visualizations.get(panel.type)?.metadata.chrome === "none";
+  return {
+    height: panelPixelHeight(
+      chromeless ? panel.gridPos.h : Math.max(panel.gridPos.h, STACKED_MIN_ROWS),
+    ),
+  };
 }
 
 /**
@@ -157,6 +194,12 @@ export const DashboardGrid: React.FC<DashboardGridProps> = ({
     return fitLayout({ panels, fitted });
   }, [panels, contentHeights, editing]);
 
+  // Widgets that render nothing: hidden outright (see `collapsedPanelIds`).
+  const collapsed = useMemo(
+    () => collapsedPanelIds({ positions: fittedPositions }),
+    [fittedPositions],
+  );
+
   const layout: Layout = useMemo(
     () =>
       panels.map((p) => {
@@ -216,6 +259,7 @@ export const DashboardGrid: React.FC<DashboardGridProps> = ({
         visualizations={visualizations}
         editing={editing && !stacked}
         eager={eager}
+        fitContent={stacked && fitsContent({ panel, visualizations })}
         onView={() => onView(panel.id)}
         onEdit={onEdit ? () => onEdit(panel.id) : undefined}
         onDuplicate={onDuplicate ? () => onDuplicate(panel.id) : undefined}
@@ -226,22 +270,17 @@ export const DashboardGrid: React.FC<DashboardGridProps> = ({
   if (stacked) {
     return (
       <div ref={containerRef} className="flex flex-col gap-2">
+        {editing && (
+          <p className="text-sm text-muted-foreground">
+            You can add, edit and remove panels here. To move or resize them, use
+            a wider screen.
+          </p>
+        )}
         {sortPanelsForReading({ panels }).map((panel) => (
           <div
             key={panel.id}
-            style={
-              // Widgets size themselves when stacked.
-              isAutoWidget(panel) && !editing
-                ? undefined
-                : {
-                    // Layout elements (sections, dividers) keep their slim height.
-                    height: panelPixelHeight(
-                      visualizations.get(panel.type)?.metadata.chrome === "none"
-                        ? panel.gridPos.h
-                        : Math.max(panel.gridPos.h, 6),
-                    ),
-                  }
-            }
+            data-panel-id={panel.id}
+            style={stackedPanelStyle({ panel, visualizations })}
           >
             {renderPanel(panel, false)}
           </div>
@@ -272,7 +311,17 @@ export const DashboardGrid: React.FC<DashboardGridProps> = ({
           onLayoutChange={handleLayoutChange}
         >
           {panels.map((panel) => (
-            <div key={panel.id}>{renderPanel(panel, false)}</div>
+            <div
+              key={panel.id}
+              // Still mounted so the widget can report content later.
+              className={
+                collapsed.has(panel.id)
+                  ? "!h-0 overflow-hidden"
+                  : undefined
+              }
+            >
+              {renderPanel(panel, false)}
+            </div>
           ))}
         </ReactGridLayout>
       )}

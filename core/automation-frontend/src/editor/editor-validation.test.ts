@@ -62,7 +62,7 @@ describe("partitionIssues", () => {
     const { actions } = partitionIssues([
       { path: ["actions", 0, "choose", 0, "when"], message: "required" },
     ]);
-    expect(actions.get(defPathKey(["actions", 0]))).toEqual(["Branch 1 condition is required."]);
+    expect(actions.get(defPathKey(["actions", 0]))).toEqual(["Branch 1 condition: enter a value."]);
   });
 
   it("routes trigger + condition issues to their own buckets", () => {
@@ -82,7 +82,7 @@ describe("partitionIssues", () => {
       { path: ["name"], message: "Required" },
       { path: ["max_runs"], message: "Too big" },
     ]);
-    expect(other).toEqual(["Name is required.", "Max runs: Too big"]);
+    expect(other).toEqual(["Name: enter a value.", "Max runs: Too big"]);
   });
 
   it("groups multiple issues on the same action", () => {

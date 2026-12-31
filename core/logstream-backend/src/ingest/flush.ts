@@ -44,7 +44,7 @@ import {
   type PatternUpsert,
   type VariableBucketDelta,
 } from "../storage";
-import type { DrainEngine } from "../drain/engine";
+import { toStoredSample, type DrainEngine } from "../drain/engine";
 import { RawSampler, type SamplerInput } from "./sampler";
 
 type Tx = ScopedTransaction<typeof schema>;
@@ -64,7 +64,9 @@ const WARN_RANK = SEVERITY_BAND_RANK.warn;
 const YIELD_EVERY_LINES = 500;
 
 /** A plain, finite decimal/float literal (no hex, `Infinity`, `NaN`, units). */
-const PLAIN_NUMBER_RE = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
+// `\d+(?:\.\d*)?` rather than `\d+\.?\d*`: without a dot the two digit runs
+// overlap and backtrack quadratically on a long digit string.
+const PLAIN_NUMBER_RE = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
 
 const SPIKE_DEDUPE_MS = 10 * 60_000;
 const SPIKE_TRAILING_MS = 30 * 60_000;
@@ -80,6 +82,8 @@ export interface FlushPlan {
   variableDeltas: VariableBucketDelta[];
   eventRows: NewLogEvent[];
   droppedByCap: number;
+  /** Stored lines without an extracted id because the stream's pattern is too slow. */
+  linesOverExtractionBudget: number;
   worstBand: SeverityBand;
   /**
    * Worst band over the lines that count toward ALERTING (i.e. excluding lines
@@ -93,7 +97,6 @@ export interface FlushPlan {
   /** Epoch-minutes where an error/fatal line landed (spike candidates). */
   affectedErrorMinutes: number[];
   receivedAt: Date;
-  rateEstimate: number;
 }
 
 /**
@@ -113,7 +116,6 @@ export async function prepareFlush({
   sampler,
   config,
   now,
-  flushIntervalMs,
 }: {
   streamId: string;
   lines: IngestedLine[];
@@ -121,7 +123,6 @@ export async function prepareFlush({
   sampler: RawSampler;
   config: LogStreamConfig;
   now: Date;
-  flushIntervalMs: number;
 }): Promise<FlushPlan> {
   const severityMap = new Map<string, SeverityBucketDelta>();
   const patternMap = new Map<string, PatternBucketDelta>();
@@ -222,7 +223,10 @@ export async function prepareFlush({
         severityNumber: line.severityNumber,
         patternId: classification.patternId,
         title: `New ${band} pattern`,
-        detail: { template: classification.template, sample: line.body },
+        detail: {
+          template: classification.template,
+          sample: toStoredSample(line.body),
+        },
       });
     }
 
@@ -272,6 +276,7 @@ export async function prepareFlush({
     variableDeltas: [...variableMap.values()],
     eventRows,
     droppedByCap,
+    linesOverExtractionBudget: traceExtraction?.linesOverBudget ?? 0,
     worstBand: worst,
     alertWorstBand: alertWorst,
     errorDelta,
@@ -279,7 +284,6 @@ export async function prepareFlush({
     newPatternEvents,
     affectedErrorMinutes: [...affectedErrorMinutes],
     receivedAt: maxObservedMs > 0 ? new Date(maxObservedMs) : now,
-    rateEstimate: Math.round(lines.length * (60_000 / flushIntervalMs)),
   };
 }
 
@@ -289,33 +293,64 @@ function yieldToEventLoop(): Promise<void> {
 }
 
 /**
- * Persist a prepared flush in one transaction. Safe to retry: the whole write is
- * one transaction, so a failed attempt leaves no partial state. Spike detection
+ * What can be written apart from the rest when the database refuses a value.
+ * The counts are one part: they hold no text of a sender and feed the alerts,
+ * so they survive any refused pattern or line.
+ */
+export type FlushPart =
+  | { kind: "counts" }
+  | { kind: "pattern"; pattern: PatternUpsert }
+  | { kind: "event"; row: NewLogEvent };
+
+/** All parts of a plan; written together unless a value is refused. */
+export function flushParts(plan: FlushPlan): FlushPart[] {
+  return [
+    { kind: "counts" },
+    ...plan.patternUpserts.map(
+      (pattern): FlushPart => ({ kind: "pattern", pattern }),
+    ),
+    ...plan.eventRows.map((row): FlushPart => ({ kind: "event", row })),
+  ];
+}
+
+/**
+ * Persist parts of a prepared flush in one transaction. Safe to retry: the whole
+ * write is one transaction, so a failed attempt leaves no partial state. Spike detection
  * is NOT done here - it reads post-commit via {@link detectSpike} so its SELECTs
  * never lengthen the write's lock hold during an error burst.
  */
 export async function writeFlush({
   tx,
   plan,
+  parts = flushParts(plan),
   storage,
   now,
 }: {
   tx: Tx;
   plan: FlushPlan;
+  /** The parts to write; all of them by default. */
+  parts?: FlushPart[];
   storage: Storage;
   now: Date;
 }): Promise<void> {
-  await storage.upsertPatterns({ runner: tx, patterns: plan.patternUpserts });
+  const patterns = parts.flatMap((part) =>
+    part.kind === "pattern" ? [part.pattern] : [],
+  );
+  const rows = parts.flatMap((part) => (part.kind === "event" ? [part.row] : []));
+  // A stream deleted meanwhile (also from another pod) takes this batch with it.
+  if (!(await storage.lockStream({ tx, streamId: plan.streamId }))) return;
+  await storage.upsertPatterns({ runner: tx, patterns });
+  await storage.insertLogEventsBatch({ runner: tx, rows });
+  if (!parts.some((part) => part.kind === "counts")) return;
   await storage.upsertSeverityBuckets({ runner: tx, deltas: plan.severityDeltas });
   await storage.upsertPatternBuckets({ runner: tx, deltas: plan.patternDeltas });
   await storage.upsertVariableBuckets({ runner: tx, deltas: plan.variableDeltas });
-  await storage.insertLogEventsBatch({ runner: tx, rows: plan.eventRows });
   await storage.touchStreamActivity({
     runner: tx,
     streamId: plan.streamId,
     receivedAt: plan.receivedAt,
     flushAt: now,
-    rateEstimate: plan.rateEstimate,
+    received: plan.linesClassified,
   });
 }
 
@@ -383,7 +418,7 @@ export async function detectSpike({
     ts: minuteStart,
     type: "spike",
     severityNumber: SEVERITY_NUMBER_FOR_BAND.error,
-    title: `Error spike: ${errorFatal} error+ lines in one minute`,
+    title: `Error spike: ${errorFatal} error lines in one minute`,
     detail: {
       errorFatalCount: errorFatal,
       threshold: Math.round(threshold),
@@ -469,7 +504,7 @@ function accumulateVariables(
 }
 
 /** Parse a string as a float iff it is a plain finite decimal literal, else null. */
-function parsePlainFiniteNumber(value: string): number | null {
+export function parsePlainFiniteNumber(value: string): number | null {
   const trimmed = value.trim();
   if (!PLAIN_NUMBER_RE.test(trimmed)) return null;
   const parsed = Number.parseFloat(trimmed);

@@ -18,7 +18,7 @@ describe("injectBootstrap", () => {
       html: BASE_HTML,
       bootstrap: {
         config: { baseUrl: "https://app.example.com" },
-        enabledPlugins: [{ name: "@acme/widget-frontend", path: "/dist" }],
+        enabledPlugins: [{ name: "@acme/widget-frontend", path: "/dist", version: "1.0.0" }],
       },
     });
 
@@ -62,7 +62,7 @@ describe("injectBootstrap", () => {
       bootstrap: {
         config: { baseUrl: "https://app.example.com" },
         // A hostile/odd slug must not terminate the inline <script>.
-        enabledPlugins: [{ name: "</script><script>alert(1)</script>", path: "/x" }],
+        enabledPlugins: [{ name: "</script><script>alert(1)</script>", path: "/x", version: "1.0.0" }],
       },
     });
 

@@ -1,0 +1,20 @@
+{
+  "package": "@checkstack/notification-smtp-backend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "SmtpMailOptions": "interface",
+      "SmtpTransportLike": "interface",
+      "buildSmtpTransportOptions": "function",
+      "createSmtpStrategy": "function",
+      "default": "const",
+      "smtpConfigSchemaV1": "const",
+      "smtpConfigSchemaV2": "const",
+      "smtpConfigSchemaV3": "const",
+      "smtpFailure": "function",
+      "smtpLayoutConfigSchemaV1": "const",
+      "smtpStrategy": "const"
+    }
+  },
+  "patterns": []
+}

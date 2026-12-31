@@ -1,10 +1,9 @@
-import { describe, test, expect } from "bun:test";
+import { describe, test, expect, mock } from "bun:test";
 import {
   buildNotificationTitle,
   buildNotificationBody,
-  formatSystemImpactLine,
+  sendImpactNotification,
 } from "../src/notifications";
-import type { SystemNotificationEntry } from "../src/notifications";
 import type { DerivedState } from "@checkstack/dependency-common";
 
 describe("Dependency Notification Sidecar", () => {
@@ -31,7 +30,7 @@ describe("Dependency Notification Sidecar", () => {
         derivedState: "info",
         isRecovery: false,
       });
-      expect(title).toContain("informational");
+      expect(title).toContain("for information");
     });
 
     test("returns info title with system name prefix", () => {
@@ -41,7 +40,7 @@ describe("Dependency Notification Sidecar", () => {
         systemName: "Web Frontend",
       });
       expect(title).toStartWith("Web Frontend: ");
-      expect(title).toContain("informational");
+      expect(title).toContain("for information");
     });
 
     test("returns degraded title for degraded derived state", () => {
@@ -49,7 +48,7 @@ describe("Dependency Notification Sidecar", () => {
         derivedState: "degraded",
         isRecovery: false,
       });
-      expect(title).toContain("impacted");
+      expect(title).toContain("Works worse");
     });
 
     test("returns degraded title with system name prefix", () => {
@@ -59,7 +58,7 @@ describe("Dependency Notification Sidecar", () => {
         systemName: "Payment Service",
       });
       expect(title).toStartWith("Payment Service: ");
-      expect(title).toContain("impacted");
+      expect(title).toContain("Works worse");
     });
 
     test("returns critical title for down derived state", () => {
@@ -67,7 +66,7 @@ describe("Dependency Notification Sidecar", () => {
         derivedState: "down",
         isRecovery: false,
       });
-      expect(title).toContain("critically impacted");
+      expect(title).toContain("Down because a dependency is down");
     });
 
     test("returns critical title with system name prefix", () => {
@@ -77,7 +76,7 @@ describe("Dependency Notification Sidecar", () => {
         systemName: "Database",
       });
       expect(title).toStartWith("Database: ");
-      expect(title).toContain("critically impacted");
+      expect(title).toContain("Down because a dependency is down");
     });
 
     test("returns fallback title for undefined state", () => {
@@ -127,7 +126,7 @@ describe("Dependency Notification Sidecar", () => {
         isRecovery: false,
       });
       expect(body).toContain("Redis");
-      expect(body).toContain("informational");
+      expect(body).toContain("does not change the status of this system");
     });
 
     test("includes system name in info body", () => {
@@ -148,7 +147,7 @@ describe("Dependency Notification Sidecar", () => {
         isRecovery: false,
       });
       expect(body).toContain("API Gateway");
-      expect(body).toContain("degraded");
+      expect(body).toContain("This system may work worse");
     });
 
     test("includes upstream name in down body", () => {
@@ -158,7 +157,7 @@ describe("Dependency Notification Sidecar", () => {
         isRecovery: false,
       });
       expect(body).toContain("Payment Service");
-      expect(body).toContain("unavailable");
+      expect(body).toContain("This system counts as down too");
     });
 
     test("joins multiple upstream names with comma", () => {
@@ -264,78 +263,60 @@ describe("Dependency Notification Sidecar", () => {
       });
     }
   });
+});
 
-  describe("formatSystemImpactLine", () => {
-    const baseEntry: SystemNotificationEntry = {
-      systemId: "sys-1",
-      systemName: "API Gateway",
-      isRecovery: false,
-      importance: "info",
-      upstreamNames: ["Database"],
+describe("sendImpactNotification", () => {
+  const notification = {
+    id: "n1",
+    changedSystemId: "falcon",
+    systemId: "checkout",
+    systemName: "Checkout",
+    derivedState: "down" as const,
+    upstreams: [
+      { systemId: "falcon", systemName: "Project Falcon DB" },
+      { systemId: "api", systemName: "Public API" },
+    ],
+  };
+
+  async function send({ publicIds }: { publicIds: string[] }) {
+    const notifyFollowers = mock(async (_input: unknown) => ({
+      notifiedCount: 1,
+    }));
+    await sendImpactNotification({
+      notification,
+      auth: {
+        filterPublicObjectIds: async ({ objectIds }) =>
+          objectIds.filter((id) => publicIds.includes(id)),
+      },
+      notificationClient: { notifyFollowers },
+    });
+    expect(notifyFollowers).toHaveBeenCalledTimes(1);
+    return notifyFollowers.mock.calls[0]?.[0] as {
+      title: string;
+      body: string;
+      importance: string;
+      action: { url: string };
+      idempotencyKey: string;
     };
+  }
 
-    test("formats critically impacted system with red indicator", () => {
-      const line = formatSystemImpactLine({
-        ...baseEntry,
-        derivedState: "down",
-        importance: "critical",
-      });
-      expect(line).toContain("🔴");
-      expect(line).toContain("**API Gateway**");
-      expect(line).toContain("critically impacted");
-    });
+  test("names a dependency everyone may read and links to it", async () => {
+    const sent = await send({ publicIds: ["falcon", "api"] });
+    expect(sent.body).toContain("Project Falcon DB, Public API");
+    expect(sent.action.url).toContain("falcon");
+    expect(sent.importance).toBe("critical");
+    expect(sent.idempotencyKey).toBe("dependency-impact:n1");
+  });
 
-    test("formats degraded system with yellow indicator", () => {
-      const line = formatSystemImpactLine({
-        ...baseEntry,
-        derivedState: "degraded",
-        importance: "warning",
-      });
-      expect(line).toContain("🟡");
-      expect(line).toContain("**API Gateway**");
-      expect(line).toContain("degraded");
-    });
+  test("never names or links a team-private dependency", async () => {
+    const sent = await send({ publicIds: ["api"] });
+    expect(sent.title + sent.body).not.toContain("Falcon");
+    expect(sent.body).toContain("(Public API)");
+    expect(sent.action.url).toContain("checkout");
 
-    test("formats informational system with info indicator", () => {
-      const line = formatSystemImpactLine({
-        ...baseEntry,
-        derivedState: "info",
-        importance: "info",
-      });
-      expect(line).toContain("ℹ️");
-      expect(line).toContain("**API Gateway**");
-      expect(line).toContain("informational");
-    });
-
-    test("formats recovered system with checkmark indicator", () => {
-      const line = formatSystemImpactLine({
-        ...baseEntry,
-        isRecovery: true,
-        importance: "info",
-      });
-      expect(line).toContain("✅");
-      expect(line).toContain("**API Gateway**");
-      expect(line).toContain("recovered");
-    });
-
-    test("formats system with undefined state", () => {
-      const line = formatSystemImpactLine({
-        ...baseEntry,
-        derivedState: undefined,
-        importance: "info",
-      });
-      expect(line).toContain("**API Gateway**");
-      expect(line).toContain("impact changed");
-    });
-
-    test("all lines start with markdown list prefix", () => {
-      for (const state of ["info", "degraded", "down"] as DerivedState[]) {
-        const line = formatSystemImpactLine({
-          ...baseEntry,
-          derivedState: state,
-        });
-        expect(line).toStartWith("- ");
-      }
-    });
+    const neutral = await send({ publicIds: [] });
+    expect(neutral.body).toBe(
+      "A dependency is down. **Checkout** counts as down too.",
+    );
   });
 });

@@ -1,5 +1,5 @@
 import { createBackendPlugin } from "@checkstack/backend-api";
-import { telemetrySourceExtensionPoint } from "@checkstack/telemetry-backend";
+import { telemetrySourceExtensionPoint } from "@checkstack/telemetry-backend-api";
 import { pluginMetadata } from "./plugin-metadata";
 import { k8sEventsSourceType } from "./source-type";
 
@@ -11,9 +11,14 @@ import { k8sEventsSourceType } from "./source-type";
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    env
-      .getExtensionPoint(telemetrySourceExtensionPoint)
-      .registerSourceType(k8sEventsSourceType, pluginMetadata);
+    env.registerInit({
+      deps: {},
+      init: async () => {
+        env
+          .getExtensionPoint(telemetrySourceExtensionPoint)
+          .register(k8sEventsSourceType);
+      },
+    });
   },
 });
 

@@ -1,6 +1,7 @@
 {
   "name": "@checkstack/theme-common",
   "version": "0.3.0",
+  "description": "Contract of the theme and the interface preferences of a user.",
   "license": "Elastic-2.0",
   "type": "module",
   "sideEffects": [
@@ -14,7 +15,6 @@
   },
   "dependencies": {
     "@checkstack/common": "workspace:*",
-    "@orpc/contract": "^1.15.7",
     "zod": "^4.0.0"
   },
   "devDependencies": {
@@ -28,6 +28,7 @@
     "lint:code": "eslint . --max-warnings 0"
   },
   "checkstack": {
-    "type": "common"
+    "type": "common",
+    "publicApi": true
   }
 }

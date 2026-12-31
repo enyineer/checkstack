@@ -15,7 +15,7 @@
 import {
   createPushTokenLookup,
   type PushTokenVerifier,
-} from "@checkstack/telemetry-backend";
+} from "@checkstack/telemetry-backend-api";
 import type { IngestTokenLookup } from "@checkstack/ingest-utils";
 import { METRICSTREAM_PUSH_QUALIFIED_ID } from "../sources/push/source-type";
 

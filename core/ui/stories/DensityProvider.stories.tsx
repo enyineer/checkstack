@@ -4,6 +4,7 @@ import { Button } from "../src/components/Button";
 
 const meta: Meta = {
   title: "Foundations/DensityProvider",
+  tags: ["autodocs"],
 };
 
 export default meta;
@@ -16,20 +17,17 @@ type Story = StoryObj;
 const DensityDemoSurfaces = () => (
   <div className="flex flex-col gap-[var(--d-gap)] max-w-md">
     <div
-      className="rounded-[var(--d-card-r)] border bg-surface p-[var(--d-pad)]"
+      className="rounded-lg border bg-surface p-[var(--d-pad)]"
       style={{ color: "hsl(var(--surface-foreground))" }}
     >
-      <p className="font-semibold" style={{ fontSize: "var(--d-title)" }}>
+      <p className="text-sm font-semibold">
         Fleet uptime
       </p>
-      <p
-        className="tabular-nums font-bold"
-        style={{ fontSize: "var(--d-num)" }}
-      >
+      <p className="text-2xl tabular-nums font-bold">
         99.98%
       </p>
     </div>
-    {["api.checkstack.io", "db-primary", "edge-eu-west"].map((name) => (
+    {["api.example.com", "db-primary", "edge-eu-west"].map((name) => (
       <div
         key={name}
         className="flex items-center rounded-md border bg-surface px-[var(--d-pad)]"
@@ -47,13 +45,13 @@ const Demo = () => {
     <div className="space-y-4">
       <div className="flex items-center gap-2">
         <Button
-          variant={density === "comfortable" ? "primary" : "outline"}
+          variant={density === "comfortable" ? "primary" : "secondary"}
           onClick={() => setDensity("comfortable")}
         >
           Comfortable
         </Button>
         <Button
-          variant={density === "compact" ? "primary" : "outline"}
+          variant={density === "compact" ? "primary" : "secondary"}
           onClick={() => setDensity("compact")}
         >
           Compact

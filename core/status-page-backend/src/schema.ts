@@ -7,6 +7,7 @@ import {
   integer,
   uniqueIndex,
   index,
+  primaryKey,
 } from "drizzle-orm/pg-core";
 import type { InferSelectModel } from "drizzle-orm";
 import type {
@@ -140,6 +141,17 @@ export const statusPageSubscribers = pgTable(
      * limits fan-out to notifications touching at least one of these systems.
      */
     systemIds: text("system_ids").array(),
+    /**
+     * A change of `categories` / `systemIds` somebody asked for on the page. It
+     * takes effect when the link mailed to the address is opened, because the
+     * page cannot know who typed the address. No token = no such request.
+     */
+    scopeChangeToken: text("scope_change_token"),
+    /** Like `categories`: NULL = every category. */
+    scopeChangeCategories: text("scope_change_categories").array(),
+    /** Like `systemIds`: NULL = all systems. */
+    scopeChangeSystemIds: text("scope_change_system_ids").array(),
+    scopeChangeRequestedAt: timestamp("scope_change_requested_at"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     verifiedAt: timestamp("verified_at"),
   },
@@ -154,9 +166,27 @@ export const statusPageSubscribers = pgTable(
   }),
 );
 
-export type StatusPageSubscriberRow = InferSelectModel<
-  typeof statusPageSubscribers
->;
+/**
+ * Which subscriber already got which notification. A notification is mailed by
+ * queue jobs that may run again; the row keeps a repeat from mailing somebody
+ * twice. Pruned after a few days.
+ */
+export const statusPageSentMails = pgTable(
+  "status_page_sent_mails",
+  {
+    /** `NotificationAudienceEvent.deliveryKey`. */
+    deliveryKey: text("delivery_key").notNull(),
+    subscriberId: text("subscriber_id")
+      .notNull()
+      .references(() => statusPageSubscribers.id, { onDelete: "cascade" }),
+    sentAt: timestamp("sent_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.deliveryKey, t.subscriberId] }),
+    subscriberIdx: index("status_page_sent_mails_subscriber_idx").on(t.subscriberId),
+    sentAtIdx: index("status_page_sent_mails_sent_at_idx").on(t.sentAt),
+  }),
+);
 
 /**
  * Platform-GLOBAL registry of email addresses that have proven ownership by
@@ -188,7 +218,3 @@ export const statusPageVerifiedEmails = pgTable(
     ),
   }),
 );
-
-export type StatusPageVerifiedEmailRow = InferSelectModel<
-  typeof statusPageVerifiedEmails
->;

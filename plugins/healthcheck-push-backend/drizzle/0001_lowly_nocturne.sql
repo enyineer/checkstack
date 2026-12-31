@@ -1,0 +1,1 @@
+ALTER TABLE "push_endpoints" ADD COLUMN "claimed_at" timestamp with time zone;

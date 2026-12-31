@@ -8,53 +8,51 @@ import { SEVERITY_BANDS } from "@checkstack/logstream-common";
 import { floorToHour } from "../storage/time";
 
 /**
- * Pure cross-tier bucket merge helpers for the chart/overview reads. Minute
- * buckets carry the recent window (kept for `minuteRetentionHours`) and are
- * rolled up into the hourly tables by the retention job (which deletes the
- * rolled minute rows). So for an HOUR-grain read the timeline splits cleanly at
- * a boundary: everything older than `now - minuteRetentionHours` lives in the
- * hourly tables, everything newer lives in the minute tables only. This module
- * partitions a requested window at that boundary and folds the minute side up
- * to whole hours so a single hour-grain series can be returned.
+ * Pure helpers for reads over the two bucket tiers. Recent counts live in the
+ * minute tables; the retention job moves counts older than
+ * `minuteRetentionHours` into the hourly tables. Each count is in exactly one of
+ * them, and which one depends on when the job last ran, so an hour-grain read
+ * takes BOTH tiers over the whole window (in one snapshot) and adds them.
  *
- * No IO here (the service supplies the rows via the storage read helpers) so the
- * partition + fold math is unit-tested in isolation.
+ * No IO here (the service supplies the rows via the storage read helpers).
  */
 
 /** Auto-pick minute grain for windows up to this width; hour grain beyond it. */
 export const AUTO_MINUTE_MAX_MS = 3 * 60 * 60 * 1000;
 
-/** A half-open `[from, to)` sub-window. */
-export interface BucketRange {
-  from: Date;
-  to: Date;
-}
+/**
+ * How much of a window may lie before the rollup boundary at minute grain. "The
+ * last 48 hours" with 48 hours of minutes starts a few moments before it.
+ */
+const ROLLUP_BOUNDARY_SLACK_MS = 10 * 60_000;
 
 /**
- * Resolve the grain for a bucket read: honor an explicit grain, else pick
- * minute for narrow windows and hour for wide ones (keeps the point count and
- * response size bounded on long ranges).
+ * The grain a window is read at: the wanted one, else by window width (minute
+ * for narrow windows, hour for wide ones, to bound the response).
+ *
+ * Minutes before `boundary` are gone, only their hours are left. A window that
+ * reaches back further is answered in hours, whatever was wanted: the caller
+ * draws the grain the answer names.
  */
 export function resolveGrain({
   from,
   to,
   explicit,
+  boundary,
 }: {
   from: Date;
   to: Date;
   explicit?: BucketGrain;
+  boundary: Date;
 }): BucketGrain {
+  if (from.getTime() < boundary.getTime() - ROLLUP_BOUNDARY_SLACK_MS) return "hour";
   if (explicit) return explicit;
   return to.getTime() - from.getTime() <= AUTO_MINUTE_MAX_MS
     ? "minute"
     : "hour";
 }
 
-/**
- * The hourly rollup boundary: minute rows older than this have been rolled into
- * the hourly tables and deleted, so an hour-grain read takes the older side from
- * the hourly tables and the newer side (folded to hours) from the minute tables.
- */
+/** Where a stream's minute buckets may end: older ones are rolled up to hourly. */
 export function rollupBoundary({
   now,
   minuteRetentionHours,
@@ -62,33 +60,7 @@ export function rollupBoundary({
   now: Date;
   minuteRetentionHours: number;
 }): Date {
-  return floorToHour(new Date(now.getTime() - minuteRetentionHours * 3_600_000));
-}
-
-/**
- * Split a `[from, to)` window at the rollup boundary into the coarse (hourly
- * table) sub-window and the fine (minute table) sub-window. Either side may be
- * `null` when the whole window falls on the other side of the boundary. The two
- * ranges are disjoint and together cover `[from, to)`.
- */
-export function partitionWindowAtBoundary({
-  from,
-  to,
-  boundary,
-}: {
-  from: Date;
-  to: Date;
-  boundary: Date;
-}): { coarse: BucketRange | null; fine: BucketRange | null } {
-  const coarseToMs = Math.min(to.getTime(), boundary.getTime());
-  const fineFromMs = Math.max(from.getTime(), boundary.getTime());
-  const coarse =
-    from.getTime() < coarseToMs
-      ? { from, to: new Date(coarseToMs) }
-      : null;
-  const fine =
-    fineFromMs < to.getTime() ? { from: new Date(fineFromMs), to } : null;
-  return { coarse, fine };
+  return new Date(now.getTime() - minuteRetentionHours * 3_600_000);
 }
 
 /**

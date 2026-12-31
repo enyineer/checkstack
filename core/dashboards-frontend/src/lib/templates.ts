@@ -1,111 +1,75 @@
-import type { Panel } from "@checkstack/dashboards-common";
+import { resolveText, type Text } from "@checkstack/common";
+import {
+  DashboardTemplatePanelsSlot,
+  type Panel,
+} from "@checkstack/dashboards-common";
+import { useSlotExtensions } from "@checkstack/frontend-api";
+import { useMemo } from "react";
+import { LayoutDashboard, SquareDashed, type LucideIcon } from "lucide-react";
 
 /**
- * Starter layouts offered when creating a dashboard. A template only names
- * data source ids; panels whose data source is not installed are dropped, so
- * a template degrades gracefully when a plugin is missing.
+ * Starter layouts offered when creating a dashboard. The dashboards plugin owns
+ * the templates; the plugins that own data sources contribute the PANELS
+ * (`DashboardTemplatePanelsSlot`), so no contributor's data source id lives
+ * here. A panel whose data source is not installed is dropped.
  */
 export interface DashboardTemplate {
   id: string;
-  label: string;
-  description: string;
+  label: Text;
+  description: Text;
+  icon: LucideIcon;
   panels: Panel[];
 }
 
-const HEALTH_METRICS = "healthcheck.metrics";
-const HEALTH_STATUS = "healthcheck.status";
-const SLO = "slo.objectives";
-
-const overviewPanels: Panel[] = [
-  {
-    id: "p-status",
-    type: "dashboards.status",
-    title: "Health checks",
-    gridPos: { x: 0, y: 0, w: 8, h: 8 },
-    queries: [
-      { refId: "A", dataSourceId: HEALTH_STATUS, query: { includeSystemRow: true }, hidden: false },
-    ],
-    options: { layout: "list" },
-  },
-  {
-    id: "p-success",
-    type: "dashboards.stat",
-    title: "Success rate",
-    gridPos: { x: 8, y: 0, w: 4, h: 4 },
-    queries: [
-      { refId: "A", dataSourceId: HEALTH_METRICS, query: { metric: "successRate" }, hidden: false },
-    ],
-    options: {
-      unit: "percent",
-      decimals: 2,
-      reducer: "mean",
-      graphMode: "area",
-      thresholds: {
-        mode: "absolute",
-        base: "down",
-        steps: [
-          { value: 95, color: "warn" },
-          { value: 99, color: "ok" },
-        ],
-      },
-    },
-  },
-  {
-    id: "p-failures",
-    type: "dashboards.stat",
-    title: "Failed runs",
-    gridPos: { x: 8, y: 4, w: 4, h: 4 },
-    queries: [
-      { refId: "A", dataSourceId: HEALTH_METRICS, query: { metric: "failures" }, hidden: false },
-    ],
-    options: {
-      unit: "short",
-      reducer: "sum",
-      graphMode: "area",
-      thresholds: {
-        mode: "absolute",
-        base: "ok",
-        steps: [{ value: 1, color: "down" }],
-      },
-    },
-  },
-  {
-    id: "p-slo",
-    type: "dashboards.bargauge",
-    title: "SLO availability",
-    gridPos: { x: 12, y: 0, w: 12, h: 8 },
-    queries: [
-      { refId: "A", dataSourceId: SLO, query: { mode: "availability" }, hidden: false },
-    ],
-    options: { unit: "percent", decimals: 3, reducer: "last", min: 90, max: 100 },
-  },
-  {
-    id: "p-latency",
-    type: "dashboards.timeseries",
-    title: "Latency",
-    gridPos: { x: 0, y: 8, w: 24, h: 9 },
-    queries: [
-      { refId: "A", dataSourceId: HEALTH_METRICS, query: { metric: "latencyAvg" }, legend: "avg {{name}}", hidden: false },
-      { refId: "B", dataSourceId: HEALTH_METRICS, query: { metric: "latencyP95" }, legend: "p95 {{name}}", hidden: false },
-    ],
-    options: { unit: "ms", style: "line", legend: "bottom" },
-  },
-];
-
-export const DASHBOARD_TEMPLATES: readonly DashboardTemplate[] = [
+/** The template shells; panels are filled from the slot. */
+export const DASHBOARD_TEMPLATE_SHELLS: readonly Omit<DashboardTemplate, "panels">[] = [
   {
     id: "blank",
     label: "Blank",
     description: "Start with an empty canvas and add panels yourself.",
-    panels: [],
+    icon: SquareDashed,
   },
   {
     id: "overview",
     label: "Service overview",
-    description: "Health check status, success rate, failures, SLOs and latency.",
-    panels: overviewPanels,
+    description:
+      "Starter panels: health status, success rate, failures, SLOs and latency.",
+    icon: LayoutDashboard,
   },
 ];
+
+/** Shells combined with contributed panels (pure, tested directly). */
+export function buildTemplates({
+  contributions,
+}: {
+  contributions: ReadonlyArray<{ templateId: string; panels: Panel[] }>;
+}): DashboardTemplate[] {
+  return DASHBOARD_TEMPLATE_SHELLS.map((shell) => ({
+    ...shell,
+    panels: contributions
+      .filter((c) => c.templateId === shell.id)
+      .flatMap((c) => c.panels),
+  }));
+}
+
+/** Every template with the panels the installed plugins contribute. */
+export function useDashboardTemplates(): DashboardTemplate[] {
+  const extensions = useSlotExtensions(DashboardTemplatePanelsSlot);
+  return useMemo(
+    () =>
+      buildTemplates({
+        contributions: extensions.flatMap((extension) =>
+          extension.metadata ? [extension.metadata] : [],
+        ),
+      }),
+    [extensions],
+  );
+}
+
+/** Plain text of a template label for UI strings. */
+export function templateLabel({ template }: { template: DashboardTemplate }): string {
+  return resolveText(template.label);
+}
 
 /**
  * Panels of `template` whose queries all use installed data sources. Static

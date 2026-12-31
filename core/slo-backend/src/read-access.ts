@@ -3,17 +3,15 @@ import {
   type CatalogAccessAuth,
   type CatalogAccessCaller,
 } from "@checkstack/catalog-common";
-import { qualifyAccessRuleId } from "@checkstack/common";
+import { isRuleGranted } from "@checkstack/common";
 import {
-  pluginMetadata,
   sloAccess,
-  sloResourceTypes,
-} from "@checkstack/slo-common";
+  sloResourceTypes } from "@checkstack/slo-common";
 
 /**
  * Handler-enforced read visibility for the cross-system SLO lists
  * (`listObjectives`, `getStreaks`, `getRecentMilestones`). Their outputs carry
- * no top-level id the `listKey` post-filter could use, so the contracts are
+ * no top-level id the `listFilter` post-filter could use, so the contracts are
  * `global: true` and the handler narrows the rows here. Pinned by
  * `read-access.test.ts`.
  *
@@ -24,7 +22,7 @@ import {
  * anonymous role and never see team-private objectives or systems).
  */
 
-/** Caller-readable subset of SLO objective ids. Fails closed. */
+/** Caller-readable subset of SLO objective ids. An auth error is thrown. */
 export async function readableObjectiveIds({
   user,
   auth,
@@ -37,33 +35,29 @@ export async function readableObjectiveIds({
   const unique = [...new Set(ids)];
   if (unique.length === 0) return new Set();
   if (user?.type === "service") return new Set(unique);
-  const ruleId = qualifyAccessRuleId(pluginMetadata, sloAccess.slo.read);
-  try {
-    if (!user) {
-      const anon = await auth.getAnonymousAccessRules();
-      if (!anon.includes("*") && !anon.includes(ruleId)) return new Set();
-      // Anonymous holds no team grants: team-private objectives stay hidden.
-      return new Set(
-        await auth.filterPublicObjectIds({
-          objectType: sloResourceTypes.slo,
-          objectIds: unique,
-        }),
-      );
-    }
-    const rules = user.accessRules ?? [];
+  const ruleId = sloAccess.slo.read.qualifiedId;
+  if (!user) {
+    const anon = await auth.getAnonymousAccessRules();
+    if (!isRuleGranted({ granted: anon, rule: ruleId })) return new Set();
+    // Anonymous holds no team grants: team-private objectives stay hidden.
     return new Set(
-      await auth.listAccessibleObjectIds({
-        userId: user.id,
-        userType: user.type,
+      await auth.filterPublicObjectIds({
         objectType: sloResourceTypes.slo,
         objectIds: unique,
-        action: "read",
-        hasGlobalAccess: rules.includes("*") || rules.includes(ruleId),
       }),
     );
-  } catch {
-    return new Set();
   }
+  const rules = user.accessRules ?? [];
+  return new Set(
+    await auth.listAccessibleObjectIds({
+      userId: user.id,
+      userType: user.type,
+      objectType: sloResourceTypes.slo,
+      objectIds: unique,
+      action: "read",
+      hasGlobalAccess: isRuleGranted({ granted: rules, rule: ruleId }),
+    }),
+  );
 }
 
 /**

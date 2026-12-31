@@ -1,53 +1,45 @@
-import { useMemo, useState } from "react";
-import { useApi, usePluginClient, accessApiRef } from "@checkstack/frontend-api";
+import { useMemo } from "react";
+import { useNavigate } from "react-router";
+import { type LucideIconName, doneText } from "@checkstack/common";
 import {
-  PageLayout,
+  accessApiRef,
+  emptyStateTitle,
+  readyData,
+  useApi,
+  usePluginClient,
+} from "@checkstack/frontend-api";
+import {
+  SettingsPageLayout,
   EmptyState,
   DataTable,
   Button,
   Toggle,
-  StatusBadge,
-  ConfirmationModal,
+  useConfirm,
   DynamicIcon,
   Skeleton,
-  QueryErrorState,
-  formatRelativeTime,
-  useToast,
-  toastError,
-  type DataTableColumn,
-  type LucideIconName,
+  timeColumn,
+  type ListColumns,
+  QueryBoundary,
 } from "@checkstack/ui";
-import {
-  Cable,
-  Plus,
-  Pencil,
-  Trash2,
-  KeyRound,
-  Check,
-  Ban,
-  TriangleAlert,
-} from "lucide-react";
-import { signalScopeMeta } from "@checkstack/signal-common";
+import { Cable, Plus } from "lucide-react";
 import {
   TelemetryApi,
   telemetryAccess,
   telemetryResourceTypes,
-  type SourceTypeDescriptor,
   type TelemetrySource,
 } from "@checkstack/telemetry-common";
 import { indexSourceTypes } from "../lib/sources-section.logic";
-import { isPushType, isWebhookType } from "../lib/source-form.logic";
 import { deriveSourceHealth } from "../lib/source-health.logic";
 import { SourceBindingsSummary } from "../components/SourceBindingsSummary";
-import { AddSourceDialog } from "../components/AddSourceDialog";
-import { EditSourceDialog } from "../components/EditSourceDialog";
-import { RotateSecretDialog } from "../components/RotateSecretDialog";
+import { sourceCreateHref, sourceEditHref } from "../lib/source-editor.logic";
+import { SourceStatus } from "../components/SourceStatus";
+import { useReplaceSourceSecret } from "../components/useReplaceSourceSecret";
 
 /**
  * Global Sources page: every telemetry source instance the caller may read,
- * across all streams and signals, in one table. "Add source" opens the full
- * catalog with no preset binding, so the multi-signal binding editor drives
- * routing. Per-row management (enable, edit, rotate, delete) is gated on the
+ * across all streams and signals, in one table. "New source" opens the source
+ * editor page with no preset binding, so the multi-signal binding editor decides
+ * where its data goes; a row's edit action opens that source in the editor. Per-row management (on/off, edit, delete) is gated on the
  * caller's manage grant for that instance.
  *
  * Read filtering, per-row manage verdicts and query invalidation all mirror the
@@ -56,37 +48,20 @@ import { RotateSecretDialog } from "../components/RotateSecretDialog";
 export function SourcesPage() {
   const client = usePluginClient(TelemetryApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
 
-  const [addOpen, setAddOpen] = useState(false);
-  const [editState, setEditState] = useState<{
-    source: TelemetrySource;
-    descriptor: SourceTypeDescriptor;
-  } | null>(null);
-  const [rotateState, setRotateState] = useState<{
-    source: TelemetrySource;
-    descriptor: SourceTypeDescriptor;
-  } | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<TelemetrySource | null>(null);
+  const navigate = useNavigate();
+  const { replaceActions, dialog: secretDialog } = useReplaceSourceSecret();
+  const confirm = useConfirm();
 
-  const {
-    data: sourcesData,
-    isLoading,
-    isError,
-    error,
-    refetch,
-  } = client.listSources.useQuery({}, { meta: signalScopeMeta });
-  const { data: typesData, isLoading: typesLoading } =
-    client.listSourceTypes.useQuery({});
+  const sourcesRead = client.listSources.useGatedQuery({});
+  const typesRead = client.listSourceTypes.useGatedQuery({});
 
-  const sources = useMemo(
-    () => sourcesData?.sources ?? [],
-    [sourcesData],
-  );
-  const sourceTypes = useMemo(
-    () => typesData?.sourceTypes ?? [],
-    [typesData],
-  );
+  // Ready data only: the QueryBoundary below owns the denied / error ladder.
+  const sourcesData = readyData(sourcesRead);
+  const typesData = readyData(typesRead);
+
+  const sources = useMemo(() => sourcesData?.sources ?? [], [sourcesData]);
+  const sourceTypes = useMemo(() => typesData?.sourceTypes ?? [], [typesData]);
   const typeIndex = useMemo(() => indexSourceTypes(sourceTypes), [sourceTypes]);
 
   const { allowed: canCreate } = accessApi.useProcedureAccess(
@@ -100,260 +75,187 @@ export function SourcesPage() {
   });
 
   const toggleMutation = client.updateSource.useMutation({
-    onError: (e) => toastError(toast, "Failed to update source", e),
+    toast: { fail: "Could not update the source" },
   });
   const deleteMutation = client.deleteSource.useMutation({
-    onSuccess: () => {
-      toast.success("Source deleted");
-      setDeleteTarget(null);
-    },
-    onError: (e) => toastError(toast, "Failed to delete source", e),
+    toast: { ok: doneText({ thing: "Source", done: "deleted" }), fail: "Could not delete the source" },
   });
+  const requestDelete = async (source: TelemetrySource) => {
+    const confirmed = await confirm.confirmDelete({
+      type: "source",
+      name: source.name,
+      loses: "Checkstack stops receiving data from it.",
+    });
+    if (confirmed) deleteMutation.mutate({ id: source.id });
+  };
 
   const createButton = canCreate ? (
-    <Button onClick={() => setAddOpen(true)}>
+    <Button onClick={() => void navigate(sourceCreateHref())}>
       <Plus className="h-4 w-4" />
-      Add source
+      New source
     </Button>
   ) : undefined;
 
-  const columns: DataTableColumn<TelemetrySource>[] = [
-    {
-      id: "name",
-      header: "Name",
-      sortValue: (s) => s.name.toLowerCase(),
-      searchValue: (s) => s.name,
-      cell: (s) => (
-        <div className="min-w-0">
-          <span className="block font-medium text-foreground">{s.name}</span>
-          {s.description && (
-            <span className="block text-xs text-muted-foreground line-clamp-1">
-              {s.description}
-            </span>
-          )}
-        </div>
-      ),
+  const columns: ListColumns<TelemetrySource> = {
+    name: {
+      text: (s) => s.name,
+      description: (s) => s.description,
+      to: (s) =>
+        canAccess(s.id) && typeIndex.has(s.sourceTypeId)
+          ? sourceEditHref({ sourceId: s.id })
+          : undefined,
     },
-    {
-      id: "type",
-      header: "Type",
-      desktopOnly: true,
-      sortValue: (s) => typeIndex.get(s.sourceTypeId)?.displayName ?? s.sourceTypeId,
-      cell: (s) => {
-        const descriptor = typeIndex.get(s.sourceTypeId);
-        return (
-          <div className="flex items-center gap-2">
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-surface-inset text-foreground">
-              <DynamicIcon
-                name={(descriptor?.icon as LucideIconName | undefined) ?? undefined}
-                className="size-4"
-              />
-            </span>
-            <span className="text-sm text-foreground">
-              {descriptor?.displayName ?? s.sourceTypeId}
-            </span>
-          </div>
-        );
+    status: {
+      id: "health",
+      sortValue: (s) => s.consecutiveFailures,
+      cell: (s) => <SourceStatus source={s} />,
+    },
+    facts: [
+      {
+        id: "type",
+        header: "Type",
+        priority: "low",
+        card: true,
+        width: "12rem",
+        sortValue: (s) =>
+          typeIndex.get(s.sourceTypeId)?.displayName ?? "Unknown type",
+        cell: (s) => {
+          const descriptor = typeIndex.get(s.sourceTypeId);
+          return (
+            <div className="flex items-center gap-2">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-surface-inset text-foreground">
+                <DynamicIcon
+                  name={
+                    (descriptor?.icon as LucideIconName | undefined) ??
+                    undefined
+                  }
+                  className="size-4"
+                />
+              </span>
+              <span className="text-sm text-foreground">
+                {descriptor?.displayName ?? "Unknown type"}
+              </span>
+            </div>
+          );
+        },
       },
-    },
-    {
-      id: "routing",
-      header: "Routing",
-      cell: (s) => (
-        <SourceBindingsSummary
-          bindings={s.bindings}
-          bindingStreamNames={s.bindingStreamNames}
-        />
-      ),
-    },
-    {
-      id: "status",
-      header: "Enabled",
-      sortValue: (s) => (s.enabled ? 1 : 0),
-      cell: (s) =>
-        canAccess(s.id) ? (
-          <Toggle
-            checked={s.enabled}
-            disabled={toggleMutation.isPending}
-            onCheckedChange={(checked) =>
-              toggleMutation.mutate({ id: s.id, body: { enabled: checked } })
-            }
-          />
-        ) : (
-          <StatusBadge
-            tone={s.enabled ? "ok" : "neutral"}
-            icon={s.enabled ? Check : Ban}
-            label={s.enabled ? "On" : "Off"}
+      {
+        id: "streams",
+        header: "Sends to",
+        priority: "high",
+        card: true,
+        width: "14rem",
+        cell: (s) => (
+          <SourceBindingsSummary
+            bindings={s.bindings}
+            bindingStreamNames={s.bindingStreamNames}
           />
         ),
-    },
-    {
-      id: "health",
-      header: "Health",
-      desktopOnly: true,
-      sortValue: (s) => s.consecutiveFailures,
-      cell: (s) => {
-        const health = deriveSourceHealth(s);
-        return health.failing ? (
-          <span
-            className="inline-flex items-center gap-1.5 rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive"
-            title={health.lastError ?? undefined}
-          >
-            <TriangleAlert className="size-3" aria-hidden />
-            Failing
-            {health.consecutiveFailures > 1 ? ` (${health.consecutiveFailures})` : ""}
-          </span>
-        ) : (
-          <span className="text-xs text-muted-foreground">Healthy</span>
-        );
       },
-    },
-    {
-      id: "lastRun",
-      header: "Last run",
-      desktopOnly: true,
-      sortValue: (s) => (s.lastRunAt ? new Date(s.lastRunAt).getTime() : 0),
-      cell: (s) => {
-        const health = deriveSourceHealth(s);
-        return (
-          <span className="text-sm text-muted-foreground tabular-nums">
-            {health.timeLabel === "ran" ? "Ran " : "Updated "}
-            {formatRelativeTime(health.timeAt)}
-          </span>
-        );
+      {
+        id: "status",
+        header: "On/Off",
+        priority: "medium",
+        card: false,
+        width: "7rem",
+        sortValue: (s) => (s.enabled ? 1 : 0),
+        cell: (s) =>
+          canAccess(s.id) ? (
+            <Toggle
+              ariaLabel={`Receive data from ${s.name}`}
+              checked={s.enabled}
+              disabled={toggleMutation.isPending}
+              onCheckedChange={(checked) =>
+                toggleMutation.mutate({ id: s.id, body: { enabled: checked } })
+              }
+            />
+          ) : (
+            <span className="text-sm text-muted-foreground">{s.enabled ? "On" : "Off"}</span>
+          ),
       },
+      timeColumn<TelemetrySource>({
+        id: "lastRun",
+        header: "Last activity",
+        priority: "low",
+        value: (s) => deriveSourceHealth(s).timeAt,
+      }),
+    ],
+    actions: (s) => {
+      const descriptor = typeIndex.get(s.sourceTypeId);
+      const manageable = canAccess(s.id);
+      return {
+        // Without its plugin a source has no form, but it can still be deleted.
+        ...(manageable && descriptor
+          ? { primary: { kind: "edit" as const, to: sourceEditHref({ sourceId: s.id }) } }
+          : {}),
+        more: [
+          ...(descriptor ? replaceActions({ source: s, descriptor }) : []),
+          ...(manageable
+            ? [{ kind: "delete" as const, onClick: () => void requestDelete(s) }]
+            : []),
+        ],
+      };
     },
-    {
-      id: "actions",
-      header: "",
-      cell: (s) => {
-        const descriptor = typeIndex.get(s.sourceTypeId);
-        if (!canAccess(s.id) || !descriptor) return null;
-        return (
-          <div className="flex items-center justify-end gap-1">
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label="Edit source"
-              onClick={() => setEditState({ source: s, descriptor })}
-            >
-              <Pencil className="size-4" />
-            </Button>
-            {(isWebhookType(descriptor) || isPushType(descriptor)) && (
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-label={
-                  isPushType(descriptor)
-                    ? "Rotate source token"
-                    : "Rotate webhook secret"
-                }
-                onClick={() => setRotateState({ source: s, descriptor })}
-              >
-                <KeyRound className="size-4" />
-              </Button>
-            )}
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label="Delete source"
-              onClick={() => setDeleteTarget(s)}
-            >
-              <Trash2 className="size-4" />
-            </Button>
-          </div>
-        );
-      },
-    },
-  ];
+  };
 
   return (
-    <PageLayout
-      title="Sources"
-      subtitle="Push endpoints, pollers, webhooks and listeners that ingest telemetry into your streams"
-      icon={Cable}
-      actions={sources.length > 0 ? createButton : undefined}
+    <SettingsPageLayout
+      width="table"
+      title="Telemetry"
+      createAction={
+        sources.length === 0 && sourceTypes.length === 0
+          ? undefined
+          : createButton
+      }
     >
-      {isLoading || typesLoading ? (
-        <div className="space-y-2" aria-busy="true">
+      <QueryBoundary
+        query={sourcesRead}
+        queries={[typesRead]}
+        resource="sources"
+        loading={
+          <div className="space-y-2" aria-busy="true">
           <Skeleton variant="row" />
           <Skeleton variant="row" />
           <Skeleton variant="row" />
         </div>
-      ) : isError ? (
-        <QueryErrorState
-          error={error}
-          resource="sources"
-          onRetry={() => void refetch()}
-        />
-      ) : sources.length === 0 ? (
+        }
+        isEmpty={() => sources.length === 0}
+        empty={({ scope }) => (
         <EmptyState
           icon={<Cable className="h-8 w-8" />}
-          title="Ingest telemetry from anywhere"
-          description="A source pushes, pulls, or receives telemetry from an external system - an OTLP shipper, a Prometheus endpoint, a vendor webhook, a syslog listener - and routes it into your log and metric streams."
+          title={
+            scope === "visible"
+              ? emptyStateTitle({ resource: "sources", scope })
+              : "Send logs, metrics and traces to Checkstack"
+          }
+          description="Connect a tool that already collects your logs, metrics or traces, for example OpenTelemetry or Prometheus. Checkstack stores them in streams and links them to your systems."
           steps={
             sourceTypes.length === 0
               ? [
-                  "Install a plugin that contributes a telemetry source type.",
-                  "Add a source and point it at your system.",
-                  "Route each signal it emits into a stream you manage.",
+                  "Install a plugin that brings a type of source.",
+                  "Create a source and connect it to your tool.",
+                  "Pick the streams that keep its data.",
                 ]
               : undefined
           }
           actions={sourceTypes.length > 0 ? createButton : undefined}
+          ownsCreateAction
         />
-      ) : (
+        )}
+      >
+        {() => (
         <DataTable
+          noun={{ singular: "source", plural: "sources" }}
           data={sources}
           columns={columns}
           getRowId={(s) => s.id}
           searchable
-          searchPlaceholder="Search sources..."
           defaultSort={{ columnId: "name", direction: "asc" }}
         />
-      )}
+        )}
+      </QueryBoundary>
 
-      <AddSourceDialog
-        sourceTypes={sourceTypes}
-        open={addOpen}
-        onOpenChange={setAddOpen}
-      />
-
-      {editState && (
-        <EditSourceDialog
-          descriptor={editState.descriptor}
-          source={editState.source}
-          open={editState !== null}
-          onOpenChange={(open) => !open && setEditState(null)}
-        />
-      )}
-
-      {rotateState && (
-        <RotateSecretDialog
-          source={rotateState.source}
-          descriptor={rotateState.descriptor}
-          open={rotateState !== null}
-          onOpenChange={(open) => !open && setRotateState(null)}
-        />
-      )}
-
-      <ConfirmationModal
-        isOpen={deleteTarget !== null}
-        onClose={() => setDeleteTarget(null)}
-        onConfirm={() =>
-          deleteTarget && deleteMutation.mutate({ id: deleteTarget.id })
-        }
-        title="Delete source"
-        message={
-          <>
-            Delete <strong>{deleteTarget?.name}</strong>? Checkstack will stop
-            ingesting telemetry from it. This cannot be undone.
-          </>
-        }
-        confirmText="Delete source"
-        variant="danger"
-        isLoading={deleteMutation.isPending}
-      />
-    </PageLayout>
+      {secretDialog}
+    </SettingsPageLayout>
   );
 }

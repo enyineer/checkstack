@@ -1,0 +1,2 @@
+ALTER TABLE "triage_home_preferences" ADD COLUMN "hidden_sections" jsonb DEFAULT '[]'::jsonb NOT NULL;--> statement-breakpoint
+ALTER TABLE "triage_home_preferences" ADD COLUMN "last_visit_at" timestamp with time zone;

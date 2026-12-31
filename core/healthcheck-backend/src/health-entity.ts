@@ -22,19 +22,20 @@
  *  - the `writeHealthEntity` helper called at every evaluation-write site.
  */
 import { z } from "zod";
+import { catalogAccess } from "@checkstack/catalog-common";
 import { SystemHealthStatusSchema } from "@checkstack/healthcheck-common";
 import type { AdvisoryLockService } from "@checkstack/backend-api";
-import type {
-  EntityChangeDeriver,
-  EntityChangePayloadMapper,
-  EntityHandle,
-  EntityRead,
-} from "@checkstack/automation-backend";
+import {
+  defineEntityType,
+  type EntityChangeOf,
+  type EntityHandle,
+  type EntityRead,
+} from "@checkstack/automation-backend-api";
 import type { HealthCheckService } from "./service";
-import { parseHealthEntityId } from "./health-entity-id";
-
-/** Entity kind id for the aggregated health (system rollup + per-environment). */
-export const HEALTH_ENTITY_KIND = "health";
+import {
+  HEALTH_ENTITY_KIND,
+  parseHealthEntityId,
+} from "@checkstack/healthcheck-backend-api";
 
 /**
  * Reactive state subset surfaced as the entity view. The full aggregate
@@ -57,69 +58,20 @@ export const HealthEntityStateSchema = z.object({
 export type HealthEntityState = z.infer<typeof HealthEntityStateSchema>;
 
 /**
- * Qualified trigger event ids the health entity drives. These are the
- * TRIGGER qualifiedIds (`${pluginId}.${trigger.id}`) that automations store
- * in `trigger.event` and that Stage-1 routing matches on via
- * `findEnabledByTriggerEvent` — NOT the underlying hook ids. The healthcheck
- * triggers use underscore ids (`system_degraded`, …), so the deriver must
- * emit `healthcheck.system_degraded`, not the dotted hook id
- * `healthcheck.system.degraded`. (Verified against `automations.ts` trigger
- * ids + `trigger-subscriber.ts` which fires on `t.event === qualifiedId`.)
+ * The `health` entity type: kind + state schema. Its triggers
+ * (`defineEntityTrigger({ entity: healthEntity })`), its outcomes
+ * (`defineOutcome({ entity: healthEntity })`) and `defineEntity` all bind to it.
  */
-export const HEALTH_TRIGGER_EVENTS = {
-  degraded: "healthcheck.system_degraded",
-  healthy: "healthcheck.system_healthy",
-  healthChanged: "healthcheck.system_health_changed",
-} as const;
-
-/**
- * Read `status` off a serialized entity-state record (the change payload's
- * `prev` / `next` are plain JSON records, not the typed state).
- */
-function readStatus(state: Record<string, unknown> | null): string | null {
-  if (state === null) return null;
-  const status = state["status"];
-  return typeof status === "string" ? status : null;
-}
-
-/**
- * Map a `health` entity change to the qualified trigger event id(s) the
- * existing automations match on. Reproduces the directional + umbrella emit
- * conditions that lived inline in `queue-executor.ts`:
- *  - recovery (→ healthy):  next === "healthy" && prev !== "healthy"
- *  - degradation:           prev === "healthy" && next !== "healthy"
- *  - umbrella (any change): prev !== next
- *
- * A create (`prev === null`) or tombstone (`next === null`) fires nothing —
- * there is no prior aggregate transition to react to, matching the old
- * behavior where the directional/umbrella hooks only emitted on a real
- * status transition of an already-tracked system.
- */
-export const deriveHealthTriggerEvents: EntityChangeDeriver = (changed) => {
-  const prev = readStatus(changed.prev);
-  const next = readStatus(changed.next);
-  if (prev === null || next === null) return [];
-  if (prev === next) return [];
-
-  const events: string[] = [];
-  if (next === "healthy") {
-    events.push(HEALTH_TRIGGER_EVENTS.healthy);
-  } else if (prev === "healthy") {
-    events.push(HEALTH_TRIGGER_EVENTS.degraded);
-  }
-  // Umbrella fires on every transition, alongside the directional event.
-  events.push(HEALTH_TRIGGER_EVENTS.healthChanged);
-  return events;
-};
-
-function readNumber(
-  state: Record<string, unknown> | null,
-  field: string,
-): number | undefined {
-  if (state === null) return undefined;
-  const value = state[field];
-  return typeof value === "number" ? value : undefined;
-}
+export const healthEntity = defineEntityType({
+  kind: HEALTH_ENTITY_KIND,
+  state: HealthEntityStateSchema,
+  readRequires: ({ id }) => [
+    {
+      rule: catalogAccess.system.read,
+      ids: [parseHealthEntityId(id).systemId],
+    },
+  ],
+});
 
 /**
  * Map a `health` entity change to the domain-named `trigger.payload` the
@@ -134,71 +86,23 @@ function readNumber(
  * `payload.environmentId` is the env portion — present only for a per-environment
  * change, absent (undefined) for the system rollup. `previousStatus` is
  * `prev.status` and `newStatus` is `next.status`; `healthyChecks` / `totalChecks`
- * come from `next`; `timestamp` is the change's `occurredAt`. `systemName` is not
- * derivable from a health change (it lives in the catalog) and is OPTIONAL on the
- * schemas, so it is omitted.
+ * come from `next`; `timestamp` is the change's `occurredAt`. `systemName` lives in
+ * the catalog; the triggers add it (`namedHealthPayloads`).
  */
-export const healthChangeToPayload: EntityChangePayloadMapper = (changed) => {
+export function healthChangeToPayload(
+  changed: EntityChangeOf<HealthEntityState>,
+) {
   const { systemId, environmentId } = parseHealthEntityId(changed.id);
   return {
     systemId,
     // Present only for a per-env change; omitted for the rollup so the field
     // is `undefined` (the optional schema accepts both).
     ...(environmentId === null ? {} : { environmentId }),
-    previousStatus: readStatus(changed.prev) ?? undefined,
-    newStatus: readStatus(changed.next) ?? undefined,
-    healthyChecks: readNumber(changed.next, "healthyChecks") ?? 0,
-    totalChecks: readNumber(changed.next, "totalChecks") ?? 0,
+    previousStatus: changed.prev?.status,
+    newStatus: changed.next?.status,
+    healthyChecks: changed.next?.healthyChecks ?? 0,
+    totalChecks: changed.next?.totalChecks ?? 0,
     timestamp: changed.occurredAt,
-  };
-};
-
-/**
- * Classify a `health` entity change for cross-plugin consumers (slo,
- * dependency) that previously subscribed to the directional
- * `systemDegraded` / `systemHealthy` hooks. Returns the systemId plus
- * boolean transition flags, reproducing the exact emit conditions so a
- * consumer can reproduce its old behavior via `onEntityChanged`.
- *
- * - `degraded`: prev === "healthy" && next !== "healthy" (and next exists)
- * - `recovered`: next === "healthy" && prev !== "healthy" (and prev exists)
- *
- * Create / tombstone produce neither (no prior aggregate transition).
- */
-export interface HealthChangeClassification {
-  systemId: string;
-  /**
-   * The environment portion of the entity id (Phase 3b). `null` for the
-   * system rollup change; the env id for a per-environment change. Cross-plugin
-   * consumers that only care about the system (SLO / dependency) can ignore it.
-   */
-  environmentId: string | null;
-  previousStatus: string | null;
-  newStatus: string | null;
-  degraded: boolean;
-  recovered: boolean;
-}
-
-export function classifyHealthChange(changed: {
-  id: string;
-  prev: Record<string, unknown> | null;
-  next: Record<string, unknown> | null;
-}): HealthChangeClassification {
-  const { systemId, environmentId } = parseHealthEntityId(changed.id);
-  const previousStatus = readStatus(changed.prev);
-  const newStatus = readStatus(changed.next);
-  const bothPresent = previousStatus !== null && newStatus !== null;
-  const degraded =
-    bothPresent && previousStatus === "healthy" && newStatus !== "healthy";
-  const recovered =
-    bothPresent && newStatus === "healthy" && previousStatus !== "healthy";
-  return {
-    systemId,
-    environmentId,
-    previousStatus,
-    newStatus,
-    degraded,
-    recovered,
   };
 }
 
@@ -361,8 +265,17 @@ export async function writeHealthEntity(args: {
    * Identity by default (no serialization) for the unbound-handle / test paths.
    */
   serialize?: <T>(fn: () => Promise<T>) => Promise<T>;
+  /**
+   * What the consumers were last told (see `announced-health.ts`). With it a
+   * change is measured against the last SENT event, so one that could not be
+   * sent, or whose cause was written elsewhere, is sent by the next write.
+   */
+  announcement?: {
+    previous: () => Promise<HealthEntityState | undefined>;
+    sent: () => Promise<void>;
+  };
 }): Promise<HealthEntityState> {
-  const { handle, entityId, apply, onError, serialize } = args;
+  const { handle, entityId, apply, onError, serialize, announcement } = args;
   if (!handle) {
     // No reactivity bound — run the durable write directly.
     return apply();
@@ -373,15 +286,18 @@ export async function writeHealthEntity(args: {
     // The lock scope MUST cover prev-snapshot through emit: `handle.mutate`
     // snapshots `prev` via `read`, runs `apply`, diffs, and emits inside one
     // call, and we wrap that whole call so two concurrent evals serialize.
-    return await run(() =>
-      handle.mutate({
+    return await run(async () => {
+      const state = await handle.mutate({
         id: entityId,
         apply: async () => {
           durableState = await apply();
           return durableState;
         },
-      }),
-    );
+        ...(announcement ? { previous: announcement.previous } : {}),
+      });
+      await announcement?.sent();
+      return state;
+    });
   } catch (error) {
     // `apply` never committed ⇒ the durable write failed; propagate so the
     // executor's outer catch can run its fallback path.

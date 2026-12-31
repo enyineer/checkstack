@@ -22,7 +22,7 @@ export const maintenanceStatusEnum = pgEnum("maintenance_status", [
 ]);
 
 /**
- * Audience for a maintenance update or hotlink. Filtered server-side on the
+ * Audience for a maintenance update or link. Filtered server-side on the
  * read path: anonymous / public-status-page reads see only `public`;
  * authenticated non-managers additionally see `logged_in`; managers see all.
  */
@@ -44,6 +44,10 @@ export const maintenances = pgTable("maintenances", {
   status: maintenanceStatusEnum("status").notNull().default("scheduled"),
   startAt: timestamp("start_at").notNull(),
   endAt: timestamp("end_at").notNull(),
+  // When new times last put the window back to `scheduled` (null = never).
+  // Timeline entries from before it belong to an earlier schedule and say
+  // nothing about the current status.
+  rescheduledAt: timestamp("rescheduled_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -105,7 +109,7 @@ export const maintenanceUpdates = pgTable(
 );
 
 /**
- * Hotlinks attached to a maintenance — e.g. a change ticket, runbook, or
+ * Links attached to a maintenance — e.g. a change ticket, runbook, or
  * chat thread. Free-form URL + optional human label.
  */
 export const maintenanceLinks = pgTable(

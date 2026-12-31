@@ -1,0 +1,37 @@
+{
+  "package": "@checkstack/storage-backend-api",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "NamespaceState": "type",
+      "RegisteredStorageAdapter": "interface",
+      "Sha256Accumulator": "class",
+      "StorageAdapter": "interface",
+      "StorageAdapterExtensionPoint": "interface",
+      "StorageAdapterUnavailableError": "class",
+      "StorageBackend": "interface",
+      "StorageByteRange": "interface",
+      "StorageError": "class",
+      "StorageErrorCode": "type",
+      "StorageIntegrityError": "class",
+      "StorageListEntry": "interface",
+      "StorageNamespaceDefinition": "interface",
+      "StorageNotConfiguredError": "class",
+      "StorageObjectStat": "interface",
+      "StorageObjectTooLargeError": "class",
+      "StorageReadResult": "interface",
+      "StorageService": "interface",
+      "StorageUnknownNamespaceError": "class",
+      "StoredObject": "interface",
+      "bytesToStream": "function",
+      "defineStorageAdapter": "function",
+      "isReadableStream": "function",
+      "sha256Hex": "function",
+      "storageAdapterExtensionPoint": "const",
+      "storageServiceRef": "const",
+      "streamToBytes": "function",
+      "verifySha256Stream": "function"
+    }
+  },
+  "patterns": []
+}

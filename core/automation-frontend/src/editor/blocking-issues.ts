@@ -1,14 +1,14 @@
-import type { DefinitionIssue } from "./editor-validation";
+import { resolveActionOwner, type DefinitionIssue } from "./editor-validation";
 import { describeIssue } from "./issue-text";
 
 /**
  * Where a blocking issue can be "fixed" from. Drives the click affordance in
- * the save-blockers summary: metadata-field targets focus their input, while
- * definition targets reveal the validated definition (visual editor).
+ * the save bar: a field of the page takes the focus, a problem of the
+ * definition opens the card that has it.
  */
 export type BlockingIssueTarget =
   | { kind: "field"; field: "name" | "runAs" }
-  | { kind: "definition" };
+  | { kind: "definition"; path: ReadonlyArray<string | number> };
 
 export interface BlockingIssue {
   /** Human-readable, one-line description of what is incomplete. */
@@ -50,7 +50,7 @@ export function summarizeBlockingIssues({
   for (const issue of definitionIssues) {
     blockers.push({
       message: formatDefinitionIssue(issue),
-      target: { kind: "definition" },
+      target: { kind: "definition", path: issue.path },
     });
   }
 
@@ -58,14 +58,19 @@ export function summarizeBlockingIssues({
 }
 
 /**
- * Render a definition validation issue as a single `path: message` line,
- * matching how the visual editor surfaces unattributed issues. A pathless
- * (top-level) issue shows just its message.
+ * "Trigger 1: Pick the systems this is about": the place, then the same words
+ * the card itself shows.
  */
 function formatDefinitionIssue(issue: DefinitionIssue): string {
   const where = describeLocation(issue.path);
-  const what = describeIssue({ tail: issue.path, path: issue.path, message: issue.message });
+  const what = describeIssue({ ...issue, tail: tailBelowCard(issue.path) });
   return where ? `${where}: ${what}` : what;
+}
+
+/** The part of the path below the card that shows the issue. */
+function tailBelowCard(path: ReadonlyArray<string | number>): ReadonlyArray<string | number> {
+  if (path[0] === "actions") return resolveActionOwner(path)?.tail ?? path;
+  return typeof path[1] === "number" ? path.slice(2) : path;
 }
 
 /** "Trigger 1", "Step 2", "Condition 1" - where in the editor to look. */
@@ -76,4 +81,9 @@ function describeLocation(path: ReadonlyArray<string | number>): string | undefi
   if (root === "conditions") return `Condition ${index + 1}`;
   if (root === "actions") return `Step ${index + 1}`;
   return undefined;
+}
+
+/** A stable key for a blocker: the save bar's jump links name it. */
+export function blockerAnchor({ target }: BlockingIssue): string {
+  return target.kind === "field" ? target.field : `definition/${target.path.join("/")}`;
 }

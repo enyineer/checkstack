@@ -1,9 +1,9 @@
-import type { Logger } from "@checkstack/backend-api";
 import type { InferClient } from "@checkstack/common";
 import type { CatalogApi } from "@checkstack/catalog-common";
-import type {
-  HealthCheckApi,
-  SystemHealthStatus,
+import {
+  MAX_BULK_SYSTEM_IDS,
+  type HealthCheckApi,
+  type SystemHealthStatus,
 } from "@checkstack/healthcheck-common";
 import type { SystemStatus, SliceStatus } from "./warning-evaluation-service";
 
@@ -52,72 +52,54 @@ function toSlice(source: {
  *
  * Uses the per-(system, check, environment) health matrix so environment- and
  * check-scoped dependency cells can read the exact slice they target. Catalog
- * names are joined in. On any failure every requested system defaults to
- * operational (fail-safe: a health read outage must not manufacture warnings).
+ * names are joined in.
  *
- * Shared by the RPC router (`getWarnings`) and the notification sidecar so both
- * see identical per-environment data.
+ * A failed read throws: "health could not be read" is not "healthy", and a
+ * caller that took it for healthy would announce a recovery that never
+ * happened. Shared by the RPC router, the notifier and the triage source so
+ * all of them see identical per-environment data.
  */
 export async function buildSystemStatuses({
   systemIds,
   catalogClient,
   healthCheckClient,
-  logger,
 }: {
   systemIds: string[];
-  catalogClient: InferClient<typeof CatalogApi>;
-  healthCheckClient: InferClient<typeof HealthCheckApi>;
-  logger?: Logger;
+  catalogClient: Pick<InferClient<typeof CatalogApi>, "listSystems">;
+  healthCheckClient: Pick<
+    InferClient<typeof HealthCheckApi>,
+    "getBulkSystemHealthMatrix"
+  >;
 }): Promise<Map<string, SystemStatus>> {
   const statuses = new Map<string, SystemStatus>();
+  const { systems } = await catalogClient.listSystems();
+  const names = new Map(systems.map((system) => [system.id, system.name]));
+  const known = systemIds.filter((systemId) => names.has(systemId));
 
-  const { systems } = await catalogClient.getSystems();
-  const systemMap = new Map(systems.map((s) => [s.id, s]));
-
-  const setOperational = (systemId: string) => {
-    const system = systemMap.get(systemId);
-    if (!system) return;
-    statuses.set(systemId, {
-      systemId,
-      systemName: system.name,
-      status: "operational",
-    });
-  };
-
-  try {
+  // The read accepts a limited number of ids per call.
+  for (let start = 0; start < known.length; start += MAX_BULK_SYSTEM_IDS) {
+    const chunk = known.slice(start, start + MAX_BULK_SYSTEM_IDS);
     const { statuses: matrix } =
-      await healthCheckClient.getBulkSystemHealthMatrix({ systemIds });
-
-    for (const systemId of systemIds) {
-      const system = systemMap.get(systemId);
-      if (!system) continue;
-
-      const m = matrix[systemId];
-      if (!m) {
-        setOperational(systemId);
+      await healthCheckClient.getBulkSystemHealthMatrix({ systemIds: chunk });
+    for (const systemId of chunk) {
+      const systemName = names.get(systemId) ?? "Unknown system";
+      const health = matrix[systemId];
+      if (!health) {
+        statuses.set(systemId, { systemId, systemName, status: "operational" });
         continue;
       }
-
-      const environments: Record<string, SliceStatus> = {};
-      for (const [envId, envSlice] of Object.entries(m.environments)) {
-        environments[envId] = toSlice(envSlice);
-      }
-
-      const rollup = toSlice(m);
       statuses.set(systemId, {
         systemId,
-        systemName: system.name,
-        status: rollup.status,
-        healthCheckStatuses: rollup.healthCheckStatuses,
-        environments,
+        systemName,
+        ...toSlice(health),
+        environments: Object.fromEntries(
+          Object.entries(health.environments).map(([id, slice]) => [
+            id,
+            toSlice(slice),
+          ]),
+        ),
       });
     }
-  } catch (error) {
-    logger?.debug(`Failed to fetch health matrix: ${String(error)}`);
-    for (const systemId of systemIds) {
-      setOperational(systemId);
-    }
   }
-
   return statuses;
 }

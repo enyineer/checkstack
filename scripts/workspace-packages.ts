@@ -26,6 +26,8 @@ export interface WorkspacePackage {
   dependencies: Record<string, string>;
   /** Raw `devDependencies` map. */
   devDependencies: Record<string, string>;
+  /** The raw `checkstack` metadata block of its `package.json`, when it has one. */
+  checkstack?: Record<string, unknown>;
   /** Whether the package has a `tsconfig.json`. */
   hasTsconfig: boolean;
   /** The `extends` value of its `tsconfig.json`, if any (e.g. `astro/tsconfigs/...`). */
@@ -36,6 +38,7 @@ interface RawPackageJson {
   name?: string;
   dependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
+  checkstack?: Record<string, unknown>;
   workspaces?: string[];
 }
 
@@ -79,6 +82,7 @@ export async function discoverWorkspacePackages(
         relDir: match,
         dependencies: pkg.dependencies ?? {},
         devDependencies: pkg.devDependencies ?? {},
+        ...(pkg.checkstack === undefined ? {} : { checkstack: pkg.checkstack }),
         hasTsconfig,
         tsconfigExtends,
       });

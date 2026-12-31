@@ -1,8 +1,8 @@
 import type { ImportantEventType } from "./schemas";
 
 /**
- * The important-event types logstream surfaces as dashboard "needs attention"
- * SIGNALS (via `SystemSignalsSlot`). A log `spike` (a surge of error/warn lines)
+ * The important-event types logstream surfaces as "needs attention"
+ * triage ISSUES. A log `spike` (a surge of error/warn lines)
  * is a genuine attention event. `silence` is deliberately excluded - it is
  * already the logstream HEALTH strategy's job (it drives the system's health
  * status), so surfacing it here too would double-report. `new_pattern` /

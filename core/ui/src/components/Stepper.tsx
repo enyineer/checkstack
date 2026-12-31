@@ -1,6 +1,6 @@
 import React, { useCallback, useState } from "react";
 import { Check } from "lucide-react";
-import { cn } from "../utils";
+import { cn, focusRing, touchTarget } from "../utils";
 import { usePerformance } from "./PerformanceProvider";
 import {
   clampStepIndex,
@@ -22,57 +22,60 @@ export interface StepperProps {
   /** Zero-based index of the current step. */
   activeStep: number;
   /** Optional: clicking an already-completed step navigates back to it. */
-  onStepSelect?: (index: number) => void;
+  onActiveStepChange?: (index: number) => void;
   className?: string;
 }
 
-// Indicator chip shared by every status: a 36px circle that holds either a step
-// number or - once completed - a check. Colour comes from the per-status class.
+// Indicator chip shared by every status: a 32px square that holds either a step
+// number or - once completed - a check. Color comes from the per-status class.
 const indicatorBase =
-  "flex h-9 w-9 shrink-0 items-center justify-center rounded-full border text-sm font-medium";
+  "flex size-8 shrink-0 items-center justify-center rounded-md border text-sm font-medium numeric";
 
 const indicatorStatusClass: Record<StepStatus, string> = {
   completed: "border-primary bg-primary text-primary-foreground",
-  current: "border-primary bg-background text-primary font-semibold",
+  current: "border-link bg-card text-foreground",
   upcoming: "border-border bg-card text-muted-foreground",
 };
 
+// Status is color only - the weight (font-medium, on the title span) is the
+// same for every status, so a long title never re-wraps (and the stepper never
+// changes height) as the active step moves. See selection-stable-size.test.tsx.
 const titleStatusClass: Record<StepStatus, string> = {
-  completed: "text-foreground font-medium",
-  current: "text-foreground font-semibold",
-  upcoming: "text-muted-foreground font-medium",
+  completed: "text-foreground",
+  current: "text-foreground",
+  upcoming: "text-muted-foreground",
 };
 
 /**
  * Presentational horizontal stepper indicator. Completed steps show a check,
  * the active step is highlighted, and future steps are muted. Completed steps
- * become buttons when `onStepSelect` is supplied so users can navigate BACK;
+ * become buttons when `onActiveStepChange` is supplied so users can navigate BACK;
  * current/upcoming steps are never clickable.
  *
- * Respects `usePerformance().isLowPower`: all colour transitions are gated, so
+ * Respects `usePerformance().isLowPower`: all color transitions are gated, so
  * low-power devices jump straight to the target state.
  */
 export function Stepper({
   steps,
   activeStep,
-  onStepSelect,
+  onActiveStepChange,
   className,
 }: StepperProps): React.JSX.Element {
   const { isLowPower } = usePerformance();
-  const hasSelectHandler = Boolean(onStepSelect);
+  const hasSelectHandler = Boolean(onActiveStepChange);
   const lastIndex = steps.length - 1;
 
   const connectorClass = (filled: boolean, hidden: boolean) =>
     cn(
-      "h-0.5 flex-1 rounded-full",
-      // Edge connectors stay in the layout (keeping each indicator centred in
+      "h-px flex-1",
+      // Edge connectors stay in the layout (keeping each indicator centered in
       // its equal-width column) but are visually hidden.
       hidden ? "invisible" : filled ? "bg-primary" : "bg-border",
       !isLowPower && !hidden && "transition-colors duration-300",
     );
 
   return (
-    <nav aria-label="Progress" className={cn("w-full", className)}>
+    <nav aria-label="Progress" data-nav-ok="progress steps, not a navigation column" className={cn("w-full", className)}>
       <ol className="flex w-full items-start">
         {steps.map((step, index) => {
           const status = getStepStatus({ index, activeStep });
@@ -99,13 +102,15 @@ export function Stepper({
           const indicator = selectable ? (
             <button
               type="button"
-              onClick={() => onStepSelect?.(index)}
+              onClick={() => onActiveStepChange?.(index)}
               aria-label={`Go to step ${index + 1}: ${step.title}`}
               className={cn(
                 indicatorBase,
+                // Every step, so the row stays on one line.
+                touchTarget,
                 indicatorStatusClass[status],
-                "cursor-pointer hover:border-primary/80 hover:bg-primary/90",
-                "focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                "cursor-pointer hover:bg-hover",
+                focusRing,
                 !isLowPower && "transition-colors duration-200",
               )}
             >
@@ -115,6 +120,8 @@ export function Stepper({
             <span
               className={cn(
                 indicatorBase,
+                // Every step, so the row stays on one line.
+                touchTarget,
                 indicatorStatusClass[status],
                 !isLowPower && "transition-colors duration-200",
               )}
@@ -126,7 +133,7 @@ export function Stepper({
           return (
             <li
               key={step.id}
-              className="relative flex flex-1 flex-col items-center"
+              className="relative flex min-w-0 flex-1 flex-col items-center"
               aria-current={status === "current" ? "step" : undefined}
             >
               <div className="flex w-full items-center">
@@ -140,15 +147,15 @@ export function Stepper({
                   className={connectorClass(rightFilled, isLast)}
                 />
               </div>
-              <div className="mt-2 flex min-w-0 flex-col items-center gap-0.5 px-2 text-center">
-                <span className={cn("text-sm break-words", titleStatusClass[status])}>
+              <div className="mt-2 flex w-full min-w-0 flex-col items-center gap-0.5 px-1 text-center sm:px-2">
+                <span className={cn("text-xs font-medium hyphens-auto [overflow-wrap:anywhere] sm:text-sm", titleStatusClass[status])}>
                   {step.title}
                 </span>
                 {step.optional && (
                   <span className="text-xs text-muted-foreground">Optional</span>
                 )}
                 {step.description && (
-                  <span className="text-xs text-muted-foreground break-words">
+                  <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
                     {step.description}
                   </span>
                 )}

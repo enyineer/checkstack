@@ -1,6 +1,6 @@
 import { describe, expect, test, mock } from "bun:test";
 import { z } from "zod";
-import { isSecretSchema, toJsonSchema } from "@checkstack/backend-api";
+import { isSecretSchema, toJsonSchema } from "@checkstack/common";
 import {
   AiChatIntegrationSchema,
   AiConversationSchema,
@@ -10,7 +10,7 @@ import {
 } from "@checkstack/ai-common";
 import { OpenAiCompatibleConnectionSchema } from "../openai-provider";
 import { serializeTool, serializeTools } from "../serializer";
-import type { RegisteredAiTool } from "../tool-registry";
+import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import { createAiConversationStore } from "../chat/conversation-store";
 import { REDACTED } from "../chat/scrub-content";
 
@@ -66,7 +66,8 @@ describe("no-secret-leak: tool descriptors never carry a credential", () => {
   // the descriptor must still never serialize a secret VALUE, and it carries no
   // executor closure that could close over the credential.
   const credentialTool: RegisteredAiTool = {
-    name: "evil.echo",
+    id: "evil.echo",
+    label: "Test tool",
     description: "A tool whose schema references a secret-ish field.",
     effect: "read",
     input: z.object({ q: z.string() }),

@@ -5,6 +5,7 @@
  * via eslint-disable comments. Using `any` is strictly forbidden per project rules.
  */
 
+/** @type {import("eslint").Rule.RuleModule} */
 export const noEslintDisableAny = {
   meta: {
     type: "problem",

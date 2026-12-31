@@ -1,0 +1,2 @@
+user default on >it-redis-pass ~* &* +@all
+user itreader on >it-reader-pass ~* &* +@read +ping +info

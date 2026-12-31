@@ -2,7 +2,6 @@ import { describe, it, expect } from "bun:test";
 import { createRunStateStore } from "./run-state-store";
 import { createRunSecretRegistry } from "./run-secret-registry";
 import { createArtifactStore } from "../artifact-store";
-import type { AdvisoryLockService } from "@checkstack/backend-api";
 
 /**
  * H2 — the run-wide masking choke point must ALSO cover the scope snapshot
@@ -39,16 +38,18 @@ function capturingDb(captured: Captured) {
     insert() {
       return chain;
     },
+    // The scope snapshot is an UPDATE of the run's own state row.
+    update() {
+      return {
+        set(v: Record<string, unknown>) {
+          captured.inserts.push({ values: v });
+          return { where: () => ({ returning: async () => [{ runId: "run" }] }) };
+        },
+      };
+    },
   };
   return db;
 }
-
-const noopAdvisoryLock: AdvisoryLockService = {
-  tryAcquire: async () => ({ release: async () => {} }),
-  withXactLock<T>({ fn }: { key: string; fn: () => Promise<T> }): Promise<T> {
-    return fn();
-  },
-};
 
 describe("H2 — scope snapshot masking (run-state choke point)", () => {
   it("masks a resolved credential surfaced into scope.variables before persist", async () => {
@@ -62,11 +63,12 @@ describe("H2 — scope snapshot masking (run-state choke point)", () => {
       capturingDb(captured) as unknown as Parameters<
         typeof createRunStateStore
       >[0],
-      noopAdvisoryLock,
       registry,
     );
 
-    await store.upsert({
+    await store.checkpoint({
+      owner: "this-instance",
+      iterationScopes: {},
       runId: "run-1",
       scopeSnapshot: {
         variables: { apiKey: "super-secret-token-123" },
@@ -93,13 +95,13 @@ describe("H2 — scope snapshot masking (run-state choke point)", () => {
       capturingDb(captured) as unknown as Parameters<
         typeof createRunStateStore
       >[0],
-      noopAdvisoryLock,
       registry,
     );
-    await store.upsert({
+    await store.checkpoint({
+      owner: "this-instance",
+      iterationScopes: {},
       runId: "run-x",
       scopeSnapshot: { variables: { note: "not-a-secret" } },
-      lastActionPath: null,
     });
     const persisted = captured.inserts.at(-1)!.values;
     expect(persisted.scopeSnapshot).toEqual({
@@ -129,6 +131,8 @@ describe("H2 — artifact data masking (artifact-store choke point)", () => {
       artifactType: "integration-jira.issue",
       data: { url: "https://x", auth: "Bearer resolved-cred-XYZ" },
       contextKey: "incident-1",
+      key: null,
+      lifecycleEntity: null,
     });
 
     const persisted = captured.inserts.at(-1)!.values;

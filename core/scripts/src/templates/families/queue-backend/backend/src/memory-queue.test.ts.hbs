@@ -1,0 +1,41 @@
+import { describe, expect, it } from "bun:test";
+import {
+  auditConfigBounds,
+  queueBackendExtensionPoint,
+} from "@checkstack/backend-api";
+import {
+  createTestPlugin,
+  describeQueueContract,
+} from "@checkstack/test-utils-backend";
+import plugin from "./index";
+import { {{localNamePascal}}QueuePlugin } from "./plugin";
+
+describe("{{pluginBaseName}} queue backend", () => {
+  it("registers the backend and declares the contribution so the host starts it first", async () => {
+    const t = createTestPlugin({ plugin });
+    await t.init();
+    expect(t.initDeclaration?.contributes).toContain("queue.backend");
+    const [contribution] = t.contributionsTo(queueBackendExtensionPoint);
+    expect(contribution?.args[0]).toBeInstanceOf({{localNamePascal}}QueuePlugin);
+  });
+
+  it("bounds its config", () => {
+    const backend = new {{localNamePascal}}QueuePlugin();
+    expect(auditConfigBounds({ schema: backend.config.schema })).toEqual([]);
+  });
+});
+
+// Everything the platform and the other plugins rely on: consumer groups,
+// retries, job ids, priorities, schedules, statistics, moving to another
+// backend. A distributed backend gets the tests with several pods as well.
+describeQueueContract({
+  name: "{{pluginTitle}}",
+  delayScale: 0.1,
+  createPod: ({ concurrency }) => {
+    const backend = new {{localNamePascal}}QueuePlugin({ timeScale: 0.1 });
+    return {
+      plugin: backend,
+      config: backend.config.validate({ concurrency }),
+    };
+  },
+});

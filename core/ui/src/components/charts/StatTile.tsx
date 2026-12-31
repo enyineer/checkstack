@@ -1,24 +1,29 @@
 import React from "react";
 import { ChevronDown, MoveRight, TrendingDown, TrendingUp } from "lucide-react";
-import { cn } from "../../utils";
+import type { StatusKind } from "@checkstack/common";
+import { cn, focusRing } from "../../utils";
+import { KpiValue } from "../status/KpiValue";
+import type { Tone } from "../tone";
 import { usePerformance } from "../PerformanceProvider";
-import { Sparkline, type SparklineTone } from "./Sparkline";
+import { Sparkline } from "./Sparkline";
 import type { DeltaDirection } from "./chart-math";
 
-/** Tone of the tile's value (tints the value text, never the whole card). */
-export type StatTileTone = "ok" | "warn" | "down" | "unknown" | "default";
-
-const valueToneClass: Record<StatTileTone, string> = {
-  ok: "text-[hsl(var(--status-ok))]",
-  warn: "text-[hsl(var(--status-warn))]",
-  down: "text-[hsl(var(--status-down))]",
-  unknown: "text-[hsl(var(--status-unknown))]",
-  default: "text-foreground",
+/** Tile tone -> status kind. The value is painted by `KpiValue`, which pairs the color with a glyph. */
+const toneStatus: Record<Tone, StatusKind | undefined> = {
+  neutral: undefined,
+  muted: "nodata",
+  info: undefined,
+  success: "up",
+  warning: "degraded",
+  danger: "down",
 };
 
-const sentimentClass: Record<"good" | "bad" | "neutral", string> = {
-  good: "text-[hsl(var(--status-ok))]",
-  bad: "text-[hsl(var(--status-down))]",
+/** News about a change: it is good, bad or neither. */
+type DeltaTone = Extract<Tone, "neutral" | "success" | "danger">;
+
+const deltaToneClass: Record<DeltaTone, string> = {
+  success: "text-[hsl(var(--status-ok))]",
+  danger: "text-[hsl(var(--status-down))]",
   neutral: "text-muted-foreground",
 };
 
@@ -33,21 +38,28 @@ export interface StatTileDelta {
   text: string;
   direction: DeltaDirection;
   /** Whether the change is good/bad news for THIS metric. */
-  sentiment: "good" | "bad" | "neutral";
+  tone: DeltaTone;
 }
 
 export interface StatTileProps {
   label: string;
   /** Preformatted current value, unit included. */
-  value: string;
-  /** Tints the value text. Defaults to `default` (plain foreground). */
-  tone?: StatTileTone;
+  value: string | number;
+  /** One muted line under the value: what it is compared with, or since when. */
+  note?: React.ReactNode;
+  /**
+   * `plain` has no frame of its own, for a figure inside a card that is already
+   * there. Default `card`.
+   */
+  variant?: "card" | "plain";
+  /** Tints the value text, never the whole card. Default `neutral` (plain foreground). */
+  tone?: Tone;
   /** Optional trend chip next to the value. */
   delta?: StatTileDelta;
   /** Optional word-sized sparkline under the value. */
   sparkline?: {
     values: ReadonlyArray<number | null>;
-    tone?: SparklineTone;
+    tone?: Tone;
     ariaLabel: string;
   };
   /**
@@ -57,35 +69,37 @@ export interface StatTileProps {
   footer?: React.ReactNode;
   /** Full title shown on hover (e.g. the qualified collector id). */
   hoverTitle?: string;
-  /** Controlled expansion; when set with `onToggleExpand`, the tile is a button. */
+  /** Controlled expansion; when set with `onExpandedChange`, the tile is a button. */
   expanded?: boolean;
-  onToggleExpand?: () => void;
+  onExpandedChange?: (expanded: boolean) => void;
   /** Expanded body (a full chart). Rendered only while `expanded`. */
   children?: React.ReactNode;
   className?: string;
 }
 
 /**
- * Compact metric tile: muted label over a bold `tabular-nums` value, an
- * optional sentiment-colored trend chip (icon + text, never hue alone), and a
- * word-sized sparkline. With `onToggleExpand` the tile becomes a disclosure
+ * Compact metric tile: muted label over a `KpiValue` (tabular digits), an
+ * optional tone-colored trend chip (icon + text, never hue alone), and a
+ * word-sized sparkline. With `onExpandedChange` the tile becomes a disclosure
  * button whose expanded body renders a full chart below the summary row.
  */
 export const StatTile: React.FC<StatTileProps> = ({
   label,
   value,
-  tone = "default",
+  note,
+  variant = "card",
+  tone = "neutral",
   delta,
   sparkline,
   footer,
   hoverTitle,
   expanded = false,
-  onToggleExpand,
+  onExpandedChange,
   children,
   className,
 }) => {
   const { isLowPower } = usePerformance();
-  const expandable = onToggleExpand !== undefined;
+  const expandable = onExpandedChange !== undefined;
   const DeltaIcon = delta === undefined ? undefined : directionIcon[delta.direction];
 
   const summary = (
@@ -109,19 +123,18 @@ export const StatTile: React.FC<StatTileProps> = ({
         )}
       </div>
       <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <span
-          className={cn(
-            "text-xl font-bold leading-none tracking-tight tabular-nums",
-            valueToneClass[tone],
-          )}
-        >
-          {value}
-        </span>
+        <KpiValue
+          size="card"
+          value={value}
+          status={toneStatus[tone]}
+          // A long value (a URL path) wraps inside the tile.
+          className="max-w-full [overflow-wrap:anywhere]"
+        />
         {delta && DeltaIcon && (
           <span
             className={cn(
               "inline-flex items-center gap-0.5 text-xs font-medium tabular-nums",
-              sentimentClass[delta.sentiment],
+              deltaToneClass[delta.tone],
             )}
           >
             <DeltaIcon className="h-3 w-3" aria-hidden />
@@ -129,6 +142,9 @@ export const StatTile: React.FC<StatTileProps> = ({
           </span>
         )}
       </div>
+      {note !== undefined && (
+        <div className="mt-1 text-xs text-muted-foreground">{note}</div>
+      )}
       {footer === undefined ? (
         sparkline && (
           <div className="mt-2">
@@ -150,25 +166,26 @@ export const StatTile: React.FC<StatTileProps> = ({
   return (
     <div
       className={cn(
-        "rounded-[var(--d-card-r)] border border-border/70 bg-card",
+        variant === "card" && "rounded-lg border border-border bg-card",
         className,
       )}
     >
       {expandable ? (
         <button
           type="button"
-          onClick={onToggleExpand}
+          onClick={() => onExpandedChange?.(!expanded)}
           aria-expanded={expanded}
           className={cn(
-            "block w-full rounded-[var(--d-card-r)] p-3 text-left",
-            "hover:bg-surface-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "block w-full rounded-lg p-3 text-left",
+            "hover:bg-surface-inset",
+            focusRing,
             !isLowPower && "transition-colors",
           )}
         >
           {summary}
         </button>
       ) : (
-        <div className="p-3">{summary}</div>
+        <div className={variant === "card" ? "p-3" : undefined}>{summary}</div>
       )}
       {expandable && expanded && children !== undefined && (
         <div

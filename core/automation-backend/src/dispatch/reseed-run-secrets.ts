@@ -1,4 +1,4 @@
-import { createServiceRef, type ServiceRef } from "@checkstack/backend-api";
+import type { ServiceRef } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
 import type { AutomationDefinition, Action } from "@checkstack/automation-common";
 
@@ -147,10 +147,10 @@ export interface ReseedRunSecretRegistryArgs {
   registry: RunSecretRegistry;
   runId: string;
   definition: AutomationDefinition;
-  /** Service-ref id of the secret resolver (`secretResolverRef.id`). */
-  resolverRefId: string;
-  /** Service-ref id of the connection store (`connectionStoreRef.id`). */
-  connectionStoreRefId: string;
+  /** The secret resolver service. */
+  resolverRef: ServiceRef<unknown>;
+  /** The connection store service. */
+  connectionStoreRef: ServiceRef<unknown>;
   logger?: { debug(msg: string): void; warn(msg: string): void };
 }
 
@@ -177,7 +177,7 @@ export async function reseedRunSecretRegistry(
   if (secretEnvMaps.length > 0) {
     try {
       const svc = await args.getService(
-        createServiceRef<unknown>(args.resolverRefId),
+        args.resolverRef,
       );
       if (hasResolveForRun(svc)) resolver = svc;
     } catch (error) {
@@ -189,7 +189,7 @@ export async function reseedRunSecretRegistry(
   if (connectionIds.size > 0) {
     try {
       const svc = await args.getService(
-        createServiceRef<unknown>(args.connectionStoreRefId),
+        args.connectionStoreRef,
       );
       if (hasConnectionCredentials(svc)) connectionStore = svc;
     } catch (error) {

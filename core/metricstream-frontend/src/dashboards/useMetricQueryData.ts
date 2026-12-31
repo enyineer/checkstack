@@ -1,54 +1,33 @@
+import { pickGrain } from "@checkstack/common";
 import { useMemo } from "react";
 import {
-  keepPreviousData,
-  useQueries,
-  type UseQueryResult,
-} from "@tanstack/react-query";
-import { usePluginClient } from "@checkstack/frontend-api";
+  mergeReads,
+  readyData,
+  staticRead,
+  usePluginClient,
+  type GatedRead,
+} from "@checkstack/frontend-api";
 import {
-  MetricstreamApi,
-  type GetMetricBucketsResult,
-} from "@checkstack/metricstream-common";
-import {
-  pickGrain,
+  type DataFrame,
   type DataSourceQueryResult,
   type DataSourceUseQueryDataArgs,
 } from "@checkstack/dashboards-common";
 import {
-  MAX_GROUP_BY_VALUES,
+  MetricstreamApi,
   buildMetricFrames,
-  pinnedGroupValue,
-  planMetricSeries,
-  resolveGroupValues,
+  metricReadSeries,
+  planMetricRead,
   type MetricQuery,
-} from "./metric-data-source.logic";
+} from "@checkstack/metricstream-common";
 
-interface CombinedBuckets {
-  data: Array<GetMetricBucketsResult | undefined>;
-  isLoading: boolean;
-  error: Error | null;
-}
-
-/**
- * Module-level (referentially stable) `combine`: react-query only re-runs it
- * when a result changed, so `data` keeps its identity between renders and the
- * frame memo below does not rebuild on every parent render.
- */
-function combineBucketResults(
-  results: Array<UseQueryResult<GetMetricBucketsResult>>,
-): CombinedBuckets {
-  return {
-    data: results.map((r) => r.data),
-    isLoading: results.some((r) => r.isLoading),
-    error: results.find((r) => r.error)?.error ?? null,
-  };
-}
+const IDLE = staticRead<DataFrame[]>({ state: "idle" });
 
 /**
  * Query runner of the `metricstream.metric` data source. Resolves the metric's
- * type/unit (for rate semantics + units) and, when grouping, the group-by
- * values; then fans out one `getMetricBuckets` read per series. All mapping
- * lives in `metric-data-source.logic.ts`.
+ * type/unit (for rate semantics + units) and reads its buckets, split by the
+ * group-by label on the server when there is one. All mapping lives in
+ * `metric-frames.ts`. The result is ONE read merged from both, so a failed or
+ * denied read reaches the panel as such, never as "no data".
  */
 export function useMetricQueryData({
   query,
@@ -61,95 +40,76 @@ export function useMetricQueryData({
 
   // Metric metadata (type / counter flavor / unit). The name filter is a
   // substring match, so pick the exact name out of the result.
-  const metricInfo = client.listMetricNames.useQuery(
+  const metricInfo = client.listMetricNames.useGatedQuery(
     { streamId: query.streamId, query: query.metricName, limit: 50 },
-    { enabled: ready, placeholderData: keepPreviousData },
+    { enabled: ready, keepPrevious: true },
   );
-  const info = metricInfo.data?.names.find((n) => n.name === query.metricName);
-
-  const pinned = pinnedGroupValue({ query });
-  const needsGroupValues = ready && !!query.groupBy && pinned === undefined;
-  const labelValues = client.listLabelValues.useQuery(
-    {
-      streamId: query.streamId,
-      metricName: query.metricName,
-      key: query.groupBy,
-      limit: MAX_GROUP_BY_VALUES,
-    },
-    { enabled: needsGroupValues, placeholderData: keepPreviousData },
+  const info = readyData(metricInfo)?.names.find(
+    (n) => n.name === query.metricName,
   );
 
   // Planning is cheap; `query` is re-parsed per render so it is not memoized.
-  const plans = planMetricSeries({
+  const plan = planMetricRead({
     query,
-    groupValues: resolveGroupValues({
-      query,
-      labelValues: labelValues.data?.values,
-    }),
     from,
     to,
     grain: pickGrain({ range: context.timeRange }),
   });
-
-  const buckets = useQueries({
-    queries: plans.map((plan) => ({
-      queryKey: [
-        ["metricstream"],
-        "dashboards",
-        "metricBuckets",
-        {
-          ...plan.input,
-          from: plan.input.from.toISOString(),
-          to: plan.input.to.toISOString(),
-        },
-      ] as const,
-      queryFn: () => client.getMetricBuckets.call(plan.input),
-      enabled: ready,
-      placeholderData: keepPreviousData,
-    })),
-    combine: combineBucketResults,
-  });
+  const single = plan?.kind === "single" ? plan : undefined;
+  const byLabel = plan?.kind === "byLabel" ? plan : undefined;
+  // A time-range change keeps the previous buckets on screen while it loads.
+  const singleRead = client.getMetricBuckets.useGatedQuery(
+    single?.input ?? idleInput({ query, from, to }),
+    { enabled: ready && single !== undefined, keepPrevious: true },
+  );
+  const byLabelRead = client.getMetricBucketsByLabel.useGatedQuery(
+    byLabel?.input ?? { ...idleInput({ query, from, to }), groupBy: query.groupBy },
+    { enabled: ready && byLabel !== undefined, keepPrevious: true },
+  );
+  const singleData = readyData(singleRead);
+  const byLabelData = readyData(byLabelRead);
 
   const { aggregation, metricName } = query;
   const type = info?.type ?? null;
   const counterKind = info?.counterKind ?? null;
   const unit = info?.unit ?? null;
-  // Series identity as a primitive so the memo survives the per-render plans.
-  const seriesKey = JSON.stringify(plans.map((p) => [p.id, p.name]));
-  const frames = useMemo(() => {
-    const series = JSON.parse(seriesKey) as Array<[string, string]>;
-    return buildMetricFrames({
-      results: series.map(([id, name], i) => ({
-        id,
-        name,
-        data: buckets.data[i],
-      })),
-      aggregation,
-      kind: { type, counterKind },
-      unit,
-      metricName,
-      from,
-      to,
-    });
-  }, [
-    seriesKey,
-    buckets.data,
-    aggregation,
-    type,
-    counterKind,
-    unit,
-    metricName,
-    from,
-    to,
-  ]);
+  // The plan as a primitive, so the memo survives the per-render object.
+  const planKey = JSON.stringify(plan);
+  const frames = useMemo(
+    () =>
+      buildMetricFrames({
+        results: [
+          ...(single ? metricReadSeries({ plan: single, data: singleData }) : []),
+          ...(byLabel ? metricReadSeries({ plan: byLabel, data: byLabelData }) : []),
+        ],
+        seriesLimit: (single ? singleData : byLabelData)?.seriesLimit,
+        aggregation,
+        kind: { type, counterKind },
+        unit,
+        metricName,
+        from,
+        to,
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `planKey` stands for the plans
+    [planKey, singleData, byLabelData, aggregation, type, counterKind, unit, metricName, from, to],
+  );
 
-  if (!ready) return { frames: [], isLoading: false, error: null };
+  if (!ready) return IDLE;
 
-  const error = metricInfo.error ?? labelValues.error ?? buckets.error;
-  const isLoading =
-    metricInfo.isLoading ||
-    (needsGroupValues && labelValues.isLoading) ||
-    buckets.isLoading;
+  // Both must be ready: a failed one is the panel's error, not a missing line.
+  const reads: GatedRead<unknown>[] = [metricInfo, single ? singleRead : byLabelRead];
+  return mergeReads<unknown, DataFrame[]>({ reads, combine: () => frames });
+}
 
-  return { frames, isLoading, error: error?.message ?? null };
+/** The input of a read that is not enabled: never sent, only typed. */
+function idleInput({
+  query,
+  from,
+  to,
+}: {
+  query: MetricQuery;
+  from: Date;
+  to: Date;
+}) {
+  return { streamId: query.streamId, metricName: query.metricName, from, to };
 }

@@ -2,8 +2,9 @@
 // the encryption module so encrypt()/decrypt() succeed.
 process.env.ENCRYPTION_MASTER_KEY = "22".repeat(32);
 
+import { encrypt } from "@checkstack/backend-api/host";
 import { describe, it, expect } from "bun:test";
-import { encrypt } from "@checkstack/backend-api";
+
 import { internalSecretName } from "@checkstack/secrets-common";
 import type { InternalSecretsService } from "@checkstack/secrets-backend";
 import {
@@ -44,7 +45,7 @@ describe("RegistryTokenStore", () => {
     const internal = fakeInternalSecrets();
     const tokenStore = createRegistryTokenStore({ internalSecrets: internal });
 
-    const marker = await tokenStore.store("npm_realToken");
+    const marker = await tokenStore.store({ token: "npm_realToken" });
     expect(marker).toBe(REGISTRY_TOKEN_MARKER);
     expect(await tokenStore.resolve(marker)).toBe("npm_realToken");
   });
@@ -63,10 +64,22 @@ describe("RegistryTokenStore", () => {
     expect(await tokenStore.resolve("not-encrypted-not-marker")).toBeUndefined();
   });
 
+  it("keeps the token of a scoped registry apart from the main one", async () => {
+    const internal = fakeInternalSecrets();
+    const tokenStore = createRegistryTokenStore({ internalSecrets: internal });
+    const main = await tokenStore.store({ token: "main" });
+    const acme = await tokenStore.store({ token: "acme", scope: "@acme" });
+    expect(await tokenStore.resolve(main)).toBe("main");
+    expect(await tokenStore.resolve(acme)).toBe("acme");
+    await tokenStore.clear({ scope: "@acme" });
+    expect(await tokenStore.resolve(acme)).toBeUndefined();
+    expect(await tokenStore.resolve(main)).toBe("main");
+  });
+
   it("clear() removes the stored token", async () => {
     const internal = fakeInternalSecrets();
     const tokenStore = createRegistryTokenStore({ internalSecrets: internal });
-    await tokenStore.store("x");
+    await tokenStore.store({ token: "x" });
     await tokenStore.clear();
     expect(await tokenStore.resolve(REGISTRY_TOKEN_MARKER)).toBeUndefined();
   });

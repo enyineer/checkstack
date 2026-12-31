@@ -1,4 +1,11 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from "bun:test";
+import {
+  describe,
+  it,
+  expect,
+  beforeAll,
+  afterAll,
+  beforeEach,
+} from "bun:test";
 import path from "node:path";
 import { z } from "zod";
 import { eq } from "drizzle-orm";
@@ -7,32 +14,38 @@ import {
   isIntegrationEnabled,
   createMockLogger,
   createMockSignalService,
-  type TestDb,
-} from "@checkstack/test-utils-backend";
-import { SECRET_CLEAR_SENTINEL } from "@checkstack/common";
-import { configString } from "@checkstack/backend-api";
+  type TestDb, stubRpcClient } from "@checkstack/test-utils-backend";
+import {
+  SECRET_CLEAR_SENTINEL,
+  configString,
+  testPluginMetadata,
+  Versioned,
+  secret,
+} from "@checkstack/common";
+import { ORPCError } from "@orpc/server";
 import type { AuthUser, EventBus, RpcClient } from "@checkstack/backend-api";
-import { createSourceTokenKit } from "@checkstack/ingest-utils";
+import { createSourceTokenKit, RateLimiter } from "@checkstack/ingest-utils";
 import { telemetryResourceTypes } from "@checkstack/telemetry-common";
 import type { InternalSecretsService } from "@checkstack/secrets-backend";
 import * as schema from "./schema";
 import { telemetrySources } from "./schema";
-import {
-  telemetryPushTokenInvalidatedHook,
-  type TelemetryPushTokenInvalidatedPayload,
-} from "./events";
+import { telemetryHooks, type TelemetryPushTokenInvalidatedPayload } from "@checkstack/telemetry-backend-api";
 import {
   createSourceSecretStore,
   isSecretMarkerFor,
   sourceSecretKeyParts,
 } from "./secrets";
 import { createTelemetryService } from "./service";
+import { createTelemetrySecretReferenceContributor } from "./secret-usage-contributor";
+import { moveClearSourceSecrets } from "./clear-secret-backfill";
+import { createWebhookHandler } from "./webhooks";
 import {
-  createTelemetrySinkRegistry,
-  createTelemetrySourceRegistry,
-  defineTelemetrySourceType,
-  type RegisteredTelemetrySink,
-} from "./extension-points";
+  createSatelliteRemovedHandler,
+  markSourcesOfMissingSatellites,
+  SATELLITE_REMOVED_ERROR,
+} from "./satellite/removed";
+import { createTelemetrySinkRegistry, createTelemetrySourceRegistry, type RegisteredTelemetrySink } from "./extension-points";
+import { defineTelemetrySourceType } from "@checkstack/telemetry-backend-api";
 
 const MIGRATIONS = path.join(import.meta.dir, "..", "drizzle");
 const user: AuthUser = { type: "user", id: "u1", accessRules: ["*"] };
@@ -55,28 +68,71 @@ function memInternalSecrets(): {
 
 const sourceType = defineTelemetrySourceType({
   id: "vendor",
-  displayName: "Vendor",
+  label: "Vendor",
   description: "",
   signals: ["logs"],
-  configSchema: z.object({
-    url: z.string(),
-    apiToken: configString({ "x-secret": true }).optional(),
-  }),
+  config: new Versioned({ version: 1, schema: z.object({
+    url: configString({ "x-destination": true }).max(500).describe("URL"),
+    apiToken: secret().max(500).optional().describe("Token"),
+  }) }),
   pull: { defaultIntervalSeconds: 60, minIntervalSeconds: 30, execute: async () => {} },
   webhook: { handle: async () => new Response(null) },
+});
+
+/** A webhook type with its own `verify` (stores the raw secret). */
+const verifiedWebhookType = defineTelemetrySourceType({
+  id: "verifiedhook",
+  label: "Verified hook",
+  description: "",
+  signals: ["logs"],
+  config: new Versioned({ version: 1, schema: z.object({}) }),
+  webhook: {
+    handle: async () => new Response(null, { status: 202 }),
+    verify: async ({ request, secret }) => request.headers.get("x-key") === secret,
+  },
+});
+
+/** Derives metrics from a log stream. */
+const deriveType = defineTelemetrySourceType({
+  id: "derive",
+  label: "Derive",
+  description: "",
+  signals: ["metrics"],
+  config: new Versioned({ version: 1, schema: z.object({
+    inputStreamId: z.string().max(100).describe("Input"),
+  }) }),
+  derive: {
+    fromSignal: "logs",
+    getInputStreamId: (config) => config.inputStreamId,
+    process: async () => {},
+  },
+});
+
+/** A pull that never ends, whatever it is told. */
+const stalledType = defineTelemetrySourceType({
+  id: "stalled",
+  label: "Stalled",
+  description: "",
+  signals: ["logs"],
+  config: new Versioned({ version: 1, schema: z.object({}) }),
+  pull: {
+    defaultIntervalSeconds: 60,
+    minIntervalSeconds: 30,
+    execute: () => new Promise(() => {}),
+  },
 });
 
 /** Captures the config a pull dry-run executes with (for runConfigTest tests). */
 let capturedTestConfig: unknown;
 const capturingSourceType = defineTelemetrySourceType({
   id: "capture",
-  displayName: "Capture",
+  label: "Capture",
   description: "",
   signals: ["logs"],
-  configSchema: z.object({
-    url: z.string(),
-    apiToken: configString({ "x-secret": true }).optional(),
-  }),
+  config: new Versioned({ version: 1, schema: z.object({
+    url: configString({ "x-destination": true }).max(500).describe("URL"),
+    apiToken: secret().max(500).optional().describe("Token"),
+  }) }),
   pull: {
     defaultIntervalSeconds: 60,
     minIntervalSeconds: 30,
@@ -89,10 +145,10 @@ const capturingSourceType = defineTelemetrySourceType({
 /** A webhook type that verifies vendor HMAC signatures (stores the raw secret). */
 const signedWebhookType = defineTelemetrySourceType({
   id: "signedhook",
-  displayName: "Signed hook",
+  label: "Signed hook",
   description: "",
   signals: ["logs"],
-  configSchema: z.object({}),
+  config: new Versioned({ version: 1, schema: z.object({}) }),
   webhook: {
     handle: async () => new Response(null),
     signature: {
@@ -113,10 +169,10 @@ function webhookSecretKey(sourceId: string): string {
 /** A push type, for token minting / rotation / enable-flip invalidation. */
 const pushSourceType = defineTelemetrySourceType({
   id: "otlp",
-  displayName: "OTLP",
+  label: "OTLP",
   description: "",
   signals: ["logs"],
-  configSchema: z.object({}),
+  config: new Versioned({ version: 1, schema: z.object({}) }),
   push: {
     tokenPrefix: "ckpush_",
     endpoints: [{ kind: "otlp", path: "/api/x/v1/logs", label: "OTLP logs" }],
@@ -126,10 +182,10 @@ const pushSourceType = defineTelemetrySourceType({
 /** A multi-signal push type, for the stream-deletion cascade (keeps a binding). */
 const pushMultiType = defineTelemetrySourceType({
   id: "otlp-multi",
-  displayName: "OTLP multi",
+  label: "OTLP multi",
   description: "",
   signals: ["logs", "metrics"],
-  configSchema: z.object({}),
+  config: new Versioned({ version: 1, schema: z.object({}) }),
   push: {
     tokenPrefix: "ckpush_",
     endpoints: [{ kind: "otlp", path: "/api/x/v1/all", label: "OTLP" }],
@@ -137,90 +193,130 @@ const pushMultiType = defineTelemetrySourceType({
 });
 
 /**
+ * Called from inside the bus's `emit` of a `core.resource.*` event with the `tx`
+ * the service passed (undefined when the service passed none). It runs while the
+ * service's write transaction is still open, so it can observe what is visible
+ * to OTHER connections at that moment, or throw to fail the transaction.
+ */
+type LifecycleProbe = (args: {
+  hookId: string;
+  payload: unknown;
+  tx: unknown;
+}) => Promise<void>;
+
+/**
  * Fake event bus capturing ONLY push-token invalidation emissions (identified by
  * hook identity), so tests can assert reason + order. Other hooks are ignored.
  */
-function capturingBus(): {
+function capturingBus(
+  onLifecycle?: LifecycleProbe,
+): {
   bus: EventBus;
   pushEmissions: TelemetryPushTokenInvalidatedPayload[];
+  lifecycle: Array<{ hookId: string; payload: unknown }>;
 } {
   const pushEmissions: TelemetryPushTokenInvalidatedPayload[] = [];
+  const lifecycle: Array<{ hookId: string; payload: unknown }> = [];
   const bus = {
-    emit: async (hook: unknown, payload: unknown) => {
-      if (hook === telemetryPushTokenInvalidatedHook) {
+    emit: async ({
+      hook,
+      payload,
+      tx,
+    }: {
+      hook: { id: string };
+      payload: unknown;
+      tx?: unknown;
+    }) => {
+      if (hook === telemetryHooks.pushTokenInvalidated) {
         pushEmissions.push(payload as TelemetryPushTokenInvalidatedPayload);
+      }
+      if (hook.id.startsWith("core.resource.")) {
+        lifecycle.push({ hookId: hook.id, payload });
+        await onLifecycle?.({ hookId: hook.id, payload, tx });
       }
     },
     emitLocal: async () => {},
     subscribe: async () => async () => {},
   } as unknown as EventBus;
-  return { bus, pushEmissions };
+  return { bus, pushEmissions, lifecycle };
 }
 
 /** A satellite-capable pull type, for the binding + notify paths. */
 const satelliteSourceType = defineTelemetrySourceType({
   id: "edge",
-  displayName: "Edge",
+  label: "Edge",
   description: "",
   signals: ["logs"],
-  configSchema: z.object({ url: z.string() }),
+  config: new Versioned({ version: 1, schema: z.object({ url: z.string().max(500).describe("URL") }) }),
   pull: { defaultIntervalSeconds: 60, minIntervalSeconds: 30, execute: async () => {} },
   supportsSatellite: true,
 });
 
-function sinkRegistry() {
+function sinkRegistry(manageable?: readonly string[]) {
   const registry = createTelemetrySinkRegistry();
   const logsSink: RegisteredTelemetrySink = {
     signal: "logs",
     ownerPluginId: "logstream",
-    assertBindable: async () => {},
+    streamResourceType: "logstream.stream",
+    assertBindable: async ({ streamId }) => {
+      if (manageable && !manageable.includes(streamId)) throw new ORPCError("FORBIDDEN");
+    },
     describeStream: async () => null,
     write: async () => ({ accepted: 0, rejected: 0 }),
   };
   const metricsSink: RegisteredTelemetrySink = {
     signal: "metrics",
     ownerPluginId: "metricstream",
+    streamResourceType: "metricstream.stream",
     assertBindable: async () => {},
     describeStream: async () => null,
     write: async () => ({ accepted: 0, rejected: 0 }),
   };
-  registry.register(logsSink, { pluginId: "logstream" });
-  registry.register(metricsSink, { pluginId: "metricstream" });
+  registry.register(logsSink, testPluginMetadata({ pluginId: "logstream" }));
+  registry.register(metricsSink, testPluginMetadata({ pluginId: "metricstream" }));
   return registry;
 }
 
 function build(
   db: TestDb<typeof schema>["db"],
-  opts: { bindable?: (satelliteId: string) => Promise<void> } = {},
+  opts: {
+    bindable?: (satelliteId: string) => Promise<void>;
+    onLifecycle?: LifecycleProbe;
+    /** The log streams the caller may manage. Absent = all. */
+    manageableLogStreams?: readonly string[];
+  } = {},
 ) {
   const { service: internalSecrets, store } = memInternalSecrets();
   const sourceRegistry = createTelemetrySourceRegistry();
-  sourceRegistry.register(sourceType, { pluginId: "p" });
-  sourceRegistry.register(capturingSourceType, { pluginId: "p" });
-  sourceRegistry.register(satelliteSourceType, { pluginId: "p" });
-  sourceRegistry.register(signedWebhookType, { pluginId: "p" });
-  sourceRegistry.register(pushSourceType, { pluginId: "p" });
-  sourceRegistry.register(pushMultiType, { pluginId: "p" });
+  sourceRegistry.register(sourceType, testPluginMetadata({ pluginId: "p" }));
+  sourceRegistry.register(capturingSourceType, testPluginMetadata({ pluginId: "p" }));
+  sourceRegistry.register(satelliteSourceType, testPluginMetadata({ pluginId: "p" }));
+  sourceRegistry.register(signedWebhookType, testPluginMetadata({ pluginId: "p" }));
+  sourceRegistry.register(pushSourceType, testPluginMetadata({ pluginId: "p" }));
+  sourceRegistry.register(pushMultiType, testPluginMetadata({ pluginId: "p" }));
+  sourceRegistry.register(verifiedWebhookType, testPluginMetadata({ pluginId: "p" }));
+  sourceRegistry.register(deriveType, testPluginMetadata({ pluginId: "p" }));
+  sourceRegistry.register(stalledType, testPluginMetadata({ pluginId: "p" }));
   const bindableCalls: string[] = [];
   const notified: string[] = [];
   const scheduled: string[] = [];
   const unscheduled: string[] = [];
   const deletedGrants: { objectType: string; objectId: string }[] = [];
-  const { bus, pushEmissions } = capturingBus();
+  const { bus, pushEmissions, lifecycle } = capturingBus(opts.onLifecycle);
   // Structural test fake: RpcClient.forPlugin(AuthApi) yields a client that only
   // records deleteObjectRelations (the sole auth call the service makes).
-  const rpcClient = {
+  const rpcClient = stubRpcClient({
     forPlugin: () => ({
       deleteObjectRelations: async (input: {
         objectType: string;
         objectId: string;
       }) => void deletedGrants.push(input),
     }),
-  } as unknown as RpcClient;
+  });
   const service = createTelemetryService({
     db,
     sourceRegistry,
-    sinkRegistry: sinkRegistry(),
+    sinkRegistry: sinkRegistry(opts.manageableLogStreams),
     internalSecretsStore: createSourceSecretStore({ internalSecrets }),
     signalService: createMockSignalService(),
     eventBus: bus,
@@ -238,13 +334,17 @@ function build(
       notifyConfigChanged: ({ satelliteId }) => notified.push(satelliteId),
     },
     logger: createMockLogger(),
+    configTestTimeoutMs: 20,
   });
   return {
     service,
+    sourceRegistry,
+    internalSecrets,
     secretStore: store,
     bindableCalls,
     notified,
     pushEmissions,
+    lifecycle,
     scheduled,
     unscheduled,
     deletedGrants,
@@ -295,6 +395,26 @@ describe.skipIf(!isIntegrationEnabled())("TelemetryService (integration)", () =>
     expect(row!.webhookSecretHash).not.toBeNull();
   });
 
+  it("a refused update changes no stored secret", async () => {
+    const { service, secretStore } = build(testDb.db);
+    const created = await service.createSource({ input: createInput, user });
+
+    await expect(
+      service.updateSource({
+        id: created.id,
+        // Refused: this source type cannot run on a satellite.
+        body: {
+          config: { url: "https://vendor", apiToken: "replacement" },
+          satelliteId: "sat-1",
+        },
+        user,
+      }),
+    ).rejects.toThrow("satellite");
+
+    expect([...secretStore.values()]).toContain("secret-value");
+    expect([...secretStore.values()]).not.toContain("replacement");
+  });
+
   it("does NOT store a raw webhook secret for a plain-secret webhook type", async () => {
     const { service, secretStore } = build(testDb.db);
     const created = await service.createSource({ input: createInput, user });
@@ -325,6 +445,19 @@ describe.skipIf(!isIntegrationEnabled())("TelemetryService (integration)", () =>
     const rotated = await service.rotateWebhookSecret({ id: created.id });
     expect(rotated.secret).not.toBe(created.webhook?.secret);
     expect(secretStore.get(storedKey)).toBe(rotated.secret);
+  });
+
+  it("rotating the webhook secret ends an error that no run caused", async () => {
+    const { service } = build(testDb.db);
+    const created = await service.createSource({ input: createInput, user });
+    await testDb.db
+      .update(telemetrySources)
+      .set({ lastError: "Deliveries are refused" });
+
+    await service.rotateWebhookSecret({ id: created.id });
+
+    const [row] = await testDb.db.select().from(telemetrySources);
+    expect(row!.lastError).toBeNull();
   });
 
   it("clears the raw webhook secret on delete", async () => {
@@ -715,6 +848,7 @@ describe.skipIf(!isIntegrationEnabled())("TelemetryService (integration)", () =>
       sourceTypeId: "p.capture",
       sourceId: created.id,
       config: { url: "https://vendor", apiToken: SECRET_CLEAR_SENTINEL },
+      user,
     });
 
     expect(result.ok).toBe(true);
@@ -732,6 +866,7 @@ describe.skipIf(!isIntegrationEnabled())("TelemetryService (integration)", () =>
       sourceTypeId: "p.capture",
       sourceId: created.id,
       config: { url: "https://vendor" },
+      user,
     });
 
     expect(capturedTestConfig).toEqual({
@@ -838,5 +973,567 @@ describe.skipIf(!isIntegrationEnabled())("TelemetryService (integration)", () =>
     expect(matched.sources[0]!.config).toEqual({ url: "https://vendor" });
     const none = await service.listSources({ streamId: "other" });
     expect(none.sources).toHaveLength(0);
+  });
+  // ---------------------------------------------------------------------------
+  // RESOURCE LIFECYCLE (core.resource.created / updated / deleted)
+  // ---------------------------------------------------------------------------
+
+  it("createSource announces core.resource.created with the new id", async () => {
+    const { service, lifecycle } = build(testDb.db);
+    const created = await service.createSource({ input: createInput, user });
+    expect(lifecycle).toEqual([
+      {
+        hookId: "core.resource.created",
+        payload: { resourceType: telemetryResourceTypes.source, ids: [created.id] },
+      },
+    ]);
+  });
+
+  it("a failing createSource announces nothing", async () => {
+    const { service, lifecycle } = build(testDb.db);
+    await expect(
+      service.createSource({
+        input: { ...createInput, sourceTypeId: "p.unknown" },
+        user,
+      }),
+    ).rejects.toThrow();
+    expect(lifecycle).toEqual([]);
+  });
+
+  it("updateSource announces core.resource.updated with the changed fields", async () => {
+    const { service, lifecycle } = build(testDb.db);
+    const created = await service.createSource({ input: createInput, user });
+    lifecycle.length = 0;
+    await service.updateSource({ id: created.id, body: { name: "Renamed" }, user });
+    expect(lifecycle).toEqual([
+      {
+        hookId: "core.resource.updated",
+        payload: {
+          resourceType: telemetryResourceTypes.source,
+          ids: [created.id],
+          changedFields: ["name"],
+        },
+      },
+    ]);
+  });
+
+  it("updateSource on a missing source announces nothing", async () => {
+    const { service, lifecycle } = build(testDb.db);
+    await expect(
+      service.updateSource({ id: crypto.randomUUID(), body: { name: "x" }, user }),
+    ).rejects.toThrow();
+    expect(lifecycle).toEqual([]);
+  });
+
+  it("deleteSource announces core.resource.deleted; a missing id announces nothing", async () => {
+    const { service, lifecycle } = build(testDb.db);
+    const created = await service.createSource({ input: createInput, user });
+    lifecycle.length = 0;
+    await expect(service.deleteSource({ id: crypto.randomUUID() })).rejects.toThrow();
+    expect(lifecycle).toEqual([]);
+    await service.deleteSource({ id: created.id });
+    expect(lifecycle).toEqual([
+      {
+        hookId: "core.resource.deleted",
+        payload: { resourceType: telemetryResourceTypes.source, ids: [created.id] },
+      },
+    ]);
+  });
+
+  it("rotating a webhook secret or push token announces an update of that field", async () => {
+    const { service, lifecycle } = build(testDb.db);
+    const hook = await service.createSource({ input: createInput, user });
+    const push = await service.createSource({ input: pushInput, user });
+    lifecycle.length = 0;
+    await service.rotateWebhookSecret({ id: hook.id });
+    await service.rotatePushToken({ id: push.id });
+    expect(lifecycle.map((entry) => entry.payload)).toEqual([
+      {
+        resourceType: telemetryResourceTypes.source,
+        ids: [hook.id],
+        changedFields: ["webhookSecret"],
+      },
+      {
+        resourceType: telemetryResourceTypes.source,
+        ids: [push.id],
+        changedFields: ["pushToken"],
+      },
+    ]);
+  });
+
+  it("the stream-deletion cascade announces deleted for purged sources and updated for unbound ones", async () => {
+    const { service, lifecycle } = build(testDb.db);
+    const purged = await service.createSource({
+      input: {
+        ...pushInput,
+        bindings: [{ signal: "logs" as const, streamId: "stream-del" }],
+      },
+      user,
+    });
+    const kept = await service.createSource({
+      input: {
+        sourceTypeId: "p.otlp-multi",
+        name: "Multi",
+        config: {},
+        bindings: [
+          { signal: "logs" as const, streamId: "stream-del" },
+          { signal: "metrics" as const, streamId: "stream-keep" },
+        ],
+        enabled: true,
+      },
+      user,
+    });
+    lifecycle.length = 0;
+    await service.handleStreamDeleted({ signal: "logs", streamId: "stream-del" });
+    expect(lifecycle).toHaveLength(2);
+    expect(lifecycle).toContainEqual({
+      hookId: "core.resource.deleted",
+      payload: { resourceType: telemetryResourceTypes.source, ids: [purged.id] },
+    });
+    expect(lifecycle).toContainEqual({
+      hookId: "core.resource.updated",
+      payload: {
+        resourceType: telemetryResourceTypes.source,
+        ids: [kept.id],
+        changedFields: ["bindings"],
+      },
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // TRANSACTIONAL OUTBOX: the lifecycle event commits or rolls back WITH the write
+  // ---------------------------------------------------------------------------
+
+  /** Whether `id` is visible on a connection OTHER than the open write transaction. */
+  async function rowVisible(id: string): Promise<boolean> {
+    const rows = await testDb.db
+      .select({ id: telemetrySources.id })
+      .from(telemetrySources)
+      .where(eq(telemetrySources.id, id));
+    return rows.length > 0;
+  }
+
+  it("records created/updated/deleted through the write's own open transaction", async () => {
+    const seen: Array<{ hookId: string; hasTx: boolean; visible: boolean }> = [];
+    let probeId: string | undefined;
+    const { service } = build(testDb.db, {
+      onLifecycle: async ({ hookId, payload, tx }) => {
+        const [id] = (payload as { ids: string[] }).ids;
+        probeId = id;
+        seen.push({
+          hookId,
+          hasTx: typeof (tx as { execute?: unknown } | undefined)?.execute === "function",
+          // The row written by THIS transaction is not yet visible to a second
+          // connection: the event is recorded before the commit.
+          visible: await rowVisible(id!),
+        });
+      },
+    });
+
+    const created = await service.createSource({ input: createInput, user });
+    expect(seen.at(-1)).toEqual({ hookId: "core.resource.created", hasTx: true, visible: false });
+    expect(probeId).toBe(created.id);
+    expect(await rowVisible(created.id)).toBe(true);
+
+    await service.updateSource({ id: created.id, body: { name: "Renamed" }, user });
+    expect(seen.at(-1)?.hookId).toBe("core.resource.updated");
+    expect(seen.at(-1)?.hasTx).toBe(true);
+
+    await service.deleteSource({ id: created.id });
+    // The delete is uncommitted at emit time: the row is still visible elsewhere.
+    expect(seen.at(-1)).toEqual({ hookId: "core.resource.deleted", hasTx: true, visible: true });
+    expect(await rowVisible(created.id)).toBe(false);
+  });
+
+  it("rolls the create back when the lifecycle event cannot be recorded", async () => {
+    const { service, scheduled } = build(testDb.db, {
+      onLifecycle: async () => {
+        throw new Error("outbox insert failed");
+      },
+    });
+
+    await expect(service.createSource({ input: createInput, user })).rejects.toThrow(
+      "outbox insert failed",
+    );
+
+    expect(await testDb.db.select().from(telemetrySources)).toHaveLength(0);
+    // Post-commit side effects never ran for the rolled-back write.
+    expect(scheduled).toEqual([]);
+  });
+
+  it("rolls the update, delete and rotations back when the lifecycle event cannot be recorded", async () => {
+    let failing = false;
+    const { service, unscheduled, deletedGrants } = build(testDb.db, {
+      onLifecycle: async () => {
+        if (failing) throw new Error("outbox insert failed");
+      },
+    });
+    const hook = await service.createSource({ input: createInput, user });
+    const push = await service.createSource({ input: pushInput, user });
+    const [hookBefore] = await testDb.db
+      .select()
+      .from(telemetrySources)
+      .where(eq(telemetrySources.id, hook.id));
+    const [pushBefore] = await testDb.db
+      .select()
+      .from(telemetrySources)
+      .where(eq(telemetrySources.id, push.id));
+    failing = true;
+
+    await expect(
+      service.updateSource({ id: hook.id, body: { name: "Renamed" }, user }),
+    ).rejects.toThrow("outbox insert failed");
+    await expect(service.rotateWebhookSecret({ id: hook.id })).rejects.toThrow(
+      "outbox insert failed",
+    );
+    await expect(service.rotatePushToken({ id: push.id })).rejects.toThrow(
+      "outbox insert failed",
+    );
+    await expect(service.deleteSource({ id: hook.id })).rejects.toThrow(
+      "outbox insert failed",
+    );
+
+    const [hookAfter] = await testDb.db
+      .select()
+      .from(telemetrySources)
+      .where(eq(telemetrySources.id, hook.id));
+    const [pushAfter] = await testDb.db
+      .select()
+      .from(telemetrySources)
+      .where(eq(telemetrySources.id, push.id));
+    expect(hookAfter).toEqual(hookBefore!);
+    expect(pushAfter).toEqual(pushBefore!);
+    // The delete's post-commit cleanup (unschedule, grant cleanup) never ran.
+    expect(unscheduled).toEqual([]);
+    expect(deletedGrants).toEqual([]);
+  });
+
+  it("rolls the stream-deletion cascade back per source when the event cannot be recorded", async () => {
+    let failing = false;
+    const { service } = build(testDb.db, {
+      onLifecycle: async () => {
+        if (failing) throw new Error("outbox insert failed");
+      },
+    });
+    const source = await service.createSource({
+      input: {
+        ...pushInput,
+        bindings: [{ signal: "logs" as const, streamId: "stream-del" }],
+      },
+      user,
+    });
+    failing = true;
+
+    await expect(
+      service.handleStreamDeleted({ signal: "logs", streamId: "stream-del" }),
+    ).rejects.toThrow("outbox insert failed");
+
+    expect(await rowVisible(source.id)).toBe(true);
+  });
+
+  describe("secrets a caller may not use", () => {
+    /** Reaches the source through a team grant: no global rule at all. */
+    const teamUser: AuthUser = { type: "user", id: "u2", accessRules: [] };
+    const reference = "${{ secrets.PROD }}";
+
+    it("a stored secret is neither tested nor saved with another address", async () => {
+      const { service } = build(testDb.db);
+      const created = await service.createSource({ input: captureInput, user });
+      const elsewhere = { url: "https://elsewhere" };
+
+      capturedTestConfig = undefined;
+      await expect(
+        service.runConfigTest({
+          sourceTypeId: "p.capture",
+          sourceId: created.id,
+          config: elsewhere,
+          user: teamUser,
+        }),
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+      expect(capturedTestConfig).toBeUndefined();
+      await expect(
+        service.updateSource({ id: created.id, body: { config: elsewhere }, user: teamUser }),
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+      expect((await service.getSource({ id: created.id })).config).toEqual({
+        url: "https://vendor",
+      });
+
+      // The saved address, and a secret typed for the new one, stay possible.
+      const saved = { sourceTypeId: "p.capture", sourceId: created.id, user: teamUser };
+      expect(
+        (await service.runConfigTest({ ...saved, config: { url: "https://vendor" } })).ok,
+      ).toBe(true);
+      expect(
+        (await service.runConfigTest({ ...saved, config: { ...elsewhere, apiToken: "own" } })).ok,
+      ).toBe(true);
+    });
+
+    it("a new reference is refused for a test, a create and an update", async () => {
+      const { service, secretStore } = build(testDb.db);
+      const config = { url: "https://elsewhere", apiToken: reference };
+      capturedTestConfig = undefined;
+      await expect(
+        service.runConfigTest({ sourceTypeId: "p.capture", config, user: teamUser }),
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+      expect(capturedTestConfig).toBeUndefined();
+      await expect(
+        service.createSource({ input: { ...captureInput, config }, user: teamUser }),
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+      expect(await testDb.db.select().from(telemetrySources)).toEqual([]);
+
+      const created = await service.createSource({ input: captureInput, user });
+      await expect(
+        service.updateSource({ id: created.id, body: { config }, user: teamUser }),
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+      expect([...secretStore.values()]).toContain("stored-secret");
+    });
+
+    it("a reference an older release put into the secret store counts as that reference", async () => {
+      const { service, internalSecrets } = build(testDb.db);
+      const created = await service.createSource({ input: captureInput, user });
+      await internalSecrets.set({
+        parts: sourceSecretKeyParts({ sourceId: created.id, field: "apiToken" }),
+        value: reference,
+      });
+      const update = (config: Record<string, unknown>) =>
+        service.updateSource({ id: created.id, body: { config }, user: teamUser });
+      await expect(update({ url: "https://elsewhere" })).rejects.toMatchObject({
+        code: "FORBIDDEN",
+      });
+      await expect(
+        update({ url: "https://elsewhere", apiToken: reference }),
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+      expect((await update({ url: "https://vendor", apiToken: reference })).config).toEqual({
+        url: "https://vendor",
+        apiToken: reference,
+      });
+    });
+
+    it("a source is only tested as the type it is", async () => {
+      const { service } = build(testDb.db);
+      const created = await service.createSource({ input: createInput, user });
+      await expect(
+        service.runConfigTest({
+          sourceTypeId: "p.capture",
+          sourceId: created.id,
+          config: { url: "https://vendor" },
+          user,
+        }),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    });
+  });
+
+  it("a secret reference stays in the row, where secret usage finds it", async () => {
+    const { service, secretStore } = build(testDb.db);
+    const reference = "${{ secrets.TOK }}";
+    const created = await service.createSource({ input: captureInput, user });
+    const withReference = await service.updateSource({
+      id: created.id,
+      body: { config: { url: "https://vendor", apiToken: reference } },
+      user,
+    });
+    expect(withReference.storedSecretFields).toEqual([]);
+    expect([...secretStore.values()]).not.toContain("stored-secret");
+    const usages = await createTelemetrySecretReferenceContributor({
+      db: testDb.db,
+    }).listReferences({ secretNames: ["TOK"] });
+    expect(usages.map(({ secretName }) => secretName)).toEqual(["TOK"]);
+
+    // Left blank, it is kept like any other secret.
+    const kept = await service.updateSource({
+      id: created.id,
+      body: { config: { url: "https://vendor", apiToken: "" } },
+      user,
+    });
+    expect(kept.config).toEqual({ url: "https://vendor", apiToken: reference });
+  });
+
+  it("the upgrade moves references out of the secret store and leaves values in it", async () => {
+    const { service, sourceRegistry, internalSecrets, secretStore } = build(testDb.db);
+    const plain = await service.createSource({ input: captureInput, user });
+    const reference = await service.createSource({ input: captureInput, user });
+    await internalSecrets.set({
+      parts: sourceSecretKeyParts({ sourceId: reference.id, field: "apiToken" }),
+      value: "${{ secrets.TOK }}",
+    });
+    const run = () =>
+      moveClearSourceSecrets({
+        db: testDb.db,
+        sourceRegistry,
+        internalSecrets,
+        advisoryLock: { tryAcquire: async () => ({ release: async () => {} }) },
+        logger: createMockLogger(),
+      });
+    expect(await run()).toEqual([reference.id]);
+    expect(await run()).toEqual([]);
+    expect((await service.getSource({ id: reference.id })).config["apiToken"]).toBe(
+      "${{ secrets.TOK }}",
+    );
+    expect((await service.getSource({ id: plain.id })).storedSecretFields).toEqual(["apiToken"]);
+    expect([...secretStore.values()]).toEqual(["stored-secret"]);
+  });
+
+  it("a derive source needs manage on the stream it reads", async () => {
+    const { service } = build(testDb.db, { manageableLogStreams: ["mine"] });
+    const input = {
+      sourceTypeId: "p.derive",
+      name: "Derived",
+      config: { inputStreamId: "theirs" },
+      bindings: [{ signal: "metrics" as const, streamId: "my-metrics" }],
+      enabled: true,
+    };
+    await expect(service.createSource({ input, user })).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
+    const created = await service.createSource({
+      input: { ...input, config: { inputStreamId: "mine" } },
+      user,
+    });
+    await expect(
+      service.updateSource({
+        id: created.id,
+        body: { config: { inputStreamId: "theirs" } },
+        user,
+      }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    // Whoever may edit the source, but not its input stream, can still save it.
+    const { service: other } = build(testDb.db, { manageableLogStreams: [] });
+    await other.updateSource({
+      id: created.id,
+      body: { name: "Renamed", config: { inputStreamId: "mine" } },
+      user,
+    });
+    // But not send its records to another stream, with or without the config.
+    const elsewhere = [{ signal: "metrics" as const, streamId: "other-metrics" }];
+    for (const body of [
+      { bindings: elsewhere },
+      { bindings: [...input.bindings, ...elsewhere] },
+      { bindings: elsewhere, config: { inputStreamId: "mine" } },
+    ]) {
+      await expect(
+        other.updateSource({ id: created.id, body, user }),
+      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    }
+    expect((await other.getSource({ id: created.id })).bindings).toMatchObject(input.bindings);
+    await other.updateSource({ id: created.id, body: { bindings: input.bindings }, user });
+    await service.updateSource({ id: created.id, body: { bindings: elsewhere }, user });
+  });
+
+  it("a type with its own verification gets its deliveries, also with a new secret", async () => {
+    const { service, sourceRegistry, internalSecrets } = build(testDb.db);
+    const created = await service.createSource({
+      input: { ...createInput, sourceTypeId: "p.verifiedhook", config: {} },
+      user,
+    });
+    const store = createSourceSecretStore({ internalSecrets });
+    const handler = createWebhookHandler({
+      loadSource: async (id) => {
+        const [row] = await testDb.db
+          .select()
+          .from(telemetrySources)
+          .where(eq(telemetrySources.id, id));
+        return row ?? null;
+      },
+      sourceRegistry,
+      sinkRegistry: sinkRegistry(),
+      resolveRunnableConfig: (input) => service.resolveRunnableConfig(input),
+      webhookKit: createSourceTokenKit({ prefix: "ckwh_" }),
+      recordDelivery: async () => {},
+      resolveWebhookSecret: (sourceId) => store.resolveWebhookSecret({ sourceId }),
+      markSignatureUnverifiable: async () => {},
+      rateLimiter: new RateLimiter(),
+      logger: createMockLogger(),
+    });
+    const deliver = async (key: string) => {
+      const response = await handler(
+        new Request(`https://checkstack.example${created.webhook!.path}`, {
+          method: "POST",
+          headers: { "x-key": key },
+          body: "{}",
+        }),
+      );
+      return response.status;
+    };
+    expect(await deliver(created.webhook!.secret)).toBe(202);
+    const next = await service.rotateWebhookSecret({ id: created.id });
+    expect(await deliver(next.secret)).toBe(202);
+    expect(await deliver(created.webhook!.secret)).toBe(401);
+  });
+
+  it("a test that hangs ends with its time limit", async () => {
+    const { service } = build(testDb.db);
+    const result = await service.runConfigTest({
+      sourceTypeId: "p.stalled",
+      config: {},
+      user,
+    });
+    expect(result).toMatchObject({
+      ok: false,
+      message: "Timed out waiting for the server.",
+    });
+  });
+
+  it("deleting a satellite marks its sources as failing", async () => {
+    const { service } = build(testDb.db);
+    const input = { ...createInput, sourceTypeId: "p.edge", config: { url: "https://x" } };
+    const on = await service.createSource({ input: { ...input, satelliteId: "gone" }, user });
+    const off = await service.createSource({
+      input: { ...input, satelliteId: "gone", enabled: false },
+      user,
+    });
+    const other = await service.createSource({ input: { ...input, satelliteId: "kept" }, user });
+    const reported: unknown[] = [];
+    await createSatelliteRemovedHandler({
+      db: testDb.db,
+      reportHealth: async (event) => void reported.push(event),
+      logger: createMockLogger(),
+    })({ satelliteId: "gone" });
+    expect(reported).toEqual([
+      {
+        sourceId: on.id,
+        condition: "failing",
+        consecutiveFailures: 3,
+        error: SATELLITE_REMOVED_ERROR,
+      },
+    ]);
+    const state = async (id: string) => {
+      const { lastError, satelliteId } = await service.getSource({ id });
+      return { lastError, satelliteId };
+    };
+    expect(await state(on.id)).toEqual({ lastError: SATELLITE_REMOVED_ERROR, satelliteId: "gone" });
+    expect(await state(off.id)).toEqual({ lastError: SATELLITE_REMOVED_ERROR, satelliteId: "gone" });
+    expect(await state(other.id)).toEqual({ lastError: null, satelliteId: "kept" });
+  });
+
+  it("the upgrade marks sources of satellites that are gone, once", async () => {
+    const { service } = build(testDb.db);
+    const input = { ...createInput, sourceTypeId: "p.edge", config: { url: "https://x" } };
+    await service.createSource({ input: { ...input, satelliteId: "gone-before" }, user });
+    await service.createSource({ input: { ...input, satelliteId: "still-there" }, user });
+    const reported: string[] = [];
+    const satelliteRemoved = createSatelliteRemovedHandler({
+      db: testDb.db,
+      reportHealth: async ({ sourceId }) => void reported.push(sourceId),
+      logger: createMockLogger(),
+    });
+    const all = await testDb.db
+      .selectDistinct({ id: telemetrySources.satelliteId })
+      .from(telemetrySources);
+    const run = (listSatelliteIds: () => Promise<string[]>) =>
+      markSourcesOfMissingSatellites({ db: testDb.db, listSatelliteIds, satelliteRemoved });
+
+    await expect(
+      run(async () => {
+        throw new Error("satellite plugin unreachable");
+      }),
+    ).rejects.toThrow("unreachable");
+    expect(reported).toEqual([]);
+
+    const listed = async () =>
+      all.flatMap(({ id }) => (id === null || id === "gone-before" ? [] : [id]));
+    await run(listed);
+    expect(reported).toHaveLength(1);
+    await run(listed);
+    expect(reported).toHaveLength(1);
   });
 });
