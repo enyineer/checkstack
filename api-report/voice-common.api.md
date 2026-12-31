@@ -1152,7 +1152,7 @@ interface VariantLanguages { id: string; label: string; languages: SpeechLanguag
 
 ### VoiceApi
 ```ts
-const VoiceApi: ClientDefinition<{ getCallSoundSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, z.core.$ZodTypeInternals<SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodB ...[len=35262 sha1=1bed1a57fc70]
+const VoiceApi: ClientDefinition<{ getCallSoundSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, z.core.$ZodTypeInternals<SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodB ...[len=35307 sha1=8a869fb74ada]
 ```
 
 ### VoiceContract
@@ -1517,7 +1517,7 @@ const voiceCapabilities: Record<"view" | "manage" | "provider" | "testCall", Cap
 
 ### voiceContract
 ```ts
-const voiceContract: { getCallSoundSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, z.core.$ZodTypeInternals<SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; },  ...[len=35249 sha1=48b4b1a0a161]
+const voiceContract: { getCallSoundSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, z.core.$ZodTypeInternals<SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; },  ...[len=35294 sha1=e9132a590863]
 ```
 
 ### voiceProviderManageRule

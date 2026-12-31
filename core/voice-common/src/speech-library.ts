@@ -388,3 +388,42 @@ export const PreviewSpeechResultSchema = z.object({
   text: z.string(),
 });
 export type PreviewSpeechResult = z.infer<typeof PreviewSpeechResultSchema>;
+
+/**
+ * The library as an assistant reads it: what each entry is, whether it runs and
+ * what installing it means. Pinned files, addresses and texts for the page are
+ * left out, or the list is cut off after the first entry.
+ */
+export function projectSpeechLibraryForModel(output: unknown): unknown {
+  const parsed = SpeechLibrarySchema.safeParse(output);
+  if (!parsed.success) return output;
+  const { entries, ...rest } = parsed.data;
+  return {
+    ...rest,
+    entries: entries.map(({ meta, variants, voices, pods, ...entry }) => ({
+      id: meta.id,
+      name: meta.name,
+      kind: meta.kind,
+      setup: meta.setup,
+      summary: meta.summary,
+      languages: meta.languages.kind === "tags" ? meta.languages.tags.join(", ") : meta.languages,
+      ramMb: meta.requirements.ramMb,
+      cpuCores: meta.requirements.cpuCores,
+      licenses: [...new Set(meta.licenses.map((license) => license.spdx))].join(", "),
+      ...(meta.licenseNotice ? { licenseNotice: meta.licenseNotice } : {}),
+      installed: entry.installed,
+      configured: entry.configured,
+      ...(entry.engineProblem ? { engineProblem: entry.engineProblem } : {}),
+      variants: variants.map((variant) => ({
+        id: variant.id,
+        label: variant.label,
+        ...(variant.selected ? { selected: true } : {}),
+        ...(variant.recommended ? { recommended: true } : {}),
+        ...(variant.requires.length > 0 ? { alsoInstalls: variant.requires.join(", ") } : {}),
+        ...(variant.licenseNotice ? { licenseNotice: variant.licenseNotice } : {}),
+      })),
+      voices: voices.map((voice) => `${voice.id} (${voice.language})${voice.selected ? " selected" : ""}`).join(", "),
+      servers: pods.map((pod) => ({ label: pod.label, state: pod.state, reason: pod.reason, problems: pod.requirementIssues })),
+    })),
+  };
+}

@@ -8,6 +8,7 @@ import {
   PronunciationListSchema,
   PronunciationSchema,
   SpeechEnginePreferenceSchema,
+  projectSpeechLibraryForModel,
   SpeechLibrarySchema,
 } from "./speech-library";
 import {
@@ -344,6 +345,7 @@ export const voiceContract = {
       effect: "read",
       description:
         "List the speech library (text to speech and speech to text engines for voice calls) with requirements, privacy, cost, licenses, whether each is installed and the state on every server.",
+      projectResult: projectSpeechLibraryForModel,
     },
   }).output(SpeechLibrarySchema),
 
