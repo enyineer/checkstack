@@ -13,6 +13,7 @@ import {
   formatSummary,
   isFailure,
   selectStories,
+  shardOf,
   storybookIndexSchema,
   storyKey,
 } from "./storybook-a11y.logic.ts";
@@ -183,5 +184,22 @@ describe("touch pass", () => {
     expect(stalePendingEntries({ checked, tooSmall: ["components-a--one"], pending })).toEqual(["components-b"]);
     // A filtered run that never opened the stories says nothing about them.
     expect(stalePendingEntries({ checked: [], tooSmall: [], pending })).toEqual([]);
+  });
+});
+
+describe("shardOf", () => {
+  const items = Array.from({ length: 10 }, (_, index) => `story-${index}`);
+
+  it("puts every story in exactly one part", () => {
+    const parts = [1, 2, 3, 4].map((part) => shardOf({ items, shard: `${part}/4` }));
+    expect(parts.flat().toSorted()).toEqual(items);
+    expect(parts.map((part) => part.length)).toEqual([3, 3, 2, 2]);
+  });
+
+  it("runs everything without a shard and rejects a wrong one", () => {
+    expect(shardOf({ items, shard: undefined })).toEqual(items);
+    for (const shard of ["0/4", "5/4", "1", "a/b", "1.5/4"]) {
+      expect(() => shardOf({ items, shard })).toThrow("Invalid --shard");
+    }
   });
 });

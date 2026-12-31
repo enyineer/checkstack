@@ -195,7 +195,7 @@ With Twilio there is a fixed pause of 1 second after the answer. It does not wai
 
 ### The sound while Checkstack thinks
 
-While an answer is transcribed and thought about, the person called hears two soft piano notes, repeating every 4 seconds. It starts one to one and a half seconds after they stop talking (the call first has to notice that they stopped), and fades out when the reply is ready. A reply that is ready quickly gets no sound, and a sound that has started always lasts at least one note. A key pressed during it counts immediately.
+While an answer is transcribed and thought about, the person called hears two soft piano notes, repeating every 3 seconds. It starts one to one and a half seconds after they stop talking (the call first has to notice that they stopped), and fades out when the reply is ready. A reply that is ready quickly gets no sound, and a sound that has started always lasts at least one note. A key pressed during it counts immediately.
 
 It is on by default. Change it, or listen to it with **Hear it**, under Settings > Voice calls > Assistant (**Sound while thinking**).
 

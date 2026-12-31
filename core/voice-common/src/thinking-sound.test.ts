@@ -10,18 +10,57 @@ const pcm = await thinkingSoundPcm();
 const samples = new Int16Array(pcm.buffer, pcm.byteOffset, pcm.length / 2);
 
 describe("the thinking sound", () => {
-  it("is one cycle of 8 kHz audio, well below the level of speech", () => {
+  it("is one cycle of 8 kHz audio", () => {
     expect(samples.length).toBe((THINKING_CYCLE_MS * 8000) / 1000);
-    const peak = Math.max(...Array.from(samples, (value) => Math.abs(value)));
-    expect(peak).toBeGreaterThan(2000);
-    expect(peak).toBeLessThan(6000);
+  });
+
+  it("is as loud as a voice on the line, without long gaps a phone would treat as silence", () => {
+    const levels: number[] = [];
+    for (let at = 0; at + 800 <= samples.length; at += 800) {
+      const power =
+        samples.slice(at, at + 800).reduce((sum, v) => sum + v * v, 0) / 800;
+      levels.push(10 * Math.log10(Math.max(power, 1) / 32_768 ** 2));
+    }
+    const audible = levels.filter((level) => level > -40);
+    expect(audible.length / levels.length).toBeGreaterThan(0.85);
+    const mean =
+      10 *
+      Math.log10(
+        audible.reduce((sum, level) => sum + 10 ** (level / 10), 0) /
+          audible.length,
+      );
+    // -5 to -15 dBm0 (ITU-T E.180) is about -11 to -21 dB below digital full scale.
+    expect(mean).toBeGreaterThan(-21);
+    expect(mean).toBeLessThan(-11);
+  });
+
+  it("sits in the middle of the phone band, not at its low edge", () => {
+    const powerAt = (hz: number) => {
+      const factor = 2 * Math.cos((2 * Math.PI * hz) / 8000);
+      let previous = 0;
+      let before = 0;
+      for (const value of samples) {
+        const next = value + factor * previous - before;
+        before = previous;
+        previous = next;
+      }
+      return previous ** 2 + before ** 2 - factor * previous * before;
+    };
+    let all = 0;
+    let middle = 0;
+    for (let hz = 100; hz < 3900; hz += 5) {
+      const power = powerAt(hz);
+      all += power;
+      if (hz >= 500 && hz <= 3000) middle += power;
+    }
+    expect(middle / all).toBeGreaterThan(0.9);
   });
 
   it("has no clicks: it repeats without a jump and each note swells softly", () => {
     expect(Math.abs(samples[0]! - samples.at(-1)!)).toBeLessThan(60);
-    // The loudest 2 ms of the first 20 ms: a hammer knock would be loud at once.
+    // A hammer knock would be loud at once: the first 2 ms are next to silent.
     const start = Math.max(
-      ...Array.from(samples.slice(0, 160), (value) => Math.abs(value)),
+      ...Array.from(samples.slice(0, 16), (value) => Math.abs(value)),
     );
     expect(start).toBeLessThan(200);
   });

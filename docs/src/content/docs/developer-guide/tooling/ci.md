@@ -70,6 +70,23 @@ The workflows set `defaults.run.shell: bash`, which runs with `pipefail`, so the
 step fails when the command fails and the output is still uploaded for the
 report.
 
+### Lanes that already passed
+
+A push to a PR does not repeat a lane whose inputs did not change since it last passed on this PR. The `scope` job hashes, for every lane, all files that can influence it (`.github/scripts/ci-lanes.mjs`) and looks for a marker with that hash in the Actions cache. `record_green` writes the marker after the lane has passed, with every shard. The report then shows **Passed before, nothing it tests has changed**.
+
+- Storybook ignores backend packages, and the protocol tests ignore frontend packages. The unit tests always count every file and the base branch.
+- `ignores` is a deny list: a new folder counts for every lane until you add it. `scripts/ci-lanes.test.ts` fails when an ignored package is used by the lane's tests.
+- A result is reused for at most a week, because lanes also use images and packages from outside the repository.
+- Storybook, the longest lane, runs in four parts (`--shard=1/4`); it counts as passed only when all four did.
+- **Re-run all jobs** on GitHub runs every lane again.
+- Repository checks, typecheck, lint and the security scans always run.
+
+To see the hashes of your working tree's last commit:
+
+```bash
+node .github/scripts/ci-lanes.mjs
+```
+
 ## Release preflight
 
 A release must never burn a git tag, an npm publish or an image tag on an image that does not work. `release-preflight.yml` therefore builds and tests every image **before** anything irreversible happens, and both release workflows need it:
@@ -150,6 +167,8 @@ When it finishes:
 `bun run check:changesets` (part of the Repository checks) validates every pending changeset, because `changeset version` aborts on the first malformed one. While the 1.0 release is pending, it also warns about every public package that is still on 0.x without a `major` bump, because every public package becomes 1.0 in that release. The unit test `scripts/first-stable-release.test.ts` fails for the same packages, so add yours to `.changeset/release-1-0-0.md` before you merge it.
 
 `bun run check:plugin-pack` (also part of the Repository checks) runs `plugin-pack --validate-only` on every package the release would validate, so a plugin doctor finding fails the pull request instead of stopping a publish halfway.
+
+The PR checks are not repeated for a candidate. The workflow requires a green `Report` for exactly the commit it releases and adds only what the PR checks do not cover: the images and the upgrade from 0.x. Pass `-f allow-unchecked=true` to release a commit without green PR checks.
 
 ## Shared composite actions
 
