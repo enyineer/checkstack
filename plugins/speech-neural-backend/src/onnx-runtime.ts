@@ -36,6 +36,13 @@ export function ttsThreads({
   return Math.max(1, Math.min(4, effectiveCpuCount()));
 }
 
+/** Bun's workers can be told whether they keep the process alive; the DOM type does not know. */
+function keepsProcess({ worker, busy }: { worker: Worker; busy: boolean }) {
+  if (busy && "ref" in worker && typeof worker.ref === "function") worker.ref();
+  if (!busy && "unref" in worker && typeof worker.unref === "function")
+    worker.unref();
+}
+
 /**
  * A runtime whose models each run on a thread of their own, so synthesis never
  * blocks the server. Releasing a session ends its thread, which also gives its
@@ -57,11 +64,14 @@ export function createWorkerRuntime({
         broken = error;
         for (const request of waiting.values()) request.reject(error);
         waiting.clear();
+        keepsProcess({ worker, busy: false });
       };
       worker.addEventListener("message", (event: MessageEvent<FromModel>) => {
         const message = event.data;
         const request = waiting.get(message.id);
         waiting.delete(message.id);
+        // An idle model never keeps the process from ending.
+        if (waiting.size === 0) keepsProcess({ worker, busy: false });
         if (message.type === "done") request?.resolve(message.wave);
         else request?.reject(new Error(message.message));
       });
@@ -76,6 +86,7 @@ export function createWorkerRuntime({
         if (broken) return Promise.reject(broken);
         const request = Promise.withResolvers<Float32Array | undefined>();
         waiting.set(message.id, request);
+        keepsProcess({ worker, busy: true });
         worker.postMessage(message);
         return request.promise;
       };

@@ -33,6 +33,22 @@ describe("the worker runtime", () => {
     ).rejects.toThrow("ended");
   });
 
+  it("does not keep a finished program running, and is waited for while it speaks", async () => {
+    const program = `
+      const { createWorkerRuntime } = await import(${JSON.stringify(path.join(import.meta.dir, "onnx-runtime.ts"))});
+      const session = await createWorkerRuntime({ entry: ${JSON.stringify(entry)} })
+        .createSession({ modelPath: "model.onnx", threads: 1 });
+      session.run({ ids: [1, 2], style: new Float32Array(1), speed: 0.2 })
+        .then((wave) => console.log("spoken", wave.length));
+    `;
+    const child = Bun.spawn([process.execPath, "-e", program], {
+      stdout: "pipe",
+      timeout: 4000,
+    });
+    expect(await new Response(child.stdout).text()).toBe("spoken 2\n");
+    expect(await child.exited).toBe(0);
+  });
+
   it("fails the load with the thread's reason", async () => {
     await expect(
       createWorkerRuntime({ entry }).createSession({
