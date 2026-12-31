@@ -3666,7 +3666,7 @@ export interface CheckstackClient {
      */
     setLevel: InferClient<typeof UsageReportingApi>["setLevel"];
   };
-  voice: Omit<InferClient<typeof VoiceApi>, "addPronunciation" | "configureSpeechServer" | "createCallFlow" | "deleteCallFlow" | "deletePronunciation" | "getAssistantSettings" | "getCall" | "getCallFlow" | "getCallRetentionSettings" | "getCallSoundSettings" | "getProviderConfig" | "getProviderHealth" | "getSpeechLibrary" | "getVoiceStatus" | "installSpeechEntry" | "listCallFlows" | "listFlowNodeTypes" | "listPronunciations" | "listProviders" | "previewAssistantText" | "previewFlow" | "previewSpeech" | "setActiveProvider" | "setAssistantSettings" | "setCallRetentionSettings" | "setCallSoundSettings" | "setProviderConfig" | "setSpeechDefaults" | "setSpeechSpeed" | "setSpeechVoice" | "testCall" | "testProviderConnection" | "testSpeechServer" | "uninstallSpeechEntry" | "updateCallFlow" | "updatePronunciation" | "validateFlow"> & {
+  voice: Omit<InferClient<typeof VoiceApi>, "addPronunciation" | "configureSpeechServer" | "createCallFlow" | "deleteCallFlow" | "deletePronunciation" | "getAssistantSettings" | "getCall" | "getCallFlow" | "getCallRetentionSettings" | "getCallSoundSettings" | "getProviderConfig" | "getProviderHealth" | "getSpeechLibrary" | "getVoiceStatus" | "installSpeechEntry" | "listCallFlows" | "listFlowNodeTypes" | "listPronunciations" | "listProviders" | "previewAssistantText" | "previewFlow" | "previewSpeech" | "setActiveProvider" | "setAssistantSettings" | "setCallRetentionSettings" | "setCallSoundSettings" | "setProviderConfig" | "setSpeechDefaults" | "setSpeechSpeed" | "setSpeechVoice" | "testCall" | "testProviderConnection" | "testSpeechServer" | "tryConversation" | "uninstallSpeechEntry" | "updateCallFlow" | "updatePronunciation" | "validateFlow"> & {
     /**
      * Teach calls how to say a word..
      * Side effects: Re-renders the prerecorded prompts of the call flows in the background.
@@ -3816,6 +3816,10 @@ export interface CheckstackClient {
      * Side effects: Contacts the configured or given address; nothing is stored.
      */
     testSpeechServer: InferClient<typeof VoiceApi>["testSpeechServer"];
+    /**
+     * Try the spoken conversation of a listen step without a phone call..
+     */
+    tryConversation: InferClient<typeof VoiceApi>["tryConversation"];
     /**
      * Uninstall a speech engine or remove a saved connection..
      * Side effects: Deletes the engine files from the data volume of every server.

@@ -92,7 +92,7 @@ type AiProcedureExposure = AiReadTool | AiWriteTool | { exclude: string; } | { h
 
 ### AiReadTool
 ```ts
-interface AiReadTool extends AiExposedToolBase { effect: "read"; callAssistant?: true; projectResult?: (output: unknown) => unknown; }
+interface AiReadTool extends AiExposedToolBase { effect: "read"; callAssistant?: true; callAssistantFirst?: true; projectResult?: (output: unknown) => unknown; }
 ```
 
 ### AiToolRef
