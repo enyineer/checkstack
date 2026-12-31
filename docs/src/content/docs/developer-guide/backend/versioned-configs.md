@@ -542,6 +542,8 @@ export type ConfigV4 = z.infer<typeof configV4>;
 
 During a rolling update the older release reads the same rows. A record in a version it does not know fails there, and the caller may then skip the work or fall back to its defaults. For a record that the release you upgrade from reads while it runs checks or sends alerts, keep writing the version it knows and convert on read: see `storedStateThresholds` in `core/healthcheck-backend` and `storedAnomalySettings` in `core/anomaly-backend`.
 
+This repository enforces the question: `scripts/stored-versions.test.ts` fails when a stored version goes above the previous minor release, or a migration rewrites stored JSON, without a note in `scripts/fixtures/stored-versions.json` on how older pods cope. After a minor release, move the `release` versions up and drop the old notes.
+
 ## A step is a pure function
 
 A step may be `async`, but it must depend on its input only: no network, no database, no clock. It runs whenever an old value is read, on any pod and possibly many times, for an unversioned value on EVERY read. A step that can fail makes the config unreadable.

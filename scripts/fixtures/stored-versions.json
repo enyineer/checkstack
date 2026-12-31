@@ -595,7 +595,7 @@
         2
       ],
       "olderPods": {
-        "2": "Written only when somebody saves it (a read keeps the row's version); The upgrade guide stops every 0.x replica first. A replica left running would not know the chosen secret backend after such a save."
+        "2": "Written at the new version when somebody saves it, or ten minutes after start when a secret has to be encrypted; The upgrade guide stops every 0.x replica first. A replica left running would not know the chosen secret backend after such a save."
       }
     },
     "core/slo-backend/src/automation-outcomes.ts": {
@@ -818,8 +818,8 @@
         6
       ],
       "olderPods": {
-        "5": "Written only when somebody saves it (a read keeps the row's version); The upgrade guide stops every 0.x replica first. A replica left running would refuse LDAP sign-ins after such a save.",
-        "6": "Written only when somebody saves it (a read keeps the row's version); The upgrade guide stops every 0.x replica first. A replica left running would refuse LDAP sign-ins after such a save."
+        "5": "Written at the new version when somebody saves it, or ten minutes after start when a secret has to be encrypted; The upgrade guide stops every 0.x replica first. A replica left running would refuse LDAP sign-ins after such a save.",
+        "6": "Written at the new version when somebody saves it, or ten minutes after start when a secret has to be encrypted; The upgrade guide stops every 0.x replica first. A replica left running would refuse LDAP sign-ins after such a save."
       }
     },
     "plugins/auth-saml-backend/src/index.ts": {
@@ -830,7 +830,7 @@
         4
       ],
       "olderPods": {
-        "4": "Written only when somebody saves it (a read keeps the row's version); The upgrade guide stops every 0.x replica first. A replica left running would refuse SAML sign-ins after such a save."
+        "4": "Written at the new version when somebody saves it, or ten minutes after start when a secret has to be encrypted; The upgrade guide stops every 0.x replica first. A replica left running would refuse SAML sign-ins after such a save."
       }
     },
     "plugins/cache-memory-backend/src/plugin.ts": {
@@ -1011,7 +1011,7 @@
         3
       ],
       "olderPods": {
-        "3": "Written only when somebody saves it (a read keeps the row's version); the check config is stored without a version and an older pod reads it assume-v1 and drops the new field (off unless somebody turns it on)."
+        "3": "Written at the new version when somebody saves it, or ten minutes after start when a secret has to be encrypted; the check config is stored without a version and an older pod reads it assume-v1 and drops the new field (off unless somebody turns it on)."
       }
     },
     "plugins/healthcheck-http-backend/src/flow-collector.ts": {
@@ -1046,7 +1046,7 @@
         4
       ],
       "olderPods": {
-        "4": "Written only when somebody saves it (a read keeps the row's version); the check config is stored without a version and an older pod reads it assume-v1 and drops the new field (off unless somebody turns it on)."
+        "4": "Written at the new version when somebody saves it, or ten minutes after start when a secret has to be encrypted; the check config is stored without a version and an older pod reads it assume-v1 and drops the new field (off unless somebody turns it on)."
       }
     },
     "plugins/healthcheck-http-common/src/flow-model.ts": {
@@ -1287,7 +1287,7 @@
         3
       ],
       "olderPods": {
-        "3": "Written only when somebody saves it (a read keeps the row's version); the check config is stored without a version and an older pod reads it assume-v1 and drops the new field (off unless somebody turns it on)."
+        "3": "Written at the new version when somebody saves it, or ten minutes after start when a secret has to be encrypted; the check config is stored without a version and an older pod reads it assume-v1 and drops the new field (off unless somebody turns it on)."
       }
     },
     "plugins/healthcheck-ping-backend/src/ping-collector.ts": {
@@ -1362,7 +1362,7 @@
         3
       ],
       "olderPods": {
-        "3": "Written only when somebody saves it (a read keeps the row's version); the check config is stored without a version and an older pod reads it assume-v1 and drops the new field (off unless somebody turns it on)."
+        "3": "Written at the new version when somebody saves it, or ten minutes after start when a secret has to be encrypted; the check config is stored without a version and an older pod reads it assume-v1 and drops the new field (off unless somebody turns it on)."
       }
     },
     "plugins/healthcheck-push-backend/src/ping-collector.ts": {
@@ -1477,7 +1477,7 @@
         3
       ],
       "olderPods": {
-        "3": "Written only when somebody saves it (a read keeps the row's version); the check config is stored without a version and an older pod reads it assume-v1 and drops the new field (off unless somebody turns it on)."
+        "3": "Written at the new version when somebody saves it, or ten minutes after start when a secret has to be encrypted; the check config is stored without a version and an older pod reads it assume-v1 and drops the new field (off unless somebody turns it on)."
       }
     },
     "plugins/healthcheck-script-backend/src/execute-collector.ts": {
@@ -1751,7 +1751,7 @@
         2
       ],
       "olderPods": {
-        "2": "Written only when somebody saves it (a read keeps the row's version); The upgrade guide stops every 0.x replica first. A replica left running would fail that Teams action after such a save."
+        "2": "Written at the new version when somebody saves it, or ten minutes after start when a secret has to be encrypted; The upgrade guide stops every 0.x replica first. A replica left running would fail that Teams action after such a save."
       }
     },
     "plugins/integration-teams-backend/src/provider.ts": {
@@ -1762,7 +1762,7 @@
         2
       ],
       "olderPods": {
-        "2": "Written only when somebody saves it (a read keeps the row's version); The upgrade guide stops every 0.x replica first. A replica left running would fail deliveries over that connection after such a save."
+        "2": "Written at the new version when somebody saves it, or ten minutes after start when a secret has to be encrypted; The upgrade guide stops every 0.x replica first. A replica left running would fail deliveries over that connection after such a save."
       }
     },
     "plugins/integration-webex-backend/src/automations.ts": {
@@ -1873,8 +1873,8 @@
         3
       ],
       "olderPods": {
-        "2": "Written only when somebody saves it (a read keeps the row's version); The upgrade guide stops every 0.x replica first. A replica left running would fail to send mail after such a save.",
-        "3": "Written only when somebody saves it (a read keeps the row's version); The upgrade guide stops every 0.x replica first. A replica left running would fail to send mail after such a save."
+        "2": "Written at the new version when somebody saves it, or ten minutes after start when a secret has to be encrypted; The upgrade guide stops every 0.x replica first. A replica left running would fail to send mail after such a save.",
+        "3": "Written at the new version when somebody saves it, or ten minutes after start when a secret has to be encrypted; The upgrade guide stops every 0.x replica first. A replica left running would fail to send mail after such a save."
       }
     },
     "plugins/notification-teams-backend/src/index.ts": {
