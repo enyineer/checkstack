@@ -3,7 +3,7 @@ title: "Speech providers"
 description: "The speech library contract, the pinned artifact format, the reconciler that installs engines on every pod, and the license rules."
 ---
 
-The speech library is how Checkstack gets text to speech (TTS) and speech to text (STT). `voice-backend` owns the extension point and the installer and ships NO engine: Flite, espeak-ng, whisper.cpp, the neural voices, the OpenAI API and a self-hosted speech server are plugins (`plugins/speech-*-backend`, `plugins/speech-openai-compatible-backend`) that contribute an entry and an engine through the public contract. This page is the contract and the rules behind it. The user view is [Choose speech providers](/checkstack/user-guide/guides/choose-speech-providers-for-voice-calls/).
+The speech library is how Checkstack gets text to speech (TTS) and speech to text (STT). `voice-backend` owns the extension point and the installer and ships NO engine: Flite, espeak-ng, TinyASR, whisper.cpp, the neural voices, the OpenAI API and a self-hosted speech server are plugins (`plugins/speech-*-backend`, `plugins/speech-openai-compatible-backend`) that contribute an entry and an engine through the public contract. This page is the contract and the rules behind it. The user view is [Choose speech providers](/checkstack/user-guide/guides/choose-speech-providers-for-voice-calls/).
 
 ## Contribute an entry
 
@@ -86,7 +86,7 @@ const engine: TtsEngine = {
 env.getExtensionPoint(ttsEngineExtensionPoint).register(engine);
 ```
 
-The neural voices (Kokoro, Kitten TTS) are exactly this: the `@checkstack/speech-neural-backend` plugin registers two entries and two engines and imports nothing from `voice-backend` but the contract. So do `speech-flite`, `speech-espeak`, `speech-whisper` and `speech-openai-compatible`. `scripts/speech-engine-plugins.test.ts` keeps every `plugins/speech-*-backend` on the contract, and `speech-guards.test.ts` fails when core names an engine.
+The neural voices (Kokoro, Kitten TTS) are exactly this: the `@checkstack/speech-neural-backend` plugin registers two entries and two engines and imports nothing from `voice-backend` but the contract. So do `speech-flite`, `speech-espeak`, `speech-tinyasr`, `speech-whisper` and `speech-openai-compatible`. `scripts/speech-engine-plugins.test.ts` keeps every `plugins/speech-*-backend` on the contract, and `speech-guards.test.ts` fails when core names an engine.
 
 ### Speaking speed
 
@@ -139,6 +139,34 @@ An administrator acknowledges a restrictive license before installing; `speech_i
 
 A speech-to-text engine registers through `speechToTextEngineExtensionPoint` with the same `libraryEntryId` rule. `transcribe` takes a `TranscribeRequest` (audio, format, locale, hints) and returns a `SpeechTranscript`: `text` and `confidence` are required, `language`, `segments` and `alternatives` are optional and additive. The platform's `SpeechTranscriber` (what a provider calls) takes and returns the same two types. An engine declares `inputFormats` and `locales`; the platform skips an engine that does not understand the call's language and never hands it a format it did not declare. When the answer depends on what is installed (a model), also implement `understands({ locale })`; it wins over `locales`.
 
+## Live recognition
+
+An engine may recognize while the person speaks by adding `openStream`; `prepare` lets it load before a call starts. Both are optional.
+
+```ts
+interface SpeechToTextEngine {
+  transcribe(args: TranscribeRequest & { signal?: AbortSignal }): Promise<SpeechTranscript>;
+  openStream?(args: SpeechStreamRequest): Promise<SpeechStream>;
+  prepare?(args: { locale: string }): Promise<void>;
+}
+type SpeechStreamRequest = Omit<TranscribeRequest, "audio"> & {
+  signal: AbortSignal;
+  onPartial?: (args: { text: string }) => void;
+  onEndOfTurn?: (args: { atMs: number }) => void;
+};
+interface SpeechStream {
+  push(args: { audio: Uint8Array }): void;
+  finish(): Promise<SpeechTranscript>;
+  abort(): void;
+}
+```
+
+- `push` never waits; the audio is in the request's `format`, in order. A model that needs another rate resamples across pieces with `createStreamingUpsampler`.
+- Report `onEndOfTurn` only when the words form a finished sentence. `atMs` is the position in the pushed audio it was judged at; the phone provider ignores a judgement about an earlier pause.
+- Keep `transcribe` working: it is the fallback.
+
+A phone provider uses `SpeechTranscriber.openStream`, which works with every engine. It keeps the audio and transcribes the whole recording at `finish` when the engine cannot stream, when too many streams are open, or when a stream fails at any point. The SIP provider opens it when the caller starts to speak, ends the answer after half a second of quiet instead of 0.9 s when the engine reports the end of turn, and never changes the longest answer. A pressed key ends listening at once.
+
 ## Audio helpers
 
 `voice-backend-api` exports a small deliberate audio surface for engine plugins: `parseWavPcm16`, `resamplePcm16`, `pcm16ToBytes`, `bytesToPcm16`, `TELEPHONY_SAMPLE_RATE`, `prepareSpeechText`, `matchingPronunciations` and `effectiveCpuCount` (the container's CPU quota, not the host's cores). The G.711 codec lives in the SIP provider and the cgroup parsing stays private.
@@ -157,6 +185,28 @@ const modelsEntry: SpeechLibraryEntry = {
   ],
 };
 ```
+
+## Packs
+
+An entry whose downloads can be combined declares `packs` instead of `variants`. Any number of packs can be installed, and adding or removing one neither downloads the others again nor interrupts them.
+
+```ts
+packs: [
+  {
+    id: "fr-de",
+    label: "French and German",
+    languages: ["fr", "de"],
+    artifactIds: ["fr-de"],
+    preferredFor: [],
+  },
+],
+```
+
+- Artifacts that no pack lists are shared and installed once. Pack files are of the kind `file` or `gz`; a `gz` artifact states `unpackedBytes`, and unpacking stops above it.
+- `installSpeechEntry({ entryId, packIds })` adds packs (without `packIds`: those the call flows need). `uninstallSpeechEntry({ entryId, packIds })` removes them; removing the last one removes the entry.
+- `localFiles()` returns the files that are on this server now, so an engine uses each pack as soon as it arrives.
+- When several packs have a language, `preferredFor` names the first choice.
+- Give a file that no voice, variant or pack names a `label`, so the offline bundle lists it in words.
 
 ## Inside the platform
 
