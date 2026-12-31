@@ -1,3 +1,4 @@
+import { unknownName } from "@checkstack/common";
 import { and, eq, gt, inArray, isNull, ne, or } from "drizzle-orm";
 import type {
   AccountSession,
@@ -179,7 +180,7 @@ export function buildAccountSessionList({
     return {
       kind: "oauth-client",
       id: clientId,
-      label: nameOf.get(clientId) || clientId,
+      label: nameOf.get(clientId) || unknownName({ thing: "application" }),
       userAgent: null,
       ipAddress: null,
       createdAt,

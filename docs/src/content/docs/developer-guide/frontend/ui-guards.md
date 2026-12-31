@@ -9,6 +9,7 @@ The Porcelain redesign comes with a set of automated guards so the UI stays flat
 |---|---|---|
 | Porcelain visual rules | `bun run lint` (rule `checkstack/porcelain-visual-rules`) | Lint |
 | No raw ids in the UI | `bun run lint` (rule `checkstack/no-raw-id-display`) and the E2E id-leak guard | Lint, E2E |
+| No ids as names on the server | `bun run lint` (rule `checkstack/no-id-as-name`) | Lint |
 | Story coverage | `bun run check:story-coverage` | Repository checks |
 | Storybook render and accessibility | `bun run storybook:test` in `core/ui` | Storybook |
 | Menus in popovers | `bun run test scripts/popover-menus.test.ts` | Unit tests |
@@ -385,6 +386,25 @@ const userName = names.get(userId) ?? userId;     // flagged
 ```
 
 `key`, `value`, `id`, `htmlFor`, `href`/`to`, `data-*`, query keys, function arguments and comparisons are never flagged.
+
+**Static: `checkstack/no-id-as-name`.** The same rule for the server side: backend, common, backend API and satellite sources. An id written in a name's place ends up in stored titles, notifications, mails, chat cards, phone calls and AI answers. It flags:
+
+```ts
+const name = names.get(systemId) ?? systemId;   // flagged, also with || and ?:
+let systemName = systemId;                      // flagged: an id as a first guess
+const row = { displayName: record.userId };     // flagged
+const template = "{{ system.name | default(system.id) }}"; // flagged
+```
+
+When a record cannot be named, leave the name out so the receiver can use the last one it knows, or say so with the shared helper:
+
+```ts
+import { unknownName } from "@checkstack/common";
+
+const name = names.get(systemId) ?? unknownName({ thing: "system" }); // "Unknown system"
+```
+
+Log calls (`logger.*`, `log.*`, `console.*`) are not flagged, because operators need the id there. Neither are technical names such as a package or queue name, or a lookup in an id translation map (its name contains `Ids`, `alias` or `legacy`).
 
 **Runtime: the E2E id-leak guard.** Every Playwright test that imports `test` from `@checkstack/test-utils-frontend/playwright` runs an automatic check after the test body. It scans the visible text of each open page, plus `title`, `aria-label` and `placeholder` attributes, for UUIDs and fails the test with the id and the element path. Opt a spec out with `test.use({ idLeakGuard: false })` only when the page under test must show raw ids.
 

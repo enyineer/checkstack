@@ -61,6 +61,8 @@ function fakeHandle(): ProblemKindHandle<Key, Evidence> {
           return found ? [[kind.dedupeKey(key), found] as const] : [];
         }),
       ),
+    findActiveEvidence: async () => null,
+    correctWording: async () => 0,
     dedupeKeyOf: ({ key }) => kind.dedupeKey(key),
   };
 }

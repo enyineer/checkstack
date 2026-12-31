@@ -5,7 +5,7 @@ import {
   type RpcContext,
   implementContract,
 } from "@checkstack/backend-api";
-import { isRuleGranted } from "@checkstack/common";
+import { isRuleGranted, unknownName } from "@checkstack/common";
 import {
   triageAccess,
   triageContract,
@@ -123,7 +123,7 @@ export function createTriageRouter({
         const user = realUserOf(context);
         const acknowledgement = await service.acknowledge({
           userId: user.id,
-          userName: user.name ?? user.email ?? user.id,
+          userName: user.name ?? user.email ?? unknownName({ thing: "user" }),
           systemId: input.systemId,
           note: input.note?.trim() || null,
         });
@@ -276,7 +276,7 @@ export function createTriageRouter({
           environmentId: input.environmentId ?? null,
           expiresInDays: input.expiresInDays,
           createdByUserId: user.id,
-          createdByName: user.name ?? user.email ?? user.id,
+          createdByName: user.name ?? user.email ?? unknownName({ thing: "user" }),
         });
       } catch (error) {
         if (error instanceof WallLinkLimitError) {

@@ -11,7 +11,7 @@ import type { MaintenanceService } from "./service";
 const JOB_ACTOR: Actor = {
   type: "service",
   id: pluginMetadata.pluginId,
-  name: pluginMetadata.pluginId,
+  name: "Maintenance",
 };
 
 /**

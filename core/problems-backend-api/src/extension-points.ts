@@ -157,6 +157,33 @@ export interface ProblemReportResult {
   state: ProblemState | null;
 }
 
+/**
+ * The wording of one stored problem: everything in it that may name a record.
+ * See {@link ProblemKindHandle.correctWording}.
+ */
+export interface ProblemStoredWording<
+  TKey extends ProblemKey,
+  TEvidence extends ProblemEvidence,
+> {
+  key: TKey;
+  title: string;
+  evidenceAtOpen: TEvidence;
+  evidenceLatest: TEvidence;
+  evidenceAtClose: TEvidence | null;
+}
+
+/** The corrected wording of a problem. */
+export interface ProblemCorrectedWording<TEvidence extends ProblemEvidence> {
+  title: string;
+  /** The title the problem opened with: the note of its "opened" timeline entry. */
+  openedTitle: string;
+  evidenceAtOpen: TEvidence;
+  evidenceLatest: TEvidence;
+  evidenceAtClose: TEvidence | null;
+  /** Applied to every value of the stored stories' sentences. */
+  storyText: (value: string) => string;
+}
+
 /** What registering a kind returns: everything the kind's plugin does with problems. */
 export interface ProblemKindHandle<
   TKey extends ProblemKey,
@@ -195,6 +222,23 @@ export interface ProblemKindHandle<
    * to that problem; a key without an open problem is absent.
    */
   findActiveMany(keys: readonly TKey[]): Promise<Map<string, ProblemSummary>>;
+  /** The newest evidence of the problem of `key` that is not closed, if any. */
+  findActiveEvidence(key: TKey): Promise<TEvidence | null>;
+  /**
+   * Correct the stored wording of problems whose source could not name a record
+   * when it reported: title, evidence, stories and the "opened" note. Nothing
+   * else changes and nobody is notified. With `key`, only the problem of that
+   * key that is not closed; without it every problem of the kind, closed ones
+   * too (for a one-time upgrade step). `correct` returns null to leave a problem
+   * as it is, and must give the same answer when asked twice. Returns how many
+   * problems changed.
+   */
+  correctWording(args: {
+    key?: TKey;
+    correct: (
+      stored: ProblemStoredWording<TKey, TEvidence>,
+    ) => ProblemCorrectedWording<TEvidence> | null;
+  }): Promise<number>;
   /** The dedupe key of `key`: the lookup key of {@link findActiveMany}'s result. */
   dedupeKeyOf(args: { key: TKey }): string;
 }

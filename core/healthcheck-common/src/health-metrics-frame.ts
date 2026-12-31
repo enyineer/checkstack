@@ -1,3 +1,4 @@
+import { unknownName } from "@checkstack/common";
 import type {
   DashboardUnit,
   TimeSeries,
@@ -151,7 +152,7 @@ export function resolveTargetChecks({
     return configurations.map((c) => ({ id: c.id, name: c.name }));
   }
   const match = configurations.find((c) => c.id === configurationId);
-  return [{ id: configurationId, name: match?.name ?? configurationId }];
+  return [{ id: configurationId, name: match?.name ?? unknownName({ thing: "check" }) }];
 }
 
 /** `targetPoints` accepted by `getAggregatedHistory` is 10..2000. */

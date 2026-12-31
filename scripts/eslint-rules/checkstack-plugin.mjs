@@ -21,6 +21,7 @@ import { noDirectSystemStatusRead } from "./no-direct-system-status-read.mjs";
 import { noDirectHealthRunInsert } from "./no-direct-health-run-insert.mjs";
 import { noStateSeedInEffect } from "./no-state-seed-in-effect.mjs";
 import { noRawIdDisplay } from "./no-raw-id-display.mjs";
+import { noIdAsName } from "./no-id-as-name.mjs";
 import { noSharedProcessTestPollution } from "./no-shared-process-test-pollution.mjs";
 // Published rule (also consumed by third-party plugins via
 // `@checkstack/eslint-plugin`); registered here so the monorepo keeps ONE
@@ -47,6 +48,7 @@ export default {
     "no-state-seed-in-effect": noStateSeedInEffect,
     "no-shared-process-test-pollution": noSharedProcessTestPollution,
     "no-raw-id-display": noRawIdDisplay,
+    "no-id-as-name": noIdAsName,
     "porcelain-visual-rules": porcelainVisualRules,
   },
 };

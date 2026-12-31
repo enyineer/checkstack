@@ -16,6 +16,7 @@ import {
   filterIdsByReadScope,
   resolveText,
   type Logger,
+  unknownName,
 } from "@checkstack/common";
 import { secretsAccess } from "@checkstack/secrets-common";
 import {
@@ -236,7 +237,7 @@ export function createOncallRouter({
   };
   const providerLabelOf = (id: string): string => {
     const provider = providers.get(id);
-    return provider ? resolveText(provider.definition.label) : id;
+    return provider ? resolveText(provider.definition.label) : unknownName({ thing: "provider" });
   };
 
   async function assertUsersExist({ ids }: { ids: string[] }): Promise<void> {

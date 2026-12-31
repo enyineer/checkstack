@@ -91,7 +91,7 @@ export const openIncidentOnSustainedOutage = defineAutomationTemplate({
         id: "open_incident",
         action: INCIDENT_CREATE,
         config: {
-          title: "{{ trigger.payload.systemName | default(trigger.payload.systemId) }} is down",
+          title: "{{ trigger.payload.systemName | default('Unknown system') }} is down",
           description:
             "Opened automatically: the system has been {{ trigger.payload.newStatus }} for 10 minutes.",
           severity: "major",
@@ -158,7 +158,7 @@ export const openIncidentOnFlapping = defineAutomationTemplate({
         id: "open_incident",
         action: INCIDENT_CREATE,
         config: {
-          title: "{{ trigger.payload.systemName | default(trigger.payload.systemId) }} keeps failing",
+          title: "{{ trigger.payload.systemName | default('Unknown system') }} keeps failing",
           description:
             "Opened automatically: the system went down or got degraded 3 times within an hour.",
           severity: "minor",

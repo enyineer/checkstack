@@ -85,7 +85,7 @@ export const aiTriageFileJiraBug = defineAutomationTemplate({
         config: {
           connectionId: "REPLACE_AI_CONNECTION",
           prompt:
-            "A monitored system has become degraded. Draft a concise Jira bug report for the on-call engineer.\n\nSystem name: {{ trigger.payload.systemName | default(trigger.payload.systemId) }}\nSystem ID: {{ trigger.payload.systemId }}\nNew status: {{ trigger.payload.newStatus }}\nPrevious status: {{ trigger.payload.previousStatus }}\nHealthy checks: {{ trigger.payload.healthyChecks }} of {{ trigger.payload.totalChecks }}\nDetected at: {{ trigger.payload.timestamp }}\n\nWrite a short, specific bug title that names the affected system and the symptom. Write a clear description summarizing what changed, the impacted check counts, and suggested first investigation steps. Keep it factual and actionable.",
+            "A monitored system has become degraded. Draft a concise Jira bug report for the on-call engineer.\n\nSystem name: {{ trigger.payload.systemName | default('Unknown system') }}\nSystem ID: {{ trigger.payload.systemId }}\nNew status: {{ trigger.payload.newStatus }}\nPrevious status: {{ trigger.payload.previousStatus }}\nHealthy checks: {{ trigger.payload.healthyChecks }} of {{ trigger.payload.totalChecks }}\nDetected at: {{ trigger.payload.timestamp }}\n\nWrite a short, specific bug title that names the affected system and the symptom. Write a clear description summarizing what changed, the impacted check counts, and suggested first investigation steps. Keep it factual and actionable.",
           outputFields: [
             {
               key: "title",
@@ -184,7 +184,7 @@ export const jiraCommentTransitionOnRecovery = defineAutomationTemplate({
                 config: {
                   connectionId: "REPLACE_JIRA_CONNECTION",
                   issueKey: "{{ artifacts.find_ticket.issue_search.firstIssueKey }}",
-                  body: "System {{ trigger.payload.systemName | default(trigger.payload.systemId) }} has recovered and is up again. Closing this ticket automatically.",
+                  body: "System {{ trigger.payload.systemName | default('Unknown system') }} has recovered and is up again. Closing this ticket automatically.",
                 },
               },
               {

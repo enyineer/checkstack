@@ -5,7 +5,7 @@ import {
   type ResourceRegistration,
   type RpcClient,
 } from "@checkstack/backend-api";
-import { type Logger } from "@checkstack/common";
+import { type Logger, unknownName } from "@checkstack/common";
 import {
   acceptAnyEnvironment,
   type EnvironmentValidator,
@@ -435,7 +435,7 @@ export function createTracestreamService({
       return {
         matches: found.map((m) => ({
           id: m.streamId,
-          streamName: nameById.get(m.streamId) ?? m.streamId,
+          streamName: nameById.get(m.streamId) ?? unknownName({ thing: "stream" }),
           summary: m.summary,
         })),
       };

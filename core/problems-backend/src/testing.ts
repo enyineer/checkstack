@@ -23,6 +23,7 @@ import type * as schema from "./schema";
 import { createProblemsRegistry } from "./registry";
 import { createProblemsService } from "./service";
 import { createProblemStore } from "./store";
+import { storedCorrection } from "./wording";
 import {
   createOutboxStore,
   dispatchOutbox,
@@ -395,6 +396,23 @@ export function createInMemoryProblems<TKey extends ProblemKey, TEvidence extend
         if (row) found.set(dedupeKey, summaryOf(row));
       }
       return found;
+    },
+    findActiveEvidence: async (rawKey) => {
+      const row = activeOf(kind.dedupeKey(kind.key.validate(rawKey)));
+      return row ? kind.evidence.validate(row.record.evidenceLatest) : null;
+    },
+    correctWording: async ({ key, correct }) => {
+      const only = key === undefined ? undefined : kind.dedupeKey(kind.key.validate(key));
+      const wording = storedCorrection({ kind, correct });
+      let corrected = 0;
+      for (const row of rows) {
+        if (only !== undefined && (row.dedupeKey !== only || row.record.state === "closed")) continue;
+        const change = await wording({ ...row.record, key: row.key, keyVersion: kind.key.version });
+        if (!change) continue;
+        row.record = { ...row.record, ...change.columns };
+        corrected += 1;
+      }
+      return corrected;
     },
     dedupeKeyOf: ({ key }) => kind.dedupeKey(kind.key.validate(key)),
   };

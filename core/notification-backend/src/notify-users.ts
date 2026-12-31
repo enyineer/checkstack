@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { inArray } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/common";
-import { extractErrorMessage, resolveText } from "@checkstack/common";
+import { extractErrorMessage, resolveText, unknownName } from "@checkstack/common";
 import {
   IN_APP_DELIVERY_ID,
   NO_CHANNEL_DELIVERY_ID,
@@ -107,7 +107,7 @@ export function createNotifyUsers(deps: NotifyUsersDeps) {
   const { database, logger, strategyRegistry, store } = deps;
   const labelOf = (qualifiedId: string): string =>
     resolveText(
-      strategyRegistry.getStrategy({ qualifiedId })?.label ?? qualifiedId,
+      strategyRegistry.getStrategy({ qualifiedId })?.label ?? unknownName({ thing: "channel" }),
     );
   const clock = deps.now ?? (() => new Date());
   return async function notifyUsers(

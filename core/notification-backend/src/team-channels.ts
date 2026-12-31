@@ -23,6 +23,7 @@ import {
   type Logger,
   SECRET_CLEAR_SENTINEL,
   type Versioned,
+  unknownName,
 } from "@checkstack/common";
 import type { AuthApi } from "@checkstack/auth-common";
 import type { CachedScope } from "@checkstack/cache-utils";
@@ -348,7 +349,7 @@ export function createTeamChannelService({
       teamId,
       message: "Only a manager of this team or a notification admin can manage its channels.",
     });
-    return { teamName: lookup.teamName ?? teamId };
+    return { teamName: lookup.teamName ?? unknownName({ thing: "team" }) };
   };
 
   /** Throw unless the caller may SEE the team's channels (members too). */
@@ -716,7 +717,7 @@ export function createTeamChannelService({
           id: row.id,
           teamId: row.teamId,
           strategyQualifiedId: row.strategyQualifiedId,
-          strategyDisplayName: strategy ? resolveText(strategy.label) : row.strategyQualifiedId,
+          strategyDisplayName: strategy ? resolveText(strategy.label) : unknownName({ thing: "channel" }),
           name: row.name,
           destination,
           enabled: row.enabled,
@@ -816,7 +817,7 @@ export function createTeamChannelService({
     const slot = await takeSendSlot(row.teamId);
     if (!slot.allowed) return { status: "rate-limited", retryAfterMs: slot.retryAfterMs };
     const requester =
-      user && "name" in user && typeof user.name === "string" ? user.name : caller.userId;
+      user && "name" in user && typeof user.name === "string" ? user.name : unknownName({ thing: "user" });
     const email = user && "email" in user && typeof user.email === "string" ? user.email : undefined;
     const issued = await verification.issue({
       userId: caller.userId,

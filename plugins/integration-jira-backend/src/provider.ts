@@ -32,7 +32,8 @@ function describeFieldType(field: JiraField): string {
     parts.push(type);
   }
   const allowed = (field.allowedValues ?? [])
-    .map((v) => v.name ?? v.value ?? v.id)
+    // What a person may type for the field: the name, else the value or option id.
+    .map((v) => [v.name, v.value, v.id].find((text) => text !== undefined))
     .filter((v): v is string => typeof v === "string" && v.length > 0);
   if (allowed.length > 0) {
     const shown = allowed.slice(0, 8).join(", ");

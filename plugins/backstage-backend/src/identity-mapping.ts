@@ -1,4 +1,4 @@
-import { countLabel } from "@checkstack/common";
+import { countLabel, unknownName } from "@checkstack/common";
 import {
   planDirectoryMatches,
   type BackstageIdentityMatchMethod,
@@ -79,7 +79,7 @@ export async function previewIdentityMapping({
   );
   // Every id of the plan comes from this list.
   const accountOf = (userId: string): CheckstackAccount =>
-    accounts.get(userId) ?? { userId, name: userId };
+    accounts.get(userId) ?? { userId, name: unknownName({ thing: "user" }) };
   // A user under an ambiguous key is reported as ambiguous, not as "no account".
   const ambiguousRefs = new Set(plan.ambiguous.flatMap((entry) => entry.userRefs));
   const noAccount = plan.unmatchedBackstage.filter((ref) => !ambiguousRefs.has(ref)).length;

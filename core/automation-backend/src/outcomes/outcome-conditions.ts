@@ -26,7 +26,7 @@
  */
 import { createHash } from "node:crypto";
 import type { Logger } from "@checkstack/common";
-import { countLabel, extractErrorMessage, resolveText } from "@checkstack/common";
+import { countLabel, extractErrorMessage, resolveText, unknownName } from "@checkstack/common";
 import {
   isSubjectTarget,
   type ActionInput,
@@ -341,7 +341,7 @@ function failedSnapshot({
 }): OutcomeConditionSnapshot {
   return {
     outcomeId: body.id,
-    label: label ?? body.id,
+    label: label ?? unknownName({ thing: "outcome" }),
     evaluatedAt: evaluatedAt.toISOString(),
     error,
     total: 0,
@@ -644,7 +644,7 @@ export async function resolveOutcomeSnapshot({
       });
       if (systems.length === 0) return;
       const env = anchor.environmentId
-        ? (names.get(`environments:${anchor.environmentId}`) ?? anchor.environmentId)
+        ? (names.get(`environments:${anchor.environmentId}`) ?? unknownName({ thing: "environment" }))
         : undefined;
       return env ? `${systems.join(", ")} (${env})` : systems.join(", ");
     };

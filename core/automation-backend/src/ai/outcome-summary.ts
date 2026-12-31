@@ -21,7 +21,7 @@ import {
   type TargetDimension,
 } from "@checkstack/automation-common";
 import { computeFieldDiff, type AiFieldDiff } from "@checkstack/ai-common";
-import { formatDuration } from "@checkstack/common";
+import { formatDuration, unknownName } from "@checkstack/common";
 
 const NOUN: Record<TargetDimension, { one: string; many: string }> = {
   systems: { one: "system", many: "systems" },
@@ -240,7 +240,7 @@ export async function describeOutcomes({
     if (isSubjectTarget(body.target)) {
       sentences.push(
         subjectConditionSentence({
-          conditionLabel: outcome?.conditionLabel ?? body.id,
+          conditionLabel: outcome?.conditionLabel ?? unknownName({ thing: "outcome" }),
           match: body.match ?? "any",
           negated,
           ifNoSubject: body.ifNoSubject ?? "fail",
@@ -250,7 +250,7 @@ export async function describeOutcomes({
     }
     sentences.push(
       outcomeConditionSentence({
-        conditionLabel: outcome?.conditionLabel ?? body.id,
+        conditionLabel: outcome?.conditionLabel ?? unknownName({ thing: "outcome" }),
         match: body.match ?? "any",
         negated,
         targetText: await targetText({ client, target: body.target, outcomeId: body.id }),

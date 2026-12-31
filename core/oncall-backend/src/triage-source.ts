@@ -1,4 +1,4 @@
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, unknownName } from "@checkstack/common";
 import {
   catalogAccess,
   catalogRoutes,
@@ -122,7 +122,7 @@ export function onCallTasks({
   return assignments
     .map((a) => ({
       a,
-      name: systemNames.get(a.systemId) ?? a.systemId,
+      name: systemNames.get(a.systemId) ?? unknownName({ thing: "system" }),
     }))
     .toSorted((x, y) => x.name.localeCompare(y.name))
     .map(({ a, name }) => ({

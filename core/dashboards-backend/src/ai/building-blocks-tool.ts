@@ -3,6 +3,7 @@ import {
   resolveText,
   type CapabilityDefinition,
   toJsonSchema,
+  unknownName,
 } from "@checkstack/common";
 import {
   BUILTIN_VISUALIZATION_SPECS,
@@ -54,7 +55,7 @@ function capabilityResolver({
   return (spec: Parameters<typeof resolveDataSourceRequirement>[0]["spec"]) =>
     resolveDataSourceRequirement({ spec }).capabilityIds.map((id) => ({
       id,
-      title: byId.get(id)?.title ?? id,
+      title: byId.get(id)?.title ?? unknownName({ thing: "permission" }),
       publicSafe: byId.get(id)?.publicSafe ?? false,
     }));
 }

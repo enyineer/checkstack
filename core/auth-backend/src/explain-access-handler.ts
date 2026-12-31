@@ -8,6 +8,7 @@ import {
   type CapabilityDefinition,
   type ObjectTuple,
   type ProcedureWithMeta,
+  unknownName,
 } from "@checkstack/common";
 import { GUEST_ACCESS_PRESETS } from "@checkstack/auth-common";
 import { notFound, resourceNamesOf } from "@checkstack/backend-api";
@@ -59,8 +60,8 @@ export type CallerReadableIds = (args: {
  * How an explanation may refer to an object and its attached systems. It
  * names only what the CALLER can read: explaining another principal's access
  * must never reveal the names of objects (or the ids of attached systems) the
- * caller could not look up themselves. An unreadable object keeps the id the
- * caller typed; an unreadable attached system becomes an anonymous
+ * caller could not look up themselves. An unreadable object reads "Unknown
+ * object"; an unreadable attached system becomes an anonymous
  * "hidden system N" with no id.
  */
 export function objectNamesForCaller({
@@ -78,12 +79,12 @@ export function objectNamesForCaller({
   parentNames: ReadonlyMap<string, string>;
 }): { objectName: string; parents: Array<{ id: string; name: string }> } {
   const objectName = readable.object.has(objectId)
-    ? (objectNames.get(objectId) ?? objectId)
-    : objectId;
+    ? (objectNames.get(objectId) ?? unknownName({ thing: "object" }))
+    : unknownName({ thing: "object" });
   let hidden = 0;
   const parents = parentIds.map((id) => {
     if (readable.parents.has(id)) {
-      return { id, name: parentNames.get(id) ?? id };
+      return { id, name: parentNames.get(id) ?? unknownName({ thing: "system" }) };
     }
     hidden += 1;
     return { id: "", name: `hidden system ${hidden}` };

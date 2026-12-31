@@ -59,6 +59,8 @@ function fakeHandle({ active = false }: { active?: boolean } = {}) {
       active ? ({ id: "p1" } as Awaited<ReturnType<HealthProblemHandle["findActive"]>>) : null,
     ),
     findActiveMany: mock(async () => new Map()),
+    findActiveEvidence: async () => null,
+    correctWording: async () => 0,
     dedupeKeyOf: () => "k",
     listActiveKeys: async () => [],
     closeActive: async () => false,
@@ -200,7 +202,7 @@ describe("reportHealthCheckProblem", () => {
       key,
       previousCheckStatus: "healthy",
       checkStatus: "unhealthy",
-      environmentName: "prod",
+      environmentName: "Production",
       ...baseRun,
     });
     expect(reports).toHaveLength(1);
@@ -209,7 +211,7 @@ describe("reportHealthCheckProblem", () => {
       condition: "bad",
       severity: "critical",
       recoveryMs: 900_000,
-      title: "API failing on Payments (prod)",
+      title: "API failing on Payments (Production)",
     });
   });
 
@@ -259,7 +261,6 @@ describe("reportHealthCheckProblem", () => {
       key,
       previousCheckStatus: "healthy",
       checkStatus: "unhealthy",
-      environmentName: null,
       ...baseRun,
       result: failingRun,
       collectorRegistry: registry,
@@ -274,7 +275,6 @@ describe("reportHealthCheckProblem", () => {
       key,
       previousCheckStatus: "unhealthy",
       checkStatus: "healthy",
-      environmentName: null,
       ...baseRun,
       runStatus: "healthy",
       collectorRegistry: registry,
@@ -338,6 +338,8 @@ describe("reportHealthCheckProblem", () => {
       },
       findActive: async () => null,
       findActiveMany: async () => new Map(),
+      findActiveEvidence: async () => null,
+      correctWording: async () => 0,
       dedupeKeyOf: () => "k",
       listActiveKeys: async () => [],
       closeActive: async () => false,
@@ -372,7 +374,7 @@ describe("a run that arrives after its check stopped there", () => {
       key: { configurationId: "c1", systemId: "s1", environmentId },
       previousCheckStatus: "healthy",
       checkStatus: "unhealthy",
-      environmentName: environmentId,
+      ...(environmentId ? { environmentName: environmentId } : {}),
       ...baseRun,
     });
     return reports.length;

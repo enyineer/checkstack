@@ -126,13 +126,13 @@ describe("resolveTargetChecks", () => {
     );
   });
 
-  it("targets the selected check, falling back to its id as the name", () => {
+  it("targets the selected check, falling back to neutral words as the name", () => {
     expect(resolveTargetChecks({ configurationId: "b", configurations })).toEqual([
       { id: "b", name: "DB" },
     ]);
     expect(
       resolveTargetChecks({ configurationId: "zz", configurations: [] }),
-    ).toEqual([{ id: "zz", name: "zz" }]);
+    ).toEqual([{ id: "zz", name: "Unknown check" }]);
   });
 });
 

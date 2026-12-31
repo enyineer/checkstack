@@ -122,7 +122,7 @@ describe("describeActor", () => {
     ).toBe("Ada");
     expect(
       describeActor({ user: { type: "user", id: "u1" }, source: "api" }),
-    ).toBe("u1");
+    ).toBe("Unknown user");
     expect(
       describeActor({
         user: { type: "application", id: "a1", name: "CI bot" },

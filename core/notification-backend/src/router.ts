@@ -54,6 +54,7 @@ import {
   toJsonSchema,
   type Logger,
   type Versioned,
+  unknownName,
 } from "@checkstack/common";
 import { AuthApi } from "@checkstack/auth-common";
 import { createTeamChannelService, type TeamChannelService } from "./team-channels";
@@ -1030,11 +1031,11 @@ export const createNotificationRouter = ({
         environmentIds: row.environmentIds,
         includeUnscoped: row.includeUnscoped,
         label:
-          labels.get(refKey(row)) ?? row.label ?? row.resourceKey,
+          labels.get(refKey(row)) ?? row.label ?? unknownName({ thing: "item" }),
         targetLabel:
           row.targetTypeId === FOLLOW_EVERYTHING.targetTypeId
             ? "Everything"
-            : (kindOf.get(row.targetTypeId) ?? row.targetTypeId),
+            : (kindOf.get(row.targetTypeId) ?? unknownName({ thing: "kind" })),
         ...followHref({ template: linkOf.get(row.targetTypeId), resourceKey: row.resourceKey }),
         updatedAt: row.updatedAt,
       }));
@@ -2126,7 +2127,7 @@ export const createNotificationRouter = ({
         strategyId: identity.strategyQualifiedId,
         channelName: resolveOptionalText(
           strategyRegistry.getStrategy({ qualifiedId: identity.strategyQualifiedId })?.label,
-          ) ?? identity.strategyQualifiedId,
+          ) ?? unknownName({ thing: "channel" }),
         externalUserId: identity.externalUserId,
         displayName: identity.displayName,
         linkedAt: identity.linkedAt,
@@ -2172,7 +2173,7 @@ export const createNotificationRouter = ({
           channelName:
             resolveOptionalText(
               strategyRegistry.getStrategy({ qualifiedId: link.strategyId })?.label,
-            ) ?? link.strategyId,
+            ) ?? unknownName({ thing: "channel" }),
           externalUserId: link.externalUserId,
           displayName: link.displayName ?? null,
           expiresAt: challenge.expiresAt,
@@ -2212,7 +2213,7 @@ export const createNotificationRouter = ({
           channelName:
             resolveOptionalText(
               strategyRegistry.getStrategy({ qualifiedId: link.strategyId })?.label,
-            ) ?? link.strategyId,
+            ) ?? unknownName({ thing: "channel" }),
         };
       },
     ),

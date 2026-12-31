@@ -19,7 +19,11 @@ const principal: AuthUser = {
 function makeRpcClient() {
   const notifyMock = mock(async (_input: unknown) => ({ notifiedCount: 3 }));
   const rpcClient = stubRpcClient({
-    forPlugin: () => ({ notifyFollowers: notifyMock }),
+    forPlugin: () => ({
+      notifyFollowers: notifyMock,
+      getSystem: async () => ({ id: "sys-1", name: "API Gateway" }),
+      listGroups: async () => [{ id: "grp-1", name: "Prod" }],
+    }),
   });
   return { rpcClient, notifyMock };
 }
@@ -80,7 +84,8 @@ describe("notify-follower tools", () => {
       principal,
       rpcClient,
     });
-    expect(preview.summary).toContain("sys-1");
+    expect(preview.summary).toContain("API Gateway");
+    expect(preview.summary).not.toContain("sys-1");
     expect(notifyMock).not.toHaveBeenCalled();
   });
 

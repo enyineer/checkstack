@@ -725,7 +725,7 @@ export class PluginManager {
   /** Display titles of the registered plugins (`pluginId -> title`), for the API reference. */
   getPluginTitles(): Map<string, string> {
     return new Map(
-      [...this.pluginMetadataRegistry].map(([id, meta]) => [id, meta.title ?? id]),
+      [...this.pluginMetadataRegistry].map(([pluginId, meta]) => [pluginId, meta.title ?? pluginId]),
     );
   }
 

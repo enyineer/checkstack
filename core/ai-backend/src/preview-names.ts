@@ -534,7 +534,7 @@ export async function namePreview({
     }
   }
   const rename = ({ value, of }: { value: unknown; of: NamingContext }) =>
-    visit({ value, of, replace: ({ id }) => byId[id] ?? id });
+    visit({ value, of, replace: ({ id }) => byId[id] ?? "(internal reference)" });
   return {
     input: rename({ value: input, of: context }),
     current: rename({ value: current, of: recordContext }),

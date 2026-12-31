@@ -1,3 +1,4 @@
+import { unknownName } from "@checkstack/common";
 import { z } from "zod";
 import { SeverityBandSchema } from "./schemas";
 
@@ -135,7 +136,7 @@ export function projectPatternsForModel(output: unknown): unknown {
       ? {
           mute: {
             mutedAt: toIso(p.mute.mutedAt),
-            mutedBy: p.mute.mutedBy.name ?? p.mute.mutedBy.id,
+            mutedBy: p.mute.mutedBy.name ?? unknownName({ thing: "user" }),
             ...(p.mute.reason ? { reason: p.mute.reason } : {}),
             ...(p.mute.until ? { until: toIso(p.mute.until) } : {}),
           },

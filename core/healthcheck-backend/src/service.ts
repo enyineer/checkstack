@@ -1,3 +1,4 @@
+import { unknownName } from "@checkstack/common";
 import type { StatusRunFilter } from "./status-run-scope";
 import {
   failingRuleSql,
@@ -404,7 +405,7 @@ export class HealthCheckService {
     /**
      * Optional — used to resolve human-readable system names when building
      * satellite assignment run-context. When absent (e.g. GitOps-only /
-     * test constructions), `systemName` falls back to the `systemId`.
+     * test constructions), `systemName` reads "Unknown system".
      */
     private catalogClient?: CatalogClient,
     /**
@@ -3738,7 +3739,10 @@ export class HealthCheckService {
       const cached = systemCache.get(systemId);
       if (cached !== undefined) return cached;
 
-      let resolved: AssignedSystem | null = { name: systemId, metadata: {} };
+      let resolved: AssignedSystem | null = {
+        name: unknownName({ thing: "system" }),
+        metadata: {},
+      };
       if (this.catalogClient) {
         const system = await this.catalogClient.getSystem({ systemId });
         resolved = system

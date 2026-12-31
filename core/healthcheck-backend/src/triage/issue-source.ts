@@ -1,4 +1,4 @@
-import { countLabel, resolveRoute, STATUS_WORD } from "@checkstack/common";
+import { countLabel, resolveRoute, STATUS_WORD, unknownName } from "@checkstack/common";
 import {
   healthCheckAccess,
   healthCheckResourceTypes,
@@ -87,7 +87,7 @@ const PROBLEM_LINK_RULE = healthCheckAccess.status.qualifiedId;
 
 /** Display name of one slice's location (core or a satellite). */
 const locationOf = (slice: SliceStatus): string =>
-  slice.sourceId === null ? "core" : (slice.sourceLabel ?? slice.sourceId);
+  slice.sourceId === null ? "core" : (slice.sourceLabel ?? unknownName({ thing: "satellite" }));
 
 /**
  * Pure deriver: one triage issue per failing (check, environment) pair.

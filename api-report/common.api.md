@@ -2521,6 +2521,11 @@ function isMeasuredField(field: { kind: AssertableKind; unit?: string; } | undef
 function isMessageRef(value: unknown): value is MessageRef
 ```
 
+### isMissingName
+```ts
+function isMissingName({ name, id, thing, }: { name: string; id: string; thing: string; }): boolean
+```
+
 ### isPrivateObject
 ```ts
 function isPrivateObject({ tuples, inherited, }: { tuples: ObjectTuple[]; inherited?: InheritedAccess; }): boolean
@@ -3145,6 +3150,11 @@ function trimCharsEnd({ value, chars }: TrimCharsInput): string
 ### trimTrailingSlashes
 ```ts
 function trimTrailingSlashes(value: string): string
+```
+
+### unknownName
+```ts
+function unknownName({ thing }: { thing: string; }): string
 ```
 
 ### userFacingError

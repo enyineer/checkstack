@@ -22,6 +22,7 @@ import {
   extractErrorMessage,
   type InferClient,
   type Logger,
+  unknownName,
 } from "@checkstack/common";
 import type { CatalogApi } from "@checkstack/catalog-common";
 import type { HealthCheckService } from "./service";
@@ -186,7 +187,7 @@ export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
     const stored = configurationName
       ? undefined
       : await service.getConfiguration(configurationId);
-    const name = configurationName ?? stored?.name ?? configurationId;
+    const name = configurationName ?? stored?.name ?? unknownName({ thing: "check" });
     await recordConfigChange({
       db: database,
       record: {

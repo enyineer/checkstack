@@ -37,6 +37,7 @@ function build({
     cache: cache as unknown as HealthCheckCache,
     catalogClient: {
       getSystem: mock(async () => ({ name: "Payments" })),
+      resolveEnvironments: mock(async () => []),
     } as never,
     reactToSatelliteRun: react,
     registry: {} as never,

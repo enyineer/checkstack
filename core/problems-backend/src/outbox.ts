@@ -1,4 +1,4 @@
-import { resolveText } from "@checkstack/common";
+import { resolveText, unknownName } from "@checkstack/common";
 import { and, asc, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { extractErrorMessage } from "@checkstack/common";
 import { OUTWARD_STALE_AFTER_SECONDS, isStale } from "@checkstack/backend-api";
@@ -298,7 +298,7 @@ async function triggerPayloadOf({
   return buildProblemTriggerPayload({
     event,
     problem: { ...snapshot, key },
-    kindLabel: kind ? resolveText(kind.label) : row.kindId,
+    kindLabel: kind ? resolveText(kind.label) : unknownName({ thing: "kind" }),
     note,
   });
 }

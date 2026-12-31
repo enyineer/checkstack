@@ -94,7 +94,7 @@ describe("HealthCheckService.getAssignmentsForSatellite", () => {
     expect(getSystem).toHaveBeenCalledWith({ systemId: "system-1" });
   });
 
-  it("falls back to systemId when no catalog client is provided", async () => {
+  it("words the system neutrally when no catalog client is provided", async () => {
     associations = [
       {
         systemId: "system-1",
@@ -126,7 +126,7 @@ describe("HealthCheckService.getAssignmentsForSatellite", () => {
 
     expect(result).toHaveLength(1);
     expect(result[0].configName).toBe("API health");
-    expect(result[0].systemName).toBe("system-1");
+    expect(result[0].systemName).toBe("Unknown system");
   });
 
   it("throws when the system cannot be read", async () => {

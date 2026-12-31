@@ -6,6 +6,7 @@ import { setBeforeLinksChangeHook, setLinksChangedHook } from "./links-changed";
 import { problemKindExtensionPoint } from "@checkstack/problems-backend-api";
 import { healthCheckProblem } from "@checkstack/healthcheck-common";
 import { getHealthProblemHandle, setHealthProblemHandle } from "./problem-reporter";
+import { repairHealthProblemNames } from "./problem-name-repair";
 import { dispatchHealthProblemMessage } from "./health-problem-notification";
 import {
   dashboardBlockExtensionPoint,
@@ -938,6 +939,17 @@ export default createBackendPlugin({
             logger,
             }),
         });
+
+        // Release candidates stored a record's id as its name in some problems.
+        const problemHandle = getHealthProblemHandle();
+        if (problemHandle) {
+          await runUpgradeStep({
+            name: "Naming records in health-check problems",
+            logger,
+            run: () =>
+              repairHealthProblemNames({ db: database, handle: problemHandle, catalogClient }),
+          });
+        }
 
         // Before the schedule is reconciled: a check whose only satellite is gone
         // runs on the core again.

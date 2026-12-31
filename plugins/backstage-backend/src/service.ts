@@ -1,3 +1,4 @@
+import { unknownName } from "@checkstack/common";
 import type { EntityLink } from "@checkstack/embed-common";
 import type {
   EntityLinkResolution,
@@ -133,7 +134,7 @@ export function buildEntityLinkResolution({
     links.push({
       entityRef: row.entityRef,
       systemId: row.systemId,
-      systemName: readable.get(row.systemId) ?? row.systemId,
+      systemName: readable.get(row.systemId) ?? unknownName({ thing: "system" }),
       provenance: row.provenance === "imported" ? "imported" : "annotation",
       verified: true,
       environment: "production",

@@ -1,3 +1,5 @@
+import { unknownName } from "@checkstack/common";
+import { CatalogApi } from "@checkstack/catalog-common";
 /**
  * AI tools to notify the followers of a system or system group under the
  * health-status alert type this plugin owns.
@@ -77,6 +79,37 @@ function actionFrom({
   return actionLabel && actionUrl ? { label: actionLabel, url: actionUrl } : undefined;
 }
 
+/** The system's name in the catalog, else the one the model sent. Never its id. */
+async function systemNameOf({
+  input,
+  rpcClient,
+}: {
+  input: NotifySystemFollowersInput;
+  rpcClient: RpcClient;
+}): Promise<string> {
+  const system = await rpcClient
+    .forPlugin(CatalogApi)
+    .getSystem({ systemId: input.systemId })
+    .catch(() => null);
+  return system?.name ?? input.systemName ?? unknownName({ thing: "system" });
+}
+
+/** The group's name in the catalog, else the one the model sent. Never its id. */
+async function groupNameOf({
+  input,
+  rpcClient,
+}: {
+  input: NotifyGroupFollowersInput;
+  rpcClient: RpcClient;
+}): Promise<string> {
+  const groups = await rpcClient
+    .forPlugin(CatalogApi)
+    .listGroups()
+    .catch(() => []);
+  const group = groups.find(({ id }) => id === input.groupId);
+  return group?.name ?? input.groupName ?? unknownName({ thing: "system group" });
+}
+
 /**
  * `healthcheck.notifySystemFollowers` - notify everyone who follows a system's
  * health status: followers of the system, of a group containing it, or of
@@ -88,11 +121,12 @@ export function createNotifySystemFollowersTool(): RegisteredAiTool<
 > {
   const dryRun = async ({
     input,
+    rpcClient,
   }: {
     input: NotifySystemFollowersInput;
     rpcClient: RpcClient;
   }): Promise<AiProposalPreview<NotifySystemFollowersInput>> => ({
-    summary: `Notify followers of system "${input.systemName ?? input.systemId}": ${input.title}`,
+    summary: `Notify followers of system "${await systemNameOf({ input, rpcClient })}": ${input.title}`,
     payload: input,
   });
 
@@ -117,7 +151,7 @@ export function createNotifySystemFollowersTool(): RegisteredAiTool<
         subjects: [
           createSystemSubject({
             id: input.systemId,
-            name: input.systemName ?? input.systemId,
+            name: await systemNameOf({ input, rpcClient }),
             url: input.actionUrl,
           }),
         ],
@@ -144,11 +178,12 @@ export function createNotifySystemGroupFollowersTool(): RegisteredAiTool<
 > {
   const dryRun = async ({
     input,
+    rpcClient,
   }: {
     input: NotifyGroupFollowersInput;
     rpcClient: RpcClient;
   }): Promise<AiProposalPreview<NotifyGroupFollowersInput>> => ({
-    summary: `Notify followers of system group "${input.groupName ?? input.groupId}": ${input.title}`,
+    summary: `Notify followers of system group "${await groupNameOf({ input, rpcClient })}": ${input.title}`,
     payload: input,
   });
 
@@ -173,7 +208,7 @@ export function createNotifySystemGroupFollowersTool(): RegisteredAiTool<
         subjects: [
           createGroupSubject({
             id: input.groupId,
-            name: input.groupName ?? input.groupId,
+            name: await groupNameOf({ input, rpcClient }),
             url: input.actionUrl,
           }),
         ],

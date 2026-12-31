@@ -25,6 +25,7 @@ import {
   extractErrorMessage,
   Versioned,
   withConfigMeta,
+  unknownName,
 } from "@checkstack/common";
 import { maskSecrets, secretEnvMappingSchema } from "@checkstack/secrets-common";
 import {
@@ -375,7 +376,7 @@ export function buildStepTrace({
     const step = byId.get(result.id);
     return {
       id: result.id,
-      label: step ? stepLabel({ step }) : result.id,
+      label: step ? stepLabel({ step }) : unknownName({ thing: "step" }),
       type: result.type,
       status: result.status,
       durationMs: result.durationMs,

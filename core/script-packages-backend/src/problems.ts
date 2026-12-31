@@ -28,6 +28,11 @@ import { meetsThreshold } from "./audit-parse";
 type Key = ProblemKeyOf<typeof scriptPackageVulnerabilityProblem>;
 type Evidence = ProblemEvidenceOf<typeof scriptPackageVulnerabilityProblem>;
 
+/** An advisory without a title is cited by its published reference (GHSA-...), which people read. */
+function advisoryReference({ advisoryId: reference }: { advisoryId: string }): string {
+  return reference;
+}
+
 /** Identity of one advisory: `<package> <advisoryId>`. */
 export function advisoryKey(advisory: { packageName: string; advisoryId: string }): string {
   return `${advisory.packageName} ${advisory.advisoryId}`;
@@ -164,7 +169,7 @@ export async function reportVulnerabilityProblems({
         title: `Vulnerable script package: ${advisory.packageName}`,
         summary:
           `**${advisory.packageName}**${installedVersion ? ` ${installedVersion}` : ""} has a ` +
-          `${severityInText({ severity: advisory.severity })} security advisory: ${advisory.title || advisory.advisoryId}` +
+          `${severityInText({ severity: advisory.severity })} security advisory: ${advisory.title || advisoryReference(advisory)}` +
           (advisory.vulnerableVersions ? ` (affected: ${advisory.vulnerableVersions})` : "") +
           ".",
         evidence: {
@@ -210,7 +215,7 @@ export function buildVulnerabilityProblemDispatch({
 }) {
   const { message, problem, idempotencyKey, defaultFollowerUserIds } = context;
   const evidence = problem.evidenceLatest;
-  const advisory = evidence.title || evidence.advisoryId;
+  const advisory = evidence.title || advisoryReference(evidence);
   const recovered = message === "recovered";
   const title = recovered
     ? `Vulnerability resolved: ${evidence.packageName}`

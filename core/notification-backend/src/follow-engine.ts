@@ -1,3 +1,4 @@
+import { unknownName } from "@checkstack/common";
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 import {
   withScopedTransaction,
@@ -430,7 +431,7 @@ function toAlertTypeState({
       : {
           via: {
             ...decision.at,
-            label: labels.get(refKey(decision.at)) ?? decision.at.resourceKey,
+            label: labels.get(refKey(decision.at)) ?? unknownName({ thing: "item" }),
           },
         }),
   };

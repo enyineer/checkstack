@@ -22,7 +22,7 @@ export function createFakeSecretBackend({
   write = true,
   isDefault = false,
   connection,
-  label = localId,
+  label = `${localId}`,
 }: {
   localId: string;
   seed?: Record<string, string>;

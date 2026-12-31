@@ -29,6 +29,7 @@ import {
 } from "@checkstack/problems-common";
 import { extractErrorMessage, resolveText } from "@checkstack/common";
 import * as schema from "./schema";
+import { storedCorrection } from "./wording";
 import { resolveGateFacts } from "./facts";
 import type {
   ProblemKindHandle,
@@ -480,6 +481,26 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
             if (row) found.set(dedupeKey, rowToSummary({ row, labels }));
           }
           return found;
+        },
+        findActiveEvidence: async (rawKey) => {
+          const runtime = await runtimeReady;
+          const row = await runtime.store.findActive({
+            kindId: kind.id,
+            dedupeKey: kind.dedupeKey(kind.key.validate(rawKey)),
+          });
+          return row
+            ? kind.evidence.parse({ version: row.evidenceVersion, data: row.evidenceLatest })
+            : null;
+        },
+        correctWording: async ({ key, correct }) => {
+          const runtime = await runtimeReady;
+          return runtime.store.correctWording({
+            kindId: kind.id,
+            ...(key === undefined
+              ? {}
+              : { dedupeKey: kind.dedupeKey(kind.key.validate(key)) }),
+            correct: storedCorrection({ kind, correct }),
+          });
         },
         dedupeKeyOf: ({ key }) => kind.dedupeKey(kind.key.validate(key)),
       };

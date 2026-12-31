@@ -30,15 +30,15 @@ describe("buildRunContext", () => {
     });
   });
 
-  test("falls back to ids when name fields are absent", () => {
+  test("words names neutrally when name fields are absent", () => {
     const assignment = makeAssignment();
 
     const runContext = buildRunContext({ assignment });
 
-    expect(runContext.check.name).toBe("config-1");
+    expect(runContext.check.name).toBe("Unknown check");
     expect(runContext.check.id).toBe("config-1");
     expect(runContext.check.intervalSeconds).toBe(60);
-    expect(runContext.system.name).toBe("system-1");
+    expect(runContext.system.name).toBe("Unknown system");
     expect(runContext.system.id).toBe("system-1");
   });
 
@@ -67,6 +67,6 @@ describe("buildRunContext", () => {
     const runContext = buildRunContext({ assignment });
 
     expect(runContext.check.name).toBe("API health");
-    expect(runContext.system.name).toBe("system-1");
+    expect(runContext.system.name).toBe("Unknown system");
   });
 });

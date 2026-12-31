@@ -25,6 +25,12 @@ import { anySourceMayRunSlice, type AssignmentSelection } from "./effective-envi
 import { summarizeRunFailure } from "./run-failure-summary";
 import { checkTarget, envelopeCollectorsFor } from "./run-explanation";
 import { buildHealthProblemStory, collectContributedLinks } from "./problem-story";
+import {
+  correctHealthProblemWording,
+  fillProblemNames,
+  healthProblemTitle,
+  type HealthProblemNames,
+} from "./problem-names";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Health-check problems
@@ -240,9 +246,9 @@ export async function reportHealthCheckProblem({
   key,
   previousCheckStatus,
   checkStatus,
-  checkName,
-  systemName,
-  environmentName,
+  checkName: knownCheckName,
+  systemName: knownSystemName,
+  environmentName: knownEnvironmentName,
   runStatus,
   runAt,
   latencyMs,
@@ -260,9 +266,10 @@ export async function reportHealthCheckProblem({
   previousCheckStatus: SystemHealthStatus | undefined;
   /** The check's evaluated status in this slice after the run. */
   checkStatus: SystemHealthStatus | undefined;
-  checkName: string;
-  systemName: string;
-  environmentName: string | null;
+  /** Left out when the caller could not resolve it; never pass an id. */
+  checkName?: string;
+  systemName?: string;
+  environmentName?: string;
   runStatus: HealthCheckStatus;
   runAt: Date;
   latencyMs?: number;
@@ -325,10 +332,35 @@ export async function reportHealthCheckProblem({
       (plan === "bad" || runStatus !== "healthy") && collectorRegistry
         ? await envelopeCollectorsFor({ entries: assignment?.collectors ?? [], result, collectorRegistry })
         : [];
+    const known: HealthProblemNames = {
+      ...(knownCheckName === undefined ? {} : { checkName: knownCheckName }),
+      ...(knownSystemName === undefined ? {} : { systemName: knownSystemName }),
+      ...(knownEnvironmentName === undefined ? {} : { environmentName: knownEnvironmentName }),
+    };
+    const missingName =
+      knownCheckName === undefined ||
+      knownSystemName === undefined ||
+      (key.environmentId !== null && knownEnvironmentName === undefined);
+    const names = fillProblemNames({
+      key,
+      known,
+      // A name never costs the report: without the open problem's evidence
+      // the neutral words are used.
+      lastKnown: missingName
+        ? await handle.findActiveEvidence(key).catch((error: unknown) => {
+            logger.warn("Could not read the open problem's names", error);
+            return null;
+          })
+        : null,
+    });
+    const { checkName } = names;
+    // What the open problem could not name before is put right first, so that
+    // the report below finds its names.
+    await handle
+      .correctWording({ key, correct: (stored) => correctHealthProblemWording({ stored, known }) })
+      .catch((error: unknown) => logger.warn("Could not correct the open problem's names", error));
     const evidence = buildHealthProblemEvidence({
-      checkName,
-      systemName,
-      environmentName,
+      ...names,
       status: checkStatus,
       runStatus,
       runAt,
@@ -342,7 +374,7 @@ export async function reportHealthCheckProblem({
       key,
       severity:
         checkStatus === "healthy" ? "info" : healthProblemSeverity({ status: checkStatus }),
-      title: `${checkName} failing on ${environmentName ? `${systemName} (${environmentName})` : systemName}`,
+      title: healthProblemTitle(names),
       ...(evidence.failure ? { summary: evidence.failure } : {}),
       evidence,
       observedAt: runAt,

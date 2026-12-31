@@ -20,5 +20,7 @@ export {
   type ProblemReportInput,
   type ProblemReportResult,
   type ProblemSnapshot,
+  type ProblemStoredWording,
+  type ProblemCorrectedWording,
 } from "./extension-points";
 export { deferProblemKind, type DeferredProblemKindLimits } from "./deferred";

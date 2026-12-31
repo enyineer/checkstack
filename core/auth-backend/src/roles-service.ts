@@ -6,6 +6,7 @@ import {
   isRuleGranted,
   presetForLevel,
   type CapabilityDefinition,
+  unknownName,
 } from "@checkstack/common";
 import {
   GUEST_ACCESS_PRESETS,
@@ -322,7 +323,7 @@ function titleList({
   registry: readonly CapabilityDefinition[];
 }): string {
   const titles = new Map(registry.map((capability) => [capability.id, capability.title]));
-  return ids.map((id) => titles.get(id) ?? id).join(", ");
+  return ids.map((id) => titles.get(id) ?? unknownName({ thing: "permission" })).join(", ");
 }
 
 /** The heading a capability is listed under. */

@@ -10,6 +10,11 @@
 interface DeferredProblemKindLimits { maxPending?: number; waitMs?: number; }
 ```
 
+### ProblemCorrectedWording
+```ts
+interface ProblemCorrectedWording<TEvidence extends ProblemEvidence> { title: string; openedTitle: string; evidenceAtOpen: TEvidence; evidenceLatest: TEvidence; evidenceAtClose: TEvidence | null; storyText: (value: string) => string; }
+```
+
 ### ProblemGateReader
 ```ts
 interface ProblemGateReader { gateOf(args: { kindId: string; key: ProblemKey; }): { gate: ProblemGate; gateId: string; } | undefined; }
@@ -22,7 +27,7 @@ interface ProblemKindExtensionPoint { register<TKey extends ProblemKey, TEvidenc
 
 ### ProblemKindHandle
 ```ts
-interface ProblemKindHandle<TKey extends ProblemKey, TEvidence extends ProblemEvidence> { report(input: ProblemReportInput<TKey, TEvidence>): Promise<ProblemReportResult>; deleteForSubject(match: Partial<TKey>): Promise<number>; listActiveKeys(): Promise<TKey[]>; closeActive(args: { key: TKey; reason: string; story?: ProblemStoryInput; }): Promise<boolean>; findActive(key: TKey): Promise<ProblemSummary | null>; findActiveMany(keys: readonly TKey[]): Promise<Map<string, ProblemSummary>>; dedupeKeyOf(args: { key: TKey; }): string; }
+interface ProblemKindHandle<TKey extends ProblemKey, TEvidence extends ProblemEvidence> { report(input: ProblemReportInput<TKey, TEvidence>): Promise<ProblemReportResult>; deleteForSubject(match: Partial<TKey>): Promise<number>; listActiveKeys(): Promise<TKey[]>; closeActive(args: { key: TKey; reason: string; story?: ProblemStoryInput; }): Promise<boolean>; findActive(key: TKey): Promise<ProblemSummary | null>; findActiveMany(keys: readonly TKey[]): Promise<Map<string, ProblemSummary>>; findActiveEvidence(key: TKey): Promise<TEvidence | null>; correctWording(args: { key?: TKey; correct: (stored: ProblemStoredWording<TKey, TEvidence>) => ProblemCorrectedWording<TEvidence> | null; }): Promise<number>; dedupeKeyOf(args: { key: TKey; }): string; }
 ```
 
 ### ProblemKindRegisterInput
@@ -95,9 +100,14 @@ interface ProblemReportResult { problemId: string | null; href: string | null; s
 interface ProblemSnapshot<TKey extends ProblemKey, TEvidence extends ProblemEvidence> { id: string; kindId: string; key: TKey; title: string; summary: string | null; severity: ProblemSeverity; state: ProblemState; systemId: string | null; environmentId: string | null; openedAt: Date; closedAt: Date | null; flapCount: number; flapStartedAt: Date | null; occurrence: number; evidenceAtOpen: TEvidence; evidenceLatest: TEvidence; evidenceAtClose: TEvidence | null; story: ProblemStory; href: string; }
 ```
 
+### ProblemStoredWording
+```ts
+interface ProblemStoredWording<TKey extends ProblemKey, TEvidence extends ProblemEvidence> { key: TKey; title: string; evidenceAtOpen: TEvidence; evidenceLatest: TEvidence; evidenceAtClose: TEvidence | null; }
+```
+
 ### deferProblemKind
 ```ts
-function deferProblemKind<TKey extends ProblemKey, TEvidence extends ProblemEvidence>({ kind, notify, limits, }: { kind: ProblemKind<TKey, TEvidence>; limits?: DeferredProblemKindLimits; } & ProblemKindRegistration<TKey, TEvidence>): { handle: ProblemKindHandle<TKey, TEvidence>; registerOn: ({ extensionPoint, logger, }: { extensionPoint: ProblemKindExtensionPoint; logger: Pick<Logger, "warn" | "error">; }) => ProblemKindHandle<TKey, TEvidence>; report(input: ProblemReportInput<TKey, TEvidence>): Promise<ProblemReportResult>; deleteForSubject(match: Partial<TKey>): Promise<number>; listActiveKeys(): Promise<TKey[]>; closeActive(args: { key: TKey; reason: string; story?: ProblemStoryInput; }): Promise<boolean>; findActive(key: TKey): Promise<ProblemSummary | null>; findActiveMany(keys: readonly TKey[]): Promise<Map<string, ProblemSummary>>; dedupeKeyOf(args: { key: TKey; }): string; }
+function deferProblemKind<TKey extends ProblemKey, TEvidence extends ProblemEvidence>({ kind, notify, limits, }: { kind: ProblemKind<TKey, TEvidence>; limits?: DeferredProblemKindLimits; } & ProblemKindRegistration<TKey, TEvidence>): { handle: ProblemKindHandle<TKey, TEvidence>; registerOn: ({ extensionPoint, logger, }: { extensionPoint: ProblemKindExtensionPoint; logger: Pick<Logger, "warn" | "error">; }) => ProblemKindHandle<TKey, TEvidence>; report(input: ProblemReportInput<TKey, TEvidence>): Promise<ProblemReportResult>; deleteForSubject(match: Partial<TKey>): Promise<number>; listActiveKeys(): Promise<TKey[]>; closeActive(args: { key: TKey; reason: string; story?: ProblemStoryInput; }): Promise<boolean>; findActive(key: TKey): Promise<ProblemSummary | null>; findActiveMany(keys: readonly TKey[]): Promise<Map<string, ProblemSummary>>; findActiveEvidence(key: TKey): Promise<TEvidence | null>; correctWording(args: { key?: TKey | undefined; correct: (stored: ProblemStoredWording<TKey, TEvidence>) => ProblemCorrectedWording<TEvidence> | null; }): Promise<number>; dedupeKeyOf(args: { key: TKey; }): string; }
 ```
 
 ### problemGateReaderRef

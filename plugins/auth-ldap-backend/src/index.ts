@@ -822,7 +822,8 @@ export default createBackendPlugin({
               ldapAttributes[mapping.lastName]
             }`;
           } else {
-            name = accountId;
+            // A directory's account id is the login name people know.
+            name = `${accountId}`;
           }
 
           // Extract groups and map to roles if enabled

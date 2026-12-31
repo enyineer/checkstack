@@ -10,7 +10,7 @@ import {
   describeAssertionSet,
   describeHealthCheckDraft,
 } from "@checkstack/healthcheck-common";
-import { countLabel, formatDuration, normalizeAssertionSet, type AssertionSet } from "@checkstack/common";
+import { countLabel, formatDuration, normalizeAssertionSet, type AssertionSet, unknownName } from "@checkstack/common";
 import {
   computeFieldDiff,
   diffConfig,
@@ -121,8 +121,8 @@ export function describeRuleChanges({
     const afterText = now ? describeRules({ assertions: now.assertions, collector }) : undefined;
     if (beforeText === afterText) continue;
     diffs.push({
-      path: `rules (${collector?.displayName ?? collectorId})`,
-      label: `${collector?.displayName ?? collectorId} > Rules`,
+      path: `rules (${collector?.displayName ?? unknownName({ thing: "check item" })})`,
+      label: `${collector?.displayName ?? unknownName({ thing: "check item" })} > Rules`,
       before: beforeText || undefined,
       after: afterText || undefined,
     });
@@ -153,7 +153,7 @@ export function describeCheckItemChanges({
     const now = afterById.get(id);
     const collectorId = now?.collectorId ?? was?.collectorId ?? "";
     const collector = byId.get(collectorId);
-    const name = collector?.displayName ?? collectorId;
+    const name = collector?.displayName ?? unknownName({ thing: "check item" });
     const schema = collector?.configSchema as JsonSchemaNode | undefined;
     const path = `collectors (${id})`;
     if (!was || !now) {
@@ -172,7 +172,7 @@ export function describeCheckItemChanges({
       diffs.push({
         path: `${path}.collectorId`,
         label: "Check item",
-        before: byId.get(was.collectorId)?.displayName ?? was.collectorId,
+        before: byId.get(was.collectorId)?.displayName ?? unknownName({ thing: "check item" }),
         after: name,
       });
     }

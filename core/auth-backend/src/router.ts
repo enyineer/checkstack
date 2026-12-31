@@ -49,6 +49,7 @@ import {
   type TeamRole,
   type Text,
   toJsonSchema,
+  unknownName,
 } from "@checkstack/common";
 import { decideTeamReadable, teamsVouchedByManagers } from "./team-principal";
 import {
@@ -1991,11 +1992,11 @@ export const createAuthRouter = (
           ...(managedRoleIds ?? []),
         ].includes(LEGACY_USERS_ROLE_ID);
         const replacedRoles = namesLegacyRole ? await loadReplacedRoles() : [];
-        const replaced = new Map(
+        const replacementIds = new Map(
           replacedRoles.map((r) => [r.fromRoleId, r.toRoleId]),
         );
         const remap = (ids: readonly string[]) => [
-          ...new Set(ids.map((id) => replaced.get(id) ?? id)),
+          ...new Set(ids.map((id) => replacementIds.get(id) ?? id)),
         ];
         const syncRoleList = remap(syncRoles);
         const managedList = managedRoleIds ? remap(managedRoleIds) : undefined;
@@ -3559,7 +3560,7 @@ export const createAuthRouter = (
       return {
         teams: teams.map((t) => ({
           teamId: t.teamId,
-          teamName: nameById.get(t.teamId) ?? t.teamId,
+          teamName: nameById.get(t.teamId) ?? unknownName({ thing: "team" }),
           relation: asRelation(t.relation),
         })),
         isPublic,
@@ -3602,7 +3603,7 @@ export const createAuthRouter = (
           objectId: r.objectId,
           teams: r.teams.map((t) => ({
             teamId: t.teamId,
-            teamName: nameById.get(t.teamId) ?? t.teamId,
+            teamName: nameById.get(t.teamId) ?? unknownName({ thing: "team" }),
             relation: asRelation(t.relation),
           })),
           isPublic: r.isPublic,

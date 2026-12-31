@@ -1,18 +1,13 @@
-import { extractErrorMessage, resolveText } from "@checkstack/common";
+import { extractErrorMessage, resolveText, unknownName } from "@checkstack/common";
 import type { HealthCheckStrategy } from "@checkstack/healthcheck-backend-api";
 import type { SatelliteStrategyReadinessMap } from "@checkstack/satellite-common";
 
 /** The most characters of a reason the agent sends (the wire schema caps at 1000). */
 const MAX_REASON_LENGTH = 1000;
 
-function labelOf({
-  strategy,
-  qualifiedId,
-}: {
-  strategy: Partial<Pick<HealthCheckStrategy, "label">>;
-  qualifiedId: string;
-}): string {
-  return (strategy.label ? resolveText(strategy.label) : qualifiedId).slice(0, 200);
+function labelOf(strategy: Partial<Pick<HealthCheckStrategy, "label">>): string {
+  const label = strategy.label ? resolveText(strategy.label) : unknownName({ thing: "check type" });
+  return label.slice(0, 200);
 }
 
 /**
@@ -39,7 +34,7 @@ export async function collectStrategyReadiness({
   );
   const entries = await Promise.all(
     declaring.map(async ({ qualifiedId, strategy, check }) => {
-      const label = labelOf({ strategy, qualifiedId });
+      const label = labelOf(strategy);
       try {
         const verdict = await check();
         return [

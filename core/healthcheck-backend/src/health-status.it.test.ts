@@ -24,7 +24,12 @@ import {
   type CollectorRegistry,
   type HealthCheckRegistry,
 } from "@checkstack/healthcheck-backend-api";
-import { SYSTEM_STATUS_CHANGED, type StateThresholds } from "@checkstack/healthcheck-common";
+import {
+  SYSTEM_STATUS_CHANGED,
+  healthCheckProblem,
+  type StateThresholds,
+} from "@checkstack/healthcheck-common";
+import { createInMemoryProblems } from "@checkstack/problems-backend/testing";
 import {
   createMockLogger,
   createMockSignalService,
@@ -703,6 +708,8 @@ describe.skipIf(!isIntegrationEnabled())("from a run to the health status (real 
           reports.push(report);
         },
         findActive: async () => undefined,
+        findActiveEvidence: async () => null,
+        correctWording: async () => 0,
       } as never);
       await assign({ config: { timeout: "soon" } });
       await tick({ environmentId: "prod", environments: [{ id: "prod", name: "Production" }] });
@@ -718,6 +725,48 @@ describe.skipIf(!isIntegrationEnabled())("from a run to the health status (real 
       expect(await query("SELECT to_status, environment_id FROM health_check_state_transitions")).toEqual([
         { to_status: "unhealthy", environment_id: "prod" },
       ]);
+    });
+
+    describe("a catalog that does not answer while a run is reported", () => {
+      const down = () => Promise.reject(new Error("catalog unavailable"));
+      const catalogDown = {
+        getSystem: down,
+        resolveSystemEnvironments: down,
+      } as unknown as InferClient<typeof CatalogApi>;
+      const PROD = { environmentId: "prod", environments: [{ id: "prod", name: "Production" }] };
+
+      function problems() {
+        const harness = createInMemoryProblems({ kind: healthCheckProblem, notify: async () => {} });
+        setHealthProblemHandle(harness.handle);
+        return { title: () => harness.snapshots()[0]?.title };
+      }
+
+      const UNNAMED = "API failing on Unknown system (Unknown environment)";
+      const NAMED = "API failing on Shop (Production)";
+
+      it("a local run uses neutral words, and the next run names them", async () => {
+        const { title } = problems();
+        await assign();
+        connect = async () => {
+          throw new Error("refused");
+        };
+        await tick({ ...PROD, catalogClient: catalogDown });
+        expect(title()).toBe(UNNAMED);
+        await tick(PROD);
+        expect(title()).toBe(NAMED);
+        // And keeps them while the catalog is away again.
+        await tick({ ...PROD, catalogClient: catalogDown });
+        expect(title()).toBe(NAMED);
+      });
+
+      it("a run that could not be prepared does the same", async () => {
+        const { title } = problems();
+        await assign({ config: { timeout: "soon" } });
+        await tick({ ...PROD, catalogClient: catalogDown });
+        expect(title()).toBe(UNNAMED);
+        await tick(PROD);
+        expect(title()).toBe(NAMED);
+      });
     });
 
     describe("a database problem while a finished check is recorded", () => {

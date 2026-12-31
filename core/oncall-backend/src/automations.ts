@@ -13,6 +13,7 @@ import {
   extractErrorMessage,
   configString,
   Versioned,
+  unknownName,
 } from "@checkstack/common";
 import { ProblemsApi } from "@checkstack/problems-common";
 import {
@@ -234,7 +235,7 @@ export function createOncallActions(): DefinedAction[] {
         });
       }
       const names = result.current.map(
-        (s) => s.user.name ?? s.user.userId ?? "someone",
+        (s) => s.user.name ?? unknownName({ thing: "user" }),
       );
       return dryRunPlan({
         summary: `Would alert ${names.length > 0 ? names.join(", ") : "nobody right now (nobody is on call, so the later steps are tried)"} for ${config.systemId}.`,
@@ -293,7 +294,7 @@ export function createOncallActions(): DefinedAction[] {
         });
       }
       return dryRunPlan({
-        summary: `Would make ${person.name ?? person.userId} the responder of "${problem.title}".`,
+        summary: `Would make ${person.name ?? unknownName({ thing: "user" })} the responder of "${problem.title}".`,
         payload: { problemId: config.problemId, userId: person.userId },
       });
     },

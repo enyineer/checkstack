@@ -382,6 +382,8 @@ describe("Queue-Based Health Check Executor", () => {
         },
         findActive: async () => null,
         findActiveMany: async () => new Map(),
+      findActiveEvidence: async () => null,
+      correctWording: async () => 0,
       dedupeKeyOf: () => "k",
         listActiveKeys: async () => [],
         closeActive: async () => false,
@@ -604,7 +606,7 @@ describe("Queue-Based Health Check Executor", () => {
   });
 
   describe("executeHealthCheckJob - collector run-context", () => {
-    it("passes curated run-context to the collector (name falls back to id when configName is null)", async () => {
+    it("passes curated run-context to the collector (name is worded neutrally when configName is null)", async () => {
       const mockDb = createMockDb();
       const mockRegistry = createMockRegistry();
       const mockLogger = createMockLogger();
@@ -730,7 +732,7 @@ describe("Queue-Based Health Check Executor", () => {
 
       expect(collectorExecute).toHaveBeenCalled();
       expect(capturedRunContext).toEqual({
-        check: { id: "config-1", name: "config-1", intervalSeconds: 45 },
+        check: { id: "config-1", name: "Unknown check", intervalSeconds: 45 },
         system: {
           id: "system-1",
           name: "web-01",
@@ -1356,7 +1358,7 @@ describe("Queue-Based Health Check Executor", () => {
       expect(captured).toHaveLength(1);
       expect(captured[0]?.environment).toEqual({
         id: "prod",
-        name: "prod",
+        name: "Unknown environment",
         fields: {},
       });
       expect(runCompletedPayloads).toHaveLength(1);
