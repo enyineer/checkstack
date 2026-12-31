@@ -278,6 +278,9 @@ const ENGLISH: Array<[string, Expected]> = [
   ["No problem, I'm on it.", "ack"],
   ["I'm on it, you can hang up.", "ack"],
   ["Yes, hang up.", "ask"],
+  ["I am looking into it right now", "ack"],
+  ["I'm looking at it like you are, what is it?", "ask"],
+  ["I'm not looking into it.", "open"],
 ];
 
 const expected = (

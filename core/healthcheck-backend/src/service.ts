@@ -4049,6 +4049,7 @@ export class HealthCheckService {
         configurationId: configId,
         systemId,
         environmentId,
+        newRunAt: executedAt,
       });
       const [inserted] = await tx
         .insert(healthCheckRuns)

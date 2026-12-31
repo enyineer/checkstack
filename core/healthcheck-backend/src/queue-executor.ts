@@ -765,6 +765,7 @@ export async function persistRunAndReact(params: {
               configurationId: configId,
               systemId,
               environmentId,
+              newRunAt: stampRowTimestamp ? runTimestamp : undefined,
             });
             const [inserted] = await tx
               .insert(healthCheckRuns)
