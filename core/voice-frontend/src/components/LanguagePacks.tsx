@@ -11,6 +11,7 @@ import {
   ActionIcon,
   Badge,
   Button,
+  FormError,
   FormRow,
   Input,
   Panel,
@@ -147,18 +148,19 @@ export function LanguagePacks({
                   <p className="text-xs text-muted-foreground">
                     {downloadSize({ bytes: pack.sizeBytes })}
                   </p>
-                  {state && (
-                    <p
-                      className={
-                        state.failed
-                          ? "text-xs text-destructive [overflow-wrap:anywhere]"
-                          : "text-xs text-muted-foreground"
-                      }
-                      role="status"
-                    >
-                      {state.text}
-                    </p>
-                  )}
+                  {state &&
+                    (state.failed ? (
+                      <FormError className="text-xs [overflow-wrap:anywhere]">
+                        {state.text}
+                      </FormError>
+                    ) : (
+                      <p
+                        className="text-xs text-muted-foreground"
+                        role="status"
+                      >
+                        {state.text}
+                      </p>
+                    ))}
                 </div>
                 {pack.installed && <Badge variant="outline">Installed</Badge>}
                 {pack.installed ? (
