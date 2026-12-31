@@ -416,7 +416,7 @@ The reads run in parallel as the callee, with the tool budget, the audit log and
 
 **Where the ids come from.** The system is the notification's `*.system` subject. The problem is a `references` entry of kind `problems.problem`, which the sender sets on `notifyFollowers` or `notifyUsers` (`problemReference` from `@checkstack/problems-common`). References are never shown to anybody. The voice strategy stores the ids in the call record's `context` column, so any pod and every redial has them. An id the model repeats is removed from what is spoken.
 
-When the system id is unknown (trying a conversation, a sender without ids), a tool that declares `callAssistantNameLookup` resolves the `system.name` variable. Only exactly one case-insensitive exact match counts.
+When an id is unknown (trying a conversation, a sender without ids), a tool that declares `callAssistantNameLookup` finds it by name: the system from the `system.name` variable, the problem from `problem.title` among the problems that are not over. Only exactly one case-insensitive exact match counts.
 
 **Reuse within a call.** For 60 seconds the next turn of the same call reuses what was read, from the shared platform cache, keyed by call and callee. Two people never share an entry.
 

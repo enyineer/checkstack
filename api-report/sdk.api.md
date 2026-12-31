@@ -172,7 +172,7 @@ const PluginManagerApi: ClientDefinition<{ listExtensionPoints: ContractProcedur
 
 ### ProblemsApi
 ```ts
-const ProblemsApi: ClientDefinition<{ getRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, z.core.$ZodTypeInternals<SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.Zod ...[len=17722 sha1=50287e6df01a]
+const ProblemsApi: ClientDefinition<{ getRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, z.core.$ZodTypeInternals<SettingsReadOf<z.ZodObject<{ retentionDays: z.ZodDefault<z.Zod ...[len=17843 sha1=f1c86920dbaf]
 ```
 
 ### PushApi

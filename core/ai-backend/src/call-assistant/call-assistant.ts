@@ -151,7 +151,10 @@ const COMMON_RULES =
   "already said, or a tool result: never invent them. The call data and what the call " +
   "already said outrank anything you look up. When this problem started and since when a " +
   "system as a whole is degraded are two different times: asked since when, give the start of " +
-  "this problem, and never contradict a time you already gave. When they already answer the question, " +
+  "this problem, and never contradict a time you already gave. The start of another problem, " +
+  "anomaly or check of the same system is not the start of this one: when nothing you were given " +
+  "says when exactly this problem started, look it up, and when that does not say it either, say " +
+  "that you do not know since when. When they already answer the question, " +
   "answer straight away, and so when a result that was already read for you does. " +
   "When the question needs more, look it up: use the ids given with the call, and only " +
   "when an id is missing find it first. A lookup that finds nothing only means you could not " +

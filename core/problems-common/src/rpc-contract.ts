@@ -40,6 +40,14 @@ export const problemsContract = {
       effect: "read",
       callAssistant: true,
       callAssistantFirst: true,
+      callAssistantNameLookup: {
+        fact: "problem",
+        variable: "problem.title",
+        input: "search",
+        items: "problems",
+        id: "id",
+        name: "title",
+      },
       description:
         "List problems (things going wrong right now or recently): failing health checks, anomalies, missed (breached) SLOs, disconnected satellites and more. Default: open, recovering and flapping problems. Filter by state, kind (ids from {{tool:problems.listProblemKinds}}), systems (ids from {{tool:catalog.listSystems}}), environment, a since time for closed ones, withoutSystem for problems not tied to a system, and changedSince for problems that opened, recovered, escalated or started flapping since a time. Each row has the permalink href. A row with backfilled true already existed when Checkstack first saw it: call its openedAt \"first seen\", not when it started.",
     },

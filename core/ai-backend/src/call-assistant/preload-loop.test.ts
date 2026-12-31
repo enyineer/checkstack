@@ -72,7 +72,7 @@ interface ToolFake {
   rules?: string[];
 }
 
-type Fake = "systems" | "situation" | "oncall" | "problem";
+type Fake = "problems" | "systems" | "situation" | "oncall" | "problem";
 
 function setup({
   model = frugalModel,
@@ -162,6 +162,28 @@ function setup({
     meta: { callAssistantFacts: { systemId: "system" } },
   });
   add({
+    id: "problems_listProblems",
+    fake: tools.problems,
+    input: z.object({ search: z.string().optional() }),
+    result: {
+      note: "PROBLEMS-RESULT",
+      problems: [
+        { id: PROBLEM_ID, title: "P95 above normal on Webshop" },
+        { id: "prb-other-0000", title: "Avg above normal on Webshop" },
+      ],
+    },
+    meta: {
+      callAssistantNameLookup: {
+        fact: "problem",
+        variable: "problem.title",
+        input: "search",
+        items: "problems",
+        id: "id",
+        name: "title",
+      },
+    },
+  });
+  add({
     id: "problems_getProblem",
     fake: tools.problem,
     input: z.object({ id: z.string() }),
@@ -224,12 +246,16 @@ function ask({
   callId = "call-1",
   timeZone = "Europe/Berlin" as string | null,
   systemName = "Webshop",
+  problemTitle = "",
 } = {}) {
   let read: (() => unknown) | undefined;
   return {
     connectionId: "c",
     transcript,
-    variables: { "system.name": systemName },
+    variables: {
+      "system.name": systemName,
+      ...(problemTitle ? { "problem.title": problemTitle } : {}),
+    },
     history: [],
     locale: "de",
     allowedActions: ["acknowledge"] as const,
@@ -476,6 +502,41 @@ describe("a call without ids", () => {
   });
 });
 
+describe("a call that only knows the title of its problem", () => {
+  // Without it, the assistant once gave the start of another anomaly.
+  it("reads exactly that problem ahead", async () => {
+    const { engine, requests, ran } = setup();
+    await engine.respond(
+      ask({ facts: null, problemTitle: "P95 above normal on Webshop" }),
+    );
+    expect(ran).toContainEqual({
+      tool: "problems_getProblem",
+      input: { id: PROBLEM_ID },
+      user: "alice",
+    });
+    expect(promptOf(requests[0]!)).toContain("PROBLEM-RESULT");
+    expect(requests).toHaveLength(1);
+  });
+
+  it("reads no problem when two have the title", async () => {
+    const title = "P95 above normal on Webshop";
+    const { engine, ran } = setup({
+      tools: {
+        problems: {
+          run: async () => ({
+            problems: [
+              { id: "a", title },
+              { id: "b", title },
+            ],
+          }),
+        },
+      },
+    });
+    await engine.respond(ask({ facts: null, problemTitle: title }));
+    expect(toolsRan(ran)).not.toContain("problems_getProblem");
+  });
+});
+
 describe("the next turn of the same call", () => {
   it("reuses what was read, within a minute", async () => {
     let now = NOW.getTime();
@@ -534,6 +595,7 @@ describe("the rules of the call", () => {
     expect(prompt).toContain("laut den Daten");
     expect(prompt).toContain("according to the data");
     expect(prompt).toContain("system.issues");
+    expect(prompt).toContain("is not the start of this one");
     expect(prompt).toContain('This call is about the system \\"Webshop\\"');
   });
 });
