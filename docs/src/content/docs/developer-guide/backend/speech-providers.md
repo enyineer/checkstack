@@ -162,7 +162,7 @@ interface SpeechStream {
 ```
 
 - `push` never waits; the audio is in the request's `format`, in order. A model that needs another rate resamples across pieces with `createStreamingUpsampler`.
-- Report `onEndOfTurn` only when the words form a finished sentence. `atMs` is the position in the pushed audio it was judged at; the phone provider ignores a judgement about an earlier pause.
+- Report `onEndOfTurn` only when the words form a finished sentence. `atMs` is the position in the pushed audio it was judged at; the phone provider ignores a judgment about an earlier pause.
 - Keep `transcribe` working: it is the fallback.
 
 A phone provider uses `SpeechTranscriber.openStream`, which works with every engine. It keeps the audio and transcribes the whole recording at `finish` when the engine cannot stream, when too many streams are open, or when a stream fails at any point. The SIP provider opens it when the caller starts to speak, ends the answer after half a second of quiet instead of 0.9 s when the engine reports the end of turn, and never changes the longest answer. A pressed key ends listening at once.

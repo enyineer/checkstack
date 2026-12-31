@@ -1123,7 +1123,7 @@ describe("ActiveSipCall.listen: recording a spoken answer from real RTP", () => 
     await call.hangup();
   }, 15_000);
 
-  it("ignores a judgement about an earlier pause", async () => {
+  it("ignores a judgment about an earlier pause", async () => {
     // Judged when 100 ms of audio were in, but the caller spoke for 600 ms.
     const { active, call } = await answered();
     const { openStream } = listener();
