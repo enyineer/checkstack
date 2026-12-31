@@ -223,6 +223,7 @@ function mapRunRow({
     contextKey: row.contextKey,
     subject: row.subject === null ? null : normalizeRunSubject(row.subject),
     status: row.status as AutomationRun["status"],
+    ...(row.queuedAt ? { queuedAt: row.queuedAt } : {}),
     errorMessage: row.errorMessage ?? undefined,
     ...problem,
     startedAt: row.startedAt,
@@ -1157,6 +1158,8 @@ export function createAutomationRouter(deps: RouterDeps) {
         return updated.length > 0;
       });
       if (!cancelled) return { success: true };
+      // Runs waiting behind it may start now (`queued` mode).
+      await dispatchDeps.requestQueueDrain?.({ automationId: run.automationId });
 
       await signalService.broadcast({
         signal: AUTOMATION_RUN_COMPLETED,

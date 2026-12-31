@@ -99,6 +99,7 @@ export function startStalledSweeper(
     await sweepExpiredWindowEvents(args);
     await sweepStaleLatches(args);
     await sweepStalledRuns(args, staleMs);
+    await sweepQueuedRuns(args);
   };
 
   let running: Promise<void> | undefined;
@@ -173,6 +174,17 @@ async function sweepStalledRuns(
         `automation sweeper failed to recover ${runId}: ${extractErrorMessage(error)}`,
       );
     }
+  }
+}
+
+/**
+ * Waiting runs (`queued` mode) whose start got lost: the job was not enqueued,
+ * or the pod died between the end of a run and the next one. Only asks; the
+ * queue job starts them, so a long run never holds up the sweep.
+ */
+async function sweepQueuedRuns({ deps }: StalledSweeperArgs): Promise<void> {
+  for (const automationId of await deps.runStore.findAutomationsWithQueuedRuns()) {
+    await deps.requestQueueDrain?.({ automationId });
   }
 }
 

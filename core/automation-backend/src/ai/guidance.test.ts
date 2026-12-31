@@ -33,6 +33,8 @@ function buildGuidance() {
     "automation.searchTargetOptions",
     "automation.previewTarget",
     "automation.listArtifacts",
+    "automation.listRuns",
+    "automation.cancelRun",
   ]) {
     registry.register({
       id: name,

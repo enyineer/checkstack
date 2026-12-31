@@ -1,11 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import { resolveJobNames, type WorkerSpec } from "@checkstack/backend-api";
 import { DELAY_QUEUE_NAME, STEP_RETRY_QUEUE_NAME, WAIT_TIMEOUT_QUEUE_NAME } from "./dispatch/engine";
+import { QUEUE_DRAIN_QUEUE_NAME } from "./dispatch/run-queue";
 import { DWELL_QUEUE_NAME } from "./dispatch/dwell";
 import { DISPATCH_QUEUE_NAME } from "./dispatch/stage2-dispatch";
 import {
   delayResumeWorker,
-  stepRetryWorker,
+  stepRetryWorker, queuedRunStartWorker,
   dispatchRunWorker,
   dwellFireWorker,
   waitTimeoutWorker,
@@ -17,6 +18,7 @@ describe("dispatch workers consume the queues the engine enqueues on", () => {
   const cases: Array<{ worker: WorkerSpec; queue: string }> = [
     { worker: delayResumeWorker, queue: DELAY_QUEUE_NAME },
     { worker: stepRetryWorker, queue: STEP_RETRY_QUEUE_NAME },
+    { worker: queuedRunStartWorker, queue: QUEUE_DRAIN_QUEUE_NAME },
     { worker: dwellFireWorker, queue: DWELL_QUEUE_NAME },
     { worker: waitTimeoutWorker, queue: WAIT_TIMEOUT_QUEUE_NAME },
     { worker: dispatchRunWorker, queue: DISPATCH_QUEUE_NAME },

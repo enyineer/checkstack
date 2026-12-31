@@ -14,6 +14,14 @@ import type {
   AutomationDefinition,
   RunSubject,
 } from "@checkstack/automation-common";
+import type { Actor } from "@checkstack/common";
+
+/** `automation_runs.queued_event`. */
+export interface QueuedRunEvent {
+  actor: Actor;
+  /** The service account the event was admitted for. */
+  runAsApplicationId: string | null;
+}
 
 /**
  * Automations — top-level entity. The `definition` column holds the full
@@ -127,8 +135,20 @@ export const automationRuns = pgTable(
     errorMessage: text("error_message"),
     startedAt: timestamp("started_at").defaultNow().notNull(),
     finishedAt: timestamp("finished_at"),
+    /**
+     * When a `queued` mode run arrived while another run was active (database
+     * clock, UTC). The waiting runs of a bucket start in this order; status
+     * `pending` marks them. Null for runs that never waited.
+     */
+    queuedAt: timestamp("queued_at"),
+    /** What a waiting run needs to start that no other column keeps. */
+    queuedEvent: jsonb("queued_event").$type<QueuedRunEvent>(),
   },
   (t) => ({
+    /** The waiting runs (`queued` mode): the next one of a bucket. */
+    queuedIdx: index("automation_runs_queued_idx")
+      .on(t.automationId, t.contextKey, t.queuedAt)
+      .where(sql`${t.status} = 'pending'`),
     automationIdx: index("automation_runs_automation_idx").on(
       t.automationId,
       t.startedAt,

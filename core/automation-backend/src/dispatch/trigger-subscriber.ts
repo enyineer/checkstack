@@ -32,7 +32,12 @@ import type {
 } from "@checkstack/automation-backend-api";
 import { evaluate, parseCondition } from "@checkstack/template-engine";
 
-import { prepareRun, resumeRun } from "./engine";
+import { prepareRun, resumeRun, type PreparedRun } from "./engine";
+import {
+  concurrencyLockKey,
+  concurrencyScopeKey,
+  queueFullReason,
+} from "./run-queue";
 import { forEachSettled } from "./for-each-settled";
 import { loadAutomation } from "./load-automation";
 import { resolveRunSubject } from "./run-subject";
@@ -1157,14 +1162,10 @@ async function respectConcurrencyMode(
     problem: args.problem,
   });
 
-  // Per the automation's concurrency scope, the active-run bucket is
-  // either the whole automation (`undefined` → no context filter) or just
-  // the incoming context key. Passing `undefined` keeps the original
-  // per-automation behavior for the default scope.
-  const scopeKey =
-    args.automation.definition.concurrency_scope === "context_key"
-      ? args.contextKey
-      : undefined;
+  const scopeKey = concurrencyScopeKey({
+    definition: automation.definition,
+    contextKey: args.contextKey,
+  });
 
   // Serialize the check-then-create. Without a lock, two concurrent fires
   // (two trigger events, a dwell-fire racing a fresh fire, or two pods) can
@@ -1173,14 +1174,19 @@ async function respectConcurrencyMode(
   // it doesn't serialize unrelated automations or distinct context keys, and it
   // ends with the insert: a run that executes is an active run the next event
   // sees, and a lock held that long would exhaust the lock connections.
-  const lockKey = `automation.concurrency:${automation.id}:${
-    scopeKey ?? "@@all"
-  }`;
-  const create = () => createRunIfAllowed({ args, scopeKey, create: prepared.create });
-  const runId = await (deps.withConcurrencyLock
+  const lockKey = concurrencyLockKey({ automationId: automation.id, scopeKey });
+  const create = () => createRunIfAllowed({ args, scopeKey, prepared });
+  const created = await (deps.withConcurrencyLock
     ? deps.withConcurrencyLock(lockKey, create)
     : create());
-  if (runId === undefined) return;
+  if (created === undefined) return;
+  if (created.kind === "queued") {
+    // After the lock: the run before it may have ended meanwhile.
+    await deps.requestQueueDrain?.({ automationId: automation.id });
+    return;
+  }
+  if (created.kind === "skipped") return;
+  const { runId } = created;
   try {
     await prepared.execute({ runId });
   } catch (error) {
@@ -1191,16 +1197,23 @@ async function respectConcurrencyMode(
   }
 }
 
+type CreatedRun =
+  | { kind: "started"; runId: string }
+  /** Waits for the run before it. */
+  | { kind: "queued" }
+  /** Recorded as skipped: too many already wait. */
+  | { kind: "skipped" };
+
 /** Create the run unless the mode says no. Runs under the concurrency lock. */
 async function createRunIfAllowed({
   args,
   scopeKey,
-  create,
+  prepared,
 }: {
   args: RespectConcurrencyArgs;
   scopeKey: string | null | undefined;
-  create: () => Promise<string>;
-}): Promise<string | undefined> {
+  prepared: PreparedRun;
+}): Promise<CreatedRun | undefined> {
   const { id: automationId, definition } = args.automation;
   // Before the mode: `restart` would cancel the very run this delivery started.
   if (
@@ -1215,6 +1228,8 @@ async function createRunIfAllowed({
     );
     return;
   }
+  let queued = false;
+  let full: string | undefined;
   switch (args.problem === undefined ? definition.mode : undefined) {
     case "single": {
       const active = await args.deps.runStore.hasActiveRun(
@@ -1243,15 +1258,16 @@ async function createRunIfAllowed({
       break;
     }
     case "queued": {
-      // v1: queued behaves like parallel within max_runs. Real FIFO
-      // queueing requires its own coordination queue, which we add in a
-      // follow-up. Behavior stays correct (no double-fire) under the
-      // existing work-queue mode.
-      const count = await args.deps.runStore.countActiveRuns(
-        automationId,
-        scopeKey,
-      );
-      if (count >= definition.max_runs) return;
+      // One run of a bucket at a time. Runs that wait count as active, so a
+      // new event cannot pass them.
+      queued = await args.deps.runStore.hasActiveRun(automationId, scopeKey);
+      if (queued) {
+        full = await queueFullReason({
+          runStore: args.deps.runStore,
+          automationId,
+          scopeKey,
+        });
+      }
       break;
     }
     case "restart": {
@@ -1270,7 +1286,15 @@ async function createRunIfAllowed({
   }
 
   try {
-    return await create();
+    if (full !== undefined) {
+      await prepared.skip({ reason: full });
+      return { kind: "skipped" };
+    }
+    if (queued) {
+      await prepared.enqueue();
+      return { kind: "queued" };
+    }
+    return { kind: "started", runId: await prepared.create() };
   } catch (error) {
     if (!(error instanceof DwellGoneError)) throw error;
     args.deps.logger.debug(`Skipping trigger for ${automationId}: ${error.message}`);

@@ -59,6 +59,15 @@ export const waitTimeoutWorker = {
   },
 } satisfies WorkerSpec;
 
+/** Starts the runs that waited for the run before them (`queued` mode). */
+export const queuedRunStartWorker = {
+  id: "queue-drain",
+  label: "Start a waiting automation run",
+  // What waits is in the database; a late job starts what still waits.
+  staleAfterSeconds: "never",
+  retries: 3,
+} satisfies WorkerSpec;
+
 /** Runs each Stage-2 dispatch job enqueued by Stage-1 routing. */
 export const dispatchRunWorker = {
   id: "dispatch-run",

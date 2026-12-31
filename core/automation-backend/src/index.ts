@@ -1,3 +1,8 @@
+import {
+  createQueueDrainRequester,
+  createQueueDrainWorker,
+  withQueuedRunCleanup,
+} from "./dispatch/run-queue";
 import { notificationResourceAccessExtensionPoint } from "@checkstack/notification-backend-api";
 import { hostServices } from "@checkstack/backend-api/host";
 import { createTriggerConfigReader } from "./trigger-config-reader";
@@ -603,11 +608,19 @@ export default createBackendPlugin({
         // run-state scope snapshot, artifact data, AND run-originated entity
         // writes) masks before write.
         const artifactStore = createArtifactStore(database, secretRegistry);
+        const requestQueueDrain = createQueueDrainRequester({
+          queueManager,
+          runStore: () => runStore,
+          logger,
+        });
         const runStore = createRunStore(
           database,
           logger,
           secretRegistry,
           ({ runId, automationId, contextKey, systemIds, status, errorMessage, triggerEventId }) => {
+            // A run that ended may have runs waiting behind it (`queued` mode).
+            const ended = status !== "pending" && status !== "running" && status !== "waiting";
+            if (ended) void requestQueueDrain({ automationId });
             // A finished run opens or closes its automation's "Automation
             // failing" problem (best-effort: never fails the run).
             if (status === "success" || status === "failed") {
@@ -622,7 +635,7 @@ export default createBackendPlugin({
               });
             }
             // A finished run may add or clear an automation issue on Home.
-            if (status !== "running" && status !== "waiting") {
+            if (ended) {
               triageRunNotifier.notify(systemIds.length > 0 ? { systemIds } : {});
             }
             // Refreshes the recent runs of every system the run is about. Bound
@@ -643,9 +656,12 @@ export default createBackendPlugin({
         // drops them when an automation's trigger changes or it is disabled.
         const latchStore = createLatchStore(database);
         const latchCleanedStore = withOutcomeLatchCleanup({
-          store: withActionConfigSecrets({
-            store: createAutomationStore(database, logger),
-            secrets: actionConfigSecrets,
+          store: withQueuedRunCleanup({
+            store: withActionConfigSecrets({
+              store: createAutomationStore(database, logger),
+              secrets: actionConfigSecrets,
+            }),
+            runStore,
           }),
           latchStore,
           logger,
@@ -814,6 +830,7 @@ export default createBackendPlugin({
           dwellStore,
           windowStore,
           queueManager,
+          requestQueueDrain,
           // Sensing-layer scope pre-resolution reads live health state
           // through this client. forPlugin is lazy; the actual RPC only
           // fires at evaluation time. NOTE: this is the trusted client used
@@ -1278,6 +1295,9 @@ export default createBackendPlugin({
             logger,
           }),
         );
+
+        // Starts the runs that waited for the run before them (`queued` mode).
+        env.registerWorker(createQueueDrainWorker({ deps, automationStore: store }));
 
         // Stage-2 dispatch fan-out: the consumer that runs each per-run
         // dispatch job enqueued by Stage-1 routing (reason: trigger →

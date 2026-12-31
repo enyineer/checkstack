@@ -4,6 +4,7 @@
  * These are kept private to `automation-backend` — public API lives in
  * `@checkstack/automation-common` and the package's index re-exports.
  */
+import type { QueuedRunEvent } from "../schema";
 import type { ServiceRef, RpcClient } from "@checkstack/backend-api";
 import type { ReadScope, Logger } from "@checkstack/common";
 import type {
@@ -168,6 +169,12 @@ export interface DispatchDeps {
    * unserialized check (correct under a single in-process caller).
    */
   withConcurrencyLock?: <T>(key: string, fn: () => Promise<T>) => Promise<T>;
+  /**
+   * Ask that the waiting runs of an automation are looked at (a run ended, or
+   * one was added). Cheap when nothing waits. Optional for harnesses; the
+   * sweeper is the backstop.
+   */
+  requestQueueDrain?: (args: { automationId: string }) => Promise<void>;
   /**
    * Outcome-trigger runtime (target membership, edge, behavior, latches).
    * Optional so harnesses without outcomes omit it; outcome triggers then
@@ -363,6 +370,31 @@ export interface RunStore {
     contextKey?: string | null,
   ): Promise<string[]>;
 
+  // Waiting runs (`queued` mode). Like the other reads, an omitted
+  // `contextKey` means the whole automation.
+  countQueuedRuns(automationId: string, contextKey?: string | null): Promise<number>;
+  /** The context keys that have waiting runs. */
+  listQueuedContextKeys(automationId: string): Promise<Array<string | null>>;
+  /** The waiting run that arrived first. */
+  nextQueuedRun(args: {
+    automationId: string;
+    contextKey?: string | null;
+  }): Promise<QueuedRun | undefined>;
+  /**
+   * Start a waiting run: `pending` becomes `running` together with its initial
+   * state. False when it no longer waits (canceled, or started elsewhere).
+   */
+  claimQueuedRun(args: {
+    runId: string;
+    startedAt: Date;
+    triggerPayload: Record<string, unknown>;
+    triggerPayloadVersion: number;
+    initialState: { owner: string; scopeSnapshot: Record<string, unknown> };
+  }): Promise<boolean>;
+  /** Cancel every waiting run of an automation. Returns how many there were. */
+  cancelQueuedRuns(args: { automationId: string; reason: string }): Promise<number>;
+  findAutomationsWithQueuedRuns(): Promise<string[]>;
+
   // Steps
   createStep(input: CreateStepInput): Promise<string>;
   updateStep(
@@ -445,6 +477,16 @@ export interface CreateRunInput {
   initialState?: { owner: string; scopeSnapshot: Record<string, unknown> };
   /** The systems the run is about, resolved at run start (see `resolveRunSubject`). Default: empty. */
   subject?: RunSubject;
+  /** Insert the run as waiting (`pending`) behind the active one (`queued` mode). */
+  queued?: QueuedRunEvent;
+  /** Insert the run as already ended (`skipped`) and say why. */
+  skipped?: string;
+}
+
+/** A run waiting for the run before it. */
+export interface QueuedRun extends LoadedRun {
+  triggerPayloadVersion: number;
+  queuedEvent: QueuedRunEvent | null;
 }
 
 /** The dwell a run was to be started for has been fired or canceled already. */

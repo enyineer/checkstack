@@ -49,6 +49,7 @@
  *      Intentional waits inside parallel branches use the wait-lock
  *      resume path and are unaffected.
  */
+import { migrateTriggerPayload } from "./trigger-payload-version";
 import { expireRun, isTooLate } from "./staleness";
 import {
   assertOwned,
@@ -94,6 +95,7 @@ import {
 import { NoSubjectStopError } from "../outcomes/outcome-condition-inspect";
 import {
   extractErrorMessage,
+  SYSTEM_ACTOR,
   type Actor,
 } from "@checkstack/common";
 import type {
@@ -152,6 +154,7 @@ import {
   HEALTH_ENTITY_KIND,
 } from "./wake-refs";
 import {
+  entityOfPayload,
   eventReadProblems,
   resolveRunAsAccount,
   RUN_AS_DELETED_ERROR,
@@ -167,6 +170,7 @@ import {
   type LoadedAutomation,
   type LoadedRun,
   type LoadedWaitLock,
+  type QueuedRun,
   type SequenceOutcome,
   type StepOutcome,
 } from "./types";
@@ -367,6 +371,10 @@ export interface DispatchTriggerArgs {
 export interface PreparedRun {
   /** Insert the run. Short, so it can happen under the concurrency lock. */
   create: () => Promise<string>;
+  /** Insert the run as waiting for the run before it (`queued` mode). */
+  enqueue: () => Promise<string>;
+  /** Insert the run as skipped, saying why. */
+  skip: (args: { reason: string }) => Promise<string>;
   /** Execute the created run until it ends or suspends. */
   execute: (args: { runId: string }) => Promise<{ runId: string; status: string }>;
 }
@@ -408,19 +416,23 @@ export async function prepareRun(
   const problem = refusal ?? args.problem;
   if (problem) {
     // The run says why nothing happened, without an event it may not know.
+    const create = () =>
+      deps.runStore.createRun({
+        automationId: args.automation.id,
+        triggerId: args.triggerId,
+        triggerEventId: args.triggerEventId,
+        triggerPayload: refusal ? {} : args.payload,
+        triggerPayloadVersion: trigger?.payloadVersion ?? 1,
+        contextKey: refusal ? null : args.contextKey,
+        dispatchKey: args.dispatchKey,
+        dwellId: args.dwellId,
+        subject: EMPTY_RUN_SUBJECT,
+      });
     return {
-      create: () =>
-        deps.runStore.createRun({
-          automationId: args.automation.id,
-          triggerId: args.triggerId,
-          triggerEventId: args.triggerEventId,
-          triggerPayload: refusal ? {} : args.payload,
-          triggerPayloadVersion: trigger?.payloadVersion ?? 1,
-          contextKey: refusal ? null : args.contextKey,
-          dispatchKey: args.dispatchKey,
-          dwellId: args.dwellId,
-          subject: EMPTY_RUN_SUBJECT,
-        }),
+      create,
+      // A run that only records a problem never waits and is never skipped.
+      enqueue: create,
+      skip: create,
       execute: async ({ runId }) => {
         await deps.runStore.updateRunStatus(runId, "failed", problem);
         return { runId, status: "failed" };
@@ -468,20 +480,32 @@ export async function prepareRun(
     automation: args.automation,
   });
   const execution = newExecution({ rootScope: scope });
+  const runInput = {
+    automationId: args.automation.id,
+    triggerId: args.triggerId,
+    triggerEventId: args.triggerEventId,
+    triggerPayload: args.payload,
+    triggerPayloadVersion: trigger?.payloadVersion ?? 1,
+    contextKey: args.contextKey,
+    dispatchKey: args.dispatchKey,
+    dwellId: args.dwellId,
+    subject,
+  };
   return {
     create: () =>
       deps.runStore.createRun({
-        automationId: args.automation.id,
-        triggerId: args.triggerId,
-        triggerEventId: args.triggerEventId,
-        triggerPayload: args.payload,
-        triggerPayloadVersion: trigger?.payloadVersion ?? 1,
-        contextKey: args.contextKey,
-        dispatchKey: args.dispatchKey,
-        dwellId: args.dwellId,
-        subject,
+        ...runInput,
         initialState: { owner: execution.owner, scopeSnapshot: scope },
       }),
+    enqueue: () =>
+      deps.runStore.createRun({
+        ...runInput,
+        queued: {
+          actor: args.actor ?? SYSTEM_ACTOR,
+          runAsApplicationId: args.automation.runAs,
+        },
+      }),
+    skip: ({ reason }) => deps.runStore.createRun({ ...runInput, skipped: reason }),
     execute: ({ runId }) =>
       executeRun({
         deps,
@@ -503,6 +527,104 @@ export async function prepareRun(
         },
       }),
   };
+}
+
+/**
+ * Start a run that waited (`queued` mode). `claim` turns it from waiting into
+ * running and is short, so it happens under the concurrency lock; `execute`
+ * reads the live state as of now and walks the actions. Undefined when the run
+ * no longer waits. A pod that dies in between leaves a running run with its
+ * state, which the stalled sweeper continues.
+ */
+export async function claimQueuedRun(
+  deps: DispatchDeps,
+  { automation, run }: { automation: LoadedAutomation; run: QueuedRun },
+): Promise<{ execute: () => Promise<void> } | undefined> {
+  const startedAt = new Date();
+  const trigger = deps.registries.triggers.getTrigger(run.triggerEventId);
+  // Stored at arrival; an upgrade may have moved the schema on since.
+  const payload = await migrateTriggerPayload({
+    triggers: deps.registries.triggers,
+    eventId: run.triggerEventId,
+    payload: run.triggerPayload,
+    storedVersion: run.triggerPayloadVersion,
+  });
+  const scope = buildInitialScope({
+    triggerId: run.triggerId,
+    triggerEventId: run.triggerEventId,
+    payload,
+    actor: run.queuedEvent?.actor,
+    startedAt,
+    subject: run.subject ?? undefined,
+  });
+  // What the run before it produced is what this one builds on.
+  await seedContextArtifacts({
+    scope,
+    deps,
+    automationId: automation.id,
+    contextKey: run.contextKey,
+  });
+  const owner = crypto.randomUUID();
+  const claimed = await deps.runStore.claimQueuedRun({
+    runId: run.id,
+    startedAt,
+    triggerPayload: payload,
+    triggerPayloadVersion: trigger?.payloadVersion ?? run.triggerPayloadVersion,
+    initialState: { owner, scopeSnapshot: scope },
+  });
+  if (!claimed) return;
+  const started = { ...run, status: "running", startedAt, triggerPayload: payload };
+  return {
+    execute: () => executeClaimedRun({ deps, automation, run: started, owner, trigger }),
+  };
+}
+
+async function executeClaimedRun({
+  deps,
+  automation,
+  run,
+  owner,
+  trigger,
+}: {
+  deps: DispatchDeps;
+  automation: LoadedAutomation;
+  run: QueuedRun;
+  owner: string;
+  trigger: RegisteredTrigger | undefined;
+}): Promise<void> {
+  const runId = run.id;
+  const runAs = await resolveRunAsAccount({ deps, runAs: automation.runAs });
+  const payload = run.triggerPayload;
+  const refusal = await runAsRefusal({ deps, runAs, trigger, payload });
+  if (refusal) {
+    await endRun({ deps, runId, status: "failed", errorMessage: refusal });
+    return;
+  }
+  // Admitted at arrival for that account; another one must be able to read it too.
+  if (
+    runAs.state === "found" &&
+    automation.runAs !== run.queuedEvent?.runAsApplicationId
+  ) {
+    const problems = await eventReadProblems({
+      deps,
+      trigger,
+      payload,
+      entity: await entityOfPayload({ deps, trigger, payload }),
+      runAsAccess: runAs.access,
+    });
+    if (problems.length > 0) {
+      await endRun({
+        deps,
+        runId,
+        status: "failed",
+        errorMessage: `The service account may not read the event this run waited with: ${problems.join(" ")}`,
+      });
+      return;
+    }
+  }
+  const ctx = await openExecution({ deps, run, automation, owner, runAs });
+  if (!ctx) return;
+  await executeRun({ deps, ctx: { ...ctx, resuming: false } });
 }
 
 /**

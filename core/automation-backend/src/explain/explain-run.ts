@@ -129,7 +129,7 @@ const VERDICT_BY_RESULT: Record<
   failed: "failed",
   cancelled: "cancelled",
   running: "running",
-  pending: "running",
+  pending: "waiting",
   waiting: "waiting",
   skipped: "skipped",
 };
@@ -291,6 +291,9 @@ function headline({
       return failed.length > 0
         ? `The run is waiting. ${countLabel({ count: failed.length, singular: "step" })} failed so far.`
         : "The run is waiting.";
+    }
+    case "pending": {
+      return "Waiting for the run before it. It starts when that run ends.";
     }
     case "skipped": {
       return "The run was skipped and did nothing.";

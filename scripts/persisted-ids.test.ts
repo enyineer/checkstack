@@ -50,6 +50,7 @@ import {
   builtinTriggerWorker,
   delayResumeWorker,
   stepRetryWorker,
+  queuedRunStartWorker,
   dispatchRunWorker,
   dwellFireWorker,
   runRetentionJob,
@@ -320,6 +321,14 @@ const EXPECTED_JOBS: ExpectedJob[] = [
     queue: "automation-step-retry",
     group: "automation-step-retry-worker",
     jobId: "automation-step-retry",
+    retries: 3,
+  },
+  {
+    pluginId: "automation",
+    spec: queuedRunStartWorker,
+    queue: "automation-queue-drain",
+    group: "automation-queue-drain-worker",
+    jobId: "automation-queue-drain",
     retries: 3,
   },
   {

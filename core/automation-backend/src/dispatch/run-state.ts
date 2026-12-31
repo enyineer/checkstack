@@ -29,6 +29,7 @@ import { DwellGoneError } from "./types";
 import type {
   CreateRunInput,
   CreateStepInput,
+  QueuedRun,
   CreateWaitLockInput,
   CreateWaitLockWithRefsInput,
   LoadedRun,
@@ -64,7 +65,7 @@ export interface RunChange {
   contextKey: string | null;
   /** Every system the run is or was about. */
   systemIds: string[];
-  status: "running" | "waiting" | "success" | "failed" | "cancelled" | "skipped";
+  status: "pending" | "running" | "waiting" | "success" | "failed" | "cancelled" | "skipped";
   /** The masked run error (terminal changes only). */
   errorMessage?: string | null;
   /** The trigger event that started the run. */
@@ -99,6 +100,17 @@ function activeRunsPredicate(
   return and(...conditions);
 }
 
+/** Waiting runs of this automation; `contextKey` as in {@link activeRunsPredicate}. */
+function queuedRunsPredicate(automationId: string, contextKey?: string | null) {
+  return and(
+    activeRunsPredicate(automationId, contextKey),
+    eq(automationRuns.status, "pending"),
+  );
+}
+
+/** The database's clock, as UTC: arrival order across instances. */
+const queuedNow = sql<Date>`(clock_timestamp() AT TIME ZONE 'UTC')`;
+
 /** Delete what a canceled run could continue from. */
 export async function deleteSuspendedState({
   tx,
@@ -114,6 +126,22 @@ export async function deleteSuspendedState({
   await tx
     .delete(automationRunState)
     .where(inArray(automationRunState.runId, runIds));
+}
+
+function toLoadedRun(row: typeof automationRuns.$inferSelect): LoadedRun {
+  return {
+    id: row.id,
+    automationId: row.automationId,
+    triggerId: row.triggerId,
+    triggerEventId: row.triggerEventId,
+    triggerPayload: row.triggerPayload,
+    contextKey: row.contextKey,
+    subject: row.subject === null ? null : normalizeRunSubject(row.subject),
+    status: row.status,
+    errorMessage: row.errorMessage,
+    startedAt: row.startedAt,
+    finishedAt: row.finishedAt,
+  };
 }
 
 export function createRunStore(
@@ -146,6 +174,8 @@ export function createRunStore(
     async createRun(input: CreateRunInput): Promise<string> {
       const subject = normalizeRunSubject(input.subject);
       const { dwellId, initialState } = input;
+      const status: RunChange["status"] =
+        input.skipped === undefined ? (input.queued ? "pending" : "running") : "skipped";
       const row = await db.transaction(async (tx) => {
         if (dwellId !== undefined) {
           const deleted = await tx
@@ -166,7 +196,12 @@ export function createRunStore(
             dispatchKey: input.dispatchKey,
             subject,
             systemIds: subject.systems,
-            status: "running",
+            status,
+            queuedAt: input.queued ? queuedNow : null,
+            queuedEvent: input.queued ?? null,
+            ...(input.skipped === undefined
+              ? {}
+              : { errorMessage: input.skipped, finishedAt: new Date() }),
           })
           .returning({ id: automationRuns.id });
         if (!inserted) throw new Error("createRun: insert returned no rows");
@@ -191,7 +226,8 @@ export function createRunStore(
         triggerEventId: input.triggerEventId ?? null,
         contextKey: input.contextKey ?? null,
         systemIds: subject.systems,
-        status: "running",
+        status,
+        ...(input.skipped === undefined ? {} : { errorMessage: input.skipped }),
       });
       return row.id;
     },
@@ -264,20 +300,7 @@ export function createRunStore(
         .where(eq(automationRuns.id, runId))
         .limit(1);
       const row = rows[0];
-      if (!row) return undefined;
-      return {
-        id: row.id,
-        automationId: row.automationId,
-        triggerId: row.triggerId,
-        triggerEventId: row.triggerEventId,
-        triggerPayload: row.triggerPayload,
-        contextKey: row.contextKey,
-        subject: row.subject === null ? null : normalizeRunSubject(row.subject),
-        status: row.status,
-        errorMessage: row.errorMessage,
-        startedAt: row.startedAt,
-        finishedAt: row.finishedAt,
-      };
+      return row && toLoadedRun(row);
     },
 
     async updateRunSubject(runId: string, subject: RunSubject): Promise<void> {
@@ -344,6 +367,96 @@ export function createRunStore(
       // The mask sets stay: a canceled run may be in the middle of a step here,
       // whose output is still stored. Its execution drops them when it stops.
       return ids;
+    },
+
+    async countQueuedRuns(automationId, contextKey): Promise<number> {
+      const rows = await db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(automationRuns)
+        .where(queuedRunsPredicate(automationId, contextKey));
+      return rows[0]?.count ?? 0;
+    },
+
+    async listQueuedContextKeys(automationId) {
+      const rows = await db
+        .selectDistinct({ contextKey: automationRuns.contextKey })
+        .from(automationRuns)
+        .where(queuedRunsPredicate(automationId));
+      return rows.map((row) => row.contextKey);
+    },
+
+    async nextQueuedRun({ automationId, contextKey }): Promise<QueuedRun | undefined> {
+      const [row] = await db
+        .select()
+        .from(automationRuns)
+        .where(queuedRunsPredicate(automationId, contextKey))
+        .orderBy(automationRuns.queuedAt, automationRuns.id)
+        .limit(1);
+      return (
+        row && {
+          ...toLoadedRun(row),
+          triggerPayloadVersion: row.triggerPayloadVersion,
+          queuedEvent: row.queuedEvent,
+        }
+      );
+    },
+
+    async claimQueuedRun({
+      runId,
+      startedAt,
+      triggerPayload,
+      triggerPayloadVersion,
+      initialState,
+    }): Promise<boolean> {
+      const claimed = await db.transaction(async (tx) => {
+        const [row] = await tx
+          .update(automationRuns)
+          .set({ status: "running", startedAt, triggerPayload, triggerPayloadVersion })
+          .where(and(eq(automationRuns.id, runId), eq(automationRuns.status, "pending")))
+          .returning({
+            automationId: automationRuns.automationId,
+            contextKey: automationRuns.contextKey,
+            systemIds: automationRuns.systemIds,
+            triggerEventId: automationRuns.triggerEventId,
+          });
+        if (!row) return;
+        await tx.insert(automationRunState).values({
+          runId,
+          scopeSnapshot: initialState.scopeSnapshot,
+          owner: initialState.owner,
+          lastHeartbeatAt: new Date(),
+          updatedAt: new Date(),
+        });
+        return row;
+      });
+      if (!claimed) return false;
+      announce({ runId, status: "running", ...claimed });
+      return true;
+    },
+
+    async cancelQueuedRuns({ automationId, reason }): Promise<number> {
+      const rows = await db
+        .update(automationRuns)
+        .set({ status: "cancelled", errorMessage: reason, finishedAt: new Date() })
+        .where(queuedRunsPredicate(automationId))
+        .returning({
+          runId: automationRuns.id,
+          contextKey: automationRuns.contextKey,
+          systemIds: automationRuns.systemIds,
+          triggerEventId: automationRuns.triggerEventId,
+        });
+      for (const row of rows) {
+        announce({ ...row, automationId, status: "cancelled", errorMessage: reason });
+      }
+      return rows.length;
+    },
+
+    async findAutomationsWithQueuedRuns(): Promise<string[]> {
+      const rows = await db
+        .selectDistinct({ automationId: automationRuns.automationId })
+        .from(automationRuns)
+        .where(eq(automationRuns.status, "pending"));
+      return rows.map((row) => row.automationId);
     },
 
     async createStep(input: CreateStepInput): Promise<string> {

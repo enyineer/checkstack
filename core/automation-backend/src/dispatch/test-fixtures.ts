@@ -30,6 +30,7 @@ import type {
   LoadedDwell,
   LoadedRun,
   LoadedWaitLock,
+  QueuedRun,
   RecordWindowInput,
   RunStore,
   UpsertDwellInput,
@@ -88,6 +89,18 @@ export function createInMemoryRunStore(opts?: {
   const wakeRefs = new Map<string, Set<string>>();
   const onCancel = opts?.onCancel;
   const dispatchKeys = new Set<string>();
+  /** What a waiting run keeps beside its row, in arrival order. */
+  const queuedEvents = new Map<
+    string,
+    Pick<QueuedRun, "queuedEvent" | "triggerPayloadVersion">
+  >();
+  const waiting = (automationId: string, contextKey?: string | null) =>
+    [...runs.values()].filter(
+      (r) =>
+        r.automationId === automationId &&
+        r.status === "pending" &&
+        (contextKey === undefined || r.contextKey === contextKey),
+    );
   let runCounter = 0;
   let stepCounter = 0;
   let lockCounter = 0;
@@ -112,11 +125,17 @@ export function createInMemoryRunStore(opts?: {
         triggerPayload: input.triggerPayload,
         contextKey: input.contextKey,
         subject: input.subject ?? { systems: [] },
-        status: "running",
-        errorMessage: null,
+        status: input.skipped === undefined ? (input.queued ? "pending" : "running") : "skipped",
+        errorMessage: input.skipped ?? null,
         startedAt: new Date(),
-        finishedAt: null,
+        finishedAt: input.skipped === undefined ? null : new Date(),
       });
+      if (input.queued) {
+        queuedEvents.set(id, {
+          queuedEvent: input.queued,
+          triggerPayloadVersion: input.triggerPayloadVersion ?? 1,
+        });
+      }
       if (input.initialState) opts?.onCreate?.({ runId: id, ...input.initialState });
       return id;
     },
@@ -183,6 +202,39 @@ export function createInMemoryRunStore(opts?: {
         onCancel?.(cancelled);
       }
       return cancelled;
+    },
+
+    async countQueuedRuns(automationId, contextKey) {
+      return waiting(automationId, contextKey).length;
+    },
+    async listQueuedContextKeys(automationId) {
+      return [...new Set(waiting(automationId).map((r) => r.contextKey))];
+    },
+    async nextQueuedRun({ automationId, contextKey }) {
+      const [next] = waiting(automationId, contextKey);
+      const event = next && queuedEvents.get(next.id);
+      return next && event && { ...next, ...event };
+    },
+    async claimQueuedRun({ runId, startedAt, triggerPayload, initialState }) {
+      const r = runs.get(runId);
+      if (r?.status !== "pending") return false;
+      Object.assign(r, { status: "running", startedAt, triggerPayload });
+      opts?.onCreate?.({ runId, ...initialState });
+      return true;
+    },
+    async cancelQueuedRuns({ automationId, reason }) {
+      const canceled = waiting(automationId);
+      for (const r of canceled) {
+        Object.assign(r, { status: "cancelled", errorMessage: reason, finishedAt: new Date() });
+      }
+      return canceled.length;
+    },
+    async findAutomationsWithQueuedRuns() {
+      return [
+        ...new Set(
+          [...runs.values()].filter((r) => r.status === "pending").map((r) => r.automationId),
+        ),
+      ];
     },
 
     async createStep(input: CreateStepInput) {
