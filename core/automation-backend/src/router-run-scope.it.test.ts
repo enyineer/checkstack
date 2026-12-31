@@ -61,6 +61,8 @@ let testDb: TestDb<typeof schema>;
 let pool: Pool;
 let router: ReturnType<typeof createAutomationRouter>;
 const context = createMockRpcContext();
+/** Automations whose queue a handler asked to look at. */
+const drainRequests: string[] = [];
 
 // The run handlers never touch the automation store; a stub that throws on
 // every method is a faithful "not used here" (an always-throwing async fn is
@@ -132,6 +134,9 @@ describe.skipIf(!isIntegrationEnabled())(
       );
 
       const { deps: dispatchDeps } = makeDispatchDeps();
+      dispatchDeps.requestQueueDrain = async ({ automationId }) => {
+        drainRequests.push(automationId);
+      };
       const actionRegistry = createActionRegistry();
       // Only used by the runAs bind-authority check, which the run handlers
       // never invoke; the same minimal stub the unit test uses.
@@ -167,6 +172,7 @@ describe.skipIf(!isIntegrationEnabled())(
     });
 
     beforeEach(async () => {
+      drainRequests.length = 0;
       await pool.query(
         `TRUNCATE automation_runs,
                  automation_run_steps,
@@ -238,6 +244,21 @@ describe.skipIf(!isIntegrationEnabled())(
       ).rejects.toThrow(/no longer exists/i);
       // The run was NOT cancelled by the spoofed call.
       expect(await runStatus("run-1")).toBe("running");
+    });
+
+    it("cancelRun asks for the next waiting run, only when it canceled one", async () => {
+      await insertRun({ id: "waiting-run", automationId: AUTOMATION_A, status: "pending" });
+      await insertRun({ id: "over", automationId: AUTOMATION_A, status: "success" });
+      const cancel = (id: string, automationId: string) =>
+        call(router.cancelRun, { id, automationId }, { context });
+
+      await cancel("over", AUTOMATION_A);
+      await expect(cancel("waiting-run", AUTOMATION_B)).rejects.toThrow();
+      expect(drainRequests).toEqual([]);
+
+      await cancel("waiting-run", AUTOMATION_A);
+      expect(await runStatus("waiting-run")).toBe("cancelled");
+      expect(drainRequests).toEqual([AUTOMATION_A]);
     });
 
     // ─── getRunScopeForReplay ────────────────────────────────────────────

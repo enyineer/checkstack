@@ -54,6 +54,8 @@
     "@checkstack/backend": "workspace:*",
     "@checkstack/drizzle-helper": "workspace:*",
     "@checkstack/problems-backend": "workspace:*",
+    "@checkstack/queue-bullmq-backend": "workspace:*",
+    "@checkstack/queue-memory-backend": "workspace:*",
     "@checkstack/scripts": "workspace:*",
     "@checkstack/test-utils-backend": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
