@@ -1799,7 +1799,7 @@ describe("outcome targets", () => {
         { name: "x", status: "enabled", definition: definition({ groups: ["g_web"] }), runAs: "app-test" },
         { context: h.context },
       ),
-    ).rejects.toThrow(/cannot read group "g_web"/);
+    ).rejects.toThrow(/cannot read this group/);
     const created = await call(
       h.router.createAutomation,
       { name: "y", status: "enabled", definition: definition({ groups: ["g_pay"] }), runAs: "app-test" },
@@ -1828,14 +1828,14 @@ describe("outcome targets", () => {
         { id: stored.id, definition: definition({ groups: ["g_pay", "g_other_gone"] }) },
         { context: h.context },
       ),
-    ).rejects.toThrow(/Unknown group "g_other_gone"/);
+    ).rejects.toThrow(/This group no longer exists/);
     await expect(
       call(
         h.router.updateAutomation,
         { id: stored.id, definition: definition({ groups: ["g_web"] }) },
         { context: h.context },
       ),
-    ).rejects.toThrow(/cannot read group "g_web"/);
+    ).rejects.toThrow(/cannot read this group/);
   });
 
   it("listTriggers flags an outcome trigger's aggregate and heldSince support", async () => {

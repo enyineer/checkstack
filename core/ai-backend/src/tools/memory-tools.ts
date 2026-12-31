@@ -293,7 +293,7 @@ export function createMemoryTools({
         recallHint: input.recallHint,
         author: await authorOf({ input, principal, transport }),
       });
-      const where = input.scope === "system" ? `system: ${input.systemId}` : "your preferences";
+      const where = input.scope === "system" ? "about one system" : "your preferences";
       const alwaysInject = input.alwaysInject ?? dup?.alwaysInject ?? false;
       const apply = alwaysInject
         ? " [always applied]"

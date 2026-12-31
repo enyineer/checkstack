@@ -199,7 +199,7 @@ describe("Open problem / Close problem actions", () => {
     const { sim, open, close } = harness();
     const plan = await open.dryRun!({ ...ctx, runId: "run-1", config: openConfig({ title: "Slow", systemId: "sys-1" }) });
     expect(plan.ok).toBe(true);
-    expect(plan.dryRun?.summary).toContain('Would open the problem "Slow" (error) about system sys-1');
+    expect(plan.dryRun?.summary).toContain('Would open the problem "Slow" (error) about this system');
     const closePlan = await close.dryRun!({ ...ctx, runId: "run-1", config: closeConfig({ systemId: "sys-1" }) });
     expect(closePlan.dryRun?.summary).toContain("closing would change nothing");
     expect(sim.problems()).toHaveLength(0);

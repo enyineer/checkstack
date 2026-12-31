@@ -20,7 +20,7 @@
  * `createCallerTargetReader`. Nothing is cached: every call re-reads, so the
  * verdict is the same on every pod.
  */
-import { countLabel, resolveText } from "@checkstack/common";
+import { countLabel, resolveText, noLongerExistsText } from "@checkstack/common";
 import {
   isBuiltinTargetDimension,
   isSubjectTarget,
@@ -115,11 +115,12 @@ const NOUN: Record<string, string> = {
   teams: "team",
 };
 
-export const unreadableTargetMessage = (dimension: TargetDimension, id: string) =>
-  `You cannot read ${NOUN[dimension] ?? dimension} "${id}" (or, for a group, every system in it), so you cannot target it. Pick one you can see, or ask someone who can read it to make this change.`;
+/** The issue's `path` says which entry is meant; the sentence names no id. */
+export const unreadableTargetMessage = (dimension: TargetDimension) =>
+  `You cannot read this ${NOUN[dimension] ?? dimension} (or, for a group, every system in it), so you cannot target it. Pick one you can see, or ask someone who can read it to make this change.`;
 
-export const unknownTargetMessage = (dimension: TargetDimension, id: string) =>
-  `Unknown ${NOUN[dimension] ?? dimension} "${id}". It may have been deleted; pick it again with searchTargetOptions.`;
+export const unknownTargetMessage = (dimension: TargetDimension) =>
+  `${noLongerExistsText({ thing: NOUN[dimension] ?? dimension })} Pick it again with searchTargetOptions.`;
 
 /**
  * Every target id that does not exist or that the caller cannot read, one
@@ -167,11 +168,11 @@ export async function collectTargetReadabilityIssues({
   for (const ref of refs) {
     if (unknown.get(ref.dimension)?.has(ref.id)) {
       if (tolerateUnknownIds?.has(`${ref.dimension}:${ref.id}`)) continue;
-      issues.push({ path: ref.path, message: unknownTargetMessage(ref.dimension, ref.id) });
+      issues.push({ path: ref.path, message: unknownTargetMessage(ref.dimension) });
     } else if (unreadable.get(ref.dimension)?.has(ref.id)) {
       issues.push({
         path: ref.path,
-        message: unreadableTargetMessage(ref.dimension, ref.id),
+        message: unreadableTargetMessage(ref.dimension),
       });
     }
   }

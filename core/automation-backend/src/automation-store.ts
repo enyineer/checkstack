@@ -251,7 +251,11 @@ export function createAutomationStore(
             .set(set)
             .where(eq(automations.id, input.id))
             .returning();
-          if (!row) throw new Error(`update: row ${input.id} not found after update`);
+          if (!row) {
+            throw new Error(noLongerExistsText({ thing: "automation" }), {
+              cause: { automationId: input.id },
+            });
+          }
           const automation = mapToAutomation(row);
           await options?.onWritten?.({ tx: runner as OutboxExecutor, automation });
           return automation;

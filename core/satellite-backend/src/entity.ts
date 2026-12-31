@@ -118,7 +118,7 @@ export function satelliteChangeToPayload(
   const state = changed.next ?? changed.prev;
   if (!state) {
     throw new Error(
-      `satellite-connection change ${changed.id} has neither prev nor next`,
+      "A satellite-connection change has neither prev nor next", { cause: { id: changed.id } }
     );
   }
   return {

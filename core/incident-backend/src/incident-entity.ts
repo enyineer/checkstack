@@ -81,7 +81,7 @@ export function incidentChangeToPayload(
   // A tombstone carries no `next`; it describes the incident as it was.
   const state = changed.next ?? changed.prev;
   if (!state) {
-    throw new Error(`incident change ${changed.id} has neither prev nor next`);
+    throw new Error("A incident change has neither prev nor next", { cause: { id: changed.id } });
   }
   const statusChanged =
     changed.next !== null && changed.changedFields.includes("status");

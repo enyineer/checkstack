@@ -106,7 +106,7 @@ export function catalogLiveSystemChangeToPayload(
   changedFields: CatalogSystemChangedField[];
 } {
   if (changed.next === null) {
-    throw new Error(`catalog-system change ${changed.id} is a tombstone`);
+    throw new Error("A catalog-system change is a tombstone", { cause: { id: changed.id } });
   }
   return {
     systemId: changed.id,
