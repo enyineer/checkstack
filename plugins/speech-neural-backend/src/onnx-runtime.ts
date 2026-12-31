@@ -1,5 +1,5 @@
-import path from "node:path";
 import { effectiveCpuCount } from "@checkstack/voice-backend-api";
+import type { FromModel, ToModel } from "./onnx-protocol";
 
 /**
  * The slice of onnxruntime-web the TTS engines use, behind a seam so tests run
@@ -34,68 +34,71 @@ export function ttsThreads({
   return Math.max(1, Math.min(4, effectiveCpuCount()));
 }
 
-let configuredThreads: number | undefined;
-
-async function openSession({
-  modelPath,
-  threads,
-}: {
-  modelPath: string;
-  threads: number;
-}) {
-  const ort = await import("onnxruntime-web");
-  // The thread count is process-global in onnxruntime-web: the first session fixes it.
-  if (configuredThreads === undefined) {
-    configuredThreads = threads;
-    ort.env.wasm.numThreads = threads;
-    ort.env.wasm.simd = true;
-    const dist = path.join(
-      path.dirname(
-        Bun.resolveSync("onnxruntime-web/package.json", import.meta.dir),
-      ),
-      "dist",
-    );
-    ort.env.wasm.wasmPaths = {
-      mjs: Bun.pathToFileURL(path.join(dist, "ort-wasm-simd-threaded.mjs"))
-        .href,
-      wasm: Bun.pathToFileURL(path.join(dist, "ort-wasm-simd-threaded.wasm"))
-        .href,
-    };
-  }
-  const session = await ort.InferenceSession.create(
-    new Uint8Array(await Bun.file(modelPath).arrayBuffer()),
-    {
-      executionProviders: ["wasm"],
-      enableCpuMemArena: false,
-      enableMemPattern: false,
-      graphOptimizationLevel: "all",
+/**
+ * A runtime whose models each run on a thread of their own, so synthesis never
+ * blocks the server. Releasing a session ends its thread, which also gives its
+ * memory back to the system.
+ */
+export function createWorkerRuntime({
+  entry = new URL("onnx-worker.ts", import.meta.url).href,
+}: { entry?: string } = {}): OnnxRuntime {
+  return {
+    async createSession({ modelPath, threads }) {
+      const worker = new Worker(entry, { type: "module" });
+      const waiting = new Map<
+        number,
+        PromiseWithResolvers<Float32Array | undefined>
+      >();
+      let requests = 0;
+      let broken: Error | undefined;
+      const fail = (error: Error) => {
+        broken = error;
+        for (const request of waiting.values()) request.reject(error);
+        waiting.clear();
+      };
+      worker.addEventListener("message", (event: MessageEvent<FromModel>) => {
+        const message = event.data;
+        const request = waiting.get(message.id);
+        waiting.delete(message.id);
+        if (message.type === "done") request?.resolve(message.wave);
+        else request?.reject(new Error(message.message));
+      });
+      worker.addEventListener("error", (event) => {
+        event.preventDefault();
+        fail(new Error(`The speech model thread failed: ${event.message}`));
+      });
+      worker.addEventListener("close", () =>
+        fail(new Error("The speech model thread ended")),
+      );
+      const ask = (message: ToModel) => {
+        if (broken) return Promise.reject(broken);
+        const request = Promise.withResolvers<Float32Array | undefined>();
+        waiting.set(message.id, request);
+        worker.postMessage(message);
+        return request.promise;
+      };
+      try {
+        await ask({ type: "load", id: ++requests, modelPath, threads });
+      } catch (error) {
+        worker.terminate();
+        throw error;
+      }
+      return {
+        async run({ ids, style, speed }) {
+          const wave = await ask({
+            type: "run",
+            id: ++requests,
+            ids,
+            style,
+            speed,
+          });
+          if (!wave) throw new Error("The speech model returned no audio");
+          return wave;
+        },
+        async release() {
+          worker.terminate();
+        },
+      };
     },
-  );
-  return { ort, session };
+  };
 }
-
-function waveformOf({ output }: { output: Record<string, { data: unknown }> }) {
-  const waveform = output.waveform ?? Object.values(output)[0];
-  if (!waveform) throw new Error("The speech model returned no audio");
-  return Float32Array.from(waveform.data as Float32Array);
-}
-
-export const onnxWebRuntime: OnnxRuntime = {
-  async createSession(args) {
-    const { ort, session } = await openSession(args);
-    return {
-      release: () => session.release(),
-      async run({ ids, style, speed }) {
-        const output = await session.run({
-          input_ids: new ort.Tensor("int64", BigInt64Array.from(ids, BigInt), [
-            1,
-            ids.length,
-          ]),
-          style: new ort.Tensor("float32", style, [1, style.length]),
-          speed: new ort.Tensor("float32", new Float32Array([speed]), [1]),
-        });
-        return waveformOf({ output });
-      },
-    };
-  },
-};

@@ -12,7 +12,7 @@ import {
 import { DEFAULT_PRONUNCIATIONS } from "./default-pronunciations";
 import { ipaToPhonemes, segmentsOf, type SpeechSegment } from "./segments";
 import {
-  onnxWebRuntime,
+  createWorkerRuntime,
   ttsThreads,
   type OnnxRuntime,
   type TtsSession,
@@ -176,7 +176,7 @@ export function createOnnxTtsEngine({
   spec,
   files: lookup,
   missingReason,
-  runtime = onnxWebRuntime,
+  runtime = createWorkerRuntime(),
   phonemize = misakiPhonemize,
   espeakPhonemize,
   threads = ttsThreads(),

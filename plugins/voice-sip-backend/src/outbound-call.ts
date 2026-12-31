@@ -22,6 +22,7 @@ import {
   RtpSession,
   type RtpSessionStats,
 } from "./rtp/session";
+import { OpeningPause } from "./rtp/opening";
 import { buildAudioOffer, parseAudioSdp } from "./sip/sdp";
 import { SipCall } from "./sip/call";
 import {
@@ -126,7 +127,10 @@ export interface Thinking {
   >;
   /** The key pressed during the wait. */
   readonly pressed: string | undefined;
-  /** Fade the sound out; resolves once it is silent. Safe to call twice. */
+  /**
+   * Fade the sound out; resolves once it is silent. A sound that has only just
+   * started is first played long enough to be heard as one. Safe to call twice.
+   */
   stop(): Promise<void>;
 }
 
@@ -137,8 +141,15 @@ export interface ThinkArgs {
   delayMs: number;
 }
 
-/** How long the thinking sound takes to fade away. */
-export const THINKING_FADE_MS = 60;
+/** How long the thinking sound takes to fade away: long enough not to sound cut off. */
+export const THINKING_FADE_MS = 200;
+/**
+ * A started sound plays at least this long before its fade. With the fade that
+ * is one piano note; anything shorter is heard as a glitch.
+ */
+export const THINKING_MIN_MS = 400;
+/** How often the pause after the pick-up is checked. */
+const OPENING_TICK_MS = 20;
 
 /** Audio kept from before the speech was detected, so a soft first syllable is not clipped. */
 const PREROLL_MS = 300;
@@ -159,6 +170,7 @@ export class ActiveSipCall {
   private readonly endListeners = new Set<() => void>();
   private maxTimer: ReturnType<typeof setTimeout> | undefined;
   private cleaned = false;
+  private readonly answeredAt = performance.now();
   /** Resolves when the call is over, whoever ended it. */
   readonly ended: Promise<CallEndReason>;
   private resolveEnded!: (reason: CallEndReason) => void;
@@ -247,22 +259,43 @@ export class ActiveSipCall {
       interrupt = resolve;
     });
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let startedAt = 0;
+    /** A key or the hang-up: the sound goes without waiting. */
+    let cut = false;
+    let release: (() => void) | undefined;
+    const cutShort = () => {
+      cut = true;
+      clearTimeout(timer);
+      release?.();
+    };
     const onKey = (digit: string) => {
       pressed = digit;
+      cutShort();
       void stop();
       interrupt({ reason: "digits", digits: digit });
     };
     const onEnd = () => {
-      clearTimeout(timer);
+      cutShort();
       interrupt({ reason: "hangup" });
     };
-    const stop = async () => {
+    const finish = async () => {
       clearTimeout(timer);
-      if (this.digitListener === onKey) this.digitListener = undefined;
-      this.endListeners.delete(onEnd);
+      const left = startedAt + THINKING_MIN_MS - performance.now();
+      if (playing && !cut && left > 0) {
+        await new Promise<void>((resolve) => {
+          release = resolve;
+          timer = setTimeout(resolve, left);
+        });
+        clearTimeout(timer);
+      }
       if (playing) this.parts.rtp.fadeOut({ ms: THINKING_FADE_MS });
       await playing;
+      // Listened for until the sound is gone, so no key falls in between.
+      if (this.digitListener === onKey) this.digitListener = undefined;
+      this.endListeners.delete(onEnd);
     };
+    let stopping: Promise<void> | undefined;
+    const stop = () => (stopping ??= finish());
     if (this.hasEnded) {
       interrupt({ reason: "hangup" });
     } else {
@@ -271,6 +304,7 @@ export class ActiveSipCall {
       this.endListeners.add(onEnd);
       if (sound) {
         timer = setTimeout(() => {
+          startedAt = performance.now();
           playing = this.parts.rtp.play({ pcm: sound, loop: true });
         }, delayMs);
       }
@@ -296,6 +330,42 @@ export class ActiveSipCall {
       const timer = setTimeout(done, ms);
       this.endListeners.add(done);
     });
+  }
+
+  /**
+   * The pause between the pick-up and the first words: `minMs` after the answer,
+   * longer (up to `maxMs`) while the callee is still speaking. Keys pressed
+   * meanwhile are treated as in any other pause. Resolves early on hangup.
+   */
+  async answerPause({
+    minMs,
+    maxMs,
+  }: {
+    minMs: number;
+    maxMs: number;
+  }): Promise<void> {
+    if (this.hasEnded) return;
+    const opening = new OpeningPause({
+      answeredAt: this.answeredAt,
+      minMs,
+      maxMs,
+    });
+    const unsubscribe = this.parts.rtp.onAudio({
+      listener: ({ samples }) =>
+        opening.push({ samples, nowMs: performance.now() }),
+    });
+    await new Promise<void>((resolve) => {
+      const done = () => {
+        clearInterval(ticker);
+        this.endListeners.delete(done);
+        resolve();
+      };
+      const ticker = setInterval(() => {
+        if (opening.isOver({ nowMs: performance.now() })) done();
+      }, OPENING_TICK_MS);
+      this.endListeners.add(done);
+    });
+    unsubscribe();
   }
 
   /** Play a prompt until it ends or `isOver` says a key or the hangup ended it. */
