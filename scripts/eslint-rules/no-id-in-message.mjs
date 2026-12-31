@@ -47,9 +47,12 @@ const RECORD_OBJECT = new RegExp(`^(?:${RECORDS.filter((r) => !["group", "object
 
 /** The noun a sentence puts right before an id. */
 const NOUNS = `(?:${[...RECORDS.filter((r) => !["object", "entity", "resource", "config", "group", "call"].includes(r)), "status page", "team channel", "health check"].join("|")})`;
-const NOUN_BEFORE = new RegExp(`(?:^|[^\\w.-])${NOUNS}s?(?: found)?(?: with id)?[\\s"'(:#]*$`, "i");
-const NOUN_ANYWHERE = new RegExp(`\\b${NOUNS}s?\\b`, "i");
+const NOUN_BEFORE = new RegExp(String.raw`(?:^|[^\w.-])${NOUNS}s?(?: found)?(?: with id)?[\s"'(:#]*$`, "i");
+const NOUN_ANYWHERE = new RegExp(String.raw`\b${NOUNS}s?\b`, "i");
 const MISSING_AFTER = /^["')]*\s+(?:was |is )?(?:not found|no longer exists|does not exist)/;
+
+/** Lists of readable slugs, never record ids. */
+const SLUG_LISTS = ["ruleids", "pluginids", "capabilityids", "stepids", "nodeids", "fieldids"];
 
 /** Properties whose text a person or an agent reads. */
 const MESSAGE_KEYS = new Set([
@@ -60,6 +63,8 @@ const MESSAGE_VARIABLE = /(?:^|[a-z])(?:message|Message|summary|Summary)$/;
 const MESSAGE_CALLS = new Set(["badRequest", "dryRunProblems", "notFound"]);
 const PROBLEM_LISTS = /(?:problems|issues|errors|warnings)$/i;
 const LOGGERS = /^(logger|log|console)$|Logger$/;
+
+const isText = (side) => side.type === "Literal" && typeof side.value === "string";
 
 /** The id an inserted expression puts into the text, if it is one. */
 function idOf(node) {
@@ -87,7 +92,7 @@ function idOf(node) {
 function isRecordId({ node, before, after, sentence, followsExpression }) {
   const name = leafName(node);
   if (RECORD_ID.test(name)) return true;
-  if (/^[a-z]+Ids$/.test(name) && NOUN_ANYWHERE.test(sentence)) return !/(?:rule|plugin|capability|step|node|field)Ids$/i.test(name);
+  if (/^[a-z]+Ids$/.test(name) && NOUN_ANYWHERE.test(sentence)) return !SLUG_LISTS.some((list) => name.toLowerCase().endsWith(list));
   if (!/^(?:id|ids|uuid)$/.test(name)) return false;
   if (node.type === "MemberExpression" && RECORD_OBJECT.test(leafName(node.object) ?? "")) return true;
   if (NOUN_BEFORE.test(before)) return true;
@@ -123,7 +128,7 @@ function isMessagePosition({ node, words }) {
         return parent.value === current && MESSAGE_KEYS.has(propertyKey(parent));
       }
       case "NewExpression": {
-        return /Error$/.test(leafName(parent.callee) ?? "");
+        return (leafName(parent.callee) ?? "").endsWith("Error");
       }
       case "CallExpression": {
         const callee = strip(parent.callee);
@@ -193,7 +198,6 @@ export const noIdInMessage = {
       },
       BinaryExpression(node) {
         if (node.operator !== "+") return;
-        const isText = (side) => side.type === "Literal" && typeof side.value === "string";
         if (isText(node.left)) check({ node, quasis: [node.left.value, ""], expressions: [node.right] });
         else if (isText(node.right)) check({ node, quasis: ["", node.right.value], expressions: [node.left] });
       },
