@@ -598,9 +598,12 @@ describe.skipIf(!isIntegrationEnabled())(
     const sendContext = ({
       notificationId,
       ackActionId,
+      about,
     }: {
       notificationId: string;
       ackActionId: string;
+      /** More of the notification than the plain alert. */
+      about?: Record<string, unknown>;
     }) =>
       ({
         user: { userId: "alice" },
@@ -612,6 +615,7 @@ describe.skipIf(!isIntegrationEnabled())(
           importance: "critical",
           subjects: [{ kind: "catalog.system", id: "s1", name: "Checkout" }],
           interactive: { acknowledge: { actionId: ackActionId } },
+          ...about,
         },
         strategyConfig: {},
         userConfig: { phoneNumber: "+4915123456789" },
@@ -761,6 +765,36 @@ describe.skipIf(!isIntegrationEnabled())(
       }
       return reported.splice(0);
     }
+
+    it("keeps what the alert knows with the call, and with its redial", async () => {
+      await useScriptedProvider("busy", "answered");
+      await strategy!.send(
+        sendContext({
+          notificationId: "ctx",
+          ackActionId: "handle-ctx",
+          about: {
+            subjects: [
+              { kind: "catalog.system", id: "sys-1", name: "Checkout" },
+            ],
+            references: [{ kind: "problems.problem", id: "p-1" }],
+            timeZone: "Europe/Berlin",
+          },
+        }),
+      );
+      await placeQueuedCalls();
+      await placeQueuedCalls();
+      const context = {
+        facts: { system: "sys-1", problem: "p-1" },
+        scheduleTimeZone: "Europe/Berlin",
+      };
+      const { rows } = await testDb.pool.query(
+        "SELECT attempt, context FROM call_records ORDER BY attempt",
+      );
+      expect(rows).toEqual([
+        { attempt: 1, context },
+        { attempt: 2, context },
+      ]);
+    });
 
     describe("which calls are placed", () => {
       it("does not place a call that waited for more than 15 minutes, and says why", async () => {
@@ -977,6 +1011,7 @@ describe.skipIf(!isIntegrationEnabled())(
                 return { text: "A written summary." };
               },
             }) as never,
+          calleeTimeZone: async () => undefined,
           assistantConnectionId: async () => "connection",
           thinkingSoundEnabled: async () => true,
           enqueue: async () => {},

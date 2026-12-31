@@ -38,6 +38,11 @@ export interface ScheduleStore {
     userId: string;
     quiet: QuietHoursSettings;
   }): Promise<void>;
+  /**
+   * The time zone the person saved with their delivery schedule; undefined
+   * when they never saved one (the default "UTC" says nothing about them).
+   */
+  savedTimeZone(args: { userId: string }): Promise<string | undefined>;
   setChannel(args: {
     userId: string;
     strategyQualifiedId: string;
@@ -113,6 +118,14 @@ export function createScheduleStore({ db }: { db: Db }): ScheduleStore {
         }
       }
       return result;
+    },
+
+    async savedTimeZone({ userId }) {
+      const [row] = await db
+        .select({ timeZone: schema.notificationUserDeliverySettings.timeZone })
+        .from(schema.notificationUserDeliverySettings)
+        .where(eq(schema.notificationUserDeliverySettings.userId, userId));
+      return row?.timeZone;
     },
 
     async setQuietHours({ userId, quiet }) {

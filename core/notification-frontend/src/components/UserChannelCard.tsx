@@ -33,6 +33,7 @@ import {
 import { ChannelIdentityPanel } from "./ChannelIdentityPanel";
 import { ChannelFilterForm } from "./ChannelFilterForm";
 import { channelFilterSummary } from "./channelFilter.logic";
+import { withBrowserTimeZone } from "./userChannel.timeZone";
 
 /** The settings as one string, keys in order, so two equal settings compare equal. */
 function sortedEntries({ value }: { value: Record<string, unknown> }): string {
@@ -103,9 +104,13 @@ export function UserChannelCard({
 }: UserChannelCardProps) {
   const disclosure = useDisclosure();
   const expanded = disclosure.open;
-  const [userConfig, setUserConfig] = useState<Record<string, unknown>>(
-    channel.userConfig ?? {}
-  );
+  const openingConfig = () =>
+    withBrowserTimeZone({
+      schema: channel.userConfigSchema,
+      config: channel.userConfig ?? {},
+    });
+  const [userConfig, setUserConfig] =
+    useState<Record<string, unknown>>(openingConfig);
   // The switch shows what the server has. While a change is being saved it
   // shows the requested value, until the server's state moves or the save fails.
   const [pendingSwitch, setPendingSwitch] = useState<{ value: boolean; before: boolean }>();
@@ -405,7 +410,7 @@ export function UserChannelCard({
               pending={saving}
               blockedReason={configValid ? undefined : "Fill in the required settings."}
               onSave={() => void handleSaveConfig()}
-              onDiscard={() => setUserConfig(channel.userConfig ?? {})}
+              onDiscard={() => setUserConfig(openingConfig())}
             />
             </div>
           )}

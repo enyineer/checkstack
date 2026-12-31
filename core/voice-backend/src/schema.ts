@@ -21,6 +21,7 @@ import type {
   InterpreterState,
   PhoneCheckStage,
 } from "@checkstack/voice-common";
+import type { CallContext } from "./call-context";
 
 /**
  * Call flows. `team_id` is the flow's SCOPE (null = global), fixed at
@@ -88,6 +89,12 @@ export const callRecords = pgTable(
       .$type<Record<string, string>>()
       .notNull()
       .default({}),
+    /**
+     * What the alert behind the call knows besides the spoken variables: the
+     * ids of its system and problem, and the zone of its on-call schedule.
+     * Null for calls stored before it.
+     */
+    context: jsonb("context").$type<CallContext>(),
     /** Acknowledge handle (`notification.interactive.acknowledge.actionId`). */
     ackActionId: text("ack_action_id"),
     strategyQualifiedId: text("strategy_qualified_id"),

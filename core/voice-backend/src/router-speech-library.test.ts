@@ -124,6 +124,7 @@ function setup({
       engine: () => engine,
     }),
     rpcClientAsUser: async () => ({}) as never,
+    calleeTimeZone: async () => undefined,
     instanceName: () => "Checkstack",
     ...extra,
   });

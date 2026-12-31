@@ -26,6 +26,7 @@ function build() {
       }
       return out;
     },
+    savedTimeZone: async () => undefined,
     setQuietHours: async ({ userId, quiet }: { userId: string; quiet: UserSchedule["quiet"] }) => {
       const cur = schedules.get(userId) ?? { quiet, channels: new Map(), filters: new Map() };
       schedules.set(userId, { ...cur, quiet });

@@ -14,6 +14,8 @@ const FORCED = /hourCycle:\s*"h(?:23|12)"|hour12:\s*(?:false|true)|["'`][^"'`\n]
 
 /** Files with a fixed clock that nobody reads as a time of theirs. */
 const EXCEPTIONS: Record<string, string> = {
+  "core/ai-backend/src/call-assistant/instants.ts":
+    "Local times as the model reads them on a phone call.",
   "core/ai-backend/src/prompt-sections.ts": "The current time as the model reads it, with its offset.",
   "core/announcement-frontend/src/pages/announcementEditor.logic.ts":
     "The value format of a browser date and time field; the browser shows it on the viewer's clock.",

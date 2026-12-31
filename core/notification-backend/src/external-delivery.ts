@@ -427,6 +427,10 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
       callFlowId?: string;
       /** The responsible team, for voice channels. */
       teamId?: string;
+      /** Records the message is about, for voice channels; never shown. */
+      references?: NotificationPayload["references"];
+      /** Time zone of the message's subject, for voice channels. */
+      timeZone?: string;
     };
     preparedConfigs: Map<string, PreparedStrategyConfig>;
     qualifiedAction: NotificationPayload["action"];
@@ -525,6 +529,10 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
         ...(notification.stage ? { stage: notification.stage } : {}),
         ...(notification.callFlowId ? { callFlowId: notification.callFlowId } : {}),
         ...(notification.teamId ? { teamId: notification.teamId } : {}),
+        ...(notification.references
+          ? { references: notification.references }
+          : {}),
+        ...(notification.timeZone ? { timeZone: notification.timeZone } : {}),
       };
 
       // Quiet hours / digest: hold the notification instead of sending.

@@ -1,6 +1,7 @@
 import "@checkstack/test-utils-frontend/setup";
 import { afterEach, describe, expect, it } from "bun:test";
 import { act, cleanup, fireEvent, render } from "@checkstack/test-utils-frontend";
+import { browserTimeZone } from "@checkstack/common";
 import { UserChannelCard, type UserDeliveryChannel } from "./UserChannelCard";
 
 afterEach(() => cleanup());
@@ -165,5 +166,35 @@ describe("UserChannelCard switch", () => {
     // Changed elsewhere: the card follows.
     screen.rerender(view(off, nothing));
     expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("false");
+  });
+});
+
+describe("UserChannelCard time zone", () => {
+  it("offers the browser's zone for an empty field and saves it", async () => {
+    const saved: Record<string, unknown>[] = [];
+    const view = render(
+      card({
+        value: channel({
+          userConfig: { nickname: "ops" },
+          userConfigSchema: {
+            type: "object",
+            properties: {
+              nickname: { type: "string", title: "Nickname" },
+              timeZone: { type: "string", title: "Time zone", "x-time-zone": true },
+            },
+          },
+        }),
+        onSaveConfig: async (_id, config) => void saved.push(config),
+      }),
+    );
+    fireEvent.click(view.getByRole("button", { name: "Channel settings" }));
+    await act(async () => {
+      fireEvent.click(
+        await view.findByRole("button", { name: "Save changes" }),
+      );
+    });
+    expect(saved).toEqual([
+      { nickname: "ops", timeZone: browserTimeZone() },
+    ]);
   });
 });

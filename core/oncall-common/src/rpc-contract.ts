@@ -339,6 +339,7 @@ export const oncallContract = {
       effect: "read",
       callAssistant: true,
       callAssistantFirst: true,
+      callAssistantFacts: { systemId: "system" },
       description:
         "Who is on call right now (or at a given time) for one system, with the next handoff and the escalation chain. The system's own attachment wins over its groups', which win over its owning team's. Find the system with {{tool:catalog.listSystems}}.",
     },

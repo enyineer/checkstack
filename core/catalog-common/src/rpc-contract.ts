@@ -196,6 +196,14 @@ export const catalogContract = {
       effect: "read",
       callAssistant: true,
       callAssistantFirst: true,
+      callAssistantNameLookup: {
+        fact: "system",
+        variable: "system.name",
+        input: "query",
+        items: "systems",
+        id: "id",
+        name: "name",
+      },
       id: "catalog.listSystems",
       description:
         "List the systems (services and resources) with their ids and names. Pass query (a case-insensitive name substring) to resolve a system name to the id that other tools require, and limit to cap the rows. For one system's environments, links, contacts and groups use {{tool:catalog.getSystem}} and the related reads it names.",
@@ -284,6 +292,7 @@ export const catalogContract = {
       effect: "read",
       callAssistant: true,
       callAssistantFirst: true,
+      callAssistantFacts: { systemId: "system" },
       description:
         "Get the current situation of one system in one call: its status and since when, the status per environment, which health checks, SLOs or anomalies are failing (from which locations, with the last result), the linked open incidents and maintenance windows, and how many dependent systems and status page components are affected. Resolve the system id with {{tool:catalog.listSystems}}. For problems across all systems use {{tool:system.issues}}; for what changed recently use {{tool:catalog.getSystemActivity}}.",
     },

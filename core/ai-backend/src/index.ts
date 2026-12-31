@@ -63,6 +63,7 @@ import { hashToolArgs } from "./propose-apply/args-hash";
 import { createProposeApplyService } from "./propose-apply/service";
 import { createAgentRunner } from "./agent-runner";
 import { callConversationEngineExtensionPoint } from "@checkstack/voice-backend-api";
+import { createScopedCache } from "@checkstack/cache-api";
 import { createCallAssistant } from "./call-assistant/call-assistant";
 import { createAiConversationStore } from "./chat/conversation-store";
 import { createAiMemoryStore } from "./memory-store";
@@ -238,6 +239,7 @@ export default createBackendPlugin({
         rpcClientAsUser: hostServices.rpcClientAsUser,
         auth: coreServices.auth,
         eventBus: coreServices.eventBus,
+        cacheManager: coreServices.cacheManager,
         contractRegistry: hostServices.contractRegistry,
       },
       init: async ({ clients,
@@ -248,6 +250,7 @@ export default createBackendPlugin({
         rpcClientAsUser,
         auth,
         eventBus,
+        cacheManager,
         contractRegistry,
       }) => {
         // Opt-in anonymous usage reporting (see usage-reporting-backend).
@@ -588,6 +591,11 @@ export default createBackendPlugin({
         env.getExtensionPoint(callConversationEngineExtensionPoint).register(
           createCallAssistant({
             resolver,
+            // Shared by all pods: the next turn may be answered by another one.
+            cache: createScopedCache({
+              pluginId: pluginMetadata.pluginId,
+              provider: cacheManager.getProvider(),
+            }),
             listConnections: async () => {
               const connections = await chatIntegrationLister.list();
               return connections.map((connection) => ({

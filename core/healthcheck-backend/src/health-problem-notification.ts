@@ -9,7 +9,7 @@ import {
   type FollowSubject,
   type NotificationApi,
 } from "@checkstack/notification-common";
-import { severityImportance, type ProblemMessage, problemMessageStage } from "@checkstack/problems-common";
+import { severityImportance, type ProblemMessage, problemMessageStage, problemReference } from "@checkstack/problems-common";
 import type { ProblemNotifyContext } from "@checkstack/problems-backend-api";
 import {
   createHealthcheckSubject,
@@ -162,6 +162,7 @@ export function buildHealthProblemNotification({
     ...(environmentId === null ? {} : { originEnvironmentId: environmentId }),
     // One card and one external thread per problem: opened starts it,
     // follow-ups reply to it, recovered resolves it.
+    references: [problemReference({ problemId: problem.id })],
     collapseKey: healthProblemCollapseKey(problem.id),
     thread: { event: threadEvent({ message }) },
     idempotencyKey,

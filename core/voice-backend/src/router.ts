@@ -54,6 +54,7 @@ import type { PronunciationService } from "./tts/pronunciation-service";
 import { wavFromPcm16 } from "./tts/wav";
 import { createGate } from "./speech-service";
 import { tryConversationTurn } from "./try-conversation";
+import type { CalleeTimeZone } from "./call-context";
 import { VOICE_STRATEGY_QUALIFIED_ID } from "./strategy";
 import type { SpeechLibraryService } from "./library/library-service";
 
@@ -88,16 +89,18 @@ export interface VoiceRouterDeps {
   rpcClientAsUser: (args: { userId: string }) => Promise<RpcClient>;
   instanceName: () => string;
   now?: () => Date;
+  /** The zone a person saved, to tell them local times. */
+  calleeTimeZone: CalleeTimeZone;
 }
 
-/** The number the caller saved for the voice channel, or undefined. */
-export async function savedNumber({
+/** What the caller saved for the voice channel: their number and time zone. */
+export async function savedChannel({
   rpcClientAsUser,
   userId,
 }: {
   rpcClientAsUser: VoiceRouterDeps["rpcClientAsUser"];
   userId: string;
-}): Promise<string | undefined> {
+}): Promise<{ number: string | undefined; timeZone: string | undefined }> {
   const client = await rpcClientAsUser({ userId: userId });
   const channels = await client
     .forPlugin(NotificationApi)
@@ -107,9 +110,14 @@ export async function savedNumber({
   );
   const number = channel?.userConfig?.phoneNumber;
   // Stored as typed ("+49 151 2345678"); dial the normalized form.
-  return typeof number === "string" && number.trim() !== ""
-    ? normalizeAddress({ address: number })
-    : undefined;
+  const timeZone = channel?.userConfig?.timeZone;
+  return {
+    number:
+      typeof number === "string" && number.trim() !== ""
+        ? normalizeAddress({ address: number })
+        : undefined,
+    timeZone: typeof timeZone === "string" ? timeZone : undefined,
+  };
 }
 
 /** Per flow language, whether calls can speak it and understand it. */
@@ -263,6 +271,18 @@ export function createVoiceRouter(
     providerId !== undefined &&
     providers.get(providerId)?.capabilities?.usesPlatformSpeech === true;
   const clock = deps.now ?? (() => new Date());
+  /** The zone of a person trying something out, found as for their calls. */
+  const timeZoneOfCaller = async ({ userId }: { userId: string }) => {
+    // Not being able to read their channel only leaves out that one source.
+    const channel = await savedChannel({
+      rpcClientAsUser: deps.rpcClientAsUser,
+      userId,
+    }).catch(() => {});
+    return deps.calleeTimeZone({
+      userId,
+      channelTimeZone: channel?.timeZone,
+    });
+  };
   // A preview costs CPU seconds on this server: one at a time, a couple may wait.
   /** Who has a conversation turn running on this pod. */
   const trying = new Set<string>();
@@ -512,6 +532,10 @@ export function createVoiceRouter(
         const userId = callerId({ context });
         const tts = await deps.ttsStatus();
         const activeId = await providerConfig.getActiveId();
+        const ownChannel = await savedChannel({
+          rpcClientAsUser: deps.rpcClientAsUser,
+          userId,
+        });
         return {
           tts: tts.available
             ? { available: true, engineId: tts.engineId }
@@ -519,10 +543,7 @@ export function createVoiceRouter(
           activeProviderId: activeId ?? null,
           activeProviderUsesPlatformSpeech: usesPlatformSpeech(activeId),
           hasPhoneNumber:
-            (await savedNumber({
-              rpcClientAsUser: deps.rpcClientAsUser,
-              userId,
-            })) !== undefined,
+            ownChannel.number !== undefined,
           speech: await speechStatusOf({
             speech: deps.speech,
             assistantSettings: deps.assistantSettings,
@@ -766,6 +787,9 @@ export function createVoiceRouter(
           variables: input.variables,
           locale: input.language ?? "en",
           calleeUserId: callerId({ context }),
+          timeZone: await timeZoneOfCaller({
+            userId: callerId({ context }),
+          }),
         }),
     ),
 
@@ -786,6 +810,7 @@ export function createVoiceRouter(
           engine: () => deps.speech.conversationEngine(),
           connectionId: () => deps.assistantSettings.connectionId(),
           userId,
+          timeZone: () => timeZoneOfCaller({ userId }),
         });
       } finally {
         trying.delete(userId);
@@ -804,7 +829,7 @@ export function createVoiceRouter(
         throw testCallTooSoon();
       }
       // The destination is ALWAYS the caller's own saved number.
-      const to = await savedNumber({
+      const { number: to, timeZone: channelTimeZone } = await savedChannel({
         rpcClientAsUser: deps.rpcClientAsUser,
         userId,
       });
@@ -834,6 +859,7 @@ export function createVoiceRouter(
         graph: input.graph,
         providerId: input.providerId,
         variables: buildTestVariables({ instanceName: deps.instanceName() }),
+        ...(channelTimeZone ? { context: { channelTimeZone } } : {}),
       });
     }),
 

@@ -18,6 +18,7 @@ import type {
   SpeechReply,
   AssistantNoneReason,
 } from "@checkstack/voice-common";
+import type { CallFacts } from "@checkstack/common";
 import type { CallTurnDetails } from "./turn-details";
 import { z as zod } from "zod";
 import type { FlowNodeRegistry } from "./flow-node";
@@ -590,6 +591,21 @@ export interface CallConversationContext {
   maxWords: number;
   calleeUserId: string;
   signal: AbortSignal;
+  /**
+   * The call this turn belongs to; absent without a phone call (trying a
+   * conversation). Lets the assistant reuse what it read for an earlier turn.
+   */
+  callId?: string;
+  /**
+   * The ids of the system and the problem the call is about, as far as the
+   * alert knows them. For lookups only: never say an id.
+   */
+  facts?: CallFacts;
+  /**
+   * The IANA time zone of the person on the call, when it is known. Absent
+   * means unknown: then no clock time or part of the day may be named.
+   */
+  timeZone?: string;
   /**
    * The engine hands over a reader of what it has done so far, so the platform
    * can show it, also for a run it gave up on. What it returns must hold no

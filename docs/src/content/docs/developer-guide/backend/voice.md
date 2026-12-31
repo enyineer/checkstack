@@ -359,6 +359,9 @@ export interface CallConversationContext {
   maxWords: number;
   calleeUserId: string;
   signal: AbortSignal;
+  callId?: string; // absent when a conversation is only tried out
+  facts?: { system?: string; problem?: string }; // ids, for lookups only
+  timeZone?: string; // the callee's IANA zone, absent when unknown
   observe?: (read: () => AssistantDetails) => void; // what the turn did so far
 }
 ```
@@ -389,9 +392,43 @@ The result goes into the `speech` event as `reply` (`{ kind: "intent", intent }`
 
 A reply that is filtered by the provider or cut off at the token limit is never read out as prose. Each way of giving nothing has its own reason, written to the call's timeline; the log adds the finish reason, the number of model steps and the lookup tools used, never what the model wrote.
 
+**Follow-up question.** A spoken answer that ends with a question already asks the person to speak, so the platform adds no "Anything else?" to that turn, and it does not count as given.
+
 **Turn details.** The engine hands `observe` a reader of `AssistantDetails` (`@checkstack/voice-common`): connection and model, each request (time, tokens, finish reason, error with HTTP status, text and answer arguments), each tool call, the dropping rules with the matched words and a `problem`. The platform reads it also when the time limit cuts the turn off, so it shows what was still running. Fields and lists are capped, credentials are redacted (`redactCredentials`, plus the connection's own key), and a call record keeps at most 120,000 characters of details, dropping the oldest model texts first. It is stored in the record's `timeline` JSON (optional field, no migration), returned by `getCall` to the person called only, and pruned with the record. The server log gets codes and the redacted provider message, never the transcript or model text. The strings are untrusted model and provider output: render them as plain text.
 
 **Core tools on a call.** A read tool with `callAssistantFirst: true` next to `callAssistant: true` is loaded from the first step, without `ai.findTools`. The catalog, problems and on-call reads that answer the usual questions of a call set it.
+
+### Reading ahead of the model
+
+Before the first model request of a `respond` turn, the engine runs the read tools that nearly every question needs and puts their results into the request, wrapped as untrusted data. Most questions then take one model request. A tool says which call fact fills which input in its `ai` metadata, so the platform names no domain plugin:
+
+```ts
+ai: {
+  label: "Get system situation",
+  effect: "read",
+  description: "...",
+  callAssistant: true,
+  callAssistantFacts: { systemId: "system" }, // input name -> fact ("system" | "problem")
+}
+```
+
+The reads run in parallel as the callee, with the tool budget, the audit log and the turn details of any lookup (marked "read before the answer"). They share a time limit of 1.5 seconds. A read that is late, refused or fails is left out and stays available as a tool. At most 4 tools are read ahead, each cut to 4,000 characters. A composed text reads nothing ahead.
+
+**Where the ids come from.** The system is the notification's `*.system` subject. The problem is a `references` entry of kind `problems.problem`, which the sender sets on `notifyFollowers` or `notifyUsers` (`problemReference` from `@checkstack/problems-common`). References are never shown to anybody. The voice strategy stores the ids in the call record's `context` column, so any pod and every redial has them. An id the model repeats is removed from what is spoken.
+
+When the system id is unknown (trying a conversation, a sender without ids), a tool that declares `callAssistantNameLookup` resolves the `system.name` variable. Only exactly one case-insensitive exact match counts.
+
+**Reuse within a call.** For 60 seconds the next turn of the same call reuses what was read, from the shared platform cache, keyed by call and callee. Two people never share an entry.
+
+### Times and time zones
+
+The model never converts a time. Every request says what time it is, and every RFC 3339 instant in a lookup result gets its age and, with a known zone, the local time:
+
+```text
+2026-12-31T10:51:38Z (about 2 hours ago, 11:51 today local time)
+```
+
+The callee's zone is the first of: the **Time zone** of their phone channel, a delivery schedule they saved (`notification.getSavedTimeZone`, service only), the zone of the alert's on-call schedule (`timeZone` on `notifyUsers`), the server's zone when it is not UTC. With none, the assistant names no clock time, except that it gives the UTC time as UTC when asked.
 
 **Trying it without a call.** `voice.tryConversation` runs one turn of a `listen` step over a state the request carries: phrase matcher, responder and interpreter as on a call, as the caller. It stores nothing. It needs `voice.call-flow.operate`, and one turn per person runs at a time on a pod.
 
@@ -420,7 +457,7 @@ Recognition hints: `recognitionHints({ phrases, variables, spoken })` (`@checkst
 
 ## The voice notification strategy
 
-The plugin registers a `voice` notification strategy. A user saves a phone number or SIP address as their channel config. The flow of a call is chosen in this order: the `callFlowId` the notification carries (an on-call escalation level sets it; `NotificationPayload.callFlowId` is an opaque string the strategy passes on as `requestedFlowId`), else the default flow of the responsible team (`NotificationPayload.teamId`, set by the plugin that sends the notification), else the global default, else the built-in text. An unknown or deleted `callFlowId` falls through to the defaults. The platform mints an acknowledge handle for every message to the channel; a key mapped to **acknowledge** resolves it through `directAcknowledgeServiceRef` from `@checkstack/notification-backend-api`, which runs the action as the person called, exactly like a chat button click after the chat account is linked.
+The plugin registers a `voice` notification strategy. A user saves a phone number or SIP address, and optionally a time zone, as their channel config. The form fills an empty time zone with the browser's (`field.timeZone` from `@checkstack/common`). The flow of a call is chosen in this order: the `callFlowId` the notification carries (an on-call escalation level sets it; `NotificationPayload.callFlowId` is an opaque string the strategy passes on as `requestedFlowId`), else the default flow of the responsible team (`NotificationPayload.teamId`, set by the plugin that sends the notification), else the global default, else the built-in text. An unknown or deleted `callFlowId` falls through to the defaults. The platform mints an acknowledge handle for every message to the channel; a key mapped to **acknowledge** resolves it through `directAcknowledgeServiceRef` from `@checkstack/notification-backend-api`, which runs the action as the person called, exactly like a chat button click after the chat account is linked.
 
 A provider's `onEvent` (and `voiceProviderHostRef.reportEvent`) rejects when an answer could not be stored, including when the acknowledgement it asks for failed. Report a callee's answer with `reportAnswer`, and never speak the confirmation when it returns `false`:
 

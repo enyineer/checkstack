@@ -109,6 +109,14 @@ describe("schedule store", () => {
     expect(queries).toHaveLength(0);
   });
 
+  it("reads a saved time zone, and nothing when none was saved", async () => {
+    const { db, queries } = fake();
+    expect(
+      await createScheduleStore({ db }).savedTimeZone({ userId: "u1" }),
+    ).toBeUndefined();
+    expect(queries).toHaveLength(1);
+  });
+
   it("upserts quiet hours keyed on the user", async () => {
     const { db, queries } = fake();
     await createScheduleStore({ db }).setQuietHours({

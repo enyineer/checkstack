@@ -86,6 +86,7 @@ describe("buildHealthProblemNotification", () => {
     const recovered = buildHealthProblemNotification(context({ message: "recovered" }));
     expect(opened.action).toEqual({ label: "View problem", url: "/problems/p1" });
     expect(opened.collapseKey).toBe(healthProblemCollapseKey("p1"));
+    expect(opened.references).toEqual([{ kind: "problems.problem", id: "p1" }]);
     expect(recovered.collapseKey).toBe(opened.collapseKey);
     expect(opened.thread).toEqual({ event: "start" });
     expect(recovered.thread).toEqual({ event: "resolve" });

@@ -1,3 +1,4 @@
+import { isTimeZone } from "./time-zones";
 import { sharedState } from "./shared-state";
 import { declaredId, type DeclaringPlugin } from "./qualified-id";
 import { pluginError } from "./plugin-errors";
@@ -685,6 +686,20 @@ export const field = {
         ...(ui.searchable ? { "x-searchable": true } : {}),
         ...(ui.style === undefined ? {} : { "x-options-style": ui.style }),
       },
+    }),
+
+  /**
+   * An IANA time zone such as `Europe/Berlin`: a list in the form, prefilled
+   * with the zone of the browser filling it in.
+   */
+  timeZone: (ui: FieldUi): z.ZodString =>
+    withUi({
+      schema: z
+        .string()
+        .max(64)
+        .refine((value) => isTimeZone(value), "Use an IANA time zone"),
+      ui,
+      hints: { "x-time-zone": true },
     }),
 
   /** A plugin-defined kind (see {@link defineFieldKind}). */

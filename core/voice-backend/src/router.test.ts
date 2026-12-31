@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { RpcClient } from "@checkstack/backend-api";
-import { savedNumber } from "./router";
+import { savedChannel } from "./router";
 
 const clientWith =
   ({ channels }: { channels: unknown[] }): (() => Promise<RpcClient>) =>
@@ -9,10 +9,11 @@ const clientWith =
       forPlugin: () => ({ getUserDeliveryChannels: async () => channels }),
     }) as unknown as RpcClient;
 
-const run = (channels: unknown[]) =>
-  savedNumber({ rpcClientAsUser: clientWith({ channels }), userId: "alice" });
+const channelOf = (channels: unknown[]) =>
+  savedChannel({ rpcClientAsUser: clientWith({ channels }), userId: "alice" });
+const run = async (channels: unknown[]) => (await channelOf(channels)).number;
 
-describe("savedNumber (the only destination of a test call)", () => {
+describe("savedChannel (the only destination of a test call)", () => {
   it("dials the number as saved, normalized to international form", async () => {
     expect(
       await run([
@@ -53,5 +54,16 @@ describe("savedNumber (the only destination of a test call)", () => {
       ]),
     ).toBeUndefined();
     expect(await run([])).toBeUndefined();
+  });
+});
+
+describe("savedChannel time zone", () => {
+  it("reads the zone saved with the number, and only from the voice channel", async () => {
+    const channels = [
+      { strategyId: "telegram.telegram", userConfig: { timeZone: "UTC" } },
+      { strategyId: "voice.voice", userConfig: { timeZone: "Europe/Berlin" } },
+    ];
+    expect((await channelOf(channels)).timeZone).toBe("Europe/Berlin");
+    expect((await channelOf([])).timeZone).toBeUndefined();
   });
 });

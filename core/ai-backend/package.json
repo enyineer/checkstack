@@ -20,6 +20,7 @@
     "@checkstack/ai-common": "workspace:*",
     "@checkstack/auth-common": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
+    "@checkstack/cache-api": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/drizzle-helper": "workspace:*",
     "@checkstack/integration-backend-api": "workspace:*",

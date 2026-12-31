@@ -7,6 +7,7 @@ import {
 } from "./strategy";
 import type { RequestCallInput } from "./call-service";
 import { phoneProviderAlertType } from "@checkstack/voice-common";
+import { toJsonSchema } from "@checkstack/common";
 
 function setup({ fail }: { fail?: string } = {}) {
   const requests: RequestCallInput[] = [];
@@ -155,5 +156,55 @@ describe("voice notification strategy", () => {
     expect(
       schema.safeParse({ phoneNumber: "sip:me@pbx.example.com" }).success,
     ).toBe(true);
+  });
+});
+
+describe("what a call knows from its alert", () => {
+  it("keeps the ids and the zones with the call, for lookups and times", async () => {
+    const { strategy, requests, context } = setup();
+    const base = context();
+    await strategy.send({
+      ...base,
+      userConfig: {
+        phoneNumber: "+4915123456789",
+        timeZone: "Europe/Berlin",
+      },
+      notification: {
+        ...base.notification,
+        references: [{ kind: "problems.problem", id: "p1" }],
+        timeZone: "Europe/London",
+      },
+    } as never);
+    expect(requests[0]!.context).toEqual({
+      facts: { system: "s1", problem: "p1" },
+      channelTimeZone: "Europe/Berlin",
+      scheduleTimeZone: "Europe/London",
+    });
+    expect(JSON.stringify(requests[0]!.variables)).not.toContain("p1");
+  });
+
+  it("offers the zone as an optional, described field of the phone channel", () => {
+    const { strategy } = setup();
+    const json = toJsonSchema(strategy.userConfig!.schema);
+    expect(json).toMatchObject({
+      properties: {
+        timeZone: {
+          title: "Time zone",
+          "x-time-zone": true,
+          description: expect.stringContaining("IANA"),
+        },
+      },
+      required: ["phoneNumber"],
+    });
+    const parse = (timeZone?: string) =>
+      strategy.userConfig!.schema.safeParse({
+        phoneNumber: "+4915123456789",
+        ...(timeZone ? { timeZone } : {}),
+      }).success;
+    expect([parse(), parse("Europe/Berlin"), parse("Mars/Olympus")]).toEqual([
+      true,
+      true,
+      false,
+    ]);
   });
 });

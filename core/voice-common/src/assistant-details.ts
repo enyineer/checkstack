@@ -51,6 +51,8 @@ export const AssistantToolDetailSchema = z.object({
   ok: z.boolean().optional(),
   ms: Ms,
   error: ErrorText.optional(),
+  /** True when it was read before the model was asked, not because it asked. */
+  beforeAnswer: z.boolean().optional(),
 });
 export type AssistantToolDetail = z.infer<typeof AssistantToolDetailSchema>;
 

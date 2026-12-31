@@ -112,7 +112,7 @@ type Automation = z.infer<typeof AutomationSchema>;
 
 ### AutomationApi
 ```ts
-const AutomationApi: ClientDefinition<{ getRunRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, z.core.$ ...[len=59259 sha1=fd7aee339ce6]
+const AutomationApi: ClientDefinition<{ getRunRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, z.core.$ ...[len=59259 sha1=0ae312f34833]
 ```
 
 ### AutomationArtifact
@@ -987,7 +987,7 @@ type SystemAutomationRun = z.infer<typeof SystemAutomationRunSchema>;
 
 ### SystemAutomationRunSchema
 ```ts
-const SystemAutomationRunSchema: z.ZodObject<{ status: z.ZodEnum<{ failed: "failed"; success: "success"; pending: "pending"; running: "running"; waiting: "waiting"; cancelled: "cancelled"; skipped: "skipped"; }>; id: z.ZodString; startedAt: z.ZodCoercedDate<unknown>; subject: z.ZodOptional<z.ZodNullable<z.ZodObject<{ systems: z.ZodArray<z.ZodString>; environment: z.ZodOptional<z.ZodString>; }, z.core.$strip>>>; contextKey: z.ZodNullable<z.ZodString>; automationId: z.ZodString; errorMessage: z.ZodOptional<z.ZodString>; failedSteps: z.ZodNumber; problem: z.ZodOptional<z.ZodString>; triggerId: z.ZodString; triggerEventId: z.ZodString; finishedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; queuedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; }, z.core.$strip>
+const SystemAutomationRunSchema: z.ZodObject<{ status: z.ZodEnum<{ failed: "failed"; success: "success"; pending: "pending"; running: "running"; waiting: "waiting"; cancelled: "cancelled"; skipped: "skipped"; }>; id: z.ZodString; problem: z.ZodOptional<z.ZodString>; startedAt: z.ZodCoercedDate<unknown>; subject: z.ZodOptional<z.ZodNullable<z.ZodObject<{ systems: z.ZodArray<z.ZodString>; environment: z.ZodOptional<z.ZodString>; }, z.core.$strip>>>; contextKey: z.ZodNullable<z.ZodString>; automationId: z.ZodString; errorMessage: z.ZodOptional<z.ZodString>; failedSteps: z.ZodNumber; triggerId: z.ZodString; triggerEventId: z.ZodString; finishedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; queuedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; }, z.core.$strip>
 ```
 
 ### SystemAutomationRuns
@@ -997,7 +997,7 @@ type SystemAutomationRuns = z.infer<typeof SystemAutomationRunsSchema>;
 
 ### SystemAutomationRunsSchema
 ```ts
-const SystemAutomationRunsSchema: z.ZodObject<{ automations: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; enabled: z.ZodBoolean; runs: z.ZodArray<z.ZodObject<{ status: z.ZodEnum<{ failed: "failed"; success: "success"; pending: "pending"; running: "running"; waiting: "waiting"; cancelled: "cancelled"; skipped: "skipped"; }>; id: z.ZodString; startedAt: z.ZodCoercedDate<unknown>; subject: z.ZodOptional<z.ZodNullable<z.ZodObject<{ systems: z.ZodArray<z.ZodString>; environment: z.ZodOptional<z.ZodString>; }, z.core.$strip>>>; contextKey: z.ZodNullable<z.ZodString>; automationId: z.ZodString; errorMessage: z.ZodOptional<z.ZodString>; failedSteps: z.ZodNumber; problem: z.ZodOptional<z.ZodString>; triggerId: z.ZodString; triggerEventId: z.ZodString; finishedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; queuedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; }, z.core.$strip>>; }, z.core.$strip>>; }, z.core.$strip>
+const SystemAutomationRunsSchema: z.ZodObject<{ automations: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; enabled: z.ZodBoolean; runs: z.ZodArray<z.ZodObject<{ status: z.ZodEnum<{ failed: "failed"; success: "success"; pending: "pending"; running: "running"; waiting: "waiting"; cancelled: "cancelled"; skipped: "skipped"; }>; id: z.ZodString; problem: z.ZodOptional<z.ZodString>; startedAt: z.ZodCoercedDate<unknown>; subject: z.ZodOptional<z.ZodNullable<z.ZodObject<{ systems: z.ZodArray<z.ZodString>; environment: z.ZodOptional<z.ZodString>; }, z.core.$strip>>>; contextKey: z.ZodNullable<z.ZodString>; automationId: z.ZodString; errorMessage: z.ZodOptional<z.ZodString>; failedSteps: z.ZodNumber; triggerId: z.ZodString; triggerEventId: z.ZodString; finishedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; queuedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; }, z.core.$strip>>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### TARGET_DIMENSIONS
@@ -1252,7 +1252,7 @@ const automationCapabilities: Record<"view" | "edit" | "manageSettings" | "run",
 
 ### automationContract
 ```ts
-const automationContract: { getRunRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, z.core.$ZodTypeInter ...[len=59246 sha1=82b880f37504]
+const automationContract: { getRunRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, z.core.$ZodTypeInter ...[len=59246 sha1=dc56df094927]
 ```
 
 ### automationDefinitionBrokenProblem

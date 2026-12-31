@@ -404,6 +404,7 @@ export async function settleCall({
         compiledFlow: call.compiledFlow,
         interpreterState: initialInterpreterState(),
         variables: call.variables,
+        context: call.context,
         ackActionId: call.ackActionId,
         strategyQualifiedId: call.strategyQualifiedId,
         timeline: [

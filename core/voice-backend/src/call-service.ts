@@ -27,6 +27,12 @@ import {
 } from "@checkstack/voice-common";
 import { createCallResponder } from "./assistant-responder";
 import {
+  CallContextSchema,
+  readCallContext,
+  type CallContext,
+  type CalleeTimeZone,
+} from "./call-context";
+import {
   claimCall,
   coveredByCalls,
   isTooLate,
@@ -72,6 +78,8 @@ export interface RequestCallInput {
   requestedFlowId?: string;
   teamId?: string;
   variables: Record<string, string>;
+  /** What the alert knows beyond the variables (ids, its schedule's zone). */
+  context?: CallContext;
   providerId?: string;
   notificationId?: string;
   ackActionId?: string;
@@ -183,6 +191,8 @@ export interface CallServiceDeps {
   /** Told what every call says about its provider (see `provider-monitor.ts`). */
   monitor: Pick<ProviderMonitor, "observe">;
   conversationEngine: () => CallConversationEngine | undefined;
+  /** The zone to tell a person local times in; see `call-context.ts`. */
+  calleeTimeZone: CalleeTimeZone;
   /** The AI connection chosen for calls (the voice setting), or undefined for none. */
   assistantConnectionId: () => Promise<string | undefined>;
   /** Whether calls play the sound heard while an answer is worked out. */
@@ -741,6 +751,7 @@ export function createCallService(deps: CallServiceDeps) {
           compiledFlow: compiled,
           interpreterState: initialInterpreterState(),
           variables: input.variables,
+          context: CallContextSchema.parse(input.context ?? {}),
           ackActionId: input.ackActionId ?? null,
           strategyQualifiedId: input.strategyQualifiedId ?? null,
           timeline: [{ status: "queued", at: new Date().toISOString() }],
@@ -791,7 +802,17 @@ export function createCallService(deps: CallServiceDeps) {
         });
         const platformSpeech =
           provider.capabilities?.usesPlatformSpeech === true;
+        const context = readCallContext({ stored: claimed.context });
+        const timeZone = () =>
+          deps.calleeTimeZone({
+            userId: claimed.userId,
+            channelTimeZone: context.channelTimeZone,
+            scheduleTimeZone: context.scheduleTimeZone,
+          });
         const written = composeAssistantTexts({
+          callId,
+          facts: context.facts,
+          timeZone: await timeZone(),
           flow: claimed.compiledFlow,
           engine: deps.conversationEngine(),
           connectionId: await deps.assistantConnectionId(),
@@ -861,6 +882,9 @@ export function createCallService(deps: CallServiceDeps) {
             variables: claimed.variables,
             locale: claimed.locale,
             calleeUserId: claimed.userId,
+            callId,
+            facts: context.facts,
+            timeZone,
             history: async () => {
               const record = await getRecord({ callId });
               return record?.interpreterState.history ?? [];
@@ -907,7 +931,16 @@ export function createCallService(deps: CallServiceDeps) {
         .from(callRecords)
         .where(eq(callRecords.callId, callId));
       if (!row || isTerminalStatus({ status: row.status })) return undefined;
+      const context = readCallContext({ stored: row.context });
       return createCallResponder({
+        callId,
+        facts: context.facts,
+        timeZone: () =>
+          deps.calleeTimeZone({
+            userId: row.userId,
+            channelTimeZone: context.channelTimeZone,
+            scheduleTimeZone: context.scheduleTimeZone,
+          }),
         engine: deps.conversationEngine,
         connectionId: deps.assistantConnectionId,
         flow: row.compiledFlow,

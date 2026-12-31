@@ -26,6 +26,7 @@ import {
   SelectValue,
   Subheading,
 } from "@checkstack/ui";
+import type { TryConversationInput } from "@checkstack/voice-common";
 import { variablesFromProblem } from "../builder.logic";
 import { AssistantDetailsView } from "./AssistantDetailsView";
 import { problemOption } from "./AssistantPreview";
@@ -40,6 +41,25 @@ export const SAMPLE_VARIABLES: Record<string, string> = {
   "system.name": "Web shop",
   since: "10 minutes",
 };
+
+/**
+ * What a turn is told about the chosen problem: what a call would say about it,
+ * and its ids, so the assistant reads about it as on a real call.
+ */
+export function problemInput({
+  problem,
+}: {
+  problem: ProblemSummary | undefined;
+}): Pick<TryConversationInput, "variables" | "facts"> {
+  if (!problem) return { variables: SAMPLE_VARIABLES };
+  return {
+    variables: variablesFromProblem({ problem }),
+    facts: {
+      problem: problem.id,
+      ...(problem.systemId ? { system: problem.systemId } : {}),
+    },
+  };
+}
 
 export interface ConversationLine {
   speaker: "you" | "call";
@@ -334,9 +354,7 @@ export function TryConversation({
         graph,
         language,
         stepId,
-        variables: problem
-          ? variablesFromProblem({ problem })
-          : SAMPLE_VARIABLES,
+        ...problemInput({ problem }),
         transcript,
         state: turns.at(-1)?.result.state,
       },

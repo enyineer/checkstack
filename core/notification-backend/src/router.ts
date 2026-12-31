@@ -46,6 +46,7 @@ import {
   fillLinkTemplate,
   bodyWithTimes,
   type NotificationDetails,
+  TimeZoneSchema,
 } from "@checkstack/notification-common";
 import {
   resolveOptionalText,
@@ -1455,6 +1456,7 @@ export const createNotificationRouter = ({
             importance: input.importance ?? "info",
             action: qualified.action,
             subjects: qualified.subjects,
+            ...(input.references ? { references: input.references } : {}),
             fields: input.fields,
             imageUrl: input.imageUrl,
             source: alertType.displayTitle,
@@ -1588,6 +1590,12 @@ export const createNotificationRouter = ({
         }),
       }),
     ),
+
+    getSavedTimeZone: os.getSavedTimeZone.handler(async ({ input }) => {
+      const saved = await scheduleStore.savedTimeZone({ userId: input.userId });
+      const parsed = TimeZoneSchema.safeParse(saved);
+      return { timeZone: parsed.success ? parsed.data : null };
+    }),
 
     // A direct message to one person: no in-app notification is created.
     sendTransactional: os.sendTransactional.handler(async ({ input, context }) => {

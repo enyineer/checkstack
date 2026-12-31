@@ -531,6 +531,31 @@ describe("the built-in node types, run through the node type registry", () => {
       });
     });
 
+    it.each([
+      "Do you want to take it, or shall I pass it on?",
+      "Möchten Sie das Problem übernehmen oder soll ich es weiterleiten?",
+    ])("asks no second question after an answer that ends with one: %s", async (text) => {
+      const assistant = await flow({ mode: "assistant", maxRetries: 1 });
+      const asked = speech("and now", { reply: { kind: "speak", text } });
+      const first = run({ flow: assistant, events: [start, asked] });
+      expect(first.commands.at(-1)).toMatchObject({ type: "listen" });
+      expect(first.commands.at(-1)).not.toMatchObject({
+        prompt: "Anything else? Just say it, or press a key.",
+      });
+      // It was not given, so the next plain answer still gets it.
+      const then = run({
+        flow: assistant,
+        events: [
+          start,
+          asked,
+          speech("why", { reply: { kind: "speak", text: "Because." } }),
+        ],
+      });
+      expect(then.commands.at(-1)).toMatchObject({
+        prompt: "Anything else? Just say it, or press a key.",
+      });
+    });
+
     it("counts answered questions as retries after many of them, so a call always ends", async () => {
       const assistant = await flow({ mode: "assistant", maxRetries: 1 });
       const question = speech("why", {

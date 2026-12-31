@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { AssistantDetailsSchema } from "./assistant-details";
 import { CallOutcomeSchema } from "./call-events";
+import { CallFactsSchema } from "./call-facts";
 import { FlowGraphSchema, FlowLanguageSchema } from "./call-flow";
 
 /**
@@ -50,6 +51,9 @@ export const TryConversationInputSchema = z.object({
     .describe(
       "The call variables of a sample problem, for example {\"problem.title\": \"Web shop is down\", \"system.name\": \"Web shop\"}.",
     ),
+  facts: CallFactsSchema.optional().describe(
+    "The ids of a real problem and its system, so the assistant reads about them the way a real call does. Leave it out for a made-up problem.",
+  ),
   transcript: z
     .string()
     .trim()

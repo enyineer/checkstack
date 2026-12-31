@@ -85,7 +85,7 @@ describe("guard: the call assistant is never given write tools", () => {
 
   it("re-checks the selector at execution time, so a tool swapped in later still cannot write", () => {
     const engine = sources.find((s) => s.file === "call-assistant.ts")!;
-    expect(engine.text).toContain("isCallAssistantTool({ tool: registered })");
+    expect(engine.text).toContain("if (!isCallAssistantTool({ tool }))");
   });
 
   it("keeps no namespace allowlist and no name heuristic in the platform source", () => {

@@ -126,6 +126,8 @@ export function createUserFanOut(deps: UserFanOutDeps) {
           ...(stage ? { stage } : {}),
           ...(callFlowId ? { callFlowId } : {}),
           ...(teamId ? { teamId } : {}),
+          ...(message.references ? { references: message.references } : {}),
+          ...(message.timeZone ? { timeZone: message.timeZone } : {}),
         },
         preparedConfigs,
         qualifiedAction: message.action,

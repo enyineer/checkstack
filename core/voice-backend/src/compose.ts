@@ -10,6 +10,7 @@ import {
   clipText,
   type AssistantDetails,
 } from "@checkstack/voice-common";
+import type { CallFacts } from "@checkstack/common";
 import { sanitizeDetails } from "./assistant-details";
 import { noAnswerLog, noneReason, unansweredSummary } from "./no-answer";
 
@@ -54,6 +55,9 @@ export async function composeAssistantTexts({
   variables,
   locale,
   calleeUserId,
+  callId,
+  facts,
+  timeZone,
   log,
 }: {
   flow: CompiledCallFlow;
@@ -63,6 +67,9 @@ export async function composeAssistantTexts({
   variables: Record<string, string>;
   locale: string;
   calleeUserId: string;
+  callId?: string;
+  facts?: CallFacts;
+  timeZone?: string;
   log?: (message: string) => void;
 }): Promise<Record<string, string>> {
   if (!engine || connectionId === undefined) return {};
@@ -85,6 +92,9 @@ export async function composeAssistantTexts({
             locale,
             maxWords: compose.maxWords,
             calleeUserId,
+            ...(callId ? { callId } : {}),
+            ...(facts ? { facts } : {}),
+            ...(timeZone ? { timeZone } : {}),
             signal,
             observe: (reader) => {
               read = reader;
@@ -189,6 +199,7 @@ export async function previewComposedText({
   variables,
   locale,
   calleeUserId,
+  timeZone,
   budgetMs = PREVIEW_BUDGET_MS,
 }: {
   engine: CallConversationEngine | undefined;
@@ -199,6 +210,7 @@ export async function previewComposedText({
   variables: Record<string, string>;
   locale: string;
   calleeUserId: string;
+  timeZone?: string;
   budgetMs?: number;
 }): Promise<ComposePreview> {
   if (!engine || connectionId === undefined) {
@@ -232,6 +244,7 @@ export async function previewComposedText({
         locale,
         maxWords,
         calleeUserId,
+        ...(timeZone ? { timeZone } : {}),
         signal,
         observe: (reader) => {
           read = reader;

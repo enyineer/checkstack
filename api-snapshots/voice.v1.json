@@ -787,6 +787,9 @@
                           "items": {
                             "additionalProperties": false,
                             "properties": {
+                              "beforeAnswer": {
+                                "type": "boolean"
+                              },
                               "error": {
                                 "maxLength": 500,
                                 "type": "string"
@@ -3132,6 +3135,9 @@
                 "items": {
                   "additionalProperties": false,
                   "properties": {
+                    "beforeAnswer": {
+                      "type": "boolean"
+                    },
                     "error": {
                       "maxLength": 500,
                       "type": "string"
@@ -4052,6 +4058,21 @@
     "tryConversation": {
       "input": {
         "properties": {
+          "facts": {
+            "properties": {
+              "problem": {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              "system": {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
           "graph": {
             "properties": {
               "edges": {
@@ -4432,6 +4453,9 @@
                 "items": {
                   "additionalProperties": false,
                   "properties": {
+                    "beforeAnswer": {
+                      "type": "boolean"
+                    },
                     "error": {
                       "maxLength": 500,
                       "type": "string"

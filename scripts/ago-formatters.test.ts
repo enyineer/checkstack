@@ -13,6 +13,8 @@ const HOME = "core/ui/src/formatting/relativeTime.ts";
 
 /** Files that may write "ago" themselves, each with its reason. */
 const EXCEPTIONS: Record<string, string> = {
+  "core/ai-backend/src/call-assistant/instants.ts":
+    "Notes on lookup results that a model reads on a phone call, made on the server, which must not load the UI kit.",
   "core/voice-common/src/since.ts":
     "Text a phone voice speaks, made on the server: whole words for the ear, and a server must not load the UI kit.",
   "core/voice-common/src/template.ts": "The example of the spoken text above.",

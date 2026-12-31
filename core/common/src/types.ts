@@ -193,6 +193,30 @@ export type AiNameSpec = {
     }
 );
 
+/**
+ * What a phone call can be about, as far as the thing that caused it knows: the
+ * ids a call assistant may use to look things up (never spoken).
+ */
+export const CALL_FACT_KEYS = ["system", "problem"] as const;
+export type CallFactKey = (typeof CALL_FACT_KEYS)[number];
+export type CallFacts = Partial<Record<CallFactKey, string>>;
+
+/** How a call finds a fact from a name, see `callAssistantNameLookup`. */
+export interface CallNameLookup {
+  /** The fact this finds. */
+  fact: CallFactKey;
+  /** The call variable that holds the name, for example `system.name`. */
+  variable: string;
+  /** The tool input that takes the name. */
+  input: string;
+  /** The output field that lists the rows. */
+  items: string;
+  /** The row field with the id. */
+  id: string;
+  /** The row field with the name. */
+  name: string;
+}
+
 /** Fields shared by every exposed tool. */
 interface AiExposedToolBase {
   /**
@@ -232,6 +256,21 @@ export interface AiReadTool extends AiExposedToolBase {
    * Only for what a person on a call asks about most: every one costs tokens.
    */
   callAssistantFirst?: true;
+  /**
+   * Read this tool BEFORE a call's first model request, filling its input from
+   * what the call is about: `{ systemId: "system" }`. The tool is read (as the
+   * person on the call) only when every fact it names is known; its result is
+   * put into the prompt, so most questions need one model request. Declare it
+   * only for what nearly every question needs: each one costs tokens. Needs
+   * `callAssistant`.
+   */
+  callAssistantFacts?: Readonly<Record<string, CallFactKey>>;
+  /**
+   * Use this tool to find a fact that is missing from the name of the call, for
+   * example a system from the call variable `system.name`. The result is used
+   * only when exactly one row has that exact name. Needs `callAssistant`.
+   */
+  callAssistantNameLookup?: CallNameLookup;
   /** Optional pure, defensive model-facing lean projection of the output (return input unchanged on unexpected shape). */
   projectResult?: (output: unknown) => unknown;
 }

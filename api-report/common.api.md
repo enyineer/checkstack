@@ -92,7 +92,7 @@ type AiProcedureExposure = AiReadTool | AiWriteTool | { exclude: string; } | { h
 
 ### AiReadTool
 ```ts
-interface AiReadTool extends AiExposedToolBase { effect: "read"; callAssistant?: true; callAssistantFirst?: true; projectResult?: (output: unknown) => unknown; }
+interface AiReadTool extends AiExposedToolBase { effect: "read"; callAssistant?: true; callAssistantFirst?: true; callAssistantFacts?: Readonly<Record<string, CallFactKey>>; callAssistantNameLookup?: CallNameLookup; projectResult?: (output: unknown) => unknown; }
 ```
 
 ### AiToolRef
@@ -285,6 +285,11 @@ interface BaseHealthResultMeta { "x-chart-label"?: string; "x-chart-unit"?: stri
 type BrandIconName = "Github" | "Gitlab";
 ```
 
+### CALL_FACT_KEYS
+```ts
+const CALL_FACT_KEYS: readonly ["system", "problem"]
+```
+
 ### CAPABILITY_LEVELS
 ```ts
 const CAPABILITY_LEVELS: readonly ["view", "operate", "edit", "admin"]
@@ -298,6 +303,21 @@ const CHANGES_SAVED: "Changes saved."
 ### CORRELATION_ID_HEADER
 ```ts
 const CORRELATION_ID_HEADER: "x-correlation-id"
+```
+
+### CallFactKey
+```ts
+type CallFactKey = (typeof CALL_FACT_KEYS)[number];
+```
+
+### CallFacts
+```ts
+type CallFacts = Partial<Record<CallFactKey, string>>;
+```
+
+### CallNameLookup
+```ts
+interface CallNameLookup { fact: CallFactKey; variable: string; input: string; items: string; id: string; name: string; }
 ```
 
 ### CapabilityDefinition
@@ -397,7 +417,7 @@ const CollectorResultContractDtoSchema: z.ZodObject<{ assertable: z.ZodArray<z.Z
 
 ### ConfigMeta
 ```ts
-interface ConfigMeta { "x-secret"?: boolean; "x-secret-id"?: string; "x-color"?: boolean; "x-hidden"?: boolean; "x-options-resolver"?: string; "x-options-style"?: "select" | "catalog"; "x-depends-on"?: string[]; "x-searchable"?: boolean; "x-hidden-when"?: Record<string, string[]>; "x-editor-types"?: EditorType[]; "x-script-testable"?: boolean; "x-secret-env"?: boolean; "x-templatable"?: boolean; " ...[len=1226 sha1=110db73aa48a]
+interface ConfigMeta { "x-secret"?: boolean; "x-secret-id"?: string; "x-time-zone"?: boolean; "x-color"?: boolean; "x-hidden"?: boolean; "x-options-resolver"?: string; "x-options-style"?: "select" | "catalog"; "x-depends-on"?: string[]; "x-searchable"?: boolean; "x-hidden-when"?: Record<string, string[]>; "x-editor-types"?: EditorType[]; "x-script-testable"?: boolean; "x-secret-env"?: boolean; "x- ...[len=1251 sha1=c57eb30819d2]
 ```
 
 ### ConfigRegistryRef
@@ -2061,6 +2081,11 @@ function assertQualifiedBy({ id, pluginId, kind, allowedNamespaces, }: { id: str
 function assertValidGate({ gate, where, }: { gate: Gate; where: string; }): void
 ```
 
+### browserTimeZone
+```ts
+function browserTimeZone(): string
+```
+
 ### buildAuthorizationSpec
 ```ts
 function buildAuthorizationSpec(meta: AuthorizableMeta, pluginId: string): AuthorizationSpec
@@ -2378,7 +2403,7 @@ function extractMentions({ markdown, }: { markdown: string; }): ExtractedMention
 
 ### field
 ```ts
-const field: { text: (ui?: FieldUi & { format?: TextFormat; minLength?: number; maxLength?: number; templatable?: boolean; destination?: boolean; }) => z.ZodString; textarea: (ui?: FieldUi & { maxLength?: number; }) => z.ZodString; number: (ui?: FieldUi & { unit?: string; min?: number; max?: number; integer?: boolean; }) => z.ZodNumber; percent: (ui?: FieldUi) => z.ZodNumber; boolean: (ui?: FieldU ...[len=1633 sha1=aa9cc7e33ef6]
+const field: { text: (ui?: FieldUi & { format?: TextFormat; minLength?: number; maxLength?: number; templatable?: boolean; destination?: boolean; }) => z.ZodString; textarea: (ui?: FieldUi & { maxLength?: number; }) => z.ZodString; number: (ui?: FieldUi & { unit?: string; min?: number; max?: number; integer?: boolean; }) => z.ZodNumber; percent: (ui?: FieldUi) => z.ZodNumber; boolean: (ui?: FieldU ...[len=1673 sha1=1943412d74fa]
 ```
 
 ### filesystemPolicySchema
@@ -2589,6 +2614,11 @@ function issueText({ place, message }: { place?: string; message: string; }): st
 ### keptStoredRules
 ```ts
 function keptStoredRules({ incoming, stored, }: { incoming: unknown; stored: unknown; }): AuthoredItem[] | undefined
+```
+
+### listTimeZones
+```ts
+function listTimeZones({ include }: { include?: string; }): string[]
 ```
 
 ### loadErrorText

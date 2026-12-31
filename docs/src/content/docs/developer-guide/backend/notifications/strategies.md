@@ -590,6 +590,17 @@ extensions: [
 
 Unknown kinds (e.g., emitted by a plugin not loaded in the current bundle) fall back to a generic chip with the subject's `name` - they never break rendering.
 
+### References and time zone
+
+`references` names the records a message is about for a channel that looks things up. They are never rendered. `timeZone` is the IANA zone the message's subject lives in (an on-call schedule's), for a recipient who saved none. The phone channel uses both.
+
+```ts
+await notificationClient.notifyFollowers({
+  // ...
+  references: [problemReference({ problemId: problem.id })],
+});
+```
+
 ### Rich content: fields, source, time and image
 
 Besides `title`, `body`, `action` and `subjects`, a `NotificationPayload` can carry
