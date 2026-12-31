@@ -4,6 +4,7 @@
   "entryPoints": {
     ".": {
       "UpgradeNotice": "interface",
+      "UpgradeNoticeContext": "interface",
       "UpgradeNoticeExtensionPoint": "interface",
       "upgradeNoticeExtensionPoint": "const"
     }

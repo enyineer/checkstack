@@ -7,7 +7,12 @@
 
 ### UpgradeNotice
 ```ts
-interface UpgradeNotice { id: string; since: string; kind: "changed" | "action"; label: Text; body: Text; link?: { label: Text; href: string; }; applies?: () => Promise<boolean>; }
+interface UpgradeNotice { id: string; since: string; kind: "changed" | "action"; label: Text; body: Text; link?: { label: Text; href: string; }; applies?: (context?: UpgradeNoticeContext) => Promise<boolean>; }
+```
+
+### UpgradeNoticeContext
+```ts
+interface UpgradeNoticeContext { upgradedAt?: Date; }
 ```
 
 ### UpgradeNoticeExtensionPoint

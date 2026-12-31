@@ -112,7 +112,7 @@ type Automation = z.infer<typeof AutomationSchema>;
 
 ### AutomationApi
 ```ts
-const AutomationApi: ClientDefinition<{ getRunRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, z.core.$ ...[len=59124 sha1=a45ef5a0c9dd]
+const AutomationApi: ClientDefinition<{ getRunRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, z.core.$ ...[len=59259 sha1=fd7aee339ce6]
 ```
 
 ### AutomationArtifact
@@ -1252,7 +1252,7 @@ const automationCapabilities: Record<"view" | "edit" | "manageSettings" | "run",
 
 ### automationContract
 ```ts
-const automationContract: { getRunRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, z.core.$ZodTypeInter ...[len=59111 sha1=f691c5430819]
+const automationContract: { getRunRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; retentionDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>, z.core.$ZodTypeInter ...[len=59246 sha1=82b880f37504]
 ```
 
 ### automationDefinitionBrokenProblem
@@ -1460,6 +1460,21 @@ function projectAutomationTemplatesForModel(output: unknown): unknown
 function projectMigrationFailuresForModel(output: unknown): unknown
 ```
 
+### projectRunForModel
+```ts
+function projectRunForModel(output: unknown): unknown
+```
+
+### projectRunListForModel
+```ts
+function projectRunListForModel(output: unknown): unknown
+```
+
+### projectSystemRunsForModel
+```ts
+function projectSystemRunsForModel(output: unknown): unknown
+```
+
 ### qualifiedCapabilityId
 ```ts
 function qualifiedCapabilityId({ pluginMetadata, id, }: { pluginMetadata: { pluginId: string; }; id: string; }): string
@@ -1473,6 +1488,11 @@ function renderFieldHelpMarkdown(): string
 ### resolveVariableScope
 ```ts
 function resolveVariableScope(input: ResolveVariableScopeInput): VariableScope
+```
+
+### runHasStarted
+```ts
+function runHasStarted({ status, startedAt, queuedAt, }: { status: RunStatus; startedAt: Date | string; queuedAt?: Date | string; }): boolean
 ```
 
 ### runResult

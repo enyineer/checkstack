@@ -172,6 +172,7 @@ test("a busy automation shows what waits and what it skipped", async ({ page }) 
     await page.goto(`/automations/${queued}/runs`);
     const label = listOf(page).getByText(WAITING, { exact: true }).filter({ visible: true });
     await expectWhole({ page, text: label });
+    await expect(listOf(page).getByText("Not started").filter({ visible: true })).toBeVisible();
     await shoot({ page, name: `run-list-${size.name}` });
 
     await page.goto(`/automations/${queued}/runs/${pendingRun.id}`);
@@ -180,15 +181,21 @@ test("a busy automation shows what waits and what it skipped", async ({ page }) 
       text: page.getByText(WAITING, { exact: true }).filter({ visible: true }).first(),
     });
     await expect(page.getByRole("button", { name: "Cancel run" })).toBeVisible();
+    await expect(page.getByText("This run has not started yet.")).toBeVisible();
     await shoot({ page, name: `run-page-${size.name}` });
 
     await page.goto(`/automations/${single}`);
     const skipped = page.getByText(/while a run was active, last at/);
     await expectWhole({ page, text: skipped });
+    await skipped.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await expect(skipped).toBeInViewport();
     await shoot({ page, name: `skipped-line-${size.name}` });
     await page.getByRole("button", { name: "If it is already running" }).click();
     await expect(page.getByRole("combobox", { name: "If it is already running" })).toBeFocused();
     await shoot({ page, name: `advanced-single-${size.name}` });
+    const group = page.getByLabel("Group", { exact: false }).first();
+    await group.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await shoot({ page, name: `general-card-${size.name}` });
   }
 
   await page.setViewportSize(SIZES[0]);
@@ -196,6 +203,7 @@ test("a busy automation shows what waits and what it skipped", async ({ page }) 
   await page.getByRole("button", { name: "Cancel run" }).click();
   await expect.poll(() => statusesOf(queued), { timeout: 30_000 }).toEqual(["cancelled", "waiting"]);
   await expect(page.getByText("Canceled", { exact: true }).filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText("This run never started.")).toBeVisible();
   await shoot({ page, name: "run-page-canceled-desktop" });
 
   // The editor: no limit for `queued`, and switching modes keeps the number.
