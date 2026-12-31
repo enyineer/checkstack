@@ -6,6 +6,7 @@ import {
   runResult,
   runResultToKind,
   settleWaits,
+  runHasStarted,
 } from "./run-result";
 import { RunResultSchema, type StepStatus } from "./schemas";
 
@@ -93,5 +94,24 @@ describe("settleWaits", () => {
   it("keeps a wait the run did not get past", () => {
     expect(statuses({ runStatus: "waiting", steps: [wait] })).toEqual(["waiting"]);
     expect(statuses({ runStatus: "cancelled", steps: [wait] })).toEqual(["waiting"]);
+  });
+});
+
+describe("runHasStarted", () => {
+  const at = new Date("2026-01-01T00:00:00Z");
+  const later = new Date("2026-01-01T00:05:00Z");
+
+  it("is false while a run waits for the run before it", () => {
+    expect(runHasStarted({ status: "pending", startedAt: at, queuedAt: at })).toBe(false);
+  });
+
+  it("is false for a run canceled while it waited", () => {
+    expect(runHasStarted({ status: "cancelled", startedAt: at, queuedAt: at })).toBe(false);
+  });
+
+  it("is true once a waiting run was started, and for every run that never waited", () => {
+    expect(runHasStarted({ status: "cancelled", startedAt: later, queuedAt: at })).toBe(true);
+    expect(runHasStarted({ status: "cancelled", startedAt: at })).toBe(true);
+    expect(runHasStarted({ status: "success", startedAt: at })).toBe(true);
   });
 });

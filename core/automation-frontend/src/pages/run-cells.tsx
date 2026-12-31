@@ -1,6 +1,11 @@
 import React from "react";
-import type { DataTableFacetOption } from "@checkstack/ui";
-import { RUN_RESULT_LABELS, type RunResult } from "@checkstack/automation-common";
+import { timeColumn, type DataTableFacetOption } from "@checkstack/ui";
+import {
+  RUN_RESULT_LABELS,
+  runHasStarted,
+  type AutomationRun,
+  type RunResult,
+} from "@checkstack/automation-common";
 import { describeRunSubject } from "./run-labels";
 
 /**
@@ -20,6 +25,22 @@ const FILTERED_RESULTS: readonly RunResult[] = [
 export const RUN_STATUS_OPTIONS: readonly DataTableFacetOption[] = FILTERED_RESULTS.map(
   (value) => ({ value, label: RUN_RESULT_LABELS[value] }),
 );
+
+/**
+ * When a run started. A run that never did shows that instead, and still sorts
+ * by when its event arrived, which is its place in the queue.
+ */
+export const startedColumn = () => ({
+  ...timeColumn<AutomationRun>({
+    id: "started",
+    header: "Started",
+    value: (run) => (runHasStarted(run) ? run.startedAt : undefined),
+    empty: "Not started",
+    priority: "high",
+    card: true,
+  }),
+  sortValue: (run: AutomationRun) => new Date(run.startedAt).getTime(),
+});
 
 /** The line under a run's name: why it went wrong. */
 export const RunProblemLine: React.FC<{ problem: string | undefined }> = ({ problem }) =>

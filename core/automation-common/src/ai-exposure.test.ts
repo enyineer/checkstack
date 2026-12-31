@@ -5,6 +5,9 @@ import {
   projectAutomationListForModel,
   projectAutomationTemplatesForModel,
   projectMigrationFailuresForModel,
+  projectRunForModel,
+  projectRunListForModel,
+  projectSystemRunsForModel,
 } from "./ai-projections";
 
 interface Exposure {
@@ -124,5 +127,29 @@ describe("automation-common AI projections", () => {
     }) as { items: Array<Record<string, unknown>> };
     expect(failures.items[0].providerConfig).toBeUndefined();
     expect(failures.items[0].reason).toBe("r");
+  });
+});
+
+describe("run projections", () => {
+  const at = new Date("2026-01-01T00:00:00Z");
+  const waiting = { id: "r1", status: "pending", startedAt: at, queuedAt: at };
+  const done = { id: "r2", status: "success", startedAt: at };
+  const shown = { id: "r1", status: "pending", queuedAt: at };
+
+  it("gives no start time for a run that has not started, in any run read", () => {
+    expect(projectRunListForModel({ items: [waiting, done], total: 2 })).toEqual({
+      items: [shown, done],
+      total: 2,
+    });
+    expect(projectRunForModel({ run: waiting, steps: [] })).toEqual({ run: shown, steps: [] });
+    expect(
+      projectSystemRunsForModel({ automations: [{ id: "a1", runs: [waiting, done] }] }),
+    ).toEqual({ automations: [{ id: "a1", runs: [shown, done] }] });
+  });
+
+  it("returns unexpected shapes unchanged", () => {
+    expect(projectRunListForModel("x")).toBe("x");
+    expect(projectRunForModel(1)).toBe(1);
+    expect(projectSystemRunsForModel(undefined)).toBeUndefined();
   });
 });

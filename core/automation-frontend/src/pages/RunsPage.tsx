@@ -5,6 +5,7 @@ import {
   RUN_STATUS_OPTIONS,
   RunProblemLine,
   RunTriggerCell,
+  startedColumn,
 } from "./run-cells";
 import { describeRunSubject } from "./run-labels";
 import { useRunNames } from "./use-run-names";
@@ -23,6 +24,7 @@ import {
   automationRoutes,
   runResult,
   RunResultSchema,
+  runHasStarted,
 } from "@checkstack/automation-common";
 import type { AutomationRun } from "@checkstack/automation-common";
 import {
@@ -34,7 +36,6 @@ import {
   type ListColumns,
   EmptyState,
   QueryBoundary,
-  timeColumn,
 } from "@checkstack/ui";
 import { resolveRoute } from "@checkstack/common";
 import { RunStatusPill } from "./run-status-pill";
@@ -124,20 +125,13 @@ const RunsPageContent: React.FC = () => {
         width: "7rem",
         numeric: true,
         sortValue: (run) =>
-          run.finishedAt
+          run.finishedAt && runHasStarted(run)
             ? new Date(run.finishedAt).getTime() -
               new Date(run.startedAt).getTime()
             : undefined,
-        cell: (run) =>
-          runElapsed({ startedAt: run.startedAt, finishedAt: run.finishedAt }),
+        cell: (run) => runElapsed(run),
       },
-      timeColumn<AutomationRun>({
-        id: "started",
-        header: "Started",
-        value: (run) => run.startedAt,
-        priority: "high",
-        card: true,
-      }),
+      startedColumn(),
     ],
     actions: automationId
       ? (run) => ({ primary: { kind: "open", to: runHref(run) } })

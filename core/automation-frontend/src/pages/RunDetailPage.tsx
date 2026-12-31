@@ -28,6 +28,7 @@ import {
   describeStepKind,
   isRunOver,
   settleWaits,
+  runHasStarted,
 } from "@checkstack/automation-common";
 import type { AutomationRunStep, StepStatus } from "@checkstack/automation-common";
 import {
@@ -203,13 +204,15 @@ const RunDetailContent: React.FC = () => {
               Waiting since{" "}
               <DateTimeText value={loaded.run.startedAt} mode="datetime" />
             </>
-          ) : (
+          ) : runHasStarted(loaded.run) ? (
             <>
               Started <DateTimeText value={loaded.run.startedAt} mode="datetime" />, took{" "}
-              {runElapsed({
-                startedAt: loaded.run.startedAt,
-                finishedAt: loaded.run.finishedAt,
-              })}
+              {runElapsed(loaded.run)}
+            </>
+          ) : (
+            <>
+              Arrived <DateTimeText value={loaded.run.startedAt} mode="datetime" />, canceled
+              before it started
             </>
           )
         )
@@ -267,7 +270,11 @@ const RunDetailContent: React.FC = () => {
             <CardContent className="space-y-2 p-3">
               {data.steps.length === 0 ? (
                 <p className="text-sm text-muted-foreground italic">
-                  This run did nothing.
+                  {data.run.status === "pending"
+                    ? "This run has not started yet."
+                    : runHasStarted(data.run)
+                      ? "This run did nothing."
+                      : "This run never started."}
                 </p>
               ) : (
                 settleWaits({ runStatus: data.run.status, steps: data.steps }).map((step) => (

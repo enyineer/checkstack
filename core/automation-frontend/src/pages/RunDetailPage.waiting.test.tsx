@@ -44,6 +44,8 @@ describe("a run that waits for the run before it", () => {
     await view.findByText("Waiting for the run before it");
     expect(view.getByText(/Waiting since/)).toBeTruthy();
     expect(view.queryByText(/took/)).toBeNull();
+    expect(view.getByText("This run has not started yet.")).toBeTruthy();
+    expect(view.queryByText("This run did nothing.")).toBeNull();
     fireEvent.click(view.getByRole("button", { name: "Cancel run" }));
     await waitFor(() => expect(canceled).toEqual([{ id: "r1", automationId: "a1" }]));
   });

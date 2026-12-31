@@ -109,3 +109,22 @@ export function settleWaits<TStep extends { actionPath: string; status: StepStat
 export function isRunOver(status: RunStatus): boolean {
   return !["pending", "running", "waiting"].includes(status);
 }
+
+/**
+ * False for a run that waits for the run before it, or was canceled while it
+ * waited. Its `startedAt` is only when its event arrived, so nothing may say it
+ * started then or count how long it ran.
+ */
+export function runHasStarted({
+  status,
+  startedAt,
+  queuedAt,
+}: {
+  status: RunStatus;
+  startedAt: Date | string;
+  queuedAt?: Date | string;
+}): boolean {
+  if (status === "pending") return false;
+  if (status !== "cancelled" || queuedAt === undefined) return true;
+  return new Date(startedAt).getTime() !== new Date(queuedAt).getTime();
+}

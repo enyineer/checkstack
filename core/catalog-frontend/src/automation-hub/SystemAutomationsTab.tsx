@@ -6,8 +6,8 @@ import {
 } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
 import { SystemTabsSlot } from "@checkstack/catalog-common";
-import { AutomationApi, automationRoutes } from "@checkstack/automation-common";
-import { DateTimeText, LoadingSpinner, QueryBoundary, cn, linkClass, standaloneLinkClass, touchTargetHeight } from "@checkstack/ui";
+import { AutomationApi, automationRoutes, runHasStarted } from "@checkstack/automation-common";
+import { DateTimeText, LoadingSpinner, NoValue, QueryBoundary, cn, linkClass, standaloneLinkClass, touchTargetHeight } from "@checkstack/ui";
 import { RunStatusPill, runElapsed } from "@checkstack/automation-frontend";
 import {
   summarizeSystemRuns,
@@ -79,10 +79,14 @@ export const SystemAutomationsTab: React.FC<Props> = ({ system }) => {
                 >
                   <RunStatusPill run={run} />
                   <span className="text-muted-foreground numeric">
-                    <DateTimeText value={run.startedAt} />
+                    {runHasStarted(run) ? (
+                      <DateTimeText value={run.startedAt} />
+                    ) : (
+                      <NoValue word="Not started" />
+                    )}
                   </span>
                   <span className="text-muted-foreground numeric">
-                    {runElapsed({ startedAt: run.startedAt, finishedAt: run.finishedAt })}
+                    {runElapsed(run)}
                   </span>
                   {run.problem && (
                     <span className="min-w-0 flex-1 truncate text-muted-foreground">

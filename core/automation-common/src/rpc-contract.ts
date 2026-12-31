@@ -12,6 +12,9 @@ import {
   projectAutomationListForModel,
   projectAutomationTemplatesForModel,
   projectMigrationFailuresForModel,
+  projectRunForModel,
+  projectRunListForModel,
+  projectSystemRunsForModel,
 } from "./ai-projections";
 import { pluginMetadata } from "./plugin-metadata";
 import { AutomationTemplateInfoSchema } from "./templates";
@@ -438,6 +441,7 @@ export const automationContract = {
       effect: "read",
       description:
         "List automation runs, newest first, optionally for one automation and filtered by result (for example failed or finished_with_errors). Use this to find a run id when debugging. A run with failedSteps above 0 did not fully succeed, even when its status is success; `problem` says why. Status pending is a run that waits for the run before it (mode queued).",
+      projectResult: projectRunListForModel,
     },
     userType: "authenticated",
     access: [automationAccess.read],
@@ -455,6 +459,7 @@ export const automationContract = {
       effect: "read",
       description:
         "List the automation runs that were about one system, newest first, grouped by automation, with each run's status and problem. A run started by an incident or a maintenance is listed for every system it affects. Use it to see which automations acted on a system and which of them failed. Get the system id from {{tool:catalog.listSystems}}; open one run with {{tool:automation.getRun}}.",
+      projectResult: projectSystemRunsForModel,
     },
     userType: "authenticated",
     access: [automationAccess.read],
@@ -496,6 +501,7 @@ export const automationContract = {
       effect: "read",
       description:
         "Get one automation run with every step's status, error and result, plus the artifacts it produced. Use this to find why a run failed. Run ids come from {{tool:automation.listRuns}}; automationId is the owning automation.",
+      projectResult: projectRunForModel,
     },
     userType: "authenticated",
     access: [automationAccess.read],

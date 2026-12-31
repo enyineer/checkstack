@@ -7,6 +7,7 @@ import {
   runResult,
   RunResultSchema,
   type AutomationRun,
+  runHasStarted,
 } from "@checkstack/automation-common";
 import {
   DataTable,
@@ -15,7 +16,6 @@ import {
   type ListColumns,
   EmptyState,
   QueryBoundary,
-  timeColumn,
 } from "@checkstack/ui";
 import { resolveRoute } from "@checkstack/common";
 import { RunStatusPill } from "./run-status-pill";
@@ -26,6 +26,7 @@ import {
   RUN_STATUS_OPTIONS,
   RunProblemLine,
   RunTriggerCell,
+  startedColumn,
 } from "./run-cells";
 import { RunPagesFooter, useRunPages } from "./run-pages";
 import { useAllAutomations } from "../use-all-automations";
@@ -96,20 +97,13 @@ export const AllRunsPanel: React.FC = () => {
         width: "7rem",
         numeric: true,
         sortValue: (run) =>
-          run.finishedAt
+          run.finishedAt && runHasStarted(run)
             ? new Date(run.finishedAt).getTime() -
               new Date(run.startedAt).getTime()
             : undefined,
-        cell: (run) =>
-          runElapsed({ startedAt: run.startedAt, finishedAt: run.finishedAt }),
+        cell: (run) => runElapsed(run),
       },
-      timeColumn<AutomationRun>({
-        id: "started",
-        header: "Started",
-        value: (run) => run.startedAt,
-        priority: "high",
-        card: true,
-      }),
+      startedColumn(),
     ],
     actions: (run) => ({ primary: { kind: "open", to: runHref(run) } }),
   };

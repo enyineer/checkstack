@@ -159,6 +159,25 @@ describe("explainRun", () => {
     expect(result.items.some((i) => i.kind === "filter" && i.tone === "ok")).toBe(true);
   });
 
+  it("does not say a waiting run was started", () => {
+    const at = new Date("2026-01-01T00:00:00Z");
+    const explanation = (status: "pending" | "cancelled") =>
+      explainRun({
+        run: { ...run, status, queuedAt: at, startedAt: at },
+        steps: [],
+        definition,
+        artifacts: {},
+        filters,
+        displayName,
+      });
+    for (const status of ["pending", "cancelled"] as const) {
+      const [trigger] = explanation(status).items;
+      expect(trigger?.title).toBe('Queued by "Name of incident.created"');
+      expect(JSON.stringify(trigger?.detail)).toContain("The event arrived at ");
+    }
+    expect(explanation("cancelled").headline).toBe("The run was canceled before it started.");
+  });
+
   it("shows the actual values when a condition step stopped the run", () => {
     const result = explainRun({
       run: { ...run, status: "success" },

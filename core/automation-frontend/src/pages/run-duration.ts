@@ -1,5 +1,6 @@
 import { NO_VALUE } from "@checkstack/ui";
 import { formatDuration } from "@checkstack/common";
+import { runHasStarted, type RunStatus } from "@checkstack/automation-common";
 
 /**
  * Elapsed time between a run's start and finish, in the shared compact style
@@ -10,11 +11,17 @@ import { formatDuration } from "@checkstack/common";
 export function runElapsed({
   startedAt,
   finishedAt,
+  status,
+  queuedAt,
 }: {
   startedAt: Date | string;
-  finishedAt: Date | string | null | undefined;
+  finishedAt?: Date | string | null;
+  status?: RunStatus;
+  queuedAt?: Date | string;
 }): string {
   if (!finishedAt) return NO_VALUE;
+  // A run canceled while it waited ran for no time, however long it waited.
+  if (status && !runHasStarted({ status, startedAt, queuedAt })) return NO_VALUE;
   const ms = new Date(finishedAt).getTime() - new Date(startedAt).getTime();
   return formatDuration({ ms, style: "compact", fractional: true });
 }

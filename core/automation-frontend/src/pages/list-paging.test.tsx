@@ -90,6 +90,29 @@ describe("Automations list", () => {
 });
 
 describe("Runs of an automation", () => {
+  it("shows no start time for a run that waits for the run before it", async () => {
+    const at = new Date("2026-01-01T00:00:00Z");
+    const waiting: AutomationRun = { ...run(1), status: "pending", queuedAt: at, startedAt: at };
+    const view = await renderPlugin({
+      ui: (
+        <Routes>
+          <Route path="/" element={<Navigate to="/automations/a1/runs" replace />} />
+          <Route path="/automations/:automationId/runs" element={<RunsPage />} />
+        </Routes>
+      ),
+      as: adminPersona(),
+      apis: [
+        mockApi(AutomationApi, {
+          getAutomation: async () => automation(1),
+          listTriggers: async () => ({ items: [], total: 0 }) as never,
+          listRuns: async (input) => pageOf({ all: [waiting], ...input }),
+        }),
+      ],
+    });
+    await view.findByText("Not started");
+    expect(view.container.querySelector("tbody")?.textContent).not.toContain("ago");
+  });
+
   it("loads the runs past the first page", async () => {
     const all = Array.from({ length: 60 }, (_, i) => run(i + 1));
     const view = await renderPlugin({

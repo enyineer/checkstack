@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { runHasStarted } from "./run-result";
+import { RunStatusSchema } from "./schemas";
 
 /**
  * Model-facing lean shapes for the automation read tools (see the contract
@@ -96,5 +98,59 @@ export function projectMigrationFailuresForModel(output: unknown): unknown {
     items: parsed.data.items.map(
       ({ providerConfig: _providerConfig, ...rest }) => rest,
     ),
+  };
+}
+
+const RunShape = z
+  .object({
+    status: RunStatusSchema,
+    startedAt: z.coerce.date(),
+    queuedAt: z.coerce.date().optional(),
+  })
+  .passthrough();
+
+/**
+ * A run that never started keeps only `queuedAt`: its `startedAt` is when its
+ * event arrived, which a model would report as the time it ran.
+ */
+function leanRun(run: unknown): unknown {
+  const parsed = RunShape.safeParse(run);
+  if (!parsed.success || runHasStarted(parsed.data)) return run;
+  const { startedAt: _startedAt, ...rest } = z.record(z.string(), z.unknown()).parse(run);
+  return rest;
+}
+
+const RunListShape = z.object({ items: z.array(z.unknown()) }).passthrough();
+const SingleRunShape = z.object({ run: z.unknown() }).passthrough();
+const SystemRunsShape = z
+  .object({
+    automations: z.array(z.object({ runs: z.array(z.unknown()) }).passthrough()),
+  })
+  .passthrough();
+
+/** Project `listRuns`: no start time for a run that has not started. */
+export function projectRunListForModel(output: unknown): unknown {
+  const parsed = RunListShape.safeParse(output);
+  if (!parsed.success) return output;
+  return { ...parsed.data, items: parsed.data.items.map((run) => leanRun(run)) };
+}
+
+/** Project `getRun`: no start time for a run that has not started. */
+export function projectRunForModel(output: unknown): unknown {
+  const parsed = SingleRunShape.safeParse(output);
+  if (!parsed.success) return output;
+  return { ...parsed.data, run: leanRun(parsed.data.run) };
+}
+
+/** Project `listRunsForSystem`: no start time for a run that has not started. */
+export function projectSystemRunsForModel(output: unknown): unknown {
+  const parsed = SystemRunsShape.safeParse(output);
+  if (!parsed.success) return output;
+  return {
+    ...parsed.data,
+    automations: parsed.data.automations.map((automation) => ({
+      ...automation,
+      runs: automation.runs.map((run) => leanRun(run)),
+    })),
   };
 }

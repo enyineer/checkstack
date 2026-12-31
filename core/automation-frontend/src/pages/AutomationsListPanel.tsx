@@ -41,6 +41,7 @@ import {
   Button,
   QueryBoundary,
   DateTimeText,
+  NoValue,
   timeColumn,
 } from "@checkstack/ui";
 import {
@@ -480,7 +481,11 @@ export const LastRunCell: React.FC<{ lastRun: Automation["lastRun"] }> = ({ last
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5" title={lastRun.problem}>
       <RunStatusPill run={lastRun} />
-      <DateTimeText value={lastRun.startedAt} className="text-xs text-muted-foreground" />
+      {lastRun.status === "pending" ? (
+        <NoValue word="Not started" />
+      ) : (
+        <DateTimeText value={lastRun.startedAt} className="text-xs text-muted-foreground" />
+      )}
     </div>
   );
 };

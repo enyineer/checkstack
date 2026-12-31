@@ -19,6 +19,7 @@ import {
   isRunOver,
   settleWaits,
   joinExplanation,
+  runHasStarted,
   runResult,
   FindArtifactStepResultSchema,
   normalizeRunSubject,
@@ -147,16 +148,20 @@ export function explainRun(args: ExplainRunArgs): RunExplanationDraft {
   const triggerName = displayName({ kind: "trigger", id: run.triggerEventId });
   const trigger = findTrigger({ definition, run });
 
+  const started = runHasStarted(run);
+  const systems = (run.subject?.systems ?? []).map((id) => names({ kind: "system", id }));
   items.push({
     kind: "trigger",
     tone: "info",
-    title: startedBecause({
-      name: triggerName,
-      systems: (run.subject?.systems ?? []).map((id) => names({ kind: "system", id })),
-      isOutcome: trigger?.target !== undefined,
-    }),
+    title: started
+      ? startedBecause({
+          name: triggerName,
+          systems,
+          isOutcome: trigger?.target !== undefined,
+        })
+      : queuedBy({ name: triggerName, systems }),
     detail: joinExplanation([
-      explain`At ${run.startedAt}.`,
+      started ? explain`At ${run.startedAt}.` : explain`The event arrived at ${run.startedAt}.`,
       trigger?.target ? explainOutcomeFiring({ trigger, payload: run.triggerPayload }) : undefined,
     ]),
   });
@@ -219,6 +224,12 @@ export function explainRun(args: ExplainRunArgs): RunExplanationDraft {
     items,
     ...(run.subject ? { subject: run.subject } : {}),
   };
+}
+
+/** For a run that never started: nothing was "started by" the trigger. */
+function queuedBy({ name, systems }: { name: string; systems: readonly string[] }): string {
+  const about = systems.join(", ");
+  return about ? `Queued by "${name}" for ${about}` : `Queued by "${name}"`;
 }
 
 /** `System goes down` about Orders API -> "Started because Orders API goes down". */
@@ -285,7 +296,9 @@ function headline({
         : "The run failed.";
     }
     case "cancelled": {
-      return "The run was canceled before it finished.";
+      return runHasStarted(run)
+        ? "The run was canceled before it finished."
+        : "The run was canceled before it started.";
     }
     case "waiting": {
       return failed.length > 0
