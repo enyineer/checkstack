@@ -1,10 +1,10 @@
 /**
  * REAL speech recognition in a Linux container: build `checkstack-tinyasr` from
  * the Dockerfile, install the real `en-ru-uk` and `fr-de` packs through the
- * library's reconciler, speak phrases with eSpeak NG and recognize them live
+ * library's reconciler, speak phrases with the Kokoro voices and recognize them live
  * and as whole recordings.
  *
- * Opt-in (downloads about 75 MB and compiles the program the first time):
+ * Opt-in (downloads about 600 MB (the natural voices included) and compiles the program the first time):
  * CHECKSTACK_IT=1 CHECKSTACK_E2E_NETWORK=1 bun test scripts/speech-tinyasr.it.test.ts
  *
  * Environment: CHECKSTACK_ROUNDTRIP_PLATFORM, `linux/arm64` (default on Apple

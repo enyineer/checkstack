@@ -658,6 +658,77 @@ describeItService("asterisk", "SIP spoken answers against Asterisk", () => {
     expect(state.outcome).toBe("acknowledge");
   }, 60_000);
 
+  /**
+   * A recognition that listens along (still a fake engine): it judges the turn
+   * finished after 480 ms of quiet behind speech, as the real one does, and
+   * answers only when it was fed audible speech.
+   */
+  function streamingServices(seen: { loudMs: number; finished: number }) {
+    const { stt, assistant } = speechServices({ heard: [] });
+    stt.openStream = ({ onEndOfTurn }) => {
+      let atMs = 0;
+      let quietMs = 0;
+      return {
+        push: ({ audio }) => {
+          const samples = bytesToPcm16({ bytes: audio });
+          let sum = 0;
+          for (const sample of samples) sum += sample * sample;
+          const ms = samples.length / 8;
+          atMs += ms;
+          if (Math.sqrt(sum / Math.max(1, samples.length)) > 300) {
+            seen.loudMs += ms;
+            quietMs = 0;
+          } else if (seen.loudMs > 0) {
+            quietMs += ms;
+            if (quietMs >= 480 && quietMs - ms < 480) onEndOfTurn?.({ atMs });
+          }
+        },
+        finish: async () => {
+          seen.finished += 1;
+          return { text: "Yes, I will take it.", confidence: 0.9 };
+        },
+        abort: () => {},
+      };
+    };
+    return { stt, assistant };
+  }
+
+  it("answers by voice through live recognition and ends the answer sooner", async () => {
+    const events: CallEvent[] = [];
+    const seen = { loudMs: 0, finished: 0 };
+    const provider = createSipVoiceProvider({
+      pool: new EndpointPool(),
+      answerPauseMs: 100,
+    });
+    await provider.placeCall({
+      config: config({}),
+      request: {
+        callId: "it-speech-3",
+        to: target({ prefix: "spk" }),
+        locale: "en",
+        flow: spokenFlow,
+        variables: {},
+      },
+      onEvent: async (event) => void events.push(event),
+      tts,
+      ...streamingServices(seen),
+      flowNodes: nodes,
+    });
+    expect(events.map((event) => event.type)).toEqual([
+      "answered",
+      "speech",
+      "completed",
+    ]);
+    const speech = events[1] as Extract<CallEvent, { type: "speech" }>;
+    console.log("live recognition timing", JSON.stringify(speech.timing));
+    expect(seen.loudMs).toBeGreaterThan(500);
+    expect(seen.finished).toBe(1);
+    // Half a second of quiet, not the 0.9 s of the silence rule.
+    expect(speech.timing?.silenceMs).toBeGreaterThanOrEqual(500);
+    expect(speech.timing?.silenceMs).toBeLessThan(800);
+    expect(speech.timing?.recognitionMs).toBeLessThan(200);
+  }, 60_000);
+
   it("reports nobody speaking as a timeout event", async () => {
     const events: CallEvent[] = [];
     const provider = createSipVoiceProvider({

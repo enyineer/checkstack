@@ -1107,6 +1107,22 @@ describe("ActiveSipCall.listen: recording a spoken answer from real RTP", () => 
     expect(heard.quietMs).toBeLessThan(900);
   }, 15_000);
 
+  it("gives the recognition silence when the trunk stops sending", async () => {
+    const { active, call } = await answered();
+    const { openStream } = listener({ endAfterMs: 1200 });
+    const listening = call.listen({
+      timeoutMs: 3000,
+      maxMs: 5000,
+      openStream,
+    });
+    await speak({ active, voiceMs: 0, quietMs: 200, startSeq: 100 });
+    // Speech, then not a single packet more.
+    void speak({ active, voiceMs: 600, quietMs: 0, startSeq: 120 });
+    const heard = await listening;
+    expect(heard).toMatchObject({ endedBy: "end_of_turn" });
+    await call.hangup();
+  }, 15_000);
+
   it("ignores a judgement about an earlier pause", async () => {
     // Judged when 100 ms of audio were in, but the caller spoke for 600 ms.
     const { active, call } = await answered();

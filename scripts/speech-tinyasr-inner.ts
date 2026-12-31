@@ -3,20 +3,16 @@
  * built image, with WHISPER=1 to compare the latency with whisper-cli).
  *
  * 1. Installs the TinyASR packs `en-ru-uk` and `fr-de` and eSpeak NG through the
- *    same reconciler the app uses (real downloads, pinned SHA-256).
- * 2. Speaks phrases with eSpeak NG as 8 kHz phone audio.
+ *    same reconciler the app uses (real downloads, pinned SHA-256), and the
+ *    natural voices Kokoro (English and German).
+ * 2. Speaks phrases with them as 8 kHz phone audio, as a call hears it.
  * 3. Recognizes each through the platform's transcriber, live (20 ms pieces at
  *    the speed they are spoken) and as a whole recording, and matches the words
  *    like a call's listen step does.
  *
  * Prints one JSON line.
  */
-import {
-  parseWavPcm16,
-  pcm16ToBytes,
-  resamplePcm16,
-  currentSpeechPlatform,
-} from "../core/voice-backend-api/src/index";
+import { currentSpeechPlatform } from "../core/voice-backend-api/src/index";
 import {
   desiredFromCatalog,
   runPrefetch,
@@ -28,6 +24,14 @@ import {
 import { createSpeechService } from "../core/voice-backend/src/speech-service";
 import { matchSpeech } from "../core/voice-common/src/keyword-matcher";
 import { espeakEntry } from "../plugins/speech-espeak-backend/src/index";
+import {
+  createOnnxTtsEngine,
+  kokoroEntry,
+  kokoroGermanEntry,
+  kokoroGermanSpec,
+  kokoroSpec,
+} from "../plugins/speech-neural-backend/src/index";
+import { createEspeakPhonemizer } from "../plugins/speech-neural-backend/src/espeak-phonemizer";
 import {
   createTinyasrEngine,
   locateTinyasr,
@@ -45,25 +49,21 @@ const PACKS = ["en-ru-uk", "fr-de"];
 const PHRASES = [
   {
     locale: "en",
-    voice: "en-us",
     text: "Yes, I acknowledge the alert.",
     phrases: ["acknowledge"],
   },
   {
     locale: "en",
-    voice: "en-us",
     text: "Please escalate this to the database team.",
     phrases: ["escalate"],
   },
   {
     locale: "de",
-    voice: "de",
     text: "Ja, ich bestätige den Alarm.",
     phrases: ["bestätige"],
   },
   {
     locale: "de",
-    voice: "de",
     text: "Bitte weiterleiten an die Kollegen.",
     phrases: ["weiterleiten"],
   },
@@ -74,7 +74,7 @@ const install = async (args: { entryId: string; packIds?: string[] }) => {
   const started = performance.now();
   const result = await runPrefetch({
     desired: desiredFromCatalog({
-      entries: [espeakEntry, tinyasrEntry],
+      entries: [espeakEntry, tinyasrEntry, kokoroEntry, kokoroGermanEntry],
       entryIds: [args.entryId],
       packIds: args.packIds,
     }),
@@ -90,6 +90,8 @@ const install = async (args: { entryId: string; packIds?: string[] }) => {
   timings[`install-${args.entryId}`] = Math.round(performance.now() - started);
 };
 await install({ entryId: "espeak-ng" });
+await install({ entryId: kokoroEntry.meta.id });
+await install({ entryId: kokoroGermanEntry.meta.id });
 await install({ entryId: "tinyasr", packIds: PACKS });
 
 const files = () => installedFilesOf({ voiceDir, entryId: "tinyasr" });
@@ -117,39 +119,47 @@ const speech = createSpeechService({
 
 const espeakDir = entryDirOf({ voiceDir, entryId: "espeak-ng" });
 const layout = espeakEntry.layout!;
-const speak = async (args: { text: string; voice: string }) => {
-  const proc = Bun.spawn(
-    [
-      path.join(espeakDir, layout.binary),
-      "-v",
-      args.voice,
-      "-s",
-      "150",
-      "--stdout",
-      args.text,
-    ],
-    {
-      stdout: "pipe",
-      stderr: "pipe",
-      env: {
-        LD_LIBRARY_PATH: layout.libraryDirs
-          .map((dir) => path.join(espeakDir, dir))
-          .join(":"),
-        ...Object.fromEntries(
-          Object.entries(layout.envPaths).map(([name, value]) => [
-            name,
-            path.join(espeakDir, value),
-          ]),
-        ),
-      },
-    },
-  );
-  const wav = new Uint8Array(await new Response(proc.stdout).arrayBuffer());
-  if ((await proc.exited) !== 0) {
-    throw new Error(await new Response(proc.stderr).text());
-  }
-  const pcm = resamplePcm16({ pcm: parseWavPcm16({ wav }) });
-  return pcm16ToBytes({ samples: pcm.samples });
+const espeakProgram = async () => ({
+  command: path.join(espeakDir, layout.binary),
+  env: {
+    LD_LIBRARY_PATH: layout.libraryDirs
+      .map((dir) => path.join(espeakDir, dir))
+      .join(":"),
+    ...Object.fromEntries(
+      Object.entries(layout.envPaths).map(([name, value]) => [
+        name,
+        path.join(espeakDir, value),
+      ]),
+    ),
+  },
+});
+
+const voices = Object.fromEntries(
+  [
+    { locale: "en", entry: kokoroEntry, spec: kokoroSpec },
+    { locale: "de", entry: kokoroGermanEntry, spec: kokoroGermanSpec },
+  ].map(({ locale, entry, spec }) => {
+    const dir = entryDirOf({ voiceDir, entryId: entry.meta.id });
+    return [
+      locale,
+      createOnnxTtsEngine({
+        spec,
+        files: async () =>
+          Object.fromEntries(
+            entry.artifacts.map((artifact) => [
+              artifact.id,
+              path.join(dir, artifact.fileName ?? artifact.id),
+            ]),
+          ),
+        missingReason: `${entry.meta.label} is not installed`,
+        espeakPhonemize: createEspeakPhonemizer({ program: espeakProgram }),
+      }),
+    ];
+  }),
+);
+const speak = async (args: { text: string; locale: string }) => {
+  const spoken = await voices[args.locale]!.synthesize(args);
+  return spoken.audio;
 };
 
 let whisper: ((audio: Uint8Array, locale: string) => Promise<number>) | undefined;

@@ -146,6 +146,11 @@ const PREROLL_MS = 300;
 const TURN_TOLERANCE_MS = 300;
 /** How often the detector's clocks are checked: audio may stop arriving. */
 const LISTEN_TICK_MS = 50;
+/**
+ * A trunk may send nothing while the caller is quiet. After this long without
+ * audio the recognition is given silence, or it would never hear the pause.
+ */
+const AUDIO_GAP_MS = 200;
 
 export class ActiveSipCall {
   private readonly queue: string[] = [];
@@ -396,6 +401,7 @@ export class ActiveSipCall {
       /** Samples pushed into the stream, and how many of them up to the last loud frame. */
       let streamed = 0;
       let loudUpTo = 0;
+      let audioAt = 0;
       const stream16 = (samples: Int16Array) => {
         streamed += samples.length;
         stream?.push({
@@ -500,11 +506,19 @@ export class ActiveSipCall {
               stream16(samples);
             }
             if (detector.loud) loudUpTo = streamed;
+            audioAt = now();
             conclude();
           },
         });
         ticker = setInterval(() => {
-          detector?.tick({ nowMs: now() });
+          const nowMs = now();
+          if (stream && nowMs - audioAt >= AUDIO_GAP_MS) {
+            stream16(
+              new Int16Array(Math.round(((nowMs - audioAt) * SAMPLE_RATE) / 1000)),
+            );
+            audioAt = nowMs;
+          }
+          detector?.tick({ nowMs });
           conclude();
         }, LISTEN_TICK_MS);
       };
