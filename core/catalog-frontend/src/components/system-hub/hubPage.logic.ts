@@ -99,6 +99,7 @@ export function buildSituationSummary({
   if (slos.length > MAX_SLOS) parts.push(countLabel({ count: slos.length - MAX_SLOS, singular: "more SLO" }));
   const unread = coverageWarning({
     failedSources: situation?.coverage.failedSources ?? [],
+    sourceLabels: situation?.coverage.sourceLabels,
   });
   if (unread) parts.push(unread);
   return parts.length > 0 ? parts.join(" · ") : undefined;

@@ -47,7 +47,7 @@ const CacheApi: ClientDefinition<{ getPlugins: ContractProcedureBuilderWithOutpu
 
 ### CatalogApi
 ```ts
-const CatalogApi: ClientDefinition<{ getEntities: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ systems: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; metadata: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; createdAt: z.ZodDate; updatedAt: z.ZodDate; }, z.core.$strip>>; groups: z.ZodArray<z.ZodObject<{ id ...[len=30695 sha1=cd29e2675aca]
+const CatalogApi: ClientDefinition<{ getEntities: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ systems: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; metadata: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; createdAt: z.ZodDate; updatedAt: z.ZodDate; }, z.core.$strip>>; groups: z.ZodArray<z.ZodObject<{ id ...[len=30841 sha1=ce2e30a64738]
 ```
 
 ### CheckstackClient

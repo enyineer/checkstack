@@ -344,6 +344,7 @@ const SystemHub: React.FC<{
 
       <SituationCoverageWarning
         failedSources={situation?.coverage.failedSources ?? []}
+        sourceLabels={situation?.coverage.sourceLabels}
         failedIssueSources={triageData?.failedSources}
         issueSourceLabels={triageData?.sourceLabels}
       />

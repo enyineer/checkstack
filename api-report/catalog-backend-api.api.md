@@ -27,7 +27,7 @@ interface SystemHubChangeHook<T = unknown> { hook: Hook<T>; systemIds: (payload:
 
 ### SystemHubContributor
 ```ts
-interface SystemHubContributor { id: string; access: SystemHubSourceAccess; readSituation?(context: SystemHubReadContext & { environmentId: string | null; }): Promise<SystemHubResult<SystemSituationPart>>; readActivity?(context: SystemHubReadContext & { before: Date; limit: number; }): Promise<SystemHubResult<SystemActivityItem[]>>; changeHooks?: SystemHubChangeHook[]; }
+interface SystemHubContributor { id: string; label: Text; feedsReach: boolean; access: SystemHubSourceAccess; readSituation?(context: SystemHubReadContext & { environmentId: string | null; }): Promise<SystemHubResult<SystemSituationPart>>; readActivity?(context: SystemHubReadContext & { before: Date; limit: number; }): Promise<SystemHubResult<SystemActivityItem[]>>; changeHooks?: SystemHubChangeHook[]; }
 ```
 
 ### SystemHubExtensionPoint

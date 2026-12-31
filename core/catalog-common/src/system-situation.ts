@@ -168,6 +168,11 @@ export const SystemHubCoverageSchema = z.object({
   checkedSources: z.array(z.string()),
   inaccessibleSources: z.array(z.string()),
   failedSources: z.array(z.string()),
+  /**
+   * Plain words for every source id listed above ("health checks"), so a
+   * client can name a source without knowing which plugins exist.
+   */
+  sourceLabels: z.record(z.string(), z.string()),
 });
 export type SystemHubCoverage = z.infer<typeof SystemHubCoverageSchema>;
 
@@ -200,6 +205,11 @@ export const SystemSituationSchema = z.object({
     /** Downstream systems the caller may NOT read: counted, never named. */
     hiddenDownstreamCount: z.number().int().min(0),
     statusPageComponents: z.array(SystemStatusPageComponentSchema),
+    /**
+     * The failed sources (also in `coverage.failedSources`) that feed this
+     * part: while there is one, the lists above may be incomplete.
+     */
+    failedSources: z.array(z.string()),
   }),
   /** Open sections contributed by domain plugins, in source order. */
   sections: z.array(SystemSituationSectionSchema).default([]),

@@ -31,12 +31,13 @@ it("says that health checks could not be read, and claims nothing about use", as
           environments: [],
           failing: [],
           response: { incidents: [], maintenances: [] },
-          reach: { downstream: [], hiddenDownstreamCount: 0, statusPageComponents: [] },
+          reach: { downstream: [], hiddenDownstreamCount: 0, statusPageComponents: [], failedSources: ["dependency"] },
           sections: [],
           coverage: {
             checkedSources: [],
             inaccessibleSources: [],
             failedSources: ["dependency", "healthcheck"],
+            sourceLabels: { dependency: "dependencies", healthcheck: "health checks" },
           },
         }),
       }),
@@ -44,7 +45,7 @@ it("says that health checks could not be read, and claims nothing about use", as
   });
   expect(
     await view.findByText(
-      "Could not read health checks and dependencies. Problems may be missing here.",
+      "Could not read dependencies and health checks. Problems may be missing here.",
       { selector: "[data-testid='situation-coverage-warning'] *" },
     ),
   ).toBeTruthy();

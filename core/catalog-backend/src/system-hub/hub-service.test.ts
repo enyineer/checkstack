@@ -93,6 +93,8 @@ const featureRule = defineAccessRule({ plugin: { pluginId: "feature" }, label: "
 
 const healthcheck: SystemHubContributor = {
   id: "healthcheck",
+  label: "health checks",
+  feedsReach: false,
   access: { kind: "system", rule: featureRule },
   readSituation: async () => ({
     accessible: true,
@@ -124,6 +126,8 @@ const healthcheck: SystemHubContributor = {
 
 const gatedDependency: SystemHubContributor = {
   id: "dependency",
+  label: "dependencies",
+  feedsReach: true,
   access: {
     kind: "system",
     rule: defineAccessRule({ plugin: { pluginId: "dependency" }, label: "Dependency", labelPlural: "Dependencies", resource: "dependency", level: "read", description: "Read" }),
@@ -174,6 +178,29 @@ describe("system hub service: situation", () => {
       "healthcheck",
       "status-page",
     ]);
+    expect(situation.coverage.sourceLabels).toEqual({
+      healthcheck: "health checks",
+      "status-page": "status pages",
+    });
+  });
+
+  it("says which failed sources feed the reach", async () => {
+    const situation = await service([
+      {
+        ...gatedDependency,
+        readSituation: async () => {
+          throw new Error("boom");
+        },
+      },
+    ]).readSituation({
+      systemId: "sys-1",
+      environmentId: null,
+      user: { ...reader, accessRules: [...reader.accessRules, "dependency.dependency.read"] },
+      auth,
+      clients: clients(),
+    });
+    expect(situation.reach.failedSources).toEqual(["dependency"]);
+    expect(situation.coverage.sourceLabels.dependency).toBe("dependencies");
   });
 
   it("does not call a rule-gated contributor the caller may not read", async () => {
@@ -222,6 +249,8 @@ describe("system hub service: situation", () => {
   it("a failing or slow contributor lands in failedSources, the rest still answers", async () => {
     const broken: SystemHubContributor = {
       id: "slo",
+      label: "slo",
+      feedsReach: false,
       access: { kind: "system", rule: featureRule },
       readSituation: () => new Promise(() => {}),
     };
@@ -244,6 +273,11 @@ describe("system hub service: situation", () => {
       checkedSources: ["healthcheck"],
       inaccessibleSources: ["status-page"],
       failedSources: ["slo"],
+      sourceLabels: {
+        healthcheck: "health checks",
+        slo: "slo",
+        "status-page": "status pages",
+      },
     });
   });
 
@@ -251,6 +285,7 @@ describe("system hub service: situation", () => {
     const situation = await service([healthcheck], {
       statusSource: {
         sourceId: "triage",
+        label: "open issues",
         read: async () => ({
           accessible: true,
           value: {
@@ -345,6 +380,8 @@ describe("system hub service: situation", () => {
   describe("downstream carries the one system status", () => {
     const downstreamContributor: SystemHubContributor = {
       id: "dependency",
+      label: "dependency",
+      feedsReach: true,
       access: { kind: "system", rule: featureRule },
       readSituation: async () => ({
         accessible: true,
@@ -441,6 +478,8 @@ describe("system hub service: situation", () => {
     let seen: string | null | undefined;
     const spy: SystemHubContributor = {
       id: "healthcheck",
+      label: "healthcheck",
+      feedsReach: false,
       access: { kind: "system", rule: featureRule },
       readSituation: async ({ environmentId }) => {
         seen = environmentId;

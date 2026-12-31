@@ -23,8 +23,14 @@ function situation(overrides: Partial<SystemSituation> = {}): SystemSituation {
       downstream: [],
       hiddenDownstreamCount: 0,
       statusPageComponents: [],
+      failedSources: [],
     },
-    coverage: { checkedSources: [], inaccessibleSources: [], failedSources: [] },
+    coverage: {
+      checkedSources: [],
+      inaccessibleSources: [],
+      failedSources: [],
+      sourceLabels: {},
+    },
     ...overrides,
   };
 }
@@ -112,6 +118,7 @@ describe("buildSituationSummary", () => {
           checkedSources: [],
           inaccessibleSources: [],
           failedSources: ["healthcheck"],
+          sourceLabels: { healthcheck: "health checks" },
         },
       }),
       formatTime,

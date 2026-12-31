@@ -1,46 +1,12 @@
 import { describe, expect, it } from "bun:test";
-import {
-  coverageWarning,
-  reachIncomplete,
-  unreadSourceNames,
-} from "./situationCoverage.logic";
+import { coverageWarning } from "./situationCoverage.logic";
 
-describe("unreadSourceNames", () => {
-  it("is empty when every source was read", () => {
-    expect(unreadSourceNames({ failedSources: [] })).toEqual([]);
-  });
-
-  it("names hub sources in plain words, health checks first", () => {
-    expect(
-      unreadSourceNames({ failedSources: ["slo", "healthcheck"] }),
-    ).toEqual(["health checks", "SLOs"]);
-  });
-
-  it("does not repeat health checks when the open issues missed them too", () => {
-    expect(
-      unreadSourceNames({
-        failedSources: ["healthcheck"],
-        failedIssueSources: ["healthcheck.issues"],
-      }),
-    ).toEqual(["health checks"]);
-  });
-
-  it("uses the triage label for an issue source without a word here", () => {
-    expect(
-      unreadSourceNames({
-        failedSources: [],
-        failedIssueSources: ["logstream.issues"],
-        issueSourceLabels: { "logstream.issues": "Log spikes" },
-      }),
-    ).toEqual(["Log spikes"]);
-  });
-
-  it("never shows a raw id", () => {
-    expect(unreadSourceNames({ failedSources: ["acme.thing"] })).toEqual([
-      "another source",
-    ]);
-  });
-});
+const sourceLabels = {
+  healthcheck: "health checks",
+  incident: "incidents",
+  slo: "SLOs",
+  "acme.cost": "cost reports",
+};
 
 describe("coverageWarning", () => {
   it("is absent when nothing failed", () => {
@@ -48,24 +14,46 @@ describe("coverageWarning", () => {
   });
 
   it("says the health checks could not be read and that this is no all clear", () => {
-    expect(coverageWarning({ failedSources: ["healthcheck"] })).toBe(
-      "Could not read health checks. Problems may be missing here.",
-    );
-  });
-
-  it("joins several names", () => {
     expect(
-      coverageWarning({ failedSources: ["healthcheck", "incident", "slo"] }),
+      coverageWarning({ failedSources: ["healthcheck"], sourceLabels }),
+    ).toBe("Could not read health checks. Problems may be missing here.");
+  });
+
+  it("names any contributor by its own label and joins several", () => {
+    expect(
+      coverageWarning({
+        failedSources: ["acme.cost", "healthcheck", "slo"],
+        sourceLabels,
+      }),
     ).toBe(
-      "Could not read health checks, incidents and SLOs. Problems may be missing here.",
+      "Could not read cost reports, health checks and SLOs. Problems may be missing here.",
     );
   });
-});
 
-describe("reachIncomplete", () => {
-  it("is true only when a source of the Used by list failed", () => {
-    expect(reachIncomplete({ failedSources: ["healthcheck"] })).toBe(false);
-    expect(reachIncomplete({ failedSources: ["dependency"] })).toBe(true);
-    expect(reachIncomplete({ failedSources: ["status-page"] })).toBe(true);
+  it("never shows a raw id", () => {
+    expect(coverageWarning({ failedSources: ["gone.source"] })).toBe(
+      "Could not read another source. Problems may be missing here.",
+    );
+  });
+
+  it("does not repeat a plugin the open issues missed too", () => {
+    expect(
+      coverageWarning({
+        failedSources: ["healthcheck"],
+        sourceLabels,
+        failedIssueSources: ["healthcheck.issues"],
+        issueSourceLabels: { "healthcheck.issues": "Health checks" },
+      }),
+    ).toBe("Could not read health checks. Problems may be missing here.");
+  });
+
+  it("lists issue sources that only the open issues missed", () => {
+    expect(
+      coverageWarning({
+        failedSources: [],
+        failedIssueSources: ["logstream.issues"],
+        issueSourceLabels: { "logstream.issues": "Log spikes" },
+      }),
+    ).toBe("Not checked: Log spikes. Problems may be missing here.");
   });
 });

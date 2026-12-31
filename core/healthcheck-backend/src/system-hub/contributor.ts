@@ -51,6 +51,8 @@ export function createHealthcheckHubContributor({
 }): SystemHubContributor {
   return {
     id: HEALTHCHECK_HUB_SOURCE_ID,
+    label: "health checks",
+    feedsReach: false,
     access: { kind: "system", rule: healthCheckAccess.status },
     readSituation: async ({ systemId, environmentId, user, auth }) => {
       const runs = schema.healthCheckRuns;

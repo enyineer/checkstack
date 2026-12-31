@@ -79,8 +79,8 @@ describe("SystemSituationSchema", () => {
       environments: [],
       failing: [],
       response: { incidents: [], maintenances: [] },
-      reach: { downstream: [], hiddenDownstreamCount: 0, statusPageComponents: [] },
-      coverage: { checkedSources: [], inaccessibleSources: [], failedSources: [] },
+      reach: { downstream: [], hiddenDownstreamCount: 0, statusPageComponents: [], failedSources: [] },
+      coverage: { checkedSources: [], inaccessibleSources: [], failedSources: [], sourceLabels: {} },
     };
     expect(SystemSituationSchema.safeParse({ ...base, status: "nodata" }).success).toBe(true);
     expect(SystemSituationSchema.safeParse({ ...base, status: "no_data" }).success).toBe(false);

@@ -3,7 +3,11 @@ import { automationHooks } from "@checkstack/automation-backend-api";
 import { gitopsHooks } from "@checkstack/gitops-backend-api";
 import { statusPageHooks } from "@checkstack/status-page-backend-api";
 import { defineSystemHubChangeHook } from "@checkstack/catalog-backend-api";
-import { GITOPS_SYSTEM_KIND, PLATFORM_SOURCE_IDS } from "./platform-sources";
+import {
+  GITOPS_SYSTEM_KIND,
+  PLATFORM_SOURCE_IDS,
+  PLATFORM_SOURCE_LABELS,
+} from "./platform-sources";
 import type { RegisteredSystemHubContributor } from "./registry";
 
 /**
@@ -20,6 +24,8 @@ export function createPlatformChangeContributors(): RegisteredSystemHubContribut
       pluginId: "status-page",
       contributor: {
         id: PLATFORM_SOURCE_IDS.statusPages,
+        label: PLATFORM_SOURCE_LABELS.statusPages,
+        feedsReach: true,
         access: { kind: "delegated" },
         changeHooks: [
           defineSystemHubChangeHook({
@@ -33,6 +39,8 @@ export function createPlatformChangeContributors(): RegisteredSystemHubContribut
       pluginId: "automation",
       contributor: {
         id: PLATFORM_SOURCE_IDS.automations,
+        label: PLATFORM_SOURCE_LABELS.automations,
+        feedsReach: false,
         access: { kind: "delegated" },
         changeHooks: [
           defineSystemHubChangeHook({
@@ -49,6 +57,8 @@ export function createPlatformChangeContributors(): RegisteredSystemHubContribut
       pluginId: "gitops",
       contributor: {
         id: PLATFORM_SOURCE_IDS.gitops,
+        label: PLATFORM_SOURCE_LABELS.gitops,
+        feedsReach: false,
         access: { kind: "delegated" },
         changeHooks: [
           defineSystemHubChangeHook({

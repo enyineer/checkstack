@@ -135,6 +135,7 @@ const DrawerBody: React.FC<{ system: System }> = ({ system }) => {
       )}
       <SituationCoverageWarning
         failedSources={situation?.coverage.failedSources ?? []}
+        sourceLabels={situation?.coverage.sourceLabels}
         failedIssueSources={triageData?.failedSources}
         issueSourceLabels={triageData?.sourceLabels}
       />

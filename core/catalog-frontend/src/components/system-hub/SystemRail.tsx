@@ -29,7 +29,6 @@ import {
   standaloneLinkClass,
 } from "@checkstack/ui";
 import { ownerLineState, railContacts } from "./systemRail.logic";
-import { reachIncomplete } from "./situationCoverage.logic";
 
 const RailSection: React.FC<{
   title: string;
@@ -147,9 +146,8 @@ const DownstreamSection: React.FC<{
   const situation = situationRead.data;
   const { hiddenDownstreamCount, statusPageComponents } = situation.reach;
   const downstream = situation.reach.downstream;
-  const { failedSources } = situation.coverage;
   // A source of this list did not answer: an empty list is not "nothing".
-  const incomplete = reachIncomplete({ failedSources });
+  const incomplete = situation.reach.failedSources.length > 0;
   const empty =
     downstream.length === 0 &&
     hiddenDownstreamCount === 0 &&
