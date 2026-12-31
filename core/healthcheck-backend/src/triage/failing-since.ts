@@ -1,7 +1,9 @@
-import { and, gt, inArray, ne, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
+import { z } from "zod";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import type { TriageIssueDraft } from "@checkstack/triage-common";
 import * as schema from "../schema";
+import { slicesCte, timestampColumn } from "../run-reads";
 
 /**
  * How far back a failing streak is looked for. A check that has failed for
@@ -35,12 +37,22 @@ export interface FailingSinceReader {
   }): Promise<FailingSinceMap>;
 }
 
+const streakRow = z.object({
+  system_id: z.string(),
+  configuration_id: z.string(),
+  environment_id: z.string().nullable(),
+  since: timestampColumn,
+});
+
 /**
  * ONE set-based query for every failing slice at once (no per-check reads):
  * for each `(system, check, environment)` the start of the current streak is
- * the oldest non-healthy run newer than that slice's last healthy run. The
- * lookup rides `health_check_runs_slice_recent_idx`; a slice that never was
- * healthy is bounded by {@link FAILING_SINCE_LOOKBACK_MS}.
+ * the oldest non-healthy run newer than that environment's last healthy run,
+ * over all its locations, at most {@link FAILING_SINCE_LOOKBACK_MS} back.
+ *
+ * It reads TWO rows per slice, however long the streak: the newest healthy run
+ * (`health_check_runs_slice_healthy_idx`) and the first run after it
+ * (`health_check_runs_slice_idx`).
  */
 export function createFailingSinceReader({
   db,
@@ -53,42 +65,52 @@ export function createFailingSinceReader({
       if (systemIds.length === 0 || configurationIds.length === 0) {
         return new Map();
       }
-      const cutoff = new Date(now.getTime() - FAILING_SINCE_LOOKBACK_MS);
-      const rows = await db
-        .select({
-          systemId: runs.systemId,
-          configurationId: runs.configurationId,
-          environmentId: runs.environmentId,
-          // `mapWith(column)` is load-bearing: the aggregate is raw SQL, so
-          // without it the zone-less timestamp string reaches us unmapped and
-          // `new Date(...)` would read it in the PROCESS time zone (a fresh
-          // failure showed "1h" in CET). The column mapper pins it to UTC.
-          since: sql<Date>`min(${runs.timestamp})`.mapWith(runs.timestamp),
-        })
-        .from(runs)
-        .where(
-          and(
-            inArray(runs.systemId, systemIds),
-            inArray(runs.configurationId, configurationIds),
-            ne(runs.status, "healthy"),
-            gt(runs.timestamp, cutoff),
-            sql`
-              ${runs.timestamp} > coalesce((
-                            select max(h.timestamp) from health_check_runs h
-                            where h.system_id = ${runs.systemId}
-                              and h.configuration_id = ${runs.configurationId}
-                              and h.environment_id is not distinct from ${runs.environmentId}
-                              and h.status = 'healthy'
-                          ), '-infinity'::timestamp)
-            `,
-          ),
+      // As the column stores it, so it is compared as UTC.
+      const cutoff = runs.timestamp.mapToDriverValue(
+        new Date(now.getTime() - FAILING_SINCE_LOOKBACK_MS),
+      );
+      const pairs = systemIds.flatMap((systemId) =>
+        configurationIds.map((configurationId) => ({ systemId, configurationId })),
+      );
+      const { rows } = await db.execute(sql`
+        ${slicesCte({ pairs })}, streak_bounds(system_id, configuration_id, env, healthy_at) as (
+          select s.system_id, s.configuration_id, s.env, max(healthy.at)
+          from slices s
+          left join lateral (
+            select r.timestamp as at from ${runs} r
+            where r.system_id = s.system_id and r.configuration_id = s.configuration_id
+              and coalesce(r.environment_id, '') = s.env and coalesce(r.source_id, '') = s.src
+              and r.status = 'healthy'
+            order by r.timestamp desc limit 1
+          ) healthy on true
+          group by s.system_id, s.configuration_id, s.env
         )
-        .groupBy(runs.systemId, runs.configurationId, runs.environmentId);
+        select s.system_id, s.configuration_id, nullif(s.env, '') as environment_id,
+          min(first.at) as since
+        from slices s
+        join streak_bounds b using (system_id, configuration_id, env)
+        cross join lateral (
+          select r.timestamp as at from ${runs} r
+          where r.system_id = s.system_id and r.configuration_id = s.configuration_id
+            and coalesce(r.environment_id, '') = s.env and coalesce(r.source_id, '') = s.src
+            and r.status <> 'healthy'
+            and r.timestamp > greatest(b.healthy_at, ${cutoff}::timestamp)
+          order by r.timestamp limit 1
+        ) first
+        group by s.system_id, s.configuration_id, s.env
+      `);
       return new Map(
-        rows.map((row) => [
-          failingSinceKey(row),
-          row.since.toISOString(),
-        ]),
+        rows.map((row) => {
+          const parsed = streakRow.parse(row);
+          return [
+            failingSinceKey({
+              systemId: parsed.system_id,
+              configurationId: parsed.configuration_id,
+              environmentId: parsed.environment_id,
+            }),
+            parsed.since.toISOString(),
+          ];
+        }),
       );
     },
   };

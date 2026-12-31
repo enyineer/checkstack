@@ -294,7 +294,7 @@ export const catalogContract = {
       callAssistantFirst: true,
       callAssistantFacts: { systemId: "system" },
       description:
-        "Get the current situation of one system in one call: its status and since when, the status per environment, which health checks, SLOs or anomalies are failing (from which locations, with the last result), the linked open incidents and maintenance windows, and how many dependent systems and status page components are affected. Resolve the system id with {{tool:catalog.listSystems}}. For problems across all systems use {{tool:system.issues}}; for what changed recently use {{tool:catalog.getSystemActivity}}.",
+        "Get the current situation of one system in one call: its status and since when, the status per environment, which health checks, SLOs or anomalies are failing (from which locations, with the last result), the linked open incidents and maintenance windows, and how many dependent systems and status page components are affected. Resolve the system id with {{tool:catalog.listSystems}}. For problems across all systems use {{tool:system.issues}}; for what changed recently use {{tool:catalog.getSystemActivity}}. A source in coverage.failedSources could not be read (an error or a timeout): say so (for 'healthcheck': the health checks could not be read) and never report the system as fine then.",
     },
     userType: "public",
     access: [catalogAccess.system.read],

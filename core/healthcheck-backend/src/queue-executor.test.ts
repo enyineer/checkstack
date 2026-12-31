@@ -1803,10 +1803,14 @@ describe("executeHealthCheckJob - slow-check bulkhead wiring", () => {
   }
 
   /** What the database returns: satellite runs too, unless the query excludes them. */
-  const selectRuns = ({ rows, where }: { rows: RecentRunRow[]; where: SQL }) =>
-    new PgDialect().sqlToQuery(where).sql.includes('"source_id" is null')
-      ? rows.filter((row) => row.sourceId === undefined)
-      : rows;
+  const selectRuns = ({ rows, where }: { rows: RecentRunRow[]; where: SQL }) => {
+    const query = new PgDialect().sqlToQuery(where);
+    // The core's own slice: no source (`sliceCondition`).
+    const coreOnly =
+      query.sql.includes(`coalesce("health_check_runs"."source_id", '')`) &&
+      query.params.includes("");
+    return coreOnly ? rows.filter((row) => row.sourceId === undefined) : rows;
+  };
 
   /**
    * Drive ONE env-less job with the slow-check bulkhead enabled and a

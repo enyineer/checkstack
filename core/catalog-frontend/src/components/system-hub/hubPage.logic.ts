@@ -1,3 +1,4 @@
+import { coverageWarning } from "./situationCoverage.logic";
 import { countLabel, type StatusKind } from "@checkstack/common";
 import type { SystemSituation } from "@checkstack/catalog-common";
 
@@ -96,5 +97,9 @@ export function buildSituationSummary({
   const slos = (situation?.failing ?? []).filter((item) => item.kind === "slo");
   parts.push(...slos.slice(0, MAX_SLOS).map((item) => item.lastResult ?? item.name));
   if (slos.length > MAX_SLOS) parts.push(countLabel({ count: slos.length - MAX_SLOS, singular: "more SLO" }));
+  const unread = coverageWarning({
+    failedSources: situation?.coverage.failedSources ?? [],
+  });
+  if (unread) parts.push(unread);
   return parts.length > 0 ? parts.join(" · ") : undefined;
 }

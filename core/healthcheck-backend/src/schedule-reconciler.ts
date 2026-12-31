@@ -34,7 +34,7 @@
  * read BEFORE the desired state: a job or problem created meanwhile is not in
  * the plan, so it is never cancelled or closed by an older view.
  */
-import { eq, and, inArray, max } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import type { AdvisoryLockService, JobDefinition, SafeDatabase } from "@checkstack/backend-api";
 import {
   isPushStrategy,
@@ -44,7 +44,8 @@ import type { QueueManager } from "@checkstack/queue-api";
 import { extractErrorMessage, type InferClient, type Logger } from "@checkstack/common";
 import type { CatalogApi, Environment } from "@checkstack/catalog-common";
 import type { HealthCheckProblemKey } from "@checkstack/healthcheck-common";
-import { healthCheckConfigurations, systemHealthChecks, healthCheckRuns } from "./schema";
+import { healthCheckConfigurations, systemHealthChecks } from "./schema";
+import { readRunSlices } from "./run-reads";
 import * as schema from "./schema";
 import { resolveRunSlices, resolveWatchedEnvironmentIds } from "./effective-environments";
 import { computeScheduleJitterSeconds } from "./schedule-jitter";
@@ -337,38 +338,26 @@ async function loadLastRuns({
   jobs: readonly DesiredJob[];
 }): Promise<Map<string, Date>> {
   const lastRunByJobId = new Map<string, Date>();
-  if (jobs.length === 0) return lastRunByJobId;
-  const rows = await db
-    .select({
-      systemId: healthCheckRuns.systemId,
-      configurationId: healthCheckRuns.configurationId,
-      environmentId: healthCheckRuns.environmentId,
-      maxTimestamp: max(healthCheckRuns.timestamp),
-    })
-    .from(healthCheckRuns)
-    .where(
-      and(
-        inArray(healthCheckRuns.systemId, [...new Set(jobs.map((job) => job.payload.systemId))]),
-        inArray(healthCheckRuns.configurationId, [
-          ...new Set(jobs.map((job) => job.payload.configId)),
+  const slices = await readRunSlices({
+    db,
+    pairs: [
+      ...new Map(
+        jobs.map(({ payload }) => [
+          `${payload.systemId}|${payload.configId}`,
+          { systemId: payload.systemId, configurationId: payload.configId },
         ]),
-      ),
-    )
-    .groupBy(
-      healthCheckRuns.systemId,
-      healthCheckRuns.configurationId,
-      healthCheckRuns.environmentId,
-    );
-  for (const row of rows) {
-    if (!row.maxTimestamp) continue;
-    lastRunByJobId.set(
-      encodeHealthCheckJobId({
-        configId: row.configurationId,
-        systemId: row.systemId,
-        environmentId: row.environmentId,
-      }),
-      row.maxTimestamp,
-    );
+      ).values(),
+    ],
+  });
+  // A job is one environment; its runs are split by location.
+  for (const slice of slices) {
+    const jobId = encodeHealthCheckJobId({
+      configId: slice.configurationId,
+      systemId: slice.systemId,
+      environmentId: slice.environmentId,
+    });
+    const known = lastRunByJobId.get(jobId);
+    if (!known || slice.newestAt > known) lastRunByJobId.set(jobId, slice.newestAt);
   }
   return lastRunByJobId;
 }

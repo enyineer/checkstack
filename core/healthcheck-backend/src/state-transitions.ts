@@ -1,8 +1,10 @@
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
+import { z } from "zod";
 import type { HealthCheckStatus, SystemHealthStatus } from "@checkstack/healthcheck-common";
 import type { SafeDatabase } from "@checkstack/backend-api";
-import { healthCheckStateTransitions } from "./schema";
+import { healthCheckStateTransitions, healthCheckStatusEnum } from "./schema";
 import * as schema from "./schema";
+import { timestampColumn } from "./run-reads";
 
 type Db = SafeDatabase<typeof schema>;
 
@@ -174,4 +176,74 @@ export async function countStateTransitionsInWindow({
     .where(and(...conditions));
 
   return row?.count ?? 0;
+}
+
+const latestTransitionRow = z.object({
+  id: z.string(),
+  environment_id: z.string().nullable(),
+  to_status: z.enum(healthCheckStatusEnum.enumValues),
+  transitioned_at: timestampColumn,
+});
+
+/**
+ * The newest transition of every environment of a system (`null` = the env-less
+ * runs). Jumps from one environment to the next on
+ * `..._system_recent_idx` instead of a `DISTINCT ON` over the whole log.
+ */
+export async function latestTransitionPerEnvironment({
+  db,
+  systemId,
+}: {
+  db: Pick<Db, "execute">;
+  systemId: string;
+}): Promise<
+  Array<{ id: string; environmentId: string | null; toStatus: HealthCheckStatus; at: Date }>
+> {
+  const log = healthCheckStateTransitions;
+  const newest = sql`
+    order by t.transitioned_at desc, t.id desc limit 1
+  `;
+  const columns = sql`t.id, t.environment_id, t.to_status, t.transitioned_at`;
+  const { rows } = await db.execute(sql`
+    with recursive environments(env) as (
+      (
+        select t.environment_id from ${log} t where t.system_id = ${systemId}
+        order by t.environment_id limit 1
+      )
+      union all
+      select next.environment_id
+      from environments e cross join lateral (
+        (
+          select t.environment_id from ${log} t
+          where t.system_id = ${systemId} and t.environment_id > e.env
+          order by t.environment_id limit 1
+        )
+        union all
+        (
+          select t.environment_id from ${log} t
+          where t.system_id = ${systemId} and t.environment_id is null
+          limit 1
+        )
+        limit 1
+      ) next
+      where e.env is not null
+    )
+    select latest.*
+    from environments e cross join lateral (
+      (select ${columns} from ${log} t
+        where t.system_id = ${systemId} and t.environment_id = e.env ${newest})
+      union all
+      (select ${columns} from ${log} t
+        where e.env is null and t.system_id = ${systemId} and t.environment_id is null ${newest})
+    ) latest
+  `);
+  return rows.map((row) => {
+    const parsed = latestTransitionRow.parse(row);
+    return {
+      id: parsed.id,
+      environmentId: parsed.environment_id,
+      toStatus: parsed.to_status,
+      at: parsed.transitioned_at,
+    };
+  });
 }

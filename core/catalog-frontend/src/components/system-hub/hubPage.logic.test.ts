@@ -102,6 +102,23 @@ describe("pickFocusedSection", () => {
 });
 
 describe("buildSituationSummary", () => {
+  it("tells the assistant when the health checks could not be read", () => {
+    const summary = buildSituationSummary({
+      status: "nodata",
+      situation: situation({
+        status: "nodata",
+        since: null,
+        coverage: {
+          checkedSources: [],
+          inaccessibleSources: [],
+          failedSources: ["healthcheck"],
+        },
+      }),
+      formatTime,
+    });
+    expect(summary).toContain("Could not read health checks.");
+  });
+
   it("is undefined while nothing is known", () => {
     expect(
       buildSituationSummary({ status: undefined, situation: undefined, formatTime }),

@@ -34,9 +34,10 @@ import {
   systemHealthChecks,
   healthCheckRuns,
 } from "./schema";
+import { sliceCondition } from "./run-reads";
 import * as schema from "./schema";
 import { z } from "zod";
-import { eq, and, desc, isNull, sql } from "drizzle-orm";
+import { eq, and, desc, sql } from "drizzle-orm";
 import { type SignalService } from "@checkstack/signal-common";
 import { SYSTEM_SITUATION_CHANGED } from "@checkstack/catalog-common";
 import { statusVectorChanged } from "./status-fingerprint";
@@ -150,10 +151,7 @@ export async function fetchRecentRunsForSlice(props: {
       and(
         eq(healthCheckRuns.configurationId, configId),
         eq(healthCheckRuns.systemId, systemId),
-        environmentId === null
-          ? isNull(healthCheckRuns.environmentId)
-          : eq(healthCheckRuns.environmentId, environmentId),
-        isNull(healthCheckRuns.sourceId),
+        sliceCondition({ environmentId, sourceId: null }),
       ),
     )
     .orderBy(desc(healthCheckRuns.timestamp), desc(healthCheckRuns.id))

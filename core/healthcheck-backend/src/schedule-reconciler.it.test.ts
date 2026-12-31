@@ -22,7 +22,8 @@
  * real Redis (`CHECKSTACK_IT_REDIS_URL`). Each test uses a unique queue name +
  * key prefix and obliterates afterwards.
  */
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, spyOn, mock } from "bun:test";
+import * as runReads from "./run-reads";
 import { Queue } from "bullmq";
 import type { RecurringJobDetails } from "@checkstack/queue-api";
 import { reconcileHealthCheckJobs } from "./schedule-reconciler";
@@ -60,7 +61,7 @@ const silentLogger = {
   error: () => {},
 } as unknown as ReconcileProps["logger"];
 
-/** Mock db: two selects - (1) enabled checks join, (2) last-run-per-slice. */
+/** Mock db: the enabled checks join, and the newest run of each slice. */
 function makeDb(props: {
   checks: Array<{
     systemId: string;
@@ -76,6 +77,15 @@ function makeDb(props: {
     maxTimestamp: Date | null;
   }>;
 }): ReconcileProps["db"] {
+  // The newest run of each slice is a raw query (`run-reads.ts`, tested against
+  // real Postgres): stubbed here with one slice per given row.
+  spyOn(runReads, "readRunSlices").mockImplementation(async () =>
+    (props.lastRuns ?? []).flatMap(({ maxTimestamp, ...slice }) =>
+      maxTimestamp
+        ? [{ ...slice, sourceId: null, newestAt: maxTimestamp, lastHealthyAt: null }]
+        : [],
+    ),
+  );
   const from = () => ({
     innerJoin: () => ({
       where: () =>
@@ -87,7 +97,6 @@ function makeDb(props: {
                     ...check,
                   }))),
     }),
-    where: () => ({ groupBy: () => Promise.resolve(props.lastRuns ?? []) }),
   });
   return { select: () => ({ from }) } as unknown as ReconcileProps["db"];
 }
@@ -197,6 +206,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
     }
 
     afterEach(async () => {
+      mock.restore();
       for (const raw of raws.splice(0)) {
         await raw.obliterate({ force: true }).catch(() => {});
         await raw.close();

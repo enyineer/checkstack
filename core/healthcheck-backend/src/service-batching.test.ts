@@ -1,5 +1,6 @@
 import { withEmptyStatusTables } from "./empty-status-tables";
-import { describe, it, expect, mock } from "bun:test";
+import { describe, it, expect, mock, afterEach } from "bun:test";
+import { stubRunReads } from "./run-reads-stub";
 import { withTransactionMock } from "@checkstack/test-utils-backend";
 import { HealthCheckService } from "./service";
 
@@ -12,6 +13,10 @@ import { HealthCheckService } from "./service";
  * (exactly once per call), independent of how many checks a system has.
  */
 describe("HealthCheckService.getSystemHealthStatus - read batching", () => {
+  afterEach(() => {
+    mock.restore();
+  });
+
   function createMockDb(configCount: number) {
     const associations = Array.from({ length: configCount }, (_, i) => ({
       configurationId: `config-${i}`,
@@ -30,31 +35,19 @@ describe("HealthCheckService.getSystemHealthStatus - read batching", () => {
       innerJoin: mock(() => assocInnerJoin),
     });
 
-    // Each per-check run window returns one healthy run.
-    const healthyRun = [
-      { status: "healthy" as const, timestamp: new Date(), environmentId: null },
-    ];
-    const runsLimit = mock(() => Promise.resolve(healthyRun));
-    const runsOrderBy = mock(() => ({ limit: runsLimit }));
-    const runsWhere = mock(() => ({ orderBy: runsOrderBy, limit: runsLimit }));
-    const runsFrom = Object.assign(Promise.resolve(healthyRun), {
-      where: runsWhere,
-      orderBy: runsOrderBy,
+    // Each check has one env-less slice with one healthy run.
+    stubRunReads({
+      slicesOf: () => [
+        {
+          environmentId: null,
+          sourceId: null,
+          runs: [{ status: "healthy", timestamp: new Date() }],
+        },
+      ],
     });
 
-    // Distinct env keys query per check: a single env-less (null) slice.
-    const distinctFrom = Object.assign(Promise.resolve([]), {
-      where: mock(() => Promise.resolve([{ environmentId: null }])),
-    });
-
-    let selectCallCount = 0;
     const db = withEmptyStatusTables(withTransactionMock({
-      select: mock(() => {
-        selectCallCount += 1;
-        if (selectCallCount === 1) return { from: mock(() => assocFrom) };
-        return { from: mock(() => runsFrom) };
-      }),
-      selectDistinct: mock(() => ({ from: mock(() => distinctFrom) })),
+      select: mock(() => ({ from: mock(() => assocFrom) })),
       insert: mock(() => ({ values: mock(() => Promise.resolve()) })),
       update: mock(() => ({
         set: mock(() => ({ where: mock(() => Promise.resolve()) })),

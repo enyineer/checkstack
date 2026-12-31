@@ -250,10 +250,16 @@ export const healthCheckStateTransitions = pgTable(
       t.toStatus,
       t.transitionedAt,
     ),
-    // Powers the retention "keep newest per system+env" sweep.
+    // Powers the newest transition per environment of a system.
     systemRecentIdx: index(
       "health_check_state_transitions_system_recent_idx",
     ).on(t.systemId, t.environmentId, t.transitionedAt),
+    // Reads across every environment of a system: the newest transition into a
+    // status, the count in a window, and the activity feed.
+    systemTimeIdx: index("health_check_state_transitions_system_time_idx").on(
+      t.systemId,
+      t.transitionedAt,
+    ),
   }),
 );
 
@@ -353,16 +359,28 @@ export const healthCheckRuns = pgTable(
       t.configurationId,
       t.timestamp,
     ),
-    // Env-scoped slice read (WHERE system_id, configuration_id,
-    // environment_id [= ? | IS NULL] ORDER BY timestamp DESC LIMIT n), the
-    // per-check DISTINCT-environment discovery, and the per-env "last healthy"
-    // max(timestamp) GROUP BY environment_id.
-    sliceRecentIdx: index("health_check_runs_slice_recent_idx").on(
+    // The status reads per slice, one (environment, source) pair: which slices
+    // a check has, and the newest runs of each (`run-reads.ts`). `coalesce`
+    // makes "no environment" and "core" values the index can jump over and
+    // compare.
+    sliceIdx: index("health_check_runs_slice_idx").on(
       t.systemId,
       t.configurationId,
-      t.environmentId,
+      sql`coalesce(${t.environmentId}, '')`,
+      sql`coalesce(${t.sourceId}, '')`,
       t.timestamp,
     ),
+    // "Last successful run" of a slice. Without the predicate a check that has
+    // failed for weeks is walked back run by run to find it.
+    sliceHealthyIdx: index("health_check_runs_slice_healthy_idx")
+      .on(
+        t.systemId,
+        t.configurationId,
+        sql`coalesce(${t.environmentId}, '')`,
+        sql`coalesce(${t.sourceId}, '')`,
+        t.timestamp,
+      )
+      .where(sql`${t.status} = 'healthy'`),
     // Bulk heartbeat (getBulkSystemHeartbeat): WHERE system_id IN (...) AND
     // timestamp in a window, across every check. The two indexes above lead
     // with (system_id, configuration_id), so a cross-check window read would

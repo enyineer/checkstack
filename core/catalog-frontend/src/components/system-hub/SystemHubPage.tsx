@@ -65,6 +65,7 @@ import {
   groupCrumb,
   pickFocusedSection,
 } from "./hubPage.logic";
+import { SituationCoverageWarning } from "./SituationCoverageWarning";
 import { SystemTabEmptyState } from "./SystemTabEmptyState";
 import { useSystemHubActions, useSystemHubTabs } from "./useSystemHubTabs";
 import { SystemOutageBanner } from "./SystemOutageBanner";
@@ -340,6 +341,12 @@ const SystemHub: React.FC<{
       {triageRead.state === "error" && (
         <QueryErrorState compact error={triageRead.error} resource="the open issues" hint="The status reflects health checks only." onRetry={() => void triageRead.refetch()} />
       )}
+
+      <SituationCoverageWarning
+        failedSources={situation?.coverage.failedSources ?? []}
+        failedIssueSources={triageData?.failedSources}
+        issueSourceLabels={triageData?.sourceLabels}
+      />
 
       {banner && (
         <SystemOutageBanner

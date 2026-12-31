@@ -36,7 +36,7 @@ interface ActivityOutput { items: SystemActivityItem[]; coverage: SystemHubCover
 
 The schemas live in `@checkstack/catalog-common` (`system-situation.ts`). Activity is paged with `before`: pass the `at` of the last item to get the next page.
 
-`coverage` is what keeps the hub honest. A source the caller may not read is listed in `inaccessibleSources`, a source that threw or timed out (2 seconds per source) in `failedSources`. Neither is ever reported as "all clear".
+`coverage` is what keeps the hub honest. A source the caller may not read is listed in `inaccessibleSources`, a source that threw or timed out (2 seconds per source) in `failedSources`. Neither is ever reported as "all clear". The system page and the preview drawer warn that problems may be missing while a source is in `failedSources`, including a failed source of the open issues, and the "Used by" list does not claim that nothing depends on the system.
 
 ## Merge rules
 
