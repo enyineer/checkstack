@@ -27,7 +27,6 @@ import {
 } from "@checkstack/voice-common";
 import { createCallResponder } from "./assistant-responder";
 import {
-  CallContextSchema,
   readCallContext,
   type CallContext,
   type CalleeTimeZone,
@@ -751,7 +750,8 @@ export function createCallService(deps: CallServiceDeps) {
           compiledFlow: compiled,
           interpreterState: initialInterpreterState(),
           variables: input.variables,
-          context: CallContextSchema.parse(input.context ?? {}),
+          // What does not fit is left out: it only words times, so it never stops a call.
+          context: readCallContext({ stored: input.context }),
           ackActionId: input.ackActionId ?? null,
           strategyQualifiedId: input.strategyQualifiedId ?? null,
           timeline: [{ status: "queued", at: new Date().toISOString() }],
