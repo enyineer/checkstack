@@ -66,6 +66,13 @@ describe("applyCallEvent", () => {
     expect(call.timeline.map((t) => t.status)).toEqual(["ringing", "answered"]);
   });
 
+  it("keeps a call answered when ringing is reported late", () => {
+    const { call } = play({
+      events: [ev({ type: "answered" }), ev({ type: "ringing" })],
+    });
+    expect(call.status).toBe("answered");
+  });
+
   it("derives an acknowledge outcome from key 1 and flags it once", () => {
     const { call, last } = play({
       events: [

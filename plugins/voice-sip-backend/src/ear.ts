@@ -197,7 +197,8 @@ export function createEar({
           told = true;
           onVoice?.();
         }
-      } else {
+      } else if (detector.decision === undefined) {
+        // Once it is decided, these frames are the utterance: nothing is cut.
         while (buffered - (frames[0]?.length ?? 0) >= prerollSamples) {
           buffered -= frames.shift()?.length ?? 0;
         }

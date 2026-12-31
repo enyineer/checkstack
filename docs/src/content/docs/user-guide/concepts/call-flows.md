@@ -207,7 +207,13 @@ With Twilio the sound is played in rounds of about 2 seconds with a short gap, o
 
 ### A short phrase before a long answer
 
-When somebody asks the assistant something and no answer is there about a second after they stopped talking, the call says one short phrase, such as "One moment, let me check.", and then the sound plays until the answer. The answer never cuts the phrase off: it follows after a short pause. When the answer is still missing about 6 seconds later, one more phrase is said, such as "Still with you, one more moment." A call never says more than two for one answer, and not the same one twice in a row. A key pressed or a hang-up stops a phrase at once.
+When somebody asks the assistant something and no answer is there about 1.8 seconds after they stopped talking, the call says one short phrase, such as "One moment.", and then the sound plays until the answer. The phrases only ask for time, so they fit a question, a remark and "please hang up" alike. The answer never cuts the phrase off: it follows after a short pause. When the answer is still missing about 6 seconds later, one more phrase is said, such as "One more moment, please." A call never says more than two for one answer, and not the same one twice in a row. A key pressed or a hang-up stops a phrase at once. With Twilio, the first phrase comes after a second of silence on Checkstack's side, about two seconds after the caller stopped.
+
+### Noise and people talking nearby
+
+The call remembers how loud the person on the phone speaks. Sounds much quieter than that (other people in the room, a television) do not extend their answer, stop the call or become part of what they said. A turn is held open for at most about 6 seconds after their first words, whatever is heard: then the call answers what it has. After a turn that ran into that limit, or two sounds that stopped the call for nothing, the call no longer reacts to voice while it thinks or talks, and keys keep working. The call's details say so. When a step was not understood twice in a row and offers keys, the call says that the line is noisy and names them.
+
+These volume rules apply to calls where Checkstack hears the audio itself (a SIP trunk). Twilio decides on its own when a person has finished speaking.
 
 No phrase is said for an answer that matches a phrase or key of the step, or while the words are still being recognized. With a SIP trunk the sound waits until about 1.5 seconds after they stopped talking in an assistant step, so that the phrase comes first.
 

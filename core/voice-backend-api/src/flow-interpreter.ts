@@ -1,6 +1,8 @@
 import {
   MAX_SPOKEN_ANSWERS,
+  noisyLineText,
   PORT_NO_ANSWER,
+  PORT_NOT_UNDERSTOOD,
   type CallCommand,
   type CompiledCallFlow,
   type CompiledFlowNode,
@@ -229,6 +231,29 @@ function waitingNode({
 }
 
 /**
+ * What a re-ask after words that were not understood says: the second time in a
+ * row, that the line is noisy and which keys answer.
+ */
+function afterMishearing({
+  flow,
+  state,
+  node,
+  commands,
+}: {
+  flow: CompiledCallFlow;
+  state: InterpreterState;
+  node: CompiledFlowNode;
+  commands: CallCommand[];
+}): CallCommand[] {
+  const noisy = noisyLineText({
+    flow,
+    stepId: node.id,
+    unanswered: state.unanswered ?? 0,
+  });
+  return noisy === undefined ? commands : [{ type: "say", text: noisy }];
+}
+
+/**
  * Ask the waiting node again. An answered question does not use up a retry (up
  * to `MAX_SPOKEN_ANSWERS` of them); a node out of retries leaves through the
  * port the step names for that, when it names one.
@@ -283,7 +308,9 @@ function askAgain({
     flow,
     state: counted,
     nodeId: node.id,
-    commands: step.commands ?? [],
+    commands: step.misheard
+      ? afterMishearing({ flow, state, node, commands: step.commands ?? [] })
+      : (step.commands ?? []),
     nodes,
     again: { free, prompt: step.prompt },
   });
@@ -385,12 +412,31 @@ function turn({
       });
     }
     case "leave": {
+      let next = state;
+      let commands = step.commands ?? [];
+      if (event.type === "speech" && step.port === PORT_NOT_UNDERSTOOD) {
+        next = { ...state, unanswered: (state.unanswered ?? 0) + 1 };
+        // Only where the step is asked again: keys cannot be pressed elsewhere.
+        const entered = definition.enter({
+          node,
+          ctx: runContext({ flow, state, node }),
+        });
+        if (
+          node.routes[step.port] === node.id &&
+          entered.kind === "wait" &&
+          (state.visits[node.id] ?? 0) < entered.maxVisits
+        ) {
+          commands = afterMishearing({ flow, state, node, commands });
+        }
+      } else if (state.unanswered) {
+        next = { ...state, unanswered: 0 };
+      }
       return leave({
         flow,
-        state,
+        state: next,
         node,
         port: step.port,
-        commands: step.commands ?? [],
+        commands,
         nodes,
       });
     }

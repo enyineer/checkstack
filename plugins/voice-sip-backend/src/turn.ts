@@ -184,8 +184,11 @@ export async function awaitReply<R extends Reply>({
         asked: () => (assistantAsked = true),
       });
       // What acts on the alert waits until the turn is really over.
+      // Hanging up cannot be undone either.
       const acts =
-        result.reply === undefined || result.reply.kind === "intent";
+        result.reply === undefined ||
+        result.reply.kind === "intent" ||
+        result.reply.kind === "end";
       if (acts && overhear) {
         await sleep(Math.max(0, heardAt + actionQuietMs - now()));
       }

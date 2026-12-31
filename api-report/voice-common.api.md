@@ -140,6 +140,11 @@ const CALL_OUTCOMES: readonly ["acknowledge", "escalate", "decline", "timeout", 
 const CALL_STATUSES: readonly ["queued", "placing", "ringing", "answered", "completed", "no_answer", "busy", "failed"]
 ```
 
+### CONTINUATION_MAX_MS
+```ts
+const CONTINUATION_MAX_MS: 5000
+```
+
 ### CallCommand
 ```ts
 type CallCommand = { type: "say"; text: string; } | { type: "gather"; stepId: string; prompt: string; timeoutSeconds: number; maxDigits: 1; } | { type: "listen"; stepId: string; prompt: string; timeoutSeconds: number; maxSeconds: number; } | { type: "pause"; seconds: number; } | { type: "hangup"; } | { type: "outcome"; outcome: CallOutcome; };
@@ -432,7 +437,7 @@ const FALLBACK_LOCALE: "en"
 
 ### FILLER_AFTER_MS
 ```ts
-const FILLER_AFTER_MS: 1000
+const FILLER_AFTER_MS: 1800
 ```
 
 ### FILLER_PAUSE_MS
@@ -1275,6 +1280,11 @@ const THINKING_CYCLE_MS: 3000
 const THINKING_DELAY_MS: 500
 ```
 
+### TURN_LIMIT_MS
+```ts
+const TURN_LIMIT_MS: 6000
+```
+
 ### TestCallInputSchema
 ```ts
 const TestCallInputSchema: z.ZodObject<{ graph: z.ZodObject<{ nodes: z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; position: z.ZodOptional<z.ZodObject<{ x: z.ZodNumber; y: z.ZodNumber; }, z.core.$strip>>; configVersion: z.ZodOptional<z.ZodNumber>; }, z.core.$loose>>; edges: z.ZodArray<z.ZodObject<{ from: z.ZodObject<{ nodeId: z.ZodString; port: z.ZodString; }, z.core.$strip>; to: z.ZodString; }, z.core.$strip>>; entryNodeId: z.ZodString; }, z.core.$strip>; providerId: z.ZodOptional<z.ZodString>; language: z.ZodOptional<z.ZodEnum<{ en: "en"; de: "de"; }>>; variables: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; facts: z.ZodOptional<z.ZodObject<{ system: z.ZodOptional<z.ZodString>; problem: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>
@@ -1653,6 +1663,11 @@ function newFlowNode({ type, variantKey, graph, catalog, }: { type: string; vari
 ### nodeTitle
 ```ts
 function nodeTitle({ node, catalog, }: { node: Readonly<Record<string, unknown>> & { type: string; }; catalog: FlowNodeCatalog; }): string
+```
+
+### noisyLineText
+```ts
+function noisyLineText({ flow, stepId, unanswered, }: { flow: CompiledCallFlow; stepId: string; unanswered: number; }): string | undefined
 ```
 
 ### normalizeSpeech

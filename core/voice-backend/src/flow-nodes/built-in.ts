@@ -289,6 +289,7 @@ const listenNodeType = defineFlowNodeType({
           commands: said,
           prompt: "",
           failed: true,
+          misheard: true,
           exhausted: { port: PORT_NOT_UNDERSTOOD, commands: said },
         };
       }
@@ -336,6 +337,7 @@ const listenNodeType = defineFlowNodeType({
           commands: sorry,
           prompt: "",
           failed: true,
+          misheard: event.reply.reason === "not-understood",
           exhausted: { port: PORT_NOT_UNDERSTOOD, commands: sorry },
         };
       }

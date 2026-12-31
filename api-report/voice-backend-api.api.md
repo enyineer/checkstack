@@ -152,7 +152,7 @@ interface FlowNodeConfigIssue { path?: ReadonlyArray<string | number>; message: 
 
 ### FlowNodeEventStep
 ```ts
-type FlowNodeEventStep = { kind: "leave"; port: string; commands?: CallCommand[]; } | { kind: "ask-again"; commands?: CallCommand[]; prompt?: string; answered?: boolean; failed?: boolean; exhausted?: { port: string; commands?: CallCommand[]; }; } | { kind: "end"; commands?: CallCommand[]; } | { kind: "ignore"; };
+type FlowNodeEventStep = { kind: "leave"; port: string; commands?: CallCommand[]; } | { kind: "ask-again"; commands?: CallCommand[]; prompt?: string; answered?: boolean; failed?: boolean; misheard?: boolean; exhausted?: { port: string; commands?: CallCommand[]; }; } | { kind: "end"; commands?: CallCommand[]; } | { kind: "ignore"; };
 ```
 
 ### FlowNodePreviewLine

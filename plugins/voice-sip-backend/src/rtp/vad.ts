@@ -108,7 +108,7 @@ export function callerOnly({
   pcm: Uint8Array;
   callerLevel?: number;
 }): Uint8Array | undefined {
-  const samples = new Int16Array(pcm.slice().buffer);
+  const samples = new Int16Array(new Uint8Array(pcm).buffer);
   const levels: number[] = [];
   for (let at = 0; at < samples.length; at += FRAME_SAMPLES) {
     levels.push(rmsOf({ samples: samples.subarray(at, at + FRAME_SAMPLES) }));

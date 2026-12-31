@@ -110,6 +110,8 @@ export type FlowNodeEventStep =
       answered?: boolean;
       /** A spoken turn that ended without an answer: `ctx.conversation` counts them in a row. */
       failed?: boolean;
+      /** It failed because the person's words were not understood. */
+      misheard?: boolean;
       exhausted?: { port: string; commands?: CallCommand[] };
     }
   /**
