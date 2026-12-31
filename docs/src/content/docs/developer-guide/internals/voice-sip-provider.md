@@ -65,13 +65,14 @@ A `listen` node prompts, then records the caller. Keys always win: a digit durin
 - it learns the line's noise floor from quiet frames and calls a frame loud above 3 times that floor (never below an RMS of 300);
 - speech starts after 3 loud frames in a row (a click is ignored), and a 300 ms pre-roll keeps a soft first syllable;
 - it ends after 900 ms of quiet, at the node's **listen up to** seconds, or, when the far end stops sending audio (silence suppression), by the same wall-clock limits;
+- when the speech engine listens along and reports that the sentence is finished, 500 ms of quiet are enough. A judgement about an earlier pause is ignored;
 - nobody speaking within the node's wait ends it as a `timeout`.
 
-Received RTP is decoded from G.711 to 16-bit PCM at 8 kHz (a short run of lost packets is bridged with silence) and handed to the platform's speech to text through `placeCall`'s `stt`, with the node's phrases as hints. `understandSpeech` (phrase matcher first, the assistant only in assistant mode) decides the `reply`. When speech recognition is not ready (`stt.available()` is false), the node is answered by key press like a keypress node and nothing is recorded.
+Received RTP is decoded from G.711 to 16-bit PCM at 8 kHz (a short run of lost packets is bridged with silence) and handed to the platform's speech to text through `placeCall`'s `stt`, with the node's phrases as hints. The recognition is opened with `stt.openStream` when the caller starts to speak and fed while they speak; if the trunk stops sending packets for 200 ms, it is fed silence so that it still hears the pause (see [live recognition](/checkstack/developer-guide/backend/speech-providers/#live-recognition)). `understandSpeech` (phrase matcher first, the assistant only in assistant mode) decides the `reply`. When speech recognition is not ready (`stt.available()` is false), the node is answered by key press like a keypress node and nothing is recorded.
 
 ### While the answer is worked out
 
-After the recording ends the call plays the thinking sound (`ActiveSipCall.think`): looped on the RTP stream from 500 ms after the caller's last word (at least 200 ms after the recording ended, which end-of-speech detection reaches 900 ms after it), faded out over 60 ms when the first piece of the reply is synthesized. A key or the hang-up ends it at once, and a key wins over the answer. The sound is outbound only, and the next recording starts after it ended.
+After the recording ends the call plays the thinking sound (`ActiveSipCall.think`): looped on the RTP stream from 500 ms after the caller's last word (at least 200 ms after the recording ended, which end-of-speech detection reaches 500 to 900 ms after it), faded out over 60 ms when the first piece of the reply is synthesized. A key or the hang-up ends it at once, and a key wins over the answer. The sound is outbound only, and the next recording starts after it ended.
 
 ## Server selection and failover
 
