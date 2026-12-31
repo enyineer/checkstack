@@ -231,6 +231,35 @@ function waitingNode({
 }
 
 /**
+ * The keys of a node, each with the outcome the call ends with there. What a
+ * step does is its node type's to say, so steps of plugins are named as well.
+ */
+function keyOutcomes({
+  flow,
+  state,
+  node,
+  nodes,
+}: {
+  flow: CompiledCallFlow;
+  state: InterpreterState;
+  node: CompiledFlowNode;
+  nodes: FlowNodeRegistry;
+}) {
+  const keys = "keys" in node && Array.isArray(node.keys) ? node.keys : [];
+  return keys.flatMap((key: unknown) => {
+    if (typeof key !== "string") return [];
+    const target = flow.nodes.find((other) => other.id === node.routes[key]);
+    const step =
+      target &&
+      nodes.get(target.type)?.enter({
+        node: target,
+        ctx: runContext({ flow, state, node: target }),
+      });
+    return [{ key, outcome: step?.kind === "end" ? step.outcome : undefined }];
+  });
+}
+
+/**
  * What a re-ask after words that were not understood says: the second time in a
  * row, that the line is noisy and which keys answer.
  */
@@ -239,15 +268,17 @@ function afterMishearing({
   state,
   node,
   commands,
+  nodes,
 }: {
   flow: CompiledCallFlow;
   state: InterpreterState;
   node: CompiledFlowNode;
   commands: CallCommand[];
+  nodes: FlowNodeRegistry;
 }): CallCommand[] {
   const noisy = noisyLineText({
-    flow,
-    stepId: node.id,
+    locale: flow.locale,
+    keys: keyOutcomes({ flow, state, node, nodes }),
     unanswered: state.unanswered ?? 0,
   });
   return noisy === undefined ? commands : [{ type: "say", text: noisy }];
@@ -309,7 +340,13 @@ function askAgain({
     state: counted,
     nodeId: node.id,
     commands: step.misheard
-      ? afterMishearing({ flow, state, node, commands: step.commands ?? [] })
+      ? afterMishearing({
+          flow,
+          state,
+          node,
+          commands: step.commands ?? [],
+          nodes,
+        })
       : (step.commands ?? []),
     nodes,
     again: { free, prompt: step.prompt },
@@ -426,7 +463,7 @@ function turn({
           entered.kind === "wait" &&
           (state.visits[node.id] ?? 0) < entered.maxVisits
         ) {
-          commands = afterMishearing({ flow, state, node, commands });
+          commands = afterMishearing({ flow, state, node, commands, nodes });
         }
       } else if (state.unanswered) {
         next = { ...state, unanswered: 0 };

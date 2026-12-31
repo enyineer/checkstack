@@ -3,9 +3,8 @@
  * the step offers keys: it says so and names them, instead of asking openly
  * again on a line that is too noisy to answer.
  */
-import type { CompiledCallFlow } from "./call-flow";
-
-type KeyMeaning = "acknowledge" | "decline" | "escalate" | "hangup";
+const MEANINGS = ["acknowledge", "decline", "escalate", "hangup"] as const;
+type KeyMeaning = (typeof MEANINGS)[number];
 
 const TEXTS: Record<
   string,
@@ -32,36 +31,25 @@ const TEXTS: Record<
 };
 
 /**
- * The sentence for the step `stepId`, or undefined while the call should go on
- * as usual: this is the first failure, or no key of the step has a meaning
- * that can be said. `unanswered` counts the failures in a row before this one.
+ * The sentence for a step with these `keys` (each with the outcome of the step
+ * it leads to), or undefined while the call should go on as usual: this is the
+ * first failure, or no key has an outcome that can be said. `unanswered` counts
+ * the failures in a row before this one.
  */
 export function noisyLineText({
-  flow,
-  stepId,
+  locale,
+  keys,
   unanswered,
 }: {
-  flow: CompiledCallFlow;
-  stepId: string;
+  locale: string;
+  keys: ReadonlyArray<{ key: string; outcome: string | undefined }>;
   unanswered: number;
 }): string | undefined {
   if (unanswered % 2 !== 1) return undefined;
-  const texts = TEXTS[flow.locale.split("-")[0] ?? ""];
-  const step = flow.nodes.find((node) => node.id === stepId);
-  if (!texts || !step || !("keys" in step) || !Array.isArray(step.keys)) {
-    return undefined;
-  }
-  const choices = step.keys.flatMap((key: unknown) => {
-    if (typeof key !== "string") return [];
-    const target = flow.nodes.find((node) => node.id === step.routes[key]);
-    if (!target) return [];
-    let meaning: KeyMeaning | undefined;
-    if (target.type === "voice.hangup") meaning = "hangup";
-    else if ("action" in target) {
-      meaning = (["acknowledge", "decline", "escalate"] as const).find(
-        (action) => action === target.action,
-      );
-    }
+  const texts = TEXTS[locale.split("-")[0] ?? ""];
+  if (!texts) return undefined;
+  const choices = keys.flatMap(({ key, outcome }) => {
+    const meaning = MEANINGS.find((known) => known === outcome);
     return meaning ? [texts.choice({ key, meaning })] : [];
   });
   const last = choices.pop();

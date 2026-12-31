@@ -15,11 +15,22 @@ import {
 } from "@checkstack/voice-common";
 import { createBuiltInFlowNodeTypeRegistry } from "./flow-nodes";
 
-const nodes = createBuiltInFlowNodeTypeRegistry();
+const builtIn = createBuiltInFlowNodeTypeRegistry();
+/** With a step of a plugin that ends the call like the built-in outcome step. */
+const nodes: typeof builtIn = Object.assign(Object.create(builtIn), {
+  get: (type: string) =>
+    builtIn.get(type === "acme.hand-over" ? "voice.action" : type),
+});
 const NOISY =
   "Ich verstehe Sie gerade schlecht. Drücken Sie bitte die 1 zum Übernehmen oder die 2 zum Ablehnen.";
 
-const graph = ({ keys }: { keys: string[] }): FlowGraph => ({
+const graph = ({
+  keys,
+  outcomeType = "voice.action",
+}: {
+  keys: string[];
+  outcomeType?: string;
+}): FlowGraph => ({
   entryNodeId: "ask",
   nodes: [
     {
@@ -36,7 +47,7 @@ const graph = ({ keys }: { keys: string[] }): FlowGraph => ({
       maxRetries: 4,
     },
     { id: "ack", type: "voice.action", action: "acknowledge" },
-    { id: "no", type: "voice.action", action: "decline" },
+    { id: "no", type: outcomeType, action: "decline" },
   ],
   edges: [
     { from: { nodeId: "ask", port: "intent:acknowledge" }, to: "ack" },
@@ -54,12 +65,14 @@ const graph = ({ keys }: { keys: string[] }): FlowGraph => ({
 async function said({
   replies,
   keys = ["1", "2"],
+  outcomeType,
 }: {
   replies: Array<SpeechReply | undefined>;
   keys?: string[];
+  outcomeType?: string;
 }) {
   const flow = await compileCallFlow({
-    flow: { id: "f", graph: graph({ keys }) },
+    flow: { id: "f", graph: graph({ keys, ...(outcomeType ? { outcomeType } : {}) }) },
     locale: "de",
     variables: {},
     nodes,
@@ -107,6 +120,14 @@ describe("a line too noisy to answer", () => {
       expect(first).not.toContain(NOISY);
       expect(then).toEqual([NOISY]);
     }
+  });
+
+  it("names a key that leads to a step of a plugin", async () => {
+    const [, then] = await said({
+      replies: [undefined, undefined],
+      outcomeType: "acme.hand-over",
+    });
+    expect(then).toEqual([NOISY]);
   });
 
   it("starts over after an answer that was understood", async () => {

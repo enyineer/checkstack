@@ -1667,7 +1667,7 @@ function nodeTitle({ node, catalog, }: { node: Readonly<Record<string, unknown>>
 
 ### noisyLineText
 ```ts
-function noisyLineText({ flow, stepId, unanswered, }: { flow: CompiledCallFlow; stepId: string; unanswered: number; }): string | undefined
+function noisyLineText({ locale, keys, unanswered, }: { locale: string; keys: ReadonlyArray<{ key: string; outcome: string | undefined; }>; unanswered: number; }): string | undefined
 ```
 
 ### normalizeSpeech
