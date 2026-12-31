@@ -73,10 +73,20 @@ export function describeError(error: unknown): AssistantProblem {
     }
     return { kind: "request", message, status };
   }
-  const name = error instanceof Error ? error.name : "";
+  const name = isError(error) ? error.name : "";
   if (name === "TimeoutError" || name === "AbortError")
     return { kind: "timeout", message: extractErrorMessage(error) };
   return { kind: "setup", message: extractErrorMessage(error) };
+}
+
+/** A thrown value that carries a name (an `Error`, also from another realm). */
+function isError(error: unknown): error is { name: string } {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "name" in error &&
+    typeof error.name === "string"
+  );
 }
 
 export function createCallTrace({

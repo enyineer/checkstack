@@ -42,6 +42,8 @@ export function boundedHistory({
   return [opening, ...newest.toReversed()];
 }
 
+const took = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+
 /** What was going on when the step's time ran out. */
 function atTimeLimit({
   details,
@@ -52,7 +54,6 @@ function atTimeLimit({
 }): AssistantDetails {
   const tool = details.tools.find((call) => call.ok === undefined);
   const request = details.requests.findIndex((made) => made.running);
-  const took = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
   const running = tool
     ? ` The tool "${tool.name}" was still running after ${took(tool.ms)}.`
     : request === -1

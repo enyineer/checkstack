@@ -20,6 +20,7 @@ import {
   formatDate,
   Panel,
 } from "@checkstack/ui";
+import { AssistantDetailsView } from "./AssistantDetailsView";
 
 const ENDED = new Set(["completed", "no_answer", "busy", "failed"]);
 
@@ -173,6 +174,11 @@ export function TestCallPanel({
               <li key={index}>
                 {formatDate(new Date(entry.at))}{" "}
                 {callTimelineText({ entry })}
+                {entry.details && (
+                  <div>
+                    <AssistantDetailsView details={entry.details} />
+                  </div>
+                )}
               </li>
             ))}
           </ol>

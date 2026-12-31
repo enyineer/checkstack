@@ -228,7 +228,7 @@ describe("tryConversation procedure", () => {
       input,
       as: userPrincipal({ id: "other", rules }),
     });
-    expect(error.code).toBe("FORBIDDEN");
+    expect(error).toMatchObject({ code: "FORBIDDEN" });
     expect(seen).toEqual([]);
   });
 });

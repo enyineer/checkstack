@@ -53,7 +53,9 @@ export function builtInMessages({
     : (locale.split("-")[0] ?? "");
   const messages =
     BUILT_IN_MESSAGES[language] ?? BUILT_IN_MESSAGES[FALLBACK_LOCALE]!;
-  const subject = about?.trim().replace(/[.!?]+$/, "");
+  // The sentence brings its own full stop.
+  let subject = about?.trim() ?? "";
+  while (/[.!?]$/.test(subject)) subject = subject.slice(0, -1);
   if (!subject) return messages;
   const sentence = (
     ABOUT_TEXT[language] ?? ABOUT_TEXT[FALLBACK_LOCALE]!
