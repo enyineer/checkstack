@@ -4,6 +4,7 @@ import {
   parseWavPcm16,
   pcm16ToBytes,
   resamplePcm16,
+  createStreamingUpsampler,
 } from "./audio";
 
 function wav({
@@ -90,4 +91,31 @@ describe("audio", () => {
       ...samples,
     ]);
   });
+});
+
+describe("createStreamingUpsampler", () => {
+  const samples = Int16Array.from({ length: 997 }, (_value, index) =>
+    Math.round(Math.sin(index / 3) * 9000 + (index % 7) * 100),
+  );
+
+  for (const size of [1, 2, 160, 333, 997]) {
+    it(`gives the same audio in pieces of ${size} as at once`, () => {
+      const whole = resamplePcm16({
+        pcm: { samples, sampleRate: 8000 },
+        targetRate: 16_000,
+      }).samples;
+      const upsampler = createStreamingUpsampler({
+        sourceRate: 8000,
+        targetRate: 16_000,
+      });
+      const out: number[] = [];
+      for (let at = 0; at < samples.length; at += size) {
+        out.push(
+          ...upsampler.push({ samples: samples.subarray(at, at + size) }),
+        );
+      }
+      out.push(...upsampler.flush());
+      expect(out).toEqual([...whole]);
+    });
+  }
 });
