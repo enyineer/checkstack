@@ -384,7 +384,7 @@ describe("healthcheck.enable_assignment", () => {
 
     expect(result.ok).toBe(false);
     if (result.ok) return;
-    expect(result.error).toMatch(/Assignment not found/);
+    expect(result.error).toMatch(/not assigned to this system/);
     expect(emitHook).not.toHaveBeenCalled();
   });
 });
@@ -476,7 +476,7 @@ describe("healthcheck.run_now dry run", () => {
     const { actions, enqueueMock } = dryRunSetup({ assigned: false });
     const result = await actions[0]!.dryRun!(dryCtx);
     expect(result.ok).toBe(false);
-    expect(result.error).toContain("Assignment not found");
+    expect(result.error).toContain("not assigned to this system");
     expect(enqueueMock).not.toHaveBeenCalled();
   });
 });
@@ -514,7 +514,7 @@ describe("healthcheck enable/disable assignment dry run", () => {
     for (const index of [1, 2]) {
       const result = await actions[index]!.dryRun!(dryCtx);
       expect(result.ok).toBe(false);
-      expect(result.error).toContain("Assignment not found");
+      expect(result.error).toContain("not assigned to this system");
     }
     expect(setAssignmentEnabled).not.toHaveBeenCalled();
   });

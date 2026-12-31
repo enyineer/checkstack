@@ -1,3 +1,4 @@
+import { unknownName } from "@checkstack/common";
 import {
   createUserScopedRpcClient,
   forwardableAuthHeadersFrom,
@@ -91,6 +92,24 @@ export function createBackstageRouter({
   teamSync,
   identity,
 }: BackstageRouterDeps) {
+  /** The system's name as the caller may read it. */
+  const systemNameFor = async ({
+    context,
+    systemId,
+  }: {
+    context: { requestHeaders?: Headers };
+    systemId: string;
+  }): Promise<string> => {
+    const system = await createUserScopedRpcClient({
+      internalUrl,
+      forwardHeaders: forwardableAuthHeadersFrom(context.requestHeaders),
+    })
+      .forPlugin(CatalogApi)
+      .getSystem({ systemId })
+      .catch(() => null);
+    return system?.name ?? unknownName({ thing: "system" });
+  };
+
   const reportEntityLink = os.reportEntityLink.handler(async ({ input }) => {
     await store.upsert({
       entityRef: canonicalEntityRef({ entityRef: input.entityRef }),
@@ -113,7 +132,7 @@ export function createBackstageRouter({
 
     const claims = visible
       .filter((row) => !row.ignored)
-      .map((row) => toClaim({ row, systemName: readable.get(row.systemId) ?? row.systemId }));
+      .map((row) => toClaim({ row, systemName: readable.get(row.systemId) ?? unknownName({ thing: "system" }) }));
     const ignoredRows = visible.filter((row) => row.ignored).slice(0, 100);
     const names = await identity.auth.accountNames(
       ignoredRows.flatMap((row) => (row.ignoredBy ? [row.ignoredBy] : [])),
@@ -121,7 +140,7 @@ export function createBackstageRouter({
     const ignored = ignoredRows.map((row) => {
       const name = names.get(row.ignoredBy ?? "");
       return {
-        ...toClaim({ row, systemName: readable.get(row.systemId) ?? row.systemId }),
+        ...toClaim({ row, systemName: readable.get(row.systemId) ?? unknownName({ thing: "system" }) }),
         ...(name === undefined ? {} : { ignoredByName: name }),
       };
     });
@@ -169,20 +188,22 @@ export function createBackstageRouter({
     return { restored: true };
   });
 
-  const acceptSuggestedLink = os.acceptSuggestedLink.handler(async ({ input }) => {
+  const acceptSuggestedLink = os.acceptSuggestedLink.handler(async ({ input, context }) => {
     const entityRef = canonicalEntityRef({ entityRef: input.entityRef });
     await store.upsert({ entityRef, systemId: input.systemId, location: input.location });
     const row = await store.get({ entityRef, systemId: input.systemId });
     if (!row) throw new Error("The link was not stored.");
-    return toClaim({ row, systemName: row.systemId });
+    return toClaim({ row, systemName: await systemNameFor({ context, systemId: row.systemId }) });
   });
 
-  const getLinkReviewEntry = os.getLinkReviewEntry.handler(async ({ input }) => {
+  const getLinkReviewEntry = os.getLinkReviewEntry.handler(async ({ input, context }) => {
     const row = await store.get({
       entityRef: canonicalEntityRef({ entityRef: input.entityRef }),
       systemId: input.systemId,
     });
-    return row ? toClaim({ row, systemName: row.systemId }) : null;
+    return row
+      ? toClaim({ row, systemName: await systemNameFor({ context, systemId: row.systemId }) })
+      : null;
   });
 
   // ─── Team sync (plan v2, decision 3) ─────────────────────────────────

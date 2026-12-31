@@ -13,6 +13,7 @@ import {
   type ObjectTuple,
   type TeamRole,
   countLabel,
+  unknownName,
 } from "@checkstack/common";
 import type {
   ExplainAccessOutput,
@@ -263,7 +264,7 @@ export function explainObjectAccess({
   teamNames: ReadonlyMap<string, string>;
 }): ExplainAccessOutput {
   const teamIds = new Set(principal.teams.map((t) => t.id));
-  const teamName = (id: string) => teamNames.get(id) ?? id;
+  const teamName = (id: string) => teamNames.get(id) ?? unknownName({ thing: "team" });
   const name = permissionName({ ruleTitle, ruleContext });
   const rulesHeld = rolesGrantingRule({ principal, ruleId }).length > 0;
   const inherited = object.inherited

@@ -384,8 +384,8 @@ describe("buildGroups", () => {
       acknowledgement: null,
       snoozedUntil: null,
     });
-    // Unknown systems fall back to their id.
-    expect(groups.find((g) => g.systemId === "b")?.systemName).toBe("b");
+    // A system with no known name is never shown by its id.
+    expect(groups.find((g) => g.systemId === "b")?.systemName).toBe("Unknown system");
   });
 
   it("an acknowledged group sorts after unacknowledged ones and shows who", () => {

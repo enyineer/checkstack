@@ -1,3 +1,4 @@
+import { unknownName } from "@checkstack/common";
 import { and, eq } from "drizzle-orm";
 import { extractErrorMessage } from "@checkstack/common";
 import type {
@@ -73,7 +74,8 @@ interface LoadedAssignment {
   intervalSeconds: number;
   rawConfig: Record<string, unknown>;
   collectors: CollectorConfigEntry[];
-  systemName: string;
+  /** Absent when the catalog did not answer. */
+  systemName: string | undefined;
   systemMetadata: Record<string, unknown>;
   environmentIds: string[] | null;
   /**
@@ -87,7 +89,8 @@ interface LoadedSlice {
   state: PushSliceState;
   configName: string;
   strategyId: string;
-  systemName: string;
+  /** Absent when the catalog did not answer. */
+  systemName: string | undefined;
   systemMetadata: Record<string, unknown>;
   environment: EffectiveEnvironment | undefined;
   intervalSeconds: number;
@@ -139,7 +142,7 @@ async function loadAssignment({
   if (!strategy) throw new Error(`Strategy ${row.strategyId} is not installed.`);
   if (!isPushStrategy({ strategy })) return;
 
-  let systemName = systemId;
+  let systemName: string | undefined;
   let systemMetadata: Record<string, unknown> = {};
   try {
     const system = await catalogClient.getSystem({ systemId });
@@ -148,7 +151,7 @@ async function loadAssignment({
       systemMetadata = system.metadata ?? {};
     }
   } catch {
-    logger.debug(`Could not fetch system name for ${systemId}, using the id`);
+    logger.debug(`Could not fetch the system name of ${systemId}`);
   }
   // An outage must not turn pings away, nor make a slice look gone: without the
   // environments the slices stay unknown. A check that opted out of
@@ -444,7 +447,7 @@ export function createPushRunRecorder(): {
         },
         system: {
           id: slice.systemId,
-          name: loaded.systemName,
+          name: loaded.systemName ?? unknownName({ thing: "system" }),
           metadata: loaded.systemMetadata,
         },
         ...(loaded.environment

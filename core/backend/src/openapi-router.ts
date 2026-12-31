@@ -213,9 +213,9 @@ export async function generateOpenApiSpec({
       Object.values(methods).flatMap((operation) => operation.tags ?? []),
     ),
   );
-  merged.tags = [...pluginIds].toSorted().map((id) => ({
-    name: id,
-    "x-displayName": titles.get(id) ?? id,
+  merged.tags = [...pluginIds].toSorted().map((pluginId) => ({
+    name: pluginId,
+    "x-displayName": titles.get(pluginId) ?? pluginId,
   }));
   merged.components = {
     ...(merged.components as Record<string, unknown> | undefined),

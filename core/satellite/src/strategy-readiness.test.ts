@@ -55,7 +55,7 @@ describe("collectStrategyReadiness", () => {
       ready: false,
       reason: "probe exploded",
       code: "failed",
-      label: "x.y",
+      label: "Unknown check type",
     });
   });
 

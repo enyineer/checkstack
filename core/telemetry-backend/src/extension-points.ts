@@ -232,7 +232,7 @@ export function createTelemetrySourceRegistry(): TelemetrySourceRegistry {
       // accepts the internal-secret marker (so the persisted marker round-trips).
       assertConfigSecretFieldsValid({
         schema: def.config.schema,
-        label: qualifiedId,
+        label: `${qualifiedId}`,
       });
       enforceConfigBounds({
         label: `telemetry-source:${qualifiedId}`,

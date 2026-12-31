@@ -74,7 +74,7 @@ export function createIntegrationProviderRegistry(): IntegrationProviderRegistry
       });
       validateSecretIds({
         schema: definition.config.schema,
-        label: `connection:${id}`,
+        label: `connection of ${id}`,
       });
     },
     onRemoved: (entry) => {

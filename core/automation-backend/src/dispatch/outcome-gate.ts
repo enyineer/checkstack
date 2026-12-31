@@ -165,15 +165,13 @@ export async function evaluateMembership({
     }
   } else {
     if (excludeEnvironments.includes(anchor.environmentId)) {
-      return out(`Environment "${anchor.environmentId}" is excluded.`);
+      return out("The environment of this instance is excluded.");
     }
     if (
       includeEnvironments.length > 0 &&
       !includeEnvironments.includes(anchor.environmentId)
     ) {
-      return out(
-        `Environment "${anchor.environmentId}" is not one of the targeted environments.`,
-      );
+      return out("The environment of this instance is not one of the targeted environments.");
     }
   }
 

@@ -19,6 +19,7 @@ import {
   extractErrorMessage,
   resolveText,
   type Logger,
+  unknownName,
 } from "@checkstack/common";
 import type {
   ChannelIdentityAdmin,
@@ -1057,7 +1058,7 @@ export function createIdentityService(deps: IdentityServiceDeps) {
         notFound: lastSync?.notFound ?? 0,
         conflicts: (lastSync?.conflicts ?? []).map((conflict) => ({
           address: conflict.address,
-          users: conflict.userIds.map((id) => ({ id, name: names.get(id) ?? id })),
+          users: conflict.userIds.map((id) => ({ id, name: names.get(id) ?? unknownName({ thing: "user" }) })),
         })),
         ...(lastSync
           ? {

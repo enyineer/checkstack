@@ -342,7 +342,7 @@ describe("GoAlert schedule provider (HTTP contract)", () => {
         to: new Date(NOW.getTime() + 3_600_000),
         cursor: null,
       }),
-    ).rejects.toThrow(/no schedule gone/);
+    ).rejects.toThrow(/This schedule no longer exists in GoAlert/);
   });
 
   test("password mode signs in with a same-origin referer, then uses the session as bearer", async () => {

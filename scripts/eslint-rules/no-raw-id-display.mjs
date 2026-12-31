@@ -51,7 +51,7 @@
  */
 
 /** `id`, `ids`, `fooId`, `fooIds`, `uuid`: an identifier that carries an id. */
-const ID_NAME =
+export const ID_NAME =
   /^(id|ids|uuid|[a-z][A-Za-z0-9]*(Id|Ids|Uuid)|systemKey|entityKey|resourceKey|configKey)$/;
 
 /**
@@ -69,7 +69,7 @@ const DEFINITION_ID = new RegExp(
 );
 
 /** An identifier that carries a human-readable name (the "good" side of a fallback). */
-const NAME_ISH = /(name|label|title|text|display|description|summary)/i;
+export const NAME_ISH = /(name|label|title|text|display|description|summary)/i;
 
 /** JSX props whose value is shown to the user as text. */
 const DISPLAY_PROPS = new Set([
@@ -122,7 +122,7 @@ const ID_PRESERVING_METHODS = new Set([
   "padEnd",
 ]);
 
-function strip(node) {
+export function strip(node) {
   let current = node;
   for (;;) {
     switch (current?.type) {
@@ -141,7 +141,7 @@ function strip(node) {
   }
 }
 
-function leafName(node) {
+export function leafName(node) {
   const n = strip(node);
   if (n?.type === "Identifier") return n.name;
   if (n?.type === "MemberExpression" && !n.computed) {
@@ -159,7 +159,7 @@ const NOT_A_RECORD_ID = new Set(["refId"]);
 /** `errors.systemId` is a form field's validation MESSAGE, not an id. */
 const MESSAGE_CONTAINERS = new Set(["errors", "fieldErrors", "touched"]);
 
-function isIdExpr(node) {
+export function isIdExpr(node) {
   const n = strip(node);
   if (
     n?.type === "MemberExpression" &&
@@ -176,7 +176,7 @@ function isIdExpr(node) {
 /** The record's own primary key. */
 const RECORD_PK = new Set(["id", "uuid"]);
 
-function isNameish(node) {
+export function isNameish(node) {
   const n = strip(node);
   if (!n) return false;
   if (n.type === "LogicalExpression") return isNameish(n.left) || isNameish(n.right);

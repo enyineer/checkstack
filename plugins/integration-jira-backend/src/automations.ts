@@ -21,6 +21,7 @@ import {
   type PlainConfigMeta,
   APP_DOC_SLUGS,
   docsPath,
+  noLongerExistsText,
 } from "@checkstack/common";
 import {
   JIRA_STATUS_CATEGORIES,
@@ -436,7 +437,7 @@ async function loadJiraClient(
     connectionId,
   });
   if (!connection) {
-    return { error: `Jira connection not found: ${connectionId}` as const };
+    return { error: noLongerExistsText({ thing: "Jira connection" }) };
   }
   const { config } = connection;
   return { client: createJiraClientFromConfig(config, logger), config };
@@ -493,7 +494,7 @@ async function loadDryRunConnection({
 > {
   const connection = await connectionStore.getConnection(connectionId);
   if (!connection) {
-    return { problem: `Jira connection not found: ${connectionId}` };
+    return { problem: noLongerExistsText({ thing: "Jira connection" }) };
   }
   if (connection.providerId !== JIRA_PROVIDER_QUALIFIED_ID) {
     return {

@@ -42,7 +42,7 @@ import { z } from "zod";
 export class SatelliteTestRunTimeoutError extends Error {
   constructor(satelliteId: string, timeoutMs: number) {
     super(
-      `Satellite ${satelliteId} did not answer the test run within ${Math.round(timeoutMs / 1000)}s. Check that it is online and connected.`,
+      `The satellite did not answer the test run within ${Math.round(timeoutMs / 1000)}s. Check that it is online and connected.`,
     );
     this.name = "SatelliteTestRunTimeoutError";
   }

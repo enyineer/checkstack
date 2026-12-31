@@ -3,6 +3,7 @@ import {
   STATUS_RANK,
   worstStatus,
   type StatusKind,
+  unknownName,
 } from "@checkstack/common";
 import {
   SEVERITY_RANK,
@@ -646,7 +647,7 @@ export function buildGroups({
     );
     const group: TriageGroup = {
       systemId: set.systemId,
-      systemName: description?.name ?? set.systemId,
+      systemName: description?.name ?? unknownName({ thing: "system" }),
       systemHref: description?.href ?? null,
       ownerTeam: description?.ownerTeam ?? null,
       ownerSource: description?.ownerTeam

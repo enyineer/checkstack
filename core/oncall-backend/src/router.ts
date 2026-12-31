@@ -16,6 +16,8 @@ import {
   filterIdsByReadScope,
   resolveText,
   type Logger,
+  unknownName,
+  noLongerExistsText,
 } from "@checkstack/common";
 import { secretsAccess } from "@checkstack/secrets-common";
 import {
@@ -236,7 +238,7 @@ export function createOncallRouter({
   };
   const providerLabelOf = (id: string): string => {
     const provider = providers.get(id);
-    return provider ? resolveText(provider.definition.label) : id;
+    return provider ? resolveText(provider.definition.label) : unknownName({ thing: "provider" });
   };
 
   async function assertUsersExist({ ids }: { ids: string[] }): Promise<void> {
@@ -318,7 +320,7 @@ export function createOncallRouter({
     }
     for (const teamId of teamIds) {
       if ((await directory.targetName({ kind: "team", id: teamId })) === null) {
-        throw badRequest(`Unknown team: ${teamId}.`);
+        throw badRequest(noLongerExistsText({ thing: "team" }));
       }
       const membership =
         caller.kind === "user"

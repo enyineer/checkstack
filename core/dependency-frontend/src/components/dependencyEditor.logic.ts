@@ -3,6 +3,7 @@ import {
   duplicateScopeCellIndexes,
   type Dependency,
   type ImpactType,
+  DependencyCycleErrorDataSchema,
 } from "@checkstack/dependency-common";
 
 /**
@@ -131,13 +132,13 @@ export function whichChecksText({ count }: { count: number }): string | undefine
   return count === 0 ? undefined : "Only some checks count";
 }
 
-const UUID_REGEX = /[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}/gi;
-
 /**
  * The systems of the circle a rejected dependency would close, in order and
  * with the first one repeated at the end. Empty for any other error.
  */
 export function cycleSystemIds({ error }: { error: Error }): string[] {
-  const chain = /circular chain: (.+)$/.exec(error.message)?.[1];
-  return chain?.match(UUID_REGEX) ?? [];
+  const data = DependencyCycleErrorDataSchema.safeParse(
+    "data" in error ? error.data : undefined,
+  );
+  return data.success ? data.data.systemIds : [];
 }

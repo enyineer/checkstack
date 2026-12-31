@@ -215,7 +215,8 @@ async function resolveRunRpcClient(
   const runAs = ctx.run.automation.runAs;
   if (!runAs) {
     throw new Error(
-      `Automation "${ctx.run.automation.name}" (${ctx.run.automation.id}) has no service account (runAs) assigned; assign one before it can run.`,
+      `Automation "${ctx.run.automation.name}" has no service account (runAs) assigned; assign one before it can run.`,
+      { cause: { automationId: ctx.run.automation.id } },
     );
   }
   const factory = ctx.deps.rpcClientForApplication;
@@ -623,7 +624,9 @@ export async function resumeRun(
 ): Promise<{ status: string }> {
   const { runId } = args;
   const run = await deps.runStore.loadRun(runId);
-  if (!run) throw new Error(`Cannot resume — run ${runId} not found`);
+  if (!run) {
+    throw new Error("Cannot resume: this run no longer exists.", { cause: { runId } });
+  }
 
   // A run that ended (canceled, timed out) must never be resurrected by a late
   // wake.
@@ -811,7 +814,9 @@ export async function recoverStalledRun(
 ): Promise<{ status: string }> {
   const { runId } = args;
   const run = await deps.runStore.loadRun(runId);
-  if (!run) throw new Error(`recoverStalledRun: run ${runId} not found`);
+  if (!run) {
+    throw new Error("Cannot recover: this run no longer exists.", { cause: { runId } });
+  }
   if (run.status !== "running" && run.status !== "waiting") {
     return { status: run.status };
   }

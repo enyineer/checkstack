@@ -42,6 +42,9 @@ import {
   withConfigMeta,
   type Logger,
   type PlainConfigMeta,
+  noLongerExistsText,
+  unknownName,
+  countLabel,
 } from "@checkstack/common";
 import {
   MAINTENANCE_STATUS_LABELS,
@@ -567,12 +570,17 @@ export function planMaintenanceUpdate({ config }: { config: UpdateConfig }) {
 export function planSetSystem({
   config,
   startAt,
+  systemName,
 }: {
   config: SetSystemConfig;
   startAt: Date;
+  /** For the default title; left out when the system cannot be read. */
+  systemName?: string;
 }) {
   return {
-    title: config.title ?? `Automation maintenance (${config.systemId})`,
+    title:
+      config.title ??
+      (systemName ? `Automation maintenance (${systemName})` : "Automation maintenance"),
     description: config.description,
     systemIds: [config.systemId],
     startAt,
@@ -591,6 +599,21 @@ function serializePlan(plan: object): Record<string, unknown> {
   );
 }
 
+/** The system's name, or `undefined` when it cannot be read. */
+async function findSystemName({
+  rpcClient,
+  systemId,
+}: {
+  rpcClient: ActionExecutionContext["rpcClient"];
+  systemId: string;
+}): Promise<string | undefined> {
+  const system = await rpcClient
+    .forPlugin(CatalogApi)
+    .getSystem({ systemId })
+    .catch(() => null);
+  return system?.name;
+}
+
 /** Problems for every system the service account cannot read. */
 async function unknownSystemProblems({
   rpcClient,
@@ -600,16 +623,14 @@ async function unknownSystemProblems({
   systemIds: string[];
 }): Promise<string[]> {
   const catalog = rpcClient.forPlugin(CatalogApi);
-  const problems: string[] = [];
   for (const systemId of systemIds) {
     const system = await catalog.getSystem({ systemId }).catch(() => null);
     if (!system) {
-      problems.push(
-        `System ${systemId} was not found or the service account may not read it.`,
-      );
+      // Said once: the sentence names no system.
+      return ["One of the chosen systems was not found or the service account may not read it."];
     }
   }
-  return problems;
+  return [];
 }
 
 /** Problems with a window's start/end (unparseable or end not after start). */
@@ -764,7 +785,7 @@ export function createMaintenanceActions(
       const existing = await deps.service.getMaintenance(config.maintenanceId);
       if (!existing) {
         return dryRunProblems({
-          problems: [`Maintenance not found: ${config.maintenanceId}`],
+          problems: [noLongerExistsText({ thing: "maintenance" })],
         });
       }
       const plan = serializePlan(planMaintenanceUpdate({ config }));
@@ -812,7 +833,7 @@ export function createMaintenanceActions(
       if (!exists) {
         return {
           ok: false,
-          error: `Maintenance not found: ${config.maintenanceId}`,
+          error: noLongerExistsText({ thing: "maintenance" }),
         };
       }
       const unattachable = refusedBy({
@@ -838,7 +859,9 @@ export function createMaintenanceActions(
             planMaintenanceUpdate({ config }),
           );
           if (!result) {
-            throw new Error(`Maintenance not found: ${config.maintenanceId}`);
+            throw new Error(noLongerExistsText({ thing: "maintenance" }), {
+              cause: { maintenanceId: config.maintenanceId },
+            });
           }
           updated = result;
           return readMaintenanceEntityState({
@@ -875,7 +898,7 @@ export function createMaintenanceActions(
       const existing = await deps.service.getMaintenance(config.maintenanceId);
       if (!existing) {
         return dryRunProblems({
-          problems: [`Maintenance not found: ${config.maintenanceId}`],
+          problems: [noLongerExistsText({ thing: "maintenance" })],
         });
       }
       return dryRunPlan({
@@ -926,7 +949,7 @@ export function createMaintenanceActions(
           if (!refreshed) {
             missing = true;
             throw new Error(
-              `Maintenance ${config.maintenanceId} not found after update`,
+              noLongerExistsText({ thing: "maintenance" }),
             );
           }
           return readMaintenanceEntityState({
@@ -942,7 +965,7 @@ export function createMaintenanceActions(
       if (!refreshed) {
         return {
           ok: false,
-          error: `Maintenance ${config.maintenanceId} not found after update`,
+          error: noLongerExistsText({ thing: "maintenance" }),
         };
       }
       const saved = refreshed;
@@ -986,13 +1009,14 @@ export function createMaintenanceActions(
         systemIds: [config.systemId],
       });
       if (problems.length > 0) return dryRunProblems({ problems });
-      const plan = planSetSystem({ config, startAt: now() });
+      const systemName = await findSystemName({ rpcClient, systemId: config.systemId });
+      const plan = planSetSystem({ config, startAt: now(), systemName });
       return dryRunPlan({
-        summary: `Would put system ${config.systemId} into maintenance for ${config.durationMinutes} minute(s), starting now.`,
+        summary: `Would put ${systemName ?? unknownName({ thing: "system" })} into maintenance for ${config.durationMinutes} minute(s), starting now.`,
         payload: serializePlan(plan),
       });
     },
-    execute: async ({ config, logger, runId, scope, runAsAccess }) => {
+    execute: async ({ config, logger, rpcClient, runId, scope, runAsAccess }) => {
       const refused = refusedBy({
         problems: await runAsProblems({
           runAsAccess,
@@ -1001,6 +1025,9 @@ export function createMaintenanceActions(
       });
       if (refused) return refused;
       const startAt = now();
+      const systemName = config.title
+        ? undefined
+        : await findSystemName({ rpcClient, systemId: config.systemId });
       // Drive the create through the reactive `maintenance` entity (§10.2):
       // the REAL write runs inside `apply` and the deriver fires
       // `maintenance.created`. The id is generated up front so the create's
@@ -1013,7 +1040,7 @@ export function createMaintenanceActions(
         opts: mutationOpts({ runId, scope }),
         apply: async () => {
           created = await deps.service.createMaintenance(
-            planSetSystem({ config, startAt }),
+            planSetSystem({ config, startAt, systemName }),
             maintenanceId,
           );
           return readMaintenanceEntityState({
@@ -1056,8 +1083,8 @@ export function createMaintenanceActions(
       return dryRunPlan({
         summary:
           active.length === 0
-            ? `No active or scheduled maintenance covers system ${config.systemId}; nothing would be closed.`
-            : `Would close ${active.length} maintenance window(s) covering system ${config.systemId}.`,
+            ? "No active or scheduled maintenance covers this system; nothing would be closed."
+            : `Would close ${countLabel({ count: active.length, singular: "maintenance window" })} covering this system.`,
         payload: {
           systemId: config.systemId,
           message,

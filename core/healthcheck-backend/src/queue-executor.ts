@@ -1,3 +1,4 @@
+import { unknownName } from "@checkstack/common";
 import {
   type WorkerRegistrar,
   type EmitHookFn,
@@ -288,8 +289,8 @@ async function emitCheckCompletedHook({
   latencyMs: number | undefined;
   result: Record<string, unknown> | undefined;
   environmentId: string | null;
-  /** Falls back to the id when the catalog did not answer; an id is not a name. */
-  systemName: string;
+  /** Absent when the catalog did not answer. */
+  systemName: string | undefined;
   configurationName: string | undefined;
 }): Promise<void> {
   const emitHook = getEmitHook();
@@ -302,10 +303,8 @@ async function emitCheckCompletedHook({
     result,
     timestamp: new Date().toISOString(),
     environmentId,
-    ...(systemName === systemId ? {} : { systemName }),
-    ...(configurationName === undefined || configurationName === configurationId
-      ? {}
-      : { configurationName }),
+    ...(systemName === undefined ? {} : { systemName }),
+    ...(configurationName === undefined ? {} : { configurationName }),
   };
   await emitHook({ hook: healthCheckHooks.checkCompleted, payload });
   // Narrow follow-up — informational for automation triggers; the
@@ -621,7 +620,8 @@ export async function persistRunAndReact(params: {
   advisoryLock: AdvisoryLockService;
   logger: Logger;
   systemId: string;
-  systemName: string;
+  /** Left out when it could not be resolved; never an id. */
+  systemName?: string;
   configId: string;
   configName?: string;
   /** `null` is the env-less slice, which IS the system rollup. */
@@ -981,9 +981,9 @@ export async function persistRunAndReact(params: {
         ? undefined
         : checkStatusIn({ state: previousState, configurationId: configId }),
       checkStatus: checkStatusIn({ state: newState, configurationId: configId }),
-      checkName: configName ?? configId,
-      systemName,
-      environmentName: environmentId === null ? null : (environmentName ?? environmentId),
+      ...(configName === undefined ? {} : { checkName: configName }),
+      ...(systemName === undefined ? {} : { systemName }),
+      ...(environmentName === undefined ? {} : { environmentName }),
       runStatus: status,
       runAt: runTimestamp,
       ...(latencyMs === undefined ? {} : { latencyMs }),
@@ -1305,12 +1305,13 @@ async function runHealthCheckJob(props: HealthCheckJobProps): Promise<HealthRunR
           `(${satelliteIds.length} assigned); recording a degraded run so the gap is visible`,
       );
 
-      let unobservableSystemName = systemId;
+      let unobservableSystemName: string | undefined;
       try {
         const system = await catalogClient.getSystem({ systemId });
-        if (system) unobservableSystemName = system.name;
-      } catch {
-        // Fall back to the id; a missing display name must not swallow the run.
+        unobservableSystemName = system?.name;
+      } catch (error) {
+        // A missing display name must not swallow the run.
+        logger.debug(`Could not fetch the system name of ${systemId}`, error);
       }
 
       let membership: Environment[] | undefined;
@@ -1337,7 +1338,7 @@ async function runHealthCheckJob(props: HealthCheckJobProps): Promise<HealthRunR
         }
         runs.push({
           systemId,
-          systemName: unobservableSystemName,
+          ...(unobservableSystemName ? { systemName: unobservableSystemName } : {}),
           configId,
           ...(configRow.configName ? { configName: configRow.configName } : {}),
           ...(environmentName ? { environmentName } : {}),
@@ -1360,7 +1361,7 @@ async function runHealthCheckJob(props: HealthCheckJobProps): Promise<HealthRunR
     // Fetch system name + metadata for signal payload and run-context. The
     // metadata is the system's free-form catalog custom fields, surfaced to
     // config templating as `{{ system.metadata.<key> }}`.
-    let systemName = systemId;
+    let systemName: string | undefined;
     let systemMetadata: Record<string, unknown> = {};
     try {
       const system = await catalogClient.getSystem({ systemId });
@@ -1369,8 +1370,8 @@ async function runHealthCheckJob(props: HealthCheckJobProps): Promise<HealthRunR
         systemMetadata = system.metadata ?? {};
       }
     } catch {
-      // Fall back to systemId if catalog lookup fails
-      logger.debug(`Could not fetch system name for ${systemId}, using ID`);
+      // The run goes on; its reactions use the last known name.
+      logger.debug(`Could not fetch the system name of ${systemId}`);
     }
 
     const strategy = registry.getStrategy(configRow.strategyId);
@@ -1458,7 +1459,7 @@ async function runHealthCheckJob(props: HealthCheckJobProps): Promise<HealthRunR
       singleEnvironment =
         targetEnvironmentId === null
           ? null
-          : { id: targetEnvironmentId, name: targetEnvironmentId, fields: {} };
+          : { id: targetEnvironmentId, name: unknownName({ thing: "environment" }), fields: {} };
     } else {
       const slice = slices.find((env) => (env?.id ?? null) === targetEnvironmentId);
       if (slice === undefined) {
@@ -1592,10 +1593,14 @@ async function runHealthCheckJob(props: HealthCheckJobProps): Promise<HealthRunR
     const runContext: CollectorRunContext = {
       check: {
         id: configId,
-        name: configRow.configName || configId,
+        name: configRow.configName ?? unknownName({ thing: "check" }),
         intervalSeconds: configRow.interval,
       },
-      system: { id: systemId, name: systemName, metadata: systemMetadata },
+      system: {
+        id: systemId,
+        name: systemName ?? unknownName({ thing: "system" }),
+        metadata: systemMetadata,
+      },
       ...(environment
         ? {
             environment: {
@@ -1693,7 +1698,8 @@ async function runHealthCheckJob(props: HealthCheckJobProps): Promise<HealthRunR
       configId,
       configName: configRow.configName,
       environmentId,
-      environmentName: environment?.name,
+      // The stand-in name of a failed catalog read is no name to report.
+      environmentName: catalogResolutionFailed ? undefined : environment?.name,
       status: result.status,
       latencyMs: result.latencyMs,
       result: { ...result },
@@ -1712,35 +1718,25 @@ async function runHealthCheckJob(props: HealthCheckJobProps): Promise<HealthRunR
     // while nothing checks it any more.
 
     // Try to fetch names for the enriched signal (best-effort)
-    let systemName = systemId;
-    let configName = configId;
+    let systemName: string | undefined;
     let failedEnvironmentName: string | undefined;
     try {
       const system = await catalogClient.getSystem({ systemId });
-      if (system) {
-        systemName = system.name;
-      }
+      systemName = system?.name;
       if (payload.environmentId) {
         const environments = await catalogClient.resolveSystemEnvironments({ systemId });
         failedEnvironmentName =
           environments.find((environment) => environment.id === payload.environmentId)?.name;
       }
-      const [config] = await db
-        .select({ name: healthCheckConfigurations.name })
-        .from(healthCheckConfigurations)
-        .where(eq(healthCheckConfigurations.id, configId));
-      if (config) {
-        configName = config.name;
-      }
-    } catch {
-      // Use IDs as fallback
+    } catch (lookupError) {
+      logger.debug(`Could not fetch the names of system ${systemId}`, lookupError);
     }
 
     return [{
       systemId,
       systemName,
       configId,
-      configName,
+      ...(configRow?.configName ? { configName: configRow.configName } : {}),
       environmentId: payload.environmentId,
       ...(failedEnvironmentName ? { environmentName: failedEnvironmentName } : {}),
       status: "unhealthy",

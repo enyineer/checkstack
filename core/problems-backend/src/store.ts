@@ -37,6 +37,7 @@ import {
   type ResponderRow,
 } from "@checkstack/problems-common";
 import * as schema from "./schema";
+import type { CorrectStoredWording } from "./wording";
 import {
   applyClose,
   applyReport,
@@ -319,6 +320,8 @@ async function persistDecision({
 }
 
 /** Serialize every writer of one (kind, key) for the rest of the transaction. */
+const WORDING_PAGE = 200;
+
 async function lockKey({ tx, kindId, dedupeKey }: { tx: Tx; kindId: string; dedupeKey: string }) {
   await tx.execute(
     sql`SELECT pg_advisory_xact_lock(hashtextextended(${`problems:${kindId}:${dedupeKey}`}, 0))`,
@@ -713,6 +716,62 @@ export function createProblemStore({ db }: { db: ProblemsDb }) {
         .where(and(eq(t.kindId, kindId), eq(t.dedupeKey, dedupeKey), isNull(t.closedAt)))
         .limit(1);
       return row;
+    },
+
+    /**
+     * Rewrite the names in stored problems (see `wording.ts`): the open one of
+     * `dedupeKey`, or every problem of the kind. Writes no timeline entry and
+     * sends nothing.
+     */
+    async correctWording({
+      kindId,
+      dedupeKey,
+      correct,
+    }: {
+      kindId: string;
+      dedupeKey?: string;
+      correct: CorrectStoredWording;
+    }): Promise<number> {
+      const correctRow = async ({ id, key }: { id: string; key: string }) =>
+        db.transaction(async (tx) => {
+          await lockKey({ tx, kindId, dedupeKey: key });
+          const [row] = await tx.select().from(t).where(eq(t.id, id)).for("update");
+          const change = row ? await correct(row) : null;
+          if (!change) return false;
+          await tx.update(t).set(change.columns).where(eq(t.id, id));
+          await tx
+            .update(schema.problemEvents)
+            .set({ note: change.openedTitle })
+            .where(
+              and(eq(schema.problemEvents.problemId, id), eq(schema.problemEvents.type, "opened")),
+            );
+          return true;
+        });
+      let corrected = 0;
+      let afterId: string | undefined;
+      for (;;) {
+        const rows = await db
+          .select()
+          .from(t)
+          .where(
+            and(
+              eq(t.kindId, kindId),
+              dedupeKey === undefined
+                ? undefined
+                : and(eq(t.dedupeKey, dedupeKey), isNull(t.closedAt)),
+              afterId === undefined ? undefined : gt(t.id, afterId),
+            ),
+          )
+          .orderBy(asc(t.id))
+          .limit(WORDING_PAGE);
+        for (const row of rows) {
+          // Most rows are right: only one that needs a change is locked.
+          if (!(await correct(row))) continue;
+          if (await correctRow({ id: row.id, key: row.dedupeKey })) corrected += 1;
+        }
+        if (rows.length < WORDING_PAGE) return corrected;
+        afterId = rows.at(-1)?.id;
+      }
     },
 
     /** The not-closed problem of each `(kindId, dedupeKey)`, one query. */

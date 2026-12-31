@@ -6,6 +6,8 @@ import {
   isRuleGranted,
   presetForLevel,
   type CapabilityDefinition,
+  unknownName,
+  noLongerExistsText,
 } from "@checkstack/common";
 import {
   GUEST_ACCESS_PRESETS,
@@ -322,7 +324,7 @@ function titleList({
   registry: readonly CapabilityDefinition[];
 }): string {
   const titles = new Map(registry.map((capability) => [capability.id, capability.title]));
-  return ids.map((id) => titles.get(id) ?? id).join(", ");
+  return ids.map((id) => titles.get(id) ?? unknownName({ thing: "permission" })).join(", ");
 }
 
 /** The heading a capability is listed under. */
@@ -390,11 +392,11 @@ export async function previewRoleChange({
         {
           code: "unknown-role",
           path: "roleId",
-          message: `Role "${input.roleId}" does not exist.`,
+          message: noLongerExistsText({ thing: "role" }),
           fix: "Pick a role id from auth.getRoles, or omit roleId to preview a new role.",
         },
       ],
-      summary: `Role "${input.roleId}" was not found.`,
+      summary: noLongerExistsText({ thing: "role" }),
       diff: empty,
       effectiveCapabilities: [],
       affected: { users: 0, applications: 0, guests: false },

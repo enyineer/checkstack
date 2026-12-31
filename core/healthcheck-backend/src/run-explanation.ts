@@ -15,7 +15,7 @@ import type {
   HealthCheckRegistry,
   RegisteredCollector,
 } from "@checkstack/healthcheck-backend-api";
-import { resolveText } from "@checkstack/common";
+import { resolveText, unknownName } from "@checkstack/common";
 import {
   AssertionOutcomeSchema,
   collectorErrorOf,
@@ -274,7 +274,7 @@ async function infoFor({
   return {
     entryId,
     collectorId,
-    label: registered ? resolveText(registered.collector.label) : collectorId,
+    label: registered ? resolveText(registered.collector.label) : unknownName({ thing: "check item" }),
     ...(instanceLabel ? { instanceLabel } : {}),
     ...(registered
       ? {

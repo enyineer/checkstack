@@ -5,6 +5,7 @@ import {
   Versioned,
   configString,
   type TransportClient,
+  noLongerExistsText,
 } from "@checkstack/common";
 /**
  * The `tracestream` health-check strategy. Unlike a network strategy it probes
@@ -186,7 +187,9 @@ export class TraceStreamHealthStrategy
     if (!handle) {
       // Config error: the referenced stream was deleted. Treated by the executor
       // as a connection failure (unhealthy) BEFORE assertions run.
-      throw new Error(`Trace stream not found: ${streamId}`);
+      throw new Error(noLongerExistsText({ thing: "trace stream" }), {
+            cause: { streamId },
+          });
     }
 
     const reader = createStorageReader({ storage: this.storage, handle });

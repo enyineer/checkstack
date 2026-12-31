@@ -42,6 +42,8 @@ import {
   withTestDb,
   type TestDb,
 } from "@checkstack/test-utils-backend";
+import { healthCheckProblem } from "@checkstack/healthcheck-common";
+import { createInMemoryProblems } from "@checkstack/problems-backend/testing";
 import * as schema from "./schema";
 import { HealthCheckService } from "./service";
 import { createPushRunRecorder } from "./push-run-recorder";
@@ -128,6 +130,7 @@ describe.skipIf(!isIntegrationEnabled())("push run recorder (real Postgres)", ()
   let testDb: TestDb<typeof schema>;
   let recorder: ReturnType<typeof createPushRunRecorder>["recorder"];
   let inMaintenance = false;
+  let systemUnreadable = false;
   /** The system's environments; an error = the catalog does not answer. */
   let environments: Array<{ id: string; name: string }> | Error = [];
   let registriesRef!: ReturnType<typeof createHealthCheckRegistries>;
@@ -180,7 +183,10 @@ describe.skipIf(!isIntegrationEnabled())("push run recorder (real Postgres)", ()
       advisoryLock: { withXactLock: async ({ fn }: { fn: () => Promise<unknown> }) => fn() } as never,
       logger,
       catalogClient: {
-        getSystem: async () => ({ id: SYSTEM_ID, name: "Billing", metadata: {} }),
+        getSystem: async () => {
+          if (systemUnreadable) throw new Error("catalog down");
+          return { id: SYSTEM_ID, name: "Billing", metadata: {} };
+        },
         resolveSystemEnvironments: async () => {
           if (environments instanceof Error) throw environments;
           return environments;
@@ -305,6 +311,8 @@ describe.skipIf(!isIntegrationEnabled())("push run recorder (real Postgres)", ()
         reports.push(report);
       },
       findActive: async () => undefined,
+        findActiveEvidence: async () => null,
+        correctWording: async () => 0,
     } as never);
     const miss = () =>
       recorder.recordMissedRun({ slice, deadline: new Date(Date.now() - 1000), message: "No call.", idempotencyKey: "push-miss:k9" });
@@ -329,6 +337,25 @@ describe.skipIf(!isIntegrationEnabled())("push run recorder (real Postgres)", ()
     expect(
       await recorder.recordObservedRun({ slice, observation: { status: "ok" }, observedAt: new Date(), idempotencyKey: "push-ping:k9" }),
     ).toEqual({ status: "healthy" });
+    setHealthProblemHandle(undefined);
+  });
+
+  it("a missed call whose system cannot be read is reported without its id, and named later", async () => {
+    await testDb.pool.query("DELETE FROM health_check_runs");
+    await testDb.pool.query("DELETE FROM health_check_state_transitions");
+    await testDb.pool.query(
+      "INSERT INTO system_health_checks (system_id, configuration_id, environment_ids) VALUES ($1, $2, '[]'::jsonb) ON CONFLICT DO NOTHING",
+      [SYSTEM_ID, CONFIG_ID],
+    );
+    const problems = createInMemoryProblems({ kind: healthCheckProblem, notify: async () => {} });
+    setHealthProblemHandle(problems.handle);
+    const miss = () => recorder.recordMissedRun({ slice, deadline: new Date(), message: "No call." });
+    systemUnreadable = true;
+    await miss();
+    expect(problems.snapshots()[0]?.title).toBe("Nightly backup failing on Unknown system");
+    systemUnreadable = false;
+    await miss();
+    expect(problems.snapshots()[0]?.title).toBe("Nightly backup failing on Billing");
     setHealthProblemHandle(undefined);
   });
 

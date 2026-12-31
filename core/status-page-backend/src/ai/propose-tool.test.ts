@@ -255,7 +255,7 @@ describe("statuspage.propose dry run: every kind of invalid draft", () => {
 
   test("an edit of a page the caller cannot see fails with how to find ids", async () => {
     await expect(preview({ statusPageId: "missing" }, { page: null })).rejects.toThrow(
-      "Status page missing was not found or you cannot view it",
+      "This status page was not found or you cannot view it",
     );
   });
 

@@ -23,6 +23,7 @@ import {
   configString,
   Versioned,
   withConfigMeta,
+  noLongerExistsText,
 } from "@checkstack/common";
 import {
   catalogResourceTypes,
@@ -715,9 +716,11 @@ export function createIncidentActions(
           .getSystem({ systemId })
           .catch(() => null);
         if (!system) {
+          // Said once: the sentence names no system.
           problems.push(
-            `System ${systemId} was not found or the service account may not read it.`,
+            "One of the chosen systems was not found or the service account may not read it.",
           );
+          break;
         }
       }
       if (problems.length > 0) return dryRunProblems({ problems });
@@ -734,7 +737,7 @@ export function createIncidentActions(
           });
           if (hidden.length > 0) return dryRunProblems({ problems: hidden });
           return dryRunPlan({
-            summary: `Would reuse the already-open incident ${open.id} on system ${config.systemIds[0]} instead of opening a new one${linkSummary({ problemIds })}.`,
+            summary: `Would reuse the already-open incident "${open.title}" instead of opening a new one${linkSummary({ problemIds })}.`,
             payload: { reuse: true, incidentId: open.id, status: open.status, problemIds },
             externalId: open.id,
             artifact: {
@@ -929,13 +932,13 @@ export function createIncidentActions(
       if (denied.length > 0) return dryRunProblems({ problems: denied });
       const incident = await service.getIncident(incidentId);
       if (!incident) {
-        return dryRunProblems({ problems: [`Incident ${incidentId} not found.`] });
+        return dryRunProblems({ problems: [noLongerExistsText({ thing: "incident" })] });
       }
       return dryRunPlan({
         summary:
           incident.status === "resolved"
-            ? `Incident ${incidentId} is already resolved; resolving it again changes nothing.`
-            : `Would resolve incident "${incident.title}" (${incidentId}).`,
+            ? `Incident "${incident.title}" is already resolved; resolving it again changes nothing.`
+            : `Would resolve incident "${incident.title}".`,
         payload: {
           incidentId,
           before: { status: incident.status },
@@ -963,7 +966,7 @@ export function createIncidentActions(
       if (!before) {
         return {
           ok: false,
-          error: `Incident ${incidentId} not found`,
+          error: noLongerExistsText({ thing: "incident" }),
         };
       }
       // 6(a): route the resolve through the reactive `incident` entity (like
@@ -992,7 +995,9 @@ export function createIncidentActions(
             { inTransaction: timelineWriteHook({ before }) },
           );
           if (!resolved) {
-            throw new Error(`Incident ${incidentId} not found`);
+            throw new Error(noLongerExistsText({ thing: "incident" }), {
+              cause: { incidentId },
+            });
           }
           captured.outcome = resolved;
           return toIncidentEntityState(resolved.incident);
@@ -1001,7 +1006,7 @@ export function createIncidentActions(
       if (!captured.outcome) {
         return {
           ok: false,
-          error: `Incident ${incidentId} not found`,
+          error: noLongerExistsText({ thing: "incident" }),
         };
       }
       const { incident, resolved } = captured.outcome;
@@ -1045,7 +1050,7 @@ export function createIncidentActions(
       if (denied.length > 0) return dryRunProblems({ problems: denied });
       const incident = await service.getIncident(incidentId);
       if (!incident) {
-        return dryRunProblems({ problems: [`Incident ${incidentId} not found.`] });
+        return dryRunProblems({ problems: [noLongerExistsText({ thing: "incident" })] });
       }
       return dryRunPlan({
         summary: config.statusChange
@@ -1103,7 +1108,9 @@ export function createIncidentActions(
           );
           const incident = await service.getIncident(incidentId);
           if (!incident) {
-            throw new Error(`Incident ${incidentId} not found`);
+            throw new Error(noLongerExistsText({ thing: "incident" }), {
+              cause: { incidentId },
+            });
           }
           captured.incident = incident;
           return toIncidentEntityState(incident);
@@ -1113,7 +1120,7 @@ export function createIncidentActions(
       if (!update || !incident) {
         return {
           ok: false,
-          error: `Incident ${incidentId} not found`,
+          error: noLongerExistsText({ thing: "incident" }),
         };
       }
       logger.info(
@@ -1159,7 +1166,7 @@ export function createIncidentActions(
       if (denied.length > 0) return dryRunProblems({ problems: denied });
       const incident = await service.getIncident(incidentId);
       if (!incident) {
-        return dryRunProblems({ problems: [`Incident ${incidentId} not found.`] });
+        return dryRunProblems({ problems: [noLongerExistsText({ thing: "incident" })] });
       }
       return dryRunPlan({
         summary: `Would move incident "${incident.title}" from ${incident.status} to ${config.status} with an audit update.`,
@@ -1213,7 +1220,9 @@ export function createIncidentActions(
           );
           const incident = await service.getIncident(incidentId);
           if (!incident) {
-            throw new Error(`Incident ${incidentId} not found`);
+            throw new Error(noLongerExistsText({ thing: "incident" }), {
+              cause: { incidentId },
+            });
           }
           captured.incident = incident;
           return toIncidentEntityState(incident);
@@ -1223,7 +1232,7 @@ export function createIncidentActions(
       if (!update || !incident) {
         return {
           ok: false,
-          error: `Incident ${incidentId} not found`,
+          error: noLongerExistsText({ thing: "incident" }),
         };
       }
       logger.info(

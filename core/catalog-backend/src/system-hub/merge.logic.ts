@@ -4,6 +4,7 @@ import {
   resolveText,
   STATUS_RANK,
   worstStatus,
+  unknownName,
 } from "@checkstack/common";
 import {
   resolveEnvironmentStatus,
@@ -240,7 +241,7 @@ export function mergeSituation({
     environments: [...envStatuses.entries()]
       .map(([environmentId, statuses]) => ({
         environmentId,
-        name: environmentNames.get(environmentId) ?? environmentId,
+        name: environmentNames.get(environmentId) ?? unknownName({ thing: "environment" }),
         status: worstStatus({ statuses }) ?? ("nodata" as SystemDisplayStatus),
       }))
       .toSorted((a, b) => a.name.localeCompare(b.name)),

@@ -41,7 +41,8 @@ function toOption(
   );
   if (!match) {
     const names = allowed
-      .map((a) => a.name ?? a.value ?? a.id)
+      // What a person may type for the field: the name, else the value or option id.
+      .map((a) => [a.name, a.value, a.id].find((text) => text !== undefined))
       .filter((n): n is string => typeof n === "string")
       .join(", ");
     return {

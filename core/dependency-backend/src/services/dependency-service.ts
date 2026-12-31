@@ -14,6 +14,7 @@ import type {
   NodePosition,
   ImpactType,
 } from "@checkstack/dependency-common";
+import { DependencyCycleError } from "./cycle-error";
 
 type Db = SafeDatabase<typeof schema>;
 
@@ -214,9 +215,12 @@ export class DependencyService {
           );
 
         if (existing) {
-          throw new Error(
-            `Dependency already exists between ${input.sourceSystemId} and ${input.targetSystemId}`,
-          );
+          throw new Error("A dependency between these two systems already exists", {
+            cause: {
+              sourceSystemId: input.sourceSystemId,
+              targetSystemId: input.targetSystemId,
+            },
+          });
         }
 
         // Cycle detection: check if adding this edge would create a cycle
@@ -229,9 +233,7 @@ export class DependencyService {
         );
 
         if (cyclePath) {
-          throw new Error(
-            `Cannot create dependency: would form a circular chain: ${cyclePath.join(" → ")}`,
-          );
+          throw new DependencyCycleError({ systemIds: cyclePath });
         }
 
         await tx.insert(dependencies).values({

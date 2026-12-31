@@ -81,7 +81,7 @@ export function dependencyChangeToPayload(
   const edge = changed.next ?? changed.prev;
   if (!edge) {
     throw new Error(
-      `dependency-edge change ${changed.id} has neither prev nor next`,
+      "A dependency-edge change has neither prev nor next", { cause: { id: changed.id } }
     );
   }
   return {

@@ -100,6 +100,7 @@ import {
   type InferClient,
   type RegistryMetaDto,
   toJsonSchema,
+  unknownName,
 } from "@checkstack/common";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { MaintenanceApi } from "@checkstack/maintenance-common";
@@ -808,12 +809,12 @@ export const createHealthCheckRouter = (opts: {
         if (visibleRows.length === 0) return [];
 
         // Resolve system display names in ONE trusted S2S call (names live in
-        // the catalog plugin); fall back to the id if a system vanished.
+        // the catalog plugin); a system that vanished reads "Unknown system".
         const { systems } = await catalogClient.listSystems();
         const nameById = new Map(systems.map((s) => [s.id, s.name]));
         return visibleRows.map((row) => ({
           ...row,
-          systemName: nameById.get(row.systemId) ?? row.systemId,
+          systemName: nameById.get(row.systemId) ?? unknownName({ thing: "system" }),
         }));
       },
     ),

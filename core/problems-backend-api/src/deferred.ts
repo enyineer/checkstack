@@ -132,6 +132,14 @@ export function deferProblemKind<
       const ready = await resolveHandle();
       return ready.findActiveMany(keys);
     },
+    findActiveEvidence: async (key) => {
+      const ready = await resolveHandle();
+      return ready.findActiveEvidence(key);
+    },
+    correctWording: async (args) => {
+      const ready = await resolveHandle();
+      return ready.correctWording(args);
+    },
     // Pure (needs no registration): computed from the kind itself.
     dedupeKeyOf: ({ key }) => kind.dedupeKey(kind.key.validate(key)),
   };

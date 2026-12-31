@@ -393,7 +393,7 @@ export async function validateRegistryConfigs({
     if (missingObjectId !== undefined) {
       issues.push({
         path: typePath,
-        message: `No ${label.toLowerCase()} has the id "${missingObjectId}". Look the id up with the matching list tool and retry.`,
+        message: `No ${label.toLowerCase()} has this id. Look the id up with the matching list tool and retry.`,
       });
       continue;
     }

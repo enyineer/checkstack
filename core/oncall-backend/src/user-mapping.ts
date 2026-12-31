@@ -97,7 +97,8 @@ export class ExternalUserMappings {
       .toSorted(
         (a, b) =>
           Number(a.userId !== null) - Number(b.userId !== null) ||
-          (a.name ?? a.externalId).localeCompare(b.name ?? b.externalId),
+          (a.name ?? "").localeCompare(b.name ?? "") ||
+          a.externalId.localeCompare(b.externalId),
       );
   }
 

@@ -404,7 +404,7 @@ export function createMyfeatureRouter({
 
 Capture the plugin-scoped `database` in the factory and use it in every handler. `context.db` is the admin pool; plugin tables live in a `plugin_<id>` schema, so using it fails with "relation does not exist".
 
-Throw `notFound({ what: "Incident", id })` (message `Incident <id> not found`) instead of building an `ORPCError("NOT_FOUND")`. `orThrow({ value, what: "Incident", id })` returns the value or throws the same error; pass `message` for custom text.
+Throw `notFound({ what: "Incident", id })` (message "This incident no longer exists.", with the id in the error's `data`) instead of building an `ORPCError("NOT_FOUND")`. `orThrow({ value, what: "Incident", id })` returns the value or throws the same error; pass `message` for custom text.
 
 ### Versions and raw handlers
 

@@ -10,6 +10,7 @@ import {
   secret,
   SECRET_CLEAR_SENTINEL,
   Versioned,
+  unknownName,
 } from "@checkstack/common";
 import type { AuthorizeSettings } from "@checkstack/secrets-backend-api";
 import { secretNameSchema } from "@checkstack/secrets-common";
@@ -618,7 +619,7 @@ export function createSpeechLibraryService({
       const variant = entry.variants?.find(
         (candidate) => candidate.artifactId === artifactId,
       );
-      return variant ? resolveText(variant.label) : artifactId;
+      return variant ? resolveText(variant.label) : unknownName({ thing: "speech entry" });
     };
     const bySha = new Map<string, Omit<SpeechLibraryFile, "uploaded">>();
     for (const artifact of entry.artifacts) {
@@ -648,10 +649,10 @@ export function createSpeechLibraryService({
     );
   }
 
-  /** The name of an entry (its id while the entry is unknown), for the lines that name what a variant needs. */
+  /** The name of an entry ("Unknown speech entry" while the entry is unknown), for the lines that name what a variant needs. */
   const nameOfEntry = ({ entryId }: { entryId: string }) =>
     entries().find((candidate) => candidate.meta.id === entryId)?.meta.label ??
-    entryId;
+    unknownName({ thing: "speech entry" });
 
   /** The entries a variant needs that carry a license the administrator must acknowledge. */
   function restrictiveRequirements({

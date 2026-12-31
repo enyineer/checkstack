@@ -2,6 +2,7 @@
  * Runtime wiring of the issue-lifecycle poller: the poll job, the watch-set
  * derivation from enabled automations, and connection loading.
  */
+import { noLongerExistsText } from "@checkstack/common";
 import type {
   AdvisoryLockService,
   EmitHookFn,
@@ -63,7 +64,7 @@ export function createIssueLifecycleJob({
             connectionId,
           });
           if (!connection) {
-            return { error: `Jira connection not found: ${connectionId}` };
+            return { error: noLongerExistsText({ thing: "Jira connection" }) };
           }
           const { config } = connection;
           return {

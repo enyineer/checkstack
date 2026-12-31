@@ -7,6 +7,7 @@ import {
   extractErrorMessage,
   pluginErrorCodeOf,
   type PluginSource,
+  unknownName,
 } from "@checkstack/common";
 import {
   corePluginMetadata,
@@ -690,7 +691,7 @@ async function waitForInstances({
         pending: open.length,
         pendingServers: open.map(
           (id) =>
-            records.find((record) => record.instanceId === id)?.hostname ?? id,
+            records.find((record) => record.instanceId === id)?.hostname ?? unknownName({ thing: "server" }),
         ),
         instances: records
           .filter(

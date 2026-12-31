@@ -21,6 +21,7 @@ import {
   configString,
   Versioned,
   type Logger,
+  noLongerExistsText,
 } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -177,7 +178,7 @@ export function createWebexActions(): DefinedAction[] {
       );
       if (!connection) {
         return dryRunProblems({
-          problems: [`Webex connection not found: ${config.connectionId}`],
+          problems: [noLongerExistsText({ thing: "Webex connection" })],
         });
       }
       if (connection.providerId !== WEBEX_PROVIDER_QUALIFIED_ID) {
@@ -215,7 +216,7 @@ export function createWebexActions(): DefinedAction[] {
       if (!connection) {
         return {
           ok: false,
-          error: `Webex connection not found: ${config.connectionId}`,
+          error: noLongerExistsText({ thing: "Webex connection" }),
         };
       }
       const result = await postWebexMessage({

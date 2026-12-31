@@ -188,12 +188,12 @@ export async function executeAssignment(
     // run rather than probe the target with the opaque marker as a credential.
     assertConfigSecretsResolved({
       config: strategyConfig,
-      label: `Health check ${assignment.configId}`,
+      label: "This health check",
     });
     for (const entry of assignment.collectors ?? []) {
       assertConfigSecretsResolved({
         config: collectorConfigOverrides.get(entry.id) ?? entry.config,
-        label: `Health check ${assignment.configId}, check item ${entry.id}`,
+        label: `Check item "${entry.collectorId}" of this health check`,
       });
     }
 

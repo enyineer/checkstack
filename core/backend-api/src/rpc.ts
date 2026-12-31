@@ -584,7 +584,8 @@ export const autoAuthMiddleware = os.middleware(
           }));
         if (visible) continue;
         throw new ORPCError("FORBIDDEN", {
-          message: `Authentication required to access ${rule.resource}:${resourceId}`,
+          message: "Authentication required to access this item.",
+          data: { resource: rule.resource, resourceId },
         });
       }
 
@@ -600,7 +601,8 @@ export const autoAuthMiddleware = os.middleware(
 
       if (!hasAccess) {
         throw new ORPCError("FORBIDDEN", {
-          message: `Access denied to resource ${rule.resource}:${resourceId}`,
+          message: "Access denied to this item.",
+          data: { resource: rule.resource, resourceId },
         });
       }
     }
@@ -695,7 +697,8 @@ export const autoAuthMiddleware = os.middleware(
       });
       if (deniedParentId !== undefined) {
         throw new ORPCError("FORBIDDEN", {
-          message: `Access denied to ${ps.type}:${deniedParentId}`,
+          message: "Access denied to this item.",
+          data: { resource: ps.type, resourceId: deniedParentId },
         });
       }
     }
@@ -728,7 +731,8 @@ export const autoAuthMiddleware = os.middleware(
       // Team grants require a real (user/application) principal.
       if (!userId || !userType) {
         throw new ORPCError("FORBIDDEN", {
-          message: `Authentication required to manage access for ${objectType}:${objectId}`,
+          message: "Authentication required to manage access to this item.",
+          data: { resource: objectType, resourceId: objectId },
         });
       }
 
@@ -751,7 +755,8 @@ export const autoAuthMiddleware = os.middleware(
       });
       if (!ok) {
         throw new ORPCError("FORBIDDEN", {
-          message: `You need manage access to ${objectType}:${objectId} to change its team access`,
+          message: "You need manage access to this item to change its team access.",
+          data: { resource: objectType, resourceId: objectId },
         });
       }
     }

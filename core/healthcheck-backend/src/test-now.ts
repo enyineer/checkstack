@@ -275,7 +275,7 @@ export async function runTestNow({
     ...(target ? { target } : {}),
     at: (observedAt ?? new Date()).toISOString(),
     location: draft.satelliteId
-      ? { id: draft.satelliteId, label: `Satellite ${draft.satelliteId}` }
+      ? { id: draft.satelliteId, label: "Satellite" }
       : { label: "Local" },
     ...(draft.environment
       ? {
@@ -358,7 +358,7 @@ async function runOnSatellite({
   const online = (await deps.getOnlineSatelliteIds?.()) ?? [];
   if (!online.includes(draft.satelliteId)) {
     throw new TestNowRequestError(
-      `Satellite ${draft.satelliteId} is offline. Start it or test from another location.`,
+      "This satellite is offline. Start it or test from another location.",
     );
   }
 

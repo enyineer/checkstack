@@ -16,6 +16,7 @@ import {
   type RuleExpectedType,
   type RuleMatchMode,
   type RuleSeverity,
+  unknownName,
 } from "@checkstack/common";
 import type { AssignmentDefaults } from "./assignment-defaults";
 import { DEFAULT_STATE_THRESHOLDS, type StateThresholds } from "./schemas-assignment";
@@ -235,7 +236,7 @@ export function describeHealthCheckDraft(input: DescribeDraftInput): string[] {
       set = [];
     }
     const described = describeAssertionSet({ set, assertable: info?.assertable ?? [] });
-    const label = info?.label ?? entry.collectorId;
+    const label = info?.label ?? unknownName({ thing: "check item" });
     if (described.unhealthy.length > 0) {
       lines.push(`${label}: a run fails unless ${described.unhealthy.join(", and ")}.`);
     }

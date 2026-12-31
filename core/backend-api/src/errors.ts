@@ -1,3 +1,4 @@
+import { noLongerExistsText } from "@checkstack/common";
 import { ORPCError } from "@orpc/server";
 
 /**
@@ -5,13 +6,14 @@ import { ORPCError } from "@orpc/server";
  * exist. One helper instead of a hand-written `new ORPCError("NOT_FOUND", ...)`
  * per site, so the status and the wording stay the same everywhere.
  *
- * The message is `<what> not found`, or `<what> <id> not found` when an `id`
- * is given. Pass `message` for a sentence that cannot be built from those
+ * The message is `<what> not found`, or "This <what> no longer exists." when an
+ * `id` is given. The id is never part of the sentence: it travels in the
+ * error's `data`. Pass `message` for a sentence that cannot be built from those
  * (it replaces the generated one).
  *
  * @example
  * throw notFound({ what: "Incident" });
- * throw notFound({ what: "Role", id });    // "Role 42 not found"
+ * throw notFound({ what: "Role", id });    // "This role no longer exists.", data: { id }
  */
 export function notFound({
   what,
@@ -21,11 +23,15 @@ export function notFound({
   what: string;
   id?: string;
   message?: string;
-}): ORPCError<"NOT_FOUND", undefined> {
-  const message =
-    customMessage ??
-    (id === undefined ? `${what} not found` : `${what} ${id} not found`);
-  return new ORPCError("NOT_FOUND", { message });
+}): ORPCError<"NOT_FOUND", { id: string } | undefined> {
+  if (id === undefined) {
+    return new ORPCError("NOT_FOUND", { message: customMessage ?? `${what} not found` });
+  }
+  const thing = what.charAt(0).toLowerCase() + what.slice(1);
+  return new ORPCError("NOT_FOUND", {
+    message: customMessage ?? noLongerExistsText({ thing }),
+    data: { id },
+  });
 }
 
 /**

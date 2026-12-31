@@ -1,5 +1,6 @@
 export { dependencyCapabilities } from "./capabilities";
 export * from "./access";
+export * from "./cycle-error";
 export {
   dependencyContract,
   DependencyApi,

@@ -37,6 +37,7 @@ function build({
     cache: cache as unknown as HealthCheckCache,
     catalogClient: {
       getSystem: mock(async () => ({ name: "Payments" })),
+      resolveEnvironments: mock(async () => []),
     } as never,
     reactToSatelliteRun: react,
     registry: {} as never,
@@ -94,7 +95,7 @@ describe("satellite check bridge (healthcheck side)", () => {
     const { bridge } = build({});
     await expect(
       bridge.resolveConfigSecrets({ satelliteId: "sat", configId: "other" }),
-    ).rejects.toThrow('No assignment "other" for this satellite');
+    ).rejects.toThrow("not assigned to this satellite");
   });
 
   describe("a result that is sent again until it is confirmed", () => {

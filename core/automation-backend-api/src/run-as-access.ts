@@ -149,12 +149,12 @@ export async function runAsProblems({
       continue;
     }
     const needs = `(needs ${rule.qualifiedId}, or a team role on it)`;
-    for (const id of new Set(requirement.ids)) {
-      if (accessible.has(id)) continue;
+    // One problem however many ids are refused: the sentence names no id.
+    if (requirement.ids.some((id) => !accessible.has(id))) {
       problems.push(
         parentType
-          ? `Not allowed: ${account} may not ${rule.level} ${rule.resourceLabelPlural.toLowerCase()} on ${id} ${needs}.`
-          : `${rule.resourceLabel} ${id} was not found, or ${account} may not ${rule.level} it ${needs}.`,
+          ? `Not allowed: ${account} may not ${rule.level} ${rule.resourceLabelPlural.toLowerCase()} for one of the chosen items ${needs}.`
+          : `A chosen ${rule.resourceLabel.toLowerCase()} was not found, or ${account} may not ${rule.level} it ${needs}.`,
       );
     }
   }

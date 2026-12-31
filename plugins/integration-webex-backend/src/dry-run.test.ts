@@ -90,7 +90,7 @@ describe("webex post_message dryRun", () => {
       },
     });
     expect(result.ok).toBe(false);
-    expect(result.error).toContain("connection not found: nope");
+    expect(result.error).toContain("This Webex connection no longer exists.");
   });
 
   it("reports a connection of the wrong provider", async () => {

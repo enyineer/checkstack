@@ -274,6 +274,26 @@ export default tseslint.config(
       "checkstack/no-raw-id-display": ["error", { definitionOnly: true }],
     },
   },
+  // Backend and common code write the text people read (titles, notifications,
+  // AI answers), so a record id must never stand in for a name there either.
+  {
+    files: [
+      "core/*-backend/src/**/*.ts",
+      "core/backend/src/**/*.ts",
+      "core/backend-api/src/**/*.ts",
+      "core/*-backend-api/src/**/*.ts",
+      "core/*-common/src/**/*.ts",
+      "core/common/src/**/*.ts",
+      "core/satellite/src/**/*.ts",
+      "plugins/*-backend/src/**/*.ts",
+      "plugins/*-common/src/**/*.ts",
+    ],
+    ignores: ["**/*.test.ts", "**/*.test-utils.ts", "**/*.test-fakes.ts", "**/test-support/**", "**/generated/**"],
+    rules: {
+      "checkstack/no-id-as-name": "error",
+      "checkstack/no-id-in-message": "error",
+    },
+  },
   // Domain frontends are leaves: a domain plugin's `*-frontend` must not import
   // another domain plugin's `*-frontend` (.claude/rules/dependencies.md). The
   // rule reads the domain/platform lists from the same module as

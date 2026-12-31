@@ -1,3 +1,4 @@
+import { unknownName } from "./unknown-name";
 import type { LucideIconName } from "./icons";
 import type { Text } from "./text";
 
@@ -215,7 +216,7 @@ export function iaNodeLabel(id: IaNodeId): Text {
   const level1 = IA_LEVEL1.find((n) => n.id === id);
   if (level1) return level1.label;
   const section = IA_SETTINGS_SECTIONS.find((s) => s.id === id);
-  return section?.label ?? id;
+  return section?.label ?? unknownName({ thing: "section" });
 }
 
 /** Parent node of a node: settings sections sit under `settings`; others are roots. */

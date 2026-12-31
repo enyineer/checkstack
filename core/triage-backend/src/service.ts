@@ -3,7 +3,7 @@ import { FOLLOW_UP_SOURCE_ID, deriveFollowUpTasks } from "./follow-ups";
 /** Strip order of a task kind that sets no `rank`. */
 const DEFAULT_TASK_RANK = 100;
 import type { AuthUser } from "@checkstack/backend-api";
-import { extractErrorMessage, resolveText } from "@checkstack/common";
+import { extractErrorMessage, resolveText, unknownName } from "@checkstack/common";
 import {
   MAX_SNOOZE_MS,
   type GetCoverageGapsOutput,
@@ -844,7 +844,7 @@ export function createTriageService({
           details: spanningDetailsOf({ sources: collected.gatedSources }),
           scopeSystemIds: scoped.systemIds,
           environmentId: input.environmentId,
-          nameOf: (systemId) => described.get(systemId)?.name ?? systemId,
+          nameOf: (systemId) => described.get(systemId)?.name ?? unknownName({ thing: "system" }),
           acknowledgementOf: (systemId) =>
             activeAcknowledgement({
               ack: acks.get(systemId),

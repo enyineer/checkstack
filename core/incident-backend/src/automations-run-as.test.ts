@@ -190,7 +190,7 @@ describe("incident steps are held to the service account's access", () => {
       .run("create", { ...CREATE, systemIds: ["sys-1", "sys-2"] }, access)
       .execute();
     expect(result.ok).toBe(false);
-    expect(String(result.error)).toContain("sys-2");
+    expect(String(result.error)).toContain("for one of the chosen items");
   });
 
   it("does not hand over an open incident the account may not see", async () => {

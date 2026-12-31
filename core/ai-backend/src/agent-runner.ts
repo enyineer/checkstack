@@ -231,7 +231,8 @@ export function createAgentRunner({
     const connection = await resolveConnection(connectionId);
     if (!connection) {
       throw new Error(
-        `AI connection "${connectionId}" not found or not a valid OpenAI-compatible connection.`,
+        "The AI connection was not found or is not a valid OpenAI-compatible connection.",
+      { cause: { connectionId } },
       );
     }
     const languageModel: LanguageModel = buildLanguageModel({

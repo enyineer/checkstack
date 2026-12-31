@@ -4,6 +4,7 @@
   "entryPoints": {
     ".": {
       "DeferredProblemKindLimits": "interface",
+      "ProblemCorrectedWording": "interface",
       "ProblemGateReader": "interface",
       "ProblemKindExtensionPoint": "interface",
       "ProblemKindHandle": "interface",
@@ -21,6 +22,7 @@
       "ProblemReportInput": "type",
       "ProblemReportResult": "interface",
       "ProblemSnapshot": "interface",
+      "ProblemStoredWording": "interface",
       "deferProblemKind": "function",
       "problemGateReaderRef": "const",
       "problemKindExtensionPoint": "const",

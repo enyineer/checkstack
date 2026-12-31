@@ -1546,7 +1546,7 @@ describe("Auth Router", () => {
 
     await expect(
       call(router.deleteApplication, { id: "non-existent-id" }, { context }),
-    ).rejects.toThrow("not found");
+    ).rejects.toThrow("This application no longer exists.");
   });
 
   it("regenerateApplicationSecret returns new secret", async () => {

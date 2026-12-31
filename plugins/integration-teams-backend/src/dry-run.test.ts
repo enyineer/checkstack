@@ -98,7 +98,7 @@ describe("teams post_message dryRun", () => {
       },
     });
     expect(result.ok).toBe(false);
-    expect(result.error).toContain("connection not found: nope");
+    expect(result.error).toContain("This Teams connection no longer exists.");
   });
 
   it("reports a connection that has no workflow URL yet", async () => {

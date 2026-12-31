@@ -609,12 +609,14 @@ export function createOpenProblemAction({ handle, loadAutomationName, now = () =
       if (denied.length > 0) return dryRunProblems({ problems: denied });
       const active = await handle.findActive(key);
       const about = key.systemId
-        ? ` about system ${key.systemId}${key.environmentId ? ` (environment ${key.environmentId})` : ""}`
+        ? ` about this system${key.environmentId ? " (for one environment)" : ""}`
         : "";
+      // A derived key holds record ids; only a key the author wrote is shown.
+      const authored = config.key?.trim() ? config.key.trim() : undefined;
       return dryRunPlan({
         summary: active
-          ? `Would update the open problem "${active.title}" (key ${key.key}) to "${config.title}" (${config.severity}). Nothing was changed.`
-          : `Would open the problem "${config.title}" (${config.severity})${about}, key ${key.key}. Nothing was changed.`,
+          ? `Would update the open problem "${active.title}"${authored ? ` (key ${authored})` : ""} to "${config.title}" (${config.severity}). Nothing was changed.`
+          : `Would open the problem "${config.title}" (${config.severity})${about}${authored ? `, key ${authored}` : ""}. Nothing was changed.`,
         payload: { key, title: config.title, severity: config.severity, facts: config.facts ?? {} },
         artifact: artifactOf({
           key,

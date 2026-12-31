@@ -249,6 +249,13 @@ interface ProblemKindHandle<TKey extends ProblemKey, TEvidence extends ProblemEv
   listActiveKeys(): Promise<TKey[]>;
   /** The problem of `key` that is not closed, if any. */
   findActive(key: TKey): Promise<ProblemSummary | null>;
+  /** The latest evidence of that problem, e.g. for the names it was last reported with. */
+  findActiveEvidence(key: TKey): Promise<TEvidence | null>;
+  /** Correct stored wording (title, evidence, story). Sends nothing. Returns the number changed. */
+  correctWording(args: {
+    key?: TKey;
+    correct: (stored: ProblemStoredWording<TKey, TEvidence>) => ProblemCorrectedWording<TEvidence> | null;
+  }): Promise<number>;
   /** `findActive` for many keys in ONE query: a Map of dedupe key to the open problem. */
   findActiveMany(keys: readonly TKey[]): Promise<Map<string, ProblemSummary>>;
   /** The dedupe key of `key`, the lookup key of `findActiveMany`'s result. */
@@ -257,6 +264,8 @@ interface ProblemKindHandle<TKey extends ProblemKey, TEvidence extends ProblemEv
 ```
 
 Call `closeActive({ key, reason })` when you stop watching something that still exists (it was paused or turned off): no later report would close its problem. People who got the "opened" message get the closing one, and `reason` is kept as the problem's note. Pass a `story` when the closing state reads differently from the last bad report. Nobody saw a recovery, so do not send a `clear` report for this: after `closeActive` the next `bad` report opens a new problem instead of a flapping one. Use `listActiveKeys()` to find the problems nothing watches anymore.
+
+A title or evidence should name records, never carry their ids. If you could not read a name when you reported, write neutral words (`unknownName` from `@checkstack/common`), or the last name from `findActiveEvidence(key)`. A later report replaces the title only when it is a `bad` one, and never the evidence of the opening moment. Use `correctWording` for that: with a `key` it corrects the problem that is not closed, without one every stored problem of the kind, closed ones included. Return `null` from `correct` to leave a problem as it is.
 
 Call `deleteForSubject({ queueId })` when the subject is deleted. A deleted problem that was still open is announced once through `problems.problem.resolved`, so its followers, such as an on-call page, end too. Problems of a deleted system are deleted for you: problems subscribes to the generic durable `coreHooks.resourceDeleted` hook (`core.resource.deleted`, from `@checkstack/backend-api`) and removes the problems of every deleted id. A plugin that stores a bare system id does the same, in `work-queue` mode so the cleanup runs once per cluster:
 

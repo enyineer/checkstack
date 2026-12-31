@@ -15,7 +15,7 @@ import {
 } from "@checkstack/healthcheck-common";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { z } from "zod";
-import { countLabel, formatDuration } from "@checkstack/common";
+import { countLabel, formatDuration, unknownName } from "@checkstack/common";
 import {
   buildPreviewDetails,
   type AiPreviewDetail,
@@ -231,7 +231,7 @@ export function healthcheckProposeDetails({
   ];
   for (const entry of input.collectors ?? []) {
     const collector = collectors.find((c) => c.id === entry.collectorId);
-    const name = collector?.displayName ?? entry.collectorId;
+    const name = collector?.displayName ?? unknownName({ thing: "check item" });
     const configRows = buildPreviewDetails({
       value: entry.config,
       schema: collector?.configSchema as JsonSchemaNode | undefined,
@@ -250,7 +250,7 @@ export function healthcheckProposeDetails({
   rows.push({
     label: "Assigned to",
     value: input.assignToSystemId
-      ? (systemName ?? input.assignToSystemId)
+      ? (systemName ?? unknownName({ thing: "system" }))
       : "Not assigned yet (the check will not run)",
   });
   if (input.assignToSystemId && input.environmentIds) {
@@ -354,7 +354,7 @@ export async function validateHealthcheckDraft({
     (s) => s.id === input.strategyId,
   ) ?? {
     id: input.strategyId,
-    displayName: input.strategyId,
+    displayName: unknownName({ thing: "check type" }),
     category: "other",
     categoryLabel: "Other",
     connectionIsTheCheck: false,
@@ -422,7 +422,7 @@ async function resolveSystemName({
 }): Promise<string> {
   try {
     const system = await rpcClient.forPlugin(CatalogApi).getSystem({ systemId });
-    return system?.name ?? systemId;
+    return system?.name ?? unknownName({ thing: "system" });
   } catch {
     return systemId;
   }
@@ -534,7 +534,7 @@ export function createHealthcheckProposeTool(): RegisteredAiTool<
                   (c) => c.id === entry.collectorId,
                 );
                 return {
-                  collector: match?.displayName ?? entry.collectorId,
+                  collector: match?.displayName ?? unknownName({ thing: "check item" }),
                   collectorId: entry.collectorId,
                   config: entry.config,
                   ...(entry.assertions?.length

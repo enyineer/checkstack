@@ -67,14 +67,14 @@ export function createRouter({
     if (rejected.length > 0) {
       throw notFound({
         what: "Dashboard",
-        message: `These dashboards do not exist or you cannot open them: ${rejected.join(", ")}. Find dashboard ids with dashboards.listDashboards.`,
+        message: "Some of these dashboards do not exist or you cannot open them. Find dashboard ids with dashboards.listDashboards.",
       });
     }
     const { missingIds } = await service.setHomePins({ scope, dashboardIds: ids });
     if (missingIds.length > 0) {
       throw notFound({
         what: "Dashboard",
-        message: `These dashboards no longer exist: ${missingIds.join(", ")}.`,
+        message: "Some of these dashboards no longer exist. Reload the page and try again.",
       });
     }
   };

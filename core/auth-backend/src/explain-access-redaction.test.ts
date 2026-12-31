@@ -31,7 +31,7 @@ describe("objectNamesForCaller", () => {
     });
   });
 
-  it("keeps only the typed id for an unreadable object and hides unreadable systems' ids and names", () => {
+  it("names no unreadable object and hides unreadable systems' ids and names", () => {
     const named = objectNamesForCaller({
       objectId: "obj-1",
       parentIds: ["sys-a", "sys-b"],
@@ -39,7 +39,7 @@ describe("objectNamesForCaller", () => {
       objectNames,
       parentNames,
     });
-    expect(named.objectName).toBe("obj-1");
+    expect(named.objectName).toBe("Unknown object");
     expect(named.parents).toEqual([
       { id: "sys-a", name: "Payments" },
       { id: "", name: "hidden system 1" },

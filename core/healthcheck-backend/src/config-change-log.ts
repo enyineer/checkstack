@@ -1,3 +1,4 @@
+import { unknownName } from "@checkstack/common";
 import { and, desc, eq, inArray, isNull, lt, or } from "drizzle-orm";
 import type { AuthUser, SafeDatabase } from "@checkstack/backend-api";
 import type { HealthCheckConfiguration } from "@checkstack/healthcheck-common";
@@ -137,7 +138,7 @@ export function describeActor({
   if (!user) return null;
   if (user.type === "service") return `${user.pluginId} (service)`;
   if (user.type === "application") return user.name;
-  return user.name ?? user.email ?? user.id;
+  return user.name ?? user.email ?? unknownName({ thing: "user" });
 }
 
 /** Pure: a one-line summary of a change for the activity feed. */

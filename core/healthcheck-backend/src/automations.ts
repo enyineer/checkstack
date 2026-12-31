@@ -538,6 +538,8 @@ export function planRunNowJobs({
   }));
 }
 
+const NOT_ASSIGNED = "This health check is not assigned to this system.";
+
 export function createHealthCheckActions(
   deps: HealthCheckActionDeps,
 ): DefinedAction[] {
@@ -571,14 +573,14 @@ export function createHealthCheckActions(
     if (!assignment) {
       return dryRunProblems<AssignmentArtifact>({
         problems: [
-          `Assignment not found: ${config.systemId} ↔ ${config.configurationId}`,
+          NOT_ASSIGNED,
         ],
       });
     }
     return dryRunPlan<AssignmentArtifact>({
       summary: assignment.enabled === enabled
         ? `The assignment is already ${enabled ? "enabled" : "disabled"}; nothing would change.`
-        : `Would ${enabled ? "enable" : "disable"} the health check "${assignment.configurationName}" on system ${config.systemId}.`,
+        : `Would ${enabled ? "enable" : "disable"} the health check "${assignment.configurationName}" on this system.`,
       payload: {
         systemId: config.systemId,
         configurationId: config.configurationId,
@@ -609,7 +611,7 @@ export function createHealthCheckActions(
       if (!assignment) {
         return dryRunProblems({
           problems: [
-            `Assignment not found: ${config.systemId} ↔ ${config.configurationId}`,
+            NOT_ASSIGNED,
           ],
         });
       }
@@ -621,7 +623,7 @@ export function createHealthCheckActions(
       if (environmentIds.length === 0) return dryRunProblems({ problems: [NOTHING_TO_RUN] });
       const jobs = planRunNowJobs({ config, environmentIds });
       return dryRunPlan({
-        summary: `Would enqueue ${jobs.length} one-off run(s) of "${assignment.configurationName}" on system ${config.systemId}.`,
+        summary: `Would enqueue ${jobs.length} one-off run(s) of "${assignment.configurationName}" on this system.`,
         payload: { queue: HEALTH_CHECK_QUEUE, jobs },
       });
     },
@@ -705,7 +707,7 @@ export function createHealthCheckActions(
       if (!updated) {
         return {
           ok: false,
-          error: `Assignment not found: ${config.systemId} ↔ ${config.configurationId}`,
+          error: NOT_ASSIGNED,
         };
       }
       await deps.afterAssignmentToggle({ systemId: config.systemId });
@@ -772,7 +774,7 @@ export function createHealthCheckActions(
       if (!updated) {
         return {
           ok: false,
-          error: `Assignment not found: ${config.systemId} ↔ ${config.configurationId}`,
+          error: NOT_ASSIGNED,
         };
       }
       await deps.afterAssignmentToggle({ systemId: config.systemId });

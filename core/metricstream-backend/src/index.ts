@@ -1,3 +1,4 @@
+import { unknownName } from "@checkstack/common";
 import { notificationFollowExtensionPoint } from "@checkstack/notification-backend-api";
 import {
   dashboardBlockExtensionPoint,
@@ -204,7 +205,7 @@ export default createBackendPlugin({
               const dispatch = buildScrapeFailingDispatch({
                 context,
                 systemIds: await linkedSystemIds({ db, streamId }),
-                streamName: stream?.name ?? streamId,
+                streamName: stream?.name ?? unknownName({ thing: "stream" }),
               });
               if (dispatch) await notificationClient.notifyFollowers(dispatch);
             },

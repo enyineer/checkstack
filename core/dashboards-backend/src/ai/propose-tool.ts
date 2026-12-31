@@ -190,7 +190,7 @@ async function loadDashboard({
   const current = await rpcClient.forPlugin(DashboardsApi).getDashboard({ id });
   if (!current) {
     throw new Error(
-      `Dashboard ${id} was not found or you cannot view it. Find ids with dashboards_listDashboards.`,
+      "This dashboard was not found or you cannot view it. Find ids with dashboards_listDashboards.",
     );
   }
   return current;

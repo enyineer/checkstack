@@ -110,7 +110,7 @@ export const aiSeverityEscalation = defineAutomationTemplate({
         config: {
           connectionId: "REPLACE_AI_CONNECTION",
           prompt:
-            "A monitored system named '{{ trigger.payload.systemName | default(trigger.payload.systemId) }}' (id {{ trigger.payload.systemId }}) just changed health status from {{ trigger.payload.previousStatus }} to {{ trigger.payload.newStatus }}. Of its {{ trigger.payload.totalChecks }} health checks, {{ trigger.payload.healthyChecks }} are currently healthy. Classify this degradation: determine whether the failure is fatal (service-impacting) and assign an overall severity. Base your judgment on how many checks are failing relative to the total and the transition between statuses.",
+            "A monitored system named '{{ trigger.payload.systemName | default('Unknown system') }}' (id {{ trigger.payload.systemId }}) just changed health status from {{ trigger.payload.previousStatus }} to {{ trigger.payload.newStatus }}. Of its {{ trigger.payload.totalChecks }} health checks, {{ trigger.payload.healthyChecks }} are currently healthy. Classify this degradation: determine whether the failure is fatal (service-impacting) and assign an overall severity. Base your judgment on how many checks are failing relative to the total and the transition between statuses.",
           outputFields: [
             {
               key: "fatal",
@@ -136,7 +136,7 @@ export const aiSeverityEscalation = defineAutomationTemplate({
                 action: automationPrimitiveIds.notifyUser,
                 config: {
                   userId: "REPLACE_USER",
-                  title: "FATAL: {{ trigger.payload.systemName | default(trigger.payload.systemId) }} degraded",
+                  title: "FATAL: {{ trigger.payload.systemName | default('Unknown system') }} degraded",
                   body: "AI classified this degradation as fatal with severity {{ artifacts.classify.analysis.data.severity }}. Summary: {{ artifacts.classify.analysis.summary }}",
                   importance: "critical",
                 },
@@ -150,7 +150,7 @@ export const aiSeverityEscalation = defineAutomationTemplate({
             action: automationPrimitiveIds.log,
             config: {
               message:
-                "Non-fatal degradation on {{ trigger.payload.systemName | default(trigger.payload.systemId) }} (severity {{ artifacts.classify.analysis.data.severity }})",
+                "Non-fatal degradation on {{ trigger.payload.systemName | default('Unknown system') }} (severity {{ artifacts.classify.analysis.data.severity }})",
               level: "info",
             },
           },

@@ -250,7 +250,7 @@ export function resolveFindArtifactKeys({
       description:
         systems.length === 0
           ? "this run's system (the run has none, so nothing can match)"
-          : `this run's ${systems.length === 1 ? "system" : "systems"} ${systems.join(", ")}`,
+          : `this run's ${systems.length === 1 ? "system" : "systems"}`,
     };
   }
   let value: unknown;

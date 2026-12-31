@@ -876,14 +876,14 @@ async function checkConnectionId({
   if (connectionIds === undefined) {
     issues.push({
       path: [...path, "config", "connectionId"],
-      message: `Could not verify connectionId "${connectionId}" for action "${action.action}" - the integration connections could not be listed. Use automation.listConnections to confirm it exists.`,
+      message: `Could not verify the connectionId of action "${action.action}" - the integration connections could not be listed. Use automation.listConnections to confirm it exists.`,
     });
     return;
   }
   if (!connectionIds.includes(connectionId)) {
     issues.push({
       path: [...path, "config", "connectionId"],
-      message: `Action "${action.action}" references unknown connectionId "${connectionId}". Call automation.listConnections to pick a configured connection for this provider.`,
+      message: `Action "${action.action}" references a connection that does not exist. Call automation.listConnections to pick a configured connection for this provider.`,
     });
   }
 }

@@ -1,4 +1,4 @@
-import { mergePartialUpdate } from "@checkstack/common";
+import { mergePartialUpdate, unknownName } from "@checkstack/common";
 import { ORPCError } from "@orpc/server";
 import { and, or, eq, ilike, inArray, lt, gte, lte, desc, sql } from "drizzle-orm";
 import type {
@@ -791,7 +791,7 @@ export function createLogstreamService({
       return {
         matches: streamIds.map((id) => ({
           id,
-          streamName: nameById.get(id) ?? id,
+          streamName: nameById.get(id) ?? unknownName({ thing: "stream" }),
           events: eventsByStream.get(id)!,
         })),
       };

@@ -22,7 +22,7 @@ describe("createEnvironmentValidator", () => {
       environmentExists: async () => false,
     });
     await expect(validate({ environmentId: "nope" })).rejects.toThrow(
-      /Unknown environment "nope"/,
+      /This environment does not exist/,
     );
   });
 });

@@ -9,10 +9,10 @@ describe("notFound", () => {
     expect(error.message).toBe("Incident not found");
   });
 
-  it("names the id when one is given", () => {
-    expect(notFound({ what: "Role", id: "r-1" }).message).toBe(
-      "Role r-1 not found",
-    );
+  it("keeps a given id out of the sentence and puts it in the data", () => {
+    const error = notFound({ what: "Automation template", id: "r-1" });
+    expect(error.message).toBe("This automation template no longer exists.");
+    expect(error.data).toEqual({ id: "r-1" });
   });
 
   it("lets a sentence that cannot be built from the pieces replace the message", () => {
@@ -41,7 +41,7 @@ describe("orThrow", () => {
       "Incident not found",
     );
     expect(() => orThrow({ value: null, what: "Incident", id: "i2" })).toThrow(
-      "Incident i2 not found",
+      "This incident no longer exists.",
     );
   });
 });

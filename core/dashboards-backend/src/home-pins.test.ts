@@ -168,7 +168,7 @@ describe("setMyHomePins", () => {
       { dashboardIds: ["shared", "team-only", "missing"] },
       { context: as({ userId: "gina", rules: [READ] }) },
     );
-    await expect(attempt).rejects.toThrow(/team-only, missing/);
+    await expect(attempt).rejects.toThrow(/do not exist or you cannot open them/);
     expect(pins.has(userHomeScope("gina"))).toBe(false);
   });
 
@@ -236,6 +236,6 @@ describe("setGlobalHomePins", () => {
       call(router.setGlobalHomePins, { dashboardIds: ["team-only"] }, {
         context: as({ userId: "ada", rules: [READ, HOME] }),
       }),
-    ).rejects.toThrow(/team-only/);
+    ).rejects.toThrow(/do not exist or you cannot open them/);
   });
 });

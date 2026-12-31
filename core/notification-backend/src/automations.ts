@@ -241,7 +241,7 @@ export const notificationSendAction = defineAction({
     }
     if (problems.length > 0) return dryRunProblems({ problems });
     return dryRunPlan({
-      summary: `Would send "${config.title}" (${config.importance ?? "info"}) to user ${config.userId} on the channels they have turned on.`,
+      summary: `Would send "${config.title}" (${config.importance ?? "info"}) to the chosen person on the channels they have turned on.`,
       payload: planNotificationSend({ config }),
       externalId: config.userId,
       artifact: { userId: config.userId, deliveredCount: 0, results: [] },

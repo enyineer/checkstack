@@ -30,7 +30,7 @@ import {
   type TestDownloadResult,
   type TlsTestResult,
 } from "@checkstack/outbound-proxy-common";
-import { isMessageRef, resolveText } from "@checkstack/common";
+import { isMessageRef, resolveText, unknownName } from "@checkstack/common";
 import { describeX509 } from "./certificates";
 import {
   CredentialError,
@@ -177,7 +177,7 @@ export function createNetworkService({
       return credentialHeader({ rule, secretValue: value });
     } catch {
       throw new CredentialError(
-        `The secret "${rule.credentialsSecretName}" of the mirror rule "${rule.name || rule.id}" could not be read. Check that it exists.`,
+        `The secret "${rule.credentialsSecretName}" of the mirror rule "${rule.name || unknownName({ thing: "rule" })}" could not be read. Check that it exists.`,
       );
     }
   };

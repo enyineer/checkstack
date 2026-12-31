@@ -1,3 +1,4 @@
+import { unknownName } from "@checkstack/common";
 import { ORPCError } from "@orpc/server";
 import { and, desc, eq } from "drizzle-orm";
 import {
@@ -173,7 +174,7 @@ export function createTeamChannelHandlers({
       if (!readable) {
         throw notFound({
           what: "Resource",
-          message: `The team cannot read ${input.targetTypeId}/${input.resourceKey}`,
+          message: "The team may not see this item.",
         });
       }
       const summaries = await loadAlertTypeSummaries({ db: database });
@@ -290,8 +291,8 @@ export function createTeamChannelHandlers({
         minImportance: row.minImportance,
         environmentIds: row.environmentIds,
         includeUnscoped: row.includeUnscoped,
-        label: labels.get(refKey(row)) ?? row.label ?? row.resourceKey,
-        targetLabel: kindOf.get(row.targetTypeId) ?? row.targetTypeId,
+        label: labels.get(refKey(row)) ?? row.label ?? unknownName({ thing: "item" }),
+        targetLabel: kindOf.get(row.targetTypeId) ?? unknownName({ thing: "kind" }),
         updatedAt: row.updatedAt,
       }));
     }),

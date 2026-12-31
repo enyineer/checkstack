@@ -62,7 +62,7 @@ function createFakeStore(): DependencyLifecycleStore &
           row.targetSystemId === input.sourceSystemId
         ) {
           throw new Error(
-            "Cannot create dependency: would form a circular chain: a → b → a",
+            "Cannot create dependency: it would form a circular chain.",
           );
         }
       }

@@ -98,9 +98,10 @@ describe("cycleSystemIds", () => {
   const b = "22222222-2222-4222-8222-222222222222";
 
   it("reads the circle out of the server's answer, in order", () => {
-    expect(
-      cycleSystemIds({ error: new Error(`Not possible, circular chain: ${a} -> ${b} -> ${a}`) }),
-    ).toEqual([a, b, a]);
+    const error = Object.assign(new Error("It would form a circular chain."), {
+      data: { code: "DEPENDENCY_CYCLE", systemIds: [a, b, a] },
+    });
+    expect(cycleSystemIds({ error })).toEqual([a, b, a]);
   });
 
   it("is empty for any other error", () => {

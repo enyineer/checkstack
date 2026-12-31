@@ -1,4 +1,4 @@
-import { extractErrorMessage, resolveText } from "@checkstack/common";
+import { extractErrorMessage, resolveText, unknownName } from "@checkstack/common";
 import { OUTWARD_STALE_AFTER_SECONDS, isStale } from "@checkstack/backend-api";
 import type {
   PageSyncEvent,
@@ -207,7 +207,7 @@ export class PagingSyncService {
     const provider = providers.get(target.providerId);
     const label = provider
       ? resolveText(provider.definition.label)
-      : target.providerId;
+      : unknownName({ thing: "provider" });
     try {
       if (!provider) {
         throw new Error(

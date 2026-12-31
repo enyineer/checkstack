@@ -24,7 +24,7 @@ import {
   emitResourceLifecycle,
   type EmitHookFn,
 } from "@checkstack/backend-api";
-import { configString, Versioned, withConfigMeta } from "@checkstack/common";
+import { configString, Versioned, withConfigMeta, noLongerExistsText } from "@checkstack/common";
 import { catalogAccess, catalogResourceTypes } from "@checkstack/catalog-common";
 import type { DefinedAction } from "@checkstack/automation-backend-api";
 import { defineAction, defineEntityTrigger, dryRunPlan, dryRunProblems, refusedBy, runAsProblems, type EntityHandle } from "@checkstack/automation-backend-api";
@@ -353,7 +353,7 @@ export function createCatalogActions(
       if (!updated) {
         return {
           ok: false,
-          error: `System ${config.systemId} disappeared mid-update`,
+          error: noLongerExistsText({ thing: "system" }),
         };
       }
 

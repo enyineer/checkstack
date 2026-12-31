@@ -112,11 +112,11 @@ describe("collectTargetReadabilityIssues (save-time target RLAC)", () => {
     expect(await issuesFor(user("team"))).toEqual([
       {
         path: ["triggers", 0, "target", "exclude", "systems", 0],
-        message: unreadableTargetMessage("systems", "s4"),
+        message: unreadableTargetMessage("systems"),
       },
       {
         path: ["conditions", 0, "not", "outcome", "target", "groups", 0],
-        message: unreadableTargetMessage("groups", "g_web"),
+        message: unreadableTargetMessage("groups"),
       },
     ]);
   });
@@ -158,7 +158,7 @@ describe("collectTargetReadabilityIssues (save-time target RLAC)", () => {
     ).toEqual([
       {
         path: ["triggers", 0, "target", "groups", 1],
-        message: unknownTargetMessage("groups", "g_gone"),
+        message: unknownTargetMessage("groups"),
       },
     ]);
     expect(

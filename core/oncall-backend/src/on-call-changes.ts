@@ -1,3 +1,4 @@
+import { unknownName } from "@checkstack/common";
 import type { Hook } from "@checkstack/common";
 import { onCallChangedHook, shiftsAt } from "@checkstack/oncall-common";
 import type { OnCallDirectory, OnCallResolver } from "./on-call";
@@ -102,7 +103,7 @@ export class OnCallChangeDetector {
       ),
     });
     const nameOf = (id: string): string =>
-      shifts.people.get(id)?.name ?? names.get(id) ?? id;
+      shifts.people.get(id)?.name ?? names.get(id) ?? unknownName({ thing: "user" });
     const systemIds = await this.systemsOf({
       scheduleId: schedule.id,
       attachments,
@@ -117,7 +118,7 @@ export class OnCallChangeDetector {
             scheduleName: schedule.name,
             previousUserIds: previous.userIds,
             currentUserIds: currentIds,
-            previousNames: previous.userIds.map((id) => names.get(id) ?? id),
+            previousNames: previous.userIds.map((id) => names.get(id) ?? unknownName({ thing: "user" })),
             currentNames: currentIds.map((id) => nameOf(id)),
             systemIds,
             at: at.toISOString(),

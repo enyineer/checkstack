@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { whenInput } from "@checkstack/common";
+import { whenInput, unknownName } from "@checkstack/common";
 import {
   AuthApi,
   RoleBasePresetSchema,
@@ -103,7 +103,7 @@ export function createProposeRoleTool(): RegisteredAiTool<ProposeRoleInput, { id
           group.capabilities.map((entry) => [entry.id, `${group.title} > ${entry.title}`] as const),
         ),
       );
-      const labelOf = (id: string) => titles.get(id) ?? id;
+      const labelOf = (id: string) => titles.get(id) ?? unknownName({ thing: "permission" });
       const diff: AiFieldDiff[] = [
         ...preview.diff.gainedCapabilities.map((id) => ({
           path: `capabilities.${id}`,

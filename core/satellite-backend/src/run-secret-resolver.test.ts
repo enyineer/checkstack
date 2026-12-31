@@ -74,7 +74,7 @@ describe("resolveSatelliteRunSecrets", () => {
         getAssignedCheck: async () => undefined,
         resolver: fakeResolver({}),
       }),
-    ).rejects.toThrow(/No assignment/);
+    ).rejects.toThrow(/not assigned to this satellite/);
   });
 
   it("throws when the collector declares no secretEnv (least-privilege)", async () => {

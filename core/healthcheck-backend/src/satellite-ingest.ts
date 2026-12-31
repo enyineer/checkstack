@@ -96,17 +96,23 @@ async function recordResult({
     // Previously ingest only inserted the row, so a satellite-detected outage
     // fired no notifications or automations - routing it through the shared
     // post-run path is what keeps the two from drifting.
-    const system = await catalogClient
-      .getSystem({ systemId: input.systemId })
-      .catch(() => null);
+    // A name that cannot be read now is left out: the report then uses the
+    // last known one. The result itself must never be lost over a name.
+    const { environmentId } = input;
+    const [system, environments] = await Promise.all([
+      catalogClient.getSystem({ systemId: input.systemId }).catch(() => null),
+      environmentId
+        ? catalogClient.resolveEnvironments({ environmentIds: [environmentId] }).catch(() => [])
+        : [],
+    ]);
+    const environmentName = environments.find(({ id }) => id === environmentId)?.name;
     await reactToSatelliteRun({
       systemId: input.systemId,
-      systemName: system?.name ?? input.systemId,
+      ...(system?.name ? { systemName: system.name } : {}),
       configId: input.configId,
       configName,
-      environmentId: input.environmentId ?? null,
-      // The env NAME is intentionally omitted (no extra catalog round-trip):
-      // the notifier falls back to the system name.
+      environmentId: environmentId ?? null,
+      ...(environmentName ? { environmentName } : {}),
       status,
       latencyMs: input.latencyMs,
       result: resultRecord,

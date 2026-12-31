@@ -312,7 +312,7 @@ describe("notifyAffectedSystems", () => {
       ]);
     });
 
-    it("falls back to systemId for the subject name when no map is provided", async () => {
+    it("words an unnamed system neutrally when no map is provided", async () => {
       await notifyAffectedSystems({
         catalogClient: mockCatalogClient as never,
       notificationClient: mockNotificationClient as never,
@@ -331,7 +331,7 @@ describe("notifyAffectedSystems", () => {
           { subjects?: Array<Record<string, unknown>> },
         ]
       )[0];
-      expect(call?.subjects?.[0]?.name).toBe("sys-1");
+      expect(call?.subjects?.[0]?.name).toBe("Unknown system");
     });
 
     it("uses a stable collapseKey derived from the incident id", async () => {

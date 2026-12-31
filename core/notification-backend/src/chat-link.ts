@@ -1,3 +1,4 @@
+import { unknownName } from "@checkstack/common";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import {
@@ -126,7 +127,7 @@ export async function startChatLink({
     purpose: CHAT_LINK_PURPOSE,
     subject: chatLinkSubject({ strategyId, externalUserId: actor.externalUserId }),
     requester: {
-      name: `${actor.displayName ?? actor.externalUserId} on ${channelName}`,
+      name: `${actor.displayName ?? unknownName({ thing: "account" })} on ${channelName}`,
     },
     action: `link this ${channelName} account to ${recipient.name}'s Checkstack account`,
     context,
@@ -188,7 +189,7 @@ export async function startClickerChatLink({
     externalUserId: actor.externalUserId,
     ...(actor.displayName ? { displayName: actor.displayName } : {}),
   };
-  const who = actor.displayName ?? actor.externalUserId;
+  const who = actor.displayName ?? unknownName({ thing: "account" });
   const issued = await verification.issue({
     userId: clickerPrincipalId({ strategyId, externalUserId: actor.externalUserId }),
     purpose: CHAT_LINK_PURPOSE,

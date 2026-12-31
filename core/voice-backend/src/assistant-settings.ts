@@ -1,4 +1,4 @@
-import { resolveText, Versioned } from "@checkstack/common";
+import { resolveText, Versioned, noLongerExistsText } from "@checkstack/common";
 import { type ConfigService } from "@checkstack/backend-api";
 import type { AssistantSettings } from "@checkstack/voice-common";
 import type { CallConversationEngine } from "@checkstack/voice-backend-api";
@@ -94,7 +94,7 @@ export function createAssistantSettingsService({
         const connections = assistant ? await assistant.listConnections() : [];
         if (!connections.some((connection) => connection.id === connectionId)) {
           throw new Error(
-            `The AI connection "${connectionId}" does not exist.`,
+            noLongerExistsText({ thing: "AI connection" }),
           );
         }
       }

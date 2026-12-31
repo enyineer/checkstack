@@ -22,6 +22,7 @@ import {
   ruleSubject,
   type CollectorResultContractDto,
   type RuleOperator,
+  unknownName,
 } from "@checkstack/common";
 import { z } from "zod";
 import {
@@ -511,7 +512,7 @@ export function explainRun({
 
   for (const [entryId, stored] of entries) {
     const info = infoById.get(entryId);
-    const itemLabel = labels.get(entryId) ?? entryId;
+    const itemLabel = labels.get(entryId) ?? unknownName({ thing: "check item" });
     const collectorId =
       info?.collectorId ?? (typeof stored._collectorId === "string" ? stored._collectorId : undefined);
     const error = collectorErrorOf(stored) === undefined ? undefined : itemError({ info, stored });

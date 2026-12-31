@@ -452,7 +452,8 @@ export function createRouter({
         });
         if (denied.length > 0) {
           throw new ORPCError("FORBIDDEN", {
-            message: `Access denied to catalog.system:${denied.join(", ")}`,
+            message: "Access denied to one of the chosen systems.",
+          data: { systemIds: denied },
           });
         }
 

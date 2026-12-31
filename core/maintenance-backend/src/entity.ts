@@ -135,7 +135,7 @@ export function maintenanceChangeToPayload(
   const state = changed.next ?? changed.prev;
   if (!state) {
     throw new Error(
-      `maintenance change ${changed.id} has neither prev nor next`,
+      "A maintenance change has neither prev nor next", { cause: { id: changed.id } }
     );
   }
   return {

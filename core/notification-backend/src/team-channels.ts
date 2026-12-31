@@ -23,6 +23,8 @@ import {
   type Logger,
   SECRET_CLEAR_SENTINEL,
   type Versioned,
+  unknownName,
+  noLongerExistsText,
 } from "@checkstack/common";
 import type { AuthApi } from "@checkstack/auth-common";
 import type { CachedScope } from "@checkstack/cache-utils";
@@ -226,7 +228,10 @@ function throwVerdict({
 }): void {
   if (verdict === "forbidden") throw new ORPCError("FORBIDDEN", { message });
   if (verdict === "team-not-found") {
-    throw new ORPCError("NOT_FOUND", { message: `Team ${teamId} not found` });
+    throw new ORPCError("NOT_FOUND", {
+      message: noLongerExistsText({ thing: "team" }),
+      data: { teamId },
+    });
   }
 }
 
@@ -348,7 +353,7 @@ export function createTeamChannelService({
       teamId,
       message: "Only a manager of this team or a notification admin can manage its channels.",
     });
-    return { teamName: lookup.teamName ?? teamId };
+    return { teamName: lookup.teamName ?? unknownName({ thing: "team" }) };
   };
 
   /** Throw unless the caller may SEE the team's channels (members too). */
@@ -423,7 +428,12 @@ export function createTeamChannelService({
   /** Load a channel and authorize its team; NOT_FOUND hides other teams' ids. */
   const authorizeChannel = async ({ user, id }: { user: ContextUser; id: string }) => {
     const row = await loadChannel(id);
-    if (!row) throw new ORPCError("NOT_FOUND", { message: `Team channel ${id} not found` });
+    if (!row) {
+    throw new ORPCError("NOT_FOUND", {
+      message: noLongerExistsText({ thing: "team channel" }),
+      data: { teamChannelId: id },
+    });
+  }
     const { teamName } = await authorize({ user, teamId: row.teamId });
     return { row, teamName };
   };
@@ -716,7 +726,7 @@ export function createTeamChannelService({
           id: row.id,
           teamId: row.teamId,
           strategyQualifiedId: row.strategyQualifiedId,
-          strategyDisplayName: strategy ? resolveText(strategy.label) : row.strategyQualifiedId,
+          strategyDisplayName: strategy ? resolveText(strategy.label) : unknownName({ thing: "channel" }),
           name: row.name,
           destination,
           enabled: row.enabled,
@@ -816,7 +826,7 @@ export function createTeamChannelService({
     const slot = await takeSendSlot(row.teamId);
     if (!slot.allowed) return { status: "rate-limited", retryAfterMs: slot.retryAfterMs };
     const requester =
-      user && "name" in user && typeof user.name === "string" ? user.name : caller.userId;
+      user && "name" in user && typeof user.name === "string" ? user.name : unknownName({ thing: "user" });
     const email = user && "email" in user && typeof user.email === "string" ? user.email : undefined;
     const issued = await verification.issue({
       userId: caller.userId,

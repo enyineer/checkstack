@@ -25,7 +25,7 @@ const HEARTBEAT_INTERVAL_MS = 15_000;
  */
 export class RunHaltedError extends Error {
   constructor({ runId }: { runId: string }) {
-    super(`Run ${runId} is not executed here anymore`);
+    super("This run is not executed here anymore", { cause: { runId } });
     this.name = "RunHaltedError";
   }
 }

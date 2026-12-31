@@ -1,4 +1,4 @@
-import { resolveText } from "@checkstack/common";
+import { resolveText, unknownName } from "@checkstack/common";
 import type { PageSyncLink } from "@checkstack/oncall-common";
 import type { PagingSyncProviderRegistry } from "./paging-sync-providers";
 import type { PagingSyncStore } from "./paging-sync-store";
@@ -37,7 +37,7 @@ export async function pageSyncLinks({
       targetName: target.name,
       providerLabel: provider
         ? resolveText(provider.definition.label)
-        : target.providerId,
+        : unknownName({ thing: "provider" }),
       state: syncStateOf({ pending, failed }),
       externalId: link?.externalId ?? null,
       url: link?.externalUrl ?? null,

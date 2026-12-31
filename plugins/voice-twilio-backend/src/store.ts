@@ -57,7 +57,11 @@ export function createTwilioCallStore({
         .returning();
       if (inserted[0]) return { created: true, row: inserted[0] };
       const row = await find({ callId });
-      if (!row) throw new Error(`Call row ${callId} vanished`);
+      if (!row) {
+        throw new Error("The call record vanished while it was saved", {
+          cause: { callId },
+        });
+      }
       return { created: false, row };
     },
 

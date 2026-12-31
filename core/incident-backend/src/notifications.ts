@@ -5,7 +5,7 @@ import {
 } from "@checkstack/catalog-common";
 import type { AuthApi } from "@checkstack/auth-common";
 import type { InferClient, Logger } from "@checkstack/common";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, unknownName } from "@checkstack/common";
 import type {
   FollowSubject,
   NotificationApi,
@@ -100,7 +100,7 @@ export async function notifyAffectedSystems(props: {
   const subjects = uniqueSystemIds.map((systemId) =>
     createSystemSubject({
       id: systemId,
-      name: systemNames?.get(systemId) ?? systemId,
+      name: systemNames?.get(systemId) ?? unknownName({ thing: "system" }),
       url: resolveRoute(catalogRoutes.routes.systemDetail, { systemId }),
     }),
   );

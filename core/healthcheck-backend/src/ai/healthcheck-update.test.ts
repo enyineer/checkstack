@@ -112,7 +112,7 @@ describe("healthcheck.update tool", () => {
     const tool = createHealthcheckUpdateTool();
     await expect(
       tool.dryRun!({ input: { id: "nope", body: {} }, principal, rpcClient }),
-    ).rejects.toThrow(/No health check found/);
+    ).rejects.toThrow(/No health check has this id/);
   });
 
   test("dryRun surfaces a deep validation error from the merged config", async () => {

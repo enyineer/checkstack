@@ -2521,6 +2521,11 @@ function isMeasuredField(field: { kind: AssertableKind; unit?: string; } | undef
 function isMessageRef(value: unknown): value is MessageRef
 ```
 
+### isMissingName
+```ts
+function isMissingName({ name, id, thing, }: { name: string; id: string; thing: string; }): boolean
+```
+
 ### isPrivateObject
 ```ts
 function isPrivateObject({ tuples, inherited, }: { tuples: ObjectTuple[]; inherited?: InheritedAccess; }): boolean
@@ -2639,6 +2644,11 @@ function needsLegacyComparison({ rule }: { rule: LegacyRuleShape; }): boolean
 ### networkPolicySchema
 ```ts
 const networkPolicySchema: z.ZodObject<{ mode: z.ZodDefault<z.ZodEnum<{ deny: "deny"; unrestricted: "unrestricted"; allowlist: "allowlist"; }>>; allow: z.ZodDefault<z.ZodArray<z.ZodString>>; denyCidrs: z.ZodOptional<z.ZodArray<z.ZodString>>; denyLinkLocalAndMetadata: z.ZodDefault<z.ZodBoolean>; }, z.core.$strict>
+```
+
+### noLongerExistsText
+```ts
+function noLongerExistsText({ thing }: { thing: string; }): string
 ```
 
 ### normalizeAssertionSet
@@ -3145,6 +3155,11 @@ function trimCharsEnd({ value, chars }: TrimCharsInput): string
 ### trimTrailingSlashes
 ```ts
 function trimTrailingSlashes(value: string): string
+```
+
+### unknownName
+```ts
+function unknownName({ thing }: { thing: string; }): string
 ```
 
 ### userFacingError
