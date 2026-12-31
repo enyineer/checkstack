@@ -119,8 +119,12 @@ function queuedRunsPredicate(automationId: string, contextKey?: string | null) {
   );
 }
 
-/** The database's clock, as UTC: arrival order across instances. */
-const queuedNow = sql`(clock_timestamp() AT TIME ZONE 'UTC')`;
+/**
+ * The database's clock, as UTC: arrival order across instances. The time of the
+ * statement, so two columns of one insert get the same value; it is sent after
+ * the bucket's lock is held, so the order holds.
+ */
+const queuedNow = sql`(statement_timestamp() AT TIME ZONE 'UTC')`;
 
 /** Delete what a canceled run could continue from. */
 export async function deleteSuspendedState({
@@ -210,13 +214,13 @@ export function createRunStore(
             status,
             queuedAt: input.queued ? queuedNow : null,
             queuedEvent: input.queued ?? null,
+            // `runHasStarted` compares it with `queuedAt`: equal until it starts.
+            ...(input.queued || input.skipped !== undefined ? { startedAt: queuedNow } : {}),
             ...(input.skipped === undefined
               ? {}
               : {
                   errorMessage: input.skipped,
                   finishedAt: new Date(),
-                  // Compared with `queuedAt`, so from the same clock.
-                  startedAt: queuedNow,
                 }),
           })
           .returning({ id: automationRuns.id });

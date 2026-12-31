@@ -9,7 +9,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { createAdvisoryLockService } from "@checkstack/backend-api/host";
 import { SYSTEM_ACTOR, type Logger } from "@checkstack/common";
 import { isIntegrationEnabled, withTestDb, type TestDb } from "@checkstack/test-utils-backend";
@@ -181,6 +181,19 @@ describe.skipIf(!isIntegrationEnabled())("queued mode", () => {
     }
     expect(executed()).toEqual(["1", "2", "3", "4"]);
     expect(await inStatus("success")).toHaveLength(4);
+  });
+
+  it("stores one time for the arrival of a run that waits, or it would count as started", async () => {
+    const { pods } = await setup();
+    for (const id of ["1", "2", "3"]) await pods[0].fire(id);
+    // Compared in the database: a Date drops the microseconds that differed.
+    const waiting = await testDb.db
+      .select({
+        sameTime: sql<boolean>`${schema.automationRuns.startedAt} = ${schema.automationRuns.queuedAt}`,
+      })
+      .from(schema.automationRuns)
+      .where(eq(schema.automationRuns.status, "pending"));
+    expect(waiting).toEqual([{ sameTime: true }, { sameTime: true }]);
   });
 
   it("loses and duplicates nothing when events and drains race on two instances", async () => {
