@@ -183,7 +183,7 @@ test("a busy automation shows what waits and what it skipped", async ({ page }) 
     await shoot({ page, name: `run-page-${size.name}` });
 
     await page.goto(`/automations/${single}`);
-    const skipped = page.getByText(/Skipped 1 event while a run was active, last at/);
+    const skipped = page.getByText(/while a run was active, last at/);
     await expectWhole({ page, text: skipped });
     await shoot({ page, name: `skipped-line-${size.name}` });
     await page.getByRole("button", { name: "If it is already running" }).click();

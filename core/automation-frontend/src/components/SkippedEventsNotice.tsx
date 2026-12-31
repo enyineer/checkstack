@@ -1,7 +1,7 @@
 import React from "react";
 import { countLabel } from "@checkstack/common";
 import type { Automation } from "@checkstack/automation-common";
-import { Alert, AlertDescription, DateTimeText, linkClass } from "@checkstack/ui";
+import { Alert, AlertDescription, Button, DateTimeText } from "@checkstack/ui";
 
 /**
  * Says that the automation turned events away because it was busy. They leave
@@ -19,9 +19,9 @@ export function SkippedEventsNotice({
       <AlertDescription>
         Skipped {countLabel({ count, singular: "event" })} while a run was
         active, last at <DateTimeText value={lastAt} mode="datetime" />. See{" "}
-        <button type="button" className={linkClass} onClick={onShowSetting}>
+        <Button type="button" variant="link" size="inline" onClick={onShowSetting}>
           If it is already running
-        </button>
+        </Button>
         .
       </AlertDescription>
     </Alert>
