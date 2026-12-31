@@ -783,4 +783,84 @@ test.describe("install without internet access (upload the pinned files)", () =>
     await card.scrollIntoViewIfNeeded();
     await shoot({ page, name: "whisper-card" });
   });
+
+  test("the TinyASR card: search the language packs; installed, downloading and failed packs", async ({
+    page,
+  }) => {
+    await openLibrary(page);
+    const card = page.getByTestId("entry-tinyasr");
+    const packs = card.getByTestId("packs-tinyasr");
+    await expect(packs.getByRole("listitem")).toHaveCount(38);
+    await packs.getByLabel("Search languages").fill("German");
+    await expect(packs.getByRole("listitem")).toHaveCount(1);
+    await expect(packs.getByTestId("pack-fr-de")).toContainText(
+      "French and German",
+    );
+    await expect(
+      packs.getByRole("button", { name: "Install French and German" }),
+    ).toBeEnabled();
+    await card.scrollIntoViewIfNeeded();
+    await shootElement({ page, locator: card, name: "tinyasr-search" });
+    await packs.getByLabel("Search languages").fill("");
+
+    // Downloading real packs needs the internet: the states are shown by
+    // answering the library request with them.
+    await page.route(/\/getSpeechLibrary/, async (route) => {
+      const response = await route.fetch();
+      const body = (await response.json()) as {
+        json: {
+          entries: {
+            meta: { id: string };
+            installed: boolean;
+            packs: {
+              id: string;
+              installed: boolean;
+              suggested: boolean;
+              servers: unknown[];
+            }[];
+          }[];
+        };
+      };
+      const server = { label: "checkstack-0", thisServer: true };
+      for (const entry of body.json.entries) {
+        if (entry.meta.id !== "tinyasr") continue;
+        entry.installed = true;
+        const states: Record<string, object> = {
+          "fr-de": { ...server, state: "ready" },
+          "nl-sv-no-da-is-af": {
+            ...server,
+            state: "installing",
+            progress: 0.4,
+          },
+          "gu-bn-pa-si-or-as": {
+            ...server,
+            state: "failed",
+            reason: "The server could not reach huggingface.co.",
+          },
+        };
+        for (const pack of entry.packs) {
+          const state = states[pack.id];
+          pack.installed = state !== undefined;
+          pack.servers = state === undefined ? [] : [state];
+          pack.suggested = pack.id === "en-ru-uk" || pack.id === "fr-de";
+        }
+        entry.packs.sort(
+          (a, b) => Number(b.installed) - Number(a.installed),
+        );
+      }
+      await route.fulfill({ response, json: body });
+    });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(packs.getByTestId("pack-fr-de")).toContainText("Ready", {
+      timeout: NAV,
+    });
+    await expect(packs).toContainText("Downloading, 40%");
+    await expect(packs).toContainText("could not reach");
+    await expect(
+      card.getByTestId("add-suggested-tinyasr"),
+    ).toContainText("Install 1 language pack");
+    await card.scrollIntoViewIfNeeded();
+    await shootElement({ page, locator: card, name: "tinyasr-states" });
+    await page.unroute(/\/getSpeechLibrary/);
+  });
 });
