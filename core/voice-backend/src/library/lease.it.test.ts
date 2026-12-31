@@ -21,7 +21,7 @@ import {
   type TestDb,
 } from "@checkstack/test-utils-backend";
 import * as schema from "../schema";
-import { speechDownloadLeases } from "../schema";
+import { speechDownloadLeases, type SpeechInstallPins } from "../schema";
 import {
   createDatabaseLeases,
   createLibraryStore,
@@ -257,6 +257,39 @@ describe.skipIf(!isIntegrationEnabled())(
         sql`SELECT count(*)::int AS n FROM speech_pod_installs`,
       );
       expect(left.rows[0]!.n).toBe(0);
+    });
+
+    it("two pods adding packs to one entry at once: neither change is lost", async () => {
+      const a = createLibraryStore({ db: testDb.db });
+      const b = createLibraryStore({ db: testDb.openPool().db });
+      for (let round = 0; round < 10; round++) {
+        const entryId = `packs-${round}`;
+        const add = (id: string) => ({
+          entryId,
+          change: (current: { pins: SpeechInstallPins } | undefined) => ({
+            installedBy: id,
+            settings: null,
+            licenseAcknowledgedBy: null,
+            licenseAcknowledgedAt: null,
+            pins: {
+              artifacts: [
+                ...(current?.pins.artifacts ?? []),
+                { id, kind: "file", sources: {} },
+              ],
+            },
+          }),
+        });
+        // Includes the very first install, where there is no row to lock yet.
+        await Promise.all([
+          a.changeInstall(add("fr-de")),
+          b.changeInstall(add("en-ru-uk")),
+        ]);
+        const row = (await a.listInstalls()).find((r) => r.entryId === entryId);
+        expect(row?.pins.artifacts.map((x) => x.id).sort()).toEqual([
+          "en-ru-uk",
+          "fr-de",
+        ]);
+      }
     });
   },
 );
