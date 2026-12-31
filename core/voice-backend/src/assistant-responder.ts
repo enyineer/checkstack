@@ -17,6 +17,7 @@ import {
 import type { CallFacts } from "@checkstack/common";
 import { sanitizeComposedText } from "./compose";
 import { sanitizeDetails } from "./assistant-details";
+import { asksToEnd, isPlainGoodbye, withoutFarewell } from "./farewell";
 import { noAnswerLog, noneReason } from "./no-answer";
 
 /** The words a spoken answer aims for: it is read over a phone line. */
@@ -85,6 +86,9 @@ const noDetails = (totalMs: number): AssistantDetails => ({
  *
  * - only an intent the node OFFERS is passed on (anything else is dropped);
  * - a spoken answer is sanitized to plain speech and cut to a word limit;
+ * - a plain goodbye ends the call without asking the assistant, and a spoken
+ *   goodbye never leaves it open: it ends the call when the person asked for
+ *   that, and is left out when they did not;
  * - it must answer within the node's budget (`assistantSeconds`);
  * - an assistant that was asked and has nothing is `unanswered` with the
  *   reason, so the call says so and the call's timeline shows why;
@@ -133,6 +137,8 @@ export function createCallResponder({
       if (!assistant) return undefined;
       const heard = transcript.trim().slice(0, MAX_TRANSCRIPT_CHARS);
       if (heard === "") return undefined;
+      if (isPlainGoodbye({ text: heard, rules: step.speech }))
+        return { kind: "end" };
       const allowed = offeredIntents({ node: step }).map((intent) => intent.id);
       const limit = AbortSignal.timeout(step.assistantSeconds * 1000);
       // Also ended when the caller goes on and the reply is not wanted anymore.
@@ -217,12 +223,30 @@ export function createCallResponder({
             ? { kind: "intent", intent: reply.action, ...extra }
             : nothing("action-not-offered");
         }
-        if (reply.kind === "speak") {
-          const text = sanitizeComposedText({
-            text: reply.text,
+        const speakableText = (text: string) =>
+          sanitizeComposedText({
+            text,
             maxWords: callReplyWordLimit({ maxWords: RESPOND_MAX_WORDS }),
           });
-          return text ? { kind: "speak", text, ...extra } : nothing("empty");
+        if (reply.kind === "end") {
+          const text = speakableText(reply.text ?? "");
+          return { kind: "end", ...(text ? { text } : {}), ...extra };
+        }
+        if (reply.kind === "speak") {
+          const text = speakableText(reply.text);
+          if (!text) return nothing("empty");
+          const { farewell, rest } = withoutFarewell({ text });
+          if (farewell && asksToEnd({ text: heard }))
+            return { kind: "end", text, ...extra };
+          return {
+            kind: "speak",
+            // Never a goodbye on a call that goes on.
+            text: farewell
+              ? rest || (flow.messages.followUp ?? text)
+              : text,
+            ...(reply.notUnderstood ? { notUnderstood: true } : {}),
+            ...extra,
+          };
         }
         return nothing(
           noneReason({

@@ -251,6 +251,10 @@ export const CompiledCallFlowSchema = z.object({
       .string()
       .max(MAX_TEXT_LENGTH)
       .default("Anything else? You can still use the keys."),
+    /** Said before hanging up when the assistant has no goodbye of its own. */
+    goodbye: z.string().max(MAX_TEXT_LENGTH).default("Goodbye."),
+    /** Said with the goodbye while nobody has acknowledged the alert. */
+    stillOpen: z.string().max(MAX_TEXT_LENGTH).default("The alert stays open."),
   }),
   entryNodeId: NodeIdSchema,
   /** The nodes of the flow, and one the platform may put in front (other waiting alerts). */

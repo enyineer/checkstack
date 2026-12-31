@@ -806,7 +806,7 @@ export const voiceContract = {
       label: "Place a test call",
       effect: "mutate",
       description:
-        "Place a test phone call of a flow to the caller's own saved number. Never calls anyone else.",
+        "Place a test phone call of a flow to the caller's own saved number, with sample data or about a real problem (variables and facts, as for trying a conversation). Never calls anyone else.",
     },
     accessNote: {
       summary:

@@ -767,6 +767,11 @@
                                 "minimum": 0,
                                 "type": "integer"
                               },
+                              "reasoningTokens": {
+                                "maximum": 9007199254740991,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
                               "running": {
                                 "type": "boolean"
                               },
@@ -3123,6 +3128,11 @@
                       "minimum": 0,
                       "type": "integer"
                     },
+                    "reasoningTokens": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
                     "running": {
                       "type": "boolean"
                     },
@@ -3874,6 +3884,21 @@
     "testCall": {
       "input": {
         "properties": {
+          "facts": {
+            "properties": {
+              "problem": {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              "system": {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
           "graph": {
             "properties": {
               "edges": {
@@ -3987,6 +4012,17 @@
             "maxLength": 64,
             "minLength": 1,
             "type": "string"
+          },
+          "variables": {
+            "additionalProperties": {
+              "maxLength": 500,
+              "type": "string"
+            },
+            "propertyNames": {
+              "maxLength": 100,
+              "type": "string"
+            },
+            "type": "object"
           }
         },
         "required": [
@@ -4497,6 +4533,11 @@
                       "minimum": 0,
                       "type": "integer"
                     },
+                    "reasoningTokens": {
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
                     "running": {
                       "type": "boolean"
                     },
@@ -4575,6 +4616,9 @@
               "not-heard"
             ],
             "type": "string"
+          },
+          "hungUp": {
+            "type": "boolean"
           },
           "reason": {
             "maxLength": 600,

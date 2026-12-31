@@ -22,6 +22,8 @@ const BUILT_IN_MESSAGES: Record<string, CompiledCallFlow["messages"]> = {
     keysHint: "You can also use the keys.",
     followUp: "Anything else?",
     followUpWithKeys: "Anything else? Just say it, or press a key.",
+    goodbye: "Goodbye.",
+    stillOpen: "The alert stays open.",
   },
   de: {
     invalidKey: "Entschuldigung, diese Taste ist nicht gültig.",
@@ -32,6 +34,8 @@ const BUILT_IN_MESSAGES: Record<string, CompiledCallFlow["messages"]> = {
     keysHint: "Sie können auch die Tasten benutzen.",
     followUp: "Noch etwas?",
     followUpWithKeys: "Noch etwas? Sagen Sie es einfach, oder drücken Sie eine Taste.",
+    goodbye: "Auf Wiederhören.",
+    stillOpen: "Der Alarm bleibt offen.",
   },
 };
 

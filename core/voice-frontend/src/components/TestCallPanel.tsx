@@ -21,6 +21,7 @@ import {
   Panel,
 } from "@checkstack/ui";
 import { AssistantDetailsView } from "./AssistantDetailsView";
+import type { CallSample } from "./TryConversation";
 
 const ENDED = new Set(["completed", "no_answer", "busy", "failed"]);
 
@@ -33,12 +34,15 @@ export function TestCallPanel({
   graph,
   language = "en",
   blocked,
+  sample,
 }: {
   graph: FlowGraph;
   /** The language of the flow. */
   language?: FlowLanguage;
   /** Why the draft cannot be called yet (it has blocking problems). */
   blocked: string | undefined;
+  /** The real problem chosen for trying the conversation, when one is. */
+  sample?: CallSample;
 }): React.ReactElement {
   const client = usePluginClient(VoiceApi);
   const status = client.getVoiceStatus.useGatedQuery();
@@ -117,13 +121,15 @@ export function TestCallPanel({
             place.accessLoading ||
             (callId !== undefined && !ended)
           }
-          onClick={() => place.mutate({ graph, language })}
+          onClick={() => place.mutate({ graph, language, ...sample })}
         >
           <PhoneCall className="mr-1.5 h-4 w-4" aria-hidden />
           {place.isPending ? "Placing the call..." : "Test call"}
         </Button>
         <span className="text-sm text-muted-foreground">
-          Calls your own saved number with this flow, as it is now.
+          {sample
+            ? `Calls your own saved number with this flow, as it is now, about "${sample.variables["problem.title"]}".`
+            : "Calls your own saved number with this flow, as it is now."}
         </span>
       </div>
       {problems.length > 0 && (

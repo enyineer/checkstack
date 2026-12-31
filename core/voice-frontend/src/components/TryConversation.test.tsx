@@ -17,7 +17,7 @@ import {
 } from "@checkstack/voice-common";
 import { detailsText } from "../assistant-details.logic";
 import { AssistantDetailsView } from "./AssistantDetailsView";
-import { TryConversation, problemInput } from "./TryConversation";
+import { TryConversation, problemInput, turnNote } from "./TryConversation";
 
 const details: AssistantDetails = {
   connection: { name: "Office model", model: "small-model" },
@@ -163,5 +163,20 @@ describe("problemInput", () => {
       problemInput({ problem: { ...problem, systemId: null } }).facts,
     ).toEqual({ problem: "p1" });
     expect(problemInput({ problem: undefined }).facts).toBeUndefined();
+  });
+});
+
+describe("turnNote", () => {
+  it("says that the assistant ended the call", () => {
+    const note = turnNote({
+      result: {
+        state: { status: "done", visits: {}, composed: {} },
+        said: ["The alert stays open. Goodbye."],
+        handled: "answered",
+        hungUp: true,
+        ended: true,
+      },
+    });
+    expect(note).toContain("ended the call");
   });
 });

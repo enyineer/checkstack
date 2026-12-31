@@ -42,6 +42,8 @@ function requestRows({
     request.finishReason && `finished: ${request.finishReason}`,
     request.inputTokens !== undefined && `${request.inputTokens} tokens in`,
     request.outputTokens !== undefined && `${request.outputTokens} tokens out`,
+    request.reasoningTokens !== undefined &&
+      `${request.reasoningTokens} of them hidden reasoning`,
   ].filter(Boolean);
   const label = `Request ${number}`;
   return [

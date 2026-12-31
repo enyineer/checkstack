@@ -661,3 +661,56 @@ describe("times and length of an answer", () => {
     ]);
   });
 });
+
+describe("ending the call and unclear words", () => {
+  it("offers to end the call and takes the goodbye", async () => {
+    const { engine, requests } = setup({
+      script: [
+        reply({ answer: { kind: "end", text: "Alles klar, bis dann." } }),
+      ],
+    });
+    expect(
+      await engine.respond(ask({ transcript: "Lass gut sein" })),
+    ).toEqual({ kind: "end", text: "Alles klar, bis dann." });
+    expect(requests).toHaveLength(1);
+  });
+
+  it("ends without words when the goodbye claims something it cannot do", async () => {
+    const { engine } = setup({
+      script: [
+        reply({
+          answer: {
+            kind: "end",
+            text: "Ich habe den Alarm bestätigt. Auf Wiederhören.",
+          },
+        }),
+      ],
+    });
+    expect(await engine.respond(ask())).toEqual({ kind: "end" });
+  });
+
+  it("says what an unclear answer asks, marked as not understood", async () => {
+    const { engine } = setup({
+      script: [
+        reply({
+          answer: { kind: "unclear", text: "Was genau meinen Sie damit?" },
+        }),
+      ],
+    });
+    expect(await engine.respond(ask())).toEqual({
+      kind: "speak",
+      text: "Was genau meinen Sie damit?",
+      notUnderstood: true,
+    });
+  });
+
+  it("stays not understood when an unclear answer has nothing to say", async () => {
+    const { engine } = setup({
+      script: [reply({ answer: { kind: "unclear" } })],
+    });
+    expect(await engine.respond(ask())).toMatchObject({
+      kind: "none",
+      reason: "not-understood",
+    });
+  });
+});

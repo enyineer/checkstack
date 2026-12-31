@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { AssistantDetailsSchema } from "./assistant-details";
 import { CallOutcomeSchema } from "./call-events";
-import { CallFactsSchema } from "./call-facts";
+import { CallSampleFields } from "./call-facts";
 import { FlowGraphSchema, FlowLanguageSchema } from "./call-flow";
 
 /**
@@ -46,14 +46,8 @@ export const TryConversationInputSchema = z.object({
   language: FlowLanguageSchema.optional().describe(
     "The language of the flow (default en).",
   ),
-  variables: z
-    .record(z.string().max(100), z.string().max(500))
-    .describe(
-      "The call variables of a sample problem, for example {\"problem.title\": \"Web shop is down\", \"system.name\": \"Web shop\"}.",
-    ),
-  facts: CallFactsSchema.optional().describe(
-    "The ids of a real problem and its system, so the assistant reads about them the way a real call does. Leave it out for a made-up problem.",
-  ),
+  variables: CallSampleFields.variables,
+  facts: CallSampleFields.facts,
   transcript: z
     .string()
     .trim()
@@ -77,6 +71,8 @@ export const TryConversationOutputSchema = z.object({
   handled: z
     .enum(["answered", "chose", "no-answer", "phrase-match", "not-heard"])
     .optional(),
+  /** True when the call hung up because the person wanted it to. */
+  hungUp: z.boolean().optional(),
   /** The answer of the step that was chosen. */
   chosen: z.string().max(60).optional(),
   /** Why there was no answer, or why the assistant did not take part. */

@@ -57,6 +57,8 @@ export interface FlowNodeRunContext {
   composed: string | undefined;
   /** The prompts the interpreter itself speaks (an invalid key, an answer not understood, ...). */
   messages: CompiledCallFlow["messages"];
+  /** The decision recorded so far, when there is one. */
+  outcome?: CallOutcome;
   /** How the spoken conversation of this call has gone so far. */
   conversation?: {
     /** A short follow-up question was already asked on this call. */
@@ -110,6 +112,11 @@ export type FlowNodeEventStep =
       failed?: boolean;
       exhausted?: { port: string; commands?: CallCommand[] };
     }
+  /**
+   * Run `commands`, then hang up: the caller wants to end the call. It decides
+   * nothing about the alert (a decision recorded earlier stands).
+   */
+  | { kind: "end"; commands?: CallCommand[] }
   /** Not an answer this node understands: nothing happens. */
   | { kind: "ignore" };
 
