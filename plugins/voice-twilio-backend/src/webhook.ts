@@ -652,6 +652,7 @@ export function createWebhookHandler({
         const body = commands
           ? renderTwiml({
               commands,
+              pickedUp: turn.turn === 0,
               flow: view.flow,
               voice: config.sayVoice,
               spoken: (next.state.history ?? []).map((entry) => entry.text),

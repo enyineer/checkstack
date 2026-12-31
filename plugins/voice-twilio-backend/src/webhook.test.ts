@@ -152,6 +152,8 @@ describe("Twilio webhooks", () => {
     expect(prompt).toContain(
       "Alert on Checkout. Press 1 to acknowledge, 2 to decline.",
     );
+    // Only the answered call starts with the pause for the phone's audio path.
+    expect(prompt).toContain('<Response><Pause length="1"/>');
     const next = nextActionOf({ twiml: prompt });
     expect(next?.query).toEqual({ callId: "c1", turn: "1", step: "ask" });
 
@@ -162,7 +164,9 @@ describe("Twilio webhooks", () => {
         params: { CallSid: "CA1", Digits: "1" },
       }),
     );
-    expect(await second.text()).toContain("<Say");
+    const after = await second.text();
+    expect(after).toContain("<Say");
+    expect(after).not.toContain('<Pause length="1"/>');
     expect(fake.events.map((e) => e.type)).toEqual(["answered", "digits"]);
     expect(fake.state({ callId: "c1" })).toMatchObject({
       status: "done",

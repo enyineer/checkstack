@@ -62,7 +62,17 @@ export interface RenderTwimlArgs {
   voice?: string;
   /** What the call said so far: its names are recognition hints. */
   spoken?: readonly string[];
+  /** The first document of an answered call: it starts with a short pause. */
+  pickedUp?: boolean;
 }
+
+/**
+ * Silence after the pick-up, so the first words are not spoken into a phone
+ * that is still opening its audio. Before any `<Gather>`, so a "hello" said
+ * meanwhile is not taken as the answer to the first question. `<Pause>` takes
+ * whole seconds only and cannot wait for a greeting to end.
+ */
+const PICK_UP_PAUSE = '<Pause length="1"/>';
 
 function sayTag({
   text,
@@ -116,9 +126,10 @@ export function renderTwiml({
   actionUrl,
   voice,
   spoken,
+  pickedUp = false,
 }: RenderTwimlArgs): string {
   const language = twilioLanguage({ locale: flow.locale });
-  const body: string[] = [];
+  const body: string[] = pickedUp ? [PICK_UP_PAUSE] : [];
   for (const command of commands) {
     switch (command.type) {
       case "say": {
@@ -205,5 +216,5 @@ export function sayOnceTwiml({
   language: string;
   voice?: string;
 }): string {
-  return `<?xml version="1.0" encoding="UTF-8"?><Response>${sayTag({ text, language, voice })}<Hangup/></Response>`;
+  return `<?xml version="1.0" encoding="UTF-8"?><Response>${PICK_UP_PAUSE}${sayTag({ text, language, voice })}<Hangup/></Response>`;
 }

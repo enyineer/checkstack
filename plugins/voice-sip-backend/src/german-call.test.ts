@@ -212,6 +212,7 @@ describe("a German call over a SIP trunk", () => {
         },
         say: (args) => call.say(args),
         pause: (args) => call.pause(args),
+        answerPause: (args) => call.answerPause(args),
         gather: (args) => call.gather(args),
         hangup: () => call.hangup(),
         think: (args) => call.think(args),

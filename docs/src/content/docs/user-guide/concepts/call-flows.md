@@ -168,9 +168,15 @@ The model has to support calling tools to answer reliably. A model or server tha
 
 The assistant treats the problem the call is about as real. When a lookup finds nothing it says it could not find more; it does not claim that the system or the problem does not exist.
 
+### How a call starts
+
+With a SIP trunk the call starts speaking about 1.2 seconds after the phone is answered, so the phone has time to open its audio and reach the ear. When the person is talking at that moment ("Hello?"), the call waits until they are done, for at most 3 seconds after they answered. A noisy line can use up those 3 seconds too.
+
+With Twilio there is a fixed pause of 1 second after the answer. It does not wait for a greeting to end.
+
 ### The sound while Checkstack thinks
 
-While an answer is transcribed and thought about, the person called hears two soft piano notes, repeating every 4 seconds. It starts about a second after they stop talking (the call first has to notice that they stopped), fades out as soon as the reply starts, and is not played when the reply is ready at once. A key pressed during it counts immediately.
+While an answer is transcribed and thought about, the person called hears two soft piano notes, repeating every 4 seconds. It starts one to one and a half seconds after they stop talking (the call first has to notice that they stopped), and fades out when the reply is ready. A reply that is ready quickly gets no sound, and a sound that has started always lasts at least one note. A key pressed during it counts immediately.
 
 It is on by default. Change it, or listen to it with **Hear it**, under Settings > Voice calls > Assistant (**Sound while thinking**).
 

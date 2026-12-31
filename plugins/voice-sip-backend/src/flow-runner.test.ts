@@ -96,6 +96,9 @@ function fakeCall({ answers }: { answers: GatherResult[] }) {
     pause: async ({ ms }) => {
       log.push(`pause:${ms}`);
     },
+    answerPause: async ({ minMs, maxMs }) => {
+      log.push(`answerPause:${minMs}:${maxMs}`);
+    },
     gather: async (args: GatherArgs) => {
       await play(args.promptPcm);
       const answer = answers.shift() ?? {
@@ -367,5 +370,21 @@ describe("ttsToPcm", () => {
       view.getInt16(2, true),
       view.getInt16(4, true),
     ]).toEqual([0, 32_124, -32_124]);
+  });
+});
+
+describe("the start of a call", () => {
+  it("talks 1.2 s after the pick-up, at most 3 s for a callee who speaks", async () => {
+    const { call, log } = fakeCall({ answers: [] });
+    const { tts } = stubTts();
+    await runFlow({
+      call,
+      flow: defaultFlow,
+      nodes,
+      locale: "en",
+      tts,
+      onInput: async () => {},
+    });
+    expect(log[0]).toBe("answerPause:1200:3000");
   });
 });

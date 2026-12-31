@@ -41,7 +41,12 @@ import {
   UNANSWERED_CHECK_MESSAGE,
   unexplained,
 } from "./failure";
-import { ANSWER_PAUSE_MS, runFlow, ttsToPcm } from "./flow-runner";
+import {
+  ANSWER_PAUSE_MAX_MS,
+  ANSWER_PAUSE_MS,
+  runFlow,
+  ttsToPcm,
+} from "./flow-runner";
 import { dial, type DialLogger, type DialResult } from "./outbound-call";
 import { defaultEndpointPool, type EndpointPool } from "./sip/endpoint-pool";
 import { probeOptions, type OptionsProbe } from "./sip/options";
@@ -384,7 +389,10 @@ async function testTrunk({
   }
   const { call } = result;
   try {
-    await call.pause({ ms: ANSWER_PAUSE_MS });
+    await call.answerPause({
+      minMs: ANSWER_PAUSE_MS,
+      maxMs: ANSWER_PAUSE_MAX_MS,
+    });
     const spoken = await speaking;
     if (spoken) await call.say({ pcm: ttsToPcm({ result: spoken }) });
     const spoke = spoken !== undefined;

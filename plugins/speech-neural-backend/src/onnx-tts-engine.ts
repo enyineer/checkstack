@@ -9,10 +9,11 @@ import {
   type PronunciationOverride,
   type TtsResult,
 } from "@checkstack/voice-backend-api";
+import { extractErrorMessage } from "@checkstack/common";
 import { DEFAULT_PRONUNCIATIONS } from "./default-pronunciations";
 import { ipaToPhonemes, segmentsOf, type SpeechSegment } from "./segments";
 import {
-  onnxWebRuntime,
+  createWorkerRuntime,
   ttsThreads,
   type OnnxRuntime,
   type TtsSession,
@@ -176,7 +177,7 @@ export function createOnnxTtsEngine({
   spec,
   files: lookup,
   missingReason,
-  runtime = onnxWebRuntime,
+  runtime = createWorkerRuntime(),
   phonemize = misakiPhonemize,
   espeakPhonemize,
   threads = ttsThreads(),
@@ -207,8 +208,9 @@ export function createOnnxTtsEngine({
     if (!paths) throw new Error(missingReason);
     const key = JSON.stringify(paths);
     const current = loading ? await loading.catch(() => {}) : undefined;
-    if (current && current.key === key) return current;
-    // Other files (a new install): the old model goes.
+    if (current && current.key === key && !current.session.hasEnded?.())
+      return current;
+    // Other files (a new install) or a model whose thread died: the old one goes.
     if (current) await current.session.release?.();
     loading = (async () => {
       const started = performance.now();
@@ -336,7 +338,15 @@ export function createOnnxTtsEngine({
       voice: chosen,
     });
     const style = styleFor({ table, tokens: ids.length - 2 });
-    const wave = await loaded.session.run({ ids, style, speed });
+    const wave = await loaded.session
+      .run({ ids, style, speed })
+      .catch(async (error: unknown) => {
+        if (!loaded.session.hasEnded?.()) throw error;
+        // The model's thread died: load it again and say this sentence once more.
+        log(`${spec.label} is loaded again: ${extractErrorMessage(error)}`);
+        const again = await load();
+        return again.session.run({ ids, style, speed });
+      });
     const trimmed = trimSilence({
       samples: wave,
       sampleRate: MODEL_SAMPLE_RATE,

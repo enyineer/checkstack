@@ -98,6 +98,7 @@ async function run({
     },
     say: async () => "completed",
     pause: async () => {},
+    answerPause: async () => {},
     gather: async () => {
       log.push("gather");
       return gathers.shift() ?? { reason: "timeout", digits: "" };
@@ -322,6 +323,7 @@ describe("runFlow: listen steps without speech recognition", () => {
       hasEnded: false,
       say: async () => "completed",
       pause: async () => {},
+    answerPause: async () => {},
       gather: async () => answers.shift()!,
       listen: async () => {
         throw new Error("must not record");

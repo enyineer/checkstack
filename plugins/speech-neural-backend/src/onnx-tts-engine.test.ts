@@ -30,15 +30,24 @@ function setup({
   }> = [];
   let sessions = 0;
   let released = 0;
+  /** The thread of the current model dies in the next run. */
+  let dying = false;
   const runtime: OnnxRuntime = {
     async createSession() {
       sessions++;
+      let ended = false;
       return {
+        hasEnded: () => ended,
         release: async () => {
           released++;
         },
         // 24 kHz: 100 ms of silence, then 20 ms of a tone per token, then silence.
         async run({ ids, style, speed }) {
+          if (dying) {
+            dying = false;
+            ended = true;
+          }
+          if (ended) throw new Error("The speech model thread ended");
           runs.push({ ids, style, speed });
           const out = new Float32Array(2400 + ids.length * 480 + 2400);
           for (let i = 2400; i < out.length - 2400; i++)
@@ -71,7 +80,13 @@ function setup({
     threads: 1,
     ...(idleUnloadMs === undefined ? {} : { idleUnloadMs }),
   });
-  return { engine, runs, sessions: () => sessions, released: () => released };
+  return {
+    engine,
+    runs,
+    sessions: () => sessions,
+    released: () => released,
+    die: () => void (dying = true),
+  };
 }
 
 describe("onnx tts engine", () => {
@@ -95,6 +110,16 @@ describe("onnx tts engine", () => {
     expect(result.durationMs).toBeGreaterThan(150);
     expect(result.durationMs).toBeLessThan(260);
     expect(result.audio.byteLength).toBe(Math.round(result.durationMs * 8) * 2);
+  });
+
+  it("loads the model again when its thread died, and still says the sentence", async () => {
+    const { engine, sessions, die } = setup();
+    await engine.synthesize({ text: "one", locale: "en" });
+    die();
+    const result = await engine.synthesize({ text: "two", locale: "en" });
+    expect(result.durationMs).toBeGreaterThan(0);
+    await engine.synthesize({ text: "three", locale: "en" });
+    expect(sessions()).toBe(2);
   });
 
   it("releases a model nobody used for a while, and loads it again for the next text", async () => {

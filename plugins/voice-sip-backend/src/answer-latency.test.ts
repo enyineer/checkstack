@@ -10,6 +10,7 @@ import {
   wholeSynthesizer,
 } from "@checkstack/voice-backend-api";
 import { assertSpeaksAfterPickup } from "@checkstack/voice-backend-api/testing";
+import { ANSWER_PAUSE_MS } from "./flow-runner";
 import { createBuiltInFlowNodeTypeRegistry } from "@checkstack/voice-backend/flow-nodes";
 import { createSipVoiceProvider } from "./provider";
 import { EndpointPool } from "./sip/endpoint-pool";
@@ -165,7 +166,7 @@ async function measure({
 }
 
 describe("silence on a SIP call with a slow voice", () => {
-  it("speaks right after pickup when the phone rang longer than synthesis takes", async () => {
+  it("speaks after the answer pause when the phone rang longer than synthesis takes", async () => {
     const times = await measure({
       ringMs: 1500,
       synthesisMs: 1000,
@@ -173,11 +174,13 @@ describe("silence on a SIP call with a slow voice", () => {
     });
     console.info("rang 1.5 s, synthesis 1 s (ms)", times);
     expect(times.dialMs).toBeLessThan(500);
-    expect(times.silenceMs).toBeLessThan(1000);
+    // The pause after the pick-up, and no waiting for speech beyond it.
+    expect(times.silenceMs).toBeGreaterThanOrEqual(ANSWER_PAUSE_MS - 50);
+    expect(times.silenceMs).toBeLessThan(ANSWER_PAUSE_MS + 600);
     expect(times.confirmationMs).toBeLessThan(600);
   }, 15_000);
 
-  it("plays the opening line within a second when synthesis is not done at pickup", async () => {
+  it("plays the opening line right after the pause when synthesis is not done at pickup", async () => {
     const times = await measure({
       ringMs: 100,
       synthesisMs: 5000,
@@ -185,14 +188,16 @@ describe("silence on a SIP call with a slow voice", () => {
     });
     console.info("rang 0.1 s, synthesis 5 s (ms)", times);
     expect(times.dialMs).toBeLessThan(500);
-    expect(times.silenceMs).toBeLessThan(1000);
+    // The pause after the pick-up, and no waiting for speech beyond it.
+    expect(times.silenceMs).toBeGreaterThanOrEqual(ANSWER_PAUSE_MS - 50);
+    expect(times.silenceMs).toBeLessThan(ANSWER_PAUSE_MS + 600);
     // No bound on the confirmation: its synthesis only starts when the
     // question is done, so as not to slow the question down.
   }, 30_000);
 });
 
 describe("the voice provider test kit", () => {
-  it("hears the SIP provider within a second of pickup", async () => {
+  it("hears the SIP provider within two seconds of pickup", async () => {
     let answered = () => {};
     let sound = () => {};
     const active: FakeTrunk = await startFakeTrunk({

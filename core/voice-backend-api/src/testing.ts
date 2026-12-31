@@ -41,7 +41,11 @@ import type {
 } from "./index";
 
 /** Longest a callee may hear nothing after answering. */
-const SILENCE_BUDGET_MS = 1000;
+/**
+ * A deliberate pause of a second or so is wanted (a phone needs it to open its
+ * audio path); waiting for a sentence to be synthesized is not.
+ */
+const SILENCE_BUDGET_MS = 2000;
 
 const NODE_TYPE = "testkit.say";
 
@@ -120,7 +124,7 @@ export interface PickupCall extends Pick<
 /**
  * Place one call with a voice that needs `synthesisMs` for a sentence, handed
  * to the provider the way the platform does it, and measure the silence after
- * pickup. Throws when it is longer than one second.
+ * pickup. Throws when it is longer than two seconds.
  */
 export async function assertSpeaksAfterPickup({
   call,

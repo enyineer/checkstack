@@ -305,7 +305,7 @@ A provider only has to call `synthesizeStream` for what it speaks and to play th
 
 ### Test that your provider does not start with silence
 
-`@checkstack/voice-backend-api/testing` exports `assertSpeaksAfterPickup`. It hands your provider the synthesizer of a call over a slow voice and fails when the callee hears nothing for more than one second after answering. You supply the phone side, for example a fake trunk:
+`@checkstack/voice-backend-api/testing` exports `assertSpeaksAfterPickup`. It hands your provider the synthesizer of a call over a slow voice and fails when the callee hears nothing for more than two seconds after answering. A short pause before the first words is fine; waiting for speech to be synthesized is not. You supply the phone side, for example a fake trunk:
 
 ```ts
 import { assertSpeaksAfterPickup } from "@checkstack/voice-backend-api/testing";
@@ -397,9 +397,17 @@ A reply that is filtered by the provider or cut off at the token limit is never 
 env.getExtensionPoint(callConversationEngineExtensionPoint).register(createCallAssistant({ ... }));
 ```
 
+## Timing on the line
+
+**After the pick-up.** A phone needs about a second to open its audio path. The SIP provider starts speaking 1.2 seconds after the answer (`ANSWER_PAUSE_MS`), waits while the callee is speaking until they are quiet for 500 ms, and never longer than 3 seconds (`ANSWER_PAUSE_MAX_MS`). The Twilio provider puts `<Pause length="1"/>` first in the TwiML of an answered call: TwiML pauses take whole seconds and cannot wait for a greeting.
+
+**The thinking sound on SIP.** It starts at the earliest 600 ms after the answer was recorded, plays for at least 400 ms once started, and fades out over 200 ms.
+
+**Pacing.** Phone audio is one packet every 20 ms. A SIP call therefore sends from a thread of its own (`rtp/pacer-worker.ts`), which also owns the UDP socket, so a busy main thread does not delay a packet. After a stall of more than 100 ms the missed time is skipped: the RTP timestamp stays in step with real time and the next packet carries the marker bit. The built-in natural voices run their models on a thread of their own as well. An engine you contribute must not block the main thread while it synthesizes: every call in progress and the rest of the server share it.
+
 ## The thinking sound
 
-`await thinkingSoundPcm()` (`@checkstack/voice-common`) is one 4 second cycle of 8 kHz PCM, `shortenedPcm` cuts a shorter clip that fades out, and `phoneWav` wraps it as a WAV file. A provider that plays audio itself gets it as `PlaceCallArgs.thinkingSound` (absent when the setting `voice.call-sounds` is off). Start it `THINKING_DELAY_MS` after the caller stopped talking, loop it, fade it out when the first piece of the reply is ready, and let keys and the hang-up end it. It is never part of the audio you listen to. A provider that reports from webhooks asks `voiceProviderHostRef.thinkingSound()`.
+`await thinkingSoundPcm()` (`@checkstack/voice-common`) is one 4 second cycle of 8 kHz PCM, `shortenedPcm` cuts a shorter clip that fades out, and `phoneWav` wraps it as a WAV file. A provider that plays audio itself gets it as `PlaceCallArgs.thinkingSound` (absent when the setting `voice.call-sounds` is off). Start it `THINKING_DELAY_MS` after the caller stopped talking, loop it, fade it out when the first piece of the reply is ready, and let keys and the hang-up end it. Give a reply that is nearly ready no sound, and do not cut a sound that has only just started: both are heard as a glitch. It is never part of the audio you listen to. A provider that reports from webhooks asks `voiceProviderHostRef.thinkingSound()`.
 
 Recognition hints: `recognitionHints({ phrases, variables, spoken })` (`@checkstack/voice-backend-api`) puts the call's names first, then the step's phrases, then distinctive words of what was just spoken.
 
