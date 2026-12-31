@@ -894,6 +894,7 @@ jobs:
             scripts/storage-platform.it.test.ts \
             scripts/speech-artifacts-smoke.it.test.ts \
             scripts/speech-roundtrip.it.test.ts \
+            scripts/speech-tinyasr.it.test.ts \
             2>&1 | tee -a /tmp/protocol-integration-output.txt
 
       - name: Dump service logs

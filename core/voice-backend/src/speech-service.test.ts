@@ -215,3 +215,98 @@ describe("createSpeechService and the language of a call", () => {
     });
   });
 });
+
+describe("live recognition", () => {
+  const piece = (value: number) => new Uint8Array([value, value]);
+  const opened = { format: args.format, locale: "en" };
+
+  /** A streaming engine that records what it got; `fail` breaks it at a step. */
+  function streaming({ fail }: { fail?: "open" | "push" | "finish" } = {}) {
+    const seen = { pushed: [] as number[], whole: [] as number[], aborted: 0 };
+    const stt = engine({
+      id: "live",
+      transcribe: async ({ audio }) => {
+        seen.whole = [...audio];
+        return { text: "from the recording", confidence: 1 };
+      },
+      openStream: async () => {
+        if (fail === "open") throw new Error("no process");
+        return {
+          push: ({ audio }) => {
+            if (fail === "push" && seen.pushed.length > 0)
+              throw new Error("the process died");
+            seen.pushed.push(...audio);
+          },
+          finish: async () => {
+            if (fail === "finish") throw new Error("the process died");
+            return { text: "live", confidence: 1 };
+          },
+          abort: () => void (seen.aborted += 1),
+        };
+      },
+    });
+    return { seen, service: createSpeechService({ engines: () => [stt] }) };
+  }
+
+  it("streams all audio, also what arrived before the stream was open", async () => {
+    const { seen, service } = streaming();
+    const stream = service.openStream(opened);
+    stream.push({ audio: piece(1) });
+    stream.push({ audio: piece(2) });
+    expect((await stream.finish())?.text).toBe("live");
+    expect(seen.pushed).toEqual([1, 1, 2, 2]);
+    expect(seen.whole).toEqual([]);
+  });
+
+  for (const fail of ["open", "push", "finish"] as const) {
+    it(`falls back to the whole recording when the stream fails at ${fail}`, async () => {
+      const { seen, service } = streaming({ fail });
+      const stream = service.openStream(opened);
+      stream.push({ audio: piece(1) });
+      await Bun.sleep(1);
+      stream.push({ audio: piece(2) });
+      stream.push({ audio: piece(3) });
+      expect((await stream.finish())?.text).toBe("from the recording");
+      expect(seen.whole).toEqual([1, 1, 2, 2, 3, 3]);
+    });
+  }
+
+  it("records and transcribes with an engine that cannot stream", async () => {
+    let whole = 0;
+    const service = createSpeechService({
+      engines: () => [
+        engine({
+          id: "batch",
+          transcribe: async ({ audio }) => {
+            whole = audio.length;
+            return { text: "batch", confidence: 1 };
+          },
+        }),
+      ],
+    });
+    const stream = service.openStream(opened);
+    stream.push({ audio: piece(1) });
+    expect((await stream.finish())?.text).toBe("batch");
+    expect(whole).toBe(2);
+  });
+
+  it("aborting frees the engine's stream and transcribes nothing", async () => {
+    const { seen, service } = streaming();
+    const stream = service.openStream(opened);
+    stream.push({ audio: piece(1) });
+    await Bun.sleep(1);
+    stream.abort();
+    stream.abort();
+    expect(seen.aborted).toBe(1);
+    expect(await stream.finish()).toBeUndefined();
+  });
+
+  it("asks only the engines of the language when one is given, every engine otherwise", async () => {
+    const service = createSpeechService({
+      engines: () => [engine({ id: "german", locales: ["de"] })],
+    });
+    expect(await service.available()).toBe(true);
+    expect(await service.available({ locale: "de" })).toBe(true);
+    expect(await service.available({ locale: "en" })).toBe(false);
+  });
+});

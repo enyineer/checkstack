@@ -34,6 +34,7 @@ const READABLE_FIELDS: ReadonlySet<string> = new Set([
   "entryId",
   "entryNodeId",
   "nodeId",
+  "packIds",
   "pluginId",
   "previousPluginId",
   "providerId",

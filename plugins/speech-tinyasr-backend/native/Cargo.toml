@@ -1,0 +1,20 @@
+# The speech recognition program of Checkstack: our own small wrapper around
+# the tinyasr library (Apache-2.0, https://github.com/dkaraush/tinyasr). The
+# image build (stage `tinyasr-build`) checks the pinned tinyasr commit out next
+# to this folder; see the Dockerfile.
+[package]
+name = "checkstack-tinyasr"
+version = "1.0.0"
+edition = "2024"
+license = "Elastic-2.0"
+publish = false
+
+[dependencies]
+tinyasr = { path = "../tinyasr", features = ["c-api"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = true

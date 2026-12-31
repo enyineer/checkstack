@@ -4,6 +4,7 @@ import * as espeak from "../plugins/speech-espeak-backend/src/entries";
 import * as flite from "../plugins/speech-flite-backend/src/entries";
 import * as neural from "../plugins/speech-neural-backend/src/entries";
 import * as whisper from "../plugins/speech-whisper-backend/src/entries";
+import * as tinyasr from "../plugins/speech-tinyasr-backend/src/entries";
 import {
   SpeechLibraryEntrySchema,
   type SpeechLibraryEntry,
@@ -16,7 +17,7 @@ import {
  */
 const entries: SpeechLibraryEntry[] = [
   ...new Map(
-    [espeak, flite, neural, whisper]
+    [espeak, flite, neural, whisper, tinyasr]
       .flatMap((module) => Object.values(module).flat())
       .flatMap((value) => {
         const parsed = SpeechLibraryEntrySchema.safeParse(value);

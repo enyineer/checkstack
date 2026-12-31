@@ -56,6 +56,14 @@ Kokoro and Kitten TTS run on `onnxruntime-web` (WebAssembly) because the native 
 CHECKSTACK_IT=1 CHECKSTACK_E2E_NETWORK=1 bun test scripts/speech-roundtrip.it.test.ts
 ```
 
+## The TinyASR engine
+
+The `speech-tinyasr` plugin runs `checkstack-tinyasr`, our own program around the [tinyasr](https://github.com/dkaraush/tinyasr) library (Apache-2.0, pure Rust). It is built from a pinned commit in the `tinyasr-build` stage of the `Dockerfile` as a static binary. It runs as a separate process, one per language pack, because a crash of the library (it is built with `panic=abort`) must never take the server down. The protocol is length-prefixed binary frames over stdin and stdout (`plugins/speech-tinyasr-backend/src/protocol.ts`).
+
+A process is started when a call is about to be placed, stays loaded until it was unused for 15 minutes, and a new one is started after a crash. At most six packs are loaded and eight answers are recognized at once per pack, one thread each. A recording is at most 90 seconds. The language codes of the 38 packs are written as data in `pack-data.ts`; `scripts/speech-tinyasr.it.test.ts` compares them with what the program reads from real models. The models give no probability, so a non-empty transcript has the confidence 0.8.
+
+To run it in development, build `plugins/speech-tinyasr-backend/native` with a tinyasr checkout next to it and set `TINYASR_PATH`.
+
 ## The whisper.cpp engine
 
 The whisper.cpp engine (the `speech-whisper` plugin) runs **whisper.cpp** (`whisper-cli`, built from the pinned MIT source in the `whisper-build` stage of the `Dockerfile`; the Alpine package is not used because it pulls GPL codecs into the image) as a subprocess with an argument array, the installed model, the call's language (`-l`) and the node's phrases as the initial prompt. The audio travels through a private temp directory that is always removed; confidence is the mean token probability.

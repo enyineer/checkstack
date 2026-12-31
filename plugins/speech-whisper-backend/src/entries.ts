@@ -55,7 +55,7 @@ export const whisperEntry: SpeechLibraryEntry = {
     pros: [
       "Works without internet access",
       "No account or key",
-      "Understands short answers well",
+      "Understands English product names well",
     ],
     cons: [
       "Uses CPU cores during calls",

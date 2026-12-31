@@ -55,6 +55,8 @@ export const KNOWN_SPEECH_ARTIFACT_KINDS = [
   "apk",
   /** A gzip compressed tar. */
   "tar.gz",
+  /** ONE gzip compressed file, unpacked to `fileName` (needs `unpackedBytes`). */
+  "gz",
 ] as const;
 export type KnownSpeechArtifactKind =
   (typeof KNOWN_SPEECH_ARTIFACT_KINDS)[number];
@@ -82,8 +84,18 @@ export const SpeechArtifactSchema = z.object({
     spdx: z.string().min(1),
     url: z.string().url().optional(),
   }),
-  /** For `file`: the name it is stored under. */
+  /**
+   * What the file is, in words, for lists of downloads ("Speech and silence
+   * detection"). Only needed where no voice, variant or pack names it.
+   */
+  label: z.string().min(1).max(120).optional(),
+  /** For `file` and `gz`: the name it is stored under. */
   fileName: z.string().max(120).optional(),
+  /**
+   * For `gz`: the size of the unpacked file. Unpacking stops, and the install
+   * fails, when the file grows beyond it.
+   */
+  unpackedBytes: z.number().int().positive().max(2_000_000_000).optional(),
 });
 export type SpeechArtifact = z.infer<typeof SpeechArtifactSchema>;
 
@@ -139,6 +151,32 @@ export const SpeechVariantSchema = z.object({
 });
 export type SpeechVariant = z.infer<typeof SpeechVariantSchema>;
 
+/**
+ * A downloadable part of an entry that an administrator adds and removes on its
+ * own (a language pack). Unlike a variant, any number of packs can be installed
+ * together, and adding or removing one neither downloads the others again nor
+ * interrupts them. Artifacts that no pack lists are shared: they are installed
+ * once, with the first pack. Pack files must be of the kind `file` or `gz`.
+ */
+export const SpeechPackSchema = z.object({
+  /** PERSISTED through the artifact ids it installs: never reuse an id for other files. */
+  id: z.string().regex(/^[a-z0-9][a-z0-9._-]{0,60}$/),
+  /** What an administrator chooses by, e.g. "French and German". */
+  label: z.string().min(1).max(160),
+  /** What the pack speaks or understands, as BCP-47 tags. */
+  languages: z.array(LanguageTagSchema).min(1).max(60),
+  artifactIds: z
+    .array(z.string().regex(/^[a-z0-9][a-z0-9._-]{0,60}$/))
+    .min(1)
+    .max(20),
+  /**
+   * The languages this pack is the first choice for. When several packs have a
+   * language, the one that names it here is offered (and used) first.
+   */
+  preferredFor: z.array(LanguageTagSchema).max(60).default([]),
+});
+export type SpeechPack = z.infer<typeof SpeechPackSchema>;
+
 /** One voice of a text-to-speech model (the voice files are always installed with it; the administrator picks which one speaks). */
 export const SpeechVoiceSchema = z.object({
   id: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,40}$/),
@@ -190,6 +228,8 @@ export const SpeechLibraryEntrySchema = z
     layout: SpeechEngineLayoutSchema.optional(),
     /** Alternatives among the artifacts, most preferred first. Absent: every artifact is installed. */
     variants: z.array(SpeechVariantSchema).optional(),
+    /** Parts that are added and removed one by one (see {@link SpeechPackSchema}). Never together with `variants`. */
+    packs: z.array(SpeechPackSchema).max(200).optional(),
     /**
      * Connection entries (`setup` is `self-hosted` or `cloud`): what the settings
      * form offers and starts with. Absent for an installed engine.
@@ -209,6 +249,42 @@ export const SpeechLibraryEntrySchema = z
             message: `The variant "${variant.artifactId}" names no file "${id}" of the entry.`,
           });
         }
+      }
+    }
+    if (entry.packs && entry.variants) {
+      context.addIssue({
+        code: "custom",
+        message: "An entry has packs or variants, not both.",
+      });
+    }
+    const packIds = new Set<string>();
+    for (const pack of entry.packs ?? []) {
+      if (packIds.has(pack.id)) {
+        context.addIssue({
+          code: "custom",
+          message: `Two packs are called "${pack.id}".`,
+        });
+      }
+      packIds.add(pack.id);
+      for (const id of pack.artifactIds) {
+        const artifact = entry.artifacts.find((item) => item.id === id);
+        if (!artifact || !["file", "gz"].includes(artifact.kind)) {
+          context.addIssue({
+            code: "custom",
+            message: `The pack "${pack.id}" names "${id}", which is not a single file of the entry.`,
+          });
+        }
+      }
+    }
+    for (const artifact of entry.artifacts) {
+      if (
+        (artifact.kind === "gz" && artifact.unpackedBytes === undefined) ||
+        (entry.packs && !["file", "gz"].includes(artifact.kind))
+      ) {
+        context.addIssue({
+          code: "custom",
+          message: `The file "${artifact.id}" needs ${artifact.kind === "gz" ? "its unpacked size" : "the kind file or gz (an entry with packs)"}.`,
+        });
       }
     }
     for (const voice of entry.voices ?? []) {

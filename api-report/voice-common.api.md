@@ -77,7 +77,7 @@ type CallEvent = z.infer<typeof CallEventSchema>;
 
 ### CallEventSchema
 ```ts
-const CallEventSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ type: z.ZodEnum<{ completed: "completed"; ringing: "ringing"; answered: "answered"; no_answer: "no_answer"; busy: "busy"; }>; callId: z.ZodString; at: z.ZodString; detail: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodObject<{ type: z.ZodLiteral<"failed">; callId: z.ZodString; at: z.ZodString; failure: z.ZodDiscriminatedUnion<[z.Z ...[len=1749 sha1=7742b4e2f3a9]
+const CallEventSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ type: z.ZodEnum<{ completed: "completed"; ringing: "ringing"; answered: "answered"; no_answer: "no_answer"; busy: "busy"; }>; callId: z.ZodString; at: z.ZodString; detail: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodObject<{ type: z.ZodLiteral<"failed">; callId: z.ZodString; at: z.ZodString; failure: z.ZodDiscriminatedUnion<[z.Z ...[len=1788 sha1=bdaaf30e0149]
 ```
 
 ### CallFailure
@@ -497,7 +497,7 @@ const HangupConfigSchema: z.ZodObject<{ text: z.ZodOptional<z.ZodRecord<z.ZodStr
 
 ### InstallSpeechEntryInputSchema
 ```ts
-const InstallSpeechEntryInputSchema: z.ZodObject<{ entryId: z.ZodString; acknowledgeLicense: z.ZodOptional<z.ZodBoolean>; variantId: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+const InstallSpeechEntryInputSchema: z.ZodObject<{ entryId: z.ZodString; acknowledgeLicense: z.ZodOptional<z.ZodBoolean>; variantId: z.ZodOptional<z.ZodString>; packIds: z.ZodOptional<z.ZodArray<z.ZodString>>; }, z.core.$strip>
 ```
 
 ### Intent
@@ -977,7 +977,7 @@ type SpeechLibraryEntryStatus = z.infer<typeof SpeechLibraryEntryStatusSchema>;
 
 ### SpeechLibraryEntryStatusSchema
 ```ts
-const SpeechLibraryEntryStatusSchema: z.ZodObject<{ meta: z.ZodObject<{ id: z.ZodString; name: z.ZodString; kind: z.ZodEnum<{ both: "both"; tts: "tts"; stt: "stt"; }>; setup: z.ZodEnum<{ cloud: "cloud"; install: "install"; "self-hosted": "self-hosted"; "provider-native": "provider-native"; }>; summary: z.ZodString; quality: z.ZodOptional<z.ZodString>; requirements: z.ZodObject<{ cpuCores: z.ZodNum ...[len=4170 sha1=d5f1bcc1fa02]
+const SpeechLibraryEntryStatusSchema: z.ZodObject<{ meta: z.ZodObject<{ id: z.ZodString; name: z.ZodString; kind: z.ZodEnum<{ both: "both"; tts: "tts"; stt: "stt"; }>; setup: z.ZodEnum<{ cloud: "cloud"; install: "install"; "self-hosted": "self-hosted"; "provider-native": "provider-native"; }>; summary: z.ZodString; quality: z.ZodOptional<z.ZodString>; requirements: z.ZodObject<{ cpuCores: z.ZodNum ...[len=4686 sha1=75fe5fd5f9f6]
 ```
 
 ### SpeechLibraryFile
@@ -988,6 +988,16 @@ type SpeechLibraryFile = z.infer<typeof SpeechLibraryFileSchema>;
 ### SpeechLibraryFileSchema
 ```ts
 const SpeechLibraryFileSchema: z.ZodObject<{ artifactId: z.ZodString; label: z.ZodString; platforms: z.ZodArray<z.ZodString>; url: z.ZodString; sha256: z.ZodString; size: z.ZodNumber; uploaded: z.ZodBoolean; }, z.core.$strip>
+```
+
+### SpeechLibraryPack
+```ts
+type SpeechLibraryPack = z.infer<typeof SpeechLibraryPackSchema>;
+```
+
+### SpeechLibraryPackSchema
+```ts
+const SpeechLibraryPackSchema: z.ZodObject<{ id: z.ZodString; label: z.ZodString; languages: z.ZodArray<z.ZodString>; sizeBytes: z.ZodNumber; installed: z.ZodBoolean; suggested: z.ZodBoolean; servers: z.ZodDefault<z.ZodArray<z.ZodObject<{ label: z.ZodString; thisServer: z.ZodBoolean; state: z.ZodEnum<{ failed: "failed"; ready: "ready"; installing: "installing"; not_installed: "not_installed"; }>; reason: z.ZodOptional<z.ZodString>; progress: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>>>; }, z.core.$strip>
 ```
 
 ### SpeechLibraryPod
@@ -1002,7 +1012,7 @@ const SpeechLibraryPodSchema: z.ZodObject<{ label: z.ZodString; thisServer: z.Zo
 
 ### SpeechLibrarySchema
 ```ts
-const SpeechLibrarySchema: z.ZodObject<{ entries: z.ZodArray<z.ZodObject<{ meta: z.ZodObject<{ id: z.ZodString; name: z.ZodString; kind: z.ZodEnum<{ both: "both"; tts: "tts"; stt: "stt"; }>; setup: z.ZodEnum<{ cloud: "cloud"; install: "install"; "self-hosted": "self-hosted"; "provider-native": "provider-native"; }>; summary: z.ZodString; quality: z.ZodOptional<z.ZodString>; requirements: z.ZodObje ...[len=4745 sha1=2471fc2286fc]
+const SpeechLibrarySchema: z.ZodObject<{ entries: z.ZodArray<z.ZodObject<{ meta: z.ZodObject<{ id: z.ZodString; name: z.ZodString; kind: z.ZodEnum<{ both: "both"; tts: "tts"; stt: "stt"; }>; setup: z.ZodEnum<{ cloud: "cloud"; install: "install"; "self-hosted": "self-hosted"; "provider-native": "provider-native"; }>; summary: z.ZodString; quality: z.ZodOptional<z.ZodString>; requirements: z.ZodObje ...[len=5329 sha1=7600495b6d12]
 ```
 
 ### SpeechLibraryVariant
@@ -1120,6 +1130,11 @@ type UnansweredReason = (typeof UNANSWERED_REASONS)[number];
 interface UninstallDecision { allowed: boolean; message?: string; }
 ```
 
+### UninstallSpeechEntryInputSchema
+```ts
+const UninstallSpeechEntryInputSchema: z.ZodObject<{ entryId: z.ZodString; packIds: z.ZodOptional<z.ZodArray<z.ZodString>>; }, z.core.$strip>
+```
+
 ### UpdateCallFlowInput
 ```ts
 type UpdateCallFlowInput = z.infer<typeof UpdateCallFlowInputSchema>;
@@ -1167,7 +1182,7 @@ interface VariantLanguages { id: string; label: string; languages: SpeechLanguag
 
 ### VoiceApi
 ```ts
-const VoiceApi: ClientDefinition<{ getCallSoundSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, z.core.$ZodTypeInternals<SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodB ...[len=36155 sha1=850f1fbd0f39]
+const VoiceApi: ClientDefinition<{ getCallSoundSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, z.core.$ZodTypeInternals<SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodB ...[len=36837 sha1=dd55d6a40aa4]
 ```
 
 ### VoiceContract
@@ -1542,7 +1557,7 @@ const voiceCapabilities: Record<"view" | "manage" | "provider" | "testCall", Cap
 
 ### voiceContract
 ```ts
-const voiceContract: { getCallSoundSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, z.core.$ZodTypeInternals<SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; },  ...[len=36142 sha1=c0b54503952f]
+const voiceContract: { getCallSoundSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>>, z.core.$ZodTypeInternals<SettingsReadOf<z.ZodObject<{ thinkingSound: z.ZodDefault<z.ZodBoolean>; },  ...[len=36824 sha1=cda335de5e4d]
 ```
 
 ### voiceProviderManageRule
@@ -1557,11 +1572,11 @@ const voiceResourceTypes: { callFlow: ResourceType; }
 
 ### voiceRoutes
 ```ts
-const voiceRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "voice"; readonly group: "organization"; readonly label: "Voice calls"; readonly description: "What phone calls say, what each key press does, and the provider that places them."; readonly icon: "PhoneCall"; readonly routes: { readonly page: "home"; }; readonly keywords: readonly ["call", "phone", "sip", "tw ...[len=13323 sha1=b53744eabe16]
+const voiceRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "voice"; readonly group: "organization"; readonly label: "Voice calls"; readonly description: "What phone calls say, what each key press does, and the provider that places them."; readonly icon: "PhoneCall"; readonly routes: { readonly page: "home"; }; readonly keywords: readonly ["call", "phone", "sip", "tw ...[len=13366 sha1=7004e899257b]
 ```
 
 ### voiceSettingsPage
 ```ts
-const voiceSettingsPage: { readonly pluginId: string; readonly id: "voice"; readonly group: "organization"; readonly label: "Voice calls"; readonly description: "What phone calls say, what each key press does, and the provider that places them."; readonly icon: "PhoneCall"; readonly routes: { readonly page: "home"; }; readonly keywords: readonly ["call", "phone", "sip", "twilio", "dtmf", "press 1" ...[len=13297 sha1=340f9ea1985e]
+const voiceSettingsPage: { readonly pluginId: string; readonly id: "voice"; readonly group: "organization"; readonly label: "Voice calls"; readonly description: "What phone calls say, what each key press does, and the provider that places them."; readonly icon: "PhoneCall"; readonly routes: { readonly page: "home"; }; readonly keywords: readonly ["call", "phone", "sip", "twilio", "dtmf", "press 1" ...[len=13340 sha1=628fbd24ae44]
 ```
 

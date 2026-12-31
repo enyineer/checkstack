@@ -39,6 +39,17 @@ function memoryStore() {
       return true;
     },
     deleteInstall: async ({ entryId }) => void installs.delete(entryId),
+    changeInstall: async ({ entryId, change }) => {
+      const current = installs.get(entryId);
+      const next = change(current);
+      if (next === undefined) installs.delete(entryId);
+      else
+        installs.set(entryId, {
+          ...next,
+          entryId,
+          installedAt: current?.installedAt ?? new Date(),
+        });
+    },
     reportPod: async ({ podId, podLabel, entryId, status, cpuCores, arch }) => {
       const at = pods.findIndex(
         (row) => row.podId === podId && row.entryId === entryId,
@@ -51,6 +62,7 @@ function memoryStore() {
         reason: status.state === "failed" ? status.reason : null,
         progress:
           status.state === "installing" ? (status.progress ?? null) : null,
+        packs: status.packs ?? null,
         cpuCores,
         arch,
         updatedAt: new Date(),

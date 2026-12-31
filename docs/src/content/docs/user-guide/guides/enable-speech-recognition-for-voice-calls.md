@@ -1,20 +1,44 @@
 ---
 title: "Enable speech recognition for voice calls"
-description: "Download the speech model once so voice calls understand spoken answers, and check what the assistant in calls needs."
+description: "Add language packs so voice calls understand spoken answers, and choose between TinyASR and Whisper."
 ---
 
-Voice calls can listen to a spoken answer ("yes, I'm on it") as well as key presses. Checkstack recognizes speech **on your own server** with Whisper, a small program that runs next to Checkstack. The program ships in the Checkstack image. This page is about the **Whisper** card under [Voices](/checkstack/user-guide/guides/choose-speech-providers-for-voice-calls/), where you can also choose other engines. The speech **model** (150 or 490 MB, your choice) does not, so you install it once from that card. Nothing is sent to a cloud speech service.
+Voice calls can listen to a spoken answer ("yes, I'm on it") as well as key presses. Checkstack recognizes speech **on your own server**. Nothing is sent to a cloud speech service. The programs ship in the Checkstack image; the speech models do not, so you install them once under [Voices](/checkstack/user-guide/guides/choose-speech-providers-for-voice-calls/).
 
-Until you enable it, nothing breaks: **Listen** steps in your call flows fall back to key presses, exactly like **Ask for a key**.
+Until you do, nothing breaks: **Listen** steps in your call flows fall back to key presses, exactly like **Ask for a key**.
+
+## Which one to choose
+
+| | **TinyASR** (recommended) | **Whisper** |
+|---|---|---|
+| Speed | Understands while the person speaks, so the reaction comes right after they stop. One CPU core is enough. | Starts when the person has stopped. One to several seconds. |
+| Languages | 75, in packs of 30 to 40 MB. Add only the ones you need. | English, or one large model for many languages. |
+| English product names | Often misheard | Better |
+| Memory | About 100 MB per language pack while calls run | 250 to 900 MB |
+
+You can install both. Where a TinyASR pack for the language of a call is installed, it is used; Whisper answers the other languages. To use another one for a language, choose it under **Default for spoken answers**. If you already use Whisper, nothing changes until you add a language pack.
 
 ## Before you start
 
 - You need the permission to manage phone providers (administrators have it).
-- The server needs 150 MB (base model) or 500 MB (small model) of free space in its **data volume** (`CHECKSTACK_DATA_DIR`, `/app/data` in the container image). The model is stored in `voice/engines/whisper-cpp/` below it. Keep that directory on a volume so a restart or an upgrade does not download the model again.
-- The server must reach `huggingface.co` once to download the model.
-- Speech recognition uses CPU while somebody speaks. At most two transcriptions run at the same time per instance and the others wait briefly, then the answer counts as not heard.
+- The server needs free space in its **data volume** (`CHECKSTACK_DATA_DIR`, `/app/data` in the container image): about 50 MB per TinyASR language pack, 150 or 500 MB for Whisper. Keep that directory on a volume so a restart or an upgrade does not download the files again.
+- The server must reach `huggingface.co` once per download, or you [upload the files](/checkstack/user-guide/guides/choose-speech-providers-for-voice-calls/) yourself.
 
-## Choose a model
+## Add TinyASR language packs
+
+1. Open **Settings > Organization > Voice calls > Voices** and find the **TinyASR** card.
+2. If your call flows use languages whose pack is missing, click **Install ... language packs** at the top of the card.
+3. To add another language, search for it and click **Install** next to its pack. A pack can hold several languages, such as French and German.
+
+Each pack is added and removed on its own: **Uninstall** next to a pack removes only that one. Every server downloads its own copy, or one copy is shared through your storage for large files. The files come from the official `TelegramMessenger/TinyASR` repository on Hugging Face, pinned to one exact version, and each is checked against its SHA-256 checksum.
+
+The flow builder also offers the pack of a language when a flow in that language listens to spoken answers.
+
+If the card says **A program is missing on this server**, this installation has no `checkstack-tinyasr` (a custom image, or a development machine). Build it from `plugins/speech-tinyasr-backend/native` and set `TINYASR_PATH` to the binary.
+
+## Whisper
+
+### Choose a model
 
 | Model | Size | Needs | Trade-off |
 |---|---|---|---|
@@ -24,7 +48,7 @@ Until you enable it, nothing breaks: **Listen** steps in your call flows fall ba
 | **Whisper small, many languages** | 488 MB | about 4 free CPU cores | Needed for German calls, more accurate with names. |
 | **Whisper small, many languages, compressed** | 190 MB | about 4 free CPU cores | The same results as small in our test, with a smaller download and about 600 MB of RAM instead of 900 MB. |
 
-### German calls
+#### German calls
 
 The English-only models cannot understand German. For a German call flow with a **Listen** step, choose a model for many languages. One such model serves your English flows too. On English it can be a little less accurate than the English-only model of the same size.
 
@@ -35,7 +59,7 @@ The page marks the model that fits the CPU of your server with **Recommended for
 > [!NOTE]
 > Several pods: the choice is shared by all of them. Every pod keeps its own copy of the model on its own data volume and downloads it by itself when it lacks it (also a pod that joins later), so a call on any pod can transcribe once that pod has its copy. If all pods mount the same data volume, one download is enough. The settings page shows how many instances are ready ("Ready on 2 of 3 instances") and what the others are doing. The page also reads the CPU limit of the container, not the cores of the machine, to recommend a model. The limit is read from the cgroup the server process runs in and its parents (the tightest quota wins), so a limit set on a Kubernetes pod or a parent cgroup is honored too. A pod that shuts down cleanly removes its own entry from the list; one that disappears without warning is dropped after 90 seconds.
 
-## Enable it
+### Install Whisper
 
 1. Open **Settings > Organization > Voice calls > Voices** and find the **Whisper** card.
 2. Pick a model under **Speech model**.
@@ -74,4 +98,5 @@ Calls are metered like the AI chat. The **spend cap** of the chosen connection (
 | The status is **Failed** and the page names a server error or a network error | The server cannot reach `huggingface.co`. Allow it in the firewall or proxy, then wait: servers retry every minute. |
 | Listen steps still use keys after **Ready** | Reload the builder; the notice reads the current status. Check the test call timeline for `heard` lines. |
 | People wait a long time for a reaction | The model is too heavy for the server. Choose the base model, or raise **Time to hear the answer** of the node if answers are cut off. |
+| A German word like "weiterleiten" is not matched | TinyASR may write it as two words; a phrase that is one long word matches them. Phrases of several short words must be said as written. |
 | People are often not understood | Add the words they really say to the phrases of the spoken answers; they also help recognition. Line noise and speakerphones reduce accuracy. |

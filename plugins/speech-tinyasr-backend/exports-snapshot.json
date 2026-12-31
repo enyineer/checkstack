@@ -1,0 +1,23 @@
+{
+  "package": "@checkstack/speech-tinyasr-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "PREFERRED_PACKS": "const",
+      "TINYASR_ENTRY_ID": "const",
+      "TINYASR_LIBRARY_PACKS": "const",
+      "TINYASR_MISSING_REASON": "const",
+      "TINYASR_MODEL_REVISION": "const",
+      "TINYASR_PACKS": "const",
+      "TINYASR_PACK_MISSING_REASON": "const",
+      "TINYASR_VAD_ARTIFACT_ID": "const",
+      "TinyasrEngineOptions": "interface",
+      "createTinyasrEngine": "function",
+      "default": "const",
+      "locateTinyasr": "const",
+      "pluginMetadata": "const",
+      "tinyasrEntry": "const"
+    }
+  },
+  "patterns": []
+}

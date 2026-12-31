@@ -152,7 +152,7 @@ const KNOWN_CALL_OUTCOMES: readonly ["acknowledge", "escalate", "decline", "time
 
 ### KNOWN_SPEECH_ARTIFACT_KINDS
 ```ts
-const KNOWN_SPEECH_ARTIFACT_KINDS: readonly ["file", "apk", "tar.gz"]
+const KNOWN_SPEECH_ARTIFACT_KINDS: readonly ["file", "apk", "tar.gz", "gz"]
 ```
 
 ### KnownAudioFormat
@@ -237,7 +237,7 @@ const SpeechArtifactKindSchema: z.ZodString
 
 ### SpeechArtifactSchema
 ```ts
-const SpeechArtifactSchema: z.ZodObject<{ id: z.ZodString; kind: z.ZodString; sources: z.ZodRecord<z.ZodString, z.ZodObject<{ url: z.ZodString; sha256: z.ZodString; size: z.ZodNumber; }, z.core.$strip>>; license: z.ZodObject<{ spdx: z.ZodString; url: z.ZodOptional<z.ZodString>; }, z.core.$strip>; fileName: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+const SpeechArtifactSchema: z.ZodObject<{ id: z.ZodString; kind: z.ZodString; sources: z.ZodRecord<z.ZodString, z.ZodObject<{ url: z.ZodString; sha256: z.ZodString; size: z.ZodNumber; }, z.core.$strip>>; license: z.ZodObject<{ spdx: z.ZodString; url: z.ZodOptional<z.ZodString>; }, z.core.$strip>; label: z.ZodOptional<z.ZodString>; fileName: z.ZodOptional<z.ZodString>; unpackedBytes: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>
 ```
 
 ### SpeechArtifactSource
@@ -272,7 +272,7 @@ type SpeechLibraryEntry = z.infer<typeof SpeechLibraryEntrySchema>;
 
 ### SpeechLibraryEntrySchema
 ```ts
-const SpeechLibraryEntrySchema: z.ZodObject<{ meta: z.ZodObject<{ id: z.ZodString; kind: z.ZodEnum<{ both: "both"; tts: "tts"; stt: "stt"; }>; summary: z.ZodString; requirements: z.ZodObject<{ cpuCores: z.ZodNumber; recommendedCpuCores: z.ZodOptional<z.ZodNumber>; ramMb: z.ZodNumber; diskMb: z.ZodNumber; gpu: z.ZodEnum<{ required: "required"; none: "none"; recommended: "recommended"; }>; arches: z ...[len=3525 sha1=24a1eeaa478f]
+const SpeechLibraryEntrySchema: z.ZodObject<{ meta: z.ZodObject<{ id: z.ZodString; kind: z.ZodEnum<{ both: "both"; tts: "tts"; stt: "stt"; }>; summary: z.ZodString; requirements: z.ZodObject<{ cpuCores: z.ZodNumber; recommendedCpuCores: z.ZodOptional<z.ZodNumber>; ramMb: z.ZodNumber; diskMb: z.ZodNumber; gpu: z.ZodEnum<{ required: "required"; none: "none"; recommended: "recommended"; }>; arches: z ...[len=3834 sha1=262989d053cd]
 ```
 
 ### SpeechLibraryExtensionPoint
@@ -290,6 +290,16 @@ interface SpeechLibraryRegisterArgs { entry: SpeechLibraryEntry; engineProblem?:
 interface SpeechLibraryRegistration { localFiles(): Promise<Record<string, string> | undefined>; localProgram(): Promise<SpeechProgram | undefined>; localProgramOf(args: { entryId: string; }): Promise<SpeechProgram | undefined>; connection(): Promise<SpeechConnection | undefined>; }
 ```
 
+### SpeechPack
+```ts
+type SpeechPack = z.infer<typeof SpeechPackSchema>;
+```
+
+### SpeechPackSchema
+```ts
+const SpeechPackSchema: z.ZodObject<{ id: z.ZodString; label: z.ZodString; languages: z.ZodArray<z.ZodString>; artifactIds: z.ZodArray<z.ZodString>; preferredFor: z.ZodDefault<z.ZodArray<z.ZodString>>; }, z.core.$strip>
+```
+
 ### SpeechPlatform
 ```ts
 type SpeechPlatform = z.infer<typeof SpeechPlatformSchema>;
@@ -305,9 +315,24 @@ const SpeechPlatformSchema: z.ZodString
 interface SpeechProgram { command: string; env: Record<string, string>; }
 ```
 
+### SpeechStream
+```ts
+interface SpeechStream { push(args: { audio: Uint8Array; }): void; finish(): Promise<SpeechTranscript>; abort(): void; }
+```
+
+### SpeechStreamListeners
+```ts
+interface SpeechStreamListeners { onPartial?: (args: { text: string; }) => void; onEndOfTurn?: (args: { atMs: number; }) => void; }
+```
+
+### SpeechStreamRequest
+```ts
+type SpeechStreamRequest = Omit<TranscribeRequest, "audio"> & SpeechStreamListeners & { signal: AbortSignal; };
+```
+
 ### SpeechToTextEngine
 ```ts
-interface SpeechToTextEngine { id: string; label: Text; description?: Text; libraryEntryId?: string; precedence?: number; locales?: readonly string[]; inputFormats?: readonly AudioFormat[]; understands?(args: { locale: string; }): Promise<boolean>; checkAvailable(): Promise<EngineAvailability>; transcribe(args: TranscribeRequest & { signal?: AbortSignal; }): Promise<SpeechTranscript>; }
+interface SpeechToTextEngine { id: string; label: Text; description?: Text; libraryEntryId?: string; precedence?: number; locales?: readonly string[]; inputFormats?: readonly AudioFormat[]; understands?(args: { locale: string; }): Promise<boolean>; checkAvailable(): Promise<EngineAvailability>; transcribe(args: TranscribeRequest & { signal?: AbortSignal; }): Promise<SpeechTranscript>; openStream?(args: SpeechStreamRequest): Promise<SpeechStream>; prepare?(args: { locale: string; }): Promise<void>; }
 ```
 
 ### SpeechToTextEngineExtensionPoint
@@ -317,7 +342,7 @@ interface SpeechToTextEngineExtensionPoint { register(engine: SpeechToTextEngine
 
 ### SpeechTranscriber
 ```ts
-interface SpeechTranscriber { available(): Promise<boolean>; transcribe(args: TranscribeRequest & { timeoutMs?: number; }): Promise<SpeechTranscript | undefined>; }
+interface SpeechTranscriber { available(args?: { locale?: string; }): Promise<boolean>; transcribe(args: TranscribeRequest & { timeoutMs?: number; }): Promise<SpeechTranscript | undefined>; openStream?(args: Omit<TranscribeRequest, "audio"> & SpeechStreamListeners): TranscriberStream; prepare?(args: { locale: string; }): Promise<void>; }
 ```
 
 ### SpeechTranscript
@@ -363,6 +388,11 @@ const TextSchema: z.ZodCustom<Text, Text>
 ### TranscribeRequest
 ```ts
 interface TranscribeRequest { audio: Uint8Array; format: AudioFormat; locale: string; hints?: readonly string[]; }
+```
+
+### TranscriberStream
+```ts
+interface TranscriberStream { push(args: { audio: Uint8Array; }): void; finish(args?: { timeoutMs?: number; }): Promise<SpeechTranscript | undefined>; abort(): void; }
 ```
 
 ### TranscriptSegment
@@ -448,6 +478,11 @@ function createCallSpeech({ tts, flow, nodes, locale, signal, graceMs, queue, re
 ### createPreparationQueue
 ```ts
 function createPreparationQueue({ limit }: { limit: number; }): { add({ job, first }: { job: () => Promise<void>; first?: boolean; }): void; hold(): () => void; isHeld: () => boolean; whenFree: () => Promise<void>; }
+```
+
+### createStreamingUpsampler
+```ts
+function createStreamingUpsampler({ sourceRate, targetRate, }: { sourceRate: number; targetRate: number; }): { push(args: { samples: Int16Array; }): Int16Array; flush(): Int16Array; }
 ```
 
 ### currentSpeechPlatform

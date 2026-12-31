@@ -530,6 +530,7 @@ export function createVoiceRouter(
           userId: callerId({ context }),
           acknowledgeLicense: input.acknowledgeLicense,
           variantId: input.variantId,
+          packIds: input.packIds,
         });
         return { success: true };
       },
@@ -539,17 +540,28 @@ export function createVoiceRouter(
       // Blocked (not just warned) when this is the last working voice of an active call provider.
       const activeId = await providerConfig.getActiveId();
       const { entries } = await deps.library.list();
+      // Removing some of an entry's packs leaves it in place.
+      const packs = entries.find((entry) => entry.meta.id === input.entryId)
+        ?.packs;
+      const removesAll =
+        input.packIds === undefined ||
+        !(packs ?? []).some(
+          (pack) => pack.installed && !input.packIds?.includes(pack.id),
+        );
       const decision = evaluateSpeechUninstall({
         entries,
         entryId: input.entryId,
         activeProviderUsesPlatformSpeech:
-          usesPlatformSpeech(activeId),
+          removesAll && usesPlatformSpeech(activeId),
       });
       if (!decision.allowed)
         throw new ORPCError("BAD_REQUEST", {
           message: decision.message ?? "This engine is still needed.",
         });
-      await deps.library.uninstall({ entryId: input.entryId });
+      await deps.library.uninstall({
+        entryId: input.entryId,
+        packIds: input.packIds,
+      });
       return { success: true };
     }),
 

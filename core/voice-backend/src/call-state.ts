@@ -79,9 +79,12 @@ type SpeechCallEvent = Extract<CallEvent, { type: "speech" }>;
 function heardDetail({ event }: { event: SpeechCallEvent }): string {
   const heard = `heard "${event.text.slice(0, MAX_HISTORY_CALLER_CHARS)}"`;
   const took = event.timing?.recognitionMs;
-  return took === undefined
-    ? heard
-    : `${heard} (speech recognition took ${seconds(took)})`;
+  if (took === undefined) return heard;
+  // What the caller waited for: the pause that ended the answer, then the engine.
+  const silence = event.timing?.silenceMs;
+  return silence === undefined
+    ? `${heard} (speech recognition took ${seconds(took)})`
+    : `${heard} (understood ${seconds(silence + took)} after the last word, speech recognition took ${seconds(took)} of that)`;
 }
 
 /** What the assistant did with an answer, in words for the call's timeline. */

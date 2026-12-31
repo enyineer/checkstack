@@ -1455,6 +1455,89 @@
                     "null"
                   ]
                 },
+                "packs": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "maxLength": 64,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "installed": {
+                        "type": "boolean"
+                      },
+                      "label": {
+                        "maxLength": 160,
+                        "type": "string"
+                      },
+                      "languages": {
+                        "items": {
+                          "maxLength": 35,
+                          "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$",
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "servers": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "label": {
+                              "type": "string"
+                            },
+                            "progress": {
+                              "maximum": 1,
+                              "minimum": 0,
+                              "type": "number"
+                            },
+                            "reason": {
+                              "type": "string"
+                            },
+                            "state": {
+                              "enum": [
+                                "not_installed",
+                                "installing",
+                                "ready",
+                                "failed"
+                              ],
+                              "type": "string"
+                            },
+                            "thisServer": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "label",
+                            "thisServer",
+                            "state"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "sizeBytes": {
+                        "maximum": 9007199254740991,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "suggested": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "label",
+                      "languages",
+                      "sizeBytes",
+                      "installed",
+                      "suggested",
+                      "servers"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
                 "pods": {
                   "items": {
                     "additionalProperties": false,
@@ -1774,6 +1857,7 @@
                 "pods",
                 "downloadBytes",
                 "variants",
+                "packs",
                 "voices",
                 "speedRange",
                 "speed",
@@ -1859,6 +1943,17 @@
             ],
             "type": "object"
           },
+          "recommendedRecognitionId": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "recommendedVoiceId": {
             "anyOf": [
               {
@@ -1895,7 +1990,8 @@
           "entries",
           "storage",
           "preferences",
-          "recommendedVoiceId"
+          "recommendedVoiceId",
+          "recommendedRecognitionId"
         ],
         "type": "object"
       }
@@ -2039,6 +2135,16 @@
             "maxLength": 64,
             "minLength": 1,
             "type": "string"
+          },
+          "packIds": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "type": "array"
           },
           "variantId": {
             "maxLength": 64,
@@ -3596,6 +3702,16 @@
             "maxLength": 64,
             "minLength": 1,
             "type": "string"
+          },
+          "packIds": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "type": "array"
           }
         },
         "required": [

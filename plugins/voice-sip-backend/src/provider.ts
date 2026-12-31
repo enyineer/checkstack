@@ -190,6 +190,9 @@ async function runCall({
     `Call ${request.callId}: dialing via ${describeConfig({ config })}`,
   );
 
+  // Load the speech recognition while the phone rings.
+  void speech.stt.prepare?.({ locale: request.locale })?.catch(() => {});
+
   let result: DialResult;
   try {
     result = await dial({

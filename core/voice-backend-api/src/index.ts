@@ -64,6 +64,7 @@ export {
   parseWavPcm16,
   pcm16ToBytes,
   resamplePcm16,
+  createStreamingUpsampler,
   type Pcm16,
 } from "./audio";
 export { effectiveCpuCount } from "./cpu-count";
@@ -101,6 +102,8 @@ export {
   type SpeechProgram,
   type SpeechVariant,
   SpeechVariantSchema,
+  type SpeechPack,
+  SpeechPackSchema,
   type SpeechVoice,
   SpeechVoiceSchema,
   TextSchema,
@@ -474,6 +477,46 @@ export interface SpeechToTextEngine {
   transcribe(
     args: TranscribeRequest & { signal?: AbortSignal },
   ): Promise<SpeechTranscript>;
+  /**
+   * Optional: recognize WHILE the person speaks, so the text is ready when they
+   * stop. An engine without it, and a stream that fails, is answered by
+   * `transcribe` with the whole recording; the platform keeps the audio.
+   */
+  openStream?(args: SpeechStreamRequest): Promise<SpeechStream>;
+  /**
+   * Optional: get ready for a call in this language (start a process, load a
+   * model). Called when a call is about to be placed; it must be safe to repeat.
+   */
+  prepare?(args: { locale: string }): Promise<void>;
+}
+
+/** What a live recognition reports while audio is pushed. */
+export interface SpeechStreamListeners {
+  /** The words heard so far (they may still change). */
+  onPartial?: (args: { text: string }) => void;
+  /**
+   * The speaker seems to have finished what they were saying. `atMs` is the
+   * position in the pushed audio this was judged at: audio after it may show
+   * they went on. An engine only reports this when the words so far form a
+   * finished sentence.
+   */
+  onEndOfTurn?: (args: { atMs: number }) => void;
+}
+
+export type SpeechStreamRequest = Omit<TranscribeRequest, "audio"> &
+  SpeechStreamListeners & {
+    /** Aborting it ends the recognition and frees what it holds. */
+    signal: AbortSignal;
+  };
+
+/** One live recognition of one answer. */
+export interface SpeechStream {
+  /** Audio in the format the stream was opened with, in order. Never waits. */
+  push(args: { audio: Uint8Array }): void;
+  /** No more audio: the text of everything pushed. Rejects when the stream failed. */
+  finish(): Promise<SpeechTranscript>;
+  /** Throw it away. Safe to call more than once and after `finish`. */
+  abort(): void;
 }
 
 export interface SpeechToTextEngineExtensionPoint {
@@ -590,8 +633,11 @@ export const callConversationEngineExtensionPoint =
 
 /** What a provider receives to transcribe a spoken answer: engine-agnostic, bounded and never throwing. */
 export interface SpeechTranscriber {
-  /** Whether a speech engine is ready. A provider records audio only when it is. */
-  available(): Promise<boolean>;
+  /**
+   * Whether a speech engine is ready (for `locale` when given). A provider
+   * records audio only when it is.
+   */
+  available(args?: { locale?: string }): Promise<boolean>;
   /**
    * Transcribe the caller's answer. Undefined when no engine is ready or the
    * transcription failed or timed out: the provider then treats the answer as
@@ -603,6 +649,26 @@ export interface SpeechTranscriber {
       timeoutMs?: number;
     },
   ): Promise<SpeechTranscript | undefined>;
+  /**
+   * Recognize one answer while it is spoken: push the audio as it arrives, then
+   * `finish`. It works with every engine: one that cannot stream (or whose
+   * stream fails) transcribes the whole recording at `finish`, so nothing the
+   * caller said is lost. Absent on a transcriber without it: record the answer
+   * and call `transcribe`.
+   */
+  openStream?(
+    args: Omit<TranscribeRequest, "audio"> & SpeechStreamListeners,
+  ): TranscriberStream;
+  /** Get the engine of this language ready for a call that is about to start. */
+  prepare?(args: { locale: string }): Promise<void>;
+}
+
+/** The platform's side of one live recognition (see {@link SpeechTranscriber.openStream}). */
+export interface TranscriberStream {
+  push(args: { audio: Uint8Array }): void;
+  /** Like {@link SpeechTranscriber.transcribe}: undefined when the answer could not be recognized. */
+  finish(args?: { timeoutMs?: number }): Promise<SpeechTranscript | undefined>;
+  abort(): void;
 }
 
 /** What a provider receives to let the assistant decide about a transcript. */

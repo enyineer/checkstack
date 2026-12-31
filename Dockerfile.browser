@@ -141,6 +141,29 @@ RUN find node_modules \
   -prune -exec rm -rf {} +
 
 # Stage 3: Production Runtime
+# ---- checkstack-tinyasr: speech recognition on phone calls --------------------
+# Our own small program (plugins/speech-tinyasr-backend/native) around the
+# tinyasr library (Apache-2.0, pure Rust, no dependencies, no network or process
+# use). Only the sources are checked out, sparse and blob-filtered, because the
+# repository also holds hundreds of MB of models; those are install-on-request
+# library files. A static musl binary, so it runs in every runtime image. CPU
+# features are detected at run time, with a plain SSE2 (x86-64) baseline.
+FROM rust:1.92-alpine3.23 AS tinyasr-build
+ARG TINYASR_COMMIT=c2e03f26442ab2e4b9e14c3919a85eede2f86d84
+RUN apk add --no-cache git musl-dev && \
+  git init -q /build/tinyasr && cd /build/tinyasr && \
+  git remote add origin https://github.com/dkaraush/tinyasr && \
+  git sparse-checkout set --no-cone /Cargo.toml /LICENSE /src/ /include/ && \
+  git fetch -q --depth 1 --filter=blob:none origin "$TINYASR_COMMIT" && \
+  git checkout -q FETCH_HEAD && \
+  test "$(git rev-parse HEAD)" = "$TINYASR_COMMIT"
+COPY plugins/speech-tinyasr-backend/native /build/native
+RUN cd /build/native && cargo build --release --locked && \
+  mkdir -p /tinyasr/bin /tinyasr/licenses && \
+  cp target/release/checkstack-tinyasr /tinyasr/bin/ && \
+  cp /build/tinyasr/LICENSE /tinyasr/licenses/tinyasr-LICENSE && \
+  cp licenses/NOTICE licenses/silero-vad-LICENSE /tinyasr/licenses/
+
 # ---- whisper.cpp (MIT), built from the pinned source release -----------------
 # The Alpine `whisper.cpp` package is NOT used: it pulls ~65 packages into the
 # image, among them GPL-licensed codecs (x264, x265, xvidcore, libdvdread/nav/css
@@ -242,6 +265,10 @@ RUN echo "OS packages upgraded on ${APK_UPGRADE_DATE}" && \
 
 COPY --from=whisper-build /whisper /usr/local/lib/whisper
 RUN ln -s /usr/local/lib/whisper/whisper-cli /usr/local/bin/whisper-cli
+# checkstack-tinyasr (built in the tinyasr-build stage) with its license texts.
+# Only the program is in the image; language packs are install-on-request.
+COPY --from=tinyasr-build /tinyasr/bin/checkstack-tinyasr /usr/local/bin/checkstack-tinyasr
+COPY --from=tinyasr-build /tinyasr/licenses /usr/local/share/licenses/tinyasr
 
 # Copy from builder/production-deps
 COPY --from=production-deps /app/node_modules ./node_modules

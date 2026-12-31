@@ -787,6 +787,9 @@
       "path": "./plugins/speech-openai-compatible-backend"
     },
     {
+      "path": "./plugins/speech-tinyasr-backend"
+    },
+    {
       "path": "./plugins/speech-whisper-backend"
     },
     {

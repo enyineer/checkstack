@@ -34,9 +34,17 @@ export function speechFileTitle({
   }
   const variant = entry.variants?.find((v) => v.artifactId === artifact.id);
   if (variant !== undefined) return resolveText(variant.label);
+  const pack = entry.packs?.find((item) =>
+    item.artifactIds.includes(artifact.id),
+  );
+  if (pack !== undefined) return `${entry.meta.label}: ${pack.label}`;
+  if (artifact.label !== undefined) {
+    return `${entry.meta.label}: ${artifact.label}`;
+  }
   const known = MODEL_FILES[artifact.id];
   if (known !== undefined) return known;
-  if (artifact.kind === "file") return `Data file ${artifact.id}`;
+  if (artifact.kind === "file" || artifact.kind === "gz")
+    return `Data file ${artifact.id}`;
   return artifact.id === entry.meta.id
     ? `${entry.meta.label} program`
     : `Library ${artifact.id}`;

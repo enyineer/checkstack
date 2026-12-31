@@ -35,12 +35,13 @@ function sourcesOf({
 }
 
 describe("speech engine plugins use only the voice contract", () => {
-  it("finds the engine plugins (flite, espeak, whisper, neural, openai-compatible)", () => {
+  it("finds the engine plugins (flite, espeak, tinyasr, whisper, neural, openai-compatible)", () => {
     expect(pluginDirs.map((dir) => path.basename(dir))).toEqual([
       "speech-espeak-backend",
       "speech-flite-backend",
       "speech-neural-backend",
       "speech-openai-compatible-backend",
+      "speech-tinyasr-backend",
       "speech-whisper-backend",
     ]);
   });

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { createReadStream, createWriteStream } from "node:fs";
 import {
   copyFile,
   link,
@@ -14,11 +15,15 @@ import {
   writeFile,
 } from "node:fs/promises";
 import path from "node:path";
+import { Transform } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { createGunzip } from "node:zlib";
 import { extractErrorMessage } from "@checkstack/common";
 import type { StorageNamespaceDefinition } from "@checkstack/storage-backend-api";
 import type { SpeechPlatform } from "@checkstack/voice-backend-api";
-import type { SpeechInstallPins } from "../schema";
+import type { SpeechInstallPins, SpeechPackReport } from "../schema";
 import { extractArchive, installDirectory } from "./archive";
+import { z } from "zod";
 
 /**
  * The per-pod reconciler of the speech library.
@@ -74,14 +79,44 @@ export const ABANDONED_MS = 60 * 60_000;
 const HEARTBEAT_MS = 60_000;
 const STAMP_FILE = ".installed.json";
 
-export type PodEntryState =
+export type PodEntryState = (
   | { state: "installing"; progress: number | undefined }
   | { state: "ready" }
-  | { state: "failed"; reason: string };
+  | { state: "failed"; reason: string }
+) & {
+  /** Entries with packs: each pack's own state. */
+  packs?: Record<string, SpeechPackReport>;
+};
+
+export interface PackGroup {
+  id: string;
+  artifactIds: string[];
+}
 
 export interface DesiredEntry {
   entryId: string;
   pins: SpeechInstallPins;
+  /**
+   * The installed packs of an entry with packs. Such an entry is installed file
+   * by file into its folder, so adding or removing a pack leaves the others
+   * where they are and usable.
+   */
+  packs?: PackGroup[];
+}
+
+/** The packs of `pins`: every pack of the entry whose files are all pinned. */
+export function packGroupsOf({
+  packs,
+  pins,
+}: {
+  packs: readonly PackGroup[] | undefined;
+  pins: SpeechInstallPins;
+}): PackGroup[] | undefined {
+  if (!packs) return undefined;
+  const pinned = new Set(pins.artifacts.map((artifact) => artifact.id));
+  return packs
+    .filter((pack) => pack.artifactIds.every((id) => pinned.has(id)))
+    .map(({ id, artifactIds }) => ({ id, artifactIds: [...artifactIds] }));
 }
 
 /** Large-object storage as the reconciler uses it (a subset of the storage service). */
@@ -168,18 +203,87 @@ export function stampOf({
   return createHash("sha256").update(parts.join("|")).digest("hex");
 }
 
-async function readStamp({
+/** One file of a pack install, as the stamp records it. */
+const StampedFileSchema = z.object({ sha256: z.string(), name: z.string() });
+type StampedFiles = Record<string, z.infer<typeof StampedFileSchema>>;
+const StampSchema = z.object({
+  stamp: z.string().optional(),
+  files: z.record(z.string(), StampedFileSchema).optional(),
+});
+
+async function readStampFile({
   dir,
 }: {
   dir: string;
-}): Promise<string | undefined> {
+}): Promise<z.infer<typeof StampSchema> | undefined> {
   try {
-    const parsed = JSON.parse(
-      await readFile(path.join(dir, STAMP_FILE), "utf8"),
-    ) as { stamp?: string };
-    return parsed.stamp;
+    return StampSchema.parse(
+      JSON.parse(await readFile(path.join(dir, STAMP_FILE), "utf8")),
+    );
   } catch {
     return undefined;
+  }
+}
+
+const readStamp = async ({ dir }: { dir: string }) => {
+  const file = await readStampFile({ dir });
+  return file?.stamp;
+};
+
+/**
+ * The files of a pack install that are on this server now, by artifact id:
+ * those the stamp records and the folder still holds.
+ */
+export async function installedFilesOf({
+  voiceDir,
+  entryId,
+}: {
+  voiceDir: string;
+  entryId: string;
+}): Promise<Record<string, string>> {
+  const dir = entryDirOf({ voiceDir, entryId });
+  const stamped = await readStampFile({ dir });
+  const recorded = stamped?.files ?? {};
+  const present: Record<string, string> = {};
+  for (const [id, file] of Object.entries(recorded)) {
+    const target = path.join(dir, path.basename(file.name));
+    if (await stat(target).then((info) => info.isFile(), () => false))
+      present[id] = target;
+  }
+  return present;
+}
+
+/** Unpack one gzip file, refusing to write more than `limit` bytes. */
+export async function gunzipLimited({
+  source,
+  target,
+  limit,
+}: {
+  source: string;
+  target: string;
+  limit: number;
+}): Promise<void> {
+  let written = 0;
+  const bounded = new Transform({
+    transform(chunk: Buffer, _encoding, done) {
+      written += chunk.byteLength;
+      if (written > limit) {
+        done(new Error("The file unpacks to more than it may; refusing it."));
+      } else done(null, chunk);
+    },
+  });
+  try {
+    await pipeline(
+      createReadStream(source),
+      createGunzip(),
+      bounded,
+      createWriteStream(target),
+    );
+  } catch (error) {
+    await rm(target, { force: true });
+    throw isNoSpace(error)
+      ? new Error(noSpaceMessage(limit), { cause: error })
+      : error;
   }
 }
 
@@ -393,6 +497,214 @@ async function downloadUpstream({
   }
 }
 
+/** The name a single-file artifact is stored under. */
+const storedNameOf = (artifact: SpeechInstallPins["artifacts"][number]) =>
+  artifact.fileName ?? artifact.id;
+
+/** Download (or take) one artifact and unpack it into `staged`. */
+async function placeArtifact({
+  deps,
+  artifact,
+  staged,
+  onProgress,
+}: {
+  deps: ReconcilerDeps;
+  artifact: SpeechInstallPins["artifacts"][number];
+  staged: string;
+  onProgress: (received: number) => void;
+}): Promise<void> {
+  const source = artifact.sources[deps.platform]!;
+  const downloads = downloadsDirOf({ voiceDir: deps.voiceDir });
+  const file = path.join(downloads, `${source.sha256}.bin`);
+  // A hard link of this pod's own, so another pod removing the download
+  // cannot take it away halfway.
+  const own = path.join(staged, `.download-${source.sha256}`);
+  for (let attempt = 0; !(await claimDownload({ file, own, source })); ) {
+    if (++attempt > 3)
+      throw new Error(
+        "The downloaded file kept disappearing. It will be retried.",
+      );
+    await assertFreeSpace({
+      dir: staged,
+      needed: source.size + (artifact.unpackedBytes ?? 0),
+    });
+    await fetchArtifactFile({ deps, source, file, onProgress });
+  }
+  await rm(file, { force: true });
+  if (artifact.kind === "file") {
+    await rename(own, path.join(staged, storedNameOf(artifact)));
+  } else if (artifact.kind === "gz") {
+    await gunzipLimited({
+      source: own,
+      target: path.join(staged, storedNameOf(artifact)),
+      limit: artifact.unpackedBytes ?? 0,
+    });
+    await rm(own, { force: true });
+  } else {
+    if (artifact.kind !== "apk" && artifact.kind !== "tar.gz") {
+      throw new Error(
+        `"${artifact.id}" has the artifact kind "${artifact.kind}", which this version of Checkstack cannot unpack.`,
+      );
+    }
+    const archive = new Uint8Array(await readFile(own));
+    await rm(own, { force: true });
+    await extractArchive({
+      archive,
+      kind: artifact.kind,
+      destination: staged,
+    });
+  }
+}
+
+/** Write the stamp of a pack install, atomically. */
+async function writePackStamp({
+  dir,
+  files,
+  stamp,
+  podId,
+}: {
+  dir: string;
+  files: StampedFiles;
+  stamp: string;
+  podId: string;
+}): Promise<void> {
+  const temporary = path.join(dir, `${STAMP_FILE}.${podId}.tmp`);
+  await writeFile(
+    temporary,
+    JSON.stringify({ stamp, files, at: new Date().toISOString() }),
+  );
+  await rename(temporary, path.join(dir, STAMP_FILE));
+}
+
+/**
+ * Bring the folder of an entry with packs to its pins, one file at a time: the
+ * files already there stay (and stay usable), the files of removed packs go, and
+ * a pack that fails leaves the others installed.
+ */
+async function installPacks({
+  deps,
+  entry,
+  packs,
+  report,
+}: {
+  deps: ReconcilerDeps;
+  entry: DesiredEntry;
+  packs: PackGroup[];
+  report: (status: PodEntryState) => Promise<void>;
+}): Promise<PodEntryState> {
+  const { voiceDir, platform, podId } = deps;
+  const dir = entryDirOf({ voiceDir, entryId: entry.entryId });
+  await mkdir(dir, { recursive: true });
+  await mkdir(downloadsDirOf({ voiceDir }), { recursive: true });
+  const byId = new Map(entry.pins.artifacts.map((item) => [item.id, item]));
+  const present = await installedFilesOf({ voiceDir, entryId: entry.entryId });
+  const earlier = await readStampFile({ dir });
+  const recorded = earlier?.files ?? {};
+  const files: StampedFiles = {};
+  for (const [id, record] of Object.entries(recorded)) {
+    if (present[id] === undefined) continue;
+    if (byId.has(id)) files[id] = record;
+    else await rm(present[id], { force: true });
+  }
+  await writePackStamp({ dir, files, stamp: "", podId });
+
+  const current = (id: string) =>
+    files[id]?.sha256 === byId.get(id)?.sources[platform]?.sha256 &&
+    files[id] !== undefined;
+  const inPacks = new Set(packs.flatMap((pack) => pack.artifactIds));
+  const shared = [...byId.keys()].filter((id) => !inPacks.has(id));
+  const reports: Record<string, SpeechPackReport> = {};
+  for (const pack of packs) {
+    reports[pack.id] = [...shared, ...pack.artifactIds].every((id) =>
+      current(id),
+    )
+      ? { state: "ready" }
+      : { state: "installing", progress: 0 };
+  }
+  const total = [...byId.values()]
+    .filter((artifact) => !current(artifact.id))
+    .reduce((sum, artifact) => sum + (artifact.sources[platform]?.size ?? 0), 0);
+  let done = 0;
+  const overall = (extra: number): PodEntryState => ({
+    state: "installing",
+    progress: total === 0 ? 0 : Math.min(1, (done + extra) / total),
+    packs: structuredClone(reports),
+  });
+  await report(overall(0));
+
+  const staged = path.join(
+    enginesDirOf({ voiceDir }),
+    `.staging-${entry.entryId}-${podId}-${crypto.randomUUID().slice(0, 8)}`,
+  );
+  await mkdir(staged, { recursive: true });
+  const heartbeat = setInterval(() => {
+    const at = new Date();
+    void utimes(staged, at, at).catch(() => {});
+  }, HEARTBEAT_MS);
+  let lastReport = 0;
+  const now = deps.now ?? Date.now;
+  const fetchOne = async (id: string, packId?: string) => {
+    if (current(id)) return;
+    const artifact = byId.get(id)!;
+    const source = artifact.sources[platform];
+    if (!source) throw new Error(`"${id}" is not available for ${platform}.`);
+    await placeArtifact({
+      deps,
+      artifact,
+      staged,
+      onProgress: (received) => {
+        if (now() - lastReport < 1000) return;
+        lastReport = now();
+        if (packId !== undefined)
+          reports[packId] = {
+            state: "installing",
+            progress: Math.min(1, received / source.size),
+          };
+        void report(overall(received)).catch(() => {});
+      },
+    });
+    const name = storedNameOf(artifact);
+    await rename(path.join(staged, name), path.join(dir, name));
+    files[id] = { sha256: source.sha256, name };
+    done += source.size;
+    await writePackStamp({ dir, files, stamp: "", podId });
+  };
+  const reasons: string[] = [];
+  try {
+    let sharedProblem: string | undefined;
+    try {
+      for (const id of shared) await fetchOne(id);
+    } catch (error) {
+      sharedProblem = extractErrorMessage(error).slice(0, 500);
+      reasons.push(sharedProblem);
+    }
+    for (const pack of packs) {
+      try {
+        if (sharedProblem !== undefined) throw new Error(sharedProblem);
+        for (const id of pack.artifactIds) await fetchOne(id, pack.id);
+        reports[pack.id] = { state: "ready" };
+      } catch (error) {
+        const reason = extractErrorMessage(error).slice(0, 500);
+        reports[pack.id] = { state: "failed", reason };
+        if (sharedProblem === undefined) reasons.push(reason);
+      }
+      await report(overall(0));
+    }
+  } finally {
+    clearInterval(heartbeat);
+    await rm(staged, { recursive: true, force: true });
+  }
+  if (reasons.length > 0)
+    return { state: "failed", reason: reasons[0]!, packs: reports };
+  await writePackStamp({
+    dir,
+    files,
+    stamp: stampOf({ pins: entry.pins, platform }),
+    podId,
+  });
+  return { state: "ready", packs: reports };
+}
+
 /** Install one entry on this pod. Throws with a human reason on failure. */
 async function installEntry({
   deps,
@@ -427,46 +739,14 @@ async function installEntry({
   }, HEARTBEAT_MS);
   try {
     for (const artifact of entry.pins.artifacts) {
-      const source = artifact.sources[platform]!;
-      const file = path.join(
-        downloadsDirOf({ voiceDir }),
-        `${source.sha256}.bin`,
-      );
-      // A hard link of this pod's own, so another pod removing the download
-      // cannot take it away halfway.
-      const own = path.join(staged, `.download-${source.sha256}`);
-      for (let attempt = 0; !(await claimDownload({ file, own, source })); ) {
-        if (++attempt > 3)
-          throw new Error(
-            "The downloaded file kept disappearing. It will be retried.",
-          );
-        await assertFreeSpace({ dir: staged, needed: source.size });
-        await fetchArtifactFile({
-          deps,
-          source,
-          file,
-          onProgress: (received) =>
-            setProgress(Math.min(1, (done + received) / total)),
-        });
-      }
-      await rm(file, { force: true });
-      if (artifact.kind === "file") {
-        await rename(own, path.join(staged, artifact.fileName ?? artifact.id));
-      } else {
-        if (artifact.kind !== "apk" && artifact.kind !== "tar.gz") {
-          throw new Error(
-            `"${artifact.id}" has the artifact kind "${artifact.kind}", which this version of Checkstack cannot unpack.`,
-          );
-        }
-        const archive = new Uint8Array(await readFile(own));
-        await rm(own, { force: true });
-        await extractArchive({
-          archive,
-          kind: artifact.kind,
-          destination: staged,
-        });
-      }
-      done += source.size;
+      await placeArtifact({
+        deps,
+        artifact,
+        staged,
+        onProgress: (received) =>
+          setProgress(Math.min(1, (done + received) / total)),
+      });
+      done += artifact.sources[platform]!.size;
       setProgress(Math.min(1, done / total));
     }
     await writeFile(
@@ -622,8 +902,42 @@ export async function reconcileSpeechEngines({
         platform: deps.platform,
       })
     ) {
-      await deps.report({ entryId: entry.entryId, status: { state: "ready" } });
+      await deps.report({
+        entryId: entry.entryId,
+        status: {
+          state: "ready",
+          ...(entry.packs
+            ? {
+                packs: Object.fromEntries(
+                  entry.packs.map((pack) => [pack.id, { state: "ready" }]),
+                ),
+              }
+            : {}),
+        },
+      });
       result.ready.push(entry.entryId);
+      continue;
+    }
+    if (entry.packs) {
+      const report = (status: PodEntryState) =>
+        deps.report({ entryId: entry.entryId, status });
+      const status = await installPacks({
+        deps,
+        entry,
+        packs: entry.packs,
+        report,
+      }).catch((error: unknown): PodEntryState => ({
+        state: "failed",
+        reason: extractErrorMessage(error).slice(0, 500),
+      }));
+      await report(status);
+      if (status.state === "failed") {
+        result.failed.push({ entryId: entry.entryId, reason: status.reason });
+        log(`Speech engine ${entry.entryId} failed: ${status.reason}`);
+      } else {
+        result.ready.push(entry.entryId);
+        log(`Speech engine ${entry.entryId} installed.`);
+      }
       continue;
     }
     let lastReport = 0;

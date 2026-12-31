@@ -103,3 +103,59 @@ export function bytesToPcm16({ bytes }: { bytes: Uint8Array }): Int16Array {
   for (let i = 0; i < out.length; i++) out[i] = view.getInt16(i * 2, true);
   return out;
 }
+
+/**
+ * Upsample audio that arrives in pieces, with the same result as
+ * {@link resamplePcm16} over the whole: the sample before a piece boundary is
+ * held until the next one is known. `flush` returns what is still held.
+ */
+export function createStreamingUpsampler({
+  sourceRate,
+  targetRate,
+}: {
+  sourceRate: number;
+  targetRate: number;
+}): {
+  push(args: { samples: Int16Array }): Int16Array;
+  flush(): Int16Array;
+} {
+  if (targetRate < sourceRate) {
+    throw new Error("The streaming resampler only upsamples.");
+  }
+  const ratio = sourceRate / targetRate;
+  /** Input not yet consumed; `held[0]` is input sample number `dropped`. */
+  let held = new Int16Array(0);
+  let dropped = 0;
+  let produced = 0;
+
+  const emit = ({ final }: { final: boolean }): Int16Array => {
+    const total = dropped + held.length;
+    const limit = Math.floor(total / ratio);
+    const out: number[] = [];
+    while (produced < limit) {
+      const position = produced * ratio;
+      const j = Math.floor(position);
+      // The next input sample is needed to interpolate, unless this is the end.
+      if (!final && j + 1 >= total) break;
+      const a = held[j - dropped]!;
+      const b = held[Math.min(j + 1, total - 1) - dropped]!;
+      out.push(Math.round(a + (b - a) * (position - j)));
+      produced += 1;
+    }
+    const keepFrom = Math.min(Math.floor(produced * ratio), total);
+    held = held.slice(keepFrom - dropped);
+    dropped = keepFrom;
+    return Int16Array.from(out);
+  };
+
+  return {
+    push({ samples }) {
+      const joined = new Int16Array(held.length + samples.length);
+      joined.set(held);
+      joined.set(samples, held.length);
+      held = joined;
+      return emit({ final: false });
+    },
+    flush: () => emit({ final: true }),
+  };
+}

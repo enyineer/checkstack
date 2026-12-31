@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   ConfigureSpeechServerInputSchema,
   InstallSpeechEntryInputSchema,
+  UninstallSpeechEntryInputSchema,
   PreviewSpeechInputSchema,
   PreviewSpeechResultSchema,
   PronunciationInputSchema,
@@ -368,7 +369,7 @@ export const voiceContract = {
       label: "Install speech entry",
       effect: "destructive",
       description:
-        "Install a local speech engine from the speech library on every server. Only when the operator asks; a GPL entry needs the operator to acknowledge its license.",
+        "Install a local speech engine from the speech library on every server. Only when the operator asks; a GPL entry needs the operator to acknowledge its license. An engine with language packs (speech recognition) takes packIds: find them with {{tool:voice.getSpeechLibrary}}; without them the packs for the languages of the call flows are added.",
     },
   })
     .input(InstallSpeechEntryInputSchema)
@@ -391,10 +392,10 @@ export const voiceContract = {
       label: "Uninstall speech entry",
       effect: "destructive",
       description:
-        "Uninstall a speech engine or remove a speech server connection.",
+        "Uninstall a speech engine or remove a speech server connection. With packIds, remove only those language packs.",
     },
   })
-    .input(z.object({ entryId: z.string().min(1).max(64) }))
+    .input(UninstallSpeechEntryInputSchema)
     .output(z.object({ success: z.boolean() })),
 
   configureSpeechServer: proc({

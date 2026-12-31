@@ -27,6 +27,7 @@ You cannot remove the last working engine while such a provider is active: the r
 | **Flite** | Text to speech, English, robotic but tiny (fallback) | Installed on your servers | No |
 | **eSpeak NG** | Text to speech, 100+ languages | Installed on your servers (GPL-3.0, see below) | No |
 | **Kokoro (German)** | Text to speech, German, natural voice | Installed on your servers (about 320 MB, uses eSpeak NG) | No |
+| **TinyASR** | Speech recognition, 75 languages, understands while the person speaks | Installed on your servers (30 to 40 MB per language pack) | No |
 | **Whisper** | Speech recognition, English or many languages depending on the model | Installed on your servers (model download) | No |
 | **Your own speech server** | Both | Your own server with an OpenAI-compatible audio API | Only to your server |
 | **OpenAI audio API** | Both | API key | Yes, to OpenAI |

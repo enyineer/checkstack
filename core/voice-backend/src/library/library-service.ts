@@ -22,6 +22,7 @@ import {
   type SpeechConnection,
   type SpeechLibraryEntry,
   type SpeechLibraryRegisterArgs,
+  type SpeechPack,
   type SpeechPlatform,
   type SpeechProgram,
   type SpeechVariant,
@@ -36,6 +37,7 @@ import {
   type SpeechLibraryEntryMeta,
   type SpeechLibraryEntryStatus,
   type SpeechLibraryFile,
+  type SpeechLibraryPack,
   type SpeechLibraryPod,
   type SpeechLibraryVariant,
   type SpeechLibraryVoice,
@@ -45,7 +47,9 @@ import type { SpeechInstallPins, SpeechRemoteSettings } from "../schema";
 import { programOf } from "./program";
 import {
   entryDirOf,
+  installedFilesOf,
   isInstalledLocally,
+  packGroupsOf,
   reconcileSpeechEngines,
   type DesiredEntry,
   type PodEntryState,
@@ -153,19 +157,27 @@ function variantSetOf({ variant }: { variant: SpeechVariant }): string[] {
 export function pinsOf({
   entry,
   variantId,
+  packIds = [],
 }: {
   entry: SpeechLibraryEntry;
   variantId?: string;
+  /** An entry with packs: the packs to hold (its shared files come with them). */
+  packIds?: readonly string[];
 }): SpeechInstallPins {
   const variants = entry.variants ?? [];
-  const alternatives = new Set(
-    variants.flatMap((variant) => variantSetOf({ variant })),
-  );
-  const chosen = new Set(
-    variants
+  const packs = entry.packs ?? [];
+  const alternatives = new Set([
+    ...variants.flatMap((variant) => variantSetOf({ variant })),
+    ...packs.flatMap((pack) => pack.artifactIds),
+  ]);
+  const chosen = new Set([
+    ...variants
       .filter((variant) => variant.artifactId === variantId)
       .flatMap((variant) => variantSetOf({ variant })),
-  );
+    ...packs
+      .filter((pack) => packIds.includes(pack.id))
+      .flatMap((pack) => pack.artifactIds),
+  ]);
   return {
     artifacts: entry.artifacts
       .filter(
@@ -175,6 +187,9 @@ export function pinsOf({
         id: artifact.id,
         kind: artifact.kind,
         fileName: artifact.fileName,
+        ...(artifact.unpackedBytes === undefined
+          ? {}
+          : { unpackedBytes: artifact.unpackedBytes }),
         sources:
           artifact.sources as SpeechInstallPins["artifacts"][number]["sources"],
       })),
@@ -228,6 +243,74 @@ export function recommendedVariantOf({
     variants.find((variant) => cpuCount >= variant.minCpuCores) ??
     variants.at(-1)
   );
+}
+
+/** The ids of the packs an install holds. */
+export function installedPackIdsOf({
+  entry,
+  pins,
+}: {
+  entry: SpeechLibraryEntry;
+  pins: SpeechInstallPins | undefined;
+}): string[] {
+  if (!pins) return [];
+  return (
+    packGroupsOf({ packs: entry.packs, pins })?.map((pack) => pack.id) ?? []
+  );
+}
+
+const baseOf = (tag: string) => tag.split(/[-_]/)[0]!.toLowerCase();
+
+/** The pack offered first for a language: the one that prefers it, else the first that has it. */
+export function packForLanguage({
+  packs,
+  language,
+}: {
+  packs: readonly SpeechPack[];
+  language: string;
+}): SpeechPack | undefined {
+  const base = baseOf(language);
+  return (
+    packs.find((pack) =>
+      pack.preferredFor.some((tag) => baseOf(tag) === base),
+    ) ??
+    packs.find((pack) => pack.languages.some((tag) => baseOf(tag) === base))
+  );
+}
+
+/** The packs for a set of languages (those of the call flows); English when there is none. */
+export function suggestedPackIds({
+  packs,
+  languages,
+}: {
+  packs: readonly SpeechPack[];
+  languages: readonly string[];
+}): string[] {
+  const wanted = languages.length > 0 ? languages : ["en"];
+  return [
+    ...new Set(
+      wanted
+        .map((language) => packForLanguage({ packs, language })?.id)
+        .filter((id): id is string => id !== undefined),
+    ),
+  ];
+}
+
+/** The speech recognition entry offered with one click: the highest `recommendedRank` among those that only listen. */
+export function recommendedRecognitionOf({
+  entries,
+}: {
+  entries: readonly SpeechLibraryEntry[];
+}): string | null {
+  const ranked = entries
+    .filter(
+      (entry) =>
+        entry.meta.kind === "stt" &&
+        entry.meta.setup === "install" &&
+        entry.meta.recommendedRank !== undefined,
+    )
+    .toSorted((a, b) => b.meta.recommendedRank! - a.meta.recommendedRank!);
+  return ranked[0]?.meta.id ?? null;
 }
 
 /** The text to speech entry the "Install a voice" step offers: the highest `recommendedRank` of the entries' own metadata. */
@@ -309,8 +392,14 @@ export interface SpeechLibraryService {
     userId: string;
     acknowledgeLicense?: boolean;
     variantId?: string;
+    /** An entry with packs: the packs to add (the suggested ones when absent). */
+    packIds?: readonly string[];
   }): Promise<void>;
-  uninstall(args: { entryId: string }): Promise<void>;
+  /** With `packIds`: remove only those packs (the last one removes the entry). */
+  uninstall(args: {
+    entryId: string;
+    packIds?: readonly string[];
+  }): Promise<void>;
   configureRemote(args: {
     entryId: string;
     userId: string;
@@ -457,6 +546,7 @@ export function createSpeechLibraryService({
   providerNameOf = (_args) => {},
   testerOf = (_args) => {},
   speedRangeOf = (_args) => {},
+  flowLanguages = async () => [],
   config,
   secretValue,
   emitChanged,
@@ -488,6 +578,8 @@ export function createSpeechLibraryService({
   speedRangeOf?: (args: {
     entryId: string;
   }) => { min: number; max: number } | undefined;
+  /** The languages the call flows use: what the suggested packs are for. */
+  flowLanguages?: () => Promise<readonly string[]>;
   config: Pick<ConfigService, "get" | "set">;
   secretValue: (args: { name: string }) => Promise<string>;
   emitChanged: () => Promise<void>;
@@ -539,6 +631,10 @@ export function createSpeechLibraryService({
     const desired: DesiredEntry[] = local.map((row) => ({
       entryId: row.entryId,
       pins: row.pins,
+      packs: packGroupsOf({
+        packs: entries().find((entry) => entry.meta.id === row.entryId)?.packs,
+        pins: row.pins,
+      }),
     }));
     await reconcileSpeechEngines({
       deps: {
@@ -619,7 +715,11 @@ export function createSpeechLibraryService({
       const variant = entry.variants?.find(
         (candidate) => candidate.artifactId === artifactId,
       );
-      return variant ? resolveText(variant.label) : unknownName({ thing: "speech entry" });
+      if (variant) return resolveText(variant.label);
+      return (
+        entry.packs?.find((pack) => pack.artifactIds.includes(artifactId))
+          ?.label ?? unknownName({ thing: "speech entry" })
+      );
     };
     const bySha = new Map<string, Omit<SpeechLibraryFile, "uploaded">>();
     for (const artifact of entry.artifacts) {
@@ -743,6 +843,62 @@ export function createSpeechLibraryService({
     });
   }
 
+  /** The parts of an entry with packs: installed ones first, then suggested ones, each with every server's state. */
+  function packsOf({
+    entry,
+    row,
+    rows,
+    pods,
+    languages,
+  }: {
+    entry: SpeechLibraryEntry;
+    row: InstallRow | undefined;
+    rows: PodRow[];
+    pods: PodRow[];
+    languages: readonly string[];
+  }): SpeechLibraryPack[] {
+    const packs = entry.packs ?? [];
+    const installed = new Set(installedPackIdsOf({ entry, pins: row?.pins }));
+    const suggested = new Set(suggestedPackIds({ packs, languages }));
+    return packs
+      .map((pack) => ({
+        id: pack.id,
+        label: pack.label,
+        languages: [...pack.languages],
+        sizeBytes: pack.artifactIds.reduce(
+          (sum, id) =>
+            sum +
+            (entry.artifacts.find((artifact) => artifact.id === id)?.sources[
+              platform
+            ]?.size ?? 0),
+          0,
+        ),
+        installed: installed.has(pack.id),
+        suggested: suggested.has(pack.id),
+        servers: installed.has(pack.id)
+          ? pods.map((pod) => {
+              const report = rows.find((item) => item.podId === pod.podId)
+                ?.packs?.[pack.id];
+              return {
+                label: pod.podLabel,
+                thisServer: pod.podId === podId,
+                state: report?.state ?? ("not_installed" as const),
+                ...(report?.reason ? { reason: report.reason } : {}),
+                ...(report?.progress === undefined
+                  ? {}
+                  : { progress: report.progress }),
+              };
+            })
+          : [],
+      }))
+      .toSorted(
+        (a, b) =>
+          Number(b.installed) - Number(a.installed) ||
+          Number(b.suggested) - Number(a.suggested) ||
+          a.label.localeCompare(b.label),
+      );
+  }
+
   async function statusOf({
     entry,
     installs,
@@ -751,6 +907,7 @@ export function createSpeechLibraryService({
     storageReady,
     voiceChoices,
     speeds,
+    languages,
   }: {
     entry: SpeechLibraryEntry;
     installs: Map<string, InstallRow>;
@@ -759,6 +916,7 @@ export function createSpeechLibraryService({
     storageReady: boolean;
     voiceChoices: Record<string, string>;
     speeds: Record<string, Record<string, number>>;
+    languages: readonly string[];
   }): Promise<SpeechLibraryEntryStatus> {
     const { label, ...declared } = entry.meta;
     const meta: SpeechLibraryEntryMeta = { ...declared, name: label };
@@ -772,7 +930,12 @@ export function createSpeechLibraryService({
       cpuCount: cpuCount(),
     });
     const pinned =
-      row?.pins ?? pinsOf({ entry, variantId: variant?.artifactId });
+      row?.pins ??
+      pinsOf({
+        entry,
+        variantId: variant?.artifactId,
+        packIds: suggestedPackIds({ packs: entry.packs ?? [], languages }),
+      });
     const downloadBytes = pinned.artifacts.reduce(
       (sum, artifact) => sum + (artifact.sources[platform]?.size ?? 0),
       0,
@@ -812,6 +975,7 @@ export function createSpeechLibraryService({
           : {},
       downloadBytes,
       variants: variantsOf({ entry, row }),
+      packs: packsOf({ entry, row, rows, pods, languages }),
       files: await filesOf({ entry, storageReady }),
       ...(local ? await engineProblemOf({ entryId: meta.id }) : {}),
       pods: local
@@ -901,11 +1065,12 @@ export function createSpeechLibraryService({
 
   return {
     async list() {
-      const [installRows, allRows, storageState, prefs] = await Promise.all([
+      const [installRows, allRows, storageState, prefs, languages] = await Promise.all([
         store.listInstalls(),
         store.listPodRows({ now: new Date(now()) }),
         storage.state(),
         preferences(),
+        flowLanguages().catch(() => []),
       ]);
       const installs = new Map(installRows.map((row) => [row.entryId, row]));
       const pods = allRows
@@ -925,6 +1090,7 @@ export function createSpeechLibraryService({
             storageReady: storageState.state === "ready",
             voiceChoices: prefs.voices,
             speeds: prefs.speeds,
+            languages,
           }),
         ),
       );
@@ -933,10 +1099,19 @@ export function createSpeechLibraryService({
         storage: storageState,
         preferences: { tts: prefs.tts, stt: prefs.stt },
         recommendedVoiceId: recommendedVoiceOf({ entries: entries() }),
+        recommendedRecognitionId: recommendedRecognitionOf({
+          entries: entries(),
+        }),
       };
     },
 
-    async install({ entryId, userId, acknowledgeLicense, variantId }) {
+    async install({
+      entryId,
+      userId,
+      acknowledgeLicense,
+      variantId,
+      packIds,
+    }) {
       const entry = entryOf({ entryId });
       if (entry.meta.setup !== "install") {
         throw new ORPCError("BAD_REQUEST", {
@@ -944,6 +1119,15 @@ export function createSpeechLibraryService({
         });
       }
       const variants = entry.variants ?? [];
+      const packs = entry.packs ?? [];
+      const unknownPack = packIds?.find(
+        (id) => !packs.some((pack) => pack.id === id),
+      );
+      if (unknownPack !== undefined) {
+        throw new ORPCError("BAD_REQUEST", {
+          message: `Unknown ${entry.meta.label} language pack "${unknownPack}".`,
+        });
+      }
       if (variants.length === 0 && variantId !== undefined) {
         throw new ORPCError("BAD_REQUEST", {
           message: `"${entry.meta.label}" has no variants to choose from.`,
@@ -1020,6 +1204,48 @@ export function createSpeechLibraryService({
           licenseAcknowledgedAt: requiredRestrictive ? new Date(now()) : null,
         });
       }
+      if (packs.length > 0) {
+        const added =
+          packIds ??
+          suggestedPackIds({
+            packs,
+            languages: await flowLanguages().catch(() => []),
+          });
+        await store.changeInstall({
+          entryId,
+          change: (current) => {
+            const wanted = pinsOf({
+              entry,
+              packIds: [
+                ...installedPackIdsOf({ entry, pins: current?.pins }),
+                ...added,
+              ],
+            });
+            // Files already pinned keep their pin, so nothing is downloaded again.
+            const kept = new Map(
+              current?.pins.artifacts.map((item) => [item.id, item]),
+            );
+            return {
+              pins: {
+                artifacts: wanted.artifacts.map(
+                  (item) => kept.get(item.id) ?? item,
+                ),
+              },
+              settings: null,
+              installedBy: userId,
+              licenseAcknowledgedBy: restrictive
+                ? userId
+                : (current?.licenseAcknowledgedBy ?? null),
+              licenseAcknowledgedAt: restrictive
+                ? new Date(now())
+                : (current?.licenseAcknowledgedAt ?? null),
+            };
+          },
+        });
+        await emitChanged();
+        void reconcile();
+        return;
+      }
       const existing = await store.getInstall({ entryId });
       await store.upsertInstall({
         entryId,
@@ -1035,8 +1261,43 @@ export function createSpeechLibraryService({
       void reconcile();
     },
 
-    async uninstall({ entryId }) {
+    async uninstall({ entryId, packIds }) {
       const target = entryOf({ entryId });
+      if (packIds !== undefined) {
+        const packs = target.packs ?? [];
+        if (packs.length === 0) {
+          throw new ORPCError("BAD_REQUEST", {
+            message: `"${target.meta.label}" has no language packs.`,
+          });
+        }
+        await store.changeInstall({
+          entryId,
+          change: (current) => {
+            if (!current) return;
+            const left = installedPackIdsOf({
+              entry: target,
+              pins: current.pins,
+            }).filter((id) => !packIds.includes(id));
+            if (left.length === 0) return;
+            const keep = new Set(
+              pinsOf({ entry: target, packIds: left }).artifacts.map(
+                (item) => item.id,
+              ),
+            );
+            return {
+              ...current,
+              pins: {
+                artifacts: current.pins.artifacts.filter((item) =>
+                  keep.has(item.id),
+                ),
+              },
+            };
+          },
+        });
+        await emitChanged();
+        void reconcile();
+        return;
+      }
       // Another install whose variant runs this entry's program keeps it.
       const installed = await store.listInstalls();
       for (const row of installed) {
@@ -1256,6 +1517,14 @@ export function createSpeechLibraryService({
       if (!platform) return;
       const row = await store.getInstall({ entryId });
       if (!row) return;
+      // Packs: whatever of the pinned files is here, so one pack being added never stops another.
+      const entry = entries().find((candidate) => candidate.meta.id === entryId);
+      if (entry?.packs) {
+        const present = await installedFilesOf({ voiceDir, entryId });
+        const pinned = new Set(row.pins.artifacts.map((item) => item.id));
+        const usable = Object.entries(present).filter(([id]) => pinned.has(id));
+        return usable.length === 0 ? undefined : Object.fromEntries(usable);
+      }
       const pins = await pinsOnDisk({ entryId, pins: row.pins, platform });
       if (!pins) return;
       const root = entryDirOf({ voiceDir, entryId });
