@@ -18,12 +18,14 @@ export function createProviderHost({
   flowNodes,
   thinkingSound,
   fillerPhrasesEnabled,
+  bargeInEnabled,
 }: {
   calls: Pick<CallService, "getRecord" | "handleProviderEvent" | "respondToSpeech">;
   providerConfig: Pick<ProviderConfigService, "resolve">;
   flowNodes: FlowNodeRegistry;
   thinkingSound: () => Promise<boolean>;
   fillerPhrasesEnabled: () => Promise<boolean>;
+  bargeInEnabled: () => Promise<boolean>;
 }): VoiceProviderHost {
   return {
     flowNodes,
@@ -33,6 +35,11 @@ export function createProviderHost({
       if (!row || row.providerId !== providerId) return;
       if (!(await fillerPhrasesEnabled())) return;
       return fillerPhrases({ locale: row.locale });
+    },
+    async bargeIn({ providerId, callId }) {
+      const row = await calls.getRecord({ callId });
+      if (!row || row.providerId !== providerId) return false;
+      return bargeInEnabled();
     },
     async reportEvent({ providerId, event }) {
       const row = await calls.getRecord({ callId: event.callId });

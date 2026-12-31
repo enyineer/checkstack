@@ -1096,6 +1096,9 @@
       "output": {
         "additionalProperties": false,
         "properties": {
+          "bargeIn": {
+            "type": "boolean"
+          },
           "fillerPhrases": {
             "type": "boolean"
           },
@@ -1104,6 +1107,7 @@
           }
         },
         "required": [
+          "bargeIn",
           "thinkingSound",
           "fillerPhrases"
         ],
@@ -3642,6 +3646,9 @@
     "setCallSoundSettings": {
       "input": {
         "properties": {
+          "bargeIn": {
+            "type": "boolean"
+          },
           "fillerPhrases": {
             "type": "boolean"
           },
@@ -3655,6 +3662,9 @@
       "output": {
         "additionalProperties": false,
         "properties": {
+          "bargeIn": {
+            "type": "boolean"
+          },
           "fillerPhrases": {
             "type": "boolean"
           },
@@ -3663,6 +3673,7 @@
           }
         },
         "required": [
+          "bargeIn",
           "thinkingSound",
           "fillerPhrases"
         ],

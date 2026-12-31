@@ -86,6 +86,7 @@ export interface WebhookHandlerDeps {
     | "flowNodes"
     | "thinkingSound"
     | "fillerPhrases"
+    | "bargeIn"
   >;
   logger: WebhookLogger;
   now?: () => Date;
@@ -745,9 +746,14 @@ export function createWebhookHandler({
           logger.warn(
             `[voice-twilio] Call ${turn.callId}: event ${events.report.type} changed nothing`,
           );
+        const bargeIn = await host.bargeIn({
+          providerId: TWILIO_PROVIDER_ID,
+          callId: turn.callId,
+        });
         const body = commands
           ? renderTwiml({
               commands,
+              bargeIn,
               pickedUp: turn.turn === 0,
               flow: view.flow,
               voice: config.sayVoice,

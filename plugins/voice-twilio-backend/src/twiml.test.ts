@@ -179,7 +179,7 @@ describe("TwiML translation", () => {
     expect(again.commands.map((c) => c.type)).toEqual(["listen"]);
     expect(render({ flow, commands: again.commands })).toBe(
       `${HEAD}<Response>` +
-        `<Gather input="speech dtmf" numDigits="1" finishOnKey="" timeout="10" speechTimeout="auto" language="en-US" hints="acknowledge, I&apos;m on it, decline, no" action="https://cs.example/api/voice-twilio/hooks/gather?callId=c1&amp;turn=1&amp;step=say-it" method="POST">` +
+        `<Gather input="speech dtmf" bargeIn="false" numDigits="1" finishOnKey="" timeout="10" speechTimeout="auto" language="en-US" hints="acknowledge, I&apos;m on it, decline, no" action="https://cs.example/api/voice-twilio/hooks/gather?callId=c1&amp;turn=1&amp;step=say-it" method="POST">` +
         `<Say voice="Polly.Joanna" language="en-US">Say acknowledge or decline.</Say></Gather>` +
         `<Redirect method="POST">https://cs.example/api/voice-twilio/hooks/gather?callId=c1&amp;turn=1&amp;step=say-it&amp;timeout=1</Redirect>` +
         `</Response>`,
@@ -318,6 +318,79 @@ describe("TwiML translation", () => {
     expect(speechHints({ phrases: many }).length).toBeLessThanOrEqual(500);
     expect(speechHints({ phrases: ["yes, please", "yes, please", " "] })).toBe(
       "yes  please",
+    );
+  });
+});
+
+describe("speaking over a question", () => {
+  const listening = async ({
+    prompt,
+    bargeIn,
+  }: {
+    prompt: string;
+    bargeIn?: boolean;
+  }) => {
+    const flow = await compileCallFlow({
+      flow: {
+        id: "f",
+        graph: {
+          entryNodeId: "ask",
+          nodes: [
+            {
+              id: "ask",
+              type: "voice.listen",
+              prompt: { en: prompt },
+              timeoutSeconds: 5,
+              maxSeconds: 5,
+              mode: "keywords",
+              keys: ["1"],
+              intents: [
+                {
+                  id: "acknowledge",
+                  label: "Acknowledge",
+                  phrases: { en: ["acknowledge"] },
+                },
+              ],
+              maxRetries: 1,
+            },
+          ],
+          edges: [],
+        },
+      },
+      locale: "en",
+      variables: {},
+    });
+    return renderTwiml({
+      commands: [
+        {
+          type: "listen",
+          stepId: "ask",
+          prompt,
+          timeoutSeconds: 5,
+          maxSeconds: 5,
+        },
+      ],
+      flow,
+      actionUrl: () => "https://cs.example/a?x=1",
+      bargeIn,
+    });
+  };
+
+  it("is allowed where the prompt names no phrase of the step", async () => {
+    expect(await listening({ prompt: "What can I tell you?" })).not.toContain(
+      "bargeIn",
+    );
+  });
+
+  it("is off when the switch is off", async () => {
+    expect(
+      await listening({ prompt: "What can I tell you?", bargeIn: false }),
+    ).toContain('bargeIn="false"');
+  });
+
+  it("is off for a prompt whose echo would answer it", async () => {
+    expect(await listening({ prompt: "Say acknowledge." })).toContain(
+      'bargeIn="false"',
     );
   });
 });

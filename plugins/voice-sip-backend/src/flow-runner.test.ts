@@ -116,6 +116,8 @@ function fakeCall({ answers }: { answers: GatherResult[] }) {
       interrupted: new Promise<never>(() => {}),
       pressed: undefined,
       interject: async () => false,
+      hold: () => {},
+      resume: () => {},
       stop: async () => {},
     }),
     hangup: async () => {

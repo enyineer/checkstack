@@ -125,6 +125,24 @@ export const CallEventSchema = z.discriminatedUnion("type", [
     confidence: z.number().min(0).max(1),
     /** What the call assistant decided about the transcript (assistant mode only). */
     reply: SpeechReplySchema.optional(),
+    /** The part phrases are matched against when the turn has several parts (the latest one). */
+    matchText: z.string().max(2000).optional(),
+    /** How the turn went when the caller went on or spoke over the call. */
+    turn: z
+      .object({
+        /** How often the caller went on before the answer. */
+        continued: z.number().int().min(0).optional(),
+        /** Model requests stopped because the caller went on. */
+        stoppedRequests: z.number().int().min(0).optional(),
+        falseInterruptions: z.number().int().min(0).optional(),
+        /** Voice stopped interrupting the call for the rest of it (echo). */
+        bargeInOff: z.boolean().optional(),
+        /** The caller spoke over `said` and heard only `heard` of it. */
+        cutOff: z
+          .object({ said: z.string().max(2000), heard: z.string().max(2000) })
+          .optional(),
+      })
+      .optional(),
     /** How long the caller waited, for the call's timeline. */
     timing: z
       .object({

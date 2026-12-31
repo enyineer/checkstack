@@ -356,6 +356,10 @@ export default createBackendPlugin({
           if (!providerHost) throw hostNotReady();
           return providerHost.fillerPhrases(args);
         },
+        bargeIn: (args) => {
+          if (!providerHost) throw hostNotReady();
+          return providerHost.bargeIn(args);
+        },
         resolveConfig: (args) => {
           if (!providerHost) throw hostNotReady();
           return providerHost.resolveConfig(args);
@@ -756,6 +760,10 @@ export default createBackendPlugin({
           const sounds = await settings.get(callSoundSettings);
           return sounds.thinkingSound;
         };
+        const bargeInEnabled = async () => {
+          const sounds = await settings.get(callSoundSettings);
+          return sounds.bargeIn;
+        };
         const fillerPhrasesEnabled = async () => {
           const sounds = await settings.get(callSoundSettings);
           return sounds.fillerPhrases;
@@ -785,6 +793,7 @@ export default createBackendPlugin({
           conversationEngine: () => conversationEngine(),
           assistantConnectionId: () => assistantSettings.connectionId(),
           thinkingSoundEnabled,
+          bargeInEnabled,
           fillerPhrasesEnabled,
           enqueue: async ({ callId, jobId = callId, delaySeconds }) => {
             await placeCall.enqueue({
@@ -823,6 +832,7 @@ export default createBackendPlugin({
           flowNodes,
           thinkingSound: thinkingSoundEnabled,
           fillerPhrasesEnabled,
+          bargeInEnabled,
         });
 
         // A call whose provider never reported an end is failed, not left open,

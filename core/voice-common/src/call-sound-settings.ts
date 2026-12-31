@@ -7,6 +7,13 @@ import { voiceProviderManageRule } from "./access";
  * `voice` / `voice.call-sounds`).
  */
 export const CallSoundSettingsSchema = z.object({
+  bargeIn: field
+    .boolean({
+      label: "Let callers interrupt",
+      description:
+        "Callers may speak over an answer or a question, and the call stops to listen. Keys always work. What they add before an answer starts is always heard.",
+    })
+    .default(true),
   thinkingSound: field
     .boolean({
       label: "Sound while thinking",
@@ -27,20 +34,20 @@ export const callSoundSettings = defineSettings({
   id: "voice.call-sounds",
   version: 1,
   schema: CallSoundSettingsSchema,
-  default: { thinkingSound: true, fillerPhrases: true },
+  default: { thinkingSound: true, fillerPhrases: true, bargeIn: true },
   access: voiceProviderManageRule,
   names: { get: "getCallSoundSettings", update: "setCallSoundSettings" },
   ai: {
     get: {
       title: "Get call sound settings",
       description:
-        "Get whether phone calls play the quiet thinking sound, and say a short filler phrase (one moment, let me check), while an answer is being worked out.",
+        "Get whether phone calls play the quiet thinking sound and say a short filler phrase (one moment, let me check) while an answer is being worked out, and whether callers may interrupt by speaking (barge-in).",
     },
     update: {
       title: "Update call sound settings",
       effect: "mutate",
       description:
-        "Turn on or off the quiet thinking sound of phone calls (heard while an answer is transcribed and thought about) and the short filler phrase said first when the assistant takes a moment. The two are independent.",
+        "Turn on or off the quiet thinking sound of phone calls (heard while an answer is transcribed and thought about) and the short filler phrase said first when the assistant takes a moment, and whether callers may interrupt the call by speaking (barge-in). Each is independent.",
     },
   },
 });

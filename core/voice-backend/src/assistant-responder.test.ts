@@ -292,3 +292,36 @@ describe("createCallResponder", () => {
     expect(seen).toHaveLength(1);
   });
 });
+
+describe("a reply nobody wants anymore", () => {
+  it("aborts the request and reports nothing", async () => {
+    let seen: AbortSignal | undefined;
+    const logged: string[] = [];
+    const stopped = new AbortController();
+    const reply = createCallResponder({
+      engine: () => ({
+        ...engineReturning({ kind: "none" }),
+        respond: async ({ signal }) => {
+          seen = signal;
+          return new Promise(() => {});
+        },
+      }),
+      connectionId: async () => "conn",
+      flow,
+      variables: {},
+      locale: "en",
+      calleeUserId: "alice",
+      history: async () => [],
+      log: (message) => logged.push(message),
+    }).respond({
+      stepId: "ask",
+      transcript: "what is wrong",
+      signal: stopped.signal,
+    });
+    await Bun.sleep(5);
+    stopped.abort();
+    expect(await reply).toBeUndefined();
+    expect(seen?.aborted).toBe(true);
+    expect(logged).toEqual([]);
+  });
+});

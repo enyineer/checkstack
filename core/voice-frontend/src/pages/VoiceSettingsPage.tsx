@@ -67,7 +67,7 @@ const SettingsContent: React.FC = () => {
           <SettingsSection
             id="assistant"
             title="Assistant"
-            description="Which AI connection calls use to write speech and understand spoken answers, and the sound heard while it thinks."
+            description="Which AI connection calls use to write speech and understand spoken answers, what callers hear while it thinks and whether they may interrupt."
           >
             <AssistantSection />
             <CallSoundSection />

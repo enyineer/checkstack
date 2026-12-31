@@ -468,6 +468,26 @@ if (phrase?.audio) await play(phrase.audio);
 
 The phrases are prepared with the other fixed texts (`builtInTexts`), so a changed voice, speed, engine or pronunciation renders them again.
 
+## Turns and interruptions
+
+The rules are pure functions in `voice-common` (`turn-taking.ts`): `judgeHeard` (nothing, echo, backchannel or speech), `endsUnfinished`, `heardText` and their timing constants. A provider that plays audio itself applies them.
+
+On SIP, `ear.ts` overhears the caller while something else goes on, `turn.ts` (`awaitReply`) owns the wait from the end of the caller's words to the first word of the answer, and `barge-in.ts` says interruptible speech. A turn is reported with ONE `speech` event, only when it is over:
+
+```ts
+{
+  type: "speech",
+  text,        // everything said in the turn, in order
+  matchText,   // the latest part: phrases match against it
+  turn: { continued, stoppedRequests, falseInterruptions, bargeInOff, cutOff },
+}
+```
+
+`CallResponder.respond` takes a `signal`. It is aborted when the caller goes on, which stops the model request and every further lookup. `cutOff` shortens the history to what the caller heard (`CallHistoryEntry.interrupted`). `PlaceCallArgs.bargeIn` carries the **Let callers interrupt** setting; a provider that ignores it stays correct.
+
+> [!IMPORTANT]
+> Never act on the echo of the call's own words. Run `judgeHeard` with everything the call said lately over every utterance heard while, or right after, it talked. `echo.test.ts` proves it on a looped-back RTP stream.
+
 ## The voice notification strategy
 
 The plugin registers a `voice` notification strategy. A user saves a phone number or SIP address, and optionally a time zone, as their channel config. The form fills an empty time zone with the browser's (`field.timeZone` from `@checkstack/common`). The flow of a call is chosen in this order: the `callFlowId` the notification carries (an on-call escalation level sets it; `NotificationPayload.callFlowId` is an opaque string the strategy passes on as `requestedFlowId`), else the default flow of the responsible team (`NotificationPayload.teamId`, set by the plugin that sends the notification), else the global default, else the built-in text. An unknown or deleted `callFlowId` falls through to the defaults. The platform mints an acknowledge handle for every message to the channel; a key mapped to **acknowledge** resolves it through `directAcknowledgeServiceRef` from `@checkstack/notification-backend-api`, which runs the action as the person called, exactly like a chat button click after the chat account is linked.

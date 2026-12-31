@@ -280,3 +280,128 @@ describe("a conversation that goes on", () => {
     expect(next.state.status).toBe("done");
   });
 });
+
+describe("a German call with a continuation and an interruption", () => {
+  const at = new Date().toISOString();
+
+  it("keeps one caller entry per turn, what was heard of the answer, and notes on the timeline", async () => {
+    const flow = await compileCallFlow({
+      flow: {
+        id: "f",
+        graph: {
+          entryNodeId: "ask",
+          nodes: [
+            {
+              id: "ask",
+              type: "voice.listen",
+              prompt: { de: "Was möchten Sie wissen?" },
+              timeoutSeconds: 8,
+              maxSeconds: 8,
+              mode: "assistant",
+              keys: ["1"],
+              intents: [
+                {
+                  id: "acknowledge",
+                  label: "Acknowledge",
+                  phrases: { de: ["ich übernehme"] },
+                },
+              ],
+              maxRetries: 4,
+            },
+            { id: "ack", type: "voice.action", action: "acknowledge" },
+          ],
+          edges: [
+            { from: { nodeId: "ask", port: "intent:acknowledge" }, to: "ack" },
+          ],
+        },
+      },
+      locale: "de",
+      variables: {},
+      nodes,
+    });
+    const answer = "Jellyfin antwortet mit 503. Seit zwölf Uhr steigen die Fehler.";
+    let state = initialInterpreterState();
+    let record: CallStateInput = {
+      status: "placing",
+      outcome: null,
+      digits: [],
+      timeline: [],
+      interpreterState: initialInterpreterState(),
+      compiledFlow: flow,
+    };
+    const local = (event: InterpreterEvent) => {
+      state = interpretCall({ flow, state, event, nodes }).state;
+    };
+    const report = (event: CallEvent) => {
+      record = { ...record, ...applyCallEvent({ call: record, event, nodes }) };
+    };
+    local({ type: "start" });
+    report({ type: "answered", callId: "c", at });
+    // "Was ist das Problem ... und seit wann?" arrives as ONE turn.
+    const first = {
+      stepId: "ask",
+      text: "Was ist das Problem und seit wann?",
+      confidence: 0.9,
+      reply: { kind: "speak" as const, text: answer },
+    };
+    local({ type: "speech", ...first });
+    report({
+      type: "speech",
+      callId: "c",
+      at,
+      ...first,
+      turn: { continued: 1, stoppedRequests: 1 },
+    });
+    // The caller speaks over the answer after its first sentence.
+    const cutOff = { said: answer, heard: "Jellyfin antwortet mit 503." };
+    const second = {
+      stepId: "ask",
+      text: "ich übernehme",
+      confidence: 0.9,
+    };
+    local({ type: "speech", ...second, cutOff });
+    report({ type: "speech", callId: "c", at, ...second, turn: { cutOff } });
+
+    expect(record.interpreterState).toEqual(state);
+    const history = state.history ?? [];
+    expect(history.filter((entry) => entry.speaker === "caller")).toHaveLength(2);
+    expect(history).toContainEqual({
+      speaker: "assistant",
+      text: "Jellyfin antwortet mit 503.",
+      interrupted: true,
+    });
+    expect(history.map((entry) => entry.text)).not.toContain(answer);
+    const heard = record.timeline
+      .filter((entry) => entry.status === "speech")
+      .map((entry) => entry.detail);
+    expect(heard[0]).toBe(
+      'heard "Was ist das Problem und seit wann?"; the caller went on 1 time, 1 model request stopped',
+    );
+    expect(heard[1]).toBe('heard "ich übernehme"; the caller spoke over the call');
+    expect(record.outcome).toBe("acknowledge");
+  });
+
+  it("does not acknowledge a taken-back phrase of an earlier part", async () => {
+    const flow = await compileCallFlow({
+      flow: { id: "f", graph },
+      locale: "en",
+      variables: {},
+      nodes,
+    });
+    let state = initialInterpreterState();
+    state = interpretCall({ flow, state, event: { type: "start" }, nodes }).state;
+    const result = interpretCall({
+      flow,
+      state,
+      nodes,
+      event: {
+        type: "speech",
+        stepId: "ask",
+        text: "yes no wait escalate",
+        matchText: "no wait escalate",
+        confidence: 0.9,
+      },
+    });
+    expect(result.state.outcome).not.toBe("acknowledge");
+  });
+});

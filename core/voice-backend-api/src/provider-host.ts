@@ -67,6 +67,8 @@ export interface VoiceProviderHost {
     providerId: string;
     callId: string;
   }): Promise<FillerPhrases | undefined>;
+  /** Whether the caller may speak over what this call says. */
+  bargeIn(args: { providerId: string; callId: string }): Promise<boolean>;
   /** The provider's saved settings (secrets decrypted), as `placeCall` receives them. */
   resolveConfig(args: { providerId: string }): Promise<unknown>;
 }

@@ -388,6 +388,14 @@ export interface PlaceCallArgs<TConfig = unknown> {
    */
   fillers?: CallFillers;
   /**
+   * Whether callers may interrupt the call by speaking while it talks (an
+   * answer, its follow-up question, the prompt of a `listen` step). A provider
+   * that plays audio itself must never act on the echo of its own words
+   * (`judgeHeard`). What the caller says BEFORE an answer's first word is
+   * always part of their turn, whatever this says.
+   */
+  bargeIn?: boolean;
+  /**
    * The installed flow node types. A provider that runs the flow in-process
    * hands it to `interpretCall`; the interpreter knows no node kind itself.
    */
@@ -765,6 +773,11 @@ export interface CallResponder {
   respond(args: {
     stepId: string;
     transcript: string;
+    /**
+     * Abort it when the reply is not wanted anymore (the caller went on): no
+     * further model request or lookup is made.
+     */
+    signal?: AbortSignal;
   }): Promise<SpeechReply | undefined>;
 }
 

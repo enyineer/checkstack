@@ -25,6 +25,7 @@ export function createFakeHost({
   nodes,
   thinkingSound = false,
   fillers = false,
+  bargeIn = true,
 }: {
   config: unknown;
   respond?: VoiceProviderHost["respond"];
@@ -33,6 +34,7 @@ export function createFakeHost({
   thinkingSound?: boolean;
   /** Whether calls say short phrases while the assistant works. */
   fillers?: boolean;
+  bargeIn?: boolean;
 }) {
   const calls = new Map<
     string,
@@ -132,6 +134,9 @@ export function createFakeHost({
       const call = calls.get(callId);
       if (!fillers || !call || call.providerId !== providerId) return;
       return fillerPhrases({ locale: call.flow.locale });
+    },
+    async bargeIn() {
+      return bargeIn;
     },
     async resolveConfig() {
       return config;

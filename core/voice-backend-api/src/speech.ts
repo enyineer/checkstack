@@ -24,17 +24,28 @@ export async function understandSpeech({
   text,
   confidence,
   responder,
+  matchText = text,
+  signal,
 }: {
   step: ListenStepView;
   text: string;
   confidence: number;
   responder: CallResponder | undefined;
+  /** The part phrases are matched against (the latest part of a joined turn). */
+  matchText?: string;
+  /** Aborted when the caller goes on: the reply is not wanted anymore. */
+  signal?: AbortSignal;
 }): Promise<SpeechReply | undefined> {
   if (step.mode !== "assistant" || responder === undefined) return undefined;
   if (text.trim() === "") return undefined;
-  if (matchSpeech({ text, confidence, rules: step.speech })) return undefined;
+  if (matchSpeech({ text: matchText, confidence, rules: step.speech }))
+    return undefined;
   try {
-    return await responder.respond({ stepId: step.id, transcript: text });
+    return await responder.respond({
+      stepId: step.id,
+      transcript: text,
+      ...(signal ? { signal } : {}),
+    });
   } catch {
     return undefined;
   }

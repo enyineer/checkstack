@@ -40,7 +40,7 @@ export async function thinkingSoundPreview(): Promise<
   return { mimeType: "audio/wav", audioBase64: btoa(binary) };
 }
 
-/** "Hear it": play the thinking sound in the browser. */
+/** "Hear the sound": play the thinking sound in the browser. */
 export function HearThinkingSoundButton(): React.ReactElement {
   const [playing, setPlaying] = React.useState(false);
   const stop = React.useRef<(() => void) | undefined>(undefined);
@@ -65,7 +65,7 @@ export function HearThinkingSoundButton(): React.ReactElement {
       ) : (
         <Play className="mr-1.5 size-4" aria-hidden />
       )}
-      {playing ? "Stop" : "Hear it"}
+      {playing ? "Stop" : "Hear the sound"}
     </Button>
   );
 }

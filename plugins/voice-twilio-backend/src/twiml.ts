@@ -1,6 +1,7 @@
 import { recognitionHints } from "@checkstack/voice-backend-api";
 import {
   isCompiledListenNode,
+  normalizeSpeech,
   type CallCommand,
   type CompiledCallFlow,
 } from "@checkstack/voice-common";
@@ -64,6 +65,8 @@ export interface RenderTwimlArgs {
   spoken?: readonly string[];
   /** The first document of an answered call: it starts with a short pause. */
   pickedUp?: boolean;
+  /** Whether the caller may speak over a question. */
+  bargeIn?: boolean;
 }
 
 /**
@@ -90,6 +93,23 @@ function sayTag({
     ? ` voice="${escapeXml({ text: chosen })}"`
     : "";
   return `<Say${voiceAttribute} language="${language}">${escapeXml({ text })}</Say>`;
+}
+
+/**
+ * A prompt that says one of the step's phrases ("say acknowledge") must not be
+ * spoken over: its echo on a speakerphone would be taken as that answer.
+ */
+function saysAPhrase({
+  prompt,
+  phrases,
+}: {
+  prompt: string;
+  phrases: readonly string[];
+}): boolean {
+  const said = ` ${normalizeSpeech({ text: prompt })} `;
+  return phrases.some((phrase) =>
+    said.includes(` ${normalizeSpeech({ text: phrase })} `),
+  );
 }
 
 /** Twilio `hints`: comma separated phrases, at most 500 characters. */
@@ -129,6 +149,7 @@ export function renderTwiml({
   voice,
   spoken,
   pickedUp = false,
+  bargeIn = true,
 }: RenderTwimlArgs): string {
   const language = twilioLanguage({ locale: flow.locale });
   const body: string[] = pickedUp ? [PICK_UP_PAUSE] : [];
@@ -176,7 +197,7 @@ export function renderTwiml({
           ? ` hints="${escapeXml({ text: hints })}"`
           : "";
         body.push(
-          `<Gather input="speech dtmf" numDigits="1" finishOnKey="" timeout="${command.timeoutSeconds}" speechTimeout="auto" language="${language}"${hintAttribute} action="${action}" method="POST">${sayTag({ text: command.prompt, language, voice })}</Gather>`,
+          `<Gather input="speech dtmf"${bargeIn && !saysAPhrase({ prompt: command.prompt, phrases }) ? "" : ' bargeIn="false"'} numDigits="1" finishOnKey="" timeout="${command.timeoutSeconds}" speechTimeout="auto" language="${language}"${hintAttribute} action="${action}" method="POST">${sayTag({ text: command.prompt, language, voice })}</Gather>`,
           `<Redirect method="POST">${escapeXml({ text: `${actionUrl({ stepId: command.stepId })}&timeout=1` })}</Redirect>`,
         );
         break;

@@ -20,11 +20,11 @@ const renderSection = ({
       mockApi(VoiceApi, {
         getCallSoundSettings: async () => ({
           thinkingSound: true,
-          fillerPhrases: true,
+          fillerPhrases: true, bargeIn: true,
         }),
         setCallSoundSettings: async (value) => {
           saved.push(value);
-          return { thinkingSound: true, fillerPhrases: false };
+          return { thinkingSound: true, fillerPhrases: false, bargeIn: true };
         },
         previewFillerPhrases: async ({ language }) => {
           asked.push(language);
@@ -58,7 +58,7 @@ describe("CallSoundSection", () => {
       await view.findByRole("switch", { name: /Say a short phrase first/ }),
     );
     await waitFor(() => expect(saved).toHaveLength(1));
-    expect(saved[0]).toMatchObject({ fillerPhrases: false });
+    expect(saved[0]).toMatchObject({ fillerPhrases: false, bargeIn: true });
   });
 
   it("plays the phrases of the chosen call language", async () => {

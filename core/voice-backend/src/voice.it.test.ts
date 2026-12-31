@@ -1015,6 +1015,7 @@ describe.skipIf(!isIntegrationEnabled())(
           assistantConnectionId: async () => "connection",
           thinkingSoundEnabled: async () => true,
           fillerPhrasesEnabled: async () => true,
+          bargeInEnabled: async () => true,
           enqueue: async () => {},
           onFinished: async () => {},
         });

@@ -87,7 +87,7 @@ type CallNoAnswerReason = AssistantNoneReason;
 
 ### CallResponder
 ```ts
-interface CallResponder { respond(args: { stepId: string; transcript: string; }): Promise<SpeechReply | undefined>; }
+interface CallResponder { respond(args: { stepId: string; transcript: string; signal?: AbortSignal; }): Promise<SpeechReply | undefined>; }
 ```
 
 ### CallSpeech
@@ -257,7 +257,7 @@ type PhoneConnectionTestOutcome = ConnectionTestOutcome & ({ ok: true; checked: 
 
 ### PlaceCallArgs
 ```ts
-interface PlaceCallArgs<TConfig = unknown> { config: TConfig; request: PlaceCallRequest; onEvent: (event: CallEvent) => Promise<void>; tts: TtsSynthesizer; stt: SpeechTranscriber; assistant: CallResponder; thinkingSound?: TtsResult; fillers?: CallFillers; flowNodes: FlowNodeRegistry; signal?: AbortSignal; }
+interface PlaceCallArgs<TConfig = unknown> { config: TConfig; request: PlaceCallRequest; onEvent: (event: CallEvent) => Promise<void>; tts: TtsSynthesizer; stt: SpeechTranscriber; assistant: CallResponder; thinkingSound?: TtsResult; fillers?: CallFillers; bargeIn?: boolean; flowNodes: FlowNodeRegistry; signal?: AbortSignal; }
 ```
 
 ### PreparationQueue
@@ -502,7 +502,7 @@ interface VoiceProviderExtensionPoint { register<TConfig>(provider: VoiceProvide
 
 ### VoiceProviderHost
 ```ts
-interface VoiceProviderHost { readonly flowNodes: FlowNodeRegistry; reportEvent(args: { providerId: string; event: CallEvent; }): Promise<void>; getCall(args: { providerId: string; callId: string; }): Promise<ProviderCallView | undefined>; respond(args: { providerId: string; callId: string; stepId: string; transcript: string; }): Promise<SpeechReply | undefined>; thinkingSound(): Promise<boolean>; fillerPhrases(args: { providerId: string; callId: string; }): Promise<FillerPhrases | undefined>; resolveConfig(args: { providerId: string; }): Promise<unknown>; }
+interface VoiceProviderHost { readonly flowNodes: FlowNodeRegistry; reportEvent(args: { providerId: string; event: CallEvent; }): Promise<void>; getCall(args: { providerId: string; callId: string; }): Promise<ProviderCallView | undefined>; respond(args: { providerId: string; callId: string; stepId: string; transcript: string; }): Promise<SpeechReply | undefined>; thinkingSound(): Promise<boolean>; fillerPhrases(args: { providerId: string; callId: string; }): Promise<FillerPhrases | undefined>; bargeIn(args: { providerId: string; callId: string; }): Promise<boolean>; resolveConfig(args: { providerId: string; }): Promise<unknown>; }
 ```
 
 ### builtInMessages
@@ -677,7 +677,7 @@ const ttsEngineExtensionPoint: ExtensionPoint<TtsEngineExtensionPoint>
 
 ### understandSpeech
 ```ts
-function understandSpeech({ step, text, confidence, responder, }: { step: ListenStepView; text: string; confidence: number; responder: CallResponder | undefined; }): Promise<SpeechReply | undefined>
+function understandSpeech({ step, text, confidence, responder, matchText, signal, }: { step: ListenStepView; text: string; confidence: number; responder: CallResponder | undefined; matchText?: string; signal?: AbortSignal; }): Promise<SpeechReply | undefined>
 ```
 
 ### validateFlowGraph

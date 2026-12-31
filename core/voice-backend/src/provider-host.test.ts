@@ -28,6 +28,7 @@ function setup({ fillers = true }: { fillers?: boolean } = {}) {
   const host = createProviderHost({
     thinkingSound: async () => true,
     fillerPhrasesEnabled: async () => fillers,
+    bargeInEnabled: async () => true,
     calls: {
       getRecord: async ({ callId }) => (callId === "c1" ? row : undefined),
       handleProviderEvent: async ({ event }) => {

@@ -197,7 +197,7 @@ With Twilio there is a fixed pause of 1 second after the answer. It does not wai
 
 While an answer is transcribed and thought about, the person called hears two soft piano notes, repeating every 3 seconds. It starts one to one and a half seconds after they stop talking (the call first has to notice that they stopped), and fades out when the reply is ready. A reply that is ready quickly gets no sound, and a sound that has started always lasts at least one note. A key pressed during it counts immediately.
 
-It is on by default. Change it, or listen to it with **Hear it**, under Settings > Voice calls > Assistant (**Sound while thinking**).
+It is on by default. Change it, or listen to it with **Hear the sound**, under Settings > Voice calls > Assistant (**Sound while thinking**).
 
 With Twilio the sound is played in rounds of about 2 seconds with a short gap, only while the assistant works, and Twilio must be able to fetch it from your public address.
 
@@ -210,6 +210,24 @@ No phrase is said for an answer that matches a phrase or key of the step, or whi
 The phrases come in the language of the flow (English or German), in the voice and speed calls use. They are prepared ahead of time, and one that is not ready is not said. Turn them off with **Say a short phrase first** under Settings > Voice calls > Assistant; **Hear the phrases** plays them. The two switches work independently.
 
 With Twilio the phrase is spoken by Twilio's voice at the start of the first round of waiting, also when the sound is off.
+
+### Speaking while Checkstack thinks or talks
+
+People do not wait their turn on the phone. On a SIP trunk, with speech recognition ready, a call handles that as follows.
+
+**Going on before the answer.** If you pause, and Checkstack starts to work out its answer, you can simply go on ("What is the problem ... and since when?"). The call stops what it was about to say. Once it has understood the new words it drops the running request and asks the assistant once, with everything you said as one turn. A cough, line noise, or a sound of agreement such as "mhm" or "okay" changes nothing. You can go on up to three times in one turn, within the step's speaking time.
+
+**Actions wait for you to finish.** An action such as acknowledging or passing on is carried out only once you have been quiet for 1.5 seconds, so "I'll take it ... no, wait, pass it on" passes the alert on. Once the call has confirmed an action, it is final.
+
+**Half a sentence gets more time.** When your last word leaves the sentence open ("and", "because", "the", "uh"), the call waits 1.5 seconds of quiet instead of closing your turn right away. This needs a speech engine that recognizes while you talk.
+
+**Speaking over the call.** You can interrupt an answer of the assistant, its follow-up question, and the question of a **Listen** step. The opening alert text and confirmations are not interrupted by voice. Keys always work. The call stops as soon as it hears sustained speech, and goes on from the sentence it was in if it turns out to be nothing. Only what you heard of an interrupted answer counts as said. To turn this off, switch off **Let callers interrupt** in **Settings > Voice calls > Assistant**. Going on before an answer always works.
+
+**The call never acts on its own echo.** A speakerphone can hand the call's words back to it. What is mostly the call's own words is ignored, so a question such as "say you are taking care of it" cannot acknowledge the alert by itself. If you answer with the question's own words within half a second of its end, say it again or press the key. After two false interruptions in one call, voice no longer interrupts it, and the call's details say so.
+
+**Without streaming recognition**, going on still works: the call records and recognizes once you stop. Without speech recognition for the language, only keys work.
+
+**On Twilio**, only speaking over a question works, with the limits of Twilio's `<Gather>`: the assistant's answer is not interruptible, going on after a pause is not possible, and a question that names one of the step's phrases (such as "say acknowledge") is never interruptible, because its echo would answer it.
 
 ### Checks while you build
 

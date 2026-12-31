@@ -119,6 +119,7 @@ export * from "./flow-node-slot";
 export {
   MIN_SPEECH_CONFIDENCE,
   matchSpeech,
+  normalizeSpeech,
 } from "./keyword-matcher";
 export {
   defaultCallFlowGraph,
@@ -228,3 +229,16 @@ export {
   viewerLocale,
 } from "./speech-languages";
 export { localizeNodeConfig } from "./default-texts";
+export {
+  ACTION_QUIET_MS,
+  BARGE_IN_VOICE_MS,
+  ECHO_TAIL_MS,
+  endsUnfinished,
+  type HeardKind,
+  heardText,
+  HOLD_AFTER_VOICE_MS,
+  judgeHeard,
+  MAX_FALSE_INTERRUPTIONS,
+  MAX_TURN_JOINS,
+  UNFINISHED_HANGOVER_MS,
+} from "./turn-taking";

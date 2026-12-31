@@ -64,6 +64,7 @@ export class SpeechEndpointDetector {
   private readonly hangoverMs: number;
   private readonly earlyHangoverMs: number;
   private finished = false;
+  private openQuietMs: number | undefined;
   private loudNow = false;
   private readonly startFrames: number;
   private readonly minThreshold: number;
@@ -104,6 +105,14 @@ export class SpeechEndpointDetector {
    */
   turnEnded(): void {
     this.finished = true;
+  }
+
+  /**
+   * The words so far leave the sentence open ("... and"): wait `ms` of quiet
+   * before the answer ends. Undefined goes back to the usual wait.
+   */
+  expectMore(ms: number | undefined): void {
+    this.openQuietMs = ms;
   }
 
   /** The decision, once there is one. */
@@ -170,10 +179,14 @@ export class SpeechEndpointDetector {
     }
     if (nowMs - this.speechStartedAt >= this.options.maxSpeechMs) {
       this.result = { kind: "speech", reason: "max_duration" };
-    } else if (nowMs - this.lastLoudAt >= this.hangoverMs) {
+    } else if (
+      nowMs - this.lastLoudAt >=
+      (this.openQuietMs ?? this.hangoverMs)
+    ) {
       this.result = { kind: "speech", reason: "silence" };
     } else if (
       this.finished &&
+      this.openQuietMs === undefined &&
       nowMs - this.lastLoudAt >= this.earlyHangoverMs
     ) {
       this.result = { kind: "speech", reason: "end_of_turn" };

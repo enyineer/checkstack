@@ -200,6 +200,8 @@ export interface CallServiceDeps {
   thinkingSoundEnabled: () => Promise<boolean>;
   /** Whether calls say a short phrase while the assistant takes a moment. */
   fillerPhrasesEnabled: () => Promise<boolean>;
+  /** Whether callers may interrupt the call by speaking over it. */
+  bargeInEnabled: () => Promise<boolean>;
   /** Put the placement job on the queue (one job per `jobId`, on one pod). */
   enqueue: (args: {
     callId: string;
@@ -909,6 +911,7 @@ export function createCallService(deps: CallServiceDeps) {
             platformSpeech && (await deps.thinkingSoundEnabled())
               ? await thinkingSound()
               : undefined,
+          bargeIn: await deps.bargeInEnabled(),
           flowNodes: deps.flowNodes,
           signal: AbortSignal.timeout(CALL_DEADLINE_MS),
         });

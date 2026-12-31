@@ -31,6 +31,35 @@ function add({
 }
 
 /**
+ * What the call said, cut to what the caller heard of it: the interrupted
+ * sentence keeps its heard part, what was to follow it was never said.
+ */
+function cutShort({
+  history,
+  said,
+  heard,
+}: {
+  history: CallHistoryEntry[];
+  said: string;
+  heard: string;
+}): CallHistoryEntry[] {
+  const at = history.findLastIndex(
+    (entry) =>
+      entry.speaker !== "caller" &&
+      entry.text === said.slice(0, MAX_HISTORY_TEXT_CHARS),
+  );
+  const entry = history[at];
+  if (!entry) return history;
+  const kept = heard.slice(0, MAX_HISTORY_TEXT_CHARS);
+  return [
+    ...history.slice(0, at),
+    ...(kept.trim() === ""
+      ? []
+      : [{ speaker: entry.speaker, text: kept, interrupted: true }]),
+  ];
+}
+
+/**
  * The history after one turn of the interpreter: what the caller said, then
  * what the call says in reply. Pure, so a provider's in-process run and the
  * platform's replay of its events keep the same history.
@@ -46,6 +75,7 @@ export function historyAfter({
 }): CallHistoryEntry[] {
   let next = history;
   if (event.type === "speech") {
+    if (event.cutOff) next = cutShort({ history: next, ...event.cutOff });
     next = add({
       history: next,
       entry: {

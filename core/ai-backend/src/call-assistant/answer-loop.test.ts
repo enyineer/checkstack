@@ -557,3 +557,23 @@ describe("the call assistant's rules", () => {
     );
   });
 });
+
+describe("a request the caller talked past", () => {
+  it("makes no further request and runs no tool", async () => {
+    const stopped = new AbortController();
+    const { engine, requests, ran } = setup({
+      script: [
+        () => {
+          stopped.abort();
+          throw new DOMException("aborted", "AbortError");
+        },
+        reply({ answer: { kind: "speak", text: ANSWER } }),
+      ],
+    });
+    await expect(
+      engine.respond(ask({ abort: stopped.signal })),
+    ).rejects.toThrow();
+    expect(requests).toHaveLength(1);
+    expect(ran).toEqual([]);
+  });
+});

@@ -3713,7 +3713,7 @@ export interface CheckstackClient {
      */
     getCallRetentionSettings: InferClient<typeof VoiceApi>["getCallRetentionSettings"];
     /**
-     * Get whether phone calls play the quiet thinking sound, and say a short filler phrase (one moment, let me check), while an answer is being worked out.
+     * Get whether phone calls play the quiet thinking sound and say a short filler phrase (one moment, let me check) while an answer is being worked out, and whether callers may interrupt by speaking….
      */
     getCallSoundSettings: InferClient<typeof VoiceApi>["getCallSoundSettings"];
     /**
@@ -3785,7 +3785,7 @@ export interface CheckstackClient {
      */
     setCallRetentionSettings: InferClient<typeof VoiceApi>["setCallRetentionSettings"];
     /**
-     * Turn on or off the quiet thinking sound of phone calls (heard while an answer is transcribed and thought about) and the short filler phrase said first when the assistant takes a moment.
+     * Turn on or off the quiet thinking sound of phone calls (heard while an answer is transcribed and thought about) and the short filler phrase said first when the assistant takes a moment, and whether….
      * Side effects: Writes data.
      */
     setCallSoundSettings: InferClient<typeof VoiceApi>["setCallSoundSettings"];

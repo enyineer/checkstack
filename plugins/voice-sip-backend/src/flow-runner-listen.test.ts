@@ -116,6 +116,8 @@ async function run({
       interrupted: new Promise(() => {}),
       pressed: undefined,
       interject: async () => false,
+      hold: () => {},
+      resume: () => {},
       stop: async () => {},
     }),
     hangup: async () => {
@@ -333,6 +335,8 @@ describe("runFlow: listen steps without speech recognition", () => {
         interrupted: new Promise<never>(() => {}),
         pressed: undefined,
         interject: async () => false,
+        hold: () => {},
+        resume: () => {},
         stop: async () => {},
       }),
       hangup: async () => {},
