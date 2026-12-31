@@ -9,7 +9,7 @@
 
 const THINKING_SAMPLE_RATE = 8000;
 /** One cycle: both notes and the time they take to fade. */
-export const THINKING_CYCLE_MS = 4000;
+export const THINKING_CYCLE_MS = 3000;
 /** The sound starts this long after the caller stopped talking, and not before. */
 export const THINKING_DELAY_MS = 500;
 
