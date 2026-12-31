@@ -101,7 +101,7 @@ export function LanguagePacks({
       {missing.length > 0 && (
         <Panel surface="inset" className="space-y-2">
           <p className="text-sm">
-            Your call flows use{" "}
+            Needed for your call flows:{" "}
             {missing.map((pack) => pack.label).join("; ")}.
           </p>
           <Button
