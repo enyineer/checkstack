@@ -43,9 +43,13 @@ export function respondAnswerTool({
       "Hand over your answer. Call this exactly once, when you are done. Nothing you write outside of it is heard.",
     inputSchema: z.object({
       kind: z
-        .enum(offered.length > 0 ? ["action", "speak", "unclear"] : ["speak", "unclear"])
+        .enum(
+          offered.length > 0
+            ? ["action", "speak", "end", "unclear"]
+            : ["speak", "end", "unclear"],
+        )
         .describe(
-          "action: they clearly chose one of the actions themselves. speak: you have something to say. unclear: their words make no sense.",
+          "action: they clearly chose one of the actions themselves. speak: you have something to say. end: they want to hang up or are done. unclear: their words make no sense.",
         ),
       ...(offered.length > 0
         ? {
@@ -58,7 +62,9 @@ export function respondAnswerTool({
       text: z
         .string()
         .optional()
-        .describe("Exactly the words to be spoken. Only with kind speak."),
+        .describe(
+          "Exactly the words to be spoken. With kind speak; with end a short goodbye; with unclear a short question about what they meant.",
+        ),
     }),
   });
 }
@@ -86,7 +92,7 @@ export interface Attempt {
  * action outside the enum must be told apart from arguments that are nonsense.
  */
 const RespondAnswerSchema = z.object({
-  kind: z.enum(["action", "speak", "unclear"]),
+  kind: z.enum(["action", "speak", "end", "unclear"]),
   action: z.string().nullish(),
   text: z.string().nullish(),
 });
@@ -320,8 +326,31 @@ export function readRespondAnswer({
     const parsed = RespondAnswerSchema.safeParse(attempt.answer);
     if (!parsed.success) continue;
     if (parsed.data.kind === "unclear") {
+      // What it wrote for this is said, and the turn still counts as not understood.
+      const asked = speakable({
+        text: parsed.data.text ?? "",
+        prose: false,
+        maxWords,
+        locale,
+        clockTimesFrom,
+      });
+      if (asked.kind === "speak")
+        return { ...asked, notUnderstood: true };
       onDrop?.({ rule: "the model said it did not understand the words" });
       return { kind: "none", reason: "not-understood" };
+    }
+    if (parsed.data.kind === "end") {
+      // A goodbye that may not be said is left to the call's own.
+      const goodbye = speakable({
+        text: parsed.data.text ?? "",
+        prose: false,
+        maxWords,
+        locale,
+        clockTimesFrom,
+      });
+      return goodbye.kind === "speak"
+        ? { kind: "end", text: goodbye.text }
+        : { kind: "end" };
     }
     if (parsed.data.kind === "action") return action(parsed.data.action ?? "");
     const said = speakable({

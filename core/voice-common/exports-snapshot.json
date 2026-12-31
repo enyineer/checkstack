@@ -49,6 +49,7 @@
       "CallRecord": "type",
       "CallRecordSchema": "const",
       "CallRetentionSettingsSchema": "const",
+      "CallSampleFields": "const",
       "CallSoundSettingsSchema": "const",
       "CallStatus": "type",
       "CallStatusSchema": "const",

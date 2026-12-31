@@ -63,6 +63,7 @@ function runContext({
 }): FlowNodeRunContext {
   return {
     composed: state.composed[node.id],
+    ...(state.outcome === undefined ? {} : { outcome: state.outcome }),
     conversation: {
       followedUp: state.followedUp ?? false,
       unanswered: state.unanswered ?? 0,
@@ -375,6 +376,13 @@ function turn({
     }
     case "ask-again": {
       return askAgain({ flow, state, node, step, nodes });
+    }
+    case "end": {
+      return finish({
+        state,
+        commands: step.commands ?? [],
+        outcome: "hangup",
+      });
     }
     case "leave": {
       return leave({

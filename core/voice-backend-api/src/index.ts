@@ -590,7 +590,17 @@ export const speechToTextEngineExtensionPoint =
 export type CallConversationReply =
   /** `action` is the id of one of the listen node's intents. */
   | { kind: "action"; action: string }
-  | { kind: "speak"; text: string }
+  | {
+      kind: "speak";
+      text: string;
+      /** It did not understand the words: said, and counted as not understood. */
+      notUnderstood?: boolean;
+    }
+  /**
+   * The person wants to hang up or is done, without choosing an action: the
+   * call says `text` (or its own goodbye) and ends. It acknowledges nothing.
+   */
+  | { kind: "end"; text?: string }
   | {
       kind: "none";
       /** Why, for the call's timeline. An unknown or missing one reads as `nothing-usable`. */

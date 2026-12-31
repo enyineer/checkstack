@@ -893,11 +893,19 @@ export function createVoiceRouter(
         language,
         graph: input.graph,
         providerId: input.providerId,
-        variables: buildTestVariables({
-          instanceName: deps.instanceName(),
-          graph: input.graph,
-        }),
-        ...(channelTimeZone ? { context: { channelTimeZone } } : {}),
+        // A chosen problem is talked about like on a real call; the lookups
+        // behind its ids run as the caller, who is also the one called.
+        variables: {
+          ...buildTestVariables({
+            instanceName: deps.instanceName(),
+            graph: input.graph,
+          }),
+          ...input.variables,
+        },
+        context: {
+          ...(input.facts ? { facts: input.facts } : {}),
+          ...(channelTimeZone ? { channelTimeZone } : {}),
+        },
       });
     }),
 

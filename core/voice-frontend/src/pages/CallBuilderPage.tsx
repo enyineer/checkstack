@@ -71,7 +71,10 @@ import {
 import { FlowLanguageNotice } from "../components/FlowLanguageNotice";
 import { ScriptPreview } from "../components/ScriptPreview";
 import { TestCallPanel } from "../components/TestCallPanel";
-import { TryConversation } from "../components/TryConversation";
+import {
+  TryConversation,
+  type CallSample,
+} from "../components/TryConversation";
 import { FlowEditor } from "../flow-editor/FlowEditor";
 import type { FlowNodeTypes } from "../flow-editor/node-types";
 import { useFlowNodeTypesRead } from "../flow-editor/use-flow-node-types";
@@ -353,6 +356,8 @@ function CallBuilderForm({
     { gcTime: 0 },
   );
   const [script, setScript] = React.useState<ScriptLine[]>([]);
+  // The real problem chosen in the try-out; the test call talks about it too.
+  const [sample, setSample] = React.useState<CallSample>();
   const previewLines = readyData(previewRead)?.lines;
   if (previewLines !== undefined && previewLines !== script)
     setScript(previewLines);
@@ -503,6 +508,7 @@ function CallBuilderForm({
         >
           <ScriptPreview lines={script} />
           <TryConversation
+            onSample={setSample}
             graph={draft.graph}
             language={draft.language}
             blocked={
@@ -512,6 +518,7 @@ function CallBuilderForm({
             }
           />
           <TestCallPanel
+            sample={sample}
             graph={draft.graph}
             language={draft.language}
             blocked={

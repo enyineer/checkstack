@@ -60,7 +60,8 @@ export type UnansweredReason = (typeof UNANSWERED_REASONS)[number];
  * The call assistant's decision about a transcript: pick one of the listen
  * node's own intents (by id: the interpreter follows that intent's output and
  * ignores anything the node does not offer), speak a short answer and ask
- * again, or `unanswered`: it was asked and has nothing, so the call says so
+ * again, `end` the call because the caller wants to hang up or is done (with a
+ * short goodbye; it acknowledges nothing), or `unanswered`: it was asked and has nothing, so the call says so
  * and asks again.
  */
 const replyDetails = {
@@ -76,6 +77,13 @@ export const SpeechReplySchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("speak"),
     text: z.string().min(1).max(600),
+    /** It did not understand the words and asks or says something about that. */
+    notUnderstood: z.boolean().optional(),
+    ...replyDetails,
+  }),
+  z.object({
+    kind: z.literal("end"),
+    text: z.string().min(1).max(600).optional(),
     ...replyDetails,
   }),
   z.object({

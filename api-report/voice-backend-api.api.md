@@ -62,7 +62,7 @@ interface CallConversationEngineExtensionPoint { register(engine: CallConversati
 
 ### CallConversationReply
 ```ts
-type CallConversationReply = { kind: "action"; action: string; } | { kind: "speak"; text: string; } | { kind: "none"; reason?: CallNoAnswerReason; diagnostics?: CallConversationDiagnostics; };
+type CallConversationReply = { kind: "action"; action: string; } | { kind: "speak"; text: string; notUnderstood?: boolean; } | { kind: "end"; text?: string; } | { kind: "none"; reason?: CallNoAnswerReason; diagnostics?: CallConversationDiagnostics; };
 ```
 
 ### CallConversationRespondArgs
@@ -152,7 +152,7 @@ interface FlowNodeConfigIssue { path?: ReadonlyArray<string | number>; message: 
 
 ### FlowNodeEventStep
 ```ts
-type FlowNodeEventStep = { kind: "leave"; port: string; commands?: CallCommand[]; } | { kind: "ask-again"; commands?: CallCommand[]; prompt?: string; answered?: boolean; failed?: boolean; exhausted?: { port: string; commands?: CallCommand[]; }; } | { kind: "ignore"; };
+type FlowNodeEventStep = { kind: "leave"; port: string; commands?: CallCommand[]; } | { kind: "ask-again"; commands?: CallCommand[]; prompt?: string; answered?: boolean; failed?: boolean; exhausted?: { port: string; commands?: CallCommand[]; }; } | { kind: "end"; commands?: CallCommand[]; } | { kind: "ignore"; };
 ```
 
 ### FlowNodePreviewLine
@@ -167,7 +167,7 @@ type FlowNodeRegistry = Pick<OwnedRegistry<FlowNodeTypeDefinition>, "get" | "ent
 
 ### FlowNodeRunContext
 ```ts
-interface FlowNodeRunContext { composed: string | undefined; messages: CompiledCallFlow["messages"]; conversation?: { followedUp: boolean; unanswered: number; }; }
+interface FlowNodeRunContext { composed: string | undefined; messages: CompiledCallFlow["messages"]; outcome?: CallOutcome; conversation?: { followedUp: boolean; unanswered: number; }; }
 ```
 
 ### FlowNodeStep

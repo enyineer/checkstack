@@ -42,6 +42,8 @@ describe.skipIf(!isIntegrationEnabled())("pruneCallRecords (Postgres)", () => {
           keysHint: "Keys work too.",
           followUp: "More?",
           followUpWithKeys: "More, or a key?",
+          goodbye: "Goodbye.",
+          stillOpen: "The alert stays open.",
         },
       },
       interpreterState: { status: "idle" as const, visits: {}, composed: {} },

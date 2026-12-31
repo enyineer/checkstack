@@ -1,5 +1,5 @@
 import { Versioned } from "@checkstack/common";
-import { endsWithQuestion } from "./questions";
+import { endsWithQuestion, saysStillOpen } from "./questions";
 import {
   defineFlowNodeType,
   type FlowNodeAnswer,
@@ -270,6 +270,28 @@ const listenNodeType = defineFlowNodeType({
       event.reply !== undefined &&
       (node.mode === "assistant" || event.reply.kind === "intent")
     ) {
+      if (event.reply.kind === "end") {
+        // Nobody acknowledged: hanging up must not sound as if it settled this.
+        const goodbye = event.reply.text ?? ctx.messages.goodbye;
+        const open =
+          ctx.outcome !== "acknowledge" && !saysStillOpen({ text: goodbye });
+        return {
+          kind: "end",
+          commands: sayCommand({
+            text: open ? `${ctx.messages.stillOpen} ${goodbye}` : goodbye,
+          }),
+        };
+      }
+      if (event.reply.kind === "speak" && event.reply.notUnderstood) {
+        const said = sayCommand({ text: event.reply.text });
+        return {
+          kind: "ask-again",
+          commands: said,
+          prompt: "",
+          failed: true,
+          exhausted: { port: PORT_NOT_UNDERSTOOD, commands: said },
+        };
+      }
       if (event.reply.kind === "speak") {
         // Speak the short answer, then listen. The follow-up question is asked
         // once per call: repeated after every answer it sounds like a phone menu.

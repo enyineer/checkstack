@@ -30,6 +30,9 @@ export const AssistantRequestDetailSchema = z.object({
   finishReason: z.string().max(40).optional(),
   inputTokens: Tokens,
   outputTokens: Tokens,
+  reasoningTokens: Tokens.describe(
+    "Output tokens the model spent on hidden reasoning, when the server says.",
+  ),
   error: z
     .object({
       message: ErrorText,

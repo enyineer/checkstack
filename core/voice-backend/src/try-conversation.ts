@@ -184,7 +184,7 @@ function outcomeOf({
   asked: string | undefined;
 }): Pick<
   TryConversationOutput,
-  "handled" | "chosen" | "reason" | "details"
+  "handled" | "chosen" | "reason" | "details" | "hungUp"
 > {
   if (!isCompiledListenNode(step)) return {};
   const labelOf = (id: string) =>
@@ -208,7 +208,16 @@ function outcomeOf({
   const details = reply.details ? { details: reply.details } : {};
   switch (reply.kind) {
     case "speak": {
-      return { handled: "answered", ...details };
+      return {
+        handled: "answered",
+        ...(reply.notUnderstood
+          ? { reason: "It did not understand the words and asked about them." }
+          : {}),
+        ...details,
+      };
+    }
+    case "end": {
+      return { handled: "answered", hungUp: true, ...details };
     }
     case "intent": {
       return { handled: "chose", chosen: labelOf(reply.intent), ...details };

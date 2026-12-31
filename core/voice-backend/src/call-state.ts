@@ -151,7 +151,16 @@ function assistantDetail({
   const listen = isCompiledListenNode(step) ? step : undefined;
   switch (reply.kind) {
     case "speak": {
-      return clipText({ text: `answered${after}: "${reply.text}"`, max: 500 });
+      const how = reply.notUnderstood
+        ? "did not understand the words and said"
+        : "answered";
+      return clipText({ text: `${how}${after}: "${reply.text}"`, max: 500 });
+    }
+    case "end": {
+      return clipText({
+        text: `ended the call${after}, as the caller asked${reply.text ? `: "${reply.text}"` : ""}`,
+        max: 500,
+      });
     }
     case "intent": {
       const label = listen?.speech.find(

@@ -42,6 +42,9 @@ export const SAMPLE_VARIABLES: Record<string, string> = {
   since: "10 minutes",
 };
 
+/** What a chosen problem tells a call. */
+export type CallSample = Pick<TryConversationInput, "variables" | "facts">;
+
 /**
  * What a turn is told about the chosen problem: what a call would say about it,
  * and its ids, so the assistant reads about it as on a real call.
@@ -50,7 +53,7 @@ export function problemInput({
   problem,
 }: {
   problem: ProblemSummary | undefined;
-}): Pick<TryConversationInput, "variables" | "facts"> {
+}): CallSample {
   if (!problem) return { variables: SAMPLE_VARIABLES };
   return {
     variables: variablesFromProblem({ problem }),
@@ -77,6 +80,8 @@ export function turnNote({
 }: {
   result: TryConversationOutput;
 }): string | undefined {
+  if (result.hungUp)
+    return "The assistant ended the call, as asked. The alert stays open unless it was acknowledged.";
   switch (result.handled) {
     case "phrase-match": {
       return `Matched a phrase of "${result.chosen ?? "an answer"}" without the assistant.`;
@@ -305,10 +310,13 @@ export function TryConversation({
   graph,
   language,
   blocked,
+  onSample,
 }: {
   graph: FlowGraph;
   language: FlowLanguage;
   blocked: string | undefined;
+  /** Told which real problem is chosen (undefined: the made-up one). */
+  onSample?: (sample: CallSample | undefined) => void;
 }): React.ReactElement | null {
   const voice = usePluginClient(VoiceApi);
   const problemsClient = usePluginClient(ProblemsApi);
@@ -343,6 +351,17 @@ export function TryConversation({
   const current = React.useRef(flowKey);
   current.current = flowKey;
   React.useEffect(() => setTurns([]), [flowKey]);
+
+  const shown = turn.allowed && stepId !== undefined;
+  const chosen = problems.find((candidate) => candidate.id === problemId);
+  const sample = shown && chosen ? problemInput({ problem: chosen }) : undefined;
+  const sampleKey = JSON.stringify(sample ?? null);
+  const latestSample = React.useRef(sample);
+  latestSample.current = sample;
+  React.useEffect(
+    () => onSample?.(latestSample.current),
+    [sampleKey, onSample],
+  );
 
   if (!turn.allowed || stepId === undefined) return null;
 

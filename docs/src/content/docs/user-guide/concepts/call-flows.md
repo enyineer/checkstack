@@ -150,6 +150,10 @@ A **Listen** step speaks a prompt and then listens for a spoken answer. The pers
 
 Spoken answers need speech recognition, which an administrator enables once. Until then a Listen step is answered with its keys, exactly like **Ask for a key**, and the builder says so. Say the keys in the prompt as well ("Say yes, or press 1.").
 
+### Ending the call in words
+
+In assistant mode the person called can end the call by saying so ("please hang up", "that's all, bye", "leg auf", "tschüss"). The call says goodbye and hangs up. This acknowledges nothing: the escalation goes on as if they had hung up themselves, and the call says that the alert stays open. "Don't hang up" does not end it.
+
 ### How a conversation goes
 
 In assistant mode the person called can ask questions before deciding:
@@ -252,7 +256,7 @@ It uses the same phrase matching, assistant, time limit, spend cap and tool limi
 
 ## Test call
 
-**Test call** places the flow you are editing, as it is right now, to **your own saved number** through the active provider. It never calls anyone else, and you can place one every 30 seconds. You need the permission to place test calls, a saved number and an active phone provider.
+**Test call** places the flow you are editing, as it is right now, to **your own saved number** through the active provider. When you chose a real problem under **Try the conversation**, the test call is about that problem, read with your own permissions; otherwise it speaks sample data. It never calls anyone else, and you can place one every 30 seconds. You need the permission to place test calls, a saved number and an active phone provider.
 
 ## Teams
 
