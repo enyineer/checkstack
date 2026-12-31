@@ -24,6 +24,48 @@ const TAKEN = "|";
 const spaced = (value: string) => ` ${value.replaceAll(" ", "  ")} `;
 
 /**
+ * Shortest word of a phrase that may also be heard as two or three words.
+ * Short words are left alone: "no w" must not become "now".
+ */
+const MIN_COMPOUND_LENGTH = 8;
+
+/**
+ * Join words the engine heard apart when a phrase has them as one long word
+ * (German compounds: "weiter leiten" for "weiterleiten"). Only whole heard
+ * words are joined, and only into exactly a word of a phrase.
+ */
+function joinCompounds({
+  heard,
+  phrases,
+}: {
+  heard: string;
+  phrases: readonly string[];
+}): string {
+  const compounds = new Set(
+    phrases
+      .flatMap((phrase) => phrase.split(" "))
+      .filter((word) => word.length >= MIN_COMPOUND_LENGTH),
+  );
+  if (compounds.size === 0) return heard;
+  const words = heard.split(" ");
+  const joined: string[] = [];
+  for (let at = 0; at < words.length; at++) {
+    const parts = [3, 2].find(
+      (count) =>
+        at + count <= words.length &&
+        compounds.has(words.slice(at, at + count).join("")),
+    );
+    if (parts === undefined) {
+      joined.push(words[at]!);
+    } else {
+      joined.push(words.slice(at, at + parts).join(""));
+      at += parts - 1;
+    }
+  }
+  return joined.join(" ");
+}
+
+/**
  * Map a transcript to an intent. A phrase matches when it appears in the
  * transcript as whole words; a longer phrase takes its words first ("not now"
  * is not also "now"), and the same phrase in two rules belongs to the earlier
@@ -47,7 +89,6 @@ export function matchSpeech({
   minConfidence?: number;
 }): CompiledIntent | undefined {
   if (confidence < minConfidence) return undefined;
-  let heard = spaced(normalizeSpeech({ text }));
   const phrases = rules
     .flatMap((rule) =>
       rule.phrases.map((phrase) => ({
@@ -57,6 +98,12 @@ export function matchSpeech({
     )
     .filter(({ phrase }) => phrase !== "")
     .toSorted((a, b) => b.phrase.length - a.phrase.length);
+  let heard = spaced(
+    joinCompounds({
+      heard: normalizeSpeech({ text }),
+      phrases: phrases.map(({ phrase }) => phrase),
+    }),
+  );
   const matched = new Set<CompiledIntent>();
   for (const { rule, phrase } of phrases) {
     const wanted = spaced(phrase);

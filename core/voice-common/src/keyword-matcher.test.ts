@@ -83,3 +83,27 @@ describe("matchSpeech", () => {
     });
   });
 });
+
+describe("German compounds heard as separate words", () => {
+  const german = [
+    { id: "escalate", label: "Escalate", phrases: ["weiterleiten"] },
+    { id: "ack", label: "Ack", phrases: ["bestätigen", "ich übernehme"] },
+    { id: "now", label: "Now", phrases: ["now"] },
+  ];
+  const heard = (text: string) =>
+    matchSpeech({ text, confidence: 0.9, rules: german })?.id;
+
+  it("matches a split compound", () => {
+    expect(heard("Weiter leiten.")).toBe("escalate");
+    expect(heard("Bitte weiter leiten")).toBe("escalate");
+    expect(heard("Wei ter leiten")).toBe("escalate");
+    expect(heard("Weiterleiten")).toBe("escalate");
+  });
+
+  it("still does not match other words, short phrases or negations", () => {
+    expect(heard("weiter so")).toBeUndefined();
+    expect(heard("sie leiten weiter")).toBeUndefined();
+    expect(heard("no w")).toBeUndefined();
+    expect(heard("nicht weiter leiten, not")).toBeUndefined();
+  });
+});
