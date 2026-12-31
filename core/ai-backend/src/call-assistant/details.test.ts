@@ -101,7 +101,9 @@ function setup({
   script,
   limits = {},
   toolRun = async () => ({ problems: [] }),
+  extra,
 }: {
+  extra?: Pick<RegisteredAiTool, "id" | "core" | "callAssistantFirst">;
   script: Script;
   limits?: Partial<
     Pick<CallAssistantDeps, "enforceSpendCap" | "enforceToolBudget">
@@ -127,6 +129,18 @@ function setup({
     requiredAccessRules: [],
     execute: toolRun,
   } as RegisteredAiTool);
+  if (extra) {
+    registry.register({
+      label: "Systems",
+      description: "List systems",
+      effect: "read",
+      callAssistant: true,
+      input: z.object({}),
+      requiredAccessRules: [],
+      execute: toolRun,
+      ...extra,
+    } as RegisteredAiTool);
+  }
   const engine = createCallAssistant({
     resolver: createAiToolResolver({ registry }),
     listConnections: async () => [{ id: "c", label: "Office model" }],
@@ -173,10 +187,29 @@ function setup({
     await respond().catch(() => {});
     return read!();
   };
-  return { respond, run, details: () => read!() };
+  return { respond, run, details: () => read!(), model };
 }
 
 const ANSWER = "Der Webshop ist nicht erreichbar.";
+
+describe("lookups a call starts with", () => {
+  it.each([true, false])(
+    "offers a non-core tool from the first request only when it is marked callAssistantFirst (%p)",
+    async (first) => {
+      const { run, model } = setup({
+        script: [reply({ answer: { kind: "speak", text: ANSWER } })],
+        extra: {
+          id: "catalog_listSystems",
+          core: false,
+          callAssistantFirst: first,
+        },
+      });
+      await run();
+      const offered = model.doGenerateCalls[0]!.tools?.map((tool) => tool.name);
+      expect(offered?.includes("catalog_listSystems")).toBe(first);
+    },
+  );
+});
 
 describe("what a turn reports", () => {
   it("says which model answered, what it looked up, tokens and time", async () => {
