@@ -82,7 +82,7 @@ describe("fixedTextsOf", () => {
     expect(builtInTexts().map((entry) => entry.text)).toEqual(
       expect.arrayContaining([
         "Sorry, that key is not valid.",
-        "Sorry, I did not understand that.",
+        "Sorry, I didn't catch that.",
       ]),
     );
   });

@@ -25,11 +25,34 @@ const PLAIN_LIFECYCLE_EVENTS = [
 const AtSchema = z.string().max(40);
 
 /**
+ * Why an assistant that answered gave nothing a call can use: it did not
+ * understand what was said, its reply was empty or not in a usable form, it
+ * claimed to have changed something, it refused, it chose an answer the step
+ * does not offer, or its reply was cut off at the token limit.
+ */
+export const ASSISTANT_NONE_REASONS = [
+  "not-understood",
+  "empty",
+  "unusable",
+  "claimed-change",
+  "refused",
+  "action-not-offered",
+  "cut-off",
+] as const;
+export type AssistantNoneReason = (typeof ASSISTANT_NONE_REASONS)[number];
+
+/**
  * Why the assistant had no answer: it took longer than the step allows, it
- * answered with nothing that may be used, or it could not be reached (the AI
+ * answered with nothing that may be used (`nothing-usable` when it does not say
+ * more, as on older call records), or it could not be reached (the AI
  * connection failed, is gone or is over its limit).
  */
-export const UNANSWERED_REASONS = ["budget", "nothing-usable", "connection"] as const;
+export const UNANSWERED_REASONS = [
+  "budget",
+  "nothing-usable",
+  "connection",
+  ...ASSISTANT_NONE_REASONS,
+] as const;
 export type UnansweredReason = (typeof UNANSWERED_REASONS)[number];
 
 /**

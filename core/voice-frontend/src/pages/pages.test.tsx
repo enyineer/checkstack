@@ -400,6 +400,8 @@ describe("call builder: assistant preview and listen steps", () => {
       fallback: "A problem was detected.",
       // The step's time budget travels with the preview: it is held to it, as a call is.
       budgetSeconds: 4,
+      // The flow's language, so a German flow is previewed in German.
+      language: "en",
       variables: {
         "problem.title": "Checkout API failing",
         "problem.severity": "critical",
@@ -428,6 +430,7 @@ describe("call builder: assistant preview and listen steps", () => {
       fallback: "Fallback.",
       maxWords: 20,
       budgetSeconds: 4,
+      language: "de" as const,
     };
     const apis = [
       mockApi(VoiceApi, {

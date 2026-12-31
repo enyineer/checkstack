@@ -452,7 +452,7 @@ describe("the built-in node types, run through the node type registry", () => {
       });
       expect(unclear.commands).toContainEqual({
         type: "say",
-        text: "Sorry, I did not understand that.",
+        text: "Sorry, I didn't catch that.",
       });
       expect(unclear.state.visits.hear).toBe(2);
       const doubtful = run({
@@ -500,7 +500,7 @@ describe("the built-in node types, run through the node type registry", () => {
       });
       expect(hostile.commands).toContainEqual({
         type: "say",
-        text: "Sorry, I did not understand that.",
+        text: "Sorry, I didn't catch that.",
       });
     });
 
@@ -526,7 +526,7 @@ describe("the built-in node types, run through the node type registry", () => {
       expect(result.state.answers).toEqual({ hear: 1 });
       expect(result.commands.at(-1)).toMatchObject({
         type: "listen",
-        prompt: "Anything else? You can still use the keys.",
+        prompt: "Anything else? Just say it, or press a key.",
       });
     });
 
@@ -553,15 +553,15 @@ describe("the built-in node types, run through the node type registry", () => {
       expect(once.state.status).toBe("waiting");
       expect(once.commands).toContainEqual({
         type: "say",
-        text: "Sorry, I can't answer that.",
+        text: "Sorry, I don't have an answer to that right now.",
       });
       expect(once.commands.at(-1)).toMatchObject({
-        prompt: "Anything else? You can still use the keys.",
+        prompt: "Anything else? Just say it, or press a key.",
       });
       const twice = run({ flow: assistant, events: [start, failed, failed] });
       expect(twice.commands).toContainEqual({
         type: "say",
-        text: "Sorry, I can't answer that.",
+        text: "Sorry, I don't have an answer to that right now.",
       });
       // Out of retries: it leaves as "Not understood", never as silence.
       expect(twice.state.stepId).not.toBe("hear");

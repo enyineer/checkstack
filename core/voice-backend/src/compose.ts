@@ -3,6 +3,7 @@ import type { CallConversationEngine } from "@checkstack/voice-backend-api";
 import type { CompiledCallFlow } from "@checkstack/voice-common";
 
 import { DEFAULT_COMPOSE_BUDGET_SECONDS } from "@checkstack/voice-common";
+import { ASSISTANT_NONE_WORDS, noAnswerLog, noneReason } from "./no-answer";
 
 /** Time the assistant gets to write a text when its step sets no budget. */
 export const COMPOSE_BUDGET_MS = DEFAULT_COMPOSE_BUDGET_SECONDS * 1000;
@@ -45,6 +46,7 @@ export async function composeAssistantTexts({
   variables,
   locale,
   calleeUserId,
+  log,
 }: {
   flow: CompiledCallFlow;
   engine: CallConversationEngine | undefined;
@@ -53,6 +55,7 @@ export async function composeAssistantTexts({
   variables: Record<string, string>;
   locale: string;
   calleeUserId: string;
+  log?: (message: string) => void;
 }): Promise<Record<string, string>> {
   if (!engine || connectionId === undefined) return {};
   const nodes = flow.nodes.flatMap((node) =>
@@ -89,6 +92,10 @@ export async function composeAssistantTexts({
           text: result.text,
           maxWords: compose.maxWords,
         });
+        if (!text)
+          log?.(
+            `The assistant wrote nothing for step ${id} (${noAnswerLog({ reason: noneReason(result), diagnostics: result.diagnostics })})`,
+          );
         return text ? ([id, text] as const) : undefined;
       } catch {
         return;
@@ -219,7 +226,7 @@ export async function previewComposedText({
       : {
           text: fallback,
           usedFallback: true,
-          reason: "The assistant wrote nothing usable.",
+          reason: `The assistant wrote nothing usable: ${ASSISTANT_NONE_WORDS[noneReason(result)]}.`,
         };
   } catch (error) {
     return {

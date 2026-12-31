@@ -27,7 +27,7 @@ describe("the interpreter's own sentences in German", () => {
     );
     for (const [key, text] of Object.entries(german))
       expect(text).not.toBe(english[key as keyof typeof english]);
-    expect(german.cannotAnswer).toContain("nicht beantworten");
+    expect(german.cannotAnswer).toContain("weiß ich gerade leider nicht");
     expect(german.followUpWithKeys).toContain("Tasten");
   });
 });

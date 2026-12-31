@@ -253,4 +253,22 @@ describe("applyCallEvent: spoken answers", () => {
     expect(call.outcome).toBeNull();
     expect(call.interpreterState.status).toBe("waiting");
   });
+
+  it.each([
+    ["not-understood", "it did not understand what was said"],
+    ["claimed-change", "it claimed to have changed something"],
+    ["cut-off", "its reply was cut off at the length limit"],
+    ["action-not-offered", "it chose an answer this step does not offer"],
+    // What older call records hold.
+    ["nothing-usable", "it gave no answer the call can use"],
+  ])("tells in the timeline why there was no answer (%s)", (reason, words) => {
+    let call = listening();
+    for (const event of [
+      ev({ type: "answered" }),
+      speech({ reply: { kind: "unanswered", reason } }),
+    ]) {
+      call = { ...call, ...applyCallEvent({ call, event, nodes }) };
+    }
+    expect(call.timeline.at(-1)?.detail).toContain(`no answer: ${words}`);
+  });
 });

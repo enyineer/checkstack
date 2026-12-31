@@ -798,6 +798,7 @@ export function createCallService(deps: CallServiceDeps) {
           variables: claimed.variables,
           locale: claimed.locale,
           calleeUserId: claimed.userId,
+          log: (message) => logger.warn(`[voice] Call ${callId}: ${message}`),
         }).then(async (texts) => {
           await storeComposed({ callId, composed: texts });
           return texts;

@@ -12,6 +12,7 @@ import {
   type UnansweredReason,
 } from "@checkstack/voice-common";
 import { sanitizeComposedText } from "./compose";
+import { noAnswerLog, noneReason } from "./no-answer";
 
 /** A spoken answer is short: it is read over a phone line. */
 export const RESPOND_MAX_WORDS = 30;
@@ -115,19 +116,29 @@ export function createCallResponder({
             );
           }),
         ]);
+        const nothing = (reason: UnansweredReason): SpeechReply => {
+          log?.(
+            `The call assistant had no answer (${noAnswerLog({ reason, diagnostics: reply.kind === "none" ? reply.diagnostics : undefined })})`,
+          );
+          return unanswered(reason);
+        };
         if (reply.kind === "action") {
           return allowed.includes(reply.action)
             ? { kind: "intent", intent: reply.action }
-            : unanswered("nothing-usable");
+            : nothing("action-not-offered");
         }
         if (reply.kind === "speak") {
           const text = sanitizeComposedText({
             text: reply.text,
             maxWords: RESPOND_MAX_WORDS,
           });
-          return text ? { kind: "speak", text } : unanswered("nothing-usable");
+          return text ? { kind: "speak", text } : nothing("empty");
         }
-        return unanswered("nothing-usable");
+        return nothing(
+          noneReason({
+            reason: reply.kind === "none" ? reply.reason : undefined,
+          }),
+        );
       } catch (error) {
         if (signal.aborted) return unanswered("budget");
         // The reason may name a server or carry a key: it goes to the log only.

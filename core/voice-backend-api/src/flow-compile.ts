@@ -15,17 +15,17 @@ import type { FlowNodeCompileContext, FlowNodeRegistry } from "./flow-node";
 const BUILT_IN_MESSAGES: Record<string, CompiledCallFlow["messages"]> = {
   en: {
     invalidKey: "Sorry, that key is not valid.",
-    notUnderstood: "Sorry, I did not understand that.",
-    cannotAnswer: "Sorry, I can't answer that.",
+    notUnderstood: "Sorry, I didn't catch that.",
+    cannotAnswer: "Sorry, I don't have an answer to that right now.",
     followUp: "Anything else?",
-    followUpWithKeys: "Anything else? You can still use the keys.",
+    followUpWithKeys: "Anything else? Just say it, or press a key.",
   },
   de: {
     invalidKey: "Entschuldigung, diese Taste ist nicht gültig.",
     notUnderstood: "Entschuldigung, das habe ich nicht verstanden.",
-    cannotAnswer: "Entschuldigung, das kann ich nicht beantworten.",
+    cannotAnswer: "Das weiß ich gerade leider nicht.",
     followUp: "Noch etwas?",
-    followUpWithKeys: "Noch etwas? Sie können auch die Tasten benutzen.",
+    followUpWithKeys: "Noch etwas? Sagen Sie es einfach, oder drücken Sie eine Taste.",
   },
 };
 

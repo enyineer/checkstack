@@ -7,7 +7,7 @@ import {
   problemStateLabel,
   type ProblemSummary,
 } from "@checkstack/problems-common";
-import { VoiceApi } from "@checkstack/voice-common";
+import { VoiceApi, type FlowLanguage } from "@checkstack/voice-common";
 import {
   Alert,
   AlertDescription,
@@ -157,7 +157,10 @@ export function AssistantPreview({
   fallback,
   maxWords,
   budgetSeconds,
+  language,
 }: {
+  /** The flow's language: the assistant writes in it, as on a call. */
+  language: FlowLanguage;
   instruction: string;
   fallback: string;
   maxWords: number;
@@ -194,7 +197,7 @@ export function AssistantPreview({
   // A changed instruction makes the shown text stale.
   React.useEffect(
     () => setResult(undefined),
-    [instruction, fallback, maxWords, budgetSeconds],
+    [instruction, fallback, maxWords, budgetSeconds, language],
   );
 
   if (!preview.allowed) return null;
@@ -226,6 +229,7 @@ export function AssistantPreview({
           fallback,
           maxWords,
           budgetSeconds,
+          language,
           variables: variablesFromProblem({ problem }),
         });
       }}

@@ -2,6 +2,7 @@ import { pluginMetadata } from "@checkstack/voice-common";
 import { createExtensionPoint } from "@checkstack/backend-api";
 import { defineHook } from "@checkstack/common";
 import type {
+  AssistantNoneReason,
   ConnectionTestOutcome,
   RegistryCapabilities,
   RegistryDefinition,
@@ -544,7 +545,30 @@ export type CallConversationReply =
   /** `action` is the id of one of the listen node's intents. */
   | { kind: "action"; action: string }
   | { kind: "speak"; text: string }
-  | { kind: "none" };
+  | {
+      kind: "none";
+      /** Why, for the call's timeline. An unknown or missing one reads as `nothing-usable`. */
+      reason?: CallNoAnswerReason;
+      diagnostics?: CallConversationDiagnostics;
+    };
+
+/** Why an assistant that answered gave nothing a call can use. */
+export type CallNoAnswerReason = AssistantNoneReason;
+
+/** How a run of the assistant went, for the log. Never holds what the model wrote. */
+export interface CallConversationDiagnostics {
+  finishReason?: string;
+  steps: number;
+  /** The names of the lookup tools it called. */
+  tools: string[];
+}
+
+/** A composed text; empty text means the call speaks its fallback. */
+export interface CallConversationComposed {
+  text: string;
+  reason?: CallNoAnswerReason;
+  diagnostics?: CallConversationDiagnostics;
+}
 
 /** Shared by `compose` and `respond`: who the call is for and the limits that apply. */
 export interface CallConversationContext {
@@ -606,7 +630,7 @@ export interface CallConversationEngine {
    * the connection's spend cap and the callee's tool budget; throws when
    * either is exhausted (the platform then speaks the fallback).
    */
-  compose(args: CallConversationComposeArgs): Promise<{ text: string }>;
+  compose(args: CallConversationComposeArgs): Promise<CallConversationComposed>;
   /**
    * Answer a spoken reply: pick one of the node's intents (by id) or speak a
    * short answer. Only `allowedActions` may be chosen; the platform discards

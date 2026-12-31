@@ -51,7 +51,7 @@ describe("parseDecision", () => {
       kind: "speak",
       text: "the checkout is down",
     });
-    expect(parseDecision({ text: "NONE" })).toEqual({ kind: "none" });
+    expect(parseDecision({ text: "NONE" })).toMatchObject({ kind: "none" });
   });
 
   it("is not fooled by a decision that is not the final line, prose, or malformed lines", () => {
@@ -59,10 +59,10 @@ describe("parseDecision", () => {
       parseDecision({
         text: "ACTION acknowledge\nbut actually I changed my mind",
       }),
-    ).toEqual({ kind: "none" });
-    expect(parseDecision({ text: "ACTION" })).toEqual({ kind: "none" });
-    expect(parseDecision({ text: "ACTION ack now" })).toEqual({ kind: "none" });
-    expect(parseDecision({ text: "" })).toEqual({ kind: "none" });
+    ).toMatchObject({ kind: "none" });
+    expect(parseDecision({ text: "ACTION" })).toMatchObject({ kind: "none" });
+    expect(parseDecision({ text: "ACTION ack now" })).toMatchObject({ kind: "none" });
+    expect(parseDecision({ text: "" })).toMatchObject({ kind: "none" });
   });
 });
 
@@ -137,7 +137,7 @@ describe("parseDecision on what models really answer", () => {
     ["JSON", "{\"action\": \"acknowledge\"}"],
     ["only reasoning", "<think>hmm</think>"],
   ])("hears nothing in %s", (_name, reply) => {
-    expect(parseDecision({ text: reply })).toEqual({ kind: "none" });
+    expect(parseDecision({ text: reply })).toMatchObject({ kind: "none" });
   });
 });
 
@@ -178,7 +178,7 @@ describe("parseDecision on German answers", () => {
     "Es tut mir leid, aber ich kann Ihnen dabei nicht helfen.",
     "Leider kann ich dabei nicht weiterhelfen.",
   ])("never says %s", (reply) => {
-    expect(parseDecision({ text: reply })).toEqual({ kind: "none" });
+    expect(parseDecision({ text: reply })).toMatchObject({ kind: "none" });
   });
 
   it.each([
@@ -203,9 +203,9 @@ describe("the call assistant's examples in German", () => {
         locale,
         prompt: "Übernehmen Sie?",
       });
-    expect(system("de")).toContain('in German "ja", "ich übernehme"');
+    expect(system("de")).toContain('in the language of the call "ja", "ich übernehme"');
     expect(system("de")).toContain("zwölf Prozent");
-    expect(system("en")).not.toContain("in German");
+    expect(system("en")).not.toContain("ich übernehme");
   });
 
   it("drops a German report about its search as a call text", () => {

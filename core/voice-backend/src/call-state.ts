@@ -13,6 +13,7 @@ import {
   type InterpreterEvent,
   type InterpreterState,
 } from "@checkstack/voice-common";
+import { ASSISTANT_NONE_WORDS } from "./no-answer";
 import { countLabel } from "@checkstack/common";
 import type { CallTimelineEntry } from "./schema";
 
@@ -112,11 +113,12 @@ function assistantDetail({
       return `chose "${label ?? "an answer the step does not offer"}"${after}`;
     }
     case "unanswered": {
-      const why = {
-        budget: `it took longer than the ${countLabel({ count: listen?.assistantSeconds ?? DEFAULT_ASSISTANT_BUDGET_SECONDS, singular: "second" })} it has`,
-        "nothing-usable": "it gave no answer the call can use",
-        connection: "the AI connection failed or is over its limit",
-      }[reply.reason];
+      const why =
+        reply.reason === "budget"
+          ? `it took longer than the ${countLabel({ count: listen?.assistantSeconds ?? DEFAULT_ASSISTANT_BUDGET_SECONDS, singular: "second" })} it has`
+          : reply.reason === "connection"
+            ? "the AI connection failed or is over its limit"
+            : ASSISTANT_NONE_WORDS[reply.reason];
       return `no answer${after}: ${why}`;
     }
   }

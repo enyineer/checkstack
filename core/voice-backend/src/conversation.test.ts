@@ -174,8 +174,8 @@ describe("a spoken conversation", () => {
         answers: [ANSWERS[kind]!, ANSWERS[kind]!],
         questions: QUESTIONS,
       });
-      expect(call.said).toContain("Sorry, I can't answer that.");
-      expect(call.said).not.toContain("Sorry, I did not understand that.");
+      expect(call.said).toContain("Sorry, I don't have an answer to that right now.");
+      expect(call.said).not.toContain("Sorry, I didn't catch that.");
       expect(call.state.status).toBe("waiting");
       expect(call.record.interpreterState).toEqual(call.state);
     },

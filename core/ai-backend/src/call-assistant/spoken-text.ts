@@ -1,3 +1,4 @@
+import type { CallNoAnswerReason } from "@checkstack/voice-backend-api";
 import { REDACTED, scrubContent } from "../chat/scrub-content";
 
 /**
@@ -83,11 +84,16 @@ export function isWrittenReport({ text }: { text: string }): boolean {
   );
 }
 
-/** The decision a `respond` model turn can end with. */
+/** The decision a `respond` model turn can end with, and why it is none. */
 export type ParsedDecision =
   | { kind: "action"; action: string }
   | { kind: "speak"; text: string }
-  | { kind: "none" };
+  | { kind: "none"; reason: CallNoAnswerReason };
+
+const none = (reason: CallNoAnswerReason): ParsedDecision => ({
+  kind: "none",
+  reason,
+});
 
 /** Tool-call markup or data a weak model may answer with instead of words. */
 const NOT_WORDS = /^\s*[[{]|<\|?tool[_\u2581 ]?call/i;
@@ -162,6 +168,50 @@ function readLine(raw: string): Line {
   return { kind: "prose", text };
 }
 
+/**
+ * A text the assistant may say: no claim to have changed something and no
+ * flat refusal. Everything spoken passes here, however the model handed it over.
+ */
+export function checkSpeech({ text }: { text: string }): ParsedDecision {
+  if (text.trim() === "") return none("empty");
+  if (claimsAChange(text)) return none("claimed-change");
+  if (REFUSALS.some((refusal) => refusal.test(text))) return none("refused");
+  return { kind: "speak", text: text.trim() };
+}
+
+/** Phrases that only occur when a model talks ABOUT the call instead of on it. */
+const NARRATION: readonly RegExp[] = [
+  /\bthe caller\b/i,
+  /\bcall[ ._-]data\b/i,
+  /\bthe (?:person|user) (?:asks?|asked|says?|said|wants?|is asking)\b/i,
+  /\blet me (?:think|see|check|figure)\b/i,
+  /\bI (?:need|have|should|must) to (?:answer|respond|reply|say|write|figure)\b/i,
+  /\bat most \d+ words\b/i,
+  /\bgive_answer\b/,
+];
+
+/** Wider, for plain prose a model wrote instead of handing over an answer. */
+const NARRATION_IN_PROSE: readonly RegExp[] = [
+  ...NARRATION,
+  /\bthe (?:person|user)\b/i,
+  /\bI (?:need|should|must) to\b/i,
+  /\bI (?:should|must)\b/i,
+];
+
+/** True when a text is a model's thinking about the call, never to be read out. */
+export function isNarration({
+  text,
+  prose = false,
+}: {
+  text: string;
+  /** Plain prose is held to the wider list. */
+  prose?: boolean;
+}): boolean {
+  return (prose ? NARRATION_IN_PROSE : NARRATION).some((phrase) =>
+    phrase.test(text),
+  );
+}
+
 function spoken(parts: string[]): ParsedDecision {
   const lines = parts.filter((part) => part !== "");
   // A heading introduces; it is not part of the answer.
@@ -169,33 +219,39 @@ function spoken(parts: string[]): ParsedDecision {
     .filter((line, index) => index === lines.length - 1 || !line.endsWith(":"))
     .join(" ")
     .trim();
-  return text === "" || claimsAChange(text)
-    ? { kind: "none" }
-    : { kind: "speak", text };
+  return checkSpeech({ text });
 }
 
 /**
- * Reads what a model answered. It is asked for one line (`ACTION <name>`,
- * `SAY <words>` or `NONE`), and weak models do not always manage that, so:
+ * Reads what a model wrote as TEXT: the fallback for a model that did not call
+ * the answer tool. `protocol` says whether the text used the strict form
+ * (`ACTION <name>`, `SAY <words>` or `NONE`); anything else is prose:
  *
  * - an ACTION counts only in exactly that form, on the first or last line, and
  *   the platform only takes it when the step offers it;
- * - ordinary prose is an answer to be SPOKEN. Prose is never an action, so
- *   nothing a transcript talks a model into can do more than speak;
+ * - ordinary prose may only ever be SPOKEN, never an action;
  * - `NONE`, tool-call markup, a claim to have changed something and a reply
  *   that mentions the protocol inside its prose are no answer.
  */
-export function parseDecision({ text }: { text: string }): ParsedDecision {
+export function readReply({
+  text,
+}: {
+  text: string;
+}): { decision: ParsedDecision; protocol: boolean } {
   const reply = withoutWrapping(text).trim();
-  if (reply === "" || NOT_WORDS.test(reply)) return { kind: "none" };
+  const prosaic = (decision: ParsedDecision) => ({ decision, protocol: false });
+  const strict = (decision: ParsedDecision) => ({ decision, protocol: true });
+  if (reply === "") return prosaic(none("empty"));
+  if (NOT_WORDS.test(reply)) return prosaic(none("unusable"));
   const lines = reply
     .split("\n")
     .map((raw) => readLine(raw))
     .filter((line) => !(line.kind === "prose" && line.text === ""));
   const first = lines[0];
   const last = lines.at(-1);
-  if (!first || !last || first.kind === "none" || last.kind === "none")
-    return { kind: "none" };
+  if (!first || !last) return prosaic(none("empty"));
+  if (first.kind === "none" || last.kind === "none")
+    return strict(none("not-understood"));
 
   const actions = new Set(
     lines.flatMap((line) => (line.kind === "action" ? [line.action] : [])),
@@ -204,8 +260,8 @@ export function parseDecision({ text }: { text: string }): ParsedDecision {
   if (actions.size > 0) {
     // Only as the last line: whatever follows an action may take it back.
     if (last.kind === "action" && actions.size === 1)
-      return { kind: "action", action: last.action };
-    if (sayAt === -1) return { kind: "none" };
+      return strict({ kind: "action", action: last.action });
+    if (sayAt === -1) return prosaic(none("unusable"));
   }
 
   if (sayAt !== -1) {
@@ -215,17 +271,23 @@ export function parseDecision({ text }: { text: string }): ParsedDecision {
       else if (line.kind === "prose") parts.push(line.text);
       else break;
     }
-    return spoken(parts);
+    return strict(spoken(parts));
   }
 
   const prose = lines.flatMap((line) =>
     line.kind === "prose" ? [line.text] : [],
   );
   if (prose.some((line) => /\b(?:ACTION|NONE)\b/.test(line)))
-    return { kind: "none" };
+    return prosaic(none("unusable"));
   const answer = prose.join(" ").trim();
   // One bare word is a botched decision, and a refusal answers nothing.
-  if (!answer.includes(" ") || REFUSALS.some((refusal) => refusal.test(answer)))
-    return { kind: "none" };
-  return spoken(prose);
+  if (REFUSALS.some((refusal) => refusal.test(answer)))
+    return prosaic(none("refused"));
+  if (!answer.includes(" ")) return prosaic(none("unusable"));
+  return prosaic(spoken(prose));
+}
+
+/** What `readReply` decided. */
+export function parseDecision({ text }: { text: string }): ParsedDecision {
+  return readReply({ text }).decision;
 }

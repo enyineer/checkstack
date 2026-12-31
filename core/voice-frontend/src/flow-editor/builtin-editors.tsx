@@ -8,6 +8,7 @@ import {
   DEFAULT_TRANSCRIBE_BUDGET_SECONDS,
   DTMF_KEYS,
   FALLBACK_LOCALE,
+  FlowLanguageSchema,
   MAX_ASSISTANT_BUDGET_SECONDS,
   MAX_COMPOSE_BUDGET_SECONDS,
   MAX_COMPOSE_WORDS,
@@ -334,6 +335,9 @@ function SayForm({
             hint="Spoken when the assistant is unavailable or too slow. Required."
           />
           <AssistantPreview
+            language={
+              FlowLanguageSchema.safeParse(locale).data ?? FALLBACK_LOCALE
+            }
             instruction={
               node.instruction?.[locale] ||
               node.instruction?.[FALLBACK_LOCALE] ||

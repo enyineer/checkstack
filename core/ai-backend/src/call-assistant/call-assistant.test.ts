@@ -7,6 +7,7 @@ import { type RegisteredAiTool } from "@checkstack/ai-backend-api";
 import { createAiToolRegistry } from "../tool-registry";
 import { createAiToolResolver } from "../resolver";
 import {
+  ANSWER_TOOL_NAME,
   CALL_ASSISTANT_MAX_OUTPUT_TOKENS,
   CALL_ASSISTANT_MAX_STEPS,
   CALL_FINAL_STEP_NOTE,
@@ -65,6 +66,8 @@ interface Captured {
   prompt: string;
   abortSignal?: AbortSignal;
   maxOutputTokens?: number;
+  /** Set on the single extra request after a run without the answer tool. */
+  messages?: unknown[];
   onStepFinish?: (step: {
     usage: { inputTokens?: number; outputTokens?: number };
   }) => void;
@@ -112,8 +115,10 @@ function setup({
     modelFns: {
       generateText: (async (args: Captured) => {
         captured.push(args);
+        // The extra request (see answer-loop.test.ts) gives nothing here.
+        if (args.messages) return { text: "", usage: {}, steps: [] };
         const text = typeof reply === "string" ? reply : await reply(args);
-        return { text, usage: {} };
+        return { text, usage: {}, steps: [] };
       }) as never,
     },
   };
@@ -170,6 +175,7 @@ describe("call assistant: read-only by construction", () => {
     await engine.compose({ ...composeArgs, signal: signal() });
     expect(Object.keys(captured[0]!.tools).toSorted()).toEqual([
       "catalog_getSystem",
+      ANSWER_TOOL_NAME,
       "problems_listProblems",
     ]);
     const { engine: responder, captured: respondCaptured } = setup({
@@ -179,6 +185,7 @@ describe("call assistant: read-only by construction", () => {
     await responder.respond({ ...respondArgs, signal: signal() });
     expect(Object.keys(respondCaptured[0]!.tools).toSorted()).toEqual([
       "catalog_getSystem",
+      ANSWER_TOOL_NAME,
       "problems_listProblems",
     ]);
   });
@@ -378,7 +385,7 @@ describe("call assistant: respond (transcripts are untrusted)", () => {
     expect(system).toContain("- acknowledge:");
     expect(system).toContain("- decline:");
     expect(system).not.toContain("- hangup:");
-    expect(system).toContain("reply NONE");
+    expect(system).toContain("answer with kind unclear");
     expect(prompt).toContain('<untrusted_data source="call.transcript">');
     expect(prompt.match(/<\/untrusted_data>/g)).toHaveLength(3); // variables, history and transcript blocks, nothing injected
   });
@@ -393,7 +400,7 @@ describe("call assistant: respond (transcripts are untrusted)", () => {
       const { engine } = setup({ reply });
       expect(
         await engine.respond({ ...respondArgs, signal: signal() }),
-      ).toEqual({ kind: "none" });
+      ).toMatchObject({ kind: "none" });
     }
   });
 });
@@ -454,7 +461,7 @@ describe("call assistant: spend caps and tool budgets", () => {
       capOf: unknown;
     }> = [];
     const { engine } = setup({
-      reply: "ok",
+      reply: "SAY ok then.",
       limits: {
         enforceSpendCap: async ({
           principal,
@@ -620,9 +627,9 @@ describe("call assistant: the truth of the call outranks a lookup", () => {
       reply:
         "Based on the data gathered:\nCurrent State of the Payments system:\n- There is no system called Payments registered\n- There are no active incidents",
     });
-    expect(await engine.compose({ ...composeArgs, signal: signal() })).toEqual({
-      text: "",
-    });
+    expect(
+      await engine.compose({ ...composeArgs, signal: signal() }),
+    ).toMatchObject({ text: "" });
   });
 
   it("gives respond what was said on the call, as untrusted data", async () => {
@@ -644,7 +651,7 @@ describe("call assistant: the truth of the call outranks a lookup", () => {
 });
 
 describe("call assistant: a run always ends in words", () => {
-  it("takes the tools away on the last step and keeps the call's own rules", async () => {
+  it("leaves only the answer tool on the last step and keeps the call's own rules", async () => {
     type Step = { activeTools: string[]; system?: string };
     let last: Step | undefined;
     let system = "";
@@ -672,7 +679,7 @@ describe("call assistant: a run always ends in words", () => {
       kind: "speak",
       text: "It answers with status 503.",
     });
-    expect(last!.activeTools).toEqual([]);
+    expect(last!.activeTools).toEqual([ANSWER_TOOL_NAME]);
     expect(last!.system).toBe(`${system}\n\n${CALL_FINAL_STEP_NOTE}`);
   });
 });
