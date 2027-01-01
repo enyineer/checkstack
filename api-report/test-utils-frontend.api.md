@@ -107,7 +107,7 @@ function TestQueryProvider({ children }: { children: ReactNode; }): JSX.Element
 
 ### act
 ```ts
-const act: { (callback: () => VoidOrUndefinedOnly): void; <T>(callback: () => T | Promise<T>): Promise<T>; }
+re-export: act of @testing-library/react
 ```
 
 ### adminPersona
@@ -127,7 +127,7 @@ function buildGateMatrix({ plugin, plugins, personas, rules, createCapableTypes,
 
 ### cleanup
 ```ts
-function cleanup(): void
+re-export: cleanup of @testing-library/react
 ```
 
 ### createGateHarness
@@ -172,7 +172,7 @@ function findDuplicateActions(root: Element | Document): DuplicateAction[]
 
 ### fireEvent
 ```ts
-const fireEvent: FireFunction & FireObject
+re-export: fireEvent of @testing-library/dom
 ```
 
 ### guestPersona
@@ -197,13 +197,12 @@ function registerTestDisplayNames({ namespaces }: { namespaces: TestDisplayNames
 
 ### render
 ```ts
-function render<Q extends Queries = typeof queries, Container extends RendererableContainer | HydrateableContainer = HTMLElement, BaseElement extends RendererableContainer | HydrateableContainer = Container>(ui: React.ReactNode, options: RenderOptions<Q, Container, BaseElement>): RenderResult<Q, Container, BaseElement>
-function render(ui: React.ReactNode, options?: Omit<RenderOptions, "queries"> | undefined): RenderResult
+re-export: render of @testing-library/react
 ```
 
 ### renderHook
 ```ts
-function renderHook<Result, Props, Q extends Queries = typeof queries, Container extends RendererableContainer | HydrateableContainer = HTMLElement, BaseElement extends RendererableContainer | HydrateableContainer = Container>(render: (initialProps: Props) => Result, options?: RenderHookOptions<Props, Q, Container, BaseElement> | undefined): RenderHookResult<Result, Props>
+re-export: renderHook of @testing-library/react
 ```
 
 ### renderPlugin
@@ -218,7 +217,7 @@ function renderProblemEvidence({ renderer, evidence, moment, displayNames, }: { 
 
 ### screen
 ```ts
-const screen: Screen<typeof queries>
+re-export: screen of @testing-library/dom
 ```
 
 ### teamPersona
@@ -238,14 +237,14 @@ function userPersona({ rules, name, }?: { rules?: readonly TestRule[]; name?: st
 
 ### waitFor
 ```ts
-function waitFor<T>(callback: () => Promise<T> | T, options?: waitForOptions): Promise<T>
+re-export: waitFor of @testing-library/dom
 ```
 
 ## entry ./playwright
 
 ### BrowserContext
 ```ts
-interface BrowserContext { exposeBinding(name: string, playwrightBinding: (source: BindingSource, ...args: any[]) => any): Promise<Disposable>; addInitScript<Arg>(script: PageFunction<Arg, any> | { path?: string; content?: string; }, arg?: Arg, options?: { exposeFunctions?: boolean; }): Promise<Disposable>; removeAllListeners(type?: string): this; removeAllListeners(type: string | undefined, optio ...[len=15697 sha1=3c378ca70387]
+re-export: BrowserContext of playwright-core
 ```
 
 ### DEV_PERSONAS
@@ -270,12 +269,12 @@ interface IdLeak { id: string; where: string; text: string; path: string; }
 
 ### Locator
 ```ts
-interface Locator { evaluate<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(pageFunction: PageFunctionOn<E, Arg, R>, arg?: Arg, options?: { timeout?: number; signal?: AbortSignal; exposeFunctions?: boolean; }): Promise<R>; evaluateHandle<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(pageFunction: PageFunctionOn<E, Arg, R>, arg?: Arg, options?: { tim ...[len=9430 sha1=aaca36d9c469]
+re-export: Locator of playwright-core
 ```
 
 ### Page
 ```ts
-interface Page { evaluate<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean; }): Promise<R>; evaluate<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: { exposeFunctions?: boolean; }): Promise<R>; evaluateHandle<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean; }): Promise<SmartHandle<R>>; evaluateHandl ...[len=29541 sha1=97f9c5f42227]
+re-export: Page of playwright-core
 ```
 
 ### PersonaRoute
@@ -305,7 +304,7 @@ function createPlaywrightConfig(options?: PlaywrightConfigOptions): PlaywrightTe
 
 ### expect
 ```ts
-const expect: Expect<{}>
+re-export: expect of playwright
 ```
 
 ### expectRoutePersonas

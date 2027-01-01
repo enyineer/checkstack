@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import ts from "typescript";
 import type { ResolvedEntryPoint } from "../export-snapshot/entry-points";
+import { libraryOfFile } from "./library-of-file";
 
 /**
  * Declaration-level API report (api-extractor style) of a package's entry
@@ -164,6 +165,30 @@ function classText({
   });
 }
 
+/** How the report writes an export that a library declares. */
+export const LIBRARY_EXPORT = "re-export:";
+
+/**
+ * Libraries that are part of the plugin contract on purpose (see "Libraries in
+ * the plugin API" in the docs): a changed shape of theirs is a break of ours.
+ */
+const CONTRACT_LIBRARY = /^(react|zod|drizzle-orm|@orpc\/.+)$/;
+
+/** The library that declares a symbol outside the plugin contract, if one does. */
+function otherLibraryOf({
+  declarations,
+}: {
+  declarations: readonly ts.Declaration[];
+}): string | undefined {
+  const libraries = declarations.map((declaration) =>
+    libraryOfFile({ fileName: declaration.getSourceFile().fileName }),
+  );
+  const isOther = libraries.every(
+    (library) => library !== undefined && !CONTRACT_LIBRARY.test(library),
+  );
+  return isOther ? libraries[0] : undefined;
+}
+
 /** The normalized declaration text of one (alias-resolved) exported symbol. */
 function describeSymbol({
   name,
@@ -182,6 +207,11 @@ function describeSymbol({
   const declarations = symbol.declarations ?? [];
   const at = declarations[0];
   if (!at) return "unknown";
+
+  // Another library's export, handed on (test helpers do this): its name and
+  // origin are ours to keep, its shape moves with every release of the library.
+  const library = otherLibraryOf({ declarations });
+  if (library) return `${LIBRARY_EXPORT} ${symbol.name} of ${library}`;
 
   // Type-space declarations: print the node itself (comments removed).
   for (const declaration of declarations) {

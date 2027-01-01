@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { compareApi, packagesReleasedAsMajor } from "./compare";
@@ -146,5 +146,46 @@ describe("packagesReleasedAsMajor", () => {
         ],
       }),
     ]).toEqual(["@checkstack/ui", "@checkstack/queue-api"]);
+  });
+});
+
+describe("exports of a library", () => {
+  const reportWith = ({ library, shape }: { library: string; shape: string }) => {
+    const dir = mkdtempSync(path.join(tmpdir(), "api-report-library-"));
+    dirs.push(dir);
+    const home = path.join(dir, "node_modules", library);
+    mkdirSync(home, { recursive: true });
+    writeFileSync(path.join(home, "package.json"), JSON.stringify({ name: library, types: "index.d.ts" }));
+    writeFileSync(path.join(home, "index.d.ts"), `export interface Page { ${shape} }\n`);
+    const file = path.join(dir, "index.ts");
+    writeFileSync(file, `export type { Page } from "${library}";\n`);
+    return extractApiReports({
+      packages: [{ name: "@acme/x", entries: [{ subpath: ".", file }] }],
+      root: dir,
+    }).get("@acme/x")!;
+  };
+  const changes = (base: string, current: string) =>
+    compareApi({
+      packageName: "@acme/x",
+      base: { ".": { Page: base } },
+      current: { ".": { Page: current } },
+    });
+
+  it("are recorded by name, so a new release of the library is no change of ours", () => {
+    const before = reportWith({ library: "driver", shape: "goto(): void" });
+    expect(before["."]!.Page).toBe("re-export: Page of driver");
+    expect(reportWith({ library: "driver", shape: "goto(to?: string): void" })).toEqual(before);
+  });
+
+  it("keep their shape when the library is part of the plugin contract", () => {
+    expect(reportWith({ library: "zod", shape: "goto(): void" })["."]!.Page).toContain("goto(): void");
+  });
+
+  it("compare as the same with a report that copied the declaration, and with nothing else", () => {
+    const line = "re-export: Page of driver";
+    expect(changes("interface Page { goto(): void; }", line)).toEqual([]);
+    expect(changes("interface Other { goto(): void; }", line)).toHaveLength(1);
+    expect(changes("re-export: Page of other-driver", line)).toHaveLength(1);
+    expect(changes(line, "interface Page { goto(): void; }")).toHaveLength(1);
   });
 });

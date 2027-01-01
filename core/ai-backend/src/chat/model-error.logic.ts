@@ -72,7 +72,7 @@ export function formatModelError({
   // the connection dropped): the SDK's own sentence says nothing, its cause does.
   if (
     APICallError.isInstance(error) &&
-    error.cause instanceof Error &&
+    error.cause !== undefined &&
     error.statusCode !== undefined &&
     error.statusCode < 400
   ) {
