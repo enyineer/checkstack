@@ -44,6 +44,7 @@ import {
   groupQueueName,
   groupQueuePrefix,
   groupRegistryKey,
+  heldJobsKey,
   moveLockKey,
   storageIdKey,
   toBullPriority,
@@ -589,15 +590,39 @@ export class BullMQQueue<T = unknown> implements Queue<T> {
    */
   private async prepareRouter(): Promise<void> {
     if (this.router || this.settleDeadline !== undefined) return;
-    const [groups, counts] = await Promise.all([
-      this.registry.list(),
-      this.inbox.getJobCounts("waiting", "prioritized", "delayed"),
-    ]);
-    const held = Object.values(counts).some((count) => count > 0);
-    this.settleDeadline ??=
-      groups.length === 0 && held
-        ? Date.now() + 12 * this.timings.backlogSettleMs
-        : 0;
+    const held = await this.holdsJobsForMoreGroups();
+    this.settleDeadline ??= held
+      ? Date.now() + 12 * this.timings.backlogSettleMs
+      : 0;
+  }
+
+  /**
+   * Whether jobs wait here for groups that are still to register. Shared by all
+   * pods and not only judged by the registered groups: when two pods start
+   * together, or one died halfway through its boot, some groups are registered
+   * and the others would never get these jobs.
+   */
+  private async holdsJobsForMoreGroups(): Promise<boolean> {
+    // In this order: the mark is set before the first group registers.
+    const groups = await this.registry.list();
+    if (groups.length > 0) {
+      return (await this.redis.producer.exists(this.heldJobsKey)) === 1;
+    }
+    const counts = await this.inbox.getJobCounts(
+      "waiting",
+      "prioritized",
+      "delayed",
+    );
+    if (!Object.values(counts).some((count) => count > 0)) return false;
+    await this.redis.producer.set(this.heldJobsKey, "1");
+    return true;
+  }
+
+  private get heldJobsKey(): string {
+    return heldJobsKey({
+      keyPrefix: this.config.keyPrefix,
+      queueName: this.name,
+    });
   }
 
   private cancelRouterTimer(): void {
@@ -617,7 +642,13 @@ export class BullMQQueue<T = unknown> implements Queue<T> {
         run: () => {
           this.routerTimer = undefined;
           this.settleDeadline = 0;
-          if (this.groups.size > 0) this.startRouter();
+          if (this.groups.size === 0 || this.consumersStopped) return;
+          this.startRouter();
+          // From here on a pod that starts finds every group registered.
+          void this.attempt({
+            what: "handing out the jobs that were held",
+            run: () => this.redis.producer.del(this.heldJobsKey),
+          });
         },
       });
       return;

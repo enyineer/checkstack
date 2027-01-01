@@ -7,6 +7,7 @@ import {
   groupQueueName,
   groupQueuePrefix,
   groupRegistryKey,
+  heldJobsKey,
   housekeepingLockKey,
   queueIndexKey,
 } from "./keys";
@@ -220,7 +221,10 @@ export class QueueHousekeeping {
       prefix: keyPrefix,
       work: (queue) => queue.obliterate({ force: true }),
     });
-    await this.redis.producer.del(registryKey);
+    await this.redis.producer.del(
+      registryKey,
+      heldJobsKey({ keyPrefix, queueName: name }),
+    );
     await this.redis.producer.hdel(indexKey, name);
   }
 

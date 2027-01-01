@@ -137,6 +137,41 @@ describe.skipIf(!process.env.CHECKSTACK_IT).each(["v0.149.0", "v1.0.0-rc.18"])(
       expect(a.once()).not.toContain("duplicate");
     }, 30_000);
 
+    it("gives a queued job to every group when two pods start together", async () => {
+      const pods = [open(), open()];
+      // The first pod has registered one of its two groups when the second starts.
+      const a = [await collect({ queue: pods[0]!, group: "a" })];
+      a.push(await collect({ queue: pods[1]!, group: "a" }));
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      const b = [await collect({ queue: pods[0]!, group: "b" })];
+      b.push(await collect({ queue: pods[1]!, group: "b" }));
+      const got = (group: typeof a) =>
+        group.flatMap((pod) => pod.once()).toSorted();
+      await waitFor({
+        check: () => got(a).length >= NAMES.length && got(b).length >= NAMES.length,
+      });
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(got(a)).toEqual(NAMES);
+      expect(got(b)).toEqual(NAMES);
+    }, 30_000);
+
+    it("gives a queued job to every group after a boot that died halfway", async () => {
+      const dead = open();
+      await collect({ queue: dead, group: "a" });
+      await dead.stop();
+      const queue = open();
+      const a = await collect({ queue, group: "a" });
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      const b = await collect({ queue, group: "b" });
+      await waitFor({
+        check: () => a.once().length >= NAMES.length && b.once().length >= NAMES.length,
+      });
+      expect(a.once()).toEqual(NAMES);
+      expect(b.once()).toEqual(NAMES);
+      // Everything is handed out: the next pod starts at once.
+      expect(await redisKeys({ start: `${keyPrefix}:upgrade:held-jobs` })).toEqual([]);
+    }, 30_000);
+
     it("takes over the schedules without adding runs", async () => {
       const queue = open();
       expect((await queue.listRecurringJobs()).toSorted()).toEqual([
