@@ -9,10 +9,11 @@
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
+import { releaseBump, type BumpType } from "./inject-release.logic";
+
 const CHANGESET_DIR = path.join(import.meta.dirname, "..", ".changeset");
 const RELEASE_PACKAGE = "@checkstack/release";
 
-type BumpType = "major" | "minor" | "patch";
 
 interface ChangesetData {
   packages: Array<{ name: string; type: BumpType }>;
@@ -57,12 +58,6 @@ function serializeChangeset(data: ChangesetData): string {
   return `---\n${frontmatter}\n---\n\n${data.summary}\n`;
 }
 
-function getHighestBumpType(types: BumpType[]): BumpType {
-  if (types.includes("major")) return "major";
-  if (types.includes("minor")) return "minor";
-  return "patch";
-}
-
 async function main() {
   const entries = await readdir(CHANGESET_DIR, { withFileTypes: true });
 
@@ -79,11 +74,11 @@ async function main() {
 
   console.log(`Found ${changesetFiles.length} pending changeset(s).`);
 
-  let highestBumpType: BumpType = "patch";
+  const bumps: BumpType[] = [];
   let releaseAlreadyIncluded = false;
   let firstChangesetWithoutRelease: string | undefined;
 
-  // First pass: find highest bump type and check if release is already included
+  // First pass: collect the bumps and check if release is already included
   for (const file of changesetFiles) {
     const content = await readFile(path.join(CHANGESET_DIR, file), "utf8");
     const data = parseFrontmatter(content);
@@ -92,7 +87,7 @@ async function main() {
       if (pkg.name === RELEASE_PACKAGE) {
         releaseAlreadyIncluded = true;
       }
-      highestBumpType = getHighestBumpType([highestBumpType, pkg.type]);
+      bumps.push(pkg.type);
     }
 
     if (
@@ -119,12 +114,13 @@ async function main() {
   const content = await readFile(filePath, "utf8");
   const data = parseFrontmatter(content);
 
-  data.packages.push({ name: RELEASE_PACKAGE, type: "minor" });
+  const type = releaseBump({ bumps });
+  data.packages.push({ name: RELEASE_PACKAGE, type });
 
   await writeFile(filePath, serializeChangeset(data));
 
   console.log(
-    `Injected ${RELEASE_PACKAGE} (minor) into ${firstChangesetWithoutRelease}`
+    `Injected ${RELEASE_PACKAGE} (${type}) into ${firstChangesetWithoutRelease}`
   );
 }
 
