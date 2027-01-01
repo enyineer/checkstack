@@ -1,5 +1,989 @@
 # @checkstack/dependency-common
 
+## 2.0.0
+
+### Major Changes
+
+- fe5dedc: Remove the transitional legacy access-rule ids now that the auth migration rewrites stored grants.
+
+  BREAKING CHANGES:
+
+  - `dependencyAccess.map` (`dependency.map.read`) is removed and no longer registered. Use `dependencyAccess.dependency.read`; the "View dependencies" capability covers the dependency map.
+  - `LEGACY_SECRET_USE_ACCESS_RULE_ID` is removed from `@checkstack/secrets-common`, and `holdsSecretUseRule` no longer honours `secrets.secret.use.manage`. Use `SECRET_USE_ACCESS_RULE_ID` (`secrets.secret-reference.operate`).
+
+- fe5dedc: Visitors who are not signed in see nothing by default: guest access is opt-in
+  through the Anonymous role. Guests get a sign-in card on Home, the sidebar
+  hides Settings when the visitor can open no settings page, and the
+  organization's default environment is only looked up by visitors who may read
+  environments. The command palette shows a guest only the commands whose rules
+  the Anonymous role holds (a command without rules is never offered to guests),
+  and "Manage SLOs" now requires the SLO read rule. `isNavEntryVisible` (sidebar,
+  settings nav and the palette's page results) hides an entry with neither an
+  `accessRule` nor an `isVisible` predicate from guests, since such pages need
+  an account.
+
+  BREAKING CHANGES:
+
+  - The read rules for systems, groups, environments, health check status,
+    incidents, maintenances, SLOs, anomalies and dependencies are no longer
+    public defaults. The Anonymous role no longer gets them automatically, and an
+    auth migration removes the grants the old default wrote, once. Add them back
+    to the Anonymous role to let guests see that data. Published status pages,
+    public dashboards and wall links stay public.
+  - Anonymous signal sockets only receive broadcasts whose signal declares an
+    `accessRule` (new optional field on `createSignal`) that the Anonymous role
+    holds. A signal without one no longer reaches anonymous visitors. The
+    health check, incident, maintenance, catalog, SLO, anomaly and dependency
+    data signals declare their read rule.
+  - The Explore > Signals and Settings > Queue and cache sidebar entries are only
+    listed for visitors who can read them (`canSeeSignalsExplorer` in
+    `@checkstack/telemetry-common`).
+
+- fe5dedc: Remove unused exports found by the 1.0 dead-code audit: runtime helpers, constants, signals and slots with no caller, and type-only aliases nobody imports. Each was verified unused across the monorepo before removal.
+
+  BREAKING CHANGES:
+
+  - `@checkstack/ai-backend`: `AgentToolDisposition` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/ai-backend`: `AiToolCalledPayload` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/ai-backend`: `disposeAgentTool` (function) is removed; it had no caller.
+  - `@checkstack/ai-backend`: `offeredTools` (function) is removed; it had no caller.
+  - `@checkstack/ai-common`: `AiContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/ai-common`: `AiMemory` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/ai-common`: `AiSkillSource` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/ai-common`: `CapabilityOutcome` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/ai-common`: `CapabilityRole` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/ai-common`: `DocSummary` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/ai-common`: `FoundTool` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/ai-common`: `GetCapabilitySchemaInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/ai-common`: `GetScriptContextInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/ai-common`: `ListCapabilitiesInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/ai-common`: `TestScriptInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/announcement-common`: `AnnouncementContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/announcement-common`: `AnnouncementsWidgetConfig` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/announcement-common`: `AnnouncementsWidgetItemDto` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/announcement-common`: `CreateAnnouncementInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/announcement-common`: `UpdateAnnouncementInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/anomaly-common`: `AnomalyContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/anomaly-common`: `AnomalyNotificationMuteDto` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/anomaly-common`: `AnomalyStateChange` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/api-docs-common`: `ApiDocsContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/api-docs-common`: `ApiPluginSummary` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/api-docs-common`: `SearchEndpointsInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/auth-backend`: `ScopeBundle` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/auth-common`: `AuthContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/auth-common`: `LinkedSignInMethod` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/auth-common`: `highestCapabilityLevel` (function) is removed; it had no caller.
+  - `@checkstack/automation-backend`: `EntityStateOf` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/automation-common`: `AUTOMATION_RUN_STARTED` (const) is removed; it had no caller.
+  - `@checkstack/automation-common`: `AUTOMATION_RUN_STEP_COMPLETED` (const) is removed; it had no caller.
+  - `@checkstack/automation-common`: `AutomationContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/automation-common`: `ListArtifactsInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/automation-common`: `ReplayScopeInputDto` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/automation-common`: `ReplayScopeResultDto` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/automation-common`: `RunRetentionSettings` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/automation-common`: `ScriptTestInputDto` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/automation-common`: `ScriptTestResultDto` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/automation-common`: `SearchTargetOptionsInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/automation-common`: `TargetDimensionExplanation` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/automation-common`: `ValidateDefinitionResult` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/automation-common`: `automationStatusToKind` (function) is removed; it had no caller.
+  - `@checkstack/automation-common`: `entityRefKindOf` (function) is removed; it had no caller.
+  - `@checkstack/automation-common`: `flattenScope` (function) is removed; it had no caller.
+  - `@checkstack/automation-common`: `getFieldHelp` (function) is removed; it had no caller.
+  - `@checkstack/automation-common`: `jsonSchemaHasEntityRef` (function) is removed; it had no caller.
+  - `@checkstack/automation-common`: `stepStatusToKind` (function) is removed; it had no caller.
+  - `@checkstack/cache-common`: `CacheConfigurationDto` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/cache-common`: `CacheContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/cache-common`: `CacheStatsScope` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/cache-common`: `ListCacheEntriesInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/cache-common`: `ListCacheEntriesResult` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/cache-common`: `UpdateCacheConfiguration` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/catalog-common`: `ContactType` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/catalog-common`: `CreateEnvironment` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/catalog-common`: `SetDefaultEnvironmentInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/catalog-common`: `SetDefaultEnvironmentOutput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/catalog-common`: `SystemActivityKind` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/catalog-common`: `SystemFailingKind` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/catalog-common`: `SystemLink` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/catalog-common`: `UpdateEnvironment` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/catalog-common`: `View` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/catalog-common`: `ViewSchema` (const) is removed; it had no caller.
+  - `@checkstack/catalog-common`: `WellKnownSystemTabId` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/catalog-common`: `catalogViewRules` (const) is removed; it had no caller.
+  - `@checkstack/catalog-frontend`: `View` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/command-backend`: `clearRegistry` (function) is removed; it had no caller.
+  - `@checkstack/command-backend`: `unregisterSearchProvider` (function) is removed; it had no caller.
+  - `@checkstack/command-common`: `CommandContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/dashboards-backend`: `DashboardBlockDefinition` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/dashboards-common`: `DashboardsContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/dashboards-common`: `SetHomePinsInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/dashboards-common`: `WIDGET_PANEL_SPEC` (const) is removed; it had no caller.
+  - `@checkstack/dashboards-common`: `WidgetPanelOptions` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/dependency-common`: `AffectedUpstream` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/dependency-common`: `DependencyContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/gitops-common`: `DeletionPolicy` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/gitops-common`: `EntityMetadata` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/gitops-common`: `GitOpsContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/gitops-common`: `KindDeprecation` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/gitops-common`: `KindExample` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/gitops-common`: `KindReference` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/healthcheck-common`: `AssertionCounts` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/healthcheck-common`: `CollectorAssertions` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/healthcheck-common`: `CollectorScriptTestInputDto` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/healthcheck-common`: `CollectorScriptTestResultDto` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/healthcheck-common`: `CreateAndAssignHealthCheck` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/healthcheck-common`: `GetBulkSystemHeartbeatOutput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/healthcheck-common`: `HealthCheckContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/healthcheck-common`: `SystemBinding` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/healthcheck-common`: `TestNowInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/healthcheck-common`: `TimingPhase` (interface) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/healthcheck-common`: `ValidateConfigurationResult` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/healthcheck-common`: `buildRunTimingPhases` (function) is removed; it had no caller.
+  - `@checkstack/healthcheck-common`: `hasGranularTimings` (function) is removed; it had no caller.
+  - `@checkstack/healthcheck-common`: `systemHealthCollapseKey` (const) is removed; it had no caller.
+  - `@checkstack/incident-common`: `BulkIncidentActionStatus` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/incident-common`: `BulkIncidentIdsInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/incident-common`: `BulkResolveIncidentsInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/incident-common`: `DeleteIncidentUpdateInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/incident-common`: `IncidentContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/incident-common`: `IncidentStatusSlot` (const) is removed; it had no caller.
+  - `@checkstack/incident-common`: `LinkIncidentProblemsInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/incident-common`: `ListIncidentsInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/incident-common`: `UnlinkIncidentProblemInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/incident-common`: `incidentHealthOverrideToKind` (function) is removed; it had no caller.
+  - `@checkstack/incident-common`: `incidentSeverityLabelOrRaw` (function) is removed; it had no caller.
+  - `@checkstack/incident-common`: `incidentStatusToKind` (function) is removed; it had no caller.
+  - `@checkstack/integration-common`: `ConnectionSummary` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/integration-common`: `CreateConnectionInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/integration-common`: `IntegrationContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/integration-common`: `UpdateConnectionInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/k8s-events-common`: `K8sEventList` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/k8s-events-common`: `K8sEventsPublicConfig` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/k8s-events-common`: `K8sObjectReference` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/logstream-common`: `ListPatternAlertsInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/logstream-common`: `ListPatternAlertsResult` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/logstream-common`: `ListPatternsAcrossStreams` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/logstream-common`: `ListPatternsAcrossStreamsResult` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/logstream-common`: `ListServiceNames` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/logstream-common`: `LogStreamConfigInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/logstream-common`: `LogStreamId` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/logstream-common`: `LogstreamContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/logstream-common`: `SearchEventsAcrossStreamsResult` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/logstream-common`: `SeverityBucketsAcrossStreams` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/logstream-common`: `SeverityBucketsAcrossStreamsResult` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/logstream-common`: `SeverityPatternOverride` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/maintenance-common`: `BulkCloseMaintenancesInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/maintenance-common`: `BulkMaintenanceActionStatus` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/maintenance-common`: `BulkMaintenanceIdsInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/maintenance-common`: `DeleteMaintenanceUpdateInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/maintenance-common`: `ListMaintenancesInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/maintenance-common`: `MaintenanceContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/maintenance-common`: `MaintenanceStatusSlot` (const) is removed; it had no caller.
+  - `@checkstack/metricstream-common`: `ListLabelKeysResult` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/metricstream-common`: `ListLabelValuesResult` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/metricstream-common`: `ListMetricNamesAcrossStreams` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/metricstream-common`: `ListMetricNamesAcrossStreamsResult` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/metricstream-common`: `ListMetricNamesResult` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/metricstream-common`: `ListMetricSeriesResult` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/metricstream-common`: `MetricStreamConfigInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/metricstream-common`: `MetricstreamContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/navigation-common`: `NavigationContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/notification-backend`: `escapeTelegramMarkdownV2` (function) is removed; it had no caller.
+  - `@checkstack/notification-common`: `CreateTeamChannelInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/notification-common`: `FollowMode` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/notification-common`: `IdentityCoverage` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/notification-common`: `IdentityLoginStatus` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/notification-common`: `IdentityStatus` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/notification-common`: `LinkedChatAccount` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/notification-common`: `NOTIFICATION_COUNT_CHANGED` (const) is removed; it had no caller.
+  - `@checkstack/notification-common`: `NotificationTargetResourceRecord` (interface) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/notification-common`: `RetentionSettings` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/pluginmanager-common`: `PluginManagerContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/problems-common`: `ListProblemsQuery` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/problems-common`: `ProblemEvent` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/problems-common`: `ProblemLink` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/problems-common`: `ProblemRetentionSettings` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/problems-common`: `ProblemsContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/queue-common`: `ListJobsInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/queue-common`: `ListJobsResultDto` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/queue-common`: `QueueContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/queue-common`: `QueueLagStatus` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/queue-common`: `QueueStatsDto` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/queue-common`: `StatsScope` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/queue-common`: `queueLagToKind` (function) is removed; it had no caller.
+  - `@checkstack/satellite-common`: `AuthFailedMessage` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/satellite-common`: `AuthenticateMessage` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/satellite-common`: `AuthenticatedMessage` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/satellite-common`: `CapabilityConfigMessage` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/satellite-common`: `CapabilitySecretResponseMessage` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/satellite-common`: `ConfigSecretsMessage` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/satellite-common`: `ConfigUpdatedMessage` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/satellite-common`: `CreateSatellite` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/satellite-common`: `HeartbeatMessage` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/satellite-common`: `RefreshScriptPackagesMessage` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/satellite-common`: `RequestConfigSecretsMessage` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/satellite-common`: `RequestRunSecretsMessage` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/satellite-common`: `RequestScriptPackageBlobMessage` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/satellite-common`: `RequestScriptPackageManifestMessage` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/satellite-common`: `RunSecretsMessage` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/satellite-common`: `SatelliteContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/satellite-common`: `SatelliteRunResult` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/satellite-common`: `ScriptPackageBlobMessage` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/satellite-common`: `ScriptPackageManifestMessage` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/satellite-common`: `ShutdownMessage` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/satellite-common`: `StrategyErrorMessage` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/script-packages-backend`: `resolveResolutionRootForHost` (function) is removed; it had no caller.
+  - `@checkstack/script-packages-common`: `AuditReport` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/script-packages-common`: `GetPackageVersionsInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/script-packages-common`: `GetPackageVersionsOutput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/script-packages-common`: `PackageTypeFile` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/script-packages-common`: `SCRIPT_PACKAGES_CHANGED_SIGNAL` (const) is removed; it had no caller.
+  - `@checkstack/script-packages-common`: `SandboxPolicyChangedPayload` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/script-packages-common`: `ScopedRegistry` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/script-packages-common`: `ScriptPackagesChangedPayload` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/script-packages-common`: `ScriptPackagesContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/script-packages-common`: `SdkTypesResponse` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/script-packages-common`: `SearchPackagesInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/script-packages-common`: `SearchPackagesOutput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/script-packages-common`: `SetRegistryConfigInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/script-packages-common`: `migrationStatusToKind` (function) is removed; it had no caller.
+  - `@checkstack/secrets-common`: `SecretEnvMapping` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/secrets-common`: `SecretsChangedPayload` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/secrets-common`: `SecretsContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/secrets-common`: `SetBackendConfigInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/secrets-common`: `TestBackendInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/secrets-common`: `TestBackendResult` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/signal-common`: `ClientToServerMessage` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/signal-common`: `SignalChannel` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/slo-common`: `BurnRateThresholds` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/slo-common`: `SloAttributionEntry` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/slo-common`: `SloContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/slo-common`: `deriveSloSignals` (function) is removed; it had no caller.
+  - `@checkstack/status-page-common`: `DividerDto` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/status-page-common`: `StatusPageBlockInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/status-page-common`: `StatusPageLayoutInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/telemetry-common`: `CountAcrossStreams` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/telemetry-common`: `CountAcrossStreamsResult` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/telemetry-common`: `LOG_TO_METRIC_SOURCE_TYPE_ID` (const) is removed; it had no caller.
+  - `@checkstack/telemetry-common`: `LOG_TO_TRACE_SOURCE_TYPE_ID` (const) is removed; it had no caller.
+  - `@checkstack/telemetry-common`: `StreamCountEntry` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/telemetry-common`: `TELEMETRY_RECORD_SCHEMAS` (const) is removed; it had no caller.
+  - `@checkstack/telemetry-common`: `TelemetryContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/telemetry-common`: `TelemetryCounterKind` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/telemetry-common`: `TelemetryMetricType` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/telemetry-common`: `TelemetryPullBatch` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/telemetry-common`: `TelemetryPullStatusEntry` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/telemetry-common`: `TestExistingSource` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/telemetry-common`: `TestSourceConfigInline` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/telemetry-common`: `chunkSystemIdsForStatusLookup` (function) is removed; it had no caller.
+  - `@checkstack/telemetry-common`: `isEmptySignalsFilters` (function) is removed; it had no caller.
+  - `@checkstack/telemetry-common`: `mergeLinkedStreamStatuses` (function) is removed; it had no caller.
+  - `@checkstack/telemetry-common`: `normalizedSpanToWire` (function) is removed; it had no caller.
+  - `@checkstack/theme-common`: `ThemeContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/tips-common`: `DismissedTip` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/tips-common`: `LocalTipId` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/tips-common`: `TipsContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/tips-common`: `WELCOME_MIN_CHAPTERS` (const) is removed; it had no caller.
+  - `@checkstack/tracestream-common`: `GetStreamOverview` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/tracestream-common`: `ListServicesAcrossStreams` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/tracestream-common`: `ListServicesAcrossStreamsResult` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/tracestream-common`: `SatelliteSpanEvent` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/tracestream-common`: `SatelliteTraceBatch` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/tracestream-common`: `SearchTracesAcrossStreamsResult` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/tracestream-common`: `TracestreamContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/triage-common`: `CreateWallLinkInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/triage-common`: `GetMyTasksInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/triage-common`: `SearchWallLinkSystemsInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/triage-common`: `TriageContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/triage-common`: `TriageOwnerTeam` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/triage-common`: `WallLinkSystemOption` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/usage-reporting-common`: `UsageReportCategory` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/usage-reporting-common`: `UsageReportingContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/usage-reporting-common`: `UsageSection` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/usage-reporting-common` (`./report`): `UsageReportCategory` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/usage-reporting-common` (`./report`): `UsageSection` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+
+- fe5dedc: Declare access with `defineResource` / `defineAccessRule`. The hand-listed `*AccessRules` arrays are gone; the `*Access` and `*ResourceTypes` exports keep their names and values, and every rule id and resource type string is unchanged.
+
+  BREAKING CHANGES:
+
+  - The `<plugin>AccessRules` array exports are removed from every listed package. Register the plugin's resource with `env.registerResource(<plugin>Resource)`, or pass `flattenAccessRules(<plugin>Access)` to `env.registerAccessRules` for plain rules.
+  - The `isDefault` field on access rules is removed; use a `view` capability.
+
+- fe5dedc: Replace the two options-resolver slots with `field.resource` and the one `OptionsResolverSlot`. Config fields that hold the id of a system, health check, incident, maintenance, dependency or stream now render the caller-scoped resource picker, so a picker only offers what the signed-in user may read and keeps a selection that is no longer visible. User, trace service and span, log pattern and variable, metric name and label, and automation state lists are typed `defineOptionsResolver` references contributed once through `OptionsResolverSlot`; the health-check editor hands them the strategy config as form host values. Stored configs are unchanged.
+
+  BREAKING CHANGES:
+
+  - `AutomationOptionsResolverSlot` and `AutomationOptionsResolverContext` are removed from `@checkstack/automation-common`. Contribute options lists through `OptionsResolverSlot` (`@checkstack/frontend-api`); entity link builders take `AutomationEntityLinkContext`. `AUTOMATION_STATE_ENTITY_OPTIONS_RESOLVER` is now a `defineOptionsResolver` reference.
+  - `HealthCheckConfigOptionsResolverSlot` and `ConfigOptionsResolverContext` are removed from `@checkstack/healthcheck-frontend`. Contribute through `OptionsResolverSlot` and read the strategy config from `hostValues`.
+  - `CATALOG_SYSTEM_OPTIONS_RESOLVER`, `HEALTHCHECK_CONFIGURATION_OPTIONS_RESOLVER`, `INCIDENT_OPTIONS_RESOLVER`, `MAINTENANCE_OPTIONS_RESOLVER`, `DEPENDENCY_OPTIONS_RESOLVER` and the stream `*_STREAM_OPTIONS_RESOLVER` constants are removed. Declare the field as `field.resource({ type, action })` or `"x-resource": { type, action }` with the owner's resource type.
+  - The other stream resolver constants (`TRACESTREAM_SERVICE_OPTIONS_RESOLVER`, `LOGSTREAM_PATTERN_OPTIONS_RESOLVER`, `METRICSTREAM_METRIC_NAME_OPTIONS_RESOLVER`, ...) are now `defineOptionsResolver` references; use `.id` in a raw `"x-options-resolver"` hint.
+  - `STREAM_OPTIONS_RESOLVER` is no longer exported from `@checkstack/tracestream-backend` and `@checkstack/logstream-backend`, nor `PATTERN_OPTIONS_RESOLVER` from `@checkstack/logstream-backend`.
+
+- fe5dedc: Follow what you care about. Notification subscriptions are replaced by one
+  Follow control: follow a system, a group, an incident, a maintenance window, a
+  health check, a satellite, or everything, choose which alerts (incidents,
+  maintenance, health status, anomalies, dependency impact, ...), a minimum
+  importance, or mute one thing. A follow on a group covers its systems, a
+  system covers its incidents and checks, and every row shows when it is
+  covered ("Following via Production"). The Follow button sits wherever the
+  thing is shown, and Settings > Notifications > Following lists everything you
+  follow.
+
+  Existing subscriptions are converted to follows once, on upgrade, so nobody
+  gains or loses a notification.
+
+  Plugins make their notifications followable with `defineNotificationTarget`,
+  `createAlertTypeFactory(...).defineAlertType(...)`, the
+  `notificationFollowExtensionPoint` (`registerTarget`, `registerAlertType`) and
+  `notifyFollowers({ alertTypeId, about: [alertType.about(target, key, { parents })] })`.
+  Frontends use `<FollowButton>`, `FollowStatesProvider` and `FollowDetailsSlot`
+  from `@checkstack/notification-frontend`.
+
+  BREAKING CHANGES:
+
+  - Removed `getGroups`, `getSubscriptions`, `subscribe`, `unsubscribe`, `getMySubscriptionStatus`, `registerSubscriptionSpec`, `listSubscriptionSpecs`, `resolveSubscriptionInheritance` and `notifyForSubscription` from the notification contract. Use `listMyFollows`, `setFollow`, `unfollow`, `getFollowStates`, `registerAlertType` / the follow extension point, `listAlertTypes` and `notifyFollowers`.
+  - Removed `createSubscriptionFactory` / `defineSubscription` and every `*SystemSubscription` / `*GroupSubscription` export. Use the plugin's alert type (`incidentAlertType`, `maintenanceAlertType`, `healthStatusAlertType`, `anomalyAlertType`, `dependencyAlertType`, `satelliteAlertType`, `sloDigestAlertType`).
+  - Removed `legacy` / `legacyGroupIdTemplate` from notification targets.
+  - Removed `NotificationSubscriptionsManager`, `SubscriptionRow`, `BulkSubscriptionStatusProvider` and `SubscriptionSubControlsSlot` from `@checkstack/notification-frontend`. Use `FollowButton`, `FollowStatesProvider` and `FollowDetailsSlot`.
+  - `removeNotificationResource` returns `{ removedFollows }`.
+
+- fe5dedc: @checkstack/dependency-common exports only what a plugin uses. The platform itself is unchanged, and nothing changes for the people who run it.
+
+  BREAKING CHANGES:
+
+  - No longer exported, because no plugin used them: `DEPENDENCY_SIGNAL_SOURCE_ID`, `dependencyStateToKind`.
+
+  Plugin authors: run `checkstack-scripts compat`. It lists every import that needs a change. A plugin never imports `/host`. If you miss a name here, open an issue: a name can be added back without a breaking change.
+
+- fe5dedc: Checkstack 1.0.0.
+
+  The platform release (`@checkstack/release`, the Docker tag, About page and
+  stamped SDK version) goes from 0.149 to 1.0.0. Every public package takes a
+  major bump for the 1.0 release: packages on 0.x
+  become 1.0.0, and the few packages already past 1.0 move to their next major.
+  From here on the RPC contracts, `*-common` exports, extension points, slots,
+  routes, GitOps kinds and the SDK follow semantic versioning and the API
+  stability policy (per-plugin contract versions at `/api/<plugin>/v<N>/...` and
+  `/rest/<plugin>/v<N>/...`, deprecation before removal, committed API
+  snapshots).
+
+  The breaking changes of this release are listed in the individual changesets
+  and consolidated in the "Upgrading to 1.0" guide
+  (`/checkstack/user-guide/installation/upgrading-to-1-0/`).
+
+  This release fixes three bugs that every 0.x version has. The upgrade repairs
+  what they left behind by itself:
+
+  - With the BullMQ queue, failed background work was tried once and then dropped,
+    and an event several parts of Checkstack waited for reached only one of them.
+  - A secret inside a group of settings could be stored unencrypted and returned
+    when the settings were read (the custom CA certificate of an LDAP sign-in, an
+    early Vault credential, the backup of integration connections).
+  - A plugin that changed its id started with empty tables next to its old data.
+
+  BREAKING CHANGES:
+
+  - Removed packages (no 1.0 release; stop depending on them): `@checkstack/infrastructure-common` and `@checkstack/infrastructure-frontend` are removed. The Queue and cache settings page lives in `@checkstack/queue-frontend` / `@checkstack/cache-frontend` (`/settings/queue-and-cache`); old `/infrastructure/config` URLs redirect.
+
+- fe5dedc: 1.0 API sweep of the catalog, dependency, triage, dashboards, navigation, command, theme and tips plugins: list reads are named `list*` everywhere, every id, list and free-text input is bounded and described, and the leftover compatibility re-exports are gone. Callers in other plugins were updated to the new names.
+
+  BREAKING CHANGES:
+
+  - @checkstack/catalog-common: renamed procedure `getSystems` -> `listSystems` (same input and output; AI tool `catalog.listSystems` is unchanged).
+  - @checkstack/catalog-common: renamed procedure `getGroups` -> `listGroups` (same input and output; AI tool `catalog.listGroups` is unchanged).
+  - @checkstack/catalog-common: renamed procedure `getViews` -> `listViews`.
+  - @checkstack/catalog-common: renamed procedure `getSystemContacts` -> `listSystemContacts` (AI tool `catalog.getSystemContacts` -> `catalog.listSystemContacts`).
+  - @checkstack/catalog-common: renamed procedure `getSystemLinks` -> `listSystemLinks` (AI tool `catalog.getSystemLinks` -> `catalog.listSystemLinks`).
+  - @checkstack/catalog-common: renamed procedure `getSystemGroups` -> `listSystemGroups` (AI tool `catalog.getSystemGroups` -> `catalog.listSystemGroups`).
+  - @checkstack/catalog-common: renamed procedure `getSystemEnvironments` -> `listSystemEnvironments` (AI tool `catalog.getSystemEnvironments` -> `catalog.listSystemEnvironments`). REST paths and oRPC envelope keys follow the procedure names, for example `/api/catalog/getSystems` is now `/api/catalog/listSystems`.
+  - @checkstack/catalog-common: inputs are now bounded. Ids are 1-200 characters; `description` on `createSystem`, `updateSystem` and `createEnvironment` is at most 10000 characters; `teamId` is at most 200; `addSystemContact.label` is at most 120 and `email` at most 320; `reorderGroups.orderedIds` has at most 1000 entries; `setSystemEnvironments.environmentIds` and `resolveEnvironments.environmentIds` have at most 500; `createView.name` follows the same 1-200 name rule as systems.
+  - @checkstack/dependency-common: renamed procedure `getDependencies` -> `listSystemDependencies` (input `{ systemId, direction }` unchanged).
+  - @checkstack/dependency-common: renamed procedure `getAllDependencies` -> `listDependencies` (AI tool `dependency.list` is unchanged).
+  - @checkstack/dependency-common: renamed procedure `getWarnings` -> `getBulkWarnings`; `systemIds` has at most 500 entries.
+  - @checkstack/dependency-common: inputs are bounded: ids 1-200 characters, `label` at most 500, `healthCheckRules` at most 100 cells, `saveNodePositions.positions` at most 5000 with finite `x` and `y`.
+  - @checkstack/dashboards-common: removed the deprecated re-exports of the time grammar (`resolveTimeExpression`, `resolveTimeRange`, `isRelativeTimeRange`, `TIME_RANGE_PRESETS`, `REFRESH_INTERVALS`, `describeTimeRange`, `pickGrain`, `zoomOutTimeRange`, `ResolvedTimeRange`, `TimeRangePreset`, `TimeExpressionSchema`, `TimeRangeSchema`, `RefreshIntervalSchema`, `TimeRange`). Import them from `@checkstack/common`.
+  - @checkstack/dashboards-common: dashboard, system and team ids in inputs are limited to 200 characters.
+  - @checkstack/triage-common: `searchWallLinkSystems` now defaults `limit` to 25 and `offset` to 0, and caps `offset` at 100000. System, environment, team and link ids in inputs are limited to 200 characters.
+  - @checkstack/triage-backend: renamed exported type `LegacySystemSignal` -> `SystemSignalInput` (`signalToDraft` is unchanged).
+  - @checkstack/command-common: `filterByAccessRules` takes an object (`{ items, userAccessRules, manageableTypes? }`) instead of positional arguments.
+  - @checkstack/command-common: removed the unused `CommandSchema` and `Command` exports.
+  - @checkstack/command-common: `search.query` is limited to 200 characters.
+  - @checkstack/tips-common: `reset.tipIds` has at most 500 entries.
+  - @checkstack/navigation-common: `clearFindabilityData` now returns `deletedRows` as an integer >= 0 (shape unchanged); `star`, `unstar`, `reorderStarred` and `setPreferences` inputs gained descriptions only.
+
+- fe5dedc: Breaking-change audit for `@checkstack/dependency-common` routes (the procedure renames are listed in the catalog API sweep changeset).
+
+  BREAKING CHANGES:
+
+  - `dependencyRoutes.routes.systemDependencies` (`/dependency/system/:systemId`) is removed. The system page's Dependencies tab replaces it: link to `resolveRoute(catalogRoutes.routes.systemTab, { systemId, tab: SystemTabIds.dependencies })` (`/systems/:systemId/dependencies`). The old URL still redirects there.
+
+- fe5dedc: One public id schema, and one status vocabulary in the UI kit.
+
+  Every id in a public contract input is now `ResourceIdSchema` from `@checkstack/common` (a non-empty string of at most 255 characters, `MAX_RESOURCE_ID_CHARS`). The per-package id schemas and ad-hoc `.max(200)` / `.max(255)` / `.max(300)` bounds are replaced, and a repo-wide test (`scripts/id-bounds.test.ts`) fails when any contract input accepts an unbounded id. The in-repo frontends move from the removed tone vocabulary to the status model (`StatusKind` / `StatusOrNeutral`) with unchanged visuals.
+
+  BREAKING CHANGES:
+
+  - @checkstack/common: removed `idSchema` and the `Id` type; use `ResourceIdSchema`.
+  - @checkstack/telemetry-common: no longer re-exports `ResourceIdSchema` / `MAX_RESOURCE_ID_CHARS`; import them from `@checkstack/common`.
+  - Every id input (`id`, `ids`, `*Id`, `*Ids`) is limited to 1-255 characters. Where a contract allowed up to 200 characters the limit is loosened to 255; an empty or longer id is rejected with `BAD_REQUEST`.
+  - @checkstack/ui: removed `StatusPillTone`, `pillToneKind` and `StatusTone` (`ok`, `warn`, `down`, `unknown`, `info`). `StatusPill` takes `status: StatusOrNeutral` instead of `tone` (`ok` -> `up`, `warn` -> `degraded`, `down` -> `down`, `unknown` -> `nodata`, `info` -> `neutral`), and a `DataTableFacetOption` colours its pill with `status?: StatusKind`.
+
+### Minor Changes
+
+- fe5dedc: Access redesign wave 2: capabilities and operate rules for the domain plugins.
+
+  - Each plugin now exports `<plugin>Capabilities` (catalog, healthcheck, dependency, anomaly, slo, triage) and registers them with `env.registerCapabilities`.
+  - New operate rules: `healthcheck.healthcheck.operate` (pause and resume checks), `anomaly.anomaly_feed.operate` (suppress and unsuppress anomalies) and `triage.issues.operate` (acknowledge issues). The latter replaces `triage.acknowledgement.manage`.
+  - Pause, resume, suppress, unsuppress, acknowledge and unacknowledge no longer need manage access to the system; read access to the system is enough.
+  - `healthcheck.getSystemAssociations` and `getBulkAssignedHealthCheckCounts` need only the health status rule. Check configuration payloads still need configuration read.
+  - `anomaly.getAnomalyConfig` and `getAnomalyAssignmentConfig` need health check configuration read.
+  - `dependency.listDependencies` is public: the dependency map is part of "View dependencies" and works for guests that hold it. `dependency.map.read` is deprecated and no longer enforced.
+  - `triage.getIssues` and `getIssueCount` are public: guests holding "View issues" see current issues of non-private systems, without detail text, owners, acknowledgements or snoozes.
+
+- fe5dedc: Dependencies follow the team roles on BOTH of their systems (configuration edge with two parents). Reading needs a role on either system; creating, editing or deleting an edge needs the Editor role on both. `updateDependency` and `deleteDependency` authorize by dependency id (the `systemId` input stays, additive); `createDependency` also requires manage on the target system. Edges of private systems are hidden from callers without a team role. The editor and the map offer only systems you can change, and edges you cannot change on both ends are read-only. Adds `dependencyResourceTypes`.
+- fe5dedc: Add `meta.docs` (summary, description, side effects, errors) to procedures so the API reference, OpenAPI document and SDK explain every endpoint.
+- fe5dedc: Catalog systems, groups and environments, dependencies, dashboards and embed widgets announce their full lifecycle through the generic `core.resource.created`, `core.resource.updated` and `core.resource.deleted` hooks (`emitResourceLifecycle`), from every write path (RPC, GitOps, automation actions, AI propose, cascades), after the write committed and only for what changed.
+
+  Catalog: the single write service emits created, updated and deleted (one emission per delete, environments included, replacing the entity-tombstone emitter); a system gains an `updated` with `changedFields: ["groups"]` or `["environments"]` when its memberships change; reordering groups and changing the default environment announce `updated` too. Dependencies: edge create, update, delete and the system-deletion cascade. Dashboards: create, update, delete, the system-deletion cascade and the boot-time role rewrite. Embed: widget registration (`created`), plugin uninstall (`deleted`) and surface-toggle changes (`updated`).
+
+  The dependency hook `dependency.impact_propagated` is renamed `dependency.impact.propagated` (the old id stays a `legacyIds` entry, so queued deliveries drain into the same consumers) and is now declared in `@checkstack/dependency-common` as `dependencyHooks.impactPropagated`.
+
+  BREAKING CHANGES:
+
+  - `dependencyHooks` is no longer exported from `@checkstack/dependency-backend`; import it from `@checkstack/dependency-common`. The hook id is now `dependency.impact.propagated`. The automation trigger keeps its persisted id `dependency.impact_propagated`.
+  - `createDeletionHookHandlers` (`@checkstack/catalog-backend` internal `deletion-hooks`) is removed: deletions are announced by the catalog write service.
+
+- fe5dedc: Dependency editor on the shared form controls.
+
+  - The target system picker searches only systems you can manage, leaving out this system and the ones it already depends on, instead of loading every system.
+  - Impact, scope check and scope environment use labelled selects (`IMPACT_TYPE_LABELS`), and each scope row shows its own error.
+  - Creating or updating a dependency rejects two scope cells that watch the same check and environment, with the path of the duplicate, so the AI dry run reports it too (`duplicateScopeCellIndexes`).
+
+- fe5dedc: Adopt the `instanceAccess` union and the `listFilter` read scope.
+
+  Every list and search that used the `listKey` post-filter (34 endpoints) now applies the caller's read scope inside its query, so pages and totals count only readable rows. Health-check and dependency bulk reads keyed by system id (`getBulkRunStats`, `getBulkSystemHealthStatus`, `getBulkSystemHeartbeat`, `getBulkSystemHealthMatrix`, `getBulkWarnings`) now authorize on `catalog.system` read instead of a type nobody holds grants on, so team-scoped callers see their systems. Redundant `registerAccessRules` calls are gone (the router registers the rules its contract uses). The scaffold templates use the new API. Rule ids and persisted grants are unchanged.
+
+- fe5dedc: Messages no longer show a record's id. Errors, dry-run summaries and confirm cards say the record's name where it is at hand, and else say it without the id ("This system no longer exists."). The id stays in the error's `data` or `cause` and in log lines.
+
+  - `notFound({ what, id })` now reads "This <what> no longer exists." and carries `data: { id }`.
+  - A dependency that would close a circle reports the systems as `data.systemIds` (`DependencyCycleErrorDataSchema`) instead of inside the message.
+  - A maintenance window that an automation creates without a title is named after its system.
+  - New: `noLongerExistsText({ thing })` in `@checkstack/common`.
+
+- fe5dedc: Migrate to the single `Gate`, synthesized settings routes and typed route placement (route ids, paths and legacy redirects are unchanged; some settings pages gain a `:section` deep-link route).
+- fe5dedc: The built-in trigger consumer, the health-check executor, the rollup consumer and the telemetry pull worker and reconcile job are registered through `env.registerWorker` / `env.registerJob` with their historic queue and group names pinned. `backend-api` exports `WorkerRegistrar`; `test-utils-backend` adds `createWorkerRegistrar`, `stubRpcClient` and call capture on `createMockRpcClient`. Dependency mutations declare `meta.emits`.
+- fe5dedc: Sentence-case the backend-registered display names that users see: automation trigger, action and event names ("Create incident", "System created"), health-check strategy, collector and chart metric names ("Avg response time"), access-rule descriptions, notification group titles and email action labels. The fallback label for an unannotated collector field is sentence case too. The public status page hero and status rows show the status as glyph plus word instead of a coloured stripe or tinted fill. A new unit test (`scripts/check-display-name-case.test.ts`) fails when a backend registers a Title Case display name.
+
+  Upgrade notes (not a breaking change to any package API):
+
+  - display text only; ids, keys and stored values are unchanged. Anything that matches on the old display text (for example automation action names such as "Create Incident", collector names or chart labels) must use the sentence-case text.
+
+- fe5dedc: Information architecture as data: flat-noun URLs, IA placement on every route,
+  and permanent client-side redirects from the old URLs.
+
+  - `createRoutes(pluginId, routes, { mount })` accepts `RouteSpec` entries
+    (`{ path, ia, legacy }`). Every `RouteDefinition` now carries `fullPath`
+    (the mounted path), `ia` and `legacy`; `resolveRoute` returns `fullPath`.
+    New `mergeRoutes`, `IaNodes`, `IA_LEVEL1`, `IA_SETTINGS`,
+    `IA_SETTINGS_SECTIONS` and `RESERVED_MOUNTS` in `@checkstack/common`.
+  - The plugin registry builds the IA tree, throws a `RouteConflictError` on
+    duplicate paths or shadowing legacy paths, and registers a `replace`
+    redirect (query and hash preserved) for every legacy path and every
+    `FrontendPlugin.redirects` entry.
+  - The sidebar groups entries by IA node (Systems, Monitors, Incidents,
+    Explore, Automations, Settings: Personal / Organization / Platform) and
+    highlights the nearest listed IA ancestor of the current page.
+  - New `bun run check:ia` audit (also in CI) and `.claude/rules/ia-placement.md`.
+  - Read-only users can open the health-check index (`/health-checks`).
+  - Stream plugins and the notification OAuth callback resolve their URLs from
+    route definitions instead of hard-coded paths.
+
+  BREAKING CHANGES:
+
+  - Most app URLs moved. Examples: `/catalog/` -> `/systems`,
+    `/catalog/system/:id` -> `/systems/:id`, `/healthcheck/config` ->
+    `/health-checks`, `/incident/` -> `/incidents`, `/slo/` -> `/slos`,
+    `/automation/` -> `/automations`, `/ai/chat` -> `/assistant`,
+    `/auth/settings` -> `/settings/access`, `/notification/settings` ->
+    `/settings/notifications`, `/logstream/` -> `/signals/logs/streams`, and
+    every admin page under `/settings/<page>`. Old URLs redirect, but code that
+    compares `location.pathname` against hard-coded old paths must switch to
+    `resolveRoute`.
+  - `NavEntry` lost `group`, `label` and `order`; placement comes from
+    `RouteSpec.ia`. `NAV_GROUP_ORDER` and `NAV_GROUPS_COLLAPSED_BY_DEFAULT` were
+    removed and `NavGroups` is deprecated. A built plugin that still sets
+    `nav.group` is mapped to an IA node at runtime with a warning.
+  - `PluginRoute.title` and `PluginRoute.standalone` are deprecated (use
+    `ia.label` and `chrome: "none"`).
+  - `createRoutes` throws when a plugin mounts outside its default
+    `/<pluginId>` or a reserved noun listed for it.
+  - `@checkstack/queue-common`: `queueRoutes.routes.config` is removed. The queue
+    page is `queueRoutes.routes.settings` / `settingsSection`
+    (`/settings/queue-and-cache`, `/settings/queue-and-cache/:section`); the old
+    `/infrastructure/config?tab=*` URLs redirect.
+  - `about-frontend` and `api-docs-frontend` routes moved to
+    `@checkstack/about-common` / `@checkstack/api-docs-common` (the frontend
+    re-exports are deprecated).
+  - The plugin scaffold template places new plugins under Settings: Platform.
+
+  See the "Migrating a plugin to IA routes" developer guide page.
+
+- fe5dedc: Add the Porcelain status model: one shared `StatusKind` vocabulary
+  (`up`, `degraded`, `down`, `maintenance`, `nodata`, `paused`) with
+  `worstStatus` (rank down > degraded > nodata > maintenance > paused > up),
+  `STATUS_WORD` and `isProblemStatus` in `@checkstack/common`.
+
+  Every domain `*-common` package now exports pure, exhaustive mappers from its
+  own vocabulary onto the shared model (for example `healthStatusToKind`,
+  `incidentSeverityToKind`, `logEventToKind`, `metricEventToKind`,
+  `sloTierToKind`, `dashboardStatusToKind`). A minor incident maps to the
+  neutral (no glyph) state, a log error spike maps to `degraded` and a failing
+  metric scrape maps to `down`.
+
+  `SystemSignal` gains an optional `status` field, set by every built-in
+  contributor and surfaced by the `system.issues` AI tool. `classifySloStatus`
+  and `SloStatusTier` moved to `@checkstack/slo-common` (still re-exported from
+  the SLO frontend).
+
+  Upgrade notes (not a breaking change to any package API):
+
+  - log and trace error-spike system signals now use the `warn` tone (status `degraded`) instead of `error`, so they no longer render as an outage.
+
+- fe5dedc: Every AI tool now has a REQUIRED, plugin-written human title, and the platform no longer guesses a tool's name from its id.
+
+  `ai.title` is required on every contract `ai` exposure (`AiReadTool` and `AiWriteTool`), `AiTool.title` and `AiToolDescriptor.title` are required, and every shipped tool (638 projected from contracts, 33 hand-authored) now names itself ("List systems", "Search documentation", "Propose a health check"). The chat status line, the confirm and applied cards and the MCP `title` show it. The chat resolves titles through the new `getToolTitles` read, and a tool the registry no longer knows (an old stored conversation) shows as "Unknown tool", never its id. Stored conversations still render.
+
+  `bun run check:ai-surface` and `scripts/display-name-required.test.ts` now fail on a tool with an empty title, a title that is just the id (or the id read as words), an identifier-looking title, or a title another tool already uses.
+
+  BREAKING CHANGES:
+
+  - `title` is required on `ai: { effect, ... }` (read, mutate and destructive tools) in every contract, on `AiTool` / `RegisteredAiTool`, and on `AiToolDescriptor`.
+  - `defineSettings({ ai })` takes `{ get: { title, description }, update: { title, description } }` instead of two description strings.
+  - ai-backend: `humanizeToolName` is removed; `describeMcpTool` uses the tool's own title.
+  - ai-frontend: the id-to-label tables (`toolActivityLabel`, `KNOWN_LABELS`, `ACTION_VERBS`) are removed; `ConfirmCardView` and `AppliedCardView` take a required `toolTitle`.
+  - ai-common: new `getToolTitles` RPC (`ai.chat.use`).
+
+- fe5dedc: Authorize the per-system dependency reads on the system they are keyed by.
+
+  `listSystemDependencies` and `getWarningsForSystem` were gated `{ by: "id" }` on the dependency type with a system id, so a team member of the system got a 403 and a global dependency reader could read a team-private system's edges. They are now `parent` on `catalog.system`. Warnings (`getWarningsForSystem`, `getBulkWarnings`) are derived only from edges whose systems the caller can read, so an unreadable upstream's name never appears.
+
+  BREAKING CHANGES:
+
+  - `SystemHubSourceAccess` no longer has the `{ kind: "rule", rule }` variant (it checked a system id against the feature's own type, the same bug). Use `{ kind: "system", rule }`.
+
+- fe5dedc: The dependency map opens on failing systems at a size you can read. Systems without dependencies are in a closed list under the map. You can switch to a list, which is what a phone opens. The legend sits under the map, and lines no longer cross the notes on them.
+
+  New systems on the map are placed by their dependencies. Before, some were placed before the dependencies had loaded, so lines ran backwards. A box says the same status as the list and the page of the system. Texts and notifications say "dependency", not "upstream".
+
+  Dependencies answer "How bad is it when this fails?" with "It stops working", "It works worse" or "Only for information". The Dependencies tab has edit and delete buttons per row, and deleting asks first.
+
+- fe5dedc: Add the welcome tour: a per-person side panel of short chapters that say what the signed-in user can do, with a Home welcome card, a "new for you" prompt for features that became usable for them, a Help menu entry and assistant support (`tour.listMyChapters`). Every verdict (chapters, steps, actions) is derived from the contract and includes team-scoped access (team grants, creator grants, system inheritance), not just global rules. Each plugin contributes its own chapter; `check:tour` fails CI when a listed route has none. Replaces the Getting started checklist on Home with a First steps chapter.
+
+### Patch Changes
+
+- fe5dedc: Real names instead of raw plugin ids in the access UI. A plugin's display name is now declared once as `title` on its metadata (`definePluginMetadata`) and flows through `defineCapabilities` (`CapabilityDefinition.pluginTitle`), `auth.getCapabilities` group titles, the Guest access page, the Access checker and AI output, so group headings read "Health checks" and "GitOps" instead of "Healthcheck" and "Gitops". Resource types get a `label` / `labelPlural` on their access rule pair (`accessPair(..., { label })`), served by `auth.getResourceKinds` (`labelPlural` is new and additive), so the team page lists "Health checks" instead of "Healthcheck (healthcheck)". `bun run check:capabilities` reports a plugin with capabilities but no title. The frontend keeps no label map.
+- fe5dedc: Deleting an object no longer leaves team grants behind. A procedure declares `deletes: { resourceType, idParam | resultsKey }` in its contract metadata and `autoAuthMiddleware` releases the grants after the handler succeeds, for every caller (users, applications, other plugins) and for bulk deletes (only ids reported `deleted` or `notFound`). It is declared on the delete procedures of every team-scoped type (systems, groups, environments, incidents, maintenances, health checks, SLOs, dependencies, dashboards, status pages, automations, telemetry sources, trace/log/metric streams, secrets); a conformance test fails when one is forgotten. `AuthService.deleteObjectRelations` is added to the S2S auth interface (mocked in test utils, a no-op in the dev auth fake).
+
+  The auth plugin also sweeps orphan grants at boot and every six hours under an advisory lock: only object types with a registered resolver are examined, only ids the owning plugin did not return are deleted, a resolver that is missing or throws never deletes anything, type-level grants and tuples younger than ten minutes are kept, and a second run finds nothing. Telemetry sources now register a resource resolver. `auth.resolveResourceNames` returns the unknown ids in an additive optional `missing` list, and the team page and the user access sheet show such a grant as "Deleted incident" (type-aware) with a remove button instead of a raw id.
+
+- fe5dedc: Follow the new names of the plugin contracts
+
+  Built-in plugins register with the final names of the 1.0 contracts. Nothing changes for operators: ids, stored data and the API stay the same.
+
+- fe5dedc: Refuse changes to automations, SLOs, satellites, dependencies and anomaly settings that are managed in Git, also over the API and for the assistant. Before, such a change stayed although the file said something else. The dependencies and the anomaly settings of a system that is managed in Git belong to its file.
+- fe5dedc: Dependency alerts tell the truth, and reach people
+
+  - Followers of a system now hear when a dependency goes from degraded to down. Before, only the first change and the recovery were announced, so the critical "Down because a dependency is down" message never came with the default settings.
+  - A dependency message is no longer lost after a temporary error, and it is not sent twice when two dependencies fail together.
+  - When the health of the dependencies cannot be read, Checkstack no longer says that all dependencies have recovered. The dependency warnings then show an error instead of nothing. Installations with more than 1000 connected systems get dependency warnings again.
+  - During a large outage, working out who is affected no longer slows down health updates. It reads only the systems that matter, and uses the dependencies as they are at that moment.
+  - Home shows dependency problems that count only in one environment.
+  - Home, the assistant and notifications no longer name a system that the reader may not see as the cause of a problem.
+  - The automation step "Create dependency" explained source and target the wrong way round. The source is the system that depends on the target. Please check automations that use this step: what they store has not changed.
+
+- fe5dedc: The assistant's confirm cards name records instead of showing their ids. This covers every write tool: a missing record, or one you may not read, reads "Unknown <thing>". Incidents are named by reference and title, also in pickers and team grants.
+
+  A plugin can declare `ai.names` on a write procedure for id fields the platform cannot name by itself.
+
+- fe5dedc: The package has a README and a description on npm, and says whether plugin authors compile against it. CI reports a changed signature of every such package.
+- fe5dedc: Clearer failures, and small fixes to what plugins build on.
+
+  - A failed database query is logged with its reason, and a rejected request names the field that was wrong.
+  - A system's Overview no longer stays blank for eight seconds because of one card that does not report its state.
+  - Switching the cache backend is saved before it takes effect, so a failed save leaves every server on the old one.
+  - A readiness probe that hangs is reported as failed after five seconds.
+  - The id of a request (`x-correlation-id`) follows it into other plugins. An id that is not a plain token of at most 128 characters is replaced.
+  - Refreshing a read you may not see, or that is switched off, sends nothing.
+
+  BREAKING CHANGES:
+
+  - `instanceAccess: { by: "id", param }` is now `{ by: "id", idParam }`, the name every other mode uses.
+  - `useInitOnceForKey` takes one object: `{ value, key, onInit }`.
+  - `<Tip>` and `<TipBanner>` require `gate`.
+  - `CORRELATION_ID_HEADER` is exported by `@checkstack/common`, not `@checkstack/backend-api`.
+  - `enabled` of a gated query is a boolean; a function never worked.
+  - A `clear` problem report no longer needs `severity`.
+
+- fe5dedc: Welcome tour: chapter levels are cumulative (higher levels add steps and keep the core purpose), the level badge is replaced by "You can view" only for read-only access, First steps detects an established instance (assigned check, connected channel) and leaves the Home card once done, the progress counter counts every step, "Open it" is dropped when the action goes to the same page, and the right-hand panel is full width on narrow screens.
+- fe5dedc: The tour finds every menu entry it points at, also while you are in Settings, where the Settings list stands in the place of the main menu. A chapter opens at its first step, and the panel scrolls the active step into view. Each step has one button, and only the one to do next is highlighted. The list starts with the chapters that fit you best; the rest is under "All chapters". The steps use plain words. The checklist on Home stays away while it is not known what is done.
+
+  New in `@checkstack/frontend-api`: `PANEL_SCROLL_ATTRIBUTE`, which marks the scroll area of the right panel.
+
+- fe5dedc: Permissions in the role editor have clearer names ("Manage" for everything that creates, changes and deletes). A capability can name the area it is shown under with the new optional `group`.
+- fe5dedc: The same sentence reads the same everywhere.
+
+  - Questions: "Delete Payments?", what is lost, "This cannot be undone.", and a button that repeats the verb. Delete, Remove, Revoke and Disconnect are used for what they mean.
+  - "Could not load the systems.", "Enter a name.", "Choose a system.", "Changes saved.", "Team created." and "Could not delete the team" have one form each.
+  - "New" opens an editor, "Create" saves it, "Add" puts an existing thing on a list. An editor is titled with the name of the thing it edits.
+  - A missing value is a dash everywhere, with "No value" for screen readers.
+  - Error messages end with a full stop, and all text is American English.
+
+- fe5dedc: The Follow button of a list page is about that page. On Health checks it says "Follow health checks", its menu shows only health check alerts, and stopping it leaves your other follows alone. An alert type can name what it is about with the optional `things` of `defineAlertType`. The menu fits a phone, wraps long names and shows when more follows below.
+- fe5dedc: Read procedures that the AI call assistant used to reach through its plugin allowlist now declare `callAssistant: true` in their contract `ai` block (opt-in, no behaviour change except `oncall.listUsableServiceSecrets`, which a call no longer offers: a phone call has no business listing secret names).
+- fe5dedc: Every extension point declares a description and the version it appeared in (`since`), so the extension catalog, the API report and the plugin manager can show them.
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [b70153d]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+  - @checkstack/common@1.0.0
+  - @checkstack/triage-common@1.0.0
+  - @checkstack/catalog-common@3.0.0
+  - @checkstack/notification-common@2.0.0
+  - @checkstack/signal-common@1.0.0
+  - @checkstack/tips-common@1.0.0
+
 ## 1.9.2
 
 ### Patch Changes

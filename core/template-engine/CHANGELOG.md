@@ -1,5 +1,290 @@
 # @checkstack/template-engine
 
+## 1.0.0
+
+### Major Changes
+
+- fe5dedc: @checkstack/template-engine exports only what a plugin uses. The platform itself is unchanged, and nothing changes for the people who run it.
+
+  BREAKING CHANGES:
+
+  - No longer exported, because no plugin used them: `createFilterRegistry`, `pointRange`.
+
+  Plugin authors: run `checkstack-scripts compat`. It lists every import that needs a change. A plugin never imports `/host`. If you miss a name here, open an issue: a name can be added back without a breaking change.
+
+- fe5dedc: Checkstack 1.0.0.
+
+  The platform release (`@checkstack/release`, the Docker tag, About page and
+  stamped SDK version) goes from 0.149 to 1.0.0. Every public package takes a
+  major bump for the 1.0 release: packages on 0.x
+  become 1.0.0, and the few packages already past 1.0 move to their next major.
+  From here on the RPC contracts, `*-common` exports, extension points, slots,
+  routes, GitOps kinds and the SDK follow semantic versioning and the API
+  stability policy (per-plugin contract versions at `/api/<plugin>/v<N>/...` and
+  `/rest/<plugin>/v<N>/...`, deprecation before removal, committed API
+  snapshots).
+
+  The breaking changes of this release are listed in the individual changesets
+  and consolidated in the "Upgrading to 1.0" guide
+  (`/checkstack/user-guide/installation/upgrading-to-1-0/`).
+
+  This release fixes three bugs that every 0.x version has. The upgrade repairs
+  what they left behind by itself:
+
+  - With the BullMQ queue, failed background work was tried once and then dropped,
+    and an event several parts of Checkstack waited for reached only one of them.
+  - A secret inside a group of settings could be stored unencrypted and returned
+    when the settings were read (the custom CA certificate of an LDAP sign-in, an
+    early Vault credential, the backup of integration connections).
+  - A plugin that changed its id started with empty tables next to its old data.
+
+  BREAKING CHANGES:
+
+  - Removed packages (no 1.0 release; stop depending on them): `@checkstack/infrastructure-common` and `@checkstack/infrastructure-frontend` are removed. The Queue and cache settings page lives in `@checkstack/queue-frontend` / `@checkstack/cache-frontend` (`/settings/queue-and-cache`); old `/infrastructure/config` URLs redirect.
+
+### Minor Changes
+
+- fe5dedc: Config forms save what you see:
+
+  - Form data bodies keep `{{ }}` templates, and their values are encoded when the request is sent, with the new template filter `urlencode`. A template saved in the form data editor before was sent as plain text: open the step or check and change the body once to repair it. Update your satellites before you change the form data body of a check that runs on them: an older satellite does not know the filter. A body such as `progress=100%` no longer breaks the form.
+  - The JSON, YAML and XML editors insert template references that exist when the automation runs (`artifacts.x`, not `artifact.x`).
+  - JSON that does not parse, or has the wrong shape (a number where a text belongs), blocks the save instead of quietly keeping the old value.
+  - Several ids can be typed with commas into a resource field whose picker is not loaded.
+  - A choice that depends on another field (a Jira project of a connection) is cleared when you change that field and the new list does not have it.
+
+  `JsonField` takes `onInvalid` and `storedSecretPaths`, `DynamicOptionsField` takes `allowsUnlisted`.
+
+- fe5dedc: Freeze the automation extension contract for 1.0.
+
+  New package `@checkstack/automation-backend-api` holds every extension point, `define*` helper, definition type and hook; `@checkstack/automation-backend` is the plugin only (it exports just the template test harness) and re-exports nothing.
+
+  BREAKING CHANGES:
+
+  - Import the automation contract from `@checkstack/automation-backend-api` instead of `@checkstack/automation-backend`. `automationRegistriesRef`, `automationArtifactStoreRef` and the registry types are no longer exported.
+  - Trigger callbacks take one object: `contextKey({ payload })`, `evaluateConfig({ payload, config })`, `projectPayload({ payload, config })`, and may be async. Entity trigger specs' `contextKey` follows.
+  - The platform no longer ships `automation.numeric_state`. The health-check plugin contributes `healthcheck.numeric_state` (built with the new `defineNumericStateTrigger`); stored automations, runs, waits and dwell timers are rewritten by migration 0020 and GitOps files by a definition upgrade. The former id stays an alias (`TriggerDefinition.aliases`).
+  - Template filters are qualified: `FilterDefinition` is `{ id, filter({ value, args }), ... }` and templates write `{{ x | <pluginId>.<id> }}`. The template engine parses dot-qualified and hyphenated filter names after a pipe.
+  - `ArtifactTypeDefinition.label` / `description` are `Text`; its `schema` is a `Versioned` (a bare zod schema passed to `defineArtifactType` becomes version 1). Artifact rows record `schema_version` (migration 0020); older rows are migrated when consumed.
+  - `TriggerDefinition.payloadSchema` accepts a `Versioned`; runs and dwell timers record the payload version (migration 0021) and old dwell snapshots are migrated before they fire. `defineEntityType` takes `stateVersion`, recorded on `entity_transitions`.
+  - `ActionResult.error` is `string | { message, code?, retryable? }`; new `externalUrl`, `artifacts` (with `producedArtifact`) and `ActionDefinition.alsoProduces`, `effect`, `timeoutMs`, `idempotent`, `aliases`.
+  - `TargetDimension` is an open id: the four built-ins keep their short ids, any other dimension is qualified by its plugin and its ids live under `target.extra`. `TARGET_DIMENSIONS` is now the built-in list; use `selectionIds` / `selectionDimensions`.
+  - `EntityRefKind` is any qualified kind; the run subject kinds are declared as `RUN_SUBJECT_KINDS`. `OutcomeAnchor.subjects`, `OutcomeSpec.aliases` / `docsUrl` / `since`, `keywords` are `Text`.
+  - An entity kind must name its owning plugin (`incident`, `catalog-system`, `<plugin>.<noun>`).
+  - Hook `automation.run.announced` is now `automation.run.changed` (old id drained through `legacyIds`). `Hook` gained `version`, `description`, `legacyIds`.
+
+### Patch Changes
+
+- fe5dedc: The package has a README and a description on npm, and says whether plugin authors compile against it. CI reports a changed signature of every such package.
+- fe5dedc: An installed plugin runs on the platform's own copy of the `@checkstack/*` packages, `zod`, `drizzle-orm` and `@orpc/*`.
+
+  Security: before, an installed plugin could bring its own copy, and the platform then did not know which of its settings are secret. Such values were stored in plain text and returned to the browser. Values that were stored that way are encrypted automatically once the platform and the plugin have started. A package that would load another copy is refused.
+
+  State that has to be one per process (registries, React contexts, brands) is now shared between copies in the backend and in the browser, and every error about a plugin carries a stable code such as `[CSP410]`, explained on the "Boot rules and errors" page.
+
+  BREAKING CHANGES:
+
+  - Ids are checked where they are written. `definePluginMetadata`, `defineHook`, `createSlot`, `createExtensionPoint`, `createServiceRef`, `createApiRef`, `defineFieldKind`, `defineOptionsResolver` and `defineConfigRegistry` throw on an id that is not `<pluginId>.<name>`.
+  - `defineFieldKind` throws when the id exists with another value schema.
+  - The result viewer kinds are renamed: `tlsCertificateChain`, `dnsRecords` and `sqlResultGrid` to `healthcheck.<same name>`, `browserSteps` to `healthcheck-browser.steps`, `httpSteps` to `healthcheck-http.steps`.
+  - A hook payload schema that transforms to another type no longer compiles, and emitting a payload the schema rejects is an error in development.
+  - `DEFINED_ACTION`, `DEFINED_TRIGGER`, `DEFINED_OUTCOME` and `DEFINED_ENTITY_TRIGGER` are strings, so the compiler says `use defineAction()` for a plain object.
+  - Display-name namespaces of an installed plugin start with its plugin id.
+
+- fe5dedc: An automation that names something that does not exist is reported when you save it.
+
+  - Saving refuses a template that can never resolve (an unknown trigger, step, artifact or variable) and warns about a field the trigger does not list. Before, the text was silently empty when the automation ran.
+  - The health-check number trigger refuses a field that is not part of a check result, such as `p95LatencyMs`, which never fired. Use `latencyMs` or a collector value, or a condition on `health.system.p95_latency_ms`.
+  - Automations you already have keep running, and can be edited even when they contain such a reference.
+  - Health-check triggers now carry the system name, the check name and the environment, so `{{ trigger.payload.systemName }}` works.
+
+  For plugin authors: a trigger can declare `validateConfig`, a numeric trigger `describeInvalidField`, and an entity trigger's `toPayload` may be async.
+
+  BREAKING CHANGES:
+
+  - `automation.createAutomation` and `automation.updateAutomation` answer the automation with an optional `warnings` list.
+  - Declare every field your payload can carry in `payloadSchema`: a reference to an undeclared field is shown to the author as a warning.
+
+- fe5dedc: Drop `@checkstack/*` dependencies the package never imports (evidence renderers now use `FactList` from `@checkstack/ui` instead of `@checkstack/problems-frontend`). A repo-wide guard keeps unused workspace dependencies from coming back.
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+  - @checkstack/common@1.0.0
+
 ## 0.5.1
 
 ### Patch Changes

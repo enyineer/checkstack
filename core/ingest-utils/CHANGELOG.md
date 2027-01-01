@@ -1,5 +1,309 @@
 # @checkstack/ingest-utils
 
+## 1.0.0
+
+### Major Changes
+
+- fe5dedc: @checkstack/ingest-utils exports only what a plugin uses. The platform itself is unchanged, and nothing changes for the people who run it.
+
+  BREAKING CHANGES:
+
+  - Moved to `@checkstack/ingest-utils/host`, which is for the platform only: `chunkTelemetryBatchItems`, `estimateTelemetryItemBytes`.
+  - No longer exported, because no plugin used them: `TELEMETRY_ITEM_OVERHEAD_BYTES`.
+
+  Plugin authors: run `checkstack-scripts compat`. It lists every import that needs a change. A plugin never imports `/host`. If you miss a name here, open an issue: a name can be added back without a breaking change.
+
+- fe5dedc: Checkstack 1.0.0.
+
+  The platform release (`@checkstack/release`, the Docker tag, About page and
+  stamped SDK version) goes from 0.149 to 1.0.0. Every public package takes a
+  major bump for the 1.0 release: packages on 0.x
+  become 1.0.0, and the few packages already past 1.0 move to their next major.
+  From here on the RPC contracts, `*-common` exports, extension points, slots,
+  routes, GitOps kinds and the SDK follow semantic versioning and the API
+  stability policy (per-plugin contract versions at `/api/<plugin>/v<N>/...` and
+  `/rest/<plugin>/v<N>/...`, deprecation before removal, committed API
+  snapshots).
+
+  The breaking changes of this release are listed in the individual changesets
+  and consolidated in the "Upgrading to 1.0" guide
+  (`/checkstack/user-guide/installation/upgrading-to-1-0/`).
+
+  This release fixes three bugs that every 0.x version has. The upgrade repairs
+  what they left behind by itself:
+
+  - With the BullMQ queue, failed background work was tried once and then dropped,
+    and an event several parts of Checkstack waited for reached only one of them.
+  - A secret inside a group of settings could be stored unencrypted and returned
+    when the settings were read (the custom CA certificate of an LDAP sign-in, an
+    early Vault credential, the backup of integration connections).
+  - A plugin that changed its id started with empty tables next to its old data.
+
+  BREAKING CHANGES:
+
+  - Removed packages (no 1.0 release; stop depending on them): `@checkstack/infrastructure-common` and `@checkstack/infrastructure-frontend` are removed. The Queue and cache settings page lives in `@checkstack/queue-frontend` / `@checkstack/cache-frontend` (`/settings/queue-and-cache`); old `/infrastructure/config` URLs redirect.
+
+- fe5dedc: 1.0 API sweep of the telemetry platform and the log, metric and trace stream plugins.
+
+  Hardening (no procedure was renamed or removed):
+
+  - Every request id (`id`, `streamId`, `patternId`, `sourceId`, `systemId`, `systemIds`, `satelliteId`, binding `streamId`, `teamId`, trace ids) is now a bounded string: 1 to 255 characters (`ResourceIdSchema` from `@checkstack/telemetry-common`; trace ids up to 128). Stream plugins export `LogStreamIdSchema`, `LogPatternIdSchema`, `MetricStreamIdSchema`, `TraceStreamIdSchema`, `TraceIdSchema`, `ServiceNameSchema` and `SpanNameSchema`.
+  - `intervalSeconds` on telemetry sources is limited to 1..86400; the log search `text` to 1024 characters; `severityBands` / `bands` filters to the six bands; trace `serviceName` / `spanName` filters to 256 / 1024 characters; the Kubernetes events `namespace` to 253, selectors to 2048 and `apiServerUrl` to 2048 characters.
+  - Docs index regenerated (telemetry sources input-limits section, OTLP wire codec import note).
+  - Every field an API or AI caller sets on telemetry source create/update/test and on the stream id inputs now carries a description. The stream contracts' `environmentId` descriptions and AI tool text state that the id must be an environment that exists in the catalog (find it with `catalog.listEnvironments`) and that omitted or null (on update) means all environments; the multi-stream scope filter says the same.
+
+  BREAKING CHANGES:
+
+  - `@checkstack/ingest-utils`: removed the `export * from "@checkstack/otlp-wire"` re-export (import the OTLP wire codec, e.g. `encodeExportServiceResponse`, from `@checkstack/otlp-wire`).
+  - `@checkstack/telemetry-backend`: `TelemetrySinkContribution.streamResourceType` is now required (was optional "during rollout"); a sink must declare the qualified ReBAC type of its streams.
+  - `@checkstack/telemetry-common`: removed unused exports `WIRE_RECORD_SCHEMAS` and `WireRecordMap`.
+  - `@checkstack/metricstream-common`: removed unused exports `MAX_SCRAPE_INTERVAL_SECONDS` and `METRICSTREAM_TOKEN_DISPLAY_PREFIX_LENGTH`.
+  - RPC inputs of `telemetry`, `logstream`, `metricstream` and `tracestream` now reject ids longer than 255 characters and the other new bounds listed above (a request that used to pass with an oversized value now fails validation with BAD_REQUEST).
+
+### Minor Changes
+
+- fe5dedc: A sender with a wrong token no longer blocks others behind the same address.
+
+  Logs, metrics, traces and webhook deliveries with a valid token or secret are accepted whatever else comes from their address. Only requests that fail the check count against the address, and only those get `429` once there are too many. The address follows `CHECKSTACK_TRUSTED_PROXY_HOPS`, like the sign-in limits. Many wrong tokens at once use a few database connections at most, and a token the server has accepted before is checked ahead of them. When very many unknown tokens wait, further ones get `429` and the sender tries again. A satellite that forwards for several streams sends its batch again as a whole then, and nothing of it is stored twice.
+
+  `@checkstack/ingest-utils` exports `refuseUnauthenticated` and `TooManyLookupsError`, which `verify` throws when a token cannot be checked now.
+
+- fe5dedc: One bad metric value no longer costs other data.
+
+  - A value that is not a finite number is rejected, and a metric that already stored one shows its charts again without the affected minutes.
+  - OTLP points marked as "no recorded value" are left out. They were read as 0, which looked like a counter restart.
+  - Text the database cannot store is cleaned up on arrival. Should a write still fail, only the refused datapoints are dropped. A failure that passes is retried, and what is lost is counted on the stream.
+  - Instances that write the same series at the same time no longer block each other, and an error in the ingest loop no longer stops the process.
+
+  `@checkstack/ingest-utils` exports `storableText`, `storableKey`, `storableRecord` and `writeBatch`. `createFlushLoop` takes `onError`, and `flushNow` no longer rejects.
+
+- fe5dedc: One copy of every shared module: `VisibilityBadge` moves to `@checkstack/ui`, the ingest response builders (`jsonResponse`, `badRequest`, ...) to `@checkstack/ingest-utils`, the stream environment check to `catalogEnvironmentExists` in `@checkstack/catalog-common`, and the late-bound hook pattern to `createLateBoundHook` in `@checkstack/backend-api`.
+- fe5dedc: Data that arrives while a flush is running is no longer lost on shutdown, and a
+  source that is enabled again accepts data at once. `createFlushLoop` now takes
+  `hasPending` and offers `drain()`.
+
+### Patch Changes
+
+- fe5dedc: One bad log line no longer costs other lines.
+
+  - Text the database cannot store (such as a NUL character) is cleaned up on arrival. Should a write still fail because of one value, only the refused line is dropped and counted on the stream. The error and pattern counts of the other lines are kept.
+  - Numeric levels of the pino and bunyan loggers are understood: 30 is info, 40 warn, 50 error and 60 fatal. They were stored as fatal. Any other number outside the OpenTelemetry range counts as "no severity". Levels 10 and 20 are OpenTelemetry numbers too and are still read as info and error; send level names or map them in the stream's value mapping if your logger writes debug lines.
+  - A batch from a satellite is read line by line. A line that cannot be read is counted as dropped in transit, and the rest of the batch is stored.
+  - A full satellite buffer no longer loses track of a quiet stream's newest line.
+  - A syslog connection that sends an endless length prefix is reset instead of being buffered.
+  - Lines with a very large number of attributes are capped quickly.
+
+  `@checkstack/logstream-common` exports `readSatelliteLogLine` and `ReceivedSatelliteLogBatchSchema`.
+
+- fe5dedc: The package has a README and a description on npm, and says whether plugin authors compile against it. CI reports a changed signature of every such package.
+- fe5dedc: A cache invalidation also stops running loads of a plugin that brings its own copy of the cache helpers. The queue plugin template reads cron patterns in UTC and takes a time zone, like the queue contract asks. Two internal constants are no longer exported.
+- fe5dedc: An installed plugin runs on the platform's own copy of the `@checkstack/*` packages, `zod`, `drizzle-orm` and `@orpc/*`.
+
+  Security: before, an installed plugin could bring its own copy, and the platform then did not know which of its settings are secret. Such values were stored in plain text and returned to the browser. Values that were stored that way are encrypted automatically once the platform and the plugin have started. A package that would load another copy is refused.
+
+  State that has to be one per process (registries, React contexts, brands) is now shared between copies in the backend and in the browser, and every error about a plugin carries a stable code such as `[CSP410]`, explained on the "Boot rules and errors" page.
+
+  BREAKING CHANGES:
+
+  - Ids are checked where they are written. `definePluginMetadata`, `defineHook`, `createSlot`, `createExtensionPoint`, `createServiceRef`, `createApiRef`, `defineFieldKind`, `defineOptionsResolver` and `defineConfigRegistry` throw on an id that is not `<pluginId>.<name>`.
+  - `defineFieldKind` throws when the id exists with another value schema.
+  - The result viewer kinds are renamed: `tlsCertificateChain`, `dnsRecords` and `sqlResultGrid` to `healthcheck.<same name>`, `browserSteps` to `healthcheck-browser.steps`, `httpSteps` to `healthcheck-http.steps`.
+  - A hook payload schema that transforms to another type no longer compiles, and emitting a payload the schema rejects is an error in development.
+  - `DEFINED_ACTION`, `DEFINED_TRIGGER`, `DEFINED_OUTCOME` and `DEFINED_ENTITY_TRIGGER` are strings, so the compiler says `use defineAction()` for a plain object.
+  - Display-name namespaces of an installed plugin start with its plugin id.
+
+- fe5dedc: Migrate every call site to the one-object queue and cache signatures (`queue.enqueue({ data, options })`, `consume({ consumer, options })`, `scheduleRecurring({ data, options })`, `cancelRecurring({ jobId })`, `cache.get({ key })` / `set({ key, value, ttlMs })`, `CachedScope.wrap({ key, loader })`, `invalidate({ key })`, `invalidatePrefix({ prefix })`, `onError({ op, error })`) and the matching test fakes. No behaviour change.
+- fe5dedc: Drop `@checkstack/*` dependencies the package never imports (evidence renderers now use `FactList` from `@checkstack/ui` instead of `@checkstack/problems-frontend`). A repo-wide guard keeps unused workspace dependencies from coming back.
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+  - @checkstack/common@1.0.0
+  - @checkstack/cache-utils@1.0.0
+  - @checkstack/cache-api@1.0.0
+
 ## 0.2.3
 
 ### Patch Changes

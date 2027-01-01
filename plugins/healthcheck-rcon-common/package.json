@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/healthcheck-rcon-common",
-  "version": "0.2.31",
+  "version": "1.0.0",
   "type": "module",
   "sideEffects": [
     "**/*.css"

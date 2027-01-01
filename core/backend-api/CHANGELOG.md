@@ -1,5 +1,1566 @@
 # @checkstack/backend-api
 
+## 1.0.0
+
+### Major Changes
+
+- fe5dedc: Add the plugin test harness to `@checkstack/test-utils-backend`: `createTestPlugin` runs a backend plugin's real `register()` and `init()` against fake core services and captures what it registered (routers, jobs, workers, settings, access rules, resources, extension-point contributions, emitted hooks). `callRouter` / `callRouterError` call a registered procedure through the real middleware chain as an admin, user, team-scoped user, service, application or anonymous principal. `createFakeAuth` and the recording proxy used by the registry scripts are exported too, and `scripts/lib/capture-registrations.ts` now builds on them.
+
+  `createMockRpcContext` moves here from `@checkstack/backend-api`.
+
+  BREAKING CHANGES:
+
+  - `@checkstack/backend-api/test-utils` is removed. Import `createMockRpcContext` from `@checkstack/test-utils-backend` and add it to your `devDependencies`.
+
+- fe5dedc: Say which plugin you are in one way
+
+  Every helper that names something for your plugin takes one object with `plugin` and a local `id`, and builds the full id itself. You no longer type your plugin id into a string, so an id can not drift from the plugin that owns it. No id value changed, so stored data and permissions keep working without a migration.
+
+  BREAKING CHANGES:
+
+  - `defineResource`, `defineAccessRule`, `defineCapabilities` and `defineMessages` take one object: `defineResource({ plugin: pluginMetadata, id: "station", ... })`.
+  - `createRoutes({ plugin: pluginMetadata, routes })` takes the plugin metadata, not a repeated id string.
+  - `createClientDefinition({ plugin: pluginMetadata, contract })` replaces `createClientDefinition(contract, pluginMetadata)`.
+  - `createSignal`, `createSlot`, `createExtensionPoint`, `createServiceRef`, `defineHook`, `defineProblemKind`, `defineTourChapter`, `defineAiToolRef`, `defineEmbedWidget` and the dashboard and status page spec helpers take `{ plugin, id, ... }`.
+  - `extensionScope(pluginMetadata)` is `extensionScope({ plugin: pluginMetadata })`.
+  - `qualifyResourceType(pluginId, resource)` is `qualifyResourceType({ pluginId, resource })`, and `qualifyTipId` takes `{ plugin, id }`.
+  - The curried factories are plain functions: `createAlertTypeFactory(plugin).defineAlertType(...)` is `defineAlertType({ plugin, id, ... })`, and `createDiagramExtensionFactory(plugin, id)(...)` is `defineDiagramExtension({ plugin, ... })`. `createCollapseKeyBuilder` and `createSubjectKindBuilder` take one object.
+
+- fe5dedc: Write a local id at every extension point
+
+  Some extension points asked for `nats`, others for `acme-nats.nats`. Now every one of them takes the local id and the platform adds your plugin id. An id that already starts with your own plugin id is taken as it is, so code that wrote the full id still works. The stored ids are the same as before.
+
+  BREAKING CHANGES:
+
+  - An id with a dot must start with your own plugin id. Any other dotted id is refused at registration, with the plugin and the id in the error.
+  - The `contributions.ids` setting of `createExtensionPoint` is `"local"`, `"qualified"`, `"legacy"` or `"given"`. `"either"` is removed.
+
+- fe5dedc: Export every shared name from one package
+
+  Editors offered the same type from two packages. Each name now has one home, and importing it from anywhere else fails to compile.
+
+  BREAKING CHANGES:
+
+  - `Versioned`, `migrationChain`, `defineHook`, `secret`, `configString`, `configNumber`, `configBoolean`, `Logger`, `TransportClient`, the assertion types and the JSON schema helpers are exported by `@checkstack/common`, no longer also by `@checkstack/backend-api`.
+  - `defineAutomationTemplate`, `entityRef`, `TargetDimension` and the related types are exported by `@checkstack/automation-common` only.
+  - `SystemSignal`, `SystemSignalTone`, `SystemSignalsMap` and `signalStatusKind` are exported by `@checkstack/triage-common` only.
+  - `NotificationSubject` and `SUBJECT_STATUS_EMOJI` are exported by `@checkstack/notification-common` only.
+  - `CapabilityLevel` and its helpers, and `PluginSource`, are exported by `@checkstack/common` only.
+  - `StorageSizeClass` and `AdapterCapabilities` are exported by `@checkstack/storage-common` only.
+  - `CallEvent`, `CallOutcome`, `PlaceCallRequest` and `SpeechReply` are exported by `@checkstack/voice-common` only.
+  - `DocumentVersioning` and `assertDocumentVersioning`, `ListServicesAcrossStreamsSchema` and `BROWSER_STEPS_KIND_ID` are no longer exported. `MAX_OTLP_VALUE_DEPTH` is exported by `@checkstack/otlp-wire` only.
+
+- fe5dedc: Use one word per concept in every contract
+
+  A contribution has an `id`, a `label`, an optional `description`, an `icon` and an `order` (lowest first), whichever extension point it goes to. Voice providers and GitOps provider types are registry definitions now, so they can set `order`, `docsUrl` and `icon` like every other entry. The fields of the API and the stored values keep their names.
+
+  BREAKING CHANGES:
+
+  - The name of a contribution is `label`. It replaces `displayName` (voice providers and engines, mention providers), `name` (search providers, automation templates, AI skills, speech library entries), `title` (triage sources, storage namespaces, AI guidance, AI tools, embed and dashboard widgets) and `kindLabel` (secret references).
+  - The own id is `id`. It replaces `sourceId`, `scope`, `view`, `dimension`, `kind` (satellite capability), `name` (usage metric), `dataSourceId`, `widgetId` and `visualizationId`.
+  - A position is `order`, lowest first. It replaces `priority` of search providers and triage responders and `rank` of triage task kinds. Search providers sorted the highest first: turn your number around (the default is 100).
+  - "The strongest wins" is `precedence`: it replaces `priority` of text-to-speech and speech-to-text engines.
+  - `featured` of a check template is `featuredOrder`.
+  - An icon is `icon`, not `iconName`, for commands and alert types. An alert type has `label`, `description` and `icon` directly, not in `display`.
+  - A connection check is `testConnection`, not `test` or `testDraft`. The result of an action, a delivery and a parse says `ok`, not `success`. The default secrets backend says `isDefault`, not `default`.
+  - A dashboard data source has `query: Versioned`, a visualization has `options: Versioned` and a satellite capability has `payload: Versioned`. They replace the separate schema, version and migrations fields. The stored version numbers are the same.
+  - A satellite capability handler no longer receives `version`: the platform migrates the payload first.
+  - The argument of `register` is the definition. `aiToolExtensionPoint`, `aiScriptContextExtensionPoint` and `problemMuteSourceExtensionPoint` have no wrapper object, and `defineStorageAdapter` takes the adapter. `registerTemplates` is `register`.
+  - `storedConfig` of a GitOps provider type is `config`.
+  - `ai.title` and `ai.name` of a procedure are `ai.label` and `ai.id`.
+  - `order` is optional in the metadata of system tabs, overview cards, settings sections and signals tabs, and `readGate` is `gate`.
+
+- fe5dedc: Remove a contribution in one way, and infer config types everywhere
+
+  The platform removes what a plugin contributed when the plugin leaves, so a plugin has nothing to clean up. `authStrategyExtensionPoint` and `telemetrySourceExtensionPoint` now infer the config type from the definition, so `config` is typed inside its methods.
+
+  BREAKING CHANGES:
+
+  - `register` of an extension point returns nothing. The `dispose()` of health check strategies, collectors and templates, the function `deriveTap` returned, and `unregister` of public hosts, public paths and pinned artifacts are removed.
+  - `SecretBackend` has no `config`: nothing ever read it. A backend describes its settings in `connection`.
+
+- fe5dedc: Settle the last names before 1.0
+
+  A health check strategy can bring its own group when none of the built-in ones fits: set `category` to an id of your plugin and give it a `categoryLabel`. The text of an entity trigger can be translated like every other text. The `pluginInstallerExtensionPoint` contract is complete: `FetchedTarball` and `InstalledArtifact` are exported next to it.
+
+  BREAKING CHANGES:
+
+  - `ReadScope` and `readScopeOf` of `@checkstack/frontend-api` are `ReadCoverage` and `coverageOf`. The `ReadScope` of `@checkstack/common` keeps its name. The unused `ChartMeta` of `@checkstack/backend-api` is removed.
+  - The automation health state, satellite check bridge and triage system directory extension points moved to the `/host` entry of their package. They are for the platform only.
+  - `triageIssuesExtensionPoint`, `triageTasksExtensionPoint` and their types are `triageIssueSourceExtensionPoint` and `triageTaskSourceExtensionPoint`. Extension point ids are singular and camelCase.
+  - `situationRelay` is `defineSituationRelay` and `systemHubChangeHook` is `defineSystemHubChangeHook`.
+  - `telemetryPushTokenInvalidatedHook` is `telemetryHooks.pushTokenInvalidated`. The hook id is the same.
+  - The slots for the app status and the user menu are `core.shell.app-status` and `core.shell.user-menu.items`, and dashboard widgets go into `core.dashboard.widget`. Import the slot constant and nothing changes for you.
+  - A search result of the command API no longer carries `requiredAccessRules` and `manageCapability`. Results were already filtered for the caller, and the server never filled either field.
+
+- fe5dedc: Assertion model v2. Rules can be grouped as All of, Any of or None of (one level). Each rule or group has a severity (Unhealthy or Degraded), rules can be optional, and every rule has a stable id. Rules on a list can explicitly match every, any, none or one indexed item, and the failing item is reported. Each rule declares an expected type. The engine fixes these semantic defects:
+
+  - messages use field labels and units instead of internal names;
+  - a missing field fails, or is skipped when the rule is optional;
+  - `exists` and `isNull` are distinct;
+  - numbers are never silently coerced;
+  - an invalid or unsafe regex is rejected when the check is saved, and matching is bounded in size;
+  - the actual value is shown with its type;
+  - a rule error is a third state.
+
+  The run verdict is the worst failing severity, or a transport failure with its stage. A degraded run counts toward the degraded threshold only. Each collector declares a result contract with `defineCollectorResult` (assertable fields, default rules, viewer). Stored rule lists migrate to the v2 shape, and failing runs plus the last healthy run keep a capture of the raw response.
+
+  BREAKING CHANGES:
+
+  - `@checkstack/backend-api` no longer exports `evaluateAssertion`, `evaluateAssertions`, `evaluateJsonPathAssertions` or the field factories `numericField`, `timeThresholdField`, `stringField`, `booleanField`, `enumField`, `jsonPathField`, `arrayField`, nor the operator enums `NumericOperators`, `StringOperators`, `BooleanOperators`, `ArrayOperators` and `DynamicOperators`. Use `evaluateAssertionSet`, `validateAssertionSet` and `operatorsForKind` from `@checkstack/common`.
+  - `CollectorStrategy` requires `resultContract`. Declare it with `defineCollectorResult({ schema, assertable, defaults })` from the same schema as `result`.
+  - `@checkstack/healthcheck-common` replaces `CollectorAssertionSchema` / `CollectorAssertion` with `CollectorAssertionsSchema` (an assertion set: rules and groups). `CollectorDto` has a required `result` contract DTO.
+  - A rule on a missing field now fails unless it is `optional`, including negative rules (`notEquals`, `notContains`, `notIncludes`) that used to pass.
+  - The AI capability schema returns `assertable` (fields with their operators) and `defaultRules` instead of `assertionOperators`.
+  - Stored run outcomes JSON-quote string actual values (`"ok"`) so text and numbers stay distinguishable.
+
+- fe5dedc: Requests are held to a size limit that fits what they carry.
+
+  - Every path accepts a request body of up to 5 MiB unless it declares another limit. Before, `/api` accepted 128 MiB and `/rest` up to the upload ceiling. A larger body gets `413 Payload Too Large`.
+  - Plugin uploads, speech uploads and telemetry ingestion keep their higher limits. The LDAP sign-in form accepts 64 KiB, chat platform callbacks 256 KiB and Twilio webhooks 64 KiB.
+  - The MCP server answers a request without a valid token before it reads the body, so that answer carries no request id.
+  - `/rest` responses carry the same security headers as `/api` responses.
+
+  BREAKING CHANGES:
+
+  - A raw handler registered with `rpc.registerHttpHandler` accepts 5 MiB instead of 128 MiB. Pass `maxBodyBytes` for a route that takes more.
+
+- fe5dedc: Typed object arguments for every remaining plugin-facing helper, `Text` for user-visible foundation labels, a bound event bus and a required integration-provider `config`, finishing the 1.0 foundation surface.
+
+  BREAKING CHANGES:
+
+  - One typed object per call. `emitHook({ hook, payload })` (also `context.emitHook`), `onHook({ hook, listener, options? })`, `eventBus.emit({ hook, payload, meta? })`, `eventBus.emitLocal({ hook, payload, meta? })`, `eventBus.subscribe({ hook, listener, options? })`, `settings.set({ def, value })`, `withScopedTransaction({ db, run })`, `notFound({ what, id?, message? })`, `orThrow({ value, what, id?, message? })`, `rpcClientAs({ applicationId })`, `rpcClientAsUser({ userId })`, `signalService.broadcast({ signal, payload })`, `sendToUser({ signal, userId, payload })`, `sendToUsers({ signal, userIds, payload })`, `sendToAuthorizedUsers({ signal, userIds, payload, pluginMetadata, accessRule })`, worker `enqueue({ data, priority?, startDelay?, jobId? })` and `handler: ({ data, job }) => ...`, `findBlockingCidr({ ip, denyCidrs })`, `new SsrfBlockedError({ host, blockedIp, cidr })`, `withConfigMeta({ schema, meta })` and `createForPlugin({ data, pluginId })`. Every in-repo caller is migrated; `scripts/plugin-facing-object-args.test.ts` fails when a plugin-facing export grows a second positional parameter (the health-check, notification, queue and cache shapes stay on its allow-list until their own reshapes).
+  - `coreServices.eventBus` is bound to the plugin that requested it: `subscribe` no longer takes a `pluginId`, and every subscription made through it is tracked and removed when the plugin is uninstalled (like `onHook`). The unbound bus is `hostServices.eventBus` (`HostEventBus`, `subscribe({ pluginId, ... })`) from `@checkstack/backend-api/host`, for the platform plugins that ship with the host. `createMockEventBus()` implements the bound shape.
+  - User-visible foundation strings are `Text`: `PluginResourceKind.label` and `labelPlural`, `VerificationIssueResult.message` (resolve with `resolveText`), and the integration provider `documentation.setupGuide`. `ReadinessCheck` and `env.registerReadinessCheck` keep `name` as the stable probe id and gain an optional `label: Text`; the `/ready` snapshot reports the resolved `label` per probe.
+  - `IntegrationProvider` extends `RegistryDefinition` directly: `config` is required (no `Omit` hack, default `TConnection` is `unknown`), and the `listProviders` output drops `hasConnectionSchema` (every provider has connections).
+  - `ConfigRegistryValidator` is unchanged: it already has the additive `configOf` and is registered through an owned registry keyed by registry id, so a duplicate registry validator throws.
+
+- fe5dedc: Backend API hygiene for the 1.0 plugin contract: the plugin-facing surface is curated, privileged services move behind a host entry point, and the registration API takes typed objects.
+
+  BREAKING CHANGES:
+
+  - `@checkstack/backend-api` no longer re-exports zod (`export * from "zod"`, the `zod` alias and the `optional` workaround are gone). Import `z` (and zod types) from `"zod"` and add `zod` to your dependencies.
+  - The root of `@checkstack/backend-api` is curated. Host wiring moved to `@checkstack/backend-api/host` (instance runtime and advisory-lock construction, the scoped-database metrics, settings plumbing, the outbound proxy/trust providers, `createExternalFetch`, encryption at rest, plugin installer types, WebSocket and readiness registry types, the verification limits). Script execution moved to `@checkstack/backend-api/sandbox` (`defaultEsmScriptRunner`, `defaultShellScriptRunner`, the sandbox policy and reporting). The sandbox builders, the env guard, the Prometheus health-check and queue instruments, `createOAuthHandler` internals and other unused helpers are no longer exported. The plugin-source and sandbox-policy re-exports of `@checkstack/common` are removed; import them from `@checkstack/common`.
+  - Slack, email and markdown helpers left the foundation package: `markdownToHtml`, `markdownToPlainText`, `markdownToSlackMrkdwn` and `sanitizeEmailHtml` are exported by `@checkstack/notification-backend`; the email layout (`wrapInEmailLayout`, `EMAIL_COLORS`, ...) lives in the SMTP plugin. `healthcheck*` metric accessors moved into `@checkstack/healthcheck-backend`, `queue*` into `@checkstack/queue-memory-backend`; a plugin creates its own instruments from the new `getPlatformMeter()`.
+  - `coreServices` keeps only plugin-facing services. `contractRegistry`, `resourceResolverRegistry`, `pluginInstallerRegistry`, `pluginArtifactStore`, `rpcClientAs`, `rpcClientAsUser`, `wsRegistry` and `readinessRegistry` moved to `hostServices` (`@checkstack/backend-api/host`), which the host refuses to resolve for a runtime-installed plugin and which domain plugins must not import (guarded by `scripts/backend-api-surface.test.ts`). `env.pluginManager` is replaced by `hostServices.pluginIntrospection` (access rules, resource kinds) and `coreServices.capabilities` (capabilities); `authenticationStrategyServiceRef` is `hostServices.authenticationStrategy`.
+  - `BackendPlugin.register(env)` may be async (`void | Promise<void>`); the loader, the satellite strategy loader and the doctor capture await it. `createTestPlugin` gains `registered` and awaits it in its lifecycle methods.
+  - Every `env` method takes one typed object: `registerService({ ref, impl })`, `registerExtensionPoint({ ref, create })`, `registerCleanup({ name, run })` (the handler receives `{ reason: "uninstall" | "shutdown" }`), `registerResource({ resource, inherits? })`, `registerSettings({ definition, onChange?, beforeChange? })`, `onUserDeleted({ handler, workerGroup? })`, `env.registerRouter({ router, contract, version? })`. The RPC service takes objects too: `rpc.registerRouter({ router, contract, version? })`, `rpc.registerHttpHandler({ handler, path?, maxBodyBytes? })`, `rpc.registerWellKnownHandler({ handler, path })`.
+  - `createExtensionPoint` and `createSingleOwnerExtensionPoint` take an options object (`{ id, description?, since?, initBeforeConsumersOf? }`); the extension point listing carries `description` and `since`.
+  - New `env.registerReadinessCheck({ name, critical?, check })`: the probe is named `<pluginId>.<name>`, gets an abort signal and leaves with the plugin.
+  - `ResourceResolver` is `resolve({ ids })` returning `Map<id, ResolvedResource>` (`{ id, name, subtitle?, icon?, url?, archived? }`, replacing `resolveNames`) and `search({ query, limit })`. `resourceNamesOf` and `namesToResources` bridge name-only code.
+  - `PublicHostResolver` has an `id` and `resolve({ host })`; it no longer returns `pluginId` (the platform sets it from the registering plugin), duplicate ids throw, and the extension point gains `unregister({ id })`.
+  - Pinned-artifact providers have an id and `list({ signal })` (`registerPinnedArtifacts({ id, list })`, `unregisterPinnedArtifacts({ id })`); a duplicate id throws naming both plugins and an uninstalled plugin's providers leave. `PinnedArtifact` gains optional `platform`, `archive` and `signatureUrl`.
+
+- fe5dedc: Contract baseline for the 1.0 plugin API.
+
+  BREAKING CHANGES:
+
+  - `RegistryDefinition` gains optional `docsUrl`, `category`, `order`, `deprecated`, `stability`, `since`, `keywords` and `capabilities`, plus `toRegistryMetaDto` and `compareRegistryEntries`. `order` is the one ordering name platform-wide.
+  - New `ConnectionTestOutcome` / `connectionTestResultSchema` / `runConnectionTest` in `@checkstack/common` replace the four ad-hoc test-connection result shapes (`{success}` in integrations is now `{ok}`; `AuthStrategyTestResult` is removed).
+  - New qualified-id helpers (`qualifyId`, `assertQualifiedBy`, `parseQualifiedId`, `qualifiedIdSchema`) and `qualifyIdsSql` in `@checkstack/drizzle-helper` for append-only id-qualifying migrations.
+  - New `createOwnedRegistry` / `createOwnedList` in `@checkstack/backend-api`: duplicate registrations now throw naming both plugins (they used to overwrite or keep the first), and the plugin manager removes a plugin's contributions from every registry on uninstall.
+  - `ConfigRegistryValidator` gains `configOf` so the AI dry run honours config migrations.
+  - The `DEFINED_*` and widget brand symbols use `Symbol.for(...)`.
+
+- fe5dedc: Declare a team-scopable resource once with `defineResource` and register it with `env.registerResource`.
+
+  `defineResource(pluginMetadata, noun, { label, levels: { read, operate?, manage } })` returns the rules (`rules`, `allRules`) and a branded `ResourceType` (`type`) that equals `<pluginId>.<noun>` by construction. `defineAccessRule` declares a rule that guards no team-scopable object, and `flattenAccessRules` collects the rules of a plain record. In the backend, `env.registerResource(resource, { inherits? })` registers the rules, the resolver (the read rule id is derived) and the inheritance edge together through the returned `provide({ resolver, links })` / `linksChanged()` handle. When a plugin declares no capability for a resource's rules, `<noun>View/Operate/Manage` capabilities are derived; claiming only some of a resource's rules fails the boot.
+
+  Rule ids, resource type strings and capability ids are unchanged, so stored roles and `relation_tuple` grants keep working and no data migration is needed.
+
+  BREAKING CHANGES:
+
+  - `accessPair`, `access`, `resourceType`, `AccessLevelConfig` are removed from `@checkstack/common`. Use `defineResource` for a resource (`.rules`, `.type`) and `defineAccessRule` for a single rule.
+  - The `isDefault` field is removed from `AccessRule`. It was inert since 1.0; declare a `view` capability to put a rule in Viewer.
+  - `ResourceResolverRegistry.register` and `ResourceInheritanceEdge.childType` accept only the branded `ResourceType` returned by `defineResource(...).type`. Register resolvers and inheritance through `env.registerResource` instead of calling the registry directly.
+
+- fe5dedc: `createTDigest` and the platform metrics are declared with Checkstack's own types, so a new major of `tdigest` or `@opentelemetry/api` does not break a plugin.
+
+  BREAKING CHANGES:
+
+  - `createTDigest()` and `deserializeTDigest()` return a `TDigestSketch` with `push`, `percentile` and `toArray`; the other methods of the library are gone.
+  - `getPlatformMeter()` and the instruments it creates are `PlatformMeter`, `MetricCounter` and `MetricHistogram` instead of OpenTelemetry's types, and every call takes one object: `createCounter({ name, description, unit })`, `counter.add({ value, attributes })` and `histogram.record({ value, attributes })`.
+
+- fe5dedc: `RealUser` declares every field it has. It used to accept any property, so a misspelled `user.accessRule` compiled as `unknown` and read as "not set" in authorization code. The one thing the platform kept in undeclared properties, which token signed a request in, is now the typed field `credential`.
+
+  BREAKING CHANGES:
+
+  - `RealUser` has no index signature. Reading or setting a field it does not declare is a type error, and the user record's other columns (`image`, `emailVerified`, `createdAt`, `updatedAt`) are no longer on the principal.
+  - `principal.viaOAuthToken` is `principal.credential?.kind === "oauth-token"` (with the granted `scopes`), and `principal.personalAccessTokenId` is the `tokenId` of `{ kind: "personal-access-token" }`.
+  - `MCP_WRITE_TOOLS_MARKER` is removed from `@checkstack/auth-common`. Use `writeToolsLevelFromScopes(credential.scopes)`.
+
+- fe5dedc: A plugin that passes its unit tests starts on a real instance.
+
+  Every extension point declares what its methods take (`createExtensionPoint({ contributions })`): how an id is written, and which configs must be described and bounded. `createTestPlugin` and `checkstack-scripts doctor` check contributions against it with the new `checkContribution`, and jobs and workers with the new `createJobClaims`. Before, they accepted what the host refused at boot.
+
+  BREAKING CHANGES:
+
+  - `createTestPlugin` throws where the host would: on a contribution without an id, with an id outside the plugin's namespace or used twice, on a config schema with an undescribed or unbounded field, and on a misspelled method of an extension point handle. Fix the contribution; the plugin would not have started.
+  - `createTestPlugin` throws on a repeated job or worker id and on an invalid cron pattern. Give each its own id and a valid pattern.
+  - `createTestPlugin` throws on two hook subscriptions with the same `workerGroup` and when a plugin emits a hook of another plugin. Give each subscription its own group and emit only your own hooks.
+  - `createTestPlugin` throws on a hook payload its schema refuses, in `emitHook` and `fireHook`. Send a payload of the declared shape.
+
+  The host uses `createJobClaims` too, so both always agree. A job with an invalid cron pattern now fails when the plugin registers it.
+
+  A scaffolded speech engine now gets the id a host accepts for its library entry (`<plugin id>.<name>`).
+
+  Pass `firstParty: true` to test a plugin that ships with the platform; built-in plugins keep a few ids from before these rules.
+
+- fe5dedc: SECURITY: a Checkstack service token can no longer leave the instance.
+
+  `coreServices.fetch.fetch(url)` added the plugin's service token, which grants full access, to a request to any host, and the documentation recommended it for external APIs. No shipped plugin used it. The member is gone, and every client that carries a credential (plugin, application and user clients) now refuses another host and does not follow a redirect to one.
+
+  BREAKING CHANGES:
+
+  - `@checkstack/backend-api`: `Fetch` has no `fetch(url)` any more. Call an external API with `outboundNetworkRef` from `@checkstack/outbound-proxy-backend-api`, and a URL a user typed with the guarded fetch. `forPlugin(pluginId)` is unchanged.
+  - `@checkstack/backend-api`: `AuthService.getCredentials()` is removed. Use the typed `clients` of `registerInit`.
+  - `@checkstack/test-utils-backend`: `createMockFetch()` has no `fetch` member.
+
+- fe5dedc: Secrets are protected wherever a config schema puts them.
+
+  SECURITY: a secret below the top level of a stored config, or behind an `.optional()` or `.default()` group, could be stored in the clear and returned by reads. In shipped plugins this affected the custom CA certificate of the LDAP sign-in method (`tlsOptions.ca`), a legacy Vault credential in the settings of the secrets platform, and the pre-migration backup of integration connections, which held whole configs with their credentials in the clear.
+
+  One walk now encrypts, decrypts, redacts, merges and lists the secrets of every stored config, in nested objects, arrays, records, tuples, unions, intersections, pipes and every wrapper. It fails closed: a value that does not fit its schema is left out of a read and refused by a write.
+
+  What happens on upgrade: nothing has to be entered or saved again. Values stored in the clear keep working and are encrypted in place shortly after the start (ten minutes later, so pods of the previous version keep working during a rolling upgrade). Backups of integration connections are encrypted at the start and deleted with their connection.
+
+  An array item keeps its secret when it has the same `id` or is unchanged. Otherwise the save asks for the value again instead of guessing: one item's secret is never attached to another. Switching a sign-in type or another variant asks again, too.
+
+  BREAKING CHANGES:
+
+  - `@checkstack/common`: `secretFieldNames` is removed. Use `topLevelSecretFields({ schema, label })`, which refuses a nested secret, or `secretSchemaPaths(schema)`.
+  - `@checkstack/backend-api`: `storedSecretFieldsOf` returns dotted paths (`auth.password`, `hooks.0.token`), not only top-level names. `ConfigService.set` takes `complete: true` to store data as given; without it an unclear secret throws a `SecretReentryError`. `ConfigService` implementations (test doubles) should use `createMemoryConfig` from `@checkstack/test-utils-backend`.
+  - `@checkstack/secrets-backend`: `mergeSecretFields` and `listPopulatedSecretKeys` are removed. Use `mergeConfigSecrets` and `storedSecretFieldsOf` from `@checkstack/backend-api`.
+  - `@checkstack/auth-backend-api`: `mergeStoredSecrets` is removed. Use `mergeConfigSecrets({ schema, incoming, stored })` from `@checkstack/backend-api`.
+
+- fe5dedc: Resource deletion is one generic, typed foundation hook, and the platform-to-catalog dependency exception is gone.
+
+  BREAKING CHANGES:
+
+  - `catalogHooks` (`catalog.system.deleted`, `catalog.group.deleted`, `catalog.environment.deleted`) is removed from `@checkstack/catalog-backend-api`. Subscribe to `coreHooks.resourceDeleted` (`core.resource.deleted`) from `@checkstack/backend-api` instead: the payload is `{ resourceType, ids }` (a qualified resource type and at least one id, validated by zod). A domain plugin filters on the owner's exported constant (`catalogResourceTypes.system`, `.group`, `.environment` from `@checkstack/catalog-common`); a platform plugin removes what it stores for the ids and imports no catalog package. Deliveries queued under the old hook ids at upgrade time are not drained; the cleanups are idempotent and the existing dangling-reference migrations cover rows left behind.
+  - `PLATFORM_ALLOWED_DOMAIN_CONTRACTS` is removed from `@checkstack/scripts`: `check:dependency-direction` now has no allow-list, and problems, triage, ai and status-page no longer depend on `@checkstack/catalog-backend-api`.
+
+- fe5dedc: One hook naming convention, generic resource lifecycle hooks and anomaly hooks.
+
+  Every hook id is `<pluginId>.<noun>.<event>` (core hooks `core.<noun>.<event>`): lowercase, hyphens inside a segment, past-tense event, with a declared `version` and `description`. A public hook lives in its owner's `*-common` or `*-backend-api`; plumbing is marked `internal: true`. `scripts/hook-contract.test.ts` enforces it. Renamed hooks keep the old id in `legacyIds`, so deliveries queued across the upgrade are drained; no hook id is stored in a database table, so no data migration is needed.
+
+  BREAKING CHANGES:
+
+  - Hook ids renamed (old id kept in `legacyIds`): `core.accessRules.registered` -> `core.access-rules.registered`; `auth.user.deleted` -> `core.user.deleted`; `core.plugins.ready` -> `core.plugins.settled`; `core.plugin.deregistering` -> `core.plugin.deregistration-started`; `core.plugin.installing` -> `core.plugin.installation-started`; `core.platform.shutdown` -> `core.platform.shutdown-started`; `notification.delivered` / `notification.failed` -> `notification.delivery.succeeded` / `notification.delivery.failed`; `ai.toolCalled` -> `ai.tool.called`; `gitops.sync.eventRecorded` -> `gitops.sync.event-recorded`; `gitops.sync.providerCompleted` -> `gitops.sync.provider-completed`; `script-packages.changed` -> `script-packages.package.changed`; `script-sandbox.policy-changed` -> `script-packages.sandbox-policy.changed`; `satellite.removed` -> `satellite.satellite.removed`; `problems.problem.flapping` -> `problems.problem.flapped`. Persisted automation trigger ids are unchanged.
+  - `satelliteHooks` moved from `@checkstack/satellite-backend` to `@checkstack/satellite-common`.
+  - `Hook` gained the required `internal` field (set by `defineHook`).
+
+  Added: `coreHooks.resourceCreated` / `coreHooks.resourceUpdated` (`core.resource.created|updated`) beside `resourceDeleted`, and `emitResourceLifecycle({ emitHook, event, resourceType, ids, changedFields? })`; `anomaly.anomaly.detected` and `anomaly.anomaly.cleared` (with the `anomaly.detected` / `anomaly.cleared` automation triggers); `scripts/resource-lifecycle-emission.test.ts` fails unless every team-scoped resource type emits all three lifecycle events. See the new Hooks reference page.
+
+  Transactional outbox: a hook declared `outbox: true` (`core.resource.created|updated|deleted`, `incident.incident.*`, `maintenance.window.*`, `anomaly.anomaly.*`) is recorded in a new platform table `hook_outbox` (core backend migration 0006) by `emit` (inside the caller's transaction when `emitHook({ tx })` / `emitResourceLifecycle({ tx })` is given) and relayed to the bus with at-least-once retry, leased per row so each is relayed once per cluster. Emitters no longer throw after a committed write and the log-and-swallow wrappers are gone. `created` and `updated` are durable like `deleted`.
+
+- fe5dedc: Make `instanceAccess` a discriminated union on `by`, add the `listFilter` mode and require `docs`/`ai` by type.
+
+  `instanceAccess` now has one variant per mode: `global`, `id` (`param`), `listFilter`, `record` (`key`), `create`, `parent` (`type`, `idParam`), `parentRecord` (`type`, `key`), `bulk` (`idsParam`), `type` and `object`. A procedure on a `defineResource` rule must declare a mode (compile error otherwise). Resource types in modes are the branded `ResourceType`; platform packages use `foreignResourceType({ qualified })`. `listFilter` resolves the caller's `ReadScope`; handlers apply it in SQL with `readScopeOf` and `readScopeSql`, so filtering happens before limit/offset and totals are exact. `docs` and `ai` are required by type on user, public and authenticated procedures. `rpc.registerRouter` registers the access rules the contract uses; `registerAccessRules` is only for rules no procedure carries. Access rules carry `qualifiedId`. Rule ids, resource types and persisted grants are unchanged (no migration).
+
+  BREAKING CHANGES:
+
+  - The old `instanceAccess` object forms are removed: `idParam` becomes `{ by: "id", idParam }`, `create: {...}` becomes `{ by: "create", ... }`, `parentScope` becomes `{ by: "parent", type, idParam }` or `{ by: "parentRecord", type, key }`, `bulkManage: { idsParam }` becomes `{ by: "bulk", idsParam }`, `typeScoped` becomes `{ by: "type" }`, `global: true` becomes `{ by: "global" }`.
+  - `listKey` is removed. Use `{ by: "listFilter" }` and apply `readScopeOf({ context })` in the query. `context.listAccess`, `readableIdPage` and `fillReadablePage` are removed.
+  - `recordKey` is now `{ by: "record", key }` and only for records keyed by the rule's own resource ids. A record keyed by parent ids (for example system ids) must use `parentRecord`.
+  - `qualifyAccessRuleId` is removed. Use `rule.qualifiedId`.
+  - `ai` and `docs` are required on every `user`, `public` and `authenticated` procedure; a `service` procedure may not carry `ai`.
+
+- fe5dedc: The script sandbox runs on `bwrap` only, and a confined shell script starts in the working directory you set.
+
+  With filesystem confinement on, a shell script whose working directory the sandbox does not show still starts in its temporary folder, and the run now says so in a note.
+
+  BREAKING CHANGES:
+
+  - `nsjail` is no longer used, and the `CHECKSTACK_SANDBOX_MACVLAN_IP`, `_NM` and `_GW` variables are ignored. Install `bwrap`, `slirp4netns` and `nft` for network allowlists.
+  - `SandboxCapabilities` no longer has `netEgressIface` or `netEgressAddressing`, and `wrapper` can no longer be `"nsjail"`.
+
+- fe5dedc: Branded ids, `defineHook`, entity-driven triggers, framework-enforced GitOps lock.
+
+  BREAKING CHANGES:
+
+  - `createHook` is removed. Use `defineHook({ id, payload })` from `@checkstack/common`: the payload is a zod schema, so the type and the runtime check are one definition. Hook ids are unchanged.
+  - `ArtifactTypeId`, `EntityKind` and `ToolName` are branded. Mint them with `defineArtifactType`, `defineEntity` and the tool registry; a plain string no longer type-checks. `produces` and `consumes` of an action take artifact type definitions (not strings), and `registerResource({ inherits: { parent } })` takes the parent resource definition. Persisted ids and tool names are byte-identical.
+  - `defineEntity` takes `triggers` and `toPayload`; the extension point registers each trigger and derives the Stage-1 routing ids from the entity change. `registerChangeDeriver` and hand-written entity-driven trigger setups are removed. Trigger ids are unchanged (`${pluginId}.${id}`).
+  - The AI tool registry is keyed by `ToolName`: `getTool`, `hasTool` and `unregister` take one, `resolveName` returns `ToolName | undefined`. Use the new `registry.findTool(anySpelling)` to resolve a name from outside.
+  - GitOps lock: declare `gitops: { kind, idParam }` in a procedure's `meta`; the RPC pipeline rejects a write on a GitOps-managed object with FORBIDDEN before the handler runs. Hand-written `enforceNotGitOpsLocked` checks and the `GitOpsApi` client they used are removed. New `coreServices.gitopsLock`, `GitOpsLockService` and `assertNotGitOpsLocked`.
+  - Every backend uses one shared drizzle config and `checkstack-migrate-generate` for `bun run generate`; the per-package `drizzle.config.ts` is removed. Migration folders are unchanged.
+
+- fe5dedc: Plugin authoring gets typed registration helpers.
+
+  New: `env.registerJob`, `env.registerWorker` (with a typed `enqueue`), `env.onUserDeleted`, `registerInit({ clients })` with `optional(...)`, `notFound` / `orThrow`, `meta.emits` with `emitsSignal`, and `createMockRpcClient` / `mockApi` / `mockClient` in `@checkstack/test-utils-backend`. Queue names, consumer groups, recurring-job keys, signal ids and hook ids are unchanged.
+
+  BREAKING CHANGES:
+
+  - `@checkstack/signal-common`: `createSignal` requires `scope` (`"plugin"` or `{ resourceKey }`). Add `scope: "plugin"` to keep today's behavior.
+  - `@checkstack/frontend-api`: the `signals:` registry on `createFrontendPlugin` is removed. Invalidation derives from the `resourceKey` in the signal envelope; delete the registry.
+  - `@checkstack/auth-backend`: `authHooks.userDeleted` is removed. Use `env.onUserDeleted(handler)`.
+  - `@checkstack/automation-backend`: `ActionDefinition.requiredAccessRules` takes access rule objects instead of qualified id strings, and `connectionProviderId` is typed `<pluginId>.<providerId>`.
+
+- fe5dedc: One init phase and scoped extension-point handles for backend plugins.
+
+  BREAKING CHANGES:
+
+  - `env.getExtensionPoint(ref)` returns a handle bound to the calling plugin and may only be used from `init` (or later); calling it in `register()` throws. Calls made before the owner registers are buffered and replayed in order.
+  - Extension-point registrations take ONE argument. The trailing `pluginMetadata` parameter is removed from every `register*`, `add*`, `contribute` and `registerKind*` method; the owner receives the contributing plugin from its factory.
+  - `env.registerExtensionPoint(ref, ({ plugin }) => handle)` registers a per-contributor factory.
+  - `init` may return a value that `afterPluginsReady` receives as `initResult`. Replace module-level holders with it.
+  - `registerSearchProvider` from `@checkstack/command-backend` is now `searchProviderExtensionPoint`.
+  - Subscription specs are declared once in `init` via `notificationSubscriptionExtensionPoint.registerSubscriptionSpec(spec)`. `env.registerSubscriptionSpecs` and the RPC `registerSubscriptionSpec` call are removed.
+  - `rpc.implement` / `implementContract(contract)` returns the oRPC builder with correlation and auth middleware applied; `autoAuthMiddleware` and `correlationMiddleware` are no longer exported.
+
+- fe5dedc: Every registry takes one definition shape and every extension point one verb, `register`.
+
+  Registries (`RegistryDefinition`: `id`, `label`, `description`, `icon`, `config: Versioned`): health-check strategies and collectors, queue and cache backends, notification strategies, automation actions and triggers, telemetry source types, status-page widget types, dashboard blocks, integration providers. Auth strategies keep their flat config fields but register on the same verb. Registered ids and stored configs are unchanged (pinned by `scripts/registry-id-stability.test.ts` and `scripts/registry-stored-config-compat.test.ts`); no data migration.
+
+  BREAKING CHANGES:
+
+  - `displayName` is `label` on every registry definition; a bare `configSchema` is `config: new Versioned({ version: 1, schema })` for telemetry source types and status-page widget types.
+  - The verbs `addStrategy`, `addProvider`, `registerTrigger`, `registerWidgetType`, `registerSourceType`, `registerTool`, `registerSkill`, `registerChapters`, `registerSearchProvider`, `registerSink`, `connectTap`, `registerKind`, `registerBlobStore`, `registerSecretBackend`, `registerAudienceSink`, `registerResourceAccessResolver`, `registerSubscriptionSpec`, `registerCapability`, `registerCheckBridge`, `registerScope`, `registerWallView`, `registerSystemScope`, `registerHealthStateProvider`, `registerResolver`, `registerPublicPath`, `registerAction` and `contribute` on extension points are all `register(definition)`. Use `register`.
+  - `usageMetricsExtensionPoint`: `registerSizeMetric`, `registerFeatureGauge` and `registerFeatureCounter` are `register({ kind: "size" | "gauge" | "counter", ... })`.
+  - `dashboardBuildingBlocksExtensionPoint`, `dashboardSnapshotExtensionPoint` and `dashboardWidgetSnapshotExtensionPoint` are replaced by `dashboardBlockExtensionPoint.register({ ...spec, snapshot })`. A snapshot reader no longer carries `dataSourceId` or `widgetId`.
+  - `betterAuthExtensionPoint` is `authStrategyExtensionPoint`; the `providerExtensionPoint` alias of `integrationProviderExtensionPoint` is removed.
+  - Queue and cache backends and the health-check strategy and collector registries are extension points (`queueBackendExtensionPoint`, `cacheBackendExtensionPoint`, `healthCheckStrategyExtensionPoint`, `healthCheckCollectorExtensionPoint`); `coreServices.queuePluginRegistry` and `coreServices.cachePluginRegistry` are removed, and `healthCheckRegistry` / `collectorRegistry` are read-only.
+  - Extension point ids are `<owner>.<noun>` (for example `auth.strategy`, `integration.provider`, `notification.audience`, `secrets.backend`, `triage.issues`). They are in-process only and persisted nowhere.
+  - In development and test, notification strategy, automation action and trigger, telemetry source and auth strategy configs are audited with `enforceConfigBounds` at registration: describe every field and bound every string, number and array.
+
+- fe5dedc: Settings, config schemas, secrets and registries share one shape.
+
+  - `defineSettings` (in `@checkstack/common`) declares a plugin setting once (stored shape, version, migrations, default, access, AI descriptions) and emits the get and update procedures; `env.registerSettings` implements them and `coreServices.settings` reads and writes them from a handler.
+  - `ConfigService` takes one object and a `Versioned`: `get({ id, config })`, `getRedacted`, `set({ id, config, data })`, `delete({ id })`.
+  - One secret marker, `secret()` / `secret({ id })`; `configSecret` and `configString({ "x-secret": true })` are removed. `coreServices.secrets` (`resolver`, `internal`) replaces the three secret service references.
+  - Queue plugins, cache plugins and integration providers use `{ id, label, description?, icon?, config: Versioned }`.
+  - Config schemas are audited at registration in development and test; `createSingleOwnerExtensionPoint`, contributor-attributed contribution errors and `pluginmanager.listExtensionPoints` are new.
+
+  BREAKING CHANGES:
+
+  - `ConfigService.get/getRedacted/set/delete` take an object (`{ id, config, data }`) instead of positional `(id, schema, version, migrations)`. Wrap the schema, version and migrations in `new Versioned({ version, schema, migrations })`.
+  - `configSecret(...)` and `configString({ "x-secret": true })` are removed. Use `secret()` (or `secret({ id })` for the extraction channel); stored values are unchanged.
+  - `secretResolverRef`, `secretAdminRef` and `internalSecretsRef` are replaced by `coreServices.secrets` (`resolver`, `internal`).
+  - `QueuePlugin` and `CachePlugin`: `displayName` is `label`; `configVersion`, `configSchema` and `migrations` are folded into `config: Versioned`.
+  - `IntegrationProvider`: `displayName` is `label` and `connectionSchema` is `config`.
+  - `registerRouter` no longer accepts a router that implements settings procedures emitted by `defineSettings`; the host implements them.
+
+- fe5dedc: Everything an installed plugin names belongs to its own namespace. The ids built-in plugins stored before this rule (`memory`, `bullmq`, `redis`, the speech library entries) stay valid as they are, so no stored setting changes.
+
+  BREAKING CHANGES:
+
+  - Services have one owner. A plugin cannot provide a service of the platform or of another plugin, and the services and extension points of a plugin that does not ship with the platform start with its plugin id.
+  - Queue and cache backends, speech library entries and AI script contexts of such a plugin are `<pluginId>.<id>`.
+  - A plugin emits only hooks that start with its own plugin id, plus the shared `core.resource.*` events.
+  - A top-level HTTP segment (`registerHttpHandler({ mount })`) starts with `<pluginId>-`.
+  - `createOwnedRegistry`: the new id mode `"legacy"` keeps the bare ids of built-in plugins, and `"global"` requires `notNamespaced`.
+
+- fe5dedc: Installed plugins can be upgraded and downgraded in place, and a broken one never stops the platform.
+
+  What operators notice, with nothing to do:
+
+  - Installing a newer or older version over an installed plugin replaces it on every instance without a restart. The preview says "Upgrade ... from 1.0.0 to 1.1.0", the data is kept, and the old version keeps running when the new one does not start.
+  - Events and jobs that arrive while a plugin is being replaced wait for the new version. An uninstall discards them and cancels the plugin's schedules. A version that renames the plugin takes the data along, and gives it back when it does not start.
+  - An id an installed plugin had before stays reserved while that plugin is installed, so nobody else can take over data an administrator still has to decide about.
+  - The Plugins page shows per plugin whether it runs on every instance, why not, and a link to the explanation. A success message appears only when the plugin really runs. The API says the same: `pluginmanager.install` answers `success: true` only when every running instance runs the new version, with `change`, `version`, `previousVersion`, `instances` and `pendingInstances` as the details.
+  - A plugin that cannot be restored, loaded, migrated or initialized is left out together with the plugins that need it. Before, some of these kept Checkstack from starting.
+  - A plugin can no longer take the id of a built-in or another installed plugin, and an uninstall never drops a schema that belongs to somebody else. When a release brings a built-in plugin with the id of an installed one, the installed plugin's tables are moved to a schema of their own, nothing is deleted, and the Plugins page says what to do.
+  - A plugin made of several packages is restored correctly after a container restart, and uploading a package again no longer damages the installed one.
+
+  BREAKING CHANGES:
+
+  - `registerCleanup` and the `pluginDeregistering` hook receive a third `reason`, `"upgrade"`: another version of the plugin takes over. Stop what runs in the process and keep shared data.
+  - `env.registerRouter` is removed. Use `rpc.registerRouter`. A second router for one API version is an error.
+  - `os` and `baseContractBuilder` are no longer exported from `@checkstack/backend-api`. Build routers with `implementContract`; the host refuses any other router, because its procedures would run without authorization.
+  - `registerExtensionPoint` must be called from `register()`.
+  - A plugin whose contract team-scopes a resource it never registers with `env.registerResource` no longer starts.
+  - `createTestPlugin` runs the same checks as the host, so a plugin that would not start fails its test.
+
+- fe5dedc: An installed plugin runs on the platform's own copy of the `@checkstack/*` packages, `zod`, `drizzle-orm` and `@orpc/*`.
+
+  Security: before, an installed plugin could bring its own copy, and the platform then did not know which of its settings are secret. Such values were stored in plain text and returned to the browser. Values that were stored that way are encrypted automatically once the platform and the plugin have started. A package that would load another copy is refused.
+
+  State that has to be one per process (registries, React contexts, brands) is now shared between copies in the backend and in the browser, and every error about a plugin carries a stable code such as `[CSP410]`, explained on the "Boot rules and errors" page.
+
+  BREAKING CHANGES:
+
+  - Ids are checked where they are written. `definePluginMetadata`, `defineHook`, `createSlot`, `createExtensionPoint`, `createServiceRef`, `createApiRef`, `defineFieldKind`, `defineOptionsResolver` and `defineConfigRegistry` throw on an id that is not `<pluginId>.<name>`.
+  - `defineFieldKind` throws when the id exists with another value schema.
+  - The result viewer kinds are renamed: `tlsCertificateChain`, `dnsRecords` and `sqlResultGrid` to `healthcheck.<same name>`, `browserSteps` to `healthcheck-browser.steps`, `httpSteps` to `healthcheck-http.steps`.
+  - A hook payload schema that transforms to another type no longer compiles, and emitting a payload the schema rejects is an error in development.
+  - `DEFINED_ACTION`, `DEFINED_TRIGGER`, `DEFINED_OUTCOME` and `DEFINED_ENTITY_TRIGGER` are strings, so the compiler says `use defineAction()` for a plain object.
+  - Display-name namespaces of an installed plugin start with its plugin id.
+
+- fe5dedc: Names are now required where a plugin declares something people read, and a problem's story is required.
+
+  BREAKING CHANGES:
+
+  - `PluginMetadata.title` is required. Add a `title` to your plugin metadata. Tests build metadata with `testPluginMetadata({ pluginId })`; the host uses `corePluginMetadata`; service-registry code that only needs the id takes `PluginIdentity`.
+  - `defineAccessRule` requires a resource `label` (`AccessRule.resourceLabel`): add the noun people read, for example "Health check".
+  - Automation actions, triggers, entity triggers and numeric-state triggers require a `category` (the picker group heading): add the group your item belongs to. The "Uncategorized" fallback is gone.
+  - `CollectorStrategy.instanceNoun` (`{ singular, plural }`) is required, so health-check problems say "4 of 5 requests": add `{ singular, plural }` to your collector.
+  - `report()` of a problem kind requires a `story` when `condition` is `"bad"`. Add a `story` to every bad report. A `"clear"` report may omit it: the platform keeps the latest story and freezes it at close.
+  - Health-check strategies and collectors may contribute story links with the optional `storyLinks` hook; stream strategies add "Open stream" as the primary link and the story links the catalog system.
+  - Problem story link resolvers hide a link only when the target is forbidden or gone (`hideUnavailableTarget`, `isAccessDeniedError`); other failures surface.
+  - `ProblemSummary.headline`: problem lists show what is wrong under the title.
+  - Team grant editors group resource kinds under their owning plugin.
+  - The `no-raw-id-display` lint rule also covers `*.logic.ts` for plugin-defined ids.
+
+- fe5dedc: Clearer failures, and small fixes to what plugins build on.
+
+  - A failed database query is logged with its reason, and a rejected request names the field that was wrong.
+  - A system's Overview no longer stays blank for eight seconds because of one card that does not report its state.
+  - Switching the cache backend is saved before it takes effect, so a failed save leaves every server on the old one.
+  - A readiness probe that hangs is reported as failed after five seconds.
+  - The id of a request (`x-correlation-id`) follows it into other plugins. An id that is not a plain token of at most 128 characters is replaced.
+  - Refreshing a read you may not see, or that is switched off, sends nothing.
+
+  BREAKING CHANGES:
+
+  - `instanceAccess: { by: "id", param }` is now `{ by: "id", idParam }`, the name every other mode uses.
+  - `useInitOnceForKey` takes one object: `{ value, key, onInit }`.
+  - `<Tip>` and `<TipBanner>` require `gate`.
+  - `CORRELATION_ID_HEADER` is exported by `@checkstack/common`, not `@checkstack/backend-api`.
+  - `enabled` of a gated query is a boolean; a function never worked.
+  - A `clear` problem report no longer needs `severity`.
+
+- fe5dedc: @checkstack/backend-api exports only what a plugin uses. The platform itself is unchanged, and nothing changes for the people who run it.
+
+  BREAKING CHANGES:
+
+  - Moved to `@checkstack/backend-api/host/dev-state`, which is for the platform only: `DevStatePaths`, `devStateEnvDefaults`, `devStatePaths`.
+  - Moved to `@checkstack/backend-api/host`, which is for the platform only: `ExtensionPointContribution`, `ExtensionPointListing`, `JobPayload`, `JobPayloadSchema`, `LegacyProcedureGoneError`, `RequestAuthenticator`, `SandboxPolicyProvider`, `assertNoSecretTemplatableConflict`, `checkContribution`, `clientDefinitionOf`, `createJobClaims`, `isOptionalClient`, `logSandboxCapabilitiesAtStartup`, `normalizeContribution`, `readGlobalSandboxDefault`, `registerSandboxPolicyProvider`, `resetSandboxPolicyProvider`, `unregisterAllRegistriesByOwner`, `writeGlobalSandboxDefault`.
+  - Moved to `@checkstack/backend-api/host/recording-proxy`, which is for the platform only: `REGISTRATION_METHOD`, `RegistrationRecorder`, `createRecordingProxy`.
+  - No longer exported, because no plugin used them: `GLOBAL_SANDBOX_DEFAULT_CONFIG_ID`, `JobClaims`, `MAX_RETRY_AFTER_MS`, `MIN_RETRY_AFTER_MS`, `PluginContext`, `SandboxUnavailableError`, `emitProcedureSignals`, `escapeLikePattern`, `formatSecretPath`, `globalSandboxDefaultSettings`, `listOwnedRegistryNames`.
+  - `unregisterAllRegistriesByOwner` and the sandbox policy provider are in `/host`, so a plugin cannot remove another plugin's contributions or replace the sandbox policy. Your registry's own `unregisterByOwner` stays.
+
+  Plugin authors: run `checkstack-scripts compat`. It lists every import that needs a change. A plugin never imports `/host`. If you miss a name here, open an issue: a name can be added back without a breaking change.
+
+- fe5dedc: Make the job queue behave as documented on every backend.
+
+  What happens on upgrade, automatically: every pod uses the selected queue backend from the start (until now all queues created during boot ran in memory after a restart, whatever was selected). Waiting, prioritized and delayed jobs and recurring schedules that an earlier release left in Redis are taken over and delivered once, also while old and new pods run side by side. Failed jobs stay listed for seven days. Completed jobs that earlier releases never removed are deleted in the background, and a queue that no pod opened for 30 days is deleted. Changing the queue backend or its configuration now moves waiting, delayed and retried jobs and all schedules; what could not be moved is shown after saving.
+
+  BullMQ backend:
+
+  - Every consumer group receives every job. A broadcast reaches every pod, and two plugins that listen to the same event no longer take events from each other.
+  - Failing jobs are retried with the consumer's `maxRetries`, after 2, 4, 8, ... seconds.
+  - A higher priority runs first.
+  - Any string is a job id, also one with `:`. An id is free again when its job finished.
+  - Finished jobs are removed (completed after an hour, failed after seven days). The group of a pod that died disappears after five minutes; a worker group nobody consumes is kept for a week.
+  - The platform reconnects after a Redis outage, starts while Redis is still down, and can shut down during an outage.
+  - Counts and the job list cover all consumer groups. Delayed jobs are counted on their own and no longer raise the queue lag.
+
+  The queue backend scaffold is a complete in-memory queue now, with schedules, and runs the contract tests. `nextCronRun` in `@checkstack/queue-api` helps a backend whose broker has no schedules.
+
+  Nothing below concerns people who only run Checkstack; it is for plugin authors.
+
+  BREAKING CHANGES:
+
+  - `onHook` and `eventBus.subscribe` require `options.mode`. `broadcast` is no longer the default and takes no `maxRetries`: use `work-queue` with a `workerGroup` for everything that writes or calls out, and `broadcast` for state of the process.
+  - A failed subscription, such as a duplicate `workerGroup`, keeps the plugin from starting instead of being logged. Give every subscription of a plugin its own group.
+  - Work-queue listeners and workers are retried on BullMQ too. Make them idempotent: `meta.eventId` (new) and `job.id` stay the same for every delivery.
+  - `Queue.consume` resolves to a `QueueSubscription`; call its `close()` to stop one consumer.
+  - `priority` is an integer from 0 to 1000, higher first. Other values are refused.
+  - An enqueue with a `jobId` that is running now runs once more afterwards. Enqueue ids and read the current state in the handler.
+  - Job data is JSON on the in-memory backend too. Use `z.coerce.date()` in a payload schema that takes a date.
+  - Scheduling a recurring job again with the same interval keeps its next run and no longer runs at once. Enqueue a job when you want a run now.
+  - `QueueManager.getInFlightJobCount` is removed; read `processing` of `getAggregatedStats`.
+  - A queue backend implements `movePending` and `importPending`, reports `delayed` in `QueueStats`, and passes `describeQueueContract` from `@checkstack/test-utils-backend`.
+
+- fe5dedc: Nobody is told about the past after a downtime or an upgrade.
+
+  Work that was due while no instance ran, or that an earlier release left in Redis, used to run whenever it was found. Now messages, on-call pages and automations about something more than an hour old are left out (a phone call after 15 minutes, "recovered" and held digests after a day). Cleanups and syncs always run. A problem that is still there is reported as soon as a check confirms it. Automation runs whose next step is that late end as failed and say why. The queue page shows what was left out in the last week.
+
+  BREAKING CHANGES:
+
+  - `staleAfterSeconds` is required on `registerWorker`, on `onHook` and `eventBus.subscribe` with `mode: "work-queue"`, and on `onEntityChanged` with work-queue delivery. Use `OUTWARD_STALE_AFTER_SECONDS` for work that tells somebody or starts something, `"never"` for cleanups.
+  - A queue backend sets `dueAt` on `QueueJob` and `PendingJob`. Keep it across retries and moves.
+  - Implementations of `QueueManager` add `recordSkippedJob` and `listSkippedJobs`.
+
+- fe5dedc: Checkstack 1.0.0.
+
+  The platform release (`@checkstack/release`, the Docker tag, About page and
+  stamped SDK version) goes from 0.149 to 1.0.0. Every public package takes a
+  major bump for the 1.0 release: packages on 0.x
+  become 1.0.0, and the few packages already past 1.0 move to their next major.
+  From here on the RPC contracts, `*-common` exports, extension points, slots,
+  routes, GitOps kinds and the SDK follow semantic versioning and the API
+  stability policy (per-plugin contract versions at `/api/<plugin>/v<N>/...` and
+  `/rest/<plugin>/v<N>/...`, deprecation before removal, committed API
+  snapshots).
+
+  The breaking changes of this release are listed in the individual changesets
+  and consolidated in the "Upgrading to 1.0" guide
+  (`/checkstack/user-guide/installation/upgrading-to-1-0/`).
+
+  This release fixes three bugs that every 0.x version has. The upgrade repairs
+  what they left behind by itself:
+
+  - With the BullMQ queue, failed background work was tried once and then dropped,
+    and an event several parts of Checkstack waited for reached only one of them.
+  - A secret inside a group of settings could be stored unencrypted and returned
+    when the settings were read (the custom CA certificate of an LDAP sign-in, an
+    early Vault credential, the backup of integration connections).
+  - A plugin that changed its id started with empty tables next to its old data.
+
+  BREAKING CHANGES:
+
+  - Removed packages (no 1.0 release; stop depending on them): `@checkstack/infrastructure-common` and `@checkstack/infrastructure-frontend` are removed. The Queue and cache settings page lives in `@checkstack/queue-frontend` / `@checkstack/cache-frontend` (`/settings/queue-and-cache`); old `/infrastructure/config` URLs redirect.
+
+- fe5dedc: Every plugin-defined id now carries a REQUIRED human name, so the UI never has to show a raw id.
+
+  BREAKING CHANGES:
+
+  - `FilterDefinition.label` (automation-backend-api), `ReadinessCheck.label` and `PluginReadinessCheck.label` (backend-api), git-ops `EntityKindDefinition.label`, `TriageIssueSource.title`, `TriageTaskSource.title`, `TriageTimelineProvider.title`, `CallConversationEngine.displayName`, `StorageNamespaceDefinition.title`, `ProblemMuteSource.noun` and `NotificationAcknowledgeAction.label` are required (previously optional and defaulted to the id or the name).
+  - New required fields: `PinnedArtifactProvider.label` (outbound-proxy-backend-api), `EntityLinkProvider.label` (embed-backend-api) and `PublicHostResolver.label` (backend-api).
+  - `HomeSectionMetadata.title` and `DashboardSectionMetadata.title` (frontend-api) are required.
+  - Add the missing field to every registration; see `plans/problem-page/NAME-INVENTORY.md` for the full before and after.
+
+- fe5dedc: The remaining fixed-id settings pairs move to `defineSettings`: notification retention, platform registration, MCP OAuth, the health-check notification defaults, the global sandbox default, the secrets backend and Vault configs, and the active queue and cache pointers. Persisted config ids, versions and encrypted secrets are unchanged, so every stored row keeps loading (`scripts/settings-stored-rows.test.ts` loads an old-shape row for each set). Raw `ConfigService` stays only for rows addressed by a dynamic id (per strategy, user or connection).
+
+  - `SettingsService.find(def)` and `findRedacted(def)` return `undefined` for a row that was never saved (`get` still returns the default).
+  - `defineSettings` takes `readScope: "type"` for a read that team-scoped users may use while only a global rule writes; generated redacted outputs keep their defaults.
+  - `toJsonSchema` and `toInputJsonSchema` live in `@checkstack/common` (still re-exported by `@checkstack/backend-api`).
+  - New `SettingsForm` in `@checkstack/ui` renders a plain settings section from the definition (the notification retention and the sign-in registration sections use it).
+
+  BREAKING CHANGES:
+
+  - `auth.getRegistrationSchema` and `notification.getRetentionSchema` are removed; render the form from the settings schema (`SettingsForm`).
+  - `auth.setRegistrationStatus`, `auth.setMcpOAuthSettings`, `notification.setRetentionSettings` and `healthcheck.setPlatformNotificationDefaults` return the saved settings instead of `{ success }` or nothing.
+  - `readGlobalSandboxDefault`, `writeGlobalSandboxDefault` and `createSandboxPolicyService` take `settings` instead of `configService`; `globalSandboxDefaultConfig`, `backendConfigVersioned` and `vaultConfigVersioned` are replaced by `globalSandboxDefaultSettings`, `backendConfigSettings` and `vaultConfigSettings`; `createBackendConfigStore` and `createVaultConfigStore` take `settings`.
+  - `HealthCheckService` takes a `SettingsService` as its fourth constructor argument (was `ConfigService`), and the health-check router option `configService` is now `settings`.
+
+- fe5dedc: Health-check strategies and collectors are now checked against each other by the compiler.
+
+  - `HealthCheckStrategyBase` is the base class every strategy extends. Its `createClient` validates the stored config against `config` and only then calls the strategy's protected `connect(config, options)` with the parsed, typed config, so a strategy can no longer skip config validation. An invalid config rejects the returned promise.
+  - `defineTransportPlugin<TClient>({ pluginMetadata })` (in `@checkstack/common`, re-exported from `@checkstack/backend-api`) declares a strategy plugin's transport ref, which carries the client type. `TransportPluginRef` and `TransportClientType` are exported too.
+  - `CollectorStrategy`'s fourth generic is now the aggregated FIELDS (`typeof myAggregatedFields`): `aggregatedResult` is a `VersionedAggregated` of those fields and `mergeResult` takes and returns `InferAggregatedResult` of them, so a merge that returns an undeclared field does not compile.
+
+  BREAKING CHANGES:
+
+  - `CollectorStrategy.supportedPlugins` is `ReadonlyArray<TransportPluginRef<TClient>>`. List each strategy's transport ref (`[sshTransportPlugin]`) instead of its `PluginMetadata`.
+  - `CollectorStrategy`'s fourth generic is the aggregated fields shape (`typeof fields`), not the inferred aggregate type.
+  - Write a strategy as `class X extends HealthCheckStrategyBase<...>` with `transport` and `protected connect(config)`. Do not implement `HealthCheckStrategy` by hand or override `createClient`; `scripts/healthcheck-strategy-base.test.ts` fails the build when a strategy does.
+
+- fe5dedc: Versioned migrations are a typed chain: `migrationChain<V1>().step(...)` passes each step the previous step's output, and `Versioned`, `defineSettings`, auth strategies and aggregated results require the chain to end in the schema's input shape, so a migration producing the wrong shape no longer compiles. A chain can declare real version-1 `examples`; a repo test migrates and validates every registered definition's examples. Stored data and migration behaviour are unchanged.
+
+  BREAKING CHANGES:
+
+  - `migrations` on `Versioned`, `defineSettings`, `AuthStrategy` and `VersionedAggregated` takes a `MigrationChain` built with `migrationChain<V1>().step(...)` instead of an array of `Migration`s.
+  - `MigrationBuilder` is removed. Use `migrationChain`.
+  - `Versioned.migrations` returns the erased `MigrationStep[]`; use `migrateRecord` to run them.
+
+- fe5dedc: Notification strategy configs are parsed through the strategy's own schemas before a typed strategy function runs, and stored digest payloads are parsed instead of cast.
+
+  - New `defineNotificationStrategy` erases a strategy at the registry boundary: the erased `send`, `sendDigest`, `interactions` and `oauth` parse the strategy, user and layout configs through the strategy's versioned schemas first, so a strategy never receives a config that does not match its schema. A config that no longer parses fails the delivery with `NotificationConfigInvalidError` (field paths only). `notificationStrategyExtensionPoint.register` calls it for you; strategy plugins need no change.
+  - The notification backend's strategy config accessors take the strategy (`getStrategyConfig({ strategy })`) and infer the config type from its schema instead of a caller-chosen type parameter.
+  - A digest item held by an older release whose stored payload no longer matches the payload schema is logged and skipped instead of being sent malformed; a digest with no readable item is dropped.
+
+  BREAKING CHANGES:
+
+  - `RegisteredNotificationStrategy` is no longer generic; it is the erased form (`ErasedNotificationStrategy` plus `qualifiedId` / `ownerPluginId` / `accessRuleId`). Use `NotificationStrategy<TConfig, TUserConfig, TLayoutConfig>` for typed definitions.
+  - `NotificationStrategyRegistry.register` takes the erased strategy returned by `defineNotificationStrategy`.
+
+- fe5dedc: Queue workers parse every job with a required `payload` zod schema before the handler runs, and event-bus hooks parse every delivery with the hook's `payload` schema before a listener runs. A job is enqueued on one pod and handled on another (possibly a newer release), so its data is now validated instead of trusted.
+
+  A job or hook delivery that does not match its schema is logged with the worker id, queue and job id and moved straight to failed without retries (`UnrecoverableJobError`, honoured by the BullMQ and in-memory queue backends), so a malformed job no longer crashes the handler or causes a retry storm. Every worker in the repo declares its payload schema; schemas accept the shapes older releases enqueued (the health-check job's `environmentId` defaults to `null` for jobs queued before it existed).
+
+  BREAKING CHANGES:
+
+  - `env.registerWorker` requires a `payload` zod schema; the handler and `enqueue` types are inferred from it. Declare `payload: z.object({...})` instead of `registerWorker<T>(...)`.
+  - `@checkstack/queue-api` exports `UnrecoverableJobError` / `isUnrecoverableJobError`; a custom queue backend must move such a failure to failed without retrying.
+
+- fe5dedc: Fix runtime uninstall tearing down and deleting by the npm package name instead of the plugin id the package registered under. A runtime plugin registers its routers, cleanup handlers, hook subscriptions, jobs, collectors, access rules, extension points, settings, `plugin_<id>` schema and `plugin_configs` rows under `metadata.pluginId` (`widget`), but uninstall looked everything up by the package name (`@acme/widget-backend`), so cleanup handlers never ran, routers, HTTP handlers, jobs and in-memory access rules stayed mounted, the plugin's schema was never dropped even when the user chose to delete its data, and its access rules and role mappings were never removed from the database.
+
+  Uninstall now resolves the plugin id from the new `plugins.metadata_plugin_id` column (written by every instance when it loads the backend part, filled on the first boot after the upgrade) and tears down and deletes by it, for a single-package plugin, a three-package bundle (only the backend package has a plugin id) and a backend-only package. Hook subscriptions made through `onHook` and `env.onUserDeleted`, started jobs and workers, health-check strategies and offered extension points are now removed on uninstall too. The `plugins` row, artifacts and the browser signal keep using the package name.
+
+  BREAKING CHANGES:
+
+  - `coreHooks.pluginDeregistrationRequested` payload `pluginId` is renamed `packageName` (the npm package name).
+  - `coreHooks.pluginDeregistering` payload `pluginId` is replaced by `packageName` and an optional `metadataPluginId`; read `metadataPluginId` for anything keyed by plugin id.
+  - `coreHooks.pluginDeregistered` payload `pluginId` is replaced by `packageName` and an optional `metadataPluginId`; orphan cleanup keyed by plugin id (access rules, schema, settings) must use `metadataPluginId` and skip the hook when it is absent (a `common` or `frontend` package registers nothing).
+  - `coreHooks.pluginInstallationRequested`, `pluginInstalling` and `pluginInstalled` payload `pluginId` is renamed `packageName`. `pluginInitialized` keeps `pluginId` and now always carries the plugin id.
+
+- fe5dedc: Jobs and kinds of things have readable names. Every background job and worker brings a `label`, and the job table shows it: "Delete unused files" instead of a queue name. The table has a new first tab "Scheduled" with the next run of every repeating job. Jobs that were queued before this version get their name by looking up the job, so nothing has to be done after an upgrade.
+
+  BREAKING CHANGES:
+
+  - `label` is required in `env.registerJob` and `env.registerWorker` (`JobSpec` and `WorkerSpec` in `@checkstack/backend-api`). Write what the job does: "Delete unused files".
+  - `labelPlural` is required in `defineResource` and `defineAccessRule` (`@checkstack/common`). There is no guess from the singular any more.
+  - `QueueManager` in `@checkstack/queue-api` has a new method `labelJobs`, `listJobs` and `listSkippedJobs` return a `label` for each job, and `JobState` has the new value `scheduled`. A queue plugin returns the next runs of its schedules for it, and leaves them out of `pending`.
+  - `JobSummaryDto` and the skipped jobs in `@checkstack/queue-common` have a required `label`.
+
+- fe5dedc: 1.0 sweep of the plugin-author API (foundation packages): removes every deprecated or compatibility surface, narrows the package `exports` maps, closes Storybook gaps and brings the plugin scaffold in line with the final APIs. Call sites in the in-repo frontends and backends are updated.
+
+  BREAKING CHANGES:
+
+  - @checkstack/frontend-api: removed `PluginRoute.title` (the page name comes from `route.ia.label` on the `RouteSpec` in `*-common`).
+  - @checkstack/frontend-api: removed `PluginRoute.standalone` (use `chrome: "none"`) and the derived `AppRoute.standalone` (read `AppRoute.chrome === "none"`), plus `AppRoute.title`.
+  - @checkstack/frontend-api: removed `NavGroups`, `NavGroupName` and `legacyNavGroupToIaNode`, and the runtime mapping of a leftover `nav.group` / `nav.label` / `nav.order` to an IA node. A route without `ia` is no longer placed in the sidebar (`bun run check:ia` fails); declare `ia` on the `RouteSpec`.
+  - @checkstack/frontend-api: removed the `NavEntry` type alias (use `NavPresentation`) and `isScopePaused` (use `!isRelativeTimeRange({ range })` together with your explicit pause flag).
+  - @checkstack/frontend-api: `package.json` now has an `exports` map (`.` and `./package.json`); deep imports of internal files are no longer resolvable.
+  - @checkstack/ui: removed the `success`, `warning` and `info` variants of `Badge` (use `StatusBadge` for a status, or the `secondary` / `outline` variants for a plain label).
+  - @checkstack/ui: removed the ignored `icon` prop from `PageLayout` and `PageHeader`.
+  - @checkstack/ui: removed the ignored `surface` prop from `DetailCard`, `DetailCardProps` is now plain `HTMLAttributes<HTMLDivElement>`, and removed the duplicate export `detailCardSurfaceFlat` (use `detailCardSurface`).
+  - @checkstack/ui: removed `manualLowPower`, `toggleManualLowPower` and `setManualLowPower` from `usePerformance()` (use `reduceMotion` / `setReduceMotion`).
+  - @checkstack/ui: `chartCardChromeClass` no longer takes an options argument; call it as `chartCardChromeClass()`.
+  - @checkstack/ui: removed the `surface-2` colour token, the `--surface-2` CSS variable and the `bg-surface-2` / `surface.2` Tailwind class (use `surface`, which it always equalled).
+  - @checkstack/ui: the `exports` map no longer exposes `./src/*`; only `./src/fonts.css`, `./src/themes.css`, `./src/vite-monaco`, `./src/components/CodeEditor/generateTypeDefinitions`, `./code-editor`, `./tailwind-preset` and `./package.json` resolve.
+  - @checkstack/backend-api: removed `RouteOptions`, `getAggregatedFields`, `isChartMeta`, `validateRouter`, `isColorSchema`, `isHiddenSchema`, `isTemplatableSchema` and `getOptionsResolverMetadata`.
+  - @checkstack/backend-api: `createMockRpcContext` is no longer exported from the package root (which pulled `bun:test` into the production entry point); import it from `@checkstack/test-utils-backend`.
+  - @checkstack/backend-api, @checkstack/cache-api, @checkstack/cache-utils, @checkstack/test-utils-backend: `package.json` now has an `exports` map (`.` and `./package.json`, plus `./test-utils` on backend-api); deep imports of internal files are no longer resolvable.
+  - @checkstack/common: removed `ChartMetaAnomalyEnabled` (narrow against `ChartMetaAnomalyNumeric | ChartMetaAnomalyCategorical`), `ExtractOperationType`, `InferProcedureMetadata`, `isMentionHref` (use `parseMentionHref`), `assertValidPluginId` and `isStatusKind`.
+
+  Scaffold changes (`create-checkstack-plugin` / `@checkstack/scripts`, not breaking for existing plugins): the scaffolded contract renames `getItems` to `listItems` (paginated: `limit` default 50 max 200, `offset`), declares `meta.ai` on every procedure and throws `NOT_FOUND` as an `ORPCError`; the scaffolded frontend drops `title` and the `PageLayout` `icon`. The scaffolded standalone root now pins `@checkstack/eslint-plugin` at `^1.0.0` (was `^0.1.0`).
+
+  Also: every exported `@checkstack/ui` component now has a Storybook story (new stories for `CardHeaderRow`, `TableFooter`, `SearchShortcutHint`, `ReferencedItems`, `SystemMultiSelect` and `TemplateInput`) and every story file carries the `autodocs` tag; the backend services guide gains a complete `coreServices` reference.
+
+- fe5dedc: 1.0 API sweep of the monitoring area (health checks, collectors, satellites, SLOs, anomalies, incidents, maintenance, status pages).
+
+  - Every list read now has a default AND a maximum, every bulk read caps its id list, free-text and array fields are bounded, and the fields API/AI callers set carry `.describe()`.
+  - GitOps apply of a `Healthcheck` now goes through the same collector duplicate guard and advisory lock as the router (`runWithDuplicateGuard`), so a git push can no longer create a second alert for a log pattern that the UI and API refuse. A conflict fails the reconcile with the collector's message.
+  - Removed dead surface: the unused service-only incident procedures, two never-used SLO signals, an unused health check helper and two unused schemas.
+
+  BREAKING CHANGES:
+
+  - @checkstack/healthcheck-common: renamed input field `configId` -> `configurationId` on `getConfigurationAssignments`, `resolveEnqueueEnvironments` and `disassociateSystem`.
+  - @checkstack/healthcheck-common: renamed input fields `from` / `to` -> `startDate` / `endDate` on `getBulkSystemHeartbeat` (and on `GetBulkSystemHeartbeatInputSchema`).
+  - @checkstack/healthcheck-common: `getHistory` / `getDetailedHistory` now require `limit` to be an integer 1-100 (default 10) and `offset` an integer >= 0; `getRunsForAnalysis.limitPerAssignment` must be an integer 1-1000; `maxBuckets` / `targetPoints` must be integers; `systemIds` on the bulk reads (`getBulkAssignedHealthCheckCounts`, `getBulkRunStats`, `getBulkSystemHealthStatus`, `getBulkSystemHealthMatrix`, `getBulkHealthState`) accepts at most 1000 ids (`MAX_BULK_SYSTEM_IDS`).
+  - @checkstack/healthcheck-common: create/update configuration input now bounds `name` (200), `strategyId` (200), `collectors` (50), per-collector `assertions` (100) and the assignment arrays `satelliteIds` (100) / `environmentIds` (200); larger payloads are rejected.
+  - @checkstack/healthcheck-common: removed the deprecated output field `bucketSize` from `AggregatedBucketBase` (use `bucketIntervalSeconds`), and removed the unused exports `GetHealthCheckHistoryQuerySchema`, `StoredHealthCheckResultSchema`, `StoredHealthCheckResult` and `healthcheckSecretFieldPath`.
+  - @checkstack/healthcheck-frontend: removed the `components/editor/IDEStatusBar` re-export (import `IDEStatusBar` from `@checkstack/ui`).
+  - @checkstack/slo-common: `SloDowntimeEvent.source` is now always present (was optional); `getDowntimeEvents.limit` is 1-500, `getRecentMilestones.limit` is 1-100, `getBulkObjectivesForSystems.systemIds` accepts at most 1000 ids, `getDailySnapshots` rejects a range longer than 3650 days, and `excludedDependencyIds` accepts at most 200 ids.
+  - @checkstack/slo-common: removed the unused signals `SLO_STREAK_UPDATED` and `SLO_ACHIEVEMENT_UNLOCKED`.
+  - @checkstack/anomaly-common: renamed input fields `from` / `to` -> `startDate` / `endDate` on `listAnomaliesPage`; `getAnomalies.limit` is now an integer 1-500 (default 50); `listAnomaliesPage.states` accepts at most 10 entries and `cursor` at most 500 characters.
+  - @checkstack/incident-common: removed procedures `createAutoIncident` and `resolveAutoIncident` (nothing called them; create and resolve incidents through `createIncident` / `resolveIncident`).
+  - @checkstack/incident-common: `listIncidents` now uses the platform pagination shape. Input is `{ limit (1-100, default 20), offset, status, systemId, includeResolved, query }`; the output is `{ items, total, limit, offset }` instead of `{ incidents }` (key renamed, `instanceAccess.listKey` is `"items"`). `total` is exact for team-scoped callers. Callers that need every incident page through with `collectAllPages` (backend) or `useAllPagesQuery` (frontend). Bulk and create inputs bound `title` (200), `description` / `message` (10000), `systemIds` and `ids` (200).
+  - @checkstack/maintenance-common: `listMaintenances` now uses the platform pagination shape. Input is `{ limit (1-100, default 20), offset, status, systemId, includeCompleted, query }`; the output is `{ items, total, limit, offset }` instead of `{ maintenances }` (key renamed, `listKey` is `"items"`). Create/update/bulk inputs bound `title` (200), `description` / `message` (10000), `systemIds` and `ids` (200).
+  - @checkstack/status-page-common: public reads bound `slug` (200) and subscription tokens (500); `publishedEnvironmentIds`, subscription `categories` and `systemIds` are capped (200 / 20 / 500).
+  - @checkstack/satellite-common: satellite `name` and `region` are limited to 200 characters and `tags` to 50 entries of at most 200 characters each.
+  - @checkstack/common, healthcheck-common, slo-common, anomaly-common, incident-common, maintenance-common, status-page-common, satellite-common: every id input (`id`, `ids`, `*Id`, `*Ids`) is now bounded to 1-255 characters (`ResourceIdSchema`, `MAX_RESOURCE_ID_CHARS`); longer ids are rejected. Status page block `type` is limited to 100 characters, collector test-run context `name` to 255.
+  - @checkstack/backend-api: `baseStrategyConfigSchema.timeout` is now an integer of 100 to 600000 ms (`MAX_TIMEOUT_MS`); every strategy that extends it (including the log, metric and trace stream strategies) rejects larger or fractional timeouts.
+  - Strategy and collector configs of all `healthcheck-*-backend` plugins, `collector-hardware-backend` and the log/metric/trace stream health strategies are now bounded; stored configs or GitOps manifests above these limits are rejected: hostnames 253, URLs 2048, identifiers (user, database, service, container, job, node) 255, credentials 1024, PEM material 65536, paths and OIDs 1024, commands and queries 10000, scripts and request bodies 100000, header names 256 / values 8192, list and record entries 100, timeouts integer 100-600000 ms, Redis database 0-255, TLS `minDaysUntilExpiry` 0-3650, collector windows at most 86400 s. Secret and templatable markers are unchanged.
+  - @checkstack/secrets-common: a `${{ secrets.NAME }}` reference in a secret env mapping is limited to 256 characters.
+
+- fe5dedc: Auth 1.0 contract freeze: a sign-in method is a registry definition, and a new OAuth or OIDC provider needs no core edit.
+
+  - New `@checkstack/auth-backend-api` holds everything a strategy plugin imports: `AuthStrategy`, `authStrategyExtensionPoint`, `linkCodeChannelExtensionPoint` and its provider types, `runStrategyTest`, `oauthCallbackUrl`, and the helpers `linkPendingResponse`, `redirectToAuthError`, `resolveClientIp`, `trustedProxyHopsFromEnv`. Strategy plugins and notification-backend and triage-backend depend on it instead of `@checkstack/auth-backend`.
+  - `AuthStrategy` extends `RegistryDefinition`: `label`, `description`, `icon`, `order`, `category`, `docsUrl`, `keywords`, `deprecated` and a versioned `config`. Behaviour is declared, never decided by id: `kind` (`local-credential`, `oauth`, `external`), `defaultEnabled`, `requiresManualRegistration`, `supportsLinkIntent`. The platform has no `=== "credential"` branch left; `scripts/auth-strategy-contract.test.ts` guards it.
+  - Generic OAuth/OIDC: `oauth: { protocol: "generic", describe({ config }) }` describes any provider and the platform wires better-auth's generic OAuth plugin for it (sign-in, callback and Connect included).
+  - The client flow and its form fields are declared once in `@checkstack/auth-common` (`AuthClientFlow`, `AuthFormField`, labels are `Text`), served unchanged, and open: a field `type` is a string, a `custom` flow is rendered by a `SignInMethodSlot` filler of the strategy's frontend plugin, and the login page shows a flow it does not know as unavailable.
+  - `setup({ baseUrl })` replaces `setupUrls` (async, returns `{ urls, instructions? }`); new `onConfigChanged` and `dispose`; the strategy registry is an owned registry (a duplicate id throws naming both plugins, an uninstalled plugin's strategy leaves and is disposed). A new strategy id must be qualified `<pluginId>.<id>`; the persisted built-in ids `credential`, `github`, `ldap` and `saml` are unchanged and reserved for their own plugins, so stored configs, accounts and identity-provider callback URLs keep working. Stored configs are read through the strategy's `Versioned` config (the AI dry run now serves `configOf`).
+  - `upsertExternalUser` refuses a `providerId` the calling plugin did not register as an external strategy; `getOwnStrategyConfig` resolves the caller's strategy from the registry (new optional `strategyId`) instead of guessing it from the plugin id.
+  - Link-code delivery: providers have an `id`, channels declare `requiresVerifiedEmail` (the platform no longer special-cases `kind: "email"`), `kind` is an open string, failures are `{ ok: false, code, message? }`, message text is `Text`.
+  - `ResourceResolver.search` returns `{ items, total? }` (every resolver updated) and `auth.searchResources` serves `subtitle`, `icon`, `url`, `archived` and `total`; `ResourceResolver.readAccessRuleId` is `readAccess` (the `AccessRule`).
+  - Better-auth's password account provider id is the constant `PASSWORD_ACCOUNT_PROVIDER_ID` with `isPasswordAccountProvider` in `@checkstack/auth-common`; the platform no longer compares account provider ids to a literal.
+  - Settings search keywords for the sign-in pages are derived from the registered strategies; the static page definitions name no vendor.
+  - `AuthenticationStrategy` is `RequestAuthenticator` and `hostServices.authenticationStrategy` is the typed `hostServices.requestAuthenticator`.
+
+  BREAKING CHANGES:
+
+  - `@checkstack/auth-backend` no longer exports `authStrategyExtensionPoint`, `AuthStrategyExtensionPoint`, `linkCodeChannelExtensionPoint`, the link-code types, `linkPendingResponse`, `redirectToAuthError`, `buildAuthErrorUrl`, `encodeAuthError`, `resolveClientIp`, `trustedProxyHopsFromEnv`, `parseTrustedProxyHops`, `TRUSTED_PROXY_HOPS_ENV` or `authHooks`. Import them from `@checkstack/auth-backend-api` (`authAuditHooks.personalAccessTokenChanged` moved to `@checkstack/auth-common`; `auth.config.reload-requested` is internal). `redirectToAuthError`, `buildAuthErrorUrl` and `encodeAuthError` take one object argument.
+  - `AuthStrategy`, `AuthStrategySetupUrl`, `AuthStrategyRegistry`, `AuthStrategyMigrationChain` and `AuthClientFlow` left `@checkstack/backend-api`. `displayName` is `label`; `configVersion`, `configSchema` and `migrations` are `config: Versioned`; `requiresManualRegistration` is optional (default by `kind`); `kind` is required; the `credential` client flow is removed (a password method is `kind: "local-credential"`); `setupUrls` is `setup`; `adminInstructions` and labels are `Text`.
+  - `auth.getStrategies` and `auth.getEnabledStrategies` serve the shared registry fields: `displayName` is `label`, and every entry has `kind`. The client flow `oauth` carries no `credential` variant; form fields gained `description`, `autocomplete`, `required` and an open `type`. `auth.getOwnStrategyConfig` takes an optional input. `LinkCodeChannel.kind` is an open string.
+  - `LinkCodeChannelProvider` requires an `id`; `LinkCodeDeliveryResult` failures are `{ ok: false, code, message? }`; a channel that must be backed by the verified email declares `requiresVerifiedEmail`.
+  - A third-party strategy id must be `<pluginId>.<id>`; `upsertExternalUser` fails with `FORBIDDEN` for a provider the caller did not register. With no `local-credential` strategy installed, password sign-in is off (it used to default to on).
+  - `ResourceResolver.search` resolves `{ items, total? }` instead of an array; `ResourceResolver.readAccessRuleId` is `readAccess: AccessRule`. `AuthenticationStrategy` and `hostServices.authenticationStrategy` are renamed `RequestAuthenticator` and `hostServices.requestAuthenticator`.
+  - `auth.searchResources` and `auth.searchShareableResources` output items carry optional `subtitle`, `icon`, `url`, `archived` and the response an optional `total` (additive on the wire; accepted with `--accept-breaking` for the renamed strategy DTO fields).
+
+  Stored data is unchanged: strategy ids, config rows, `account.providerId` and identity-provider callback URLs are the same, so no migration is needed.
+
+- fe5dedc: Freeze the notification channel contract for 1.0. The contract moves into the new `@checkstack/notification-backend-api` package: a channel (or any plugin contributing to notifications) depends on it instead of on the whole `@checkstack/notification-backend` plugin, which now exports only its plugin.
+
+  BREAKING CHANGES:
+
+  - `@checkstack/notification-backend` no longer exports anything but its default plugin. `notificationStrategyExtensionPoint`, `notificationAudienceExtensionPoint`, `notificationFollowExtensionPoint`, `notificationResourceAccessExtensionPoint`, `directAcknowledgeServiceRef`, `notificationHooks`, the rich-message helpers (`toRichNotification`, `truncateText`, ...), `postJson`, the webhook egress guards and the markdown converters now come from `@checkstack/notification-backend-api`. The notification types, `defineNotificationStrategy` and the acknowledge and resource-access extension points are removed from `@checkstack/backend-api`.
+  - `NotificationStrategy.contactResolution` is open: the closed variant `auth-provider` (which silently behaved like `auth-email`) is removed, and `{ type: "custom", resolve({ user, preference }) }` lets a channel supply the resolution itself. The requirement is part of the type: `oauth-link` requires `oauth`, `identity` requires `personal`.
+  - A strategy declares `messageFormat` (required): the open `NotificationMessageFormat` contract (`markdownMessageFormat`, `plainTextMessageFormat`, `htmlMessageFormat`, or its own). `renderSubjectsAsMarkdown({ linkStyle })` and `SubjectLinkStyle` are replaced by `renderSubjectsAsMarkup({ syntax })` in `@checkstack/notification-common`; `markdownToSlackMrkdwn`, `escapeSlackText`, `escapeDiscordText` and `DISCORD_NO_MENTIONS` move into the Slack and Discord plugins. `markdownToHtml`, `markdownToPlainText` and `sanitizeEmailHtml` take an object argument.
+  - Capabilities are declared, not inferred from which optional members exist: `capabilities: { digest, interactions, connectionTest, team, personal, oauth, threads, images, urgentPage, requiresPublicBaseUrl, maxBodyLength }`. `defineNotificationStrategy` rejects a flag with no member and a member with no flag. `ErasedNotificationStrategy.definition` is removed.
+  - `StrategyOAuthConfig` takes typed objects and may be async: `client({ config })`, `endpoints({ config })`, `parseTokenResponse({ response })` (returns `{ externalId, displayName?, accessToken?, refreshToken?, expiresInSeconds? }`) replace `clientId`, `clientSecret`, `authorizationUrl`, `tokenUrl` and the four `extract*` functions. The unused `encodeState`, `decodeState`, `buildAuthUrl` and `refreshToken` options are removed, as is `createOAuthHandler` and its config types from `@checkstack/backend-api` (the signed-state helpers stay).
+  - `NotificationStrategyRegistry.register(strategy, pluginMetadata)` is replaced by `forPlugin({ plugin }).register({ strategy })`; `getStrategy`, `getStrategiesForUser` take an object. A strategy may declare `access: { description, unrestricted }` for its synthesized access rule.
+  - `adminInstructions`, `userInstructions`, a team destination's `instructions` and `label`, and `NotificationAcknowledgeAction.label` and its result `message` are `Text` (instructions may be a function of the public base URL).
+  - `NotificationAcknowledgeAction.paramsSchema` becomes `params: Versioned<TParams>`: the params are stored with the button for up to a week, so they carry a schema version (new column `notification_interaction_actions.params_version`, default 1; existing handles keep working).
+  - `NotificationAudienceSink` gains a required `id` (qualified with the plugin id; claims and logs are keyed by it) and `deliver({ event, signal })` returns an optional `{ delivered }`. Audience dispatch claims move from the sink's resource type to its qualified id (a data migration carries the status-page sink's pending claims over). `AudienceSinkDeliveryError.failedResourceTypes` is now `failedSinkIds`.
+  - A resource-access resolver declares `principalKinds` (default `user` and `team`); the platform never hands it a principal of an undeclared kind and treats it as able to read nothing, so a new principal kind cannot break an older resolver.
+  - The wire contract drops `auth-provider` from `contactResolution.type` and gains `custom`.
+
+  Added:
+
+  - `testConnection({ config, logger, signal })` (a no-send check returning `ConnectionTestOutcome`, run first by the setup page's test button), `onConfigChanged({ config, logger })` (called on every pod after a save, through the broadcast hook `notification.strategy.config-changed`) and `dispose()` (called when the plugin is uninstalled).
+  - `NotificationDeliveryResult.failure`: `"retryable"`, `"permanent"` or `"recipient-gone"`. `NotificationDigestReason` and `NotificationThreadEvent` are open (a channel must not switch on them without a `default`).
+  - Every built-in channel declares its `messageFormat` and capabilities; `scripts/notification-channel-contract.test.ts` checks each one.
+
+- fe5dedc: Health-check and satellite extension contracts frozen for 1.0.
+
+  BREAKING CHANGES:
+
+  - The health-check contracts moved from `@checkstack/backend-api` to `@checkstack/healthcheck-backend-api` (no re-export): `HealthCheckStrategy`, `HealthCheckStrategyBase`, the collector contract and registry types, `VersionedAggregated` and the aggregation helpers, `baseStrategyConfigSchema`, both extension points. `backend-api` no longer depends on `healthcheck-common`; the dependency-direction guard now models a foundation layer (backend-api, frontend-api, common, ui) that may not depend on domain packages.
+  - `coreServices.healthCheckRegistry`, `coreServices.collectorRegistry` and the matching `RpcContext` fields are gone. The health-check plugin owns the registries: use `healthcheckServices.healthCheckRegistry` / `healthcheckServices.collectorRegistry`. The registry service resolves qualified ids only. The plugin manager has no health-check uninstall special case; the owned-registry sweep removes contributions.
+  - Object arguments: `createClient({ config, signal })`, `connect({ config, signal })`, `mergeResult({ existing, run })`, `mergeAverage|Rate|Counter|MinMax({ existing, ... })`, `merge*States({ a, b })`, `mergeAggregatedStates({ a, b })`, `getCollectorsForPlugin({ pluginId })`. `ConnectedClient.close()` is async (awaited within a 5 s window). `HealthCheckClientOptions` and `HealthCheckResult` are removed.
+  - `CollectorResult.error` is `string | CollectorFailure`. `HealthCheckStrategy.category` is an open string with `categoryLabel`; the strategy DTO carries `category`, `categoryLabel`, `categoryOrder` (no closed enum). `setupInstructions` is `Text`. Strategy and collector DTOs carry registry metadata; collectors may declare `requiresCapabilities`. Extension-point `register()` returns `{ dispose() }`.
+  - Satellite: plugins are discovered through `checkstack.satellite: true` in `package.json` (not by directory name); capability kinds are qualified (`logstream.forward`, `metricstream.forward`, `tracestream.forward`, `telemetry.pull`) and handlers declare `payloadVersion`; the wire carries optional protocol and payload versions; the check bridge is a single-owner extension point. The advertised satellite capability `telemetry-pull` (stored on the satellite row) is unchanged, so no data migration is needed.
+  - `healthcheck.check.completed` / `.failed` hook `timestamp` is an ISO-8601 UTC string.
+
+- fe5dedc: Open the plugin install sources and make pinned-artifact titles translatable.
+
+  BREAKING CHANGES:
+
+  - `PluginSource` is an open envelope `{ type: string, ...fields }` (was a closed discriminated union). The dead `catalog` source and `CatalogPluginSource` are removed. The built-in `npm`, `tarball` and `github` schemas stay exported for the installers.
+  - `PluginInstaller` now describes itself (`id`, `label: Text`, `description?`, `input: "form" | "upload"`, `fields`), and `PluginInstallerRegistry` gains `register({ installer, owner })` and `list()`. Plugins contribute install sources through the new `pluginInstallerExtensionPoint` (ids are qualified `<pluginId>.<id>`).
+  - New `pluginmanager.listInstallSources` procedure; the install page builds its tabs from it instead of a hard-coded list (api-snapshot regenerated with `--accept-breaking`).
+  - `PinnedArtifact` providers return `PinnedArtifactInput`, whose `title` is `Text`; the offline listing and export carry the resolved string.
+
+  Persisted data is unchanged: `plugins.source` rows keep the same JSON (`type` plus fields), so installed plugins and reinstall keep working; no migration.
+
+### Minor Changes
+
+- fe5dedc: Rule levels and the capability API (access redesign, wave 1).
+
+  - `AccessLevel` is now `"read" | "operate" | "manage"`, ordered read < operate < manage. A new `isRuleGranted({ granted, rule })` is the single rule check: the wildcard `*`, the exact id, or a higher level of the same `<pluginId>.<resource>` (so `x.y.manage` satisfies `x.y.operate` and `x.y.read`). `isAccessRuleSatisfied` is now a thin wrapper over it.
+  - The RPC middleware (`autoAuthMiddleware`, bulk and list filters, team-scoped checks, the OpenAPI router and the plugin upload route) uses `isRuleGranted`, so a role holding only `manage` now passes a procedure that requires `read`; implication is enforced in the backend, not only the frontend. Team grants still only know `read` and `manage`; an `operate` rule maps to `manage` there (`teamActionForLevel`) until a team Responder role exists.
+  - New `defineCapabilities`, `resolveCapabilityClosure`, `rulesForCapabilities`, `validateCapabilityRegistry`, `presetForLevel` and `PRESET_ROLES` in `@checkstack/common`; plugins can register capabilities with `env.registerCapabilities(...)` and the loaded set is read with `env.pluginManager.getAllCapabilities()`.
+  - New `bun run check:capabilities` script (report-only until every plugin declares capabilities).
+
+- fe5dedc: Real names instead of raw plugin ids in the access UI. A plugin's display name is now declared once as `title` on its metadata (`definePluginMetadata`) and flows through `defineCapabilities` (`CapabilityDefinition.pluginTitle`), `auth.getCapabilities` group titles, the Guest access page, the Access checker and AI output, so group headings read "Health checks" and "GitOps" instead of "Healthcheck" and "Gitops". Resource types get a `label` / `labelPlural` on their access rule pair (`accessPair(..., { label })`), served by `auth.getResourceKinds` (`labelPlural` is new and additive), so the team page lists "Health checks" instead of "Healthcheck (healthcheck)". `bun run check:capabilities` reports a plugin with capabilities but no title. The frontend keeps no label map.
+- fe5dedc: Deleting an object no longer leaves team grants behind. A procedure declares `deletes: { resourceType, idParam | resultsKey }` in its contract metadata and `autoAuthMiddleware` releases the grants after the handler succeeds, for every caller (users, applications, other plugins) and for bulk deletes (only ids reported `deleted` or `notFound`). It is declared on the delete procedures of every team-scoped type (systems, groups, environments, incidents, maintenances, health checks, SLOs, dependencies, dashboards, status pages, automations, telemetry sources, trace/log/metric streams, secrets); a conformance test fails when one is forgotten. `AuthService.deleteObjectRelations` is added to the S2S auth interface (mocked in test utils, a no-op in the dev auth fake).
+
+  The auth plugin also sweeps orphan grants at boot and every six hours under an advisory lock: only object types with a registered resolver are examined, only ids the owning plugin did not return are deleted, a resolver that is missing or throws never deletes anything, type-level grants and tuples younger than ten minutes are kept, and a second run finds nothing. Telemetry sources now register a resource resolver. `auth.resolveResourceNames` returns the unknown ids in an additive optional `missing` list, and the team page and the user access sheet show such a grant as "Deleted incident" (type-aware) with a remove button instead of a raw id.
+
+- fe5dedc: Team roles gain Responder (read and operate) between Viewer and Editor, and Owner is an Editor that may also share. `@checkstack/common` exports the pure access engine (`evaluateAccess`, `teamRolesSatisfying`, `TEAM_ROLES`, `isPrivateObject`, `inheritedRoleSatisfies`); `TeamAccessAction` is now `read | operate | manage` and an `operate` rule is checked at `operate` instead of being treated as `manage`. `instanceAccess` modes (`parentScope`, `typeScoped`, `create.parent`) and `objectRef.action` accept the new levels, and `objectRef` accepts `share`.
+
+  `@checkstack/backend-api` adds the inheritance extension point `resourceResolverRegistry.inheritance` (`ResourceInheritanceRegistry`, `ResourceInheritanceEdge`): a domain plugin registers `{ childType, parentType, kind, parentsOf, childrenOf }` so its type follows a team's role on its systems, and calls `linksChanged` after link changes. `AuthService.check`, `listAccessibleObjectIds` and `hasAnyTypeGrant` accept `operate`.
+
+  BREAKING CHANGES:
+
+  - Type level only: `TeamAccessAction` gains `operate`. Code that switched exhaustively over `"read" | "manage"` must handle it.
+
+- fe5dedc: Per-plugin API contract versions. Every plugin contract now carries its own version (default `1`, declared as `apiVersion` on the plugin metadata or `{ version }` on a second `createClientDefinition` / `rpc.registerRouter`) and is served at `/api/<pluginId>/v<N>/...` and `/rest/<pluginId>/v<N>/...`. The unversioned `/api/<pluginId>/...` and `/rest/<pluginId>/...` paths are a permanent alias of v1, so every existing client, 0.x URL and OAuth redirect URI keeps working. An unknown version returns a 404 that lists the versions the plugin serves.
+
+  - OpenAPI (`/api/openapi.json`) is one document with versioned paths and `deprecated: true` flags.
+  - The frontend client, backend `rpcClient.forPlugin`, the generated SDK and the AI/MCP tool calls address the versioned path of the contract they were built against.
+  - New `meta.deprecated` on procedures, surfaced in OpenAPI, the SDK (JSDoc `@deprecated`), the API docs page and AI tool descriptions.
+  - New `check:api-stability` / `generate:api-snapshots` guard (`api-snapshots/`) that fails when a procedure is removed or an incompatible schema change lands inside an existing contract version.
+  - New policy page `developer-guide/architecture/api-versioning` and rule `.claude/rules/api-stability.md`; changesets are major-bump after 1.0.
+
+- fe5dedc: Give the integration and script-package contracts their own packages, so a plugin never depends on another plugin's runtime
+
+  `@checkstack/integration-backend-api` holds what an integration provider or an action with a stored connection needs. `@checkstack/script-packages-backend-api` holds `scriptPackageRootRef`, the service that tells a script runner where the installed npm packages are, on a core instance and on a satellite. A plugin loaded by a satellite can now depend on that service; a dependency the satellite does not have fails the load with the service's name instead of handing `undefined` to `init`.
+
+  BREAKING CHANGES:
+
+  - `integrationProviderExtensionPoint`, `connectionStoreRef`, `ConnectionStore`, `IntegrationProvider`, `ConnectionOption`, `GetConnectionOptionsParams`, `ProviderDocumentation`, `TypedProviderConnection`, `parseConnectionConfig` and `ConnectionConfigInvalidError` moved from `@checkstack/integration-backend` to `@checkstack/integration-backend-api`.
+  - `TestConnectionResult` is removed: use `ConnectionTestOutcome` from `@checkstack/common`.
+  - `defineIntegrationProvider` and the `Erased*` / `Registered*` provider types are no longer exported. Pass the provider to `integrationProviderExtensionPoint.register(...)`.
+  - `ResolutionRootStatus` is now `ScriptPackageRoot` in `@checkstack/script-packages-backend-api`. A plugin asks `scriptPackageRootRef` instead of calling `resolveResolutionRoot*`.
+  - `EMPTY_MASKING_CONTEXT` and `SecretMaskingContext` are exported by `@checkstack/backend-api` only.
+  - The unused `automationRegistriesRef` and `automationArtifactStoreRef` services are removed.
+
+- fe5dedc: Overhaul the API reference. Procedures gain an optional structured `docs` meta (summary, description, side effects, notes, errors, idempotency) shared by OpenAPI, the reference page, the SDK JSDoc and AI tools. A new `api-docs-backend` serves `getOverview`, `searchEndpoints` and `getEndpoint` (also exposed as AI tools with a `building-integrations` guidance section). The page gets a schema viewer (tree, example, raw JSON Schema), curl/fetch/SDK snippets with the real base URL, search and filters including a team-aware "my access" verdict, and a guarded Try it. `check:api-docs` fails CI when a procedure has no summary.
+- fe5dedc: Sign-in limits count each person separately.
+
+  - Without a reverse proxy, limits use the address the connection comes from, so people no longer share one counter and lock each other out.
+  - In production, Checkstack logs a warning while `CHECKSTACK_TRUSTED_PROXY_HOPS` is not set. Set it to the number of your reverse proxies.
+
+- fe5dedc: Signing out a session or signing out everywhere now also ends its live connection at once, so private notifications no longer reach that device. Connections are also checked every two minutes, which covers expired sessions and deleted accounts.
+
+  New hook `coreHooks.signInsRevoked`.
+
+- fe5dedc: Access checks over many items are complete, and bulk actions respect privacy.
+
+  - A bulk delete, resolve or close leaves out private items the caller has no team role on, also for a holder of the global rule, exactly as the action on a single item does. They are reported as forbidden.
+  - Lists of more than 500 items no longer come back empty: the access check asks in parts.
+  - When the access check itself fails, the call now fails with `SERVICE_UNAVAILABLE` instead of answering as if nothing were there. This includes every list a team can see parts of. `context.auth.listAccessibleObjectIds` and `context.auth.resolveReadScope` throw in that case, and so do the shared helpers `filterReadableObjectIds` and `filterCatalogIdsForCaller`. Run history, SLOs, dashboards, anomalies, incidents and maintenances of a system therefore show an error instead of an empty list.
+  - A request that names many systems is checked in one step instead of one call per system. Repeated ids count once, and a request that names more than 10,000 is refused.
+
+- fe5dedc: The limits a user sets for a connected app now hold on every route, and an access token can no longer change the account it belongs to.
+
+  - A connected app (OAuth / MCP) may use what your teams give you only as far as the scopes you granted cover it, and its write level (read-only, create and change, everything) applies on the RPC and REST routes as it does over MCP. The administrator's limit is applied on every call.
+  - A connected app that was granted read access only can no longer be treated as allowed to write because it carries no write level.
+  - Your sessions and your tokens can no longer be listed with an access token or by a connected app. The Backstage team sync and the confirmation of Backstage identity matches need a signed-in person too; the previews stay open.
+  - Procedures that change sign-in credentials, the contact address, sessions, tokens, notification channels or the members of a team answer `403` to a personal access token or a connected app. Do these signed in to Checkstack. A script that manages team members needs an application (API key) with the right role. Personal access tokens work as before for everything else.
+  - A connected app opens the MCP server, not the chat of the app, and gets no private live updates.
+
+  For plugin authors: declare `interactiveOnly: true` on a procedure only the person themselves may call (`defineSettings` takes `updateInteractiveOnly`, a hand-written AI tool takes `interactiveOnly`). `context.auth` applies the limits of the token by itself. Code that asks the auth service directly calls `credentialCoversRule`, and an HTTP handler that writes calls `credentialAllowsEffect`, both from `@checkstack/backend-api`.
+
+- fe5dedc: Deleting a private system no longer makes what was attached to it visible. An incident, a maintenance, a health check or anything else that was private only through the system becomes private itself, and the teams of the system keep the role they had on it. If that cannot be stored, the system is not deleted.
+
+  The same now happens when an edit takes something off its last system: a health check that is unassigned, a log, metric or trace stream that is unlinked, or a status page that stops showing any system stays private and keeps its teams. Switch off **Private** in its **Access** section to make it visible.
+
+  A plugin that deletes an object other things are attached to calls the new service procedure `auth.keepChildrenPrivate` first. A plugin whose objects inherit access from a system calls `registration.beforeLinksChange({ id, parentIds })` before an edit that can remove a link.
+
+- fe5dedc: You can see that an outbound proxy is stored, and remove it. After saving, the address with its password leaves the form and the page no longer says "Unsaved changes". An emptied "Bypass proxy for" list is saved as empty.
+
+  For plugin authors: the read procedure of settings that have a secret field also returns `storedSecretFields`, the names of the secrets that hold a value. Pass it to `SettingsForm`, which then offers to keep, replace or clear each one.
+
+- fe5dedc: Script sandbox:
+
+  - With an egress allowlist or the metadata block on a rootless host, the sandbox setup no longer reads any file that the script can write to.
+  - When the sandbox policy cannot be read (or a satellite has not received one yet), a host that cannot enforce the sandbox now refuses the script. Before, it ran the script with whatever protection was left.
+  - A timeout, too much output and the end of a run now stop every program the script started, also on hosts without namespaces.
+  - Host names resolve in the rootless egress sandbox on Docker Compose networks and on hosts with a local stub resolver, so browser checks work there. With an allowlist, add `10.0.2.3/32` if scripts must resolve names on such a host.
+
+- fe5dedc: A shell script the sandbox refuses to run fails its health check.
+
+  - The item reports that the script could not run, with the sandbox's reason. Before, it looked like a script that had finished, and a check without a rule on the exit code stayed healthy.
+  - What the sandbox could not enforce for script checks is written to the server or satellite log.
+  - Testing such a script in the editor shows the reason as an error.
+  - Plugin authors: the result of `defaultShellScriptRunner` has an `error` when the script never started.
+
+- fe5dedc: Emptying a limit on the **Script safety** page removes the limit. Over the API, `setSandboxPolicy` takes `null` for a limit to remove it; a limit you leave out still keeps its value.
+- fe5dedc: One delivery channel with unreadable settings no longer stops all notifications.
+
+  Settings that cannot be decrypted or no longer fit the channel now affect that channel only. The others keep sending, and the channel is shown as failing with the reason, so an administrator can save it again.
+
+  For plugin authors: `config.getMany` takes `onUnreadable`, which is told about a broken row instead of failing the call.
+
+- fe5dedc: Changes to groups, environments and systems reach everything that follows them.
+
+  - A status page that is private only through a group or an environment stays private when the last private system leaves it. The teams of that system keep their role on the page.
+  - Adding a system to a group applies to the access of the status pages that show the group right away, not after up to a minute.
+  - When the systems of a status page cannot be read, access to it is refused with an error. The page no longer counts as one that shows no systems.
+  - Deleting a system updates automations that wait for the first or for all systems of a group, an environment or a list. The next outage triggers them again.
+  - The "Update system metadata" step keeps changes that somebody else makes at the same time. It refuses a system that is managed in Git, and open pages show the result at once.
+  - For plugin authors: a resource registration has `beforeLeave` and `regrouped`, and `links` accepts `viaContainers`, for objects whose links follow a group of their parents.
+
+- fe5dedc: Sign-ins are never linked to an existing user by email. An LDAP, SAML or GitHub identity that is not connected yet but whose email belongs to an existing user creates an admin-approved link request (Settings > Organization > Teams and access > Link requests); users connect further sign-in methods themselves under Settings > Profile > Sign-in methods (OAuth via `linkSocial`, SAML via RelayState, LDAP via the connect form). Users an admin created who never signed in are connected on their first sign-in. Email addresses become verified when the identity provider asserts the stored address (never for `@ldap.local` placeholders), and admins can mark them verified (single and bulk). Approvals, denials, connects and verifications are recorded in an identity audit log. Disabling a sign-in strategy is refused when no administrator could sign in afterwards, and `bun run auth:break-glass` re-enables password login or approves a link request from the command line.
+
+  BREAKING CHANGES:
+
+  - `linkExistingAccountsByEmail` is removed from the LDAP (config v5) and SAML (config v4) strategy configs; stored configs are migrated and the field dropped.
+  - `upsertExternalUser` no longer accepts `linkExistingAccountsByEmail` and fails with `FORBIDDEN` when it creates a link request. Pass `linkIntent` from a Connect and `emailIsPlaceholder` for a synthesized email; the output adds `linked`.
+  - GitHub (better-auth) no longer links an OAuth account to an existing user implicitly.
+  - `getEnabledStrategies` returns the new required field `supportsConnect`; `getUsers` returns `emailVerified` and `invitedPending`; `getCurrentUserProfile` returns `emailVerified` and `emailIsPlaceholder`.
+  - `updateStrategy` fails with `PRECONDITION_FAILED` when disabling a strategy would lock every administrator out.
+  - `AuthStrategy` gains an optional `supportsLinkIntent`.
+  - `@checkstack/auth-ldap-backend` exports `ldapConfigV5` and `ldapStrategy` instead of `ldapConfigV4`; `@checkstack/auth-saml-backend` exports `samlConfigV4` and `samlStrategy` instead of `samlConfigV3`.
+
+- fe5dedc: Freeze the automation extension contract for 1.0.
+
+  New package `@checkstack/automation-backend-api` holds every extension point, `define*` helper, definition type and hook; `@checkstack/automation-backend` is the plugin only (it exports just the template test harness) and re-exports nothing.
+
+  BREAKING CHANGES:
+
+  - Import the automation contract from `@checkstack/automation-backend-api` instead of `@checkstack/automation-backend`. `automationRegistriesRef`, `automationArtifactStoreRef` and the registry types are no longer exported.
+  - Trigger callbacks take one object: `contextKey({ payload })`, `evaluateConfig({ payload, config })`, `projectPayload({ payload, config })`, and may be async. Entity trigger specs' `contextKey` follows.
+  - The platform no longer ships `automation.numeric_state`. The health-check plugin contributes `healthcheck.numeric_state` (built with the new `defineNumericStateTrigger`); stored automations, runs, waits and dwell timers are rewritten by migration 0020 and GitOps files by a definition upgrade. The former id stays an alias (`TriggerDefinition.aliases`).
+  - Template filters are qualified: `FilterDefinition` is `{ id, filter({ value, args }), ... }` and templates write `{{ x | <pluginId>.<id> }}`. The template engine parses dot-qualified and hyphenated filter names after a pipe.
+  - `ArtifactTypeDefinition.label` / `description` are `Text`; its `schema` is a `Versioned` (a bare zod schema passed to `defineArtifactType` becomes version 1). Artifact rows record `schema_version` (migration 0020); older rows are migrated when consumed.
+  - `TriggerDefinition.payloadSchema` accepts a `Versioned`; runs and dwell timers record the payload version (migration 0021) and old dwell snapshots are migrated before they fire. `defineEntityType` takes `stateVersion`, recorded on `entity_transitions`.
+  - `ActionResult.error` is `string | { message, code?, retryable? }`; new `externalUrl`, `artifacts` (with `producedArtifact`) and `ActionDefinition.alsoProduces`, `effect`, `timeoutMs`, `idempotent`, `aliases`.
+  - `TargetDimension` is an open id: the four built-ins keep their short ids, any other dimension is qualified by its plugin and its ids live under `target.extra`. `TARGET_DIMENSIONS` is now the built-in list; use `selectionIds` / `selectionDimensions`.
+  - `EntityRefKind` is any qualified kind; the run subject kinds are declared as `RUN_SUBJECT_KINDS`. `OutcomeAnchor.subjects`, `OutcomeSpec.aliases` / `docsUrl` / `since`, `keywords` are `Text`.
+  - An entity kind must name its owning plugin (`incident`, `catalog-system`, `<plugin>.<noun>`).
+  - Hook `automation.run.announced` is now `automation.run.changed` (old id drained through `legacyIds`). `Hook` gained `version`, `description`, `legacyIds`.
+
+- fe5dedc: Add `FieldHelp` and `LabelWithHelp`: a small "i" toggletip next to a field label that opens a short popover with a summary, details, an example and a docs link (keyboard accessible, no animation in low-power mode). `DynamicForm` renders it for any field that declares the new `x-help` schema extension, and `configString({ "x-help": { ... } })` carries it through `toJsonSchema`. Fix the expression field hint so `{{ }}` never wraps apart, and add a one-click "Remove them for me" fix when `{{ }}` is typed into an expression.
+- fe5dedc: A model service can no longer fill the memory of the server with its answer: an answer over 64 MB ends the turn with a clear error. An answer that breaks off while it streams is now reported and logged like other errors of the service.
+- fe5dedc: Team channels and personal channel identities work together.
+
+  - `NotificationStrategy` takes both address types: `NotificationStrategy<TConfig, TUserConfig, TLayoutConfig, TTeamAddress, TPersonalAddress>`. A strategy can declare `team` and `personal` side by side and serve people and teams through the same `send()`.
+  - Backstage serves teams: a team channel's address is a Backstage group entity ref (`group:<namespace>/<name>`), and the picker searches the catalog's groups. Backstage delivers each alert and the verification code to every member's inbox.
+  - Team delivery now passes `alertType` and `thread.key` on the payload like personal delivery, so channels with topics or in-place updates (Backstage `topic` and `scope`) behave the same for teams.
+  - "Send me a code" during account linking can also deliver to a personal channel address (for example a Backstage user), but only one the person proved themselves by signing in or typing a code. Admin-vouched, imported or guessed addresses do not count.
+  - Docs index regenerated for the Backstage team channel section and the combined strategy generics.
+
+- fe5dedc: Personal channel identities: a channel that reaches people at their own address in another system (Backstage, a directory account) declares `contactResolution: { type: "identity" }` and a `personal` block on its strategy (`NotificationPersonalChannel` in `@checkstack/backend-api`: the address schema, `describe`, `contact`, `parseInput`, and optional `login`, `directory` and `legacy`). The platform owns the rest:
+
+  - An address is only used once it is proven: by signing in to the other system (OIDC code flow with PKCE, ID token checked against the JWKS cached in the shared cache), by a 6-digit code sent there through `coreServices.verification`, or by an admin field mapping the admin vouched for. One address belongs to one person.
+  - Sign-in works with a static client or with an OAuth Client ID Metadata Document that Checkstack serves at `/api/notification/identity/client-metadata/<strategyId>`; the callback is `/api/notification/identity/callback`. Admins press **Test sign-in** once before people see the button.
+  - A daily job (and **Sync now**) reads the channel's directory and suggests matches by verified email or by an admin-mapped field to a sign-in account id. Placeholder emails never match; conflicts are listed and get no suggestion. Admins can turn suggestions off. Addresses the directory no longer confirms are paused with a reason.
+  - Upgrade: addresses saved in the old per-user settings stay active; an address the old release guessed is kept only when the directory confirms it for the person's verified email, otherwise it becomes a suggestion with an in-app prompt. An unreachable directory changes nothing and the job retries.
+  - **Your channels** shows the address, the suggestion (Turn on, Not me, Later), Sign in, manual entry with a code, Disconnect, and **Email not verified** for channels that use the account email. **Notification routing** gets an Identity block per personal channel: sign-in status and redirect URI, Test sign-in, matching rule, coverage and conflicts, Sync now and Invite people.
+  - New contract procedures: `getMyChannelIdentities`, `startChannelIdentityCode`, `confirmChannelIdentityCode`, `respondToChannelIdentitySuggestion`, `startChannelIdentitySignIn`, `disconnectChannelIdentity`, `getChannelIdentityAdmin`, `updateChannelIdentitySettings`, `startChannelIdentitySignInTest`, `syncChannelDirectory`, `inviteToChannel`, with an AI guidance section.
+  - `NotificationPayload` gains `alertType` (the alert type of a `notifyFollowers` call) and `thread.key` (the collapse key).
+
+  BREAKING CHANGES:
+
+  - `getUserDeliveryChannels` and `getDeliveryStrategies` can return `contactResolution.type` `"identity"`. Clients that switch exhaustively over the type must handle it.
+
+- fe5dedc: Add `runSandboxedProcess` (`@checkstack/backend-api/sandbox`): run one long-lived program in the script sandbox with its own policy, streaming stdout lines, killing the whole process group on timeout or abort. The sandbox network policy gains `denyCidrs` (extra ranges always dropped, validated before they reach the nftables ruleset text; an invalid allow or deny entry now throws instead of being written into the ruleset), and the filesystem layer can bind extra read-only paths.
+- fe5dedc: Add `ContractRouter<C>`, the type of the router `implementContract(contract)` builds and `rpc.registerRouter` takes. Annotating a router factory with it keeps the emitted declaration portable in an isolated install (TS2883). `callRouter` accepts a router entry typed this way (a possibly lazy procedure). Scaffolded packages declare `@types/bun`, which the shared tsconfigs load, and the scaffolded router factory is annotated, so a plugin installed from npm typechecks and packs.
+- fe5dedc: One copy of every shared module: `VisibilityBadge` moves to `@checkstack/ui`, the ingest response builders (`jsonResponse`, `badRequest`, ...) to `@checkstack/ingest-utils`, the stream environment check to `catalogEnvironmentExists` in `@checkstack/catalog-common`, and the late-bound hook pattern to `createLateBoundHook` in `@checkstack/backend-api`.
+- fe5dedc: Keep the development backend's plugin and package caches outside the checkout, so installing or uninstalling a runtime plugin no longer stalls the Vite dev server.
+
+  - New `CHECKSTACK_RUNTIME_PLUGINS_DIR` setting chooses where runtime plugins are unpacked. The default is unchanged (`runtime_plugins/` under the backend's working directory).
+  - `bun run dev` now starts the backend through `src/dev.ts`, which points `CHECKSTACK_RUNTIME_PLUGINS_DIR` and `CHECKSTACK_DATA_DIR` at `~/.cache/checkstack/dev/<checkout>/<namespace>/` (or `XDG_CACHE_HOME`) unless they are set. Both folders are caches rebuilt from the database on boot, so nothing is lost; the old `core/backend/runtime_plugins` and `core/backend/.data` folders in a checkout can be deleted.
+  - `devStatePaths` / `devStateEnvDefaults` in `@checkstack/backend-api/dev-state` compute those folders.
+  - The PR preview uses its own namespace folder for both, and seeds its script-package store from the dev instance's actual store (it looked in `<repo>/.data`, where the dev backend never wrote). `--wipe` removes the preview's folder.
+
+- fe5dedc: A plugin that was renamed keeps its data.
+
+  `previousPluginIds` never worked: the plugin started with empty tables next to its old ones. The old tables, their migration history, the stored settings and what roles and teams were granted now move to the new id automatically, on the next start or when the new version is installed. Where an earlier version already created an empty set of tables, it is put aside and the old data is used. Nothing is dropped.
+
+  If both the old and the new id hold data, nothing is changed and the plugin keeps running. Administrators see a banner with two buttons to choose which data to use; the other data stays in the database.
+
+  For plugin authors: ids that other plugins store about yours (strategies, actions, source types, widgets) are not renamed. Keep them stable.
+
+- fe5dedc: Opening Home or a notification page no longer reads the stored channel settings one row at a time. The notification pages made about 50 database reads (the enabled flag, the settings, the layout and the person's own choice, once per channel, some of them twice); they now make one or two. Nothing changes for operators: the stored rows, their versions and the answers are the same, and the upgrade needs no action.
+
+  Plugin authors: `ConfigService` has a new `getMany({ entries })` that reads several rows of one shape in a single query and answers what `get` answers for each. A test double that implements `ConfigService` by hand needs the method too (`createMemoryConfig` from `@checkstack/test-utils-backend` has it). Use `getMany` wherever a page needs one row per item of a list.
+
+- fe5dedc: Searches match `_` and `%` literally. Name searches in the command palette,
+  pickers and lists treated them as wildcards (a search for `a_b` also found
+  `aXb`). `@checkstack/backend-api` now exports `escapeLikePattern`,
+  `containsPattern` and `prefixPattern`, and every LIKE search uses them.
+- fe5dedc: The AI dry run now validates the opaque plugin configs a contract carries. `integration.createConnection` / `updateConnection`, `notification.updateDeliveryStrategy`, `auth.updateStrategy` and `telemetry.createSource` / `updateSource` mark their config with `registryConfig`, and the owning backends contribute a validator through the new `configRegistryValidatorExtensionPoint` (`@checkstack/backend-api`). A drafted config is checked against the provider, strategy or source type schema before the confirm card, and every issue (unknown type, unknown field, wrong type, out-of-range value) comes back at once with its path and a fix. New exports: `integrationProviderRegistry`, `notificationStrategyRegistry`, `authStrategyRegistry`, `telemetrySourceTypeRegistry`.
+- fe5dedc: Jobs that share a worker can be told apart. The list of jobs shows what each schedule works on: "Sync from Git: acme/platform", "Run a health check: API uptime on Checkout (Production)", the automation a schedule starts, and the telemetry source it reads.
+
+  A worker with one schedule per record names them with the new optional `nameSchedules` of `env.registerWorker`.
+
+- fe5dedc: GitOps repository provider types are a registry. GitHub and GitLab are built in, and a plugin can add a provider type through `gitopsProviderTypeExtensionPoint`. Each type brings its own config form, served by the new `listProviderTypes` procedure. The provider editor renders that form:
+
+  - the sync interval is a duration field (at least 1 minute);
+  - the access token is a write-only secret you can keep, replace or clear;
+  - errors show inline on their field.
+
+  `createProvider` and `updateProvider` take `{ type, config }` and `{ id, config }`. The config is validated against the type's form (also in the AI dry run), and an update replaces the whole config, so a cleared optional field is actually cleared. `listProviders` reports `hasAuthToken`.
+
+  The provider `type` column becomes text through a forward-only migration; stored values are unchanged.
+
+  `gitops-common` adds `toGitOpsSpec`, which derives a GitOps kind's spec schema from the form that also drives the editor and the contract. `backend-api` adds `configValidationError`, a `BAD_REQUEST` error whose issues the frontend maps onto form fields.
+
+- fe5dedc: Add `resolveCallerReadScope({ context, rule })`, the caller's read scope for one access rule (the same verdict as the `listFilter` middleware), for handlers that filter across several resource types. Add `runDeclaredProcedureEffects` / `runDeclaredEffects` and the `WriteCaller` type, so a shared write function called outside the RPC pipeline (GitOps) runs a procedure's declared `emits` and `deletes` exactly once; the RPC middleware uses the same routine.
+- fe5dedc: GitOps manifests now use `apiVersion: checkstack.dev/v1`, and the part before the `/` is the **namespace** of a kind. Objects are identified by namespace, kind and `metadata.name`, so a plugin's kind can reuse a name such as `System` without colliding with Checkstack's. Every reference names the `apiVersion` of its target.
+
+  The former spelling (`checkstack.io/v1`, `checkstack.io/v1alpha1`, or a reference without `apiVersion`) is deprecated. Objects that are already synced keep syncing without a change and show a warning that names each place and what to write. New objects written that way are rejected by the sync, **Validate YAML**, `gitops.validateManifest` and the AI tools. An object that has synced in the current form is held to it.
+
+  Existing data is migrated automatically. A kind outside Checkstack's namespace shows its namespace in the UI and has its JSON Schema at `/api/gitops/v1/schemas/<namespace>/<Kind>.json`.
+
+  BREAKING CHANGES:
+
+  - A reference is `{ apiVersion, kind, name }`; `entityRefSchema` and `extractEntityRefs` require `apiVersion`.
+  - `entityRefTo(kind)` is now `entityRefTo({ apiVersion?, kind })`.
+  - `ReconcileContext.resolveEntityRef` requires `apiVersion`; pass the reference's own.
+  - `CHECKSTACK_API_VERSION` is `checkstack.dev/v1`.
+  - A third-party plugin cannot register a kind in `checkstack.dev`, `checkstack.io` or a subdomain of them. Use a domain of your own. Its kind names no longer have to differ from Checkstack's.
+
+- fe5dedc: Shutdown hooks accept `phase: "quiesce"` (runs after the server stops listening and before the request drain, to stop intake or end long-lived streams). New `runOnce` helper to share one idempotent stop function between a shutdown hook and a cleanup handler, and `trackSubprocess` / `killTrackedSubprocesses` so script sandbox children are killed when the process exits. `WsConnection.close` takes an optional close code and reason. The ESM and shell script runners now track their child processes.
+- fe5dedc: Add `env.registerShutdownHook({ name, run, timeoutMs? })` so a plugin can flush buffered state and stop timers when the backend shuts down on SIGTERM/SIGINT. Hooks run in reverse dependency order with a per-hook timeout and error isolation; `run` receives an `AbortSignal` and the deadline.
+- fe5dedc: Add strategy templates: ready-made starting points for a new health check.
+
+  A strategy declares `templates` (`StrategyTemplate`: label, description, icon, optional config and the collectors to start with, and an optional `featured` position). Every built-in strategy ships one; the featured ones are Website or API (HTTP), Port (TCP), Database (PostgreSQL), TLS certificate, TypeScript script and Shell script.
+
+- fe5dedc: Team channels now receive notifications about automations, telemetry sources, the queue, GitOps providers and script packages. Each of these targets registers a read-access resolver: automations and telemetry sources are team-scoped (the global read rule, a grant, or the team's own grant), the others are rule-gated (the read rule for people, a vouching manager for teams). Before, team channels failed closed on them and never got those notifications.
+
+  The notification resource access extension point, `principalKey` and the generic `createRuleGatedAccessResolver` / new `createResourceGatedAccessResolver` now live in `@checkstack/backend-api` (re-exported from notification-backend), so plugins below notification-backend can register without a dependency cycle.
+
+- fe5dedc: Pick a Slack or Discord team channel from a list.
+
+  - `NotificationTeamDestination` gains `canList({ strategyConfig })`; the picker is offered only when the strategy can list with its current config. A list option now fills `Partial<TTeamAddress>`, merged into what the manager typed. A failing `list` shows an empty picker instead of an error.
+  - Slack: with the admin's bot token (`channels:read`, `groups:read`), team managers pick a channel from the workspace's list. A team address may now be a channel only; the bot posts to it (alerts, threads and digests).
+  - Discord: new optional admin fields **Bot token** and **Server ID**. Team managers pick a text or announcement channel from the server's list and the bot posts there (alerts, resolution edits and digests).
+  - Read-only team members no longer receive the stored team channel address.
+  - Microsoft Teams does not serve team channels (Graph cannot post to a channel as an application); use the Webhook channel with a Teams Workflows webhook.
+
+- fe5dedc: Additive: NotificationStrategy gains optional sendDigest and interactions, payloads gain thread and interactive, results gain threadRoot; adds the notificationAcknowledgeActionExtensionPoint and coreServices.rpcClientAsUser.
+- fe5dedc: Honors the vendor's rate-limit retry hint on HTTP 429. `parseRetryAfter` in `@checkstack/backend-api` reads a vendor JSON body (Discord `retry_after`, Telegram `parameters.retry_after`) or the `Retry-After` header (seconds or HTTP date), clamps it to 1 second to 1 hour and defaults to 60 seconds. `postJson` returns it as `retryAfterMs` on a 429, and the Slack (webhook and bot), Discord, Microsoft Teams, Webex, Pushover, Telegram, Gotify and webhook strategies pass it on as `NotificationDeliveryResult.retryAfterMs` so the queue waits as long as the vendor asked.
+- fe5dedc: `NotificationPayload` gains `urgency` (`"normal"` | `"page"`) and `callFlowId`. A page is never held for quiet hours or digests; the voice channel reads `callFlowId` to pick its call flow.
+- fe5dedc: Render notifications natively and safely on every channel from one shared model.
+
+  - `NotificationPayload` gains optional `fields`, `source`, `timestamp` and `imageUrl`. `toRichNotification` and the escaping helpers in `@checkstack/notification-backend` validate and bound them once.
+  - Discord: severity-coloured embed, linked title, fields, footer, timestamp and `allowed_mentions` none.
+  - Slack: Block Kit with fallback text and neutralised `<!channel>`.
+  - Teams: Adaptive Card with facts and an action button.
+  - Telegram: HTML parse mode, bold title, severity emoji, inline link button, previews off, 4096 limit.
+  - Email: facts table, source / time line, image, http(s)-only links, safe `From` and subject headers, full plain-text part.
+  - Webhook: additive optional `source`, `fields`, `occurredAt`, `imageUrl` (version stays 1).
+  - Pushover, Gotify, Webex, Backstage: same content within each service's limits.
+
+- fe5dedc: Answers of other servers are limited in size: 32 MiB by default in every shared
+  client, with a larger limit for a Backstage catalog and package metadata. New
+  `boundedFetch` and `createBoundedFetch` in `@checkstack/backend-api`.
+- fe5dedc: Answers from other servers are read up to a size limit, so a large answer
+  cannot exhaust the server's memory. The webhook action records only the start
+  of an answer. New `withBoundedBody` and `readTruncatedText` helpers.
+- fe5dedc: Platform-wide TLS trust and proxy for outbound requests: `setOutboundTrustProvider` / `resolveOutboundCa` add configured certificates to the system roots on every HTTPS request of the guarded fetch (including its pinned transport) and `createExternalFetch`; `installGlobalFetchTrust` does the same for the process-wide `fetch`; `setOutboundProxyProvider` lets `createExternalFetch` use the proxy configured in the UI when no proxy is passed (the `HTTPS_PROXY` environment stays the fallback). `resolveEgressProxy` is exported. `env.registerSettings` takes a `beforeChange` hook (patch, stored value, caller, request context) to authorize or validate an update before it is stored.
+
+  Behavior note: `createExternalFetch` without an explicit `proxyUrl` / `noProxy` now uses the proxy configured in Settings > Outbound network before falling back to the `HTTPS_PROXY` environment.
+
+- fe5dedc: Porcelain email and notification chrome. `wrapInEmailLayout` now renders an ink header with the Checkstack mark (or the admin logo) and an outlined importance label (info neutral grey, warning degraded, critical down), a flat surface card on the warm ground background with a 1px border (no grid pattern, no shadow), cobalt links and one ink call-to-action button (still overridable with `primaryColor` / `accentColor`). Affected subjects show a status glyph shape plus the status word ("Up", "Degraded", "Down", "No data") instead of a coloured dot. New exports: `EMAIL_COLORS`, `EMAIL_IMPORTANCE_BADGES` and `EMAIL_SUBJECT_STATUS`.
+
+  The SMTP layout's default button colour is now ink (`#17191C`), and a stored value equal to the old blue default (`#3b82f6`) is treated as not customised, so existing installs move to ink too; a custom brand colour is kept. Slack attachment colours use the Porcelain status hexes: info `#575C64` (neutral grey, was blue), warning `#B56A00`, critical `#C42A1C`.
+
+  Upgrade notes (not a breaking change to any package API):
+
+  - `wrapInEmailLayout` (`@checkstack/backend-api`) renders a different layout: every email and notification mail changes look (ink header, flat card, ink call-to-action button). Anything that matches on the old HTML or inline colours must be updated.
+  - `@checkstack/notification-smtp-backend`: the default button colour is now ink (`#17191C`); a stored button colour equal to the old blue default (`#3b82f6`) is treated as not customised and also becomes ink. A custom brand colour is kept.
+  - `@checkstack/notification-slack-backend`: attachment colours changed to the Porcelain status hexes (info `#575C64`, warning `#B56A00`, critical `#C42A1C`).
+
+- fe5dedc: Pages, static files and well-known documents send security headers and refuse to be framed by other sites.
+
+  Public status pages, custom domains and wall links can still be embedded. A plugin can allow framing for its own public pages with `publicPathExtensionPoint.allowFraming`.
+
+- fe5dedc: The built-in trigger consumer, the health-check executor, the rollup consumer and the telemetry pull worker and reconcile job are registered through `env.registerWorker` / `env.registerJob` with their historic queue and group names pinned. `backend-api` exports `WorkerRegistrar`; `test-utils-backend` adds `createWorkerRegistrar`, `stubRpcClient` and call capture on `createMockRpcClient`. Dependency mutations declare `meta.emits`.
+- fe5dedc: Sentence-case the backend-registered display names that users see: automation trigger, action and event names ("Create incident", "System created"), health-check strategy, collector and chart metric names ("Avg response time"), access-rule descriptions, notification group titles and email action labels. The fallback label for an unannotated collector field is sentence case too. The public status page hero and status rows show the status as glyph plus word instead of a coloured stripe or tinted fill. A new unit test (`scripts/check-display-name-case.test.ts`) fails when a backend registers a Title Case display name.
+
+  Upgrade notes (not a breaking change to any package API):
+
+  - display text only; ids, keys and stored values are unchanged. Anything that matches on the old display text (for example automation action names such as "Create Incident", collector names or chart labels) must use the sentence-case text.
+
+- fe5dedc: Problems contract frozen for 1.0: object arguments, versioned stored shapes, one verb per extension point and a durable system-deleted hook.
+
+  BREAKING CHANGES:
+
+  - New package `@checkstack/problems-backend-api` carries the contributor contract; `@checkstack/problems-backend` no longer exports `problemsExtensionPoint`, the handle and notify types or `deferProblemKind` (no re-export). Import them from `@checkstack/problems-backend-api`. `problems-backend` keeps only its `/testing` harness.
+  - `problemsExtensionPoint` (four verbs) is split into `problemKindExtensionPoint`, `problemLinkTypeExtensionPoint` and `problemMuteSourceExtensionPoint`, each with the single verb `register`: `register({ kind, notify })`, `register({ linkType, onProblemEvent })`, `register({ source })`.
+  - `provideSystemDeletions` and the registry seam behind it are removed. Problems subscribes to the new durable `catalogHooks.systemDeleted` hook.
+  - `defineProblemKind({ plugin, ... })` and `defineProblemLinkType({ plugin, ... })` take one object (the plugin metadata was positional). `key` and `evidence` are `Versioned` (wrap the old zod schema in `new Versioned({ version: 1, schema })`); `label`, `description` and the link type label and mute source `noun` are `Text`. New optional `dedupeKey(key)` override documented as stable for the life of a kind; the default stays the canonical JSON of the key, so stored dedupe keys are unchanged.
+  - `ProblemKindHandle.findActiveMany` returns a `Map` keyed by dedupe key instead of an index-aligned array, and the handle gains `dedupeKeyOf({ key })`.
+  - `deferProblemKind({ kind, notify, limits })` and `registerOn({ extensionPoint, logger })` take objects. The test harness: `createInMemoryProblems({ kind, notify, now?, defaultFollowerUserIds? })` and `createProblemsTestEnv(...).extensionPointsFor({ pluginId })` returning `{ kinds, linkTypes, muteSources }` (was `extensionPointFor`).
+  - `ProblemKind.key` / `.evidence` are `Versioned` objects: use `kind.key.schema` to parse a current-version value; `ErasedProblemKind` gains `keyVersion`, `evidenceVersion`, `readKey`, `readEvidence` and `migrateEvidence`.
+
+  Also: `catalogHooks.systemDeleted` (`catalog.system.deleted`) and `groupDeleted` (`catalog.group.deleted`) are emitted once per cluster from the entity tombstones; `catalogHooks.environmentDeleted` has the id `catalog.environment.deleted` (the old `catalog.environment.removed` queue is drained too through the new `Hook.legacyIds`); `Hook` gains `version`, `description` and `legacyIds`; `core.plugins.ready` and `core.accessRules.registered` payloads are real serializable schemas.
+
+  Stored data survives: a new migration adds `problems.key_version` and `problems.evidence_version` (default 1, matching every existing kind). A stored key or evidence of an older version is migrated when it is read (notify, the problem page, the trigger payload) and evidence is migrated forward when a report at a newer version arrives.
+
+- fe5dedc: An update changes only the fields it receives.
+
+  Changing one setting of a log, metric or trace stream, an SLO, an anomaly rule, a health-check assignment, a status page theme, the script sandbox policy and several other settings through the API, the assistant or a form could reset fields the caller had not sent to their defaults. Every update now leaves an omitted field as it is, at every depth. Stored data is unchanged.
+
+  For plugin authors: `partialUpdate(schema)`, `mergePartialUpdate({ schema, current, update })` and `wholeValue(schema)` in `@checkstack/common` build and apply an update input.
+
+  BREAKING CHANGES:
+
+  - `defineSettings` has no `update` mode any more: the update procedure always merges the fields it receives. Remove `update: "merge"` or `update: "replace"`.
+
+- fe5dedc: Push checks platform support: a health-check strategy can declare `capabilities.execution: "push"` (default `"pull"`, so every existing strategy is unchanged).
+
+  - `healthcheck-backend-api`: new `execution` capability with `strategyExecution` / `isPushStrategy`, optional `createObservationClient` and `loadLastObservation` on a strategy, and the `healthcheckServices.pushRunRecorder` service (`PushRunRecorder`) through which a push plugin records a received call or a synthesized missed call as a run.
+  - `healthcheck-backend`: the executor, the schedule reconciler (which now takes the strategy `registry` and cancels a stale job), adaptive timeouts and the slow-check classifier skip push strategies; a satellite assignment of a push check is refused with a clear message (associate, create-and-assign, check defaults); "Test now" grades the last received call instead of probing; the run recorder reuses the shared post-run path and can stamp a run at its deadline.
+  - `backend-api` and `backend`: `rpc.registerHttpHandler({ handler, mount: { segment, secretPathSegments }, maxBodyBytes })` mounts a handler at a short, stable `/api/<segment>` path that does not carry the plugin id. It runs before platform authentication, never shadows a plugin, is never served on a custom public domain, may declare a body limit below the platform default, and has its secret path segments redacted from request logs.
+  - `healthcheck-frontend`: the check editor hides the location pickers and the check interval for a push check.
+
+  - `healthcheck-backend-api`: collectors can set `defaultRulesWhenUnruled` so an entry with no rules is graded by the contract defaults on every path; strategies can implement `expectedIntervalSeconds`, which the platform stores as a push check's `intervalSeconds`. `PushRunRecorder` calls take an `idempotencyKey` and report `duplicate`.
+  - `healthcheck-backend`: new nullable `health_check_runs.idempotency_key` (unique where set; migration 0028, existing rows untouched) so a retried or recovered push run records once; push runs carry the source label "Push".
+
+- fe5dedc: An optional secret that was never saved no longer reads as "stored" on an edit page. Each read view now lists the secret fields that really hold a value, and only those are kept when a secret input is left blank. `@checkstack/backend-api` exports `storedSecretFieldsOf`.
+
+  Contract additions: `storedSecretFields` is a new field on the integration connection view, on `getDeliveryStrategies`, on `getStrategies` (sign-in methods) and on the storage adapter info; `storedAddressSecretFields` is new and required on a team channel.
+
+- fe5dedc: Plain-language pass over automation, integrations, notifications, the assistant, on-call and voice, from the pre-release visual QA.
+
+  - Phone providers (SIP, Twilio) and the OpenAI-compatible connection are grouped into sections with plain labels and help; protocol fields sit under "Advanced". Settings validation messages are plain sentences.
+  - Notification channel setup shows the real Acknowledge button address with a Copy button instead of a plugin-id placeholder. Failed sends use one shared wording (`egressErrorText`), so a DNS or connection failure never reaches a person as `getaddrinfo ENOTFOUND`.
+  - Email: the SMTP username is a plain field instead of a masked secret. A data migration (version 3) decrypts the stored username; nothing is lost. `@checkstack/backend-api` exports `withDecryptedField` for such migrations.
+  - Automation run detail: readable timestamps, no `trigger.payload` or step-id jargon, a breadcrumb that names the automation. Editor summaries read as sentences.
+  - On-call: unified timeline order and time format, readable time zones, clearer escalation labels, the page notification says "View on-call page" and never falls back to a raw system id.
+  - Voice: call script preview describes steps in words, "step" replaces "node", settings sections are reachable through tabs.
+  - Assistant: labeled change mode, a "Connect an AI provider" action when no connection exists, "Assistant skills" title.
+  - American English throughout ("canceled", "organization", "behavior").
+
+- fe5dedc: Move the registration-recording proxy to `@checkstack/backend-api/recording-proxy`, so both `checkstack-scripts doctor` and `createTestPlugin` use one copy without a package cycle. Scaffolded common and frontend packages get a `test` script.
+- fe5dedc: A failed health-check run now explains itself.
+
+  - Each check item has its own name. `CollectorStrategy.describeInstance` names one instance from its config and result (`GET https://api/health`, `“Player <*> joined the game” pattern`, `A example.com`, a script's first comment), implemented by every multi-instance collector. Items that would still read alike are numbered. Tabs, rule groups, the headline and the AI run tools use these names.
+  - Rules are said in field labels, attributed to their item: `“Player <*> was kicked from the game” pattern: occurrences 1, expected less than 1`. New `explainRun` (healthcheck-common) builds the headline, item names and rule texts; `getRunById` and `getDetailedHistory` return it as the optional `explanation` field, and the run list rows and the rule filter use it.
+  - The run detail groups rules under their check item when a check has several; a click on the item or a rule selects that item's tab. The headline wraps instead of being cut off.
+  - The pattern-occurrence collector records the evidence: `pattern`, `lastMatchedLine` (credentials redacted, at most 500 characters) and `lastMatchedAt`. The pattern-metric collector records `pattern`. Older runs still parse and render.
+  - Run-list rows no longer show a bare "None" for a run without an environment.
+  - The result viewer's filter box appears only for a large or nested result.
+  - New helpers: `ruleFailureClause` and `expectedPhrase` (common), `quoteInstanceValue`, `firstScriptLine` and `urlForInstanceName` (backend-api).
+
+- fe5dedc: Fix runtime frontend hot-load after a plugin install or uninstall. The backend used to forward `PLUGIN_INSTALLED` / `PLUGIN_DEREGISTERED` only for plugin ids ending in `-frontend`, but the install hook fires only for backend packages (never for a bundle's frontend sibling) and carries package names, so no browser ever loaded a runtime plugin without a reload, for a single-package plugin or a three-package bundle, and the uninstall signal carried a package name where the registry expects a plugin id.
+
+  Now the decision comes from the shared `plugins` row (`checkstack.type` `frontend` or `plugin` on a runtime-installed package), not a name suffix, so every pod agrees. `pluginInstalled` is emitted by `hydrateAndLoadPlugin` for every package that is loaded or serves a frontend remote, and both hooks carry `hasFrontendRemote`. The signals carry the package name, the browser loads by package name and remembers which plugin id each remote registered so it can unload by package name.
+
+  BREAKING CHANGES:
+
+  - The `PLUGIN_INSTALLED` and `PLUGIN_DEREGISTERED` payload is `{ packageName }` instead of `{ pluginId }`.
+  - The frontend loader's `unloadPlugin` takes `{ packageName }` instead of a plugin id.
+
+- fe5dedc: Load the new code when a runtime plugin is reinstalled at another version, without a restart or a page reload.
+
+  - Every runtime install unpacks into its own store directory under `runtime_plugins/.store/`, linked from `runtime_plugins/node_modules/<package>`. The backend imports a runtime plugin through the link's real path, so a reinstalled version (and its own dependencies) is a fresh module instead of the cached old one. Unreferenced store directories are pruned.
+  - Frontend remotes are built and served under a versioned base, `/assets/plugins/<package>/@<version>/` (`pluginAssetBase` / `parsePluginAssetPath` in `@checkstack/common`). The unversioned path still serves remotes built before this change; a version that is no longer installed gets a 404.
+  - `/api/plugins`, the inlined boot list, the `pluginInstalled` hook and the `PLUGIN_INSTALLED` signal carry the installed `version`. `remoteEntryFor` and `loadSinglePlugin` take it, and the loader replaces an already registered remote (`registerRemotes(..., { force: true })`).
+  - Usage-report error fingerprints drop the version segment, so a release keeps the same fingerprint.
+  - `defineFederationRemote` builds a remote with that versioned base (from the plugin's `package.json` version). The helper it uses imports no other workspace package, so a plugin's `vite.config.ts` still loads.
+  - `getLazyContribution` caches a component per loader, not only per id, so a page of a reinstalled plugin renders the new version instead of the component cached for the old one.
+
+- fe5dedc: Scripts and browser checks work on hosts with AppArmor (Ubuntu, Debian).
+
+  - Docker's default AppArmor profile denies the mounts the script sandbox makes, so every script run failed with "bwrap: Failed to make / slave: Permission denied". The compose files, the Kubernetes example, the installation guides and the start command of a new satellite now set `apparmor=unconfined`. It changes nothing on other hosts.
+  - Checkstack builds the sandbox once at startup instead of only checking whether namespaces can be created. If that fails, the log and the refused run say why and which setting is missing. With "Run the script anyway", scripts now run on such a host too; they failed before.
+
+  An installation that runs scripts on such a host needs the new line in its own compose file or start command.
+
+- fe5dedc: Fix: `catalog.updateSystem` ignored `description: null` and `metadata: null`, so those fields could never be cleared although the contract says null clears. Null now clears (description to empty, metadata to `{}`) and an omitted field still leaves the value unchanged; `catalog.updateGroup` clears `metadata` the same way. New `resolvePatchField` helper in `@checkstack/backend-api` keeps the three states apart, and a repo-wide guard fails on a handler that collapses an input null into undefined. The delete docs now say deletes are idempotent (a success does not prove the system existed) and list what reacts to a deleted system.
+- fe5dedc: A configuration saved before a limit was tightened keeps working and can be saved again. Before, a health check whose timeout was above the new 10 minute limit failed every run after the upgrade, and other over-limit settings logged "save the config to fix" on every read while the save was refused.
+
+  - A limit applies to new values only. A run, a delivery and an automation step use the stored value; an edit is refused only for the field that was changed to something above the limit. The same holds for a manifest in a Git repository that nobody touched.
+  - New in `@checkstack/common` (and re-exported by `@checkstack/backend-api`): `parseConfigUpdate`, `isUnchangedStoredValue`, and `Versioned.validateUpdate`, `validateStored` and `parseStrictUpdateAssumingV1`. `parseStoredConfig` also tolerates a stored fraction of a field that is an integer now.
+  - `prepareConfigSubmit`, `useConnectorSetup` and `useSchemaFormSections` in `@checkstack/ui` take the saved config as `stored`.
+  - `validateDefinition` takes an optional `automationId`, the automation being edited.
+
+- fe5dedc: Scripts, pipelines and SDK clients written for Checkstack 0.x keep working. The unversioned paths (`/api/<plugin>/...`, `/rest/<plugin>/...`) answer the way 0.x did: a renamed procedure is still found, a renamed input field is still understood and a response still holds the fields it had. A procedure whose feature is gone answers `410` with what to use instead. The versioned paths (`/api/<plugin>/v1/...`) are unchanged.
+
+  - New in `@checkstack/backend-api`: the `LegacyApi` type with `legacyRename`, `legacyInputFields`, `legacyBareId`, `legacyOutput`, `legacyWholeList` and `legacyGone`, passed as `rpc.registerRouter({ router, contract, legacyApi })`.
+  - A test compares the recorded 0.149.0 contracts with the current ones, so a difference cannot ship without a translation.
+
+- fe5dedc: An upgrade finishes on its own when the database stalls for a moment while the new version starts. Converting stored automations, moving secrets into the secret store, turning subscriptions into follows and similar one-time steps were given up on the first error and only tried again at the next restart. They are now repeated in the background until they succeed.
+
+  - New `runUpgradeStep` in `@checkstack/backend-api` for plugins that upgrade data in `afterPluginsReady`.
+  - Copying team access to telemetry sources no longer skips a source for good when it failed once.
+  - Encrypting secrets that an older release stored in the clear (GitOps providers, telemetry sources, connection backups, channel, storage and voice settings) is one of these steps. `healStoredConfigs` now throws at the end when a config could not be read for another reason than its content.
+  - Deciding which data an installed plugin continues with (after a rename, or when a built-in plugin has its id) is tried again for up to 21 seconds before the plugin's migrations run. When it keeps failing, the plugin does not start and its data is untouched.
+  - An installed plugin written for 0.x that fails to start is part of the notice administrators see after the upgrade, also when it declares no supported release. `registerHttpHandler(handler, path)` from 0.x is refused with the new form instead of failing every request.
+  - A plugin whose id a built-in plugin took over keeps its configs as well as its tables, and gets both back with a version that has an id of its own.
+  - Errors of the config store and the old API are recognized across two copies of `@checkstack/backend-api`, as they appear when an installed plugin brings its own.
+
+- fe5dedc: Keep team-private incidents and maintenances out of every per-system read. `getIncidentsForSystem`, `getBulkIncidentsForSystems`, `getMaintenancesForSystem`, `getBulkMaintenancesForSystems`, the system hub's situation and activity, and the published status page widgets (list and detail) now drop a private incident or maintenance the caller cannot read. Before, the system gate let any reader of an attached system, anonymous visitors of the public endpoints included, receive it in full.
+
+  `@checkstack/backend-api` adds `filterReadableObjectIds`, `keepReadableObjects` and `keepReadableObjectsByKey`: batched, fail-closed filters with the same decision as the `{ by: "id" }` gate, for objects reached through another gate.
+
+- fe5dedc: Add the `coreServices.rateLimiter` core service: a fixed-window limit shared by every pod (`take({ key, max, windowMs })`), backed by the same atomic Postgres upsert as the verification-code limits, namespaced per plugin and failing closed. `createFakeRateLimiter` in `@checkstack/test-utils-backend` stands in for it in unit tests.
+
+  The health check "Test now" limit (10 per user per minute) now uses it, so concurrent requests on several pods can no longer exceed the limit (the cache-based counter was a non-atomic read-then-write).
+
+- fe5dedc: Limit two lists to what the caller can read.
+
+  - `anomaly.listAnomalyRules` lists per-system exceptions and open anomaly counts only for systems the caller can read; a check listed only because of an unreadable system is omitted.
+  - `listStreamsForPicker` (log, metric and trace streams) lists only the streams the caller can read; team-private streams no longer appear for a global reader without a team role, and a creator-only caller gets an empty list.
+
+  `@checkstack/backend-api` adds `resolveCallerReadScope({ context, rule })`, the `listFilter` read scope for handlers gated another way (e.g. `{ by: "type" }`).
+
+- fe5dedc: New `env.registerServiceFactory({ ref, factory: ({ consumer }) => service })` for a plugin-provided service that is bound to each consuming plugin (the way the logger and the event bus are bound). The storage platform uses it so the namespace a plugin registers belongs to that plugin.
+- fe5dedc: App shell follow-ups.
+
+  - Starred rows can be reordered by dragging a handle or by keyboard (Space, arrow keys, Space); rows jump instead of sliding under reduced motion.
+  - Starred and Recent systems show a status glyph (health-check plugin, `NavItemDecoratorSlot`). (Not breaking, new in 1.0: `NavItemDecoratorContext` gained a required `siblingIds` field; one shared bulk read serves every row.)
+  - The command palette lists Recent first when the query is empty (new `PaletteResultsSlot`, filled by the navigation plugin).
+  - The right panel opens as a sheet on narrow screens, and a panel can declare `accessRule` in its `ShellRightPanelSlot` metadata; the Assistant toggle, shortcut and panel now appear only for users who may use the assistant.
+  - `listStarred` and `listRecent` only return resources the caller can still read (read access is checked per resource type through the new `ResourceResolver.readAccessRuleId`). (Not breaking, the navigation plugin is new in 1.0: resource items whose type has no registered resolver, or whose resolver sets no `readAccessRuleId`, are no longer returned. Catalog systems, dashboards, incidents and maintenances set it.)
+  - Removed duplicated "Back to ..." / "All ..." links that repeated the breadcrumb on the log, metric and trace stream detail pages, provider connections, automation edit and run detail.
+
+- fe5dedc: Sign-in methods get a setup page each. Settings > Sign-in > Sign-in strategies is now a list of compact rows (icon, name, Enabled / Disabled / Not configured badge, how many accounts signed in with it, and a Set up or Edit link) instead of expandable cards with long inline forms. Each method opens `/settings/sign-in/strategy/<id>`, built on the shared connector setup kit: a collapsible "Before you start" section with the method's setup steps and the URLs to register at the identity provider (GitHub callback URL, SAML ACS and metadata URLs) with copy buttons, the method's settings in sections, a Test section and a Status switch that explains a disabled method cannot be used to sign in. Saving still refuses a change that would leave no administrator with a working sign-in method, and says so in full next to the Status switch.
+
+  - `@checkstack/auth-common`: new `auth.testStrategy({ id, config? })` procedure returning `{ ok, message, details?, durationMs? }`. It tests a DRAFT configuration without saving it (a blank secret uses the stored one) and has the same authorization as `auth.updateStrategy` (`auth.strategies` manage, global). `auth.getStrategies` now also returns `userCount` (one grouped query), `setupUrls` and `testable` per strategy. New settings sub-route `strategyEdit`.
+  - `@checkstack/backend-api`: `AuthStrategy` gains optional `test({ config })` (check a draft against the real system; resolve `ok: false` for a transport or handshake failure) and `setupUrls({ baseUrl })` (the URLs to register at the identity provider), plus the `AuthStrategyTestResult` and `AuthStrategySetupUrl` types.
+  - `@checkstack/auth-ldap-backend`: the test connects, binds with the service account and runs the user search once, reporting how many entries matched (never their data). Entry point: `testLdapConfig`.
+  - `@checkstack/auth-saml-backend`: the test fetches the IdP metadata URL fresh (or parses the pasted metadata, or checks the manual URL and certificate) and reports the entity ID and signing certificate expiry; an expired certificate fails. The ACS URL now comes from one shared helper used by the sign-in and the setup page. Entry point: `testSamlConfig`.
+  - `@checkstack/auth-github-backend`: the test checks the client ID and secret format only and says so (GitHub cannot verify them without a sign-in). Entry point: `testGithubConfig`.
+  - `@checkstack/ui`: `useConnectorSetup` / `ConnectorSetupLayout` accept `leadSections` and a `lead` slot for sections that come before the schema's (such as "Before you start").
+  - `@checkstack/auth-frontend`: the old expandable `AuthStrategyCard` is removed. It was an internal component, not part of the package's public API.
+
+- fe5dedc: Speech library: whisper models use the one library mechanism, the init-container prefetch runs the platform's own code, files can be uploaded for air-gapped installs, and whisper-cli is portable and fast.
+
+  BREAKING CHANGES:
+
+  - The RPCs `getSpeechRecognition`, `enableSpeechRecognition` and `removeSpeechModel` and their schemas (`SpeechRecognitionSettings`, `SpeechModelInfo`, `SpeechInstances`, ...) are removed. Install, switch and uninstall a whisper model with `installSpeechEntry({ entryId: "whisper-cpp", variantId })` and `uninstallSpeechEntry`; the model state is the ordinary per-server state of the `whisper-cpp` entry.
+  - `installSpeechEntry` input `modelId` is renamed `variantId`.
+  - `SpeechLibraryEntry` gains `variants` (installs exactly one of several artifacts); `SpeechLibraryEntryStatus` gains `variants`, `files` and `engineProblem`.
+  - The old model store, its `speech-model.selected` config row, the `speech-pod.<pod>` report rows and the `<dataDir>/voice/models` folder are gone. Existing installs keep working: at the first start the selected model is imported as an install row (`speech_installs`), and a model file already on a server's disk is re-hashed and kept, so it is not downloaded again.
+  - `bun run core/voice-backend/src/library/prefetch.ts` is replaced by `bun run core/voice-speech-prefetch/src/main.ts`, which needs `DATABASE_URL` (and `ENCRYPTION_MASTER_KEY`) like the app.
+
+  What is new:
+
+  - **Upload for air-gapped installs**: "Install without internet access" on a library card lists the pinned files; each upload is streamed (`PUT /api/voice/speech-upload/<entry>/<sha256>`) into the shared `voice-speech` storage, checked against the pinned SHA-256 and size (a mismatch stores nothing) and then installed by every server with no network. Needs large-file storage (the page points to Settings > Storage) and the voice provider manage rule.
+  - **Prefetch uses the real platform code**: the init-container command runs the app's reconciler with the saved outbound network settings (mirror rules, proxy, trusted certificates), the shared storage and the database lease, for every installed entry including whisper models.
+  - **Download lease fix**: the lease compared its `timestamp without time zone` expiry with SQL `now()`, so on a server not on UTC a fresh lease looked expired and two pods could download the same file. It now binds the instant. Integration test against Postgres in `Europe/Berlin` and a repo guard against `now()` comparisons.
+  - **whisper-cli performance**: built with runtime CPU feature dispatch (`GGML_BACKEND_DL` + `GGML_CPU_ALL_VARIANTS`) instead of a baseline-only build: about 25 to 35 percent faster on arm64, portable to old CPUs.
+  - **Platform**: `registerHttpHandler(handler, path, { maxBodyBytes })` lets one route accept a large streamed body (every other route keeps the default, host ceiling `CHECKSTACK_MAX_UPLOAD_BYTES`, default 2 GiB); `decryptConfigSecrets` is shared by the config service and headless readers; `createHeadlessStorageService` builds the storage service outside the plugin host.
+
+  State and scale: the desired state (`speech_installs`), per-pod status and the lease are Postgres rows; the model file is per pod by design (the file whisper opens), "ready" is derived from the verified file on that pod, and with large-file storage it is downloaded once and shared.
+
+- fe5dedc: Upgrade safety of the 1.0 config bounds, and paging for the GitOps status lists.
+
+  - `@checkstack/backend-api` exports `parseStoredConfig({ schema, data, onBoundViolation })` and `Versioned.parseStoredAssumingV1({ rawData, onBoundViolation })`. Bounds enforce on WRITE; a READ of a stored config that only violates bound-type issues (`too_big`, `too_small`, string format or regex) keeps the stored value, still applies defaults to the rest, and reports the field paths once. Any other issue still throws.
+  - `ConfigService.get` (auth strategies, integration connections, notification channels, queue and cache configs) uses it, so a config stored by 0.x that exceeds a tightened bound no longer fails to load after the upgrade.
+  - The health-check run executor (strategy and collector configs) and the telemetry source runner and derive dispatcher read stored configs the same way.
+  - GitOps status page: the Sync errors and Orphaned lists page through their entries (Previous / Next, using `total`) instead of showing only the first 100.
+
+- fe5dedc: `NotificationStrategy` gets an optional `team` field (`NotificationTeamDestination`): a versioned team address, a secret-free `describe`, `toRecipient` mapping the address onto `send()`'s `contact` and `userConfig`, an optional destination picker (`list`) and instructions. Strategies that declare it can serve team channels.
+- fe5dedc: Charts, overviews and health checks no longer show a gap where older data was
+  rolled up into hourly buckets. A window that reaches past the minute retention
+  is answered in hours. A log pattern created by hand counts as new only once a
+  line matched it. `backend-api` adds `withReadSnapshot`.
+- fe5dedc: Deleting a log stream removes everything it owns, also the pattern variable
+  numbers and data that another pod was still writing. Data left behind by earlier
+  deletions is removed automatically. `backend-api` adds `lockParentRow`,
+  `writeWhileParentExists` and `findOrphanedParentIds`.
+- fe5dedc: Integration-test databases now apply plugin migrations exactly as the runtime does (`"public".` references stripped by the shared `prepareRuntimeMigrationsFolder`, now exported from `@checkstack/backend-api`), so a migration that only works at startup can no longer pass or fail differently in tests.
+- fe5dedc: Connections that open their own TLS socket now honor Settings > Outbound network > Trusted certificates. Each of them gets a per-configuration option "Trust Checkstack's certificates" (default on, also for existing configurations through a config migration): the HTTP, PostgreSQL, MySQL, Redis and gRPC health checks, LDAP sign-in (`tlsOptions.trustCheckstackCertificates`) and the SMTP notification channel. With it on the connection trusts the system roots plus the Trusted certificates, read per connection so a change applies without a restart; a failing provider falls back to the system roots. The TLS health check is intentionally excluded.
+
+  `@checkstack/backend-api` exports `resolveOutboundCaIf` and `withTrustCheckstackCertificates`. Config versions: HTTP 3 to 4, PostgreSQL 2 to 3, MySQL 2 to 3, Redis 2 to 3, gRPC 2 to 3, LDAP 5 to 6, SMTP 1 to 2. A new guard (`scripts/outbound-tls-trust-guard.test.ts`) fails when backend code builds TLS options without the resolver.
+
+- fe5dedc: A failed run says what failed, where and why in plain words, also when an older release stored it. A run that could not connect names the address and the cause ("Could not connect to orders-db:5432: connection refused"), and a multi-step request names the step and the field ("Check out: status code 500, expected 200") instead of `steps.check_out.statusCode`.
+
+  New: a collector can put result fields that depend on its settings in words (`describeResult`), and a strategy can say where it connects to (`describeTarget`, answered by `HealthCheckStrategyBase` for the usual field names). `getDetailedHistory` takes `latestFailureOf`: the newest run that did not pass of each listed check, in one read.
+
+- fe5dedc: Add `createExternalFetch` to `@checkstack/backend-api`: a fetch for calls to the public internet that adds no Checkstack auth header, applies a configured egress proxy (falling back to the `HTTPS_PROXY` / `NO_PROXY` environment) and enforces a timeout. `egress-proxy-env` now also exports `noProxyExempts`.
+
+  Fix the usage report leaking a service credential: it was sent through `coreServices.fetch`, which adds the internal service JWT `Authorization` header to the request to the public usage endpoint. It now goes through `createExternalFetch` with the proxy settings read from `@checkstack/outbound-proxy-common`.
+
+- fe5dedc: Contribute opt-in usage reporting metrics (bucketed sizes, health checks by strategy, incidents opened, automation runs, AI tool calls by tool name) through `usageMetricsExtensionPoint`. `backend-api` gains `coreServices.platformInfo` and an unhandled-error listener the backend notifies on genuine 500s; the backend registers the platform info service. Everything is inert unless a platform admin opts in.
+
+  State and scale: counters live in Postgres (usage-reporting-backend), written write-behind in batches; one report per cluster per day from a scheduled queue job.
+
+  Only first-party identifiers leave the installation: counter keys, gauge labels, page ids and error fingerprints that name a third-party plugin are dropped or folded into `other` / `third_party` / `unknown`, error classes are reduced to an allowlist, and `platformInfo.listLoadedPlugins` now returns both backend and frontend plugin rows (`type`). The report schema is versioned (`usageReportSchemas`) so the ingest Worker keeps accepting older versions, `basic.version`, runtime and infrastructure fields are strictly validated, and the unmeasured `nodes` field is removed. The consent level can no longer be changed by an AI agent.
+
+- fe5dedc: Script errors no longer show the temporary scratch path: `scrubScratchPaths` replaces it, `user.mjs` reads "your script", and a syntax error names its line and column.
+- fe5dedc: Add generic verification codes as a platform service, `coreServices.verification`. A plugin issues a 6-digit code bound to the signed-in user, a purpose and a subject (`issue({ userId, purpose, subject, requester, action })` returns `{ challengeId, code, expiresAt, message }`), delivers it itself, and confirms what the user types (`confirm({ userId, purpose, challengeId, code })`). Codes are stored as a peppered HMAC in the new core `verification_challenges` table, expire (default 10 minutes), lock after `maxAttempts` wrong entries (spent atomically in Postgres), are single use, and a re-issue replaces the open code. Issue rate limits (5 per hour per user, 3 per hour per subject) live on the shared platform cache. Every outcome is written to the `verification_events` audit table; an hourly core job sweeps expired codes and events older than 90 days. `buildVerificationMessage` words the message so it names who asked.
+
+  Harden internal JWT verification: internal tokens are now stamped with the `checkstack:internal` issuer, and verification rejects any token that carries an audience, a foreign issuer or no expiry. Tokens minted before the upgrade (no issuer) stay valid until they expire.
+
+  `NotificationContactResolution`'s `user-config` variant gains `fallbackToEmail`, for strategies that can reach a user without the configured field.
+
+- fe5dedc: A notification channel that knows who answered (a phone call placed to the recipient) can resolve an acknowledge handle without a chat-account link: `directAcknowledgeServiceRef` runs the stored action as the handle's recipient, with the same replay protection and access checks as a chat button click. `NotificationSendContext` now carries `notificationId` so a strategy can make its delivery idempotent.
+- fe5dedc: The collector duplicate guard now also covers `updateConfiguration` (excluding the check being edited) and is atomic: collectors may implement `duplicateKey`, and create/update hold a transaction-scoped Postgres advisory lock per key around "check, then write", so two concurrent creates yield one `CONFLICT`. The `pattern-occurrence` collector keys on stream + pattern. No schema change.
+
+  BREAKING CHANGES:
+
+  - `healthcheck.updateConfiguration` now runs the same duplicate guard as create (excluding the check being edited): an update that would make a check duplicate another (log pattern alerts: same stream and pattern) fails with `CONFLICT`. Create and update are serialized per key, so two concurrent creates yield exactly one `CONFLICT`.
+
+- fe5dedc: One alert per log pattern. Collectors may implement `checkDuplicate`; `validateConfiguration` reports it and `createConfiguration` / `createAndAssign` reject a duplicate with `CONFLICT` (editing is only covered by `validateConfiguration`). The new `logstream.listPatternAlerts` procedure looks up a pattern's alerts on the server as the caller, replacing the browser-side filter. The "Alert when this pattern appears" dialog shows and links an existing alert instead of the form, and the bell is hidden for users who cannot create a health check and manage a system. The guidance `logstream.log-pattern-alerts` mentions the duplicate check.
+
+  BREAKING CHANGES:
+
+  - `healthcheck.createConfiguration` and `healthcheck.createAndAssign` now reject a duplicate with `CONFLICT` when the collector reports one (for the log-pattern occurrence collector: a second alert on the same stream and pattern). API clients and scripts that created several identical alerts must handle the error or update the existing check.
+
+- fe5dedc: One durable, cluster-wide deletion contract replaces five ad-hoc callback seams, and the hook contract gains versioning.
+
+  The catalog now emits `catalog.system.deleted` (`catalogHooks.systemDeleted`) and `catalog.group.deleted` (`catalogHooks.groupDeleted`) from the `catalog-system` / `catalog-group` entity tombstones, so every delete path (admin API, GitOps, automation) is covered, once per cluster. Problems, triage, status pages, AI memories and maintenance subscribe with `onHook` in work-queue mode; every subscription is unsubscribed when its plugin is uninstalled. The catalog hook `catalog.environment.removed` is renamed `catalog.environment.deleted` to match its export name (`environmentDeleted`); deliveries queued under the old id are still drained into the same consumer groups.
+
+  `Hook` gains optional `version`, `description` and `legacyIds` (`defineHook`). The event bus drains the queues of a hook's `legacyIds`. `core.plugins.ready` carries `{}` and `core.accessRules.registered` a serializable access-rule schema (both travel over a durable bus).
+
+  The system hub: a source id must be the contributing plugin's id or start with `<pluginId>.` (verified at registration), and a source can return open `sections` (titled lists of generic rows, qualified by the contributing plugin) in `readSituation`, so a new domain shows its part of a system without a catalog change. `SystemSituation` gains `sections`.
+
+  The dependency-direction guard allows platform packages to depend on `@checkstack/catalog-backend-api` for these hooks only (`PLATFORM_ALLOWED_DOMAIN_CONTRACTS`).
+
+  BREAKING CHANGES:
+
+  - Removed `problemsExtensionPoint.provideSystemDeletions`, `statusPageSystemDeletionExtensionPoint` (and `@checkstack/status-page-backend`'s `system-deletion` exports), `aiSystemScopeExtensionPoint.provideSystemDeletions` and `AiSystemDeletedListener`, and triage's directory `onSystemDeleted`. Subscribe to `catalogHooks.systemDeleted` instead.
+  - The hook id `catalog.environment.removed` is now `catalog.environment.deleted`; subscribers import `catalogHooks.environmentDeleted` and need no change.
+  - `EntityHandle.inStateSince` / `inStateForMs` take `{ id, field }`.
+
+- fe5dedc: New WebSocket health check: `ws://` and `wss://` with headers, subprotocols and a bearer token; connection, message (send and expect a reply, `firstMessageMs`) and close (`closeCode`) items. Direct connections are pinned to the address the egress guard validated, which closes the DNS rebind gap; with `HTTP_PROXY` or `HTTPS_PROXY` the proxy is the egress boundary. `@checkstack/backend-api` now exports `resolveEgressProxy` from its main entry.
+
+### Patch Changes
+
+- fe5dedc: Security fix: procedures scoped by a parent (`instanceAccess.parentScope`, for example "incidents for system X") now enforce their own access rule. Before, anyone who could read the system could call `incident.getIncidentsForSystem` (and the maintenance, SLO, health, dependency, anomaly and acknowledge equivalents) without holding `incident.incident.read`.
+
+  A call is now allowed when the caller holds the procedure's own rule (anonymous: in the Anonymous role) and has access to every parent, or, for users and applications, when a team grants them the matching action on every parent (a team that can read system S may read S's incidents; a team that can manage S may do manage-level things on S's attached data). The bulk (`recordKey`) variant applies the same check per record. The frontend gate (`resolveProcedureGate`, `useProcedureAccess`) and the AI tool visibility follow the same rule.
+
+  Callers who relied on system access alone now need the feature rule or a team grant, for example health-check configuration and association reads on a system need `healthcheck.healthcheck.read`.
+
+- fe5dedc: A contract procedure may reference another plugin's access rule (for example anomaly reading a health check configuration). The boot validator and the authorization middleware now qualify a rule by the plugin that owns it (`rule.pluginId`) instead of the contract's plugin, which fixed the "Contract validation failed" boot error for `anomaly.getAnomalyConfig`. Adds tests for the validator.
+- fe5dedc: p95 latency is correct when many runs take the same time. One slow run in an hour of 1 ms runs used to raise p95 almost to the slow run's time, on charts and in automation conditions. Hours that are already stored keep their old value until they leave the time window.
+- fe5dedc: One error that no code handled no longer stops all checks and notifications of an instance or a satellite. It is logged with its stack trace and counted in the metric `checkstack_process_unhandled_errors_total`. After a rejected promise or a broken connection the process keeps running. After any other error it shuts down in order and exits with code `1`, so a supervisor starts it again. Errors during the start still end the process.
+- fe5dedc: Team grants and roles stay consistent. Two changes to one team's role at the
+  same time leave one role, an object keeps one owner, a grant for a team that
+  does not exist is refused, and `writeRelation`, `removeRelation` and
+  `setObjectPublic` no longer accept `*` as an object id. The deletion of a user
+  or a team reaches other plugins even if the instance stops right after: a team
+  deletion is announced by the new `authGrantHooks.teamDeleted` hook.
+- fe5dedc: System hub fixes for a team that owns a system without a global role, found in the 1.0 browser verification:
+
+  - The Checks tab and the Overview's health-check card were empty for such a team although every call behind them succeeds: the hub's coarse read gate now also lets in a team grant on the system itself (what is attached to a system inherits read from it), while each query keeps its exact per-procedure gate.
+  - `useProcedureAccess` (and so `useGatedQuery`) gates a call of a `listFilter` list like the backend does: the global rule or a team grant giving a readable object of the type. It treated the call as open and fired a guaranteed 403 (the Automations probe for a team with no automation). New `resolveCallGate` in `@checkstack/common`; the test personas use it too.
+  - A `parentRecord` read (`getMaintenanceWindowsForRange`) no longer answers 403 to a team that owns the system when the result is simply empty; it is forbidden only when the caller has no grant of the parent type at all.
+  - The health-check overview and its card gate their environment and maintenance-window lookups on the caller's access and name a system's own environments without the global environment rule.
+  - The system rail lists a status page once per label instead of once per widget ("Test on Test" five times, "5 status page components").
+
+- fe5dedc: Every network check now refuses cloud-metadata and link-local addresses and connects to the address it checked. TLS still verifies the configured name.
+
+  A gRPC check with an IPv6 address now connects to the configured port.
+
+  A check whose target is only a link-local or cloud-metadata address now fails. IPv6 unique-local hosts and private IPv4 work as before, and so does a DNS name server on port 53 at a link-local address.
+
+- fe5dedc: A plugin that calls a helper such as `defineHook`, `defineAccessRule` or `createExtensionPoint` without its `plugin` now gets an error that names the function and the missing argument (CSP317), instead of "undefined is not an object". A helper package of your own can report it the same way with `declaringPluginId`.
+
+  `resolveApiVersion` is no longer part of the plugin API: only the host calls it, so it moved to `@checkstack/common/host`. A plugin states its version as `apiVersion` in its metadata.
+
+- fe5dedc: Docs now match the code, and the AI docs index reflects them: the GitOps pages list the registered kinds (Environment, Group and Automation, no `View`) and no longer claim webhook-triggered sync; the script sandbox page names `fail` as the default `onUnavailable`, describes the metadata block as a default-on toggle and lists every rootless egress host requirement; the Docker, Docker Compose and Kubernetes installation guides carry the seccomp profile and `/proc` unmask the sandbox needs; the first health check guide quotes the real default thresholds (degraded after 2 failed runs, unhealthy after 5); the status page and AI propose/apply pages describe the one status rule and readable confirm cards.
+
+  The sandbox no longer offers the rootless egress path on a host without `/dev/net/tun` (Docker's default), so an allow-listed script run reports the unenforceable layer instead of failing at spawn.
+
+- fe5dedc: A public status page shows one overall verdict. The page header and the banner widget now use the same rollup (`rollupOverallStatus`) and the same words, and a page with a banner widget no longer shows a second, different banner above it (it said "Major outage" over "Partial system outage").
+
+  Messages that tell you where a page is now name real settings pages: the API reference and the OpenAPI description point to Settings > Teams and access > Applications, the sandbox readiness hint to Settings > Script packages > Sandbox. `check:docs-ui-paths` now also checks such locations in source text. The docs index reflects the updated status page and UI guard docs.
+
+- fe5dedc: A new plugin always gets one copy of what it shares with the platform.
+
+  `react`, `react-dom`, `react-router` and `@tanstack/react-query` are peer dependencies with a caret range now, instead of dependencies pinned to one version. A plugin that installed a newer React 19 got a second copy, and its first test failed with "Invalid hook call". The `@orpc/*` and `better-auth` packages are pinned to the exact version the platform is tested with, so a new release of one of them cannot break new plugins.
+
+  For plugin authors: scaffolded plugins need no change. A package that imported React without declaring it has to add it to its own dependencies.
+
+- fe5dedc: Plain-language copy and type names across health checks.
+
+  - Health check types use sentence-case names without "health check": "HTTP or HTTPS", "Script", "TLS certificate", "TCP port", "Game server (RCON)", "DNS", "SSH" and so on, with plain descriptions. The list's "Strategy" column and "All strategies" filter are now "Type" and "All types". The review summary reads "runs a script check every minute" (not "a Script check every 1 minute"); `everyInterval` is exported from `@checkstack/healthcheck-common`.
+  - Config fields carry plain titles and descriptions (also served to AI agents as JSON Schema): "Blocked IP ranges", "Proxy URL", "Send a trace header", "Working directory", "Environment variables", "Secret environment variables", "Server name (SNI)", "Reject untrusted certificates" and more. Timeouts are titled by scope: the inherited strategy timeout is "Check timeout", item timeouts "Request timeout", "Script timeout", "Ping timeout", "Greeting timeout". No "collector", "assertable" or "whitelist" in UI copy.
+  - Code fields: "Start from a template..." always shows its placeholder, is offered on a script you wrote too, and replacing that script shows an inline Undo (`applyStarterChoice`). The trigger text truncates. A script field's long how-to description folds under a collapsed "How scripts work", rendered as markdown.
+  - `ResourcePicker` renders its list in a portal anchored to the search field, so a dialog's scroll area no longer clips it (the quick start's system picker).
+  - The result tree leads a labelled field with its label ("Status code (statusCode)").
+  - Anomaly per-metric settings name each metric by its label and check item ("Status code (HTTP request)") with the stored path secondary, and the copy no longer says "template" or "assignment".
+  - The owning-team picker's no-team choice is "No team (access by role)" and says who can see and edit such an item, instead of "created as a global resource".
+  - Settings > Health checks shows the built-in status thresholds (2/5) and run history retention (7/30/365) read-only with where a check sets its own (`builtInHealthCheckDefaults`, `describeRetention`), and says "every check uses these unless it sets its own".
+  - Quick start: "Create check" is the one primary entry; Quick start is the quieter shorter path. "Create and start" is always shown, disabled with a hint until a system is picked (`createAndStartBlocker`). The empty state offers the quick start and the full editor.
+
+- fe5dedc: A list on the unversioned REST path, such as `GET /rest/incident/listIncidents?limit=10`, returns the number of items that `limit` asks for, as it did in 0.x. It returned the whole list. A `limit` that is not a positive whole number is refused.
+- fe5dedc: `RpcContext.responseHeaders` is now populated for `/api/*` and `/rest/*` calls and merged onto the response, as its documentation always described. Each `set-cookie` is appended separately. As a result, the correlation id echo (`x-correlation-id`) now reaches clients too.
+- fe5dedc: Messages no longer show a record's id. Errors, dry-run summaries and confirm cards say the record's name where it is at hand, and else say it without the id ("This system no longer exists."). The id stays in the error's `data` or `cause` and in log lines.
+
+  - `notFound({ what, id })` now reads "This <what> no longer exists." and carries `data: { id }`.
+  - A dependency that would close a circle reports the systems as `data.systemIds` (`DependencyCycleErrorDataSchema`) instead of inside the message.
+  - A maintenance window that an automation creates without a title is named after its system.
+  - New: `noLongerExistsText({ thing })` in `@checkstack/common`.
+
+- fe5dedc: A health-check run recorded before the run-explanation feature now reads by its real log pattern, not "Pattern occurrence #1".
+
+  A pattern-occurrence or pattern-metric result that predates the `pattern` evidence field is named from the check's CURRENT config: `CollectorStrategy.describeInstance` falls back to a config-resolved text (`instanceText`), and the platform resolves it in ONE batched lookup per collector (`CollectorStrategy.resolveInstanceText`) for the whole run page, so an old run is never an N+1. A configured instance that was since removed keeps its numbered name.
+
+- bbd7a96: Update `ws` to 8.23.4 and `hono` to 4.13.26, which fix known vulnerabilities.
+- fe5dedc: Team members see the pages and commands their team role allows.
+
+  - A page, menu entry or settings section now opens for every team role that may use it: a Viewer sees pages that only read, a Responder pages that operate. Before, only Editors and Owners did, although the server already allowed the calls.
+  - Someone who may edit one object is no longer offered to create new ones when their team may not; the server refused that already.
+  - The command palette offers a command when its page opens for you, also through a team. Before, it looked at global access only.
+  - When the access service does not answer, a check for "any team access" fails instead of passing.
+  - The "You can call" filter of the API reference no longer lists create calls for a team that may only edit.
+
+  For plugin authors: `signalService.sendToAuthorizedUsers` takes `resourceId`. With it the signal goes to exactly the people who may read that object, team roles and private objects included.
+
+  BREAKING CHANGES:
+
+  - `CommandDefinition` and search results take `gate` (a `Gate`, usually the one of the page the command opens) instead of `requiredAccessRules` and `manageCapability`. `filterByAccessRules` is removed, and a result no longer tells the browser which rules it needs.
+  - `GatePrincipal.manageableTypes` is replaced by `teamGrants` (`{ read, operate, manage, create }`), built with `teamGrantTypes(...)`. `auth.myTeamGrantTypes` returns the caller's.
+  - A `{ procedure }` gate on a `create` procedure passes only for a creator grant, the declared parent or a declared sibling type. Give a page that also edits `{ any: [{ procedure: create }, { procedure: update }] }`.
+  - `sendToAuthorizedUsers` no longer takes `pluginMetadata`.
+  - `teamPersona({ roles })` in the frontend test kit sets the role a team holds.
+
+- fe5dedc: A plugin installed from npm typechecks the `@checkstack/*` sources it depends on. The `@types/*` packages those sources import (`pg`, `semver`, `sanitize-html`, `tdigest`, `handlebars`, `inquirer`, `ssh2`, `nodemailer`) are now dependencies instead of devDependencies, and `@checkstack/tsconfig` ships the `vite-env.d.ts` its frontend config references.
+- fe5dedc: User-facing text uses American English throughout (canceled, color, behavior, labeled, catalog). Stored status values keep their spelling.
+- fe5dedc: Migrate every call site to the one-object queue and cache signatures (`queue.enqueue({ data, options })`, `consume({ consumer, options })`, `scheduleRecurring({ data, options })`, `cancelRecurring({ jobId })`, `cache.get({ key })` / `set({ key, value, ttlMs })`, `CachedScope.wrap({ key, loader })`, `invalidate({ key })`, `invalidatePrefix({ prefix })`, `onError({ op, error })`) and the matching test fakes. No behaviour change.
+- fe5dedc: Harden regular expressions against polynomial ReDoS (CodeQL js/polynomial-redos). Every regex that could backtrack super-linearly on long user or external input (chat titles, template spans, filter expressions, markdown links and tags, email checks, GitHub `Link` headers, YAML comment lines, syslog and log-number parsing, update messages, stack frames, RCON status lines, Telegram markdown, base64 padding and slugs) is rewritten as an equivalent linear regex or a small scanner. Results are unchanged for the input each call site receives; each rewrite is pinned against the original regex by differential tests and guarded by a timing test on a long adversarial input.
+
+  `@checkstack/common` adds `trimChars`, `trimCharsStart`, `trimCharsEnd` (linear trimming of a character set) and `replaceMarkdownLinks` (a linear `[label](target)` replacer). `@checkstack/usage-reporting-common` adds linear stack-frame helpers (`lineColumnTailStart`, `lastLineTerminatorBefore`, `isRegexWhitespace`, `isLineTerminator`).
+
+- fe5dedc: Fix the rootless script-sandbox egress path (slirp4netns). The launcher deadlocked on its FIFO handshake, so every allowlisted script run on a rootless host hung until its timeout; and once past that, `nft` could not load the egress filter inside the bwrap sandbox (bwrap runs the command in a nested user namespace without CAP_NET_ADMIN over the network namespace), so the run would have failed closed anyway. The launcher now creates the user + network namespace itself with `unshare --map-root-user`, loads the filter there as its root, brings up `tap0`, then execs `bwrap --share-net`, which drops all capabilities and keeps the supervisor uid, so the script cannot flush the filter. The rootless path is only offered when `nft` is on PATH.
+- fe5dedc: Script error messages are cleaned of the server's scratch path with a linear scan instead of a regex, so text that repeats `checkstack-script-` can no longer make the cleanup slow (CodeQL polynomial ReDoS).
+- fe5dedc: Updates dependencies with known security problems: mysql2, sanitize-html, cron-parser, Module Federation and several build tools. Saved schedules keep their times.
+
+  `@checkstack/queue-api` has a new `parseCron({ cronPattern, after, timezone })`, so plugins read cron patterns the same way as the platform.
+
+- fe5dedc: The same sentence reads the same everywhere.
+
+  - Questions: "Delete Payments?", what is lost, "This cannot be undone.", and a button that repeats the verb. Delete, Remove, Revoke and Disconnect are used for what they mean.
+  - "Could not load the systems.", "Enter a name.", "Choose a system.", "Changes saved.", "Team created." and "Could not delete the team" have one form each.
+  - "New" opens an editor, "Create" saves it, "Add" puts an existing thing on a list. An editor is titled with the name of the thing it edits.
+  - A missing value is a dash everywhere, with "No value" for screen readers.
+  - Error messages end with a full stop, and all text is American English.
+
+- fe5dedc: The GitOps pages are easier to read.
+
+  - The Sync status tab is one list. It opens on items whose file is no longer in Git, with "Keep in Checkstack" and "Delete".
+  - A new provider asks for its type instead of choosing one, `?type=` opens the form of one type, and Save also waits for unfinished lines of a list.
+  - The Kind registry is now called "GitOps file reference" (same address) and is linked from the GitOps page.
+  - What a file in Git owns says "Managed in Git" everywhere, with a link to the file. `GIT_MANAGED_LABEL` and `GIT_MANAGED_REASON` hold the wording.
+
+- fe5dedc: Every extension point declares a description and the version it appeared in (`since`), so the extension catalog, the API report and the plugin manager can show them.
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+  - @checkstack/common@1.0.0
+  - @checkstack/signal-common@1.0.0
+  - @checkstack/cache-api@1.0.0
+  - @checkstack/queue-api@1.0.0
+  - @checkstack/template-engine@1.0.0
+
 ## 0.38.0
 
 ### Minor Changes

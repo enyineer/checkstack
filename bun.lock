@@ -31,7 +31,7 @@
     },
     "core/about-common": {
       "name": "@checkstack/about-common",
-      "version": "0.3.14",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
@@ -44,7 +44,7 @@
     },
     "core/about-frontend": {
       "name": "@checkstack/about-frontend",
-      "version": "0.6.7",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/about-common": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -66,7 +66,7 @@
     },
     "core/ai-backend": {
       "name": "@checkstack/ai-backend",
-      "version": "0.13.0",
+      "version": "1.0.0",
       "dependencies": {
         "@ai-sdk/openai-compatible": "^2.0.48",
         "@checkstack/ai-backend-api": "workspace:*",
@@ -102,7 +102,7 @@
     },
     "core/ai-backend-api": {
       "name": "@checkstack/ai-backend-api",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/ai-common": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
@@ -118,7 +118,7 @@
     },
     "core/ai-common": {
       "name": "@checkstack/ai-common",
-      "version": "0.8.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/secrets-common": "workspace:*",
@@ -133,7 +133,7 @@
     },
     "core/ai-frontend": {
       "name": "@checkstack/ai-frontend",
-      "version": "0.7.8",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/ai-common": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -159,7 +159,7 @@
     },
     "core/announcement-backend": {
       "name": "@checkstack/announcement-backend",
-      "version": "0.7.2",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/announcement-common": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
@@ -186,7 +186,7 @@
     },
     "core/announcement-common": {
       "name": "@checkstack/announcement-common",
-      "version": "0.7.5",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
@@ -200,7 +200,7 @@
     },
     "core/announcement-frontend": {
       "name": "@checkstack/announcement-frontend",
-      "version": "0.12.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/announcement-common": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -231,7 +231,7 @@
     },
     "core/anomaly-backend": {
       "name": "@checkstack/anomaly-backend",
-      "version": "1.6.4",
+      "version": "2.0.0",
       "dependencies": {
         "@checkstack/ai-backend-api": "workspace:*",
         "@checkstack/anomaly-common": "workspace:*",
@@ -276,7 +276,7 @@
     },
     "core/anomaly-common": {
       "name": "@checkstack/anomaly-common",
-      "version": "1.9.2",
+      "version": "2.0.0",
       "dependencies": {
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -295,7 +295,7 @@
     },
     "core/anomaly-frontend": {
       "name": "@checkstack/anomaly-frontend",
-      "version": "0.7.9",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/anomaly-common": "workspace:*",
         "@checkstack/catalog-common": "workspace:*",
@@ -325,7 +325,7 @@
     },
     "core/api-docs-backend": {
       "name": "@checkstack/api-docs-backend",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/ai-backend-api": "workspace:*",
         "@checkstack/api-docs-common": "workspace:*",
@@ -343,7 +343,7 @@
     },
     "core/api-docs-common": {
       "name": "@checkstack/api-docs-common",
-      "version": "0.1.31",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "zod": "^4.0.0",
@@ -356,7 +356,7 @@
     },
     "core/api-docs-frontend": {
       "name": "@checkstack/api-docs-frontend",
-      "version": "0.7.5",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/api-docs-common": "workspace:*",
         "@checkstack/auth-common": "workspace:*",
@@ -381,7 +381,7 @@
     },
     "core/auth-backend": {
       "name": "@checkstack/auth-backend",
-      "version": "0.16.2",
+      "version": "1.0.0",
       "dependencies": {
         "@better-auth/mcp": "1.7.29",
         "@checkstack/ai-backend-api": "workspace:*",
@@ -416,7 +416,7 @@
     },
     "core/auth-backend-api": {
       "name": "@checkstack/auth-backend-api",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
@@ -432,7 +432,7 @@
     },
     "core/auth-common": {
       "name": "@checkstack/auth-common",
-      "version": "0.21.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
@@ -447,7 +447,7 @@
     },
     "core/auth-frontend": {
       "name": "@checkstack/auth-frontend",
-      "version": "0.20.0",
+      "version": "1.0.0",
       "dependencies": {
         "@better-auth/oauth-provider": "1.7.29",
         "@checkstack/auth-common": "workspace:*",
@@ -476,7 +476,7 @@
     },
     "core/automation-backend": {
       "name": "@checkstack/automation-backend",
-      "version": "0.13.3",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/ai-backend": "workspace:*",
         "@checkstack/ai-backend-api": "workspace:*",
@@ -533,7 +533,7 @@
     },
     "core/automation-backend-api": {
       "name": "@checkstack/automation-backend-api",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/automation-common": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
@@ -549,7 +549,7 @@
     },
     "core/automation-common": {
       "name": "@checkstack/automation-common",
-      "version": "0.12.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
@@ -569,7 +569,7 @@
     },
     "core/automation-frontend": {
       "name": "@checkstack/automation-frontend",
-      "version": "0.14.3",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/ai-common": "workspace:*",
         "@checkstack/ai-frontend": "workspace:*",
@@ -612,7 +612,7 @@
     },
     "core/backend": {
       "name": "@checkstack/backend",
-      "version": "0.28.2",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/api-docs-common": "workspace:*",
         "@checkstack/auth-common": "workspace:*",
@@ -663,7 +663,7 @@
     },
     "core/backend-api": {
       "name": "@checkstack/backend-api",
-      "version": "0.38.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/cache-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -696,7 +696,7 @@
     },
     "core/cache-api": {
       "name": "@checkstack/cache-api",
-      "version": "0.3.23",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "zod": "^4.0.0",
@@ -708,7 +708,7 @@
     },
     "core/cache-backend": {
       "name": "@checkstack/cache-backend",
-      "version": "0.4.36",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/cache-common": "workspace:*",
@@ -726,7 +726,7 @@
     },
     "core/cache-common": {
       "name": "@checkstack/cache-common",
-      "version": "0.6.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "zod": "^4.0.0",
@@ -739,7 +739,7 @@
     },
     "core/cache-frontend": {
       "name": "@checkstack/cache-frontend",
-      "version": "0.6.17",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/cache-common": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -761,7 +761,7 @@
     },
     "core/cache-utils": {
       "name": "@checkstack/cache-utils",
-      "version": "0.3.4",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/cache-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -775,7 +775,7 @@
     },
     "core/catalog-backend": {
       "name": "@checkstack/catalog-backend",
-      "version": "1.12.4",
+      "version": "2.0.0",
       "dependencies": {
         "@checkstack/ai-backend-api": "workspace:*",
         "@checkstack/auth-common": "workspace:*",
@@ -820,7 +820,7 @@
     },
     "core/catalog-backend-api": {
       "name": "@checkstack/catalog-backend-api",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/catalog-common": "workspace:*",
@@ -837,7 +837,7 @@
     },
     "core/catalog-common": {
       "name": "@checkstack/catalog-common",
-      "version": "2.10.2",
+      "version": "3.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
@@ -861,7 +861,7 @@
     },
     "core/catalog-frontend": {
       "name": "@checkstack/catalog-frontend",
-      "version": "0.24.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/ai-common": "workspace:*",
         "@checkstack/ai-frontend": "workspace:*",
@@ -904,7 +904,7 @@
     },
     "core/command-backend": {
       "name": "@checkstack/command-backend",
-      "version": "0.3.8",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/api-docs-common": "workspace:*",
         "@checkstack/auth-common": "workspace:*",
@@ -926,7 +926,7 @@
     },
     "core/command-backend-api": {
       "name": "@checkstack/command-backend-api",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/command-common": "workspace:*",
@@ -941,7 +941,7 @@
     },
     "core/command-common": {
       "name": "@checkstack/command-common",
-      "version": "0.4.2",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "zod": "^4.2.1",
@@ -954,7 +954,7 @@
     },
     "core/command-frontend": {
       "name": "@checkstack/command-frontend",
-      "version": "0.6.7",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/auth-frontend": "workspace:*",
         "@checkstack/command-common": "workspace:*",
@@ -976,7 +976,7 @@
     },
     "core/common": {
       "name": "@checkstack/common",
-      "version": "0.25.0",
+      "version": "1.0.0",
       "dependencies": {
         "@orpc/contract": "1.15.0",
         "jsonpath-plus": "^10.4.0",
@@ -991,7 +991,7 @@
     },
     "core/create-checkstack-plugin": {
       "name": "create-checkstack-plugin",
-      "version": "0.1.20",
+      "version": "1.0.0",
       "bin": {
         "create-checkstack-plugin": "./src/cli.ts",
       },
@@ -1011,7 +1011,7 @@
     },
     "core/dashboard-frontend": {
       "name": "@checkstack/dashboard-frontend",
-      "version": "0.13.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
@@ -1041,7 +1041,7 @@
     },
     "core/dashboards-backend": {
       "name": "@checkstack/dashboards-backend",
-      "version": "0.1.2",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/ai-backend": "workspace:*",
         "@checkstack/ai-backend-api": "workspace:*",
@@ -1076,7 +1076,7 @@
     },
     "core/dashboards-backend-api": {
       "name": "@checkstack/dashboards-backend-api",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -1093,7 +1093,7 @@
     },
     "core/dashboards-common": {
       "name": "@checkstack/dashboards-common",
-      "version": "0.1.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -1113,7 +1113,7 @@
     },
     "core/dashboards-frontend": {
       "name": "@checkstack/dashboards-frontend",
-      "version": "0.1.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
@@ -1147,7 +1147,7 @@
     },
     "core/dependency-backend": {
       "name": "@checkstack/dependency-backend",
-      "version": "1.8.4",
+      "version": "2.0.0",
       "dependencies": {
         "@checkstack/automation-backend-api": "workspace:*",
         "@checkstack/automation-common": "workspace:*",
@@ -1185,7 +1185,7 @@
     },
     "core/dependency-common": {
       "name": "@checkstack/dependency-common",
-      "version": "1.9.2",
+      "version": "2.0.0",
       "dependencies": {
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -1203,7 +1203,7 @@
     },
     "core/dependency-frontend": {
       "name": "@checkstack/dependency-frontend",
-      "version": "0.10.3",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
@@ -1238,7 +1238,7 @@
     },
     "core/dev-server": {
       "name": "@checkstack/dev-server",
-      "version": "2.2.13",
+      "version": "3.0.0",
       "bin": {
         "checkstack-dev": "./src/dev-server.ts",
       },
@@ -1349,7 +1349,7 @@
     },
     "core/drizzle-helper": {
       "name": "@checkstack/drizzle-helper",
-      "version": "0.0.6",
+      "version": "1.0.0",
       "bin": {
         "checkstack-migrate-generate": "./src/migrate-generate.ts",
       },
@@ -1360,7 +1360,7 @@
     },
     "core/e2e": {
       "name": "@checkstack/e2e",
-      "version": "0.0.0",
+      "version": "0.0.1",
       "devDependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/healthcheck-browser-backend": "workspace:*",
@@ -1383,7 +1383,7 @@
     },
     "core/embed-backend": {
       "name": "@checkstack/embed-backend",
-      "version": "0.0.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/ai-backend-api": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
@@ -1403,7 +1403,7 @@
     },
     "core/embed-backend-api": {
       "name": "@checkstack/embed-backend-api",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -1419,7 +1419,7 @@
     },
     "core/embed-common": {
       "name": "@checkstack/embed-common",
-      "version": "0.0.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "zod": "^4.2.1",
@@ -1433,7 +1433,7 @@
     },
     "core/embed-frontend": {
       "name": "@checkstack/embed-frontend",
-      "version": "0.0.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/embed-common": "workspace:*",
@@ -1453,7 +1453,7 @@
     },
     "core/eslint-plugin": {
       "name": "@checkstack/eslint-plugin",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
@@ -1468,7 +1468,7 @@
     },
     "core/frontend": {
       "name": "@checkstack/frontend",
-      "version": "0.18.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/auth-frontend": "workspace:*",
         "@checkstack/command-frontend": "workspace:*",
@@ -1509,7 +1509,7 @@
     },
     "core/frontend-api": {
       "name": "@checkstack/frontend-api",
-      "version": "0.20.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
@@ -1542,7 +1542,7 @@
     },
     "core/gitops-backend": {
       "name": "@checkstack/gitops-backend",
-      "version": "0.5.36",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/ai-backend-api": "workspace:*",
         "@checkstack/auth-common": "workspace:*",
@@ -1581,7 +1581,7 @@
     },
     "core/gitops-backend-api": {
       "name": "@checkstack/gitops-backend-api",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -1597,7 +1597,7 @@
     },
     "core/gitops-common": {
       "name": "@checkstack/gitops-common",
-      "version": "0.8.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/notification-common": "workspace:*",
@@ -1613,7 +1613,7 @@
     },
     "core/gitops-frontend": {
       "name": "@checkstack/gitops-frontend",
-      "version": "0.8.8",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
@@ -1640,7 +1640,7 @@
     },
     "core/healthcheck-backend": {
       "name": "@checkstack/healthcheck-backend",
-      "version": "1.26.0",
+      "version": "2.0.0",
       "dependencies": {
         "@checkstack/ai-backend": "workspace:*",
         "@checkstack/ai-backend-api": "workspace:*",
@@ -1705,7 +1705,7 @@
     },
     "core/healthcheck-backend-api": {
       "name": "@checkstack/healthcheck-backend-api",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -1721,7 +1721,7 @@
     },
     "core/healthcheck-common": {
       "name": "@checkstack/healthcheck-common",
-      "version": "1.22.1",
+      "version": "2.0.0",
       "dependencies": {
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -1748,7 +1748,7 @@
     },
     "core/healthcheck-execution": {
       "name": "@checkstack/healthcheck-execution",
-      "version": "0.35.9",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -1766,7 +1766,7 @@
     },
     "core/healthcheck-frontend": {
       "name": "@checkstack/healthcheck-frontend",
-      "version": "0.42.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/anomaly-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
@@ -1817,7 +1817,7 @@
     },
     "core/incident-backend": {
       "name": "@checkstack/incident-backend",
-      "version": "1.15.4",
+      "version": "2.0.0",
       "dependencies": {
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/automation-backend": "workspace:*",
@@ -1862,7 +1862,7 @@
     },
     "core/incident-common": {
       "name": "@checkstack/incident-common",
-      "version": "1.13.2",
+      "version": "2.0.0",
       "dependencies": {
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -1883,7 +1883,7 @@
     },
     "core/incident-frontend": {
       "name": "@checkstack/incident-frontend",
-      "version": "0.20.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/auth-frontend": "workspace:*",
         "@checkstack/catalog-common": "workspace:*",
@@ -1919,7 +1919,7 @@
     },
     "core/ingest-utils": {
       "name": "@checkstack/ingest-utils",
-      "version": "0.2.3",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/cache-api": "workspace:*",
         "@checkstack/cache-utils": "workspace:*",
@@ -1935,7 +1935,7 @@
     },
     "core/integration-backend": {
       "name": "@checkstack/integration-backend",
-      "version": "0.7.18",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/command-backend-api": "workspace:*",
@@ -1961,7 +1961,7 @@
     },
     "core/integration-backend-api": {
       "name": "@checkstack/integration-backend-api",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -1977,7 +1977,7 @@
     },
     "core/integration-common": {
       "name": "@checkstack/integration-common",
-      "version": "0.10.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "zod": "^4.0.0",
@@ -1990,7 +1990,7 @@
     },
     "core/integration-frontend": {
       "name": "@checkstack/integration-frontend",
-      "version": "0.9.8",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
@@ -2014,7 +2014,7 @@
     },
     "core/k8s-events-common": {
       "name": "@checkstack/k8s-events-common",
-      "version": "0.1.6",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/telemetry-common": "workspace:*",
@@ -2027,7 +2027,7 @@
     },
     "core/logstream-backend": {
       "name": "@checkstack/logstream-backend",
-      "version": "0.7.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/ai-backend-api": "workspace:*",
         "@checkstack/auth-backend-api": "workspace:*",
@@ -2072,7 +2072,7 @@
     },
     "core/logstream-common": {
       "name": "@checkstack/logstream-common",
-      "version": "0.6.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -2094,7 +2094,7 @@
     },
     "core/logstream-frontend": {
       "name": "@checkstack/logstream-frontend",
-      "version": "0.7.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
@@ -2128,7 +2128,7 @@
     },
     "core/maintenance-backend": {
       "name": "@checkstack/maintenance-backend",
-      "version": "1.14.2",
+      "version": "2.0.0",
       "dependencies": {
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/automation-backend": "workspace:*",
@@ -2174,7 +2174,7 @@
     },
     "core/maintenance-common": {
       "name": "@checkstack/maintenance-common",
-      "version": "1.13.2",
+      "version": "2.0.0",
       "dependencies": {
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -2194,7 +2194,7 @@
     },
     "core/maintenance-frontend": {
       "name": "@checkstack/maintenance-frontend",
-      "version": "0.22.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/auth-frontend": "workspace:*",
         "@checkstack/catalog-common": "workspace:*",
@@ -2229,7 +2229,7 @@
     },
     "core/metricstream-backend": {
       "name": "@checkstack/metricstream-backend",
-      "version": "0.6.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/ai-backend-api": "workspace:*",
         "@checkstack/auth-backend-api": "workspace:*",
@@ -2276,7 +2276,7 @@
     },
     "core/metricstream-common": {
       "name": "@checkstack/metricstream-common",
-      "version": "0.6.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -2297,7 +2297,7 @@
     },
     "core/metricstream-frontend": {
       "name": "@checkstack/metricstream-frontend",
-      "version": "0.5.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
@@ -2329,7 +2329,7 @@
     },
     "core/navigation-backend": {
       "name": "@checkstack/navigation-backend",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/ai-backend-api": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
@@ -2352,7 +2352,7 @@
     },
     "core/navigation-common": {
       "name": "@checkstack/navigation-common",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "zod": "^4.0.0",
@@ -2365,7 +2365,7 @@
     },
     "core/navigation-frontend": {
       "name": "@checkstack/navigation-frontend",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/auth-frontend": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -2391,7 +2391,7 @@
     },
     "core/net-probe-utils": {
       "name": "@checkstack/net-probe-utils",
-      "version": "0.0.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -2406,7 +2406,7 @@
     },
     "core/notification-backend": {
       "name": "@checkstack/notification-backend",
-      "version": "1.8.18",
+      "version": "2.0.0",
       "dependencies": {
         "@checkstack/ai-backend-api": "workspace:*",
         "@checkstack/ai-common": "workspace:*",
@@ -2441,7 +2441,7 @@
     },
     "core/notification-backend-api": {
       "name": "@checkstack/notification-backend-api",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -2460,7 +2460,7 @@
     },
     "core/notification-common": {
       "name": "@checkstack/notification-common",
-      "version": "1.10.0",
+      "version": "2.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
@@ -2480,7 +2480,7 @@
     },
     "core/notification-frontend": {
       "name": "@checkstack/notification-frontend",
-      "version": "0.10.8",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
@@ -2509,7 +2509,7 @@
     },
     "core/oncall-backend": {
       "name": "@checkstack/oncall-backend",
-      "version": "0.0.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/automation-backend-api": "workspace:*",
@@ -2549,7 +2549,7 @@
     },
     "core/oncall-backend-api": {
       "name": "@checkstack/oncall-backend-api",
-      "version": "0.0.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -2565,7 +2565,7 @@
     },
     "core/oncall-common": {
       "name": "@checkstack/oncall-common",
-      "version": "0.0.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -2581,7 +2581,7 @@
     },
     "core/oncall-frontend": {
       "name": "@checkstack/oncall-frontend",
-      "version": "0.0.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
@@ -2614,7 +2614,7 @@
     },
     "core/otlp-wire": {
       "name": "@checkstack/otlp-wire",
-      "version": "0.1.1",
+      "version": "1.0.0",
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
@@ -2624,7 +2624,7 @@
     },
     "core/outbound-proxy-backend": {
       "name": "@checkstack/outbound-proxy-backend",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/cache-api": "workspace:*",
@@ -2646,7 +2646,7 @@
     },
     "core/outbound-proxy-backend-api": {
       "name": "@checkstack/outbound-proxy-backend-api",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -2661,7 +2661,7 @@
     },
     "core/outbound-proxy-common": {
       "name": "@checkstack/outbound-proxy-common",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "zod": "^4.0.0",
@@ -2674,7 +2674,7 @@
     },
     "core/outbound-proxy-frontend": {
       "name": "@checkstack/outbound-proxy-frontend",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
@@ -2698,7 +2698,7 @@
     },
     "core/pluginmanager-common": {
       "name": "@checkstack/pluginmanager-common",
-      "version": "0.4.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "zod": "^4.0.0",
@@ -2711,7 +2711,7 @@
     },
     "core/pluginmanager-frontend": {
       "name": "@checkstack/pluginmanager-frontend",
-      "version": "0.7.9",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
@@ -2735,7 +2735,7 @@
     },
     "core/problems-backend": {
       "name": "@checkstack/problems-backend",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/ai-backend-api": "workspace:*",
         "@checkstack/auth-common": "workspace:*",
@@ -2762,7 +2762,7 @@
     },
     "core/problems-backend-api": {
       "name": "@checkstack/problems-backend-api",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -2778,7 +2778,7 @@
     },
     "core/problems-common": {
       "name": "@checkstack/problems-common",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
@@ -2797,7 +2797,7 @@
     },
     "core/problems-frontend": {
       "name": "@checkstack/problems-frontend",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
@@ -2823,7 +2823,7 @@
     },
     "core/queue-api": {
       "name": "@checkstack/queue-api",
-      "version": "0.4.3",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "cron-parser": "^5.10.7",
@@ -2836,7 +2836,7 @@
     },
     "core/queue-backend": {
       "name": "@checkstack/queue-backend",
-      "version": "0.4.36",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
@@ -2860,7 +2860,7 @@
     },
     "core/queue-common": {
       "name": "@checkstack/queue-common",
-      "version": "0.7.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/notification-common": "workspace:*",
@@ -2876,7 +2876,7 @@
     },
     "core/queue-frontend": {
       "name": "@checkstack/queue-frontend",
-      "version": "0.8.7",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
@@ -2900,11 +2900,11 @@
     },
     "core/release": {
       "name": "@checkstack/release",
-      "version": "0.149.0",
+      "version": "1.0.0",
     },
     "core/satellite": {
       "name": "@checkstack/satellite",
-      "version": "0.9.10",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -2933,7 +2933,7 @@
     },
     "core/satellite-backend": {
       "name": "@checkstack/satellite-backend",
-      "version": "0.10.11",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/automation-backend-api": "workspace:*",
@@ -2974,7 +2974,7 @@
     },
     "core/satellite-backend-api": {
       "name": "@checkstack/satellite-backend-api",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -2990,7 +2990,7 @@
     },
     "core/satellite-common": {
       "name": "@checkstack/satellite-common",
-      "version": "0.13.2",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/notification-common": "workspace:*",
@@ -3006,7 +3006,7 @@
     },
     "core/satellite-frontend": {
       "name": "@checkstack/satellite-frontend",
-      "version": "0.9.8",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
@@ -3032,7 +3032,7 @@
     },
     "core/screenshots": {
       "name": "@checkstack/screenshots",
-      "version": "0.0.22",
+      "version": "0.0.23",
       "dependencies": {
         "@checkstack/ai-backend": "workspace:*",
         "@checkstack/anomaly-backend": "workspace:*",
@@ -3076,7 +3076,7 @@
     },
     "core/script-packages-backend": {
       "name": "@checkstack/script-packages-backend",
-      "version": "0.4.15",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
@@ -3111,7 +3111,7 @@
     },
     "core/script-packages-backend-api": {
       "name": "@checkstack/script-packages-backend-api",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/script-packages-common": "workspace:*",
@@ -3125,7 +3125,7 @@
     },
     "core/script-packages-common": {
       "name": "@checkstack/script-packages-common",
-      "version": "0.5.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/notification-common": "workspace:*",
@@ -3141,7 +3141,7 @@
     },
     "core/script-packages-frontend": {
       "name": "@checkstack/script-packages-frontend",
-      "version": "0.5.9",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
@@ -3169,7 +3169,7 @@
     },
     "core/scripts": {
       "name": "@checkstack/scripts",
-      "version": "0.7.9",
+      "version": "1.0.0",
       "bin": {
         "checkstack-scripts": "./src/cli.ts",
       },
@@ -3220,7 +3220,7 @@
     },
     "core/sdk": {
       "name": "@checkstack/sdk",
-      "version": "0.149.0",
+      "version": "0.149.1",
       "dependencies": {
         "@checkstack/ai-common": "workspace:*",
         "@checkstack/announcement-common": "workspace:*",
@@ -3276,7 +3276,7 @@
     },
     "core/secrets-backend": {
       "name": "@checkstack/secrets-backend",
-      "version": "0.3.18",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
@@ -3301,7 +3301,7 @@
     },
     "core/secrets-backend-api": {
       "name": "@checkstack/secrets-backend-api",
-      "version": "0.0.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -3318,7 +3318,7 @@
     },
     "core/secrets-common": {
       "name": "@checkstack/secrets-common",
-      "version": "0.5.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "zod": "^4.2.1",
@@ -3332,7 +3332,7 @@
     },
     "core/secrets-frontend": {
       "name": "@checkstack/secrets-frontend",
-      "version": "0.4.7",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
@@ -3356,7 +3356,7 @@
     },
     "core/settings-frontend": {
       "name": "@checkstack/settings-frontend",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
@@ -3379,7 +3379,7 @@
     },
     "core/signal-backend": {
       "name": "@checkstack/signal-backend",
-      "version": "0.3.36",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -3395,7 +3395,7 @@
     },
     "core/signal-common": {
       "name": "@checkstack/signal-common",
-      "version": "0.3.4",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "zod": "^4.0.0",
@@ -3408,7 +3408,7 @@
     },
     "core/signal-frontend": {
       "name": "@checkstack/signal-frontend",
-      "version": "0.3.10",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/frontend-api": "workspace:*",
         "@checkstack/signal-common": "workspace:*",
@@ -3425,7 +3425,7 @@
     },
     "core/slo-backend": {
       "name": "@checkstack/slo-backend",
-      "version": "0.14.2",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/automation-backend": "workspace:*",
@@ -3473,7 +3473,7 @@
     },
     "core/slo-common": {
       "name": "@checkstack/slo-common",
-      "version": "0.11.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -3494,7 +3494,7 @@
     },
     "core/slo-frontend": {
       "name": "@checkstack/slo-frontend",
-      "version": "0.13.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/auth-frontend": "workspace:*",
         "@checkstack/catalog-common": "workspace:*",
@@ -3531,7 +3531,7 @@
     },
     "core/status-page-backend": {
       "name": "@checkstack/status-page-backend",
-      "version": "0.7.11",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/ai-backend": "workspace:*",
         "@checkstack/ai-backend-api": "workspace:*",
@@ -3565,7 +3565,7 @@
     },
     "core/status-page-backend-api": {
       "name": "@checkstack/status-page-backend-api",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -3581,7 +3581,7 @@
     },
     "core/status-page-common": {
       "name": "@checkstack/status-page-common",
-      "version": "0.7.4",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
@@ -3600,7 +3600,7 @@
     },
     "core/status-page-frontend": {
       "name": "@checkstack/status-page-frontend",
-      "version": "0.10.6",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
@@ -3628,7 +3628,7 @@
     },
     "core/storage-backend": {
       "name": "@checkstack/storage-backend",
-      "version": "0.0.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/command-backend-api": "workspace:*",
@@ -3653,7 +3653,7 @@
     },
     "core/storage-backend-api": {
       "name": "@checkstack/storage-backend-api",
-      "version": "0.0.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -3669,7 +3669,7 @@
     },
     "core/storage-common": {
       "name": "@checkstack/storage-common",
-      "version": "0.0.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@orpc/contract": "1.15.0",
@@ -3684,7 +3684,7 @@
     },
     "core/storage-frontend": {
       "name": "@checkstack/storage-frontend",
-      "version": "0.0.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
@@ -3710,7 +3710,7 @@
     },
     "core/telemetry-backend": {
       "name": "@checkstack/telemetry-backend",
-      "version": "0.2.11",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/ai-backend": "workspace:*",
         "@checkstack/ai-backend-api": "workspace:*",
@@ -3752,7 +3752,7 @@
     },
     "core/telemetry-backend-api": {
       "name": "@checkstack/telemetry-backend-api",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -3771,7 +3771,7 @@
     },
     "core/telemetry-common": {
       "name": "@checkstack/telemetry-common",
-      "version": "0.3.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
@@ -3789,7 +3789,7 @@
     },
     "core/telemetry-frontend": {
       "name": "@checkstack/telemetry-frontend",
-      "version": "0.2.8",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
@@ -3818,7 +3818,7 @@
     },
     "core/template-engine": {
       "name": "@checkstack/template-engine",
-      "version": "0.5.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "zod": "^4.0.0",
@@ -3831,7 +3831,7 @@
     },
     "core/test-dom-setup": {
       "name": "@checkstack/test-dom-setup",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@happy-dom/global-registrator": "^21.0.4",
         "@testing-library/dom": "^10.0.0",
@@ -3850,7 +3850,7 @@
     },
     "core/test-utils-backend": {
       "name": "@checkstack/test-utils-backend",
-      "version": "0.1.70",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/cache-api": "workspace:*",
@@ -3879,7 +3879,7 @@
     },
     "core/test-utils-frontend": {
       "name": "@checkstack/test-utils-frontend",
-      "version": "0.1.5",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
@@ -3906,7 +3906,7 @@
     },
     "core/theme-backend": {
       "name": "@checkstack/theme-backend",
-      "version": "0.2.36",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/command-backend-api": "workspace:*",
@@ -3926,7 +3926,7 @@
     },
     "core/theme-common": {
       "name": "@checkstack/theme-common",
-      "version": "0.3.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "zod": "^4.0.0",
@@ -3939,7 +3939,7 @@
     },
     "core/theme-frontend": {
       "name": "@checkstack/theme-frontend",
-      "version": "0.4.8",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/auth-frontend": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -3961,7 +3961,7 @@
     },
     "core/tips-backend": {
       "name": "@checkstack/tips-backend",
-      "version": "0.3.36",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/ai-backend-api": "workspace:*",
         "@checkstack/ai-common": "workspace:*",
@@ -3986,7 +3986,7 @@
     },
     "core/tips-backend-api": {
       "name": "@checkstack/tips-backend-api",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/tips-common": "workspace:*",
@@ -4000,7 +4000,7 @@
     },
     "core/tips-common": {
       "name": "@checkstack/tips-common",
-      "version": "0.4.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
@@ -4014,7 +4014,7 @@
     },
     "core/tips-frontend": {
       "name": "@checkstack/tips-frontend",
-      "version": "0.5.14",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
@@ -4044,7 +4044,7 @@
     },
     "core/tracestream-backend": {
       "name": "@checkstack/tracestream-backend",
-      "version": "0.3.3",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/ai-backend": "workspace:*",
         "@checkstack/ai-backend-api": "workspace:*",
@@ -4091,7 +4091,7 @@
     },
     "core/tracestream-common": {
       "name": "@checkstack/tracestream-common",
-      "version": "0.3.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -4113,7 +4113,7 @@
     },
     "core/tracestream-frontend": {
       "name": "@checkstack/tracestream-frontend",
-      "version": "0.3.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
@@ -4146,7 +4146,7 @@
     },
     "core/triage-backend": {
       "name": "@checkstack/triage-backend",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/ai-backend-api": "workspace:*",
         "@checkstack/auth-backend-api": "workspace:*",
@@ -4174,7 +4174,7 @@
     },
     "core/triage-backend-api": {
       "name": "@checkstack/triage-backend-api",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
@@ -4191,7 +4191,7 @@
     },
     "core/triage-common": {
       "name": "@checkstack/triage-common",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
@@ -4212,7 +4212,7 @@
     },
     "core/triage-frontend": {
       "name": "@checkstack/triage-frontend",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
@@ -4240,14 +4240,14 @@
     },
     "core/tsconfig": {
       "name": "@checkstack/tsconfig",
-      "version": "0.0.7",
+      "version": "1.0.0",
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
       },
     },
     "core/ui": {
       "name": "@checkstack/ui",
-      "version": "1.36.0",
+      "version": "2.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
@@ -4325,7 +4325,7 @@
     },
     "core/updates-backend": {
       "name": "@checkstack/updates-backend",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
@@ -4348,7 +4348,7 @@
     },
     "core/updates-backend-api": {
       "name": "@checkstack/updates-backend-api",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -4363,7 +4363,7 @@
     },
     "core/updates-common": {
       "name": "@checkstack/updates-common",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/notification-common": "workspace:*",
@@ -4377,7 +4377,7 @@
     },
     "core/updates-frontend": {
       "name": "@checkstack/updates-frontend",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/about-common": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -4403,7 +4403,7 @@
     },
     "core/usage-ingest": {
       "name": "@checkstack/usage-ingest",
-      "version": "0.0.0",
+      "version": "0.0.1",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/usage-reporting-common": "workspace:*",
@@ -4419,7 +4419,7 @@
     },
     "core/usage-reporting-backend": {
       "name": "@checkstack/usage-reporting-backend",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -4443,7 +4443,7 @@
     },
     "core/usage-reporting-backend-api": {
       "name": "@checkstack/usage-reporting-backend-api",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -4458,7 +4458,7 @@
     },
     "core/usage-reporting-common": {
       "name": "@checkstack/usage-reporting-common",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "zod": "^4.0.0",
@@ -4471,7 +4471,7 @@
     },
     "core/usage-reporting-frontend": {
       "name": "@checkstack/usage-reporting-frontend",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/about-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
@@ -4495,7 +4495,7 @@
     },
     "core/voice-backend": {
       "name": "@checkstack/voice-backend",
-      "version": "0.0.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
@@ -4531,7 +4531,7 @@
     },
     "core/voice-backend-api": {
       "name": "@checkstack/voice-backend-api",
-      "version": "0.0.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -4547,7 +4547,7 @@
     },
     "core/voice-common": {
       "name": "@checkstack/voice-common",
-      "version": "0.0.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
@@ -4569,7 +4569,7 @@
     },
     "core/voice-frontend": {
       "name": "@checkstack/voice-frontend",
-      "version": "0.0.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
@@ -4610,7 +4610,7 @@
     },
     "core/voice-speech-prefetch": {
       "name": "@checkstack/voice-speech-prefetch",
-      "version": "0.0.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -4665,7 +4665,7 @@
     },
     "plugins/auth-credential-backend": {
       "name": "@checkstack/auth-credential-backend",
-      "version": "0.0.79",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/auth-backend-api": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
@@ -4680,7 +4680,7 @@
     },
     "plugins/auth-github-backend": {
       "name": "@checkstack/auth-github-backend",
-      "version": "0.0.79",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/auth-backend-api": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
@@ -4694,7 +4694,7 @@
     },
     "plugins/auth-ldap-backend": {
       "name": "@checkstack/auth-ldap-backend",
-      "version": "0.3.3",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/auth-backend-api": "workspace:*",
         "@checkstack/auth-common": "workspace:*",
@@ -4712,7 +4712,7 @@
     },
     "plugins/auth-saml-backend": {
       "name": "@checkstack/auth-saml-backend",
-      "version": "0.3.3",
+      "version": "1.0.0",
       "dependencies": {
         "@authenio/samlify-node-xmllint": "2.0.0",
         "@checkstack/auth-backend-api": "workspace:*",
@@ -4731,7 +4731,7 @@
     },
     "plugins/backstage-backend": {
       "name": "@checkstack/backstage-backend",
-      "version": "0.0.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/ai-backend-api": "workspace:*",
         "@checkstack/auth-common": "workspace:*",
@@ -4761,7 +4761,7 @@
     },
     "plugins/backstage-common": {
       "name": "@checkstack/backstage-common",
-      "version": "0.0.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/catalog-common": "workspace:*",
@@ -4779,7 +4779,7 @@
     },
     "plugins/backstage-frontend": {
       "name": "@checkstack/backstage-frontend",
-      "version": "0.0.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/auth-common": "workspace:*",
         "@checkstack/backstage-common": "workspace:*",
@@ -4805,7 +4805,7 @@
     },
     "plugins/cache-memory-backend": {
       "name": "@checkstack/cache-memory-backend",
-      "version": "0.3.45",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/cache-api": "workspace:*",
@@ -4821,7 +4821,7 @@
     },
     "plugins/cache-memory-common": {
       "name": "@checkstack/cache-memory-common",
-      "version": "0.2.21",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
       },
@@ -4832,7 +4832,7 @@
     },
     "plugins/cache-redis-backend": {
       "name": "@checkstack/cache-redis-backend",
-      "version": "0.1.13",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/cache-api": "workspace:*",
@@ -4849,7 +4849,7 @@
     },
     "plugins/cache-redis-common": {
       "name": "@checkstack/cache-redis-common",
-      "version": "0.1.4",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
       },
@@ -4860,7 +4860,7 @@
     },
     "plugins/collector-hardware-backend": {
       "name": "@checkstack/collector-hardware-backend",
-      "version": "0.1.75",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -4879,7 +4879,7 @@
     },
     "plugins/gitops-github-backend": {
       "name": "@checkstack/gitops-github-backend",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -4897,7 +4897,7 @@
     },
     "plugins/gitops-gitlab-backend": {
       "name": "@checkstack/gitops-gitlab-backend",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -4915,7 +4915,7 @@
     },
     "plugins/healthcheck-browser-backend": {
       "name": "@checkstack/healthcheck-browser-backend",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -4938,7 +4938,7 @@
     },
     "plugins/healthcheck-browser-common": {
       "name": "@checkstack/healthcheck-browser-common",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "zod": "^4.0.0",
@@ -4952,7 +4952,7 @@
     },
     "plugins/healthcheck-browser-frontend": {
       "name": "@checkstack/healthcheck-browser-frontend",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
@@ -4978,7 +4978,7 @@
     },
     "plugins/healthcheck-container-backend": {
       "name": "@checkstack/healthcheck-container-backend",
-      "version": "0.3.3",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -4996,7 +4996,7 @@
     },
     "plugins/healthcheck-container-common": {
       "name": "@checkstack/healthcheck-container-common",
-      "version": "0.1.5",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
       },
@@ -5009,7 +5009,7 @@
     },
     "plugins/healthcheck-dns-backend": {
       "name": "@checkstack/healthcheck-dns-backend",
-      "version": "0.5.14",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -5030,7 +5030,7 @@
     },
     "plugins/healthcheck-domain-backend": {
       "name": "@checkstack/healthcheck-domain-backend",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/cache-api": "workspace:*",
@@ -5049,7 +5049,7 @@
     },
     "plugins/healthcheck-grpc-backend": {
       "name": "@checkstack/healthcheck-grpc-backend",
-      "version": "0.4.14",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -5069,7 +5069,7 @@
     },
     "plugins/healthcheck-http-backend": {
       "name": "@checkstack/healthcheck-http-backend",
-      "version": "0.9.8",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -5091,7 +5091,7 @@
     },
     "plugins/healthcheck-http-common": {
       "name": "@checkstack/healthcheck-http-common",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "zod": "^4.2.1",
@@ -5105,7 +5105,7 @@
     },
     "plugins/healthcheck-http-frontend": {
       "name": "@checkstack/healthcheck-http-frontend",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
@@ -5131,7 +5131,7 @@
     },
     "plugins/healthcheck-imap-backend": {
       "name": "@checkstack/healthcheck-imap-backend",
-      "version": "0.0.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -5151,7 +5151,7 @@
     },
     "plugins/healthcheck-jenkins-backend": {
       "name": "@checkstack/healthcheck-jenkins-backend",
-      "version": "0.6.14",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -5169,7 +5169,7 @@
     },
     "plugins/healthcheck-kubernetes-backend": {
       "name": "@checkstack/healthcheck-kubernetes-backend",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -5188,7 +5188,7 @@
     },
     "plugins/healthcheck-ldap-backend": {
       "name": "@checkstack/healthcheck-ldap-backend",
-      "version": "0.0.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -5208,7 +5208,7 @@
     },
     "plugins/healthcheck-mail-roundtrip-backend": {
       "name": "@checkstack/healthcheck-mail-roundtrip-backend",
-      "version": "0.0.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -5230,7 +5230,7 @@
     },
     "plugins/healthcheck-mqtt-backend": {
       "name": "@checkstack/healthcheck-mqtt-backend",
-      "version": "0.0.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -5250,7 +5250,7 @@
     },
     "plugins/healthcheck-mysql-backend": {
       "name": "@checkstack/healthcheck-mysql-backend",
-      "version": "0.6.3",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -5270,7 +5270,7 @@
     },
     "plugins/healthcheck-ping-backend": {
       "name": "@checkstack/healthcheck-ping-backend",
-      "version": "0.4.14",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -5288,7 +5288,7 @@
     },
     "plugins/healthcheck-pop3-backend": {
       "name": "@checkstack/healthcheck-pop3-backend",
-      "version": "0.0.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -5308,7 +5308,7 @@
     },
     "plugins/healthcheck-postgres-backend": {
       "name": "@checkstack/healthcheck-postgres-backend",
-      "version": "0.6.3",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -5329,7 +5329,7 @@
     },
     "plugins/healthcheck-presets-backend": {
       "name": "@checkstack/healthcheck-presets-backend",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -5345,7 +5345,7 @@
     },
     "plugins/healthcheck-push-backend": {
       "name": "@checkstack/healthcheck-push-backend",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/auth-backend-api": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
@@ -5372,7 +5372,7 @@
     },
     "plugins/healthcheck-push-common": {
       "name": "@checkstack/healthcheck-push-common",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/healthcheck-common": "workspace:*",
@@ -5387,7 +5387,7 @@
     },
     "plugins/healthcheck-push-frontend": {
       "name": "@checkstack/healthcheck-push-frontend",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/frontend-api": "workspace:*",
@@ -5410,7 +5410,7 @@
     },
     "plugins/healthcheck-rcon-backend": {
       "name": "@checkstack/healthcheck-rcon-backend",
-      "version": "0.6.14",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -5430,7 +5430,7 @@
     },
     "plugins/healthcheck-rcon-common": {
       "name": "@checkstack/healthcheck-rcon-common",
-      "version": "0.2.31",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
       },
@@ -5443,7 +5443,7 @@
     },
     "plugins/healthcheck-redis-backend": {
       "name": "@checkstack/healthcheck-redis-backend",
-      "version": "0.5.14",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -5463,7 +5463,7 @@
     },
     "plugins/healthcheck-script-backend": {
       "name": "@checkstack/healthcheck-script-backend",
-      "version": "0.10.11",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -5483,7 +5483,7 @@
     },
     "plugins/healthcheck-smtp-backend": {
       "name": "@checkstack/healthcheck-smtp-backend",
-      "version": "0.0.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -5502,7 +5502,7 @@
     },
     "plugins/healthcheck-snmp-backend": {
       "name": "@checkstack/healthcheck-snmp-backend",
-      "version": "0.1.14",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -5521,7 +5521,7 @@
     },
     "plugins/healthcheck-ssh-backend": {
       "name": "@checkstack/healthcheck-ssh-backend",
-      "version": "0.6.3",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -5543,7 +5543,7 @@
     },
     "plugins/healthcheck-ssh-common": {
       "name": "@checkstack/healthcheck-ssh-common",
-      "version": "0.1.33",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
       },
@@ -5556,7 +5556,7 @@
     },
     "plugins/healthcheck-tcp-backend": {
       "name": "@checkstack/healthcheck-tcp-backend",
-      "version": "0.5.14",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -5575,7 +5575,7 @@
     },
     "plugins/healthcheck-tls-backend": {
       "name": "@checkstack/healthcheck-tls-backend",
-      "version": "0.4.14",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -5594,7 +5594,7 @@
     },
     "plugins/healthcheck-websocket-backend": {
       "name": "@checkstack/healthcheck-websocket-backend",
-      "version": "0.0.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -5615,7 +5615,7 @@
     },
     "plugins/integration-jira-backend": {
       "name": "@checkstack/integration-jira-backend",
-      "version": "0.8.4",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/automation-backend-api": "workspace:*",
         "@checkstack/automation-common": "workspace:*",
@@ -5639,7 +5639,7 @@
     },
     "plugins/integration-jira-common": {
       "name": "@checkstack/integration-jira-common",
-      "version": "0.2.13",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "zod": "^4.2.1",
@@ -5653,7 +5653,7 @@
     },
     "plugins/integration-script-backend": {
       "name": "@checkstack/integration-script-backend",
-      "version": "0.6.47",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/automation-backend-api": "workspace:*",
         "@checkstack/automation-common": "workspace:*",
@@ -5677,7 +5677,7 @@
     },
     "plugins/integration-teams-backend": {
       "name": "@checkstack/integration-teams-backend",
-      "version": "0.2.37",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/automation-backend-api": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
@@ -5694,7 +5694,7 @@
     },
     "plugins/integration-webex-backend": {
       "name": "@checkstack/integration-webex-backend",
-      "version": "0.2.37",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/automation-backend-api": "workspace:*",
         "@checkstack/backend-api": "workspace:*",
@@ -5711,7 +5711,7 @@
     },
     "plugins/integration-webhook-backend": {
       "name": "@checkstack/integration-webhook-backend",
-      "version": "0.1.50",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/automation-backend-api": "workspace:*",
         "@checkstack/automation-common": "workspace:*",
@@ -5739,7 +5739,7 @@
     },
     "plugins/integration-webhook-common": {
       "name": "@checkstack/integration-webhook-common",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
         "@checkstack/integration-common": "workspace:*",
@@ -5756,7 +5756,7 @@
     },
     "plugins/integration-webhook-frontend": {
       "name": "@checkstack/integration-webhook-frontend",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/automation-common": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -5779,7 +5779,7 @@
     },
     "plugins/k8s-events-backend": {
       "name": "@checkstack/k8s-events-backend",
-      "version": "0.1.13",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -5795,7 +5795,7 @@
     },
     "plugins/notification-backstage-backend": {
       "name": "@checkstack/notification-backstage-backend",
-      "version": "0.2.19",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -5810,7 +5810,7 @@
     },
     "plugins/notification-discord-backend": {
       "name": "@checkstack/notification-discord-backend",
-      "version": "0.2.19",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -5826,7 +5826,7 @@
     },
     "plugins/notification-gotify-backend": {
       "name": "@checkstack/notification-gotify-backend",
-      "version": "0.2.19",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -5841,7 +5841,7 @@
     },
     "plugins/notification-pushover-backend": {
       "name": "@checkstack/notification-pushover-backend",
-      "version": "0.1.83",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -5857,7 +5857,7 @@
     },
     "plugins/notification-slack-backend": {
       "name": "@checkstack/notification-slack-backend",
-      "version": "0.2.19",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -5873,7 +5873,7 @@
     },
     "plugins/notification-smtp-backend": {
       "name": "@checkstack/notification-smtp-backend",
-      "version": "0.0.92",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -5890,7 +5890,7 @@
     },
     "plugins/notification-teams-backend": {
       "name": "@checkstack/notification-teams-backend",
-      "version": "0.0.91",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -5906,7 +5906,7 @@
     },
     "plugins/notification-telegram-backend": {
       "name": "@checkstack/notification-telegram-backend",
-      "version": "0.0.91",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -5923,7 +5923,7 @@
     },
     "plugins/notification-webex-backend": {
       "name": "@checkstack/notification-webex-backend",
-      "version": "0.0.91",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -5939,7 +5939,7 @@
     },
     "plugins/notification-webhook-backend": {
       "name": "@checkstack/notification-webhook-backend",
-      "version": "0.1.19",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -5954,7 +5954,7 @@
     },
     "plugins/oncall-goalert-backend": {
       "name": "@checkstack/oncall-goalert-backend",
-      "version": "0.0.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -5971,7 +5971,7 @@
     },
     "plugins/queue-bullmq-backend": {
       "name": "@checkstack/queue-bullmq-backend",
-      "version": "0.5.21",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -5990,7 +5990,7 @@
     },
     "plugins/queue-bullmq-common": {
       "name": "@checkstack/queue-bullmq-common",
-      "version": "0.1.31",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
       },
@@ -6002,7 +6002,7 @@
     },
     "plugins/queue-memory-backend": {
       "name": "@checkstack/queue-memory-backend",
-      "version": "0.4.45",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -6019,7 +6019,7 @@
     },
     "plugins/queue-memory-common": {
       "name": "@checkstack/queue-memory-common",
-      "version": "0.1.31",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/common": "workspace:*",
       },
@@ -6030,7 +6030,7 @@
     },
     "plugins/secrets-backend-local": {
       "name": "@checkstack/secrets-backend-local",
-      "version": "0.1.38",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -6052,7 +6052,7 @@
     },
     "plugins/secrets-backend-vault": {
       "name": "@checkstack/secrets-backend-vault",
-      "version": "0.1.38",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -6075,7 +6075,7 @@
     },
     "plugins/speech-espeak-backend": {
       "name": "@checkstack/speech-espeak-backend",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -6091,7 +6091,7 @@
     },
     "plugins/speech-flite-backend": {
       "name": "@checkstack/speech-flite-backend",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -6107,7 +6107,7 @@
     },
     "plugins/speech-neural-backend": {
       "name": "@checkstack/speech-neural-backend",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -6125,7 +6125,7 @@
     },
     "plugins/speech-openai-compatible-backend": {
       "name": "@checkstack/speech-openai-compatible-backend",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -6142,7 +6142,7 @@
     },
     "plugins/speech-tinyasr-backend": {
       "name": "@checkstack/speech-tinyasr-backend",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -6158,7 +6158,7 @@
     },
     "plugins/speech-whisper-backend": {
       "name": "@checkstack/speech-whisper-backend",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -6174,7 +6174,7 @@
     },
     "plugins/storage-local-backend": {
       "name": "@checkstack/storage-local-backend",
-      "version": "0.0.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -6190,7 +6190,7 @@
     },
     "plugins/storage-postgres-backend": {
       "name": "@checkstack/storage-postgres-backend",
-      "version": "0.0.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -6211,7 +6211,7 @@
     },
     "plugins/storage-s3-backend": {
       "name": "@checkstack/storage-s3-backend",
-      "version": "0.0.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -6228,7 +6228,7 @@
     },
     "plugins/voice-sip-backend": {
       "name": "@checkstack/voice-sip-backend",
-      "version": "0.0.0",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -6247,7 +6247,7 @@
     },
     "plugins/voice-twilio-backend": {
       "name": "@checkstack/voice-twilio-backend",
-      "version": "0.0.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",

@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/auth-backend-api",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "description": "Backend contract of the auth platform: sign-in strategies, link-code delivery channels and the helpers a strategy plugin needs",
   "author": "Checkstack contributors",
   "license": "Elastic-2.0",

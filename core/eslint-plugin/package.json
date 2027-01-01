@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/eslint-plugin",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "description": "ESLint rules for Checkstack plugins: the Porcelain visual rules (flat surfaces, design tokens only, no glows or blurs).",
   "license": "Elastic-2.0",
   "type": "module",

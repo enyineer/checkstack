@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/catalog-common",
-  "version": "2.10.2",
+  "version": "3.0.0",
   "description": "Contract of the catalog: systems, groups, environments, contacts and links, with their access rules.",
   "license": "Elastic-2.0",
   "type": "module",

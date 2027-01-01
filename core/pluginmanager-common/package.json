@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/pluginmanager-common",
-  "version": "0.4.0",
+  "version": "1.0.0",
   "description": "Contract of the plugin manager: installed plugins, install previews and results.",
   "license": "Elastic-2.0",
   "type": "module",

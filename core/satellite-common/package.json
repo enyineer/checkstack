@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/satellite-common",
-  "version": "0.13.2",
+  "version": "1.0.0",
   "description": "Contract of satellites: remote agents, their capabilities and the wire protocol.",
   "license": "Elastic-2.0",
   "type": "module",

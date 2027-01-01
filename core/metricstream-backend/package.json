@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/metricstream-backend",
-  "version": "0.6.0",
+  "version": "1.0.0",
   "description": "Metric stream ingestion, storage, scraping and health integration",
   "author": "Checkstack contributors",
   "license": "Elastic-2.0",

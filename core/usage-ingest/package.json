@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/usage-ingest",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "private": true,
   "description": "Cloudflare Worker + D1 behind usage.checkstack.dev: the ingest endpoint and public stats page for opt-in anonymous usage reporting. Deployed, never published.",
   "license": "Elastic-2.0",

@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/storage-backend",
-  "version": "0.0.1",
+  "version": "1.0.0",
   "description": "Platform blob storage: streamed, content-addressed, namespaced objects on pluggable adapters",
   "author": "Checkstack contributors",
   "license": "Elastic-2.0",

@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/status-page-backend-api",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "license": "Elastic-2.0",
   "description": "Backend contract of the status-page plugin: widget-type extension point and its definition types.",
   "type": "module",

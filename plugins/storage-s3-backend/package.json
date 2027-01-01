@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/storage-s3-backend",
-  "version": "0.0.1",
+  "version": "1.0.0",
   "description": "Storage adapter for S3-compatible object storage (AWS S3, MinIO, Cloudflare R2, GCS interoperability)",
   "author": "Checkstack contributors",
   "license": "Elastic-2.0",

@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/theme-common",
-  "version": "0.3.0",
+  "version": "1.0.0",
   "description": "Contract of the theme and the interface preferences of a user.",
   "license": "Elastic-2.0",
   "type": "module",
