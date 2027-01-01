@@ -1,5 +1,1063 @@
 # @checkstack/dependency-backend
 
+## 2.0.0
+
+### Major Changes
+
+- fe5dedc: Automations are held to the access of their service account everywhere.
+
+  The built-in steps for incidents, maintenances, health checks, dependencies, systems and problems now check that the service account may change the object they work on. An event only starts or resumes an automation when the account may read what the event is about, and conditions treat state it may not read as unknown. An automation whose service account was deleted no longer runs. The failed step, or **Check an event** on the automation, names the missing permission. When the access cannot be read for a moment, the event is tried again instead of being dropped.
+
+  BREAKING CHANGES:
+
+  - A step fails when the service account may not change the object. Give the account the matching permission, or give its team a role on the object. An object marked private needs the team role.
+  - An event starts nothing when the service account may not read what it is about, for example one of the systems it names. Give the account read access to them.
+  - The Jira issue triggers need `integration-jira.search_issues.read` on the service account. Add the permission to search Jira issues to one of its roles.
+  - An automation whose service account was deleted stops. Pick another account under **Run as**.
+  - The triggers for a failed health check and for a numeric threshold need read access to the health check as well as the system. The collected `result` is only part of the event when the account may manage the health check.
+  - The SLO weekly digest trigger needs `slo.slo.read`, and lists only systems and objectives the account may read.
+  - The on-call changed trigger needs read access to the schedule, and the on-call alert triggers need `oncall.page.read`.
+  - The problem triggers need what reading the problem needs: the access rule of its kind or a team role on the object it is about, and read access to its system when it has one.
+  - The triggers for the start and end of a maintenance window need read access to the maintenance as well as its systems.
+  - The anomaly triggers, and conditions on the state of an anomaly, need `anomaly.anomaly_feed.read`.
+  - The SLO achievement trigger needs `slo.slo.read`, or a team role on the system.
+
+- fe5dedc: Catalog systems, groups and environments, dependencies, dashboards and embed widgets announce their full lifecycle through the generic `core.resource.created`, `core.resource.updated` and `core.resource.deleted` hooks (`emitResourceLifecycle`), from every write path (RPC, GitOps, automation actions, AI propose, cascades), after the write committed and only for what changed.
+
+  Catalog: the single write service emits created, updated and deleted (one emission per delete, environments included, replacing the entity-tombstone emitter); a system gains an `updated` with `changedFields: ["groups"]` or `["environments"]` when its memberships change; reordering groups and changing the default environment announce `updated` too. Dependencies: edge create, update, delete and the system-deletion cascade. Dashboards: create, update, delete, the system-deletion cascade and the boot-time role rewrite. Embed: widget registration (`created`), plugin uninstall (`deleted`) and surface-toggle changes (`updated`).
+
+  The dependency hook `dependency.impact_propagated` is renamed `dependency.impact.propagated` (the old id stays a `legacyIds` entry, so queued deliveries drain into the same consumers) and is now declared in `@checkstack/dependency-common` as `dependencyHooks.impactPropagated`.
+
+  BREAKING CHANGES:
+
+  - `dependencyHooks` is no longer exported from `@checkstack/dependency-backend`; import it from `@checkstack/dependency-common`. The hook id is now `dependency.impact.propagated`. The automation trigger keeps its persisted id `dependency.impact_propagated`.
+  - `createDeletionHookHandlers` (`@checkstack/catalog-backend` internal `deletion-hooks`) is removed: deletions are announced by the catalog write service.
+
+- fe5dedc: Checkstack 1.0.0.
+
+  The platform release (`@checkstack/release`, the Docker tag, About page and
+  stamped SDK version) goes from 0.149 to 1.0.0. Every public package takes a
+  major bump for the 1.0 release: packages on 0.x
+  become 1.0.0, and the few packages already past 1.0 move to their next major.
+  From here on the RPC contracts, `*-common` exports, extension points, slots,
+  routes, GitOps kinds and the SDK follow semantic versioning and the API
+  stability policy (per-plugin contract versions at `/api/<plugin>/v<N>/...` and
+  `/rest/<plugin>/v<N>/...`, deprecation before removal, committed API
+  snapshots).
+
+  The breaking changes of this release are listed in the individual changesets
+  and consolidated in the "Upgrading to 1.0" guide
+  (`/checkstack/user-guide/installation/upgrading-to-1-0/`).
+
+  This release fixes three bugs that every 0.x version has. The upgrade repairs
+  what they left behind by itself:
+
+  - With the BullMQ queue, failed background work was tried once and then dropped,
+    and an event several parts of Checkstack waited for reached only one of them.
+  - A secret inside a group of settings could be stored unencrypted and returned
+    when the settings were read (the custom CA certificate of an LDAP sign-in, an
+    early Vault credential, the backup of integration connections).
+  - A plugin that changed its id started with empty tables next to its old data.
+
+  BREAKING CHANGES:
+
+  - Removed packages (no 1.0 release; stop depending on them): `@checkstack/infrastructure-common` and `@checkstack/infrastructure-frontend` are removed. The Queue and cache settings page lives in `@checkstack/queue-frontend` / `@checkstack/cache-frontend` (`/settings/queue-and-cache`); old `/infrastructure/config` URLs redirect.
+
+### Minor Changes
+
+- fe5dedc: Access redesign wave 2: capabilities and operate rules for the domain plugins.
+
+  - Each plugin now exports `<plugin>Capabilities` (catalog, healthcheck, dependency, anomaly, slo, triage) and registers them with `env.registerCapabilities`.
+  - New operate rules: `healthcheck.healthcheck.operate` (pause and resume checks), `anomaly.anomaly_feed.operate` (suppress and unsuppress anomalies) and `triage.issues.operate` (acknowledge issues). The latter replaces `triage.acknowledgement.manage`.
+  - Pause, resume, suppress, unsuppress, acknowledge and unacknowledge no longer need manage access to the system; read access to the system is enough.
+  - `healthcheck.getSystemAssociations` and `getBulkAssignedHealthCheckCounts` need only the health status rule. Check configuration payloads still need configuration read.
+  - `anomaly.getAnomalyConfig` and `getAnomalyAssignmentConfig` need health check configuration read.
+  - `dependency.listDependencies` is public: the dependency map is part of "View dependencies" and works for guests that hold it. `dependency.map.read` is deprecated and no longer enforced.
+  - `triage.getIssues` and `getIssueCount` are public: guests holding "View issues" see current issues of non-private systems, without detail text, owners, acknowledgements or snoozes.
+
+- fe5dedc: Dependencies follow the team roles on BOTH of their systems (configuration edge with two parents). Reading needs a role on either system; creating, editing or deleting an edge needs the Editor role on both. `updateDependency` and `deleteDependency` authorize by dependency id (the `systemId` input stays, additive); `createDependency` also requires manage on the target system. Edges of private systems are hidden from callers without a team role. The editor and the map offer only systems you can change, and edges you cannot change on both ends are read-only. Adds `dependencyResourceTypes`.
+- fe5dedc: Follow what you care about. Notification subscriptions are replaced by one
+  Follow control: follow a system, a group, an incident, a maintenance window, a
+  health check, a satellite, or everything, choose which alerts (incidents,
+  maintenance, health status, anomalies, dependency impact, ...), a minimum
+  importance, or mute one thing. A follow on a group covers its systems, a
+  system covers its incidents and checks, and every row shows when it is
+  covered ("Following via Production"). The Follow button sits wherever the
+  thing is shown, and Settings > Notifications > Following lists everything you
+  follow.
+
+  Existing subscriptions are converted to follows once, on upgrade, so nobody
+  gains or loses a notification.
+
+  Plugins make their notifications followable with `defineNotificationTarget`,
+  `createAlertTypeFactory(...).defineAlertType(...)`, the
+  `notificationFollowExtensionPoint` (`registerTarget`, `registerAlertType`) and
+  `notifyFollowers({ alertTypeId, about: [alertType.about(target, key, { parents })] })`.
+  Frontends use `<FollowButton>`, `FollowStatesProvider` and `FollowDetailsSlot`
+  from `@checkstack/notification-frontend`.
+
+  BREAKING CHANGES:
+
+  - Removed `getGroups`, `getSubscriptions`, `subscribe`, `unsubscribe`, `getMySubscriptionStatus`, `registerSubscriptionSpec`, `listSubscriptionSpecs`, `resolveSubscriptionInheritance` and `notifyForSubscription` from the notification contract. Use `listMyFollows`, `setFollow`, `unfollow`, `getFollowStates`, `registerAlertType` / the follow extension point, `listAlertTypes` and `notifyFollowers`.
+  - Removed `createSubscriptionFactory` / `defineSubscription` and every `*SystemSubscription` / `*GroupSubscription` export. Use the plugin's alert type (`incidentAlertType`, `maintenanceAlertType`, `healthStatusAlertType`, `anomalyAlertType`, `dependencyAlertType`, `satelliteAlertType`, `sloDigestAlertType`).
+  - Removed `legacy` / `legacyGroupIdTemplate` from notification targets.
+  - Removed `NotificationSubscriptionsManager`, `SubscriptionRow`, `BulkSubscriptionStatusProvider` and `SubscriptionSubControlsSlot` from `@checkstack/notification-frontend`. Use `FollowButton`, `FollowStatesProvider` and `FollowDetailsSlot`.
+  - `removeNotificationResource` returns `{ removedFollows }`.
+
+- fe5dedc: GitOps manifests now use `apiVersion: checkstack.dev/v1`, and the part before the `/` is the **namespace** of a kind. Objects are identified by namespace, kind and `metadata.name`, so a plugin's kind can reuse a name such as `System` without colliding with Checkstack's. Every reference names the `apiVersion` of its target.
+
+  The former spelling (`checkstack.io/v1`, `checkstack.io/v1alpha1`, or a reference without `apiVersion`) is deprecated. Objects that are already synced keep syncing without a change and show a warning that names each place and what to write. New objects written that way are rejected by the sync, **Validate YAML**, `gitops.validateManifest` and the AI tools. An object that has synced in the current form is held to it.
+
+  Existing data is migrated automatically. A kind outside Checkstack's namespace shows its namespace in the UI and has its JSON Schema at `/api/gitops/v1/schemas/<namespace>/<Kind>.json`.
+
+  BREAKING CHANGES:
+
+  - A reference is `{ apiVersion, kind, name }`; `entityRefSchema` and `extractEntityRefs` require `apiVersion`.
+  - `entityRefTo(kind)` is now `entityRefTo({ apiVersion?, kind })`.
+  - `ReconcileContext.resolveEntityRef` requires `apiVersion`; pass the reference's own.
+  - `CHECKSTACK_API_VERSION` is `checkstack.dev/v1`.
+  - A third-party plugin cannot register a kind in `checkstack.dev`, `checkstack.io` or a subdomain of them. Use a domain of your own. Its kind names no longer have to differ from Checkstack's.
+
+- fe5dedc: Adopt the `instanceAccess` union and the `listFilter` read scope.
+
+  Every list and search that used the `listKey` post-filter (34 endpoints) now applies the caller's read scope inside its query, so pages and totals count only readable rows. Health-check and dependency bulk reads keyed by system id (`getBulkRunStats`, `getBulkSystemHealthStatus`, `getBulkSystemHeartbeat`, `getBulkSystemHealthMatrix`, `getBulkWarnings`) now authorize on `catalog.system` read instead of a type nobody holds grants on, so team-scoped callers see their systems. Redundant `registerAccessRules` calls are gone (the router registers the rules its contract uses). The scaffold templates use the new API. Rule ids and persisted grants are unchanged.
+
+- fe5dedc: Contribute triage issue sources instead of ai-backend system-signal contributors. SLOs (gated per objective), incidents (gated per incident; severity critical/major/minor maps to critical/error/info), maintenances (info, gated per window), anomalies (one per field), dependencies (one per affected upstream), log/metric/trace streams (spikes, scrape failures, series caps and error spikes, gated per stream) and failed automation runs (last hour, cleared by a later success, gated per automation) each report their own issues. Incidents, maintenances and automations also contribute "My tasks" for the people who can manage them: incidents without an update for an hour, maintenances starting within 24 hours, and automations that failed in the last 24 hours. `slo-common` now exports `deriveSloSignal`. The ai-backend dependency was removed from the slo, anomaly and dependency backends.
+
+  State and scale: every source derives from the plugin's existing Postgres tables (no new tables or migrations) and triage caches the result on the shared platform cache. Automation issues are not change-notified, so they refresh within the 15 s cache TTL.
+
+- fe5dedc: Contribute to the system hub: scheduled and running maintenance (with the `maintenance` status while running) and maintenance activity, broadcasting `catalog.system.situation_changed` with every `maintenance.updated`; downstream reach (systems that depend on this one, up to three hops, unreadable ones only counted); breaching and at-risk SLOs; and confirmed, unsuppressed anomalies.
+- fe5dedc: Sentence-case the backend-registered display names that users see: automation trigger, action and event names ("Create incident", "System created"), health-check strategy, collector and chart metric names ("Avg response time"), access-rule descriptions, notification group titles and email action labels. The fallback label for an unannotated collector field is sentence case too. The public status page hero and status rows show the status as glyph plus word instead of a coloured stripe or tinted fill. A new unit test (`scripts/check-display-name-case.test.ts`) fails when a backend registers a Title Case display name.
+
+  Upgrade notes (not a breaking change to any package API):
+
+  - display text only; ids, keys and stored values are unchanged. Anything that matches on the old display text (for example automation action names such as "Create Incident", collector names or chart labels) must use the sentence-case text.
+
+- fe5dedc: Sentence-case the remaining Title Case UI labels (dialog titles, buttons, form labels, card titles, assertion operators, command palette titles, notification action labels, health-check strategy names for log, metric and trace streams) and update the docs, e2e specs and unit tests that match on them. The Satellites settings section is titled "Satellites" instead of "Fleet". Check-location wording is consistent ("location", not "vantage point"). The status-model docs list the values that stay neutral (plugin runtime and core, queue pending, audit moderate and low, announcement scheduled and expired, info and monitoring). The leftover grey-stripe comments are removed.
+
+  BREAKING CHANGES:
+
+  - `@checkstack/ui` no longer exports `neutralToneStyle` (it was unused and carried the grey `bg-border` accent stripe class). The health-check strategy display names are now "Log stream", "Metric stream" and "Trace stream".
+
+- fe5dedc: Adopts the required plugin titles, access rule labels, automation categories, collector instance nouns and required problem stories (see the BREAKING CHANGES changeset `problem-story-required-names`): every plugin declares a title, a resource label and (where it contributes problems) a story on each bad report, and health-check stories name their entries in the collector's own noun. Stream health checks link to their stream from the problem story.
+- fe5dedc: Nobody is told about the past after a downtime or an upgrade.
+
+  Work that was due while no instance ran, or that an earlier release left in Redis, used to run whenever it was found. Now messages, on-call pages and automations about something more than an hour old are left out (a phone call after 15 minutes, "recovered" and held digests after a day). Cleanups and syncs always run. A problem that is still there is reported as soon as a check confirms it. Automation runs whose next step is that late end as failed and say why. The queue page shows what was left out in the last week.
+
+  BREAKING CHANGES:
+
+  - `staleAfterSeconds` is required on `registerWorker`, on `onHook` and `eventBus.subscribe` with `mode: "work-queue"`, and on `onEntityChanged` with work-queue delivery. Use `OUTWARD_STALE_AFTER_SECONDS` for work that tells somebody or starts something, `"never"` for cleanups.
+  - A queue backend sets `dueAt` on `QueueJob` and `PendingJob`. Keep it across retries and moves.
+  - Implementations of `QueueManager` add `recordSkippedJob` and `listSkippedJobs`.
+
+- fe5dedc: Migrate the `dependency-edge` entity (now a `defineEntityType`), its triggers, `impact_propagated` and the dependency actions to the typed automation registries (`defineAction` / `defineTrigger` / `defineEntityTrigger`), removing every widening cast. Persisted ids and payloads are unchanged.
+- fe5dedc: 1.0 API sweep of the catalog, dependency, triage, dashboards, navigation, command, theme and tips plugins: list reads are named `list*` everywhere, every id, list and free-text input is bounded and described, and the leftover compatibility re-exports are gone. Callers in other plugins were updated to the new names.
+
+  BREAKING CHANGES:
+
+  - @checkstack/catalog-common: renamed procedure `getSystems` -> `listSystems` (same input and output; AI tool `catalog.listSystems` is unchanged).
+  - @checkstack/catalog-common: renamed procedure `getGroups` -> `listGroups` (same input and output; AI tool `catalog.listGroups` is unchanged).
+  - @checkstack/catalog-common: renamed procedure `getViews` -> `listViews`.
+  - @checkstack/catalog-common: renamed procedure `getSystemContacts` -> `listSystemContacts` (AI tool `catalog.getSystemContacts` -> `catalog.listSystemContacts`).
+  - @checkstack/catalog-common: renamed procedure `getSystemLinks` -> `listSystemLinks` (AI tool `catalog.getSystemLinks` -> `catalog.listSystemLinks`).
+  - @checkstack/catalog-common: renamed procedure `getSystemGroups` -> `listSystemGroups` (AI tool `catalog.getSystemGroups` -> `catalog.listSystemGroups`).
+  - @checkstack/catalog-common: renamed procedure `getSystemEnvironments` -> `listSystemEnvironments` (AI tool `catalog.getSystemEnvironments` -> `catalog.listSystemEnvironments`). REST paths and oRPC envelope keys follow the procedure names, for example `/api/catalog/getSystems` is now `/api/catalog/listSystems`.
+  - @checkstack/catalog-common: inputs are now bounded. Ids are 1-200 characters; `description` on `createSystem`, `updateSystem` and `createEnvironment` is at most 10000 characters; `teamId` is at most 200; `addSystemContact.label` is at most 120 and `email` at most 320; `reorderGroups.orderedIds` has at most 1000 entries; `setSystemEnvironments.environmentIds` and `resolveEnvironments.environmentIds` have at most 500; `createView.name` follows the same 1-200 name rule as systems.
+  - @checkstack/dependency-common: renamed procedure `getDependencies` -> `listSystemDependencies` (input `{ systemId, direction }` unchanged).
+  - @checkstack/dependency-common: renamed procedure `getAllDependencies` -> `listDependencies` (AI tool `dependency.list` is unchanged).
+  - @checkstack/dependency-common: renamed procedure `getWarnings` -> `getBulkWarnings`; `systemIds` has at most 500 entries.
+  - @checkstack/dependency-common: inputs are bounded: ids 1-200 characters, `label` at most 500, `healthCheckRules` at most 100 cells, `saveNodePositions.positions` at most 5000 with finite `x` and `y`.
+  - @checkstack/dashboards-common: removed the deprecated re-exports of the time grammar (`resolveTimeExpression`, `resolveTimeRange`, `isRelativeTimeRange`, `TIME_RANGE_PRESETS`, `REFRESH_INTERVALS`, `describeTimeRange`, `pickGrain`, `zoomOutTimeRange`, `ResolvedTimeRange`, `TimeRangePreset`, `TimeExpressionSchema`, `TimeRangeSchema`, `RefreshIntervalSchema`, `TimeRange`). Import them from `@checkstack/common`.
+  - @checkstack/dashboards-common: dashboard, system and team ids in inputs are limited to 200 characters.
+  - @checkstack/triage-common: `searchWallLinkSystems` now defaults `limit` to 25 and `offset` to 0, and caps `offset` at 100000. System, environment, team and link ids in inputs are limited to 200 characters.
+  - @checkstack/triage-backend: renamed exported type `LegacySystemSignal` -> `SystemSignalInput` (`signalToDraft` is unchanged).
+  - @checkstack/command-common: `filterByAccessRules` takes an object (`{ items, userAccessRules, manageableTypes? }`) instead of positional arguments.
+  - @checkstack/command-common: removed the unused `CommandSchema` and `Command` exports.
+  - @checkstack/command-common: `search.query` is limited to 200 characters.
+  - @checkstack/tips-common: `reset.tipIds` has at most 500 entries.
+  - @checkstack/navigation-common: `clearFindabilityData` now returns `deletedRows` as an integer >= 0 (shape unchanged); `star`, `unstar`, `reorderStarred` and `setPreferences` inputs gained descriptions only.
+
+- fe5dedc: Add the welcome tour: a per-person side panel of short chapters that say what the signed-in user can do, with a Home welcome card, a "new for you" prompt for features that became usable for them, a Help menu entry and assistant support (`tour.listMyChapters`). Every verdict (chapters, steps, actions) is derived from the contract and includes team-scoped access (team grants, creator grants, system inheritance), not just global rules. Each plugin contributes its own chapter; `check:tour` fails CI when a listed route has none. Replaces the Getting started checklist on Home with a First steps chapter.
+- fe5dedc: Freeze the triage contract for 1.0. The contract moves to the new `@checkstack/triage-backend-api` package (every extension point, definition type and contributor helper); `@checkstack/triage-backend` is the plugin only and exports nothing to import.
+
+  Every id a plugin contributes is now qualified `<pluginId>.<id>` and verified against the contributing plugin: issue sources (`healthcheck.issues`), issue kinds (`healthcheck.check`, including the ids in `demotes` / `absorbs`), task kinds, scopes (`navigation.starred`, `catalog.teams`), wall views (`dashboards.dashboard`), timeline providers and coverage gaps (`catalog.no-owner`). A migration rewrites the persisted values (acknowledgement and snooze fingerprints, saved Home scopes, wall-link views); it is idempotent and existing acknowledgements, snoozes, preferences and wall links keep working.
+
+  Also new: a source declares several kinds and an optional `readForSystems`; `subscribe` returns an unsubscribe that triage calls on uninstall; a scope is an open id with a label, summary, empty text, order, aliases and a default flag, and resolves to `{ kind: "systems" | "all" | "unavailable" }`; the system directory is a single-owner extension point; several responder providers merge by priority; timeline buckets are objects (`explains` replaces the literal maintenance win); task kinds declare their label, action, rank and due noun; wall views are open ids and own their scope shape; labels are `Text`; deleted systems arrive through `catalogHooks.systemDeleted`; `triageAcknowledgeExtensionPoint` lets a plugin acknowledge as a user (the on-call plugin no longer uses a host impersonation service).
+
+  BREAKING CHANGES:
+
+  - Import triage extension points, definition types and helpers from `@checkstack/triage-backend-api`; `@checkstack/triage-backend` no longer exports them.
+  - `TriageIssueSource.kind` is `kinds` (non-empty tuple); `sourceId`, kind ids, task source ids, timeline `sourceId`, scope ids, wall `view` ids and coverage gap ids must be qualified by your plugin or the plugin fails its boot.
+  - `TriageIssueSource.subscribe` returns an unsubscribe function.
+  - `homeCoverageGapExtensionPoint.registerCoverageGap` is `triageCoverageGapExtensionPoint.register`; `triageScopeExtensionPoint.provideDirectory` is `triageSystemDirectoryExtensionPoint.register` (single owner); `TriageSystemDirectory.onSystemDeleted` is removed (subscribe to `catalogHooks.systemDeleted`).
+  - `TriageScope` is an open string; `TriageScopeProvider.resolveSystemIds` returns a `TriageScopeResolution`; `getIssues` returns `availableScopes` as `{ id, label, order }[]` and a new `scopeInfo`.
+  - `TriageResponderProvider.respondersOf` returns `Map<systemId, TriageResponder[]>`.
+  - `TriageTimeline.buckets` are `{ status, label?, explains? }` objects.
+  - `TriageTaskSource` declares `kinds`; `TriageTask` carries `kindLabel`, `rank`, `actionLabel?`, `dueNoun?`.
+  - `WallLinkView` is an open string; `WallLinkScope` accepts a contributed view's own `{ kind, ... }` object; `TriageWallViewProvider.authorizeCreate` receives `environmentId`; the wall-link view slot metadata needs `scopeOf` and `targetIdOf`; `DASHBOARD_WALL_VIEW` is `dashboards.dashboard`.
+  - Triage contract snapshots in `api-snapshots/triage.v1.json` were regenerated with `--accept-breaking`.
+
+- fe5dedc: GitOps 1.0 contract freeze: a new `@checkstack/gitops-backend-api` package holds everything a contributor imports, and repository hosts become plugins.
+
+  - New `@checkstack/gitops-backend-api`: `entityKindExtensionPoint` and its narrow handle `GitOpsKindExtensionPoint`, the definition types (`EntityKindDefinition`, `EntityKindExtensionDefinition`, `ReconcileContext`, `KindDocsInput`, ...), `gitopsProviderTypeExtensionPoint` with `GitOpsProviderType`, the `Scraper` types and `gitopsHooks`. Kinds' docs, label and descriptions take `Text`. `ReconcileContext.logger` is the platform `Logger`.
+  - New plugins `gitops-github` and `gitops-gitlab` (`@checkstack/gitops-github-backend`, `@checkstack/gitops-gitlab-backend`) contribute the GitHub and GitLab provider types, their scrapers and their own source-link builders. The platform ships no built-in host.
+  - A provider type declares its `icon` (any `IconName`, including the `Github`/`Gitlab` brand marks) and its own `sourceUrl`; the provider list returns `typeIcon`. `ProviderTypeIcon` no longer hardcodes hosts.
+  - Provider type ids are plugin-qualified (`gitops-github.github`, `gitops-gitlab.gitlab`, `backstage.import`). The new gitops migration `0007` rewrites stored provider rows and adds `providers.config_version`; a provider type may declare `storedConfig` (a `Versioned`) and rows older than its version are migrated on read. A duplicate type throws naming both plugins and a type leaves with its plugin.
+  - An extension namespace that shadows a field of the base kind's own spec now throws instead of silently replacing the field.
+
+  BREAKING CHANGES:
+
+  - `@checkstack/gitops-backend` exports no contract any more: `entityKindExtensionPoint`, `gitopsProviderTypeExtensionPoint`, `gitopsHooks`, `GitOpsProviderType`, `GitOpsProviderPreviewArgs` and the re-exported definition types moved to `@checkstack/gitops-backend-api`.
+  - `EntityKindRegistry` (gitops-common) is replaced by `GitOpsKindExtensionPoint` in `@checkstack/gitops-backend-api`; `EntityKindDefinition`, `EntityKindExtensionDefinition`, `ReconcileContext`, `KindSpecIssue`, `KindDeleteFn`, `KindDeletion` and `SpecSchemaDocumentation*` left gitops-common.
+  - `gitopsProviderTypeExtensionPoint.registerProviderType(type)` is now `register(type)`; the stored provider type id is `<pluginId>.<id>`. `GitOpsProviderType.secretFields` is removed (secret fields are read from the form's `secret` fields), `label` and `description` are `Text`, and `preview` returns a plan object.
+  - `deriveSourceUrl`, `githubProviderForm` and `gitlabProviderForm` are removed from `@checkstack/gitops-common` (each host plugin owns its form and link builder). `providerTypeInfoSchema` gains `icon`; `listProviders` gains `typeIcon`.
+  - The `Scraper` types left `@checkstack/gitops-backend`.
+
+### Patch Changes
+
+- fe5dedc: Triage issues, counts and tasks are intersected with the systems the caller can read, names come only from readable systems, and the healthy count is honest (null when a source failed or a hidden problem cannot be attributed). Sources can declare a human `title`; `getIssues` and `getMyTasks` return `sourceLabels`.
+- fe5dedc: Follow the new names of the plugin contracts
+
+  Built-in plugins register with the final names of the 1.0 contracts. Nothing changes for operators: ids, stored data and the API stay the same.
+
+- fe5dedc: Always clean up after a deleted system: its checks, SLOs, dependencies, dashboards, on-call attachments and stream links are removed even when the instance stops right after the delete. Plugins subscribe with the new `onCatalogResourceDeleted`.
+- fe5dedc: Dependency alerts tell the truth, and reach people
+
+  - Followers of a system now hear when a dependency goes from degraded to down. Before, only the first change and the recovery were announced, so the critical "Down because a dependency is down" message never came with the default settings.
+  - A dependency message is no longer lost after a temporary error, and it is not sent twice when two dependencies fail together.
+  - When the health of the dependencies cannot be read, Checkstack no longer says that all dependencies have recovered. The dependency warnings then show an error instead of nothing. Installations with more than 1000 connected systems get dependency warnings again.
+  - During a large outage, working out who is affected no longer slows down health updates. It reads only the systems that matter, and uses the dependencies as they are at that moment.
+  - Home shows dependency problems that count only in one environment.
+  - Home, the assistant and notifications no longer name a system that the reader may not see as the cause of a problem.
+  - The automation step "Create dependency" explained source and target the wrong way round. The source is the system that depends on the target. Please check automations that use this step: what they store has not changed.
+
+- fe5dedc: Add contextual help to the config fields of every built-in automation action.
+
+  - Each action field that needs more than its label now carries `x-help` (what it does, an example, how `{{ }}` templates apply, a common mistake). The automation editor shows it behind the "i" button and AI agents read the same text from `automation.getCapabilitySchema`.
+  - `DynamicForm` now renders the help button for every field kind: pickers (with or without the template toggle), multi-type editors, secrets, booleans, arrays and JSON records, not only plain text, enum and number fields.
+  - `getConfigMeta` merges metadata registered on an `.optional()` / `.default()` wrapper over the inner schema's metadata, so `withConfigMeta(requestTimeoutMs(), { ... })` no longer drops it.
+  - The docs index reflects the extended `x-help` section of the config schema guide.
+
+- fe5dedc: Freeze the automation extension contract for 1.0.
+
+  New package `@checkstack/automation-backend-api` holds every extension point, `define*` helper, definition type and hook; `@checkstack/automation-backend` is the plugin only (it exports just the template test harness) and re-exports nothing.
+
+  BREAKING CHANGES:
+
+  - Import the automation contract from `@checkstack/automation-backend-api` instead of `@checkstack/automation-backend`. `automationRegistriesRef`, `automationArtifactStoreRef` and the registry types are no longer exported.
+  - Trigger callbacks take one object: `contextKey({ payload })`, `evaluateConfig({ payload, config })`, `projectPayload({ payload, config })`, and may be async. Entity trigger specs' `contextKey` follows.
+  - The platform no longer ships `automation.numeric_state`. The health-check plugin contributes `healthcheck.numeric_state` (built with the new `defineNumericStateTrigger`); stored automations, runs, waits and dwell timers are rewritten by migration 0020 and GitOps files by a definition upgrade. The former id stays an alias (`TriggerDefinition.aliases`).
+  - Template filters are qualified: `FilterDefinition` is `{ id, filter({ value, args }), ... }` and templates write `{{ x | <pluginId>.<id> }}`. The template engine parses dot-qualified and hyphenated filter names after a pipe.
+  - `ArtifactTypeDefinition.label` / `description` are `Text`; its `schema` is a `Versioned` (a bare zod schema passed to `defineArtifactType` becomes version 1). Artifact rows record `schema_version` (migration 0020); older rows are migrated when consumed.
+  - `TriggerDefinition.payloadSchema` accepts a `Versioned`; runs and dwell timers record the payload version (migration 0021) and old dwell snapshots are migrated before they fire. `defineEntityType` takes `stateVersion`, recorded on `entity_transitions`.
+  - `ActionResult.error` is `string | { message, code?, retryable? }`; new `externalUrl`, `artifacts` (with `producedArtifact`) and `ActionDefinition.alsoProduces`, `effect`, `timeoutMs`, `idempotent`, `aliases`.
+  - `TargetDimension` is an open id: the four built-ins keep their short ids, any other dimension is qualified by its plugin and its ids live under `target.extra`. `TARGET_DIMENSIONS` is now the built-in list; use `selectionIds` / `selectionDimensions`.
+  - `EntityRefKind` is any qualified kind; the run subject kinds are declared as `RUN_SUBJECT_KINDS`. `OutcomeAnchor.subjects`, `OutcomeSpec.aliases` / `docsUrl` / `since`, `keywords` are `Text`.
+  - An entity kind must name its owning plugin (`incident`, `catalog-system`, `<plugin>.<noun>`).
+  - Hook `automation.run.announced` is now `automation.run.changed` (old id drained through `legacyIds`). `Hook` gained `version`, `description`, `legacyIds`.
+
+- fe5dedc: Automation actions of the dependency plugin now support a dry run in the editor's "Test this step" panel. It validates the target against live state and reports the exact change or job that would happen, without writing or enqueuing anything.
+- fe5dedc: Mark the system, environment and group ids in automation trigger payloads and artifact types as entity references, so these triggers provide "this run's system" and `set_subject` can read the systems of an incident, maintenance, dependency or system artifact. Incident and maintenance outcomes declare that a run may be about several systems.
+
+  The incident templates _Open an incident when a system stays down_ and _Open an incident when a system flaps_ now skip a run when this run's system is in maintenance (an outcome condition on `maintenance.maintenance_starts` with target `subject: true`), instead of reading `health.system.in_maintenance`.
+
+- fe5dedc: Migrate to the typed-object foundation helpers (`emitHook`, `onHook`, `eventBus`, `signalService`, `notFound`, `withScopedTransaction`, `rpcClientAs`, `withConfigMeta`, worker `enqueue`/`handler`) and the bound `coreServices.eventBus`; integration frontends no longer read `hasConnectionSchema`.
+- fe5dedc: Migrate to the 1.0 backend-api surface: import zod from `"zod"` (with `zod` as a runtime dependency), call the `env` and `rpc` registration methods with typed objects, take privileged services from `hostServices`, and use the new resource-resolver, extension-point and pinned-artifact shapes. No behaviour change.
+- fe5dedc: Triage issue kinds are contributed by the owning plugins. Each source declares its kind with `defineTriageIssueKind` (label, verdict reason, primary action, and the kinds it `demotes` or `absorbs`), and triage applies maintenance demotion and incident folding from those relations. Served issues carry `kindLabel`, `kindReason` and `primaryActionLabel`.
+
+  BREAKING CHANGES:
+
+  - `TriageIssueKindSchema` is an open snake_case id instead of a closed enum. Existing kind values are unchanged.
+  - `TriageIssueSource.kind` (and `createLinkedStreamTriageSource`'s `kind`) is a `TriageIssueKindDefinition` from `defineTriageIssueKind`, not a string.
+  - `applyMaintenance` and `foldIntoIncidents` are replaced by `applyDemotions` and `applyFolding`, which take the declared kinds.
+  - `TriageIssue` requires `kindLabel` and `kindReason`. `verdictReason` reads `kindReason`.
+
+- fe5dedc: Dead-code cleanup with no public API change: drop package dependencies the package never imports (for example unused `zod`, `hono`, `@orpc/*`, `@checkstack/queue-api` and cross-plugin backend entries), remove internal helpers and type aliases with no caller, and wire previously duplicated literals to their named constants.
+- fe5dedc: Register resources with `env.registerResource`: the access rules, the resource resolver and the inheritance edge are declared together, and the read rule id of a resolver is derived instead of repeated. No behaviour change; persisted rule ids, resource types and grants are identical. Catalog group and environment resolvers now also carry a read rule id.
+- fe5dedc: Register the dependency cascade notification subscriptions (per system and per group). The backend sent cascade notifications against them but never declared the specs, so the notification service rejected them and subscribers received nothing.
+- fe5dedc: Import the catalog, health check and dashboards contracts (`systemHubExtensionPoint`, `healthCheckHooks`, `dashboardBlockExtensionPoint`, the snapshot reader types, the entity kind ids) from the `*-backend-api` contract packages and drop the dependency on the catalog, health check and dashboards backends. Domain backends are now leaves, enforced by `bun run check:dependency-direction` and the `checkstack/no-cross-domain-backend-imports` ESLint rule.
+- fe5dedc: `catalog.getSystemSituation` now reads the downstream systems' check health for the situation's environment (the environment slice, else the rollup), so downstream rows agree with the triage verdict overlay in an environment-scoped view. dependency-backend still never reads triage.
+- fe5dedc: Every link from the app to the docs is built by one helper, and a guard checks that its page and heading exist. The links behave the same for operators: the docs are served by every instance at `/checkstack/`, on the operator's own domain, and the "Which image do I need?" and "Learn more" links of the satellite dialog, the custom-domain link of the status page builder and the field-help "Learn more" links now open that same-origin copy (the docs of the running version) instead of the public site. Nothing needs to be done when upgrading.
+
+  Plugin authors: `docsPath({ slug, anchor? })` takes an object and a slug from `APP_DOC_SLUGS` (it took the slug as a plain argument); `docsUrl({ slug, anchor? })` is the absolute address on the public docs site, for text read outside the app (also available as `@checkstack/common/docs-links`). A field help `docsPath` (`x-help`) now holds the value of `docsPath(...)` (a same-origin `/checkstack/...` path) instead of a path below the docs root, and the field-help link no longer opens the public site. `bun run check:docs-links` fails when a docs link is written by hand or points at a page or heading that does not exist.
+
+- fe5dedc: Replace the two options-resolver slots with `field.resource` and the one `OptionsResolverSlot`. Config fields that hold the id of a system, health check, incident, maintenance, dependency or stream now render the caller-scoped resource picker, so a picker only offers what the signed-in user may read and keeps a selection that is no longer visible. User, trace service and span, log pattern and variable, metric name and label, and automation state lists are typed `defineOptionsResolver` references contributed once through `OptionsResolverSlot`; the health-check editor hands them the strategy config as form host values. Stored configs are unchanged.
+
+  BREAKING CHANGES:
+
+  - `AutomationOptionsResolverSlot` and `AutomationOptionsResolverContext` are removed from `@checkstack/automation-common`. Contribute options lists through `OptionsResolverSlot` (`@checkstack/frontend-api`); entity link builders take `AutomationEntityLinkContext`. `AUTOMATION_STATE_ENTITY_OPTIONS_RESOLVER` is now a `defineOptionsResolver` reference.
+  - `HealthCheckConfigOptionsResolverSlot` and `ConfigOptionsResolverContext` are removed from `@checkstack/healthcheck-frontend`. Contribute through `OptionsResolverSlot` and read the strategy config from `hostValues`.
+  - `CATALOG_SYSTEM_OPTIONS_RESOLVER`, `HEALTHCHECK_CONFIGURATION_OPTIONS_RESOLVER`, `INCIDENT_OPTIONS_RESOLVER`, `MAINTENANCE_OPTIONS_RESOLVER`, `DEPENDENCY_OPTIONS_RESOLVER` and the stream `*_STREAM_OPTIONS_RESOLVER` constants are removed. Declare the field as `field.resource({ type, action })` or `"x-resource": { type, action }` with the owner's resource type.
+  - The other stream resolver constants (`TRACESTREAM_SERVICE_OPTIONS_RESOLVER`, `LOGSTREAM_PATTERN_OPTIONS_RESOLVER`, `METRICSTREAM_METRIC_NAME_OPTIONS_RESOLVER`, ...) are now `defineOptionsResolver` references; use `.id` in a raw `"x-options-resolver"` hint.
+  - `STREAM_OPTIONS_RESOLVER` is no longer exported from `@checkstack/tracestream-backend` and `@checkstack/logstream-backend`, nor `PATTERN_OPTIONS_RESOLVER` from `@checkstack/logstream-backend`.
+
+- fe5dedc: Finish the form refactor wave. The `maintenance.add_update` status change, `dependency.create` impact, `catalog.update_metadata` strategy and `notification.send` importance automation configs now carry enum labels, and `maintenance.set_system` edits its window length with the duration input (stored in minutes as before). `@checkstack/maintenance-common` exports `MAINTENANCE_STATUS_LABELS`. The form guards are strict (no baseline) and also audit actions registered after plugins are ready. The AI docs index reflects the updated forms and fields guide (settings pages, hand-built forms, GitOps specs derived from forms, and the guard list).
+- fe5dedc: Document every GitOps kind and extension (summary, description, complete and minimal examples, references, apply semantics, per-field descriptions). Health check strategy and collector configs and system dependencies are now checked by the manifest validator with the same strict rules as a sync.
+- fe5dedc: GitOps writes of satellites, system dependencies and anomaly settings use the same write path as the API. Deleting a satellite (either way) now removes its problems, emits `satellite.removed` so health checks drop the satellite, and broadcasts it offline; notification follow resources stay in sync. GitOps and automation dependency changes fire the dependency triggers and history, broadcast and release grants on delete. GitOps anomaly settings invalidate the anomaly and baseline caches.
+- fe5dedc: - Two dependencies added at the same time can no longer form a cycle.
+  - Evaluating transitive dependency warnings takes time in proportion to the number of dependencies, also in layered graphs.
+  - Deleting a dependency or a system takes back the stored impact, so a later outage is announced again.
+- fe5dedc: A missed SLO no longer changes what visitors see on a public status page. An SLO is an internal target: the service may work fine while the month's target is already missed. Public pages now show checks, incidents, maintenance and the dependencies behind them; missed SLOs, anomalies, stream alerts and failed automations stay on the signed-in pages.
+
+  A problem kind says so itself with the new `countsForVisitors` of `defineTriageIssueKind`. A kind that leaves it out stays internal.
+
+- fe5dedc: Messages no longer show a record's id. Errors, dry-run summaries and confirm cards say the record's name where it is at hand, and else say it without the id ("This system no longer exists."). The id stays in the error's `data` or `cause` and in log lines.
+
+  - `notFound({ what, id })` now reads "This <what> no longer exists." and carries `data: { id }`.
+  - A dependency that would close a circle reports the systems as `data.systemIds` (`DependencyCycleErrorDataSchema`) instead of inside the message.
+  - A maintenance window that an automation creates without a title is named after its system.
+  - New: `noLongerExistsText({ thing })` in `@checkstack/common`.
+
+- fe5dedc: Notifications say whether they report that something is over (`stage`), so a channel that leaves recoveries out can tell. Nothing else about these messages changed.
+- fe5dedc: Migrated to `defineHook`, branded artifact and entity ids, entity-driven triggers, and `meta.gitops`. gitops-backend provides the lock service the RPC pipeline enforces. No persisted id, trigger, tool name or migration changed.
+- fe5dedc: The built-in trigger consumer, the health-check executor, the rollup consumer and the telemetry pull worker and reconcile job are registered through `env.registerWorker` / `env.registerJob` with their historic queue and group names pinned. `backend-api` exports `WorkerRegistrar`; `test-utils-backend` adds `createWorkerRegistrar`, `stubRpcClient` and call capture on `createMockRpcClient`. Dependency mutations declare `meta.emits`.
+- fe5dedc: Migrate to the one-phase init, scoped extension-point handles and `implementContract`. Registered ids are unchanged.
+- fe5dedc: Register on the unified registry shape (`label`, `config: Versioned`, one `register` verb) and fix config schemas that the registration-time bounds audit caught (missing descriptions and bounds). Registered ids and stored configs are unchanged.
+- fe5dedc: Migrate scheduled jobs, queue workers, user cleanup, cross-plugin clients, not-found errors and signal scope to the new plugin helpers. Persisted queue, group, job and signal ids are unchanged.
+- fe5dedc: Team members see the pages and commands their team role allows.
+
+  - A page, menu entry or settings section now opens for every team role that may use it: a Viewer sees pages that only read, a Responder pages that operate. Before, only Editors and Owners did, although the server already allowed the calls.
+  - Someone who may edit one object is no longer offered to create new ones when their team may not; the server refused that already.
+  - The command palette offers a command when its page opens for you, also through a team. Before, it looked at global access only.
+  - When the access service does not answer, a check for "any team access" fails instead of passing.
+  - The "You can call" filter of the API reference no longer lists create calls for a team that may only edit.
+
+  For plugin authors: `signalService.sendToAuthorizedUsers` takes `resourceId`. With it the signal goes to exactly the people who may read that object, team roles and private objects included.
+
+  BREAKING CHANGES:
+
+  - `CommandDefinition` and search results take `gate` (a `Gate`, usually the one of the page the command opens) instead of `requiredAccessRules` and `manageCapability`. `filterByAccessRules` is removed, and a result no longer tells the browser which rules it needs.
+  - `GatePrincipal.manageableTypes` is replaced by `teamGrants` (`{ read, operate, manage, create }`), built with `teamGrantTypes(...)`. `auth.myTeamGrantTypes` returns the caller's.
+  - A `{ procedure }` gate on a `create` procedure passes only for a creator grant, the declared parent or a declared sibling type. Give a page that also edits `{ any: [{ procedure: create }, { procedure: update }] }`.
+  - `sendToAuthorizedUsers` no longer takes `pluginMetadata`.
+  - `teamPersona({ roles })` in the frontend test kit sets the role a team holds.
+
+- b70153d: The system page and the system preview now say when a source such as health
+  checks could not be read, instead of looking as if nothing were wrong. Every
+  source names itself: the situation and activity `coverage` carry
+  `sourceLabels`, and `reach.failedSources` names the failed sources behind the
+  "Used by" list. The AI tool `catalog.getSystemSituation` tells the assistant to
+  say the same.
+- fe5dedc: Scripts, pipelines and SDK clients written for Checkstack 0.x keep working. The unversioned paths (`/api/<plugin>/...`, `/rest/<plugin>/...`) answer the way 0.x did: a renamed procedure is still found, a renamed input field is still understood and a response still holds the fields it had. A procedure whose feature is gone answers `410` with what to use instead. The versioned paths (`/api/<plugin>/v1/...`) are unchanged.
+
+  - New in `@checkstack/backend-api`: the `LegacyApi` type with `legacyRename`, `legacyInputFields`, `legacyBareId`, `legacyOutput`, `legacyWholeList` and `legacyGone`, passed as `rpc.registerRouter({ router, contract, legacyApi })`.
+  - A test compares the recorded 0.149.0 contracts with the current ones, so a difference cannot ship without a translation.
+
+- fe5dedc: Authorize the per-system dependency reads on the system they are keyed by.
+
+  `listSystemDependencies` and `getWarningsForSystem` were gated `{ by: "id" }` on the dependency type with a system id, so a team member of the system got a 403 and a global dependency reader could read a team-private system's edges. They are now `parent` on `catalog.system`. Warnings (`getWarningsForSystem`, `getBulkWarnings`) are derived only from edges whose systems the caller can read, so an unreadable upstream's name never appears.
+
+  BREAKING CHANGES:
+
+  - `SystemHubSourceAccess` no longer has the `{ kind: "rule", rule }` variant (it checked a system id against the feature's own type, the same bug). Use `{ kind: "system", rule }`.
+
+- fe5dedc: GitOps kind definitions are typed honestly.
+
+  - `EntityKindDefinition<TSpec>` types `TSpec` as the INPUT of `specSchema` (`z.ZodType<unknown, TSpec>`): `reconcile` gets the spec as authored, once the registry checked it against the schema, and a kind parses it when it needs defaults. The registry erases kinds and extensions through one helper each instead of casts.
+  - An extension's `reconcile` now gets its namespace value PARSED with its `specSchema`, so schema defaults apply (the reconciler used to pass `System.dependencies` entries without their `impactType` and `transitive` defaults).
+  - `validate` hooks get the unvalidated spec (`EntityEnvelope` / `extensionSpec: unknown`), because the manifest validator also runs them on specs the schema rejected. `readLenient`, `readLenientRecord` and `readLenientArray` narrow it. The Healthcheck and dependency hooks use them; a malformed entry no longer crashes the dependency check.
+  - The `SLO` kind parses its spec before writing, so partial `burnRateThresholds` get their defaults instead of reaching the service half-filled.
+
+  BREAKING CHANGES:
+
+  - `EntityKindDefinition.specSchema` is `z.ZodType<unknown, TSpec>`, with `TSpec` the authored (input) shape. Type a definition as `EntityKindDefinition<z.input<typeof schema>>` and parse the spec in `reconcile` when you need defaults.
+  - `validate` receives `entity: EntityEnvelope` (kinds) and `extensionSpec: unknown` (extensions). Narrow what you read.
+
+- fe5dedc: Triggers and steps of automations are described in plain words, and their events and results name the systems, incidents and health checks they are about, so runs show names instead of ids. A system counts an automation as failing when its last run finished with errors.
+- fe5dedc: Forms and editors say what they need and leave your data alone.
+
+  - After a failed save every empty field says what to enter or choose, and the save bar names the first one and goes there. Before that nothing is red.
+  - Opening a record no longer shows it as changed, and nothing is written until you save. This also covers records that were saved before a setting existed.
+  - A field that may stay empty shows "Optional" after its label, once, in the same way everywhere.
+  - Sign-in, registration, password and profile forms report a missing or wrong value in red text under the field, not in the browser's own message.
+
+- fe5dedc: The dependency map opens on failing systems at a size you can read. Systems without dependencies are in a closed list under the map. You can switch to a list, which is what a phone opens. The legend sits under the map, and lines no longer cross the notes on them.
+
+  New systems on the map are placed by their dependencies. Before, some were placed before the dependencies had loaded, so lines ran backwards. A box says the same status as the list and the page of the system. Texts and notifications say "dependency", not "upstream".
+
+  Dependencies answer "How bad is it when this fails?" with "It stops working", "It works worse" or "Only for information". The Dependencies tab has edit and delete buttons per row, and deleting asks first.
+
+- fe5dedc: A system that is down only because a dependency is down now says "Down" everywhere. Before, the Systems list, the sidebar and the public status page could say "No data" while the page of the system said "Down".
+
+  The page of such a system names the reason ("payments-service is down"), and its overview no longer says that there is no status to show.
+
+  The dependency map and its list show "Maintenance" for a system in maintenance, like every other page.
+
+  BREAKING CHANGES:
+
+  - `verdictsFromGroups` and `sinceFromGroups` need the new field `downstream` of a group (each affected system with its `systemId`, `status` and `since`) and include those systems.
+  - In the answer of `triage.getIssues` it replaces `downstreamSystemIds`.
+  - The titles of dependency issues are shorter: "payments-service is down" instead of "Dependency payments-service is down".
+
+- fe5dedc: Freeze the notification channel contract for 1.0. The contract moves into the new `@checkstack/notification-backend-api` package: a channel (or any plugin contributing to notifications) depends on it instead of on the whole `@checkstack/notification-backend` plugin, which now exports only its plugin.
+
+  BREAKING CHANGES:
+
+  - `@checkstack/notification-backend` no longer exports anything but its default plugin. `notificationStrategyExtensionPoint`, `notificationAudienceExtensionPoint`, `notificationFollowExtensionPoint`, `notificationResourceAccessExtensionPoint`, `directAcknowledgeServiceRef`, `notificationHooks`, the rich-message helpers (`toRichNotification`, `truncateText`, ...), `postJson`, the webhook egress guards and the markdown converters now come from `@checkstack/notification-backend-api`. The notification types, `defineNotificationStrategy` and the acknowledge and resource-access extension points are removed from `@checkstack/backend-api`.
+  - `NotificationStrategy.contactResolution` is open: the closed variant `auth-provider` (which silently behaved like `auth-email`) is removed, and `{ type: "custom", resolve({ user, preference }) }` lets a channel supply the resolution itself. The requirement is part of the type: `oauth-link` requires `oauth`, `identity` requires `personal`.
+  - A strategy declares `messageFormat` (required): the open `NotificationMessageFormat` contract (`markdownMessageFormat`, `plainTextMessageFormat`, `htmlMessageFormat`, or its own). `renderSubjectsAsMarkdown({ linkStyle })` and `SubjectLinkStyle` are replaced by `renderSubjectsAsMarkup({ syntax })` in `@checkstack/notification-common`; `markdownToSlackMrkdwn`, `escapeSlackText`, `escapeDiscordText` and `DISCORD_NO_MENTIONS` move into the Slack and Discord plugins. `markdownToHtml`, `markdownToPlainText` and `sanitizeEmailHtml` take an object argument.
+  - Capabilities are declared, not inferred from which optional members exist: `capabilities: { digest, interactions, connectionTest, team, personal, oauth, threads, images, urgentPage, requiresPublicBaseUrl, maxBodyLength }`. `defineNotificationStrategy` rejects a flag with no member and a member with no flag. `ErasedNotificationStrategy.definition` is removed.
+  - `StrategyOAuthConfig` takes typed objects and may be async: `client({ config })`, `endpoints({ config })`, `parseTokenResponse({ response })` (returns `{ externalId, displayName?, accessToken?, refreshToken?, expiresInSeconds? }`) replace `clientId`, `clientSecret`, `authorizationUrl`, `tokenUrl` and the four `extract*` functions. The unused `encodeState`, `decodeState`, `buildAuthUrl` and `refreshToken` options are removed, as is `createOAuthHandler` and its config types from `@checkstack/backend-api` (the signed-state helpers stay).
+  - `NotificationStrategyRegistry.register(strategy, pluginMetadata)` is replaced by `forPlugin({ plugin }).register({ strategy })`; `getStrategy`, `getStrategiesForUser` take an object. A strategy may declare `access: { description, unrestricted }` for its synthesized access rule.
+  - `adminInstructions`, `userInstructions`, a team destination's `instructions` and `label`, and `NotificationAcknowledgeAction.label` and its result `message` are `Text` (instructions may be a function of the public base URL).
+  - `NotificationAcknowledgeAction.paramsSchema` becomes `params: Versioned<TParams>`: the params are stored with the button for up to a week, so they carry a schema version (new column `notification_interaction_actions.params_version`, default 1; existing handles keep working).
+  - `NotificationAudienceSink` gains a required `id` (qualified with the plugin id; claims and logs are keyed by it) and `deliver({ event, signal })` returns an optional `{ delivered }`. Audience dispatch claims move from the sink's resource type to its qualified id (a data migration carries the status-page sink's pending claims over). `AudienceSinkDeliveryError.failedResourceTypes` is now `failedSinkIds`.
+  - A resource-access resolver declares `principalKinds` (default `user` and `team`); the platform never hands it a principal of an undeclared kind and treats it as able to read nothing, so a new principal kind cannot break an older resolver.
+  - The wire contract drops `auth-provider` from `contactResolution.type` and gains `custom`.
+
+  Added:
+
+  - `testConnection({ config, logger, signal })` (a no-send check returning `ConnectionTestOutcome`, run first by the setup page's test button), `onConfigChanged({ config, logger })` (called on every pod after a save, through the broadcast hook `notification.strategy.config-changed`) and `dispose()` (called when the plugin is uninstalled).
+  - `NotificationDeliveryResult.failure`: `"retryable"`, `"permanent"` or `"recipient-gone"`. `NotificationDigestReason` and `NotificationThreadEvent` are open (a channel must not switch on them without a `default`).
+  - Every built-in channel declares its `messageFormat` and capabilities; `scripts/notification-channel-contract.test.ts` checks each one.
+
+- fe5dedc: Extensibility 1.0, dashboards / command / usage-reporting / tips contracts.
+
+  BREAKING CHANGES:
+
+  - Contracts moved out of the implementation packages. `searchProviderExtensionPoint`, `CommandDefinition`, `createFilterAccessibleIds` and `FilterAccessibleIds` now come from `@checkstack/command-backend-api`; `usageMetricsExtensionPoint` and its definition types from `@checkstack/usage-reporting-backend-api`; `tourChapterExtensionPoint` from `@checkstack/tips-backend-api`. The old exports of `@checkstack/command-backend`, `@checkstack/usage-reporting-backend` and `@checkstack/tips-backend` are removed (no re-exports); depend on the `-api` package.
+  - Command palette: `register({ provider })` is now `register({ providers: [...] })` (a plugin may contribute several; a duplicate id throws naming both plugins). A provider's `search(query, context)` is now `search({ query, context })` with `context = { principal, locale, limit, signal, userAccessRules, filterAccessibleIds }`; results gain `score`. `BackendSearchProvider` is now `SearchProviderDefinition`. Titles, subtitles, categories and the provider `name` are `Text`; `COMMAND_CATEGORY` is a `Text` message ref exported from `@checkstack/command-common`. Result `requiredAccessRules` are `AccessRule` objects and are served unchanged (no plugin prefix is added), so a plugin may require another plugin's rule. A dotted result id must start with the contributing plugin id (or a declared `aliasNamespaces` entry). The provider registry is instance-owned instead of module-global.
+  - Usage reporting: every metric declares `label` and `description` (`Text`), optional `unit` and `level` (`size` defaults to `basic`; gauges and counters are `usage`), and gauges/counters accept a `labels` allow-list (list or pattern). `size` uses `name` instead of `key`. `collect` takes `{ signal }`. `getStatus` returns `contributedMetrics`, shown under the report preview.
+  - Tips: `TourContribution` is branded and can only be built with `defineTourContribution`. `defineTourChapter` accepts `after` / `before` anchors; ordering is done by `orderChapters` on the backend and in the browser.
+  - Dashboards: `dashboardBlockExtensionPoint.register` takes an explicit `kind: "dataSource" | "widget"` (no property sniffing) and an optional `aliasNamespaces`. `defineDashboardWidgetSpec` qualifies widget ids; ids are verified against the registering plugin. Stored panel queries and visualization options are versioned: `queryVersion` / `queryMigrations` on `defineDashboardDataSourceSpec`, `optionsVersion` / `optionsMigrations` on visualization specs; the version lives in a reserved `$v` key and an unstamped stored document is version 1 (no data migration needed, existing dashboards keep working). The starter templates no longer name `healthcheck.*` / `slo.*` data sources: plugins contribute template panels through `DashboardTemplatePanelsSlot`; the AI building-blocks example panel is built from the first registered time-series data source.
+
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [b70153d]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [bbd7a96]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [b70153d]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+  - @checkstack/backend-api@1.0.0
+  - @checkstack/common@1.0.0
+  - @checkstack/triage-common@1.0.0
+  - @checkstack/catalog-common@3.0.0
+  - @checkstack/incident-common@2.0.0
+  - @checkstack/maintenance-common@2.0.0
+  - @checkstack/dependency-common@2.0.0
+  - @checkstack/automation-common@1.0.0
+  - @checkstack/gitops-common@1.0.0
+  - @checkstack/healthcheck-common@2.0.0
+  - @checkstack/notification-common@2.0.0
+  - @checkstack/signal-common@1.0.0
+  - @checkstack/notification-backend-api@1.0.0
+  - @checkstack/automation-backend-api@1.0.0
+  - @checkstack/catalog-backend-api@1.0.0
+  - @checkstack/command-backend-api@1.0.0
+  - @checkstack/gitops-backend-api@1.0.0
+  - @checkstack/healthcheck-backend-api@1.0.0
+  - @checkstack/tips-backend-api@1.0.0
+  - @checkstack/triage-backend-api@1.0.0
+
 ## 1.8.4
 
 ### Patch Changes

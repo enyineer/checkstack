@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/cache-common",
-  "version": "0.6.0",
+  "version": "1.0.0",
   "description": "Contract of the cache settings: the available backends, the active one and its runtime statistics.",
   "license": "Elastic-2.0",
   "type": "module",

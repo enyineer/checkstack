@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/queue-frontend",
-  "version": "0.8.7",
+  "version": "1.0.0",
   "license": "Elastic-2.0",
   "type": "module",
   "sideEffects": [

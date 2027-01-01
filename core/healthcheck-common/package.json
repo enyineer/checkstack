@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/healthcheck-common",
-  "version": "1.22.1",
+  "version": "2.0.0",
   "description": "Contract of health checks: configurations, runs, statuses, history and chart metadata.",
   "license": "Elastic-2.0",
   "type": "module",

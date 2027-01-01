@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/outbound-proxy-common",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "description": "Contract of outbound connections: proxy, trusted certificates and download mirrors.",
   "license": "Elastic-2.0",
   "type": "module",

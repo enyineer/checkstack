@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/dashboards-common",
-  "version": "0.1.1",
+  "version": "1.0.0",
   "description": "Contract of dashboards: panels, data sources, widgets, layouts and home pins.",
   "license": "Elastic-2.0",
   "type": "module",

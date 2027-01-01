@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/oncall-backend-api",
-  "version": "0.0.1",
+  "version": "1.0.0",
   "description": "Backend contract of on-call: schedule-provider and paging-sync extension points.",
   "license": "Elastic-2.0",
   "type": "module",

@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/otlp-wire",
-  "version": "0.1.1",
+  "version": "1.0.0",
   "description": "Decodes OpenTelemetry (OTLP) requests, protobuf and JSON.",
   "license": "Elastic-2.0",
   "checkstack": {

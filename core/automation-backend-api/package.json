@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/automation-backend-api",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "license": "Elastic-2.0",
   "description": "Backend contract of the automation plugin: the trigger, action, artifact-type, filter, template, outcome, target-dimension and health-state extension points, the define* helpers, their definition types and the automation hooks. Contribute to automation from this package; it carries no implementation.",
   "type": "module",
