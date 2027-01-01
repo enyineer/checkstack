@@ -2,7 +2,7 @@
  * The short phrases a call says while the assistant takes a moment. They only
  * ask for time, so they fit a question, a remark, a joke and "please hang up"
  * alike: none says that something is being looked up. About 1 to 1.8 seconds
- * each.
+ * each. Only real words: a voice spells "Mhm" out as letters.
  */
 
 /** A reply not there this long after the caller stopped talking gets a phrase. */
@@ -21,14 +21,14 @@ export interface FillerPhrases<T = string> {
 
 const PHRASES: Record<string, FillerPhrases> = {
   en: {
-    first: ["One moment.", "Just a second.", "Hm, one moment.", "Okay, one moment."],
+    first: ["One moment.", "Just a second.", "One moment, please.", "Okay, one moment."],
     longer: ["One more moment, please.", "Just a little longer."],
   },
   de: {
     first: [
       "Einen Moment.",
       "Moment, bitte.",
-      "Mhm, einen Augenblick.",
+      "Kleinen Augenblick.",
       "Okay, einen Moment.",
     ],
     longer: ["Einen Moment noch, bitte.", "Noch einen kleinen Augenblick."],

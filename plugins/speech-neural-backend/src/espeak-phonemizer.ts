@@ -71,6 +71,33 @@ const ESPEAK_TO_KOKORO: ReadonlyArray<readonly [string, string]> = [
   ["ɔ^ɪ", "Y"],
 ];
 
+/**
+ * eSpeak NG marks a word it reads in another language: "(en)wˈɛbsaɪt(de)", with
+ * the tie between the letters of the mark when `--tie` is set: "(^e^n)". The
+ * marks are no sounds; left in, the voice says them ("en website de").
+ */
+const LANGUAGE_MARK = /\(\^?[a-z](?:[\^-]*[a-z0-9])*\)/g;
+const ENGLISH_SPAN = /\(\^?e\^?n[a-z0-9^-]*\)(.*?)(?=\(\^?[a-z][a-z0-9^-]*\)|$)/gm;
+
+/**
+ * English sounds as a German says them, in Kokoro's symbols: the German voice
+ * never learned the sounds of English, so a name like "Schwifty" or "Network"
+ * came out as a mumble.
+ */
+const ENGLISH_TO_GERMAN: ReadonlyArray<readonly [RegExp, string]> = [
+  [/ɜː/g, "œɾ"],
+  [/w/g, "v"],
+  [/ɹ/g, "ɾ"],
+  [/θ/g, "s"],
+  [/ð/g, "z"],
+  [/ʌ/g, "a"],
+  [/æ/g, "ɛ"],
+  [/ɒ/g, "ɔ"],
+  [/ɑː/g, "aː"],
+  [/[QO]/g, "oː"],
+  [/i(?!ː)/g, "iː"],
+];
+
 /** The marks that end a clause: eSpeak NG drops them, Kokoro uses them for pauses and intonation, so they are kept. */
 const PUNCTUATION = /([;:,.!?¡¿—…"“”«»]+)/;
 
@@ -95,12 +122,22 @@ export function piecesOf({ text }: { text: string }): EspeakPiece[] {
     );
 }
 
+function englishAsGerman({ ipa }: { ipa: string }): string {
+  let result = ipa;
+  for (const [from, to] of ESPEAK_TO_KOKORO)
+    result = result.replaceAll(from, to);
+  for (const [from, to] of ENGLISH_TO_GERMAN)
+    result = result.replaceAll(from, to);
+  return result;
+}
+
 /**
  * The IPA of one chunk as Kokoro's phonemes (before unknown symbols are
  * dropped). German needs two more steps: "ç" (ich, nicht) is composed again,
  * because the model knows it as one symbol, and the short "ʏ", which the model
  * lacks, becomes a long "yː": with a plain "y" the voice says "kenne" for
- * "kümmere". Other languages are left as they were.
+ * "kümmere". Words it reads as English get German sounds as well. Other
+ * languages are left as they were.
  */
 export function espeakIpaToKokoro({
   ipa,
@@ -110,16 +147,20 @@ export function espeakIpaToKokoro({
   language?: string;
 }): string {
   // Decomposed, so a nasal vowel ("ĩ") is its vowel plus a tilde the vocabulary drops, not a symbol it lacks.
+  const german = language?.split("-")[0] === "de";
   let result = ipa
     .normalize("NFD")
-    .replaceAll(/\([a-z-]+\)/g, "")
+    .replaceAll(ENGLISH_SPAN, (_match, words: string) =>
+      german ? englishAsGerman({ ipa: words }) : words,
+    )
+    .replaceAll(LANGUAGE_MARK, "")
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter((line) => line.length > 0)
     .join(" ");
   for (const [from, to] of ESPEAK_TO_KOKORO)
     result = result.replaceAll(from, to);
-  if (language?.split("-")[0] === "de")
+  if (german)
     result = result.replaceAll("c\u0327", "ç").replaceAll("ʏ", "yː");
   return result
     .replaceAll("^", "")

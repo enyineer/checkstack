@@ -220,7 +220,9 @@ export interface TtsEngine {
   /**
    * Changes whenever a setting of the engine changes how it sounds (the model,
    * the server, its own default voice). Stored audio is only reused while this
-   * stays the same. Leave it out for an engine that always sounds the same.
+   * stays the same. Raise it as well when a new release of your plugin makes the
+   * same text sound different. Leave it out for an engine that always sounds the
+   * same.
    */
   soundVersion?(): Promise<string>;
   /**

@@ -60,6 +60,11 @@ export interface OnnxTtsSpec {
   pronunciations?: readonly PronunciationOverride[];
   /** How the IPA of a pronunciation becomes the model's symbols. Absent: the English conversion. */
   ipaToPhonemes?: (args: { ipa: string }) => string;
+  /**
+   * Raise it when this code makes the same text sound different, so that audio
+   * stored by an earlier version is rendered again instead of reused.
+   */
+  soundVersion?: string;
   /** A last pass over the phonemes of a whole text. */
   finishPhonemes?: (args: { phonemes: string }) => string;
   readVocab(args: {
@@ -368,6 +373,9 @@ export function createOnnxTtsEngine({
     locales: spec.locales ?? ["en"],
     precedence: spec.precedence,
     chunked: true,
+    ...(spec.soundVersion !== undefined && {
+      soundVersion: async () => spec.soundVersion!,
+    }),
     speedRange: SPEED_RANGE,
     pronunciations: builtIn,
     async checkAvailable() {
