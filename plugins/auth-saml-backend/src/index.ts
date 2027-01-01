@@ -52,6 +52,7 @@ import {
   secret,
   APP_DOC_SLUGS,
   docsPath,
+  extractErrorMessage,
 } from "@checkstack/common";
 import { testSamlConfig } from "./test-connection";
 import { resolveSamlBaseUrl, samlAcsUrl, samlSetupUrls } from "./urls";
@@ -458,6 +459,11 @@ const createSp = ({ samlConfig }: { samlConfig: SamlConfig }) => {
     authnRequestsSigned: samlConfig.signAuthnRequest,
     // A clock a few seconds apart must not refuse a fresh response.
     clockDrifts: SAML_CLOCK_DRIFTS,
+    // `assertionAddressProblem` checks the audience, the recipient and the
+    // destination of every sign-in, and also refuses a missing recipient, which
+    // samlify only logs. samlify's own check must stay off: it refuses an
+    // assertion that has a second confirmation for another endpoint.
+    wantAudienceCheck: false,
   };
 
   if (samlConfig.spPrivateKey) {
@@ -1023,6 +1029,12 @@ export default createBackendPlugin({
               headers,
             });
           } catch (error) {
+            // samlify's word for an assertion without a current bearer
+            // confirmation, which `assertionAddressProblem` refuses as well.
+            if (extractErrorMessage(error).includes("ERR_SUBJECT_UNCONFIRMED")) {
+              logger.warn("Refused a SAML sign-in: the assertion has no current bearer confirmation.");
+              return redirectToAuthError({ message: SAML_NOT_FOR_US_MESSAGE });
+            }
             logger.error("SAML ACS error:", error);
             return redirectToAuthError({
               message: signInErrorMessage({

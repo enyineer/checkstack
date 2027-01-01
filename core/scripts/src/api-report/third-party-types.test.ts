@@ -2,7 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { findThirdPartyTypes, libraryOfFile } from "./third-party-types";
+import { libraryOfFile } from "./library-of-file";
+import { findThirdPartyTypes } from "./third-party-types";
 
 describe("libraryOfFile", () => {
   it("names the package a declaration file belongs to", () => {

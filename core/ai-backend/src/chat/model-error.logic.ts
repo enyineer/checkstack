@@ -68,6 +68,16 @@ export function formatModelError({
 }: {
   error: unknown;
 }): FormattedModelError {
+  // The service answered fine and reading the answer failed (it was too large,
+  // the connection dropped): the SDK's own sentence says nothing, its cause does.
+  if (
+    APICallError.isInstance(error) &&
+    error.cause !== undefined &&
+    error.statusCode !== undefined &&
+    error.statusCode < 400
+  ) {
+    return formatModelError({ error: error.cause });
+  }
   if (APICallError.isInstance(error)) {
     const status = error.statusCode ?? "unknown";
     const body =

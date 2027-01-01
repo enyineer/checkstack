@@ -1,6 +1,7 @@
 import path from "node:path";
 import ts from "typescript";
 import { COMPILER_OPTIONS, type ApiReportPackage } from "./extract";
+import { libraryOfFile } from "./library-of-file";
 
 /**
  * Finds the types of OTHER libraries that are part of the plugin contract.
@@ -23,20 +24,6 @@ export interface ThirdPartyTypeUse {
   declaration: string;
   /** The plugin-facing export through which it is reached. */
   exportedBy: string;
-}
-
-/** The npm package a declaration file belongs to, or undefined for repo files. */
-export function libraryOfFile({ fileName }: { fileName: string }): string | undefined {
-  const marker = "/node_modules/";
-  const index = fileName.lastIndexOf(marker);
-  if (index === -1) return undefined;
-  const [first, second] = fileName.slice(index + marker.length).split("/");
-  if (!first?.startsWith("@")) return first;
-  if (first === "@types" && second) {
-    const [scope, name] = second.split("__");
-    return name ? `@${scope}/${name}` : scope;
-  }
-  return `${first}/${second}`;
 }
 
 const TYPE_NODE_FLAGS =

@@ -10,7 +10,7 @@ const fireEvent = {
 
 // happy-dom has no layout; give the value tree's scroll container a size so
 // its virtualizer mounts rows.
-const sizeProps = ["offsetHeight", "offsetWidth"] as const;
+const sizeProps = ["offsetHeight", "offsetWidth", "clientHeight", "clientWidth"] as const;
 const originalSizes = sizeProps.map((prop) =>
   Object.getOwnPropertyDescriptor(HTMLElement.prototype, prop),
 );

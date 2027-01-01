@@ -1,4 +1,4 @@
-import type { PackageApi } from "./extract";
+import { LIBRARY_EXPORT, type PackageApi } from "./extract";
 
 export interface ApiChange {
   packageName: string;
@@ -7,6 +7,24 @@ export interface ApiChange {
   kind: "removed" | "changed" | "entry-removed";
   before?: string;
   after?: string;
+}
+
+/**
+ * Reports up to 1.0.0 copied the whole declaration of a library's export. The
+ * same export is now one line, which is not a change of the API. Such a copy
+ * starts with the kind and the name of the export.
+ */
+function isSameLibraryExport({
+  before,
+  after,
+}: {
+  before: string;
+  after: string;
+}): boolean {
+  if (!after.startsWith(LIBRARY_EXPORT) || before.startsWith(LIBRARY_EXPORT))
+    return false;
+  const name = after.slice(LIBRARY_EXPORT.length).trim().split(" ")[0];
+  return before.split(/[^\w$]+/)[1] === name;
 }
 
 /**
@@ -35,7 +53,7 @@ export function compareApi({
       const after = currentExports[name];
       if (after === undefined) {
         changes.push({ packageName, entry, name, kind: "removed", before });
-      } else if (after !== before) {
+      } else if (after !== before && !isSameLibraryExport({ before, after })) {
         changes.push({ packageName, entry, name, kind: "changed", before, after });
       }
     }

@@ -118,7 +118,6 @@
   },
   "overrides": {
     "css-what": "^8.1.0",
-    "cross-spawn": "^7.1.0",
     "glob": "^15.0.16",
     "drizzle-orm": "^0.45.0",
     "drizzle-kit": ">=0.31.0 <1.0.0",
@@ -132,7 +131,6 @@
     "minimatch": "^11.0.25",
     "postcss-selector-parser": "^7.1.8",
     "@astrojs/markdown-remark": "^7.2.0",
-    "adm-zip": "^0.6.1",
     "undici": "^7.29.0",
     "@orpc/client": "1.15.0",
     "@orpc/contract": "1.15.0",
@@ -144,12 +142,11 @@
     "@better-auth/oauth-provider": "1.7.29",
     "domutils": "^4.1.2",
     "parse5": "^8.1.1",
-    "es-toolkit": "^1.53.2",
-    "katex": "^0.18.2"
+    "katex": "^0.18.2",
+    "lucide-react": "1.96.0"
   },
   "resolutions": {
     "css-what": "^8.1.0",
-    "cross-spawn": "^7.1.0",
     "glob": "^15.0.16",
     "drizzle-orm": "^0.45.0",
     "drizzle-kit": ">=0.31.0 <1.0.0",
@@ -163,7 +160,6 @@
     "minimatch": "^11.0.25",
     "postcss-selector-parser": "^7.1.8",
     "@astrojs/markdown-remark": "^7.2.0",
-    "adm-zip": "^0.6.1",
     "undici": "^7.29.0",
     "@orpc/client": "1.15.0",
     "@orpc/contract": "1.15.0",
@@ -175,7 +171,7 @@
     "@better-auth/oauth-provider": "1.7.29",
     "domutils": "^4.1.2",
     "parse5": "^8.1.1",
-    "es-toolkit": "^1.53.2",
-    "katex": "^0.18.2"
+    "katex": "^0.18.2",
+    "lucide-react": "1.96.0"
   }
 }

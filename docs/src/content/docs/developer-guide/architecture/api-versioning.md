@@ -196,7 +196,7 @@ A plugin sees Checkstack's own types, not those of the libraries behind them, so
 | `drizzle-orm` | Your plugin's own tables are drizzle tables, and `coreServices.database` is a drizzle database. |
 | Node.js types | Sockets and buffers of the runtime itself. |
 
-Test helpers (`@checkstack/test-utils-*`) also return what Testing Library, Playwright, `bun:test` and `pg` return, and the Vite helpers of `@checkstack/frontend-api/federation` return a Vite config. An entry point named `/host` is shared between the platform's own packages only and carries no promise.
+Test helpers (`@checkstack/test-utils-*`) also return what Testing Library, Playwright, `bun:test` and `pg` return, and the Vite helpers of `@checkstack/frontend-api/federation` return a Vite config. The API report records a type that such a helper passes on by its name only, so a new release of the library does not count as a change of Checkstack's API. An entry point named `/host` is shared between the platform's own packages only and carries no promise.
 
 For example, a read takes `keepPrevious: true`, not an option of the query library:
 

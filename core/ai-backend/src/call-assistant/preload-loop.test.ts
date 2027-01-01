@@ -225,10 +225,10 @@ function setup({
     rpcClientAsUser: async () => createMockRpcClient() as RpcClient,
     now: () => NOW,
     modelFns: {
+      buildLanguageModel: () => languageModel,
       generateText: ((args: Parameters<typeof generateText>[0]) =>
         generateText({
           ...args,
-          model: languageModel,
           maxRetries: 0,
         } as Parameters<typeof generateText>[0])) as typeof generateText,
     },
