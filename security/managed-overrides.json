@@ -154,6 +154,10 @@
     "@better-auth/oauth-provider": {
       "reason": "Hold @better-auth/oauth-provider on the SAME exact version as better-auth: a newer oauth-provider imports helpers from @better-auth/core that an older better-auth core does not export, crashing plugin discovery. Bump better-auth + @better-auth/* together (lifted to 1.7.29 on 2026-12-03 for GHSA-r4xp-prcw-77qf).",
       "addedAt": "2026-10-23"
+    },
+    "lucide-react": {
+      "reason": "@checkstack/common pins lucide-react exactly (its icon names are a published type, see scripts/common-lucide-pin.test.ts). Every other package takes a range, so without this pin a lockfile refresh installs a second copy. Raise both together.",
+      "addedAt": "2027-01-01"
     }
   }
 }

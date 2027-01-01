@@ -30,13 +30,16 @@ async function usesByDependency(): Promise<Map<string, Use[]>> {
   return uses;
 }
 
+/** Pinned on purpose, and held to one version by an override in package.json. */
+const PINNED_WITH_OVERRIDE = new Set(["lucide-react"]);
+
 describe("dependency ranges of the workspace", () => {
   it("pins no version exactly that other packages take a range of", async () => {
     // The lockfile decides the version. One exact pin next to ranges installs a
     // second copy as soon as the lockfile moves on, and libraries that take it
     // as a peer (drizzle-orm takes pg) exist twice, with types that do not match.
     const pins = [...(await usesByDependency())].flatMap(([name, uses]) =>
-      uses.some(({ range }) => !/^\d/.test(range))
+      !PINNED_WITH_OVERRIDE.has(name) && uses.some(({ range }) => !/^\d/.test(range))
         ? uses
             .filter(({ range }) => /^\d/.test(range))
             .map(({ file, range }) => `${file}: ${name} ${range}`)
@@ -49,5 +52,17 @@ describe("dependency ranges of the workspace", () => {
     // `playwright` and `@playwright/test` are one release under two names.
     const lockfileText = await Bun.file(path.join(ROOT, "bun.lock")).text();
     expect(resolvePlaywrightVersion({ lockfileText })).toMatch(/^\d/);
+  });
+
+  it("holds the packages pinned on purpose to that one version", async () => {
+    const { overrides } = (await Bun.file(path.join(ROOT, "package.json")).json()) as {
+      overrides: Record<string, string>;
+    };
+    const uses = await usesByDependency();
+    for (const name of PINNED_WITH_OVERRIDE) {
+      const pins = (uses.get(name) ?? []).filter(({ range }) => /^\d/.test(range));
+      expect(pins.length).toBeGreaterThan(0);
+      for (const { range } of pins) expect(overrides[name]).toBe(range);
+    }
   });
 });

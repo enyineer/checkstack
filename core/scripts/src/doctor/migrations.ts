@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { extractErrorMessage } from "@checkstack/common";
 import { z } from "zod";
+import { loadDrizzleKit } from "./drizzle-kit";
 
 /**
  * Do the migrations a backend ships produce the tables its code uses?
@@ -95,9 +96,7 @@ export async function auditMigrations({
   let current: Record<string, unknown>;
   try {
     // The plugin's own drizzle-kit: the one its `generate` script runs.
-    const kit = (await import(Bun.resolveSync("drizzle-kit/api", dir))) as {
-      generateDrizzleJson: (schema: Record<string, unknown>) => Record<string, unknown>;
-    };
+    const kit = await loadDrizzleKit({ dir });
     current = kit.generateDrizzleJson(
       (await import(schemaFile)) as Record<string, unknown>,
     );

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "bun:test";
 import fs from "node:fs";
 import path from "node:path";
 import { hostEnginesRange } from "@checkstack/common/host";
+import { loadDrizzleKit } from "./drizzle-kit";
 import { readHostRelease } from "./compat";
 import { runDoctor } from "./doctor";
 import { formatReport } from "./report";
@@ -664,7 +665,7 @@ export default createBackendPlugin({
       },
     });
     if (withMigration) {
-      const kit = await import("drizzle-kit/api");
+      const kit = await loadDrizzleKit({ dir: import.meta.dir });
       const snapshot = kit.generateDrizzleJson(await import(path.join(dir, "src/schema.ts")));
       writeFiles({
         dir,
