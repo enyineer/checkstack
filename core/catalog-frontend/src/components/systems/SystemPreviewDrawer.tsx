@@ -51,6 +51,7 @@ import {
   useSystemHubActions,
   useSystemHubTabs,
 } from "../system-hub/useSystemHubTabs";
+import { SituationCoverageWarning } from "../system-hub/SituationCoverageWarning";
 
 const DrawerBody: React.FC<{ system: System }> = ({ system }) => {
   const client = usePluginClient(CatalogApi);
@@ -132,6 +133,12 @@ const DrawerBody: React.FC<{ system: System }> = ({ system }) => {
       {situationRead.state === "error" && (
         <QueryErrorState compact error={situationRead.error} resource="the system status" onRetry={() => void situationRead.refetch()} />
       )}
+      <SituationCoverageWarning
+        failedSources={situation?.coverage.failedSources ?? []}
+        sourceLabels={situation?.coverage.sourceLabels}
+        failedIssueSources={triageData?.failedSources}
+        issueSourceLabels={triageData?.sourceLabels}
+      />
       {situationRead.state === "loading" ? (
         <Skeleton className="h-5 w-1/2" />
       ) : (

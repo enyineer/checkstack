@@ -1,4 +1,4 @@
-import type { StatusKind } from "@checkstack/common";
+import { resolveText, type StatusKind } from "@checkstack/common";
 import { overlayStatusVerdicts } from "@checkstack/triage-common";
 import type {
   CatalogAccessAuth,
@@ -22,6 +22,7 @@ import {
 } from "./merge.logic";
 import {
   PLATFORM_SOURCE_IDS,
+  PLATFORM_SOURCE_LABELS,
   readAutomationActivity,
   readGitopsActivity,
   readTriageStatus,
@@ -48,6 +49,8 @@ export interface SystemHubPlatformClients {
  */
 export interface SituationStatusSource {
   sourceId: string;
+  /** What it reads, in plain words (`coverage.sourceLabels`). */
+  label: string;
   read(context: {
     systemId: string;
     environmentId: string | null;
@@ -85,6 +88,10 @@ export interface SystemHubCallerContext {
   clients: SystemHubPlatformClients;
 }
 
+function sourceName({ id, label }: RegisteredSystemHubContributor["contributor"]) {
+  return { sourceId: id, label: resolveText(label) };
+}
+
 /** Fan-out reads behind `catalog.getSystemSituation` / `getSystemActivity`. */
 export function createSystemHubService({
   listContributors,
@@ -114,9 +121,9 @@ export function createSystemHubService({
       systemId,
     });
     if (!allowed) {
-      return { sourceId: contributor.id, outcome: "inaccessible" };
+      return { ...sourceName(contributor), outcome: "inaccessible" };
     }
-    return runSource({ sourceId: contributor.id, read, timeoutMs });
+    return runSource({ ...sourceName(contributor), read, timeoutMs });
   }
 
   async function readSituation({
@@ -146,6 +153,7 @@ export function createSystemHubService({
     const statusRead = statusSource
       ? runSource<SystemHubStatusPart | null>({
           sourceId: statusSource.sourceId,
+          label: statusSource.label,
           timeoutMs,
           read: () =>
             statusSource.read({ systemId, environmentId, user, clients }),
@@ -154,6 +162,7 @@ export function createSystemHubService({
 
     const statusPagesRead = runSource({
       sourceId: PLATFORM_SOURCE_IDS.statusPages,
+      label: PLATFORM_SOURCE_LABELS.statusPages,
       timeoutMs,
       read: () =>
         readStatusPageComponents({ client: clients.statusPages, systemId }),
@@ -180,6 +189,12 @@ export function createSystemHubService({
       parts,
       environmentNames,
       statusPages,
+      reachSourceIds: new Set([
+        PLATFORM_SOURCE_IDS.statusPages,
+        ...listContributors()
+          .filter(({ contributor }) => contributor.feedsReach)
+          .map(({ contributor }) => contributor.id),
+      ]),
     });
 
     // Downstream systems carry measured check health; overlay their issue
@@ -191,6 +206,7 @@ export function createSystemHubService({
     }
     const verdicts = await runSource<ReadonlyMap<string, StatusKind | null>>({
       sourceId: statusSource.sourceId,
+      label: statusSource.label,
       timeoutMs,
       read: async () => ({
         accessible: true,
@@ -244,6 +260,7 @@ export function createSystemHubService({
     const platformReads = [
       runSource({
         sourceId: PLATFORM_SOURCE_IDS.automations,
+        label: PLATFORM_SOURCE_LABELS.automations,
         timeoutMs,
         read: () =>
           readAutomationActivity({
@@ -255,6 +272,7 @@ export function createSystemHubService({
       }),
       runSource({
         sourceId: PLATFORM_SOURCE_IDS.gitops,
+        label: PLATFORM_SOURCE_LABELS.gitops,
         timeoutMs,
         read: () =>
           readGitopsActivity({

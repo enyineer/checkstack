@@ -44,6 +44,7 @@ describe.skipIf(!isIntegrationEnabled())("pruneCallRecords (Postgres)", () => {
           followUpWithKeys: "More, or a key?",
           goodbye: "Goodbye.",
           stillOpen: "The alert stays open.",
+          confirmAcknowledge: "Shall I mark the alert as taken?",
         },
       },
       interpreterState: { status: "idle" as const, visits: {}, composed: {} },

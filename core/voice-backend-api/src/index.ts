@@ -220,7 +220,9 @@ export interface TtsEngine {
   /**
    * Changes whenever a setting of the engine changes how it sounds (the model,
    * the server, its own default voice). Stored audio is only reused while this
-   * stays the same. Leave it out for an engine that always sounds the same.
+   * stays the same. Raise it as well when a new release of your plugin makes the
+   * same text sound different. Leave it out for an engine that always sounds the
+   * same.
    */
   soundVersion?(): Promise<string>;
   /**
@@ -673,6 +675,12 @@ export type CallConversationComposeArgs = CallConversationContext & {
   instruction: string;
 };
 
+/** What is known of a call before anything is said on it. */
+export type CallConversationPrepareArgs = Pick<
+  CallConversationContext,
+  "variables" | "calleeUserId" | "facts" | "signal"
+> & { callId: string };
+
 export type CallConversationRespondArgs = CallConversationContext & {
   transcript: string;
   /**
@@ -725,6 +733,16 @@ export interface CallConversationEngine {
    * anything else.
    */
   respond(args: CallConversationRespondArgs): Promise<CallConversationReply>;
+  /**
+   * Optional. Told when a call that will listen to the person is being placed,
+   * and again when it is answered, so the engine can read ahead what the first
+   * question will need. Run it as the callee, with the same limits and audit as
+   * a lookup of a turn, and make no model request: the call may never be
+   * answered. It must never throw for a read that fails, and what it keeps has
+   * to be found by `respond` through the call id; on another pod reading again
+   * is only slower.
+   */
+  prepare?(args: CallConversationPrepareArgs): Promise<void>;
 }
 
 export interface CallConversationEngineExtensionPoint {

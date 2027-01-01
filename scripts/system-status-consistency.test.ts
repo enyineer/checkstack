@@ -206,6 +206,7 @@ function surfaces(scenario: Scenario): Record<string, StatusKind | undefined> {
 
   // System page: the hub merge with triage as the status source.
   const situation = mergeSituation({
+    reachSourceIds: new Set<string>(),
     systemId: SYSTEM,
     evaluatedAt: NOW,
     environmentNames: new Map(),
@@ -213,6 +214,7 @@ function surfaces(scenario: Scenario): Record<string, StatusKind | undefined> {
       contributed: [
         {
           sourceId: "healthcheck.issues",
+          label: "healthcheck.issues",
           outcome: "ok",
           value: {
             status: {
@@ -227,10 +229,11 @@ function surfaces(scenario: Scenario): Record<string, StatusKind | undefined> {
       statusOutcome: verdict
         ? {
             sourceId: "triage",
+            label: "triage",
             outcome: "ok",
             value: { status: verdict, since: null, sinceEnvironmentId: null, environments: [] },
           }
-        : { sourceId: "triage", outcome: "ok", value: null },
+        : { sourceId: "triage", label: "triage", outcome: "ok", value: null },
     }),
   });
 

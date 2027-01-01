@@ -1,5 +1,6 @@
 import { withEmptyStatusTables } from "./empty-status-tables";
-import { describe, it, expect, mock } from "bun:test";
+import { describe, it, expect, mock, afterEach } from "bun:test";
+import { stubRunReads } from "./run-reads-stub";
 import { withTransactionMock } from "@checkstack/test-utils-backend";
 import { HealthCheckService } from "./service";
 import { evaluateHealthStatus } from "./state-evaluator";
@@ -22,28 +23,9 @@ import { evaluateHealthStatus } from "./state-evaluator";
  *     contributing immediately - its stale unhealthy runs must not keep dragging
  *     the rollup until they age out of the window.
  *
- * Each environment is now windowed by its OWN query (per-env `LIMIT`), so the
- * mock resolves each per-env runs query against the env bound in its predicate.
+ * Each slice is windowed on its OWN (per-slice `LIMIT`), so the stub of the
+ * history reads resolves each window against its (environment, source).
  */
-
-/** Walk a drizzle predicate object and collect every bound literal value. */
-function collectPredicateValues(predicate: unknown): string[] {
-  const values: string[] = [];
-  const seen = new Set<unknown>();
-  const walk = (node: unknown) => {
-    if (node == null || seen.has(node) || typeof node !== "object") return;
-    seen.add(node);
-    if ("value" in (node as Record<string, unknown>)) {
-      const v = (node as { value: unknown }).value;
-      if (typeof v === "string") values.push(v);
-    }
-    for (const child of Object.values(node as Record<string, unknown>)) {
-      walk(child);
-    }
-  };
-  walk(predicate);
-  return values;
-}
 
 type Run = { status: "healthy" | "degraded" | "unhealthy"; timestamp: Date };
 
@@ -82,14 +64,7 @@ function createRollupMockDb(props: {
     })),
     ...satelliteRuns,
   ];
-  const knownEnvIds = new Set(
-    slices
-      .map((s) => s.environmentId)
-      .filter((k): k is string => k !== null),
-  );
-  const knownSourceIds = new Set(
-    slices.map((s) => s.sourceId).filter((k): k is string => k !== null),
-  );
+  stubRunReads({ slicesOf: () => slices });
 
   const assocWhere = mock(() =>
     Promise.resolve([
@@ -113,47 +88,8 @@ function createRollupMockDb(props: {
     innerJoin: mock(() => assocInnerJoin),
   });
 
-  // Per-slice runs query: pick the slice named by the predicate's env + source.
-  const resolveSlice = (predicate: unknown): Run[] => {
-    const values = collectPredicateValues(predicate);
-    const environmentId = values.find((v) => knownEnvIds.has(v)) ?? null;
-    const sourceId = values.find((v) => knownSourceIds.has(v)) ?? null;
-    return (
-      slices.find(
-        (s) => s.environmentId === environmentId && s.sourceId === sourceId,
-      )?.runs ?? []
-    );
-  };
-  const runsFromFor = () => {
-    const runsWhere = mock((predicate: unknown) => {
-      const rows = resolveSlice(predicate);
-      const limit = mock(() => Promise.resolve(rows));
-      return { orderBy: mock(() => ({ limit })), limit };
-    });
-    return Object.assign(Promise.resolve([]), { where: runsWhere });
-  };
-
-  // Distinct slice keys query: selectDistinct({environmentId, sourceId}).
-  const distinctFrom = Object.assign(Promise.resolve([]), {
-    where: mock(() =>
-      Promise.resolve(
-        slices.map(({ environmentId, sourceId }) => ({
-          environmentId,
-          sourceId,
-        })),
-      ),
-    ),
-  });
-
-  let selectCallCount = 0;
   return withEmptyStatusTables(withTransactionMock({
-    select: mock(() => {
-      selectCallCount += 1;
-      // #1 associations; every subsequent select is a per-env runs window.
-      if (selectCallCount === 1) return { from: mock(() => assocFrom) };
-      return { from: mock(() => runsFromFor()) };
-    }),
-    selectDistinct: mock(() => ({ from: mock(() => distinctFrom) })),
+    select: mock(() => ({ from: mock(() => assocFrom) })),
     insert: mock(() => ({
       values: mock(() => ({
         onConflictDoUpdate: mock(() => Promise.resolve()),
@@ -175,6 +111,10 @@ function runs(status: Run["status"], count: number, envSecondOffset = 0): Run[] 
     timestamp: new Date(2025, 0, 1, 0, 0, i, envSecondOffset),
   })).toReversed(); // DESC (newest first)
 }
+
+afterEach(() => {
+  mock.restore();
+});
 
 describe("HealthCheckService - system rollup worst-wins across environments", () => {
   it("reports unhealthy when ONE env is permanently unhealthy, the other healthy", async () => {

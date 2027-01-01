@@ -232,6 +232,13 @@
       "when": 1798684679825,
       "tag": "0032_stored_thresholds_v1",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798759165586,
+      "tag": "0033_wise_betty_brant",
+      "breakpoints": true
     }
   ]
 }

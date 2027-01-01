@@ -6,6 +6,8 @@ import {
 } from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/common";
 import { retentionJob } from "./jobs";
+import { latestTransitionPerEnvironment } from "./state-transitions";
+import { readRunPairs } from "./run-reads";
 import * as schema from "./schema";
 import { latencySampleCount } from "./aggregation-utils";
 import {
@@ -21,7 +23,7 @@ import {
   CONFIG_CHANGE_RETENTION_DAYS,
   pruneConfigChanges,
 } from "./config-change-log";
-import { eq, and, lt, sql, desc, notExists, notInArray } from "drizzle-orm";
+import { eq, and, lt, sql, notExists, notInArray } from "drizzle-orm";
 import {
   ASSERTIONS_AGG_KEY,
   mergeAssertionStats,
@@ -143,16 +145,16 @@ function pairKey({ systemId, configurationId }: Pair): string {
 
 /** Every (system, check) pair that has runs or summaries, assigned or not. */
 async function readPairsWithHistory({ db }: { db: Db }): Promise<Pair[]> {
-  const [runs, summaries] = await Promise.all(
-    [healthCheckRuns, healthCheckAggregates].map((table) =>
-      db
-        .selectDistinct({ systemId: table.systemId, configurationId: table.configurationId })
-        .from(table),
-    ),
-  );
-  return [
-    ...new Map([...(runs ?? []), ...(summaries ?? [])].map((pair) => [pairKey(pair), pair])).values(),
-  ];
+  const [runs, summaries] = await Promise.all([
+    readRunPairs({ db }),
+    db
+      .selectDistinct({
+        systemId: healthCheckAggregates.systemId,
+        configurationId: healthCheckAggregates.configurationId,
+      })
+      .from(healthCheckAggregates),
+  ]);
+  return [...new Map([...runs, ...summaries].map((pair) => [pairKey(pair), pair])).values()];
 }
 
 /** Remove what is remembered per system once no check is assigned to it. */
@@ -235,17 +237,8 @@ export async function pruneStateTransitions(
 
   // The newest row of each environment (and of the env-less runs): "in status
   // since" is asked per environment, however long ago it last changed.
-  const newestPerEnvironment = db
-    .selectDistinctOn([healthCheckStateTransitions.environmentId], {
-      id: healthCheckStateTransitions.id,
-    })
-    .from(healthCheckStateTransitions)
-    .where(eq(healthCheckStateTransitions.systemId, systemId))
-    .orderBy(
-      healthCheckStateTransitions.environmentId,
-      desc(healthCheckStateTransitions.transitionedAt),
-      desc(healthCheckStateTransitions.id),
-    );
+  const newest = await latestTransitionPerEnvironment({ db, systemId });
+  if (newest.length === 0) return;
 
   await db
     .delete(healthCheckStateTransitions)
@@ -253,7 +246,7 @@ export async function pruneStateTransitions(
       and(
         eq(healthCheckStateTransitions.systemId, systemId),
         lt(healthCheckStateTransitions.transitionedAt, cutoffDate),
-        notInArray(healthCheckStateTransitions.id, newestPerEnvironment),
+        notInArray(healthCheckStateTransitions.id, newest.map((row) => row.id)),
       ),
     );
 }

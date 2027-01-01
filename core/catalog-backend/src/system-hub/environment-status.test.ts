@@ -6,6 +6,7 @@ import type { SystemHubStatusPart, SystemSituationPart } from "@checkstack/catal
 
 const healthy: SourceOutcome<SystemSituationPart> = {
   sourceId: "healthcheck",
+  label: "healthcheck",
   outcome: "ok",
   value: {
     status: {
@@ -30,6 +31,7 @@ function situationFor({
   return mergeSituation({
     systemId: "sys-1",
     evaluatedAt: new Date("2026-12-07T12:00:00Z"),
+    reachSourceIds: new Set<string>(),
     environmentNames: new Map([
       ["env-prod", "production"],
       ["env-stg", "staging"],
@@ -38,6 +40,7 @@ function situationFor({
       contributed: [healthy],
       statusOutcome: {
         sourceId: "triage",
+        label: "triage",
         outcome: "ok",
         value: {
           status,

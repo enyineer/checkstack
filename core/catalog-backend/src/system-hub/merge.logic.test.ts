@@ -38,7 +38,7 @@ function ok(
   sourceId: string,
   value: SystemSituationPart,
 ): SourceOutcome<SystemSituationPart> {
-  return { sourceId, outcome: "ok", value };
+  return { sourceId, label: sourceId, outcome: "ok", value };
 }
 
 const base = {
@@ -48,6 +48,7 @@ const base = {
     ["env-prod", "production"],
     ["env-stg", "staging"],
   ]),
+  reachSourceIds: new Set(["dependency", "status-page"]),
 };
 
 describe("mergeSituation", () => {
@@ -229,17 +230,38 @@ describe("mergeSituation", () => {
       ...base,
       parts: [
         ok("healthcheck", {}),
-        { sourceId: "incident", outcome: "inaccessible" },
-        { sourceId: "slo", outcome: "failed", error: "timed out" },
+        { sourceId: "incident", label: "incident", outcome: "inaccessible" },
+        { sourceId: "slo", label: "slo", outcome: "failed", error: "timed out" },
       ],
-      statusPages: { sourceId: "status-page", outcome: "inaccessible" },
+      statusPages: { sourceId: "status-page", label: "status-page", outcome: "inaccessible" },
     });
     expect(merged.coverage).toEqual({
       checkedSources: ["healthcheck"],
       inaccessibleSources: ["incident", "status-page"],
       failedSources: ["slo"],
+      sourceLabels: {
+        healthcheck: "healthcheck",
+        incident: "incident",
+        slo: "slo",
+        "status-page": "status-page",
+      },
     });
     expect(merged.reach.statusPageComponents).toEqual([]);
+    expect(merged.reach.failedSources).toEqual([]);
+  });
+
+  it("names the failed sources that feed the reach", () => {
+    const merged = mergeSituation({
+      ...base,
+      parts: ["dependency", "slo"].map((sourceId) => ({
+        sourceId,
+        label: sourceId,
+        outcome: "failed" as const,
+        error: "timed out",
+      })),
+    });
+    expect(merged.reach.failedSources).toEqual(["dependency"]);
+    expect(merged.coverage.failedSources).toEqual(["dependency", "slo"]);
   });
 
   it("carries status page components sorted by page then label", () => {
@@ -248,6 +270,7 @@ describe("mergeSituation", () => {
       parts: [],
       statusPages: {
         sourceId: "status-page",
+        label: "status-page",
         outcome: "ok",
         value: [
           { statusPageId: "p2", statusPageName: "Public", label: "API", published: true },
@@ -269,6 +292,7 @@ describe("mergeSituation", () => {
       parts: [],
       statusPages: {
         sourceId: "status-page",
+        label: "status-page",
         outcome: "ok",
         value: [component, component, component, { ...component, label: "Checkout" }],
       },
@@ -316,6 +340,7 @@ describe("mergeActivity", () => {
       outcomes: [
         {
           sourceId: "healthcheck",
+          label: "healthcheck",
           outcome: "ok",
           value: [
             entry("healthcheck:1", "2026-12-07T10:00:00Z"),
@@ -325,13 +350,14 @@ describe("mergeActivity", () => {
         },
         {
           sourceId: "incident",
+          label: "incident",
           outcome: "ok",
           value: [
             entry("incident:a", "2026-12-07T11:00:00Z"),
             entry("incident:b", "2026-12-07T09:00:00Z"),
           ],
         },
-        { sourceId: "automation", outcome: "inaccessible" },
+        { sourceId: "automation", label: "automation", outcome: "inaccessible" },
       ],
       limit: 2,
       before: t("2026-12-07T12:00:00Z"),
@@ -345,6 +371,7 @@ describe("mergeActivity", () => {
       outcomes: [
         {
           sourceId: "x",
+          label: "x",
           outcome: "ok",
           value: [entry("x:b", "2026-12-07T10:00:00Z"), entry("x:a", "2026-12-07T10:00:00Z")],
         },
@@ -360,31 +387,31 @@ describe("runSource", () => {
   it("maps a reply, an unreadable reply, a throw, an access error and a timeout", async () => {
     expect(
       await runSource({
-        sourceId: "s",
+        sourceId: "s", label: "things",
         read: async () => ({ accessible: true, value: 1 }),
       }),
-    ).toEqual({ sourceId: "s", outcome: "ok", value: 1 });
+    ).toEqual({ sourceId: "s", label: "things", outcome: "ok", value: 1 });
     expect(
-      await runSource({ sourceId: "s", read: async () => ({ accessible: false }) }),
-    ).toEqual({ sourceId: "s", outcome: "inaccessible" });
+      await runSource({ sourceId: "s", label: "things", read: async () => ({ accessible: false }) }),
+    ).toEqual({ sourceId: "s", label: "things", outcome: "inaccessible" });
     expect(
       await runSource({
-        sourceId: "s",
+        sourceId: "s", label: "things",
         read: async () => {
           throw new Error("boom");
         },
       }),
-    ).toEqual({ sourceId: "s", outcome: "failed", error: "boom" });
+    ).toEqual({ sourceId: "s", label: "things", outcome: "failed", error: "boom" });
     expect(
       await runSource({
-        sourceId: "s",
+        sourceId: "s", label: "things",
         read: async () => {
           throw Object.assign(new Error("nope"), { code: "FORBIDDEN" });
         },
       }),
-    ).toEqual({ sourceId: "s", outcome: "inaccessible" });
+    ).toEqual({ sourceId: "s", label: "things", outcome: "inaccessible" });
     const slow = await runSource({
-      sourceId: "s",
+      sourceId: "s", label: "things",
       timeoutMs: 5,
       read: () => new Promise(() => {}),
     });
@@ -396,11 +423,16 @@ describe("buildCoverage", () => {
   it("dedupes and sorts every list", () => {
     expect(
       buildCoverage([
-        { sourceId: "b", outcome: "ok", value: 1 },
-        { sourceId: "a", outcome: "ok", value: 1 },
-        { sourceId: "a", outcome: "ok", value: 2 },
+        { sourceId: "b", label: "b", outcome: "ok", value: 1 },
+        { sourceId: "a", label: "a", outcome: "ok", value: 1 },
+        { sourceId: "a", label: "a", outcome: "ok", value: 2 },
       ]),
-    ).toEqual({ checkedSources: ["a", "b"], inaccessibleSources: [], failedSources: [] });
+    ).toEqual({
+      checkedSources: ["a", "b"],
+      inaccessibleSources: [],
+      failedSources: [],
+      sourceLabels: { a: "a", b: "b" },
+    });
   });
 });
 
@@ -420,9 +452,9 @@ describe("applyStatusSource", () => {
 
   it("keeps the contributors when the source did not answer or has no opinion", () => {
     for (const outcome of [
-      triage({ sourceId: "triage", outcome: "inaccessible" }),
-      triage({ sourceId: "triage", outcome: "failed", error: "x" }),
-      triage({ sourceId: "triage", outcome: "ok", value: null }),
+      triage({ sourceId: "triage", label: "triage", outcome: "inaccessible" }),
+      triage({ sourceId: "triage", label: "triage", outcome: "failed", error: "x" }),
+      triage({ sourceId: "triage", label: "triage", outcome: "ok", value: null }),
       undefined,
     ]) {
       expect(
@@ -436,6 +468,7 @@ describe("applyStatusSource", () => {
       contributed: [hc],
       statusOutcome: triage({
         sourceId: "triage",
+        label: "triage",
         outcome: "ok",
         value: {
           status: "degraded",
@@ -446,6 +479,7 @@ describe("applyStatusSource", () => {
       }),
     });
     const situation = mergeSituation({
+      reachSourceIds: new Set<string>(),
       systemId: "s",
       evaluatedAt: t("2026-12-07T12:00:00Z"),
       parts: merged,
@@ -465,6 +499,7 @@ describe("applyStatusSource", () => {
       contributed: [hc],
       statusOutcome: triage({
         sourceId: "triage",
+        label: "triage",
         outcome: "ok",
         value: {
           status: "down",
@@ -475,6 +510,7 @@ describe("applyStatusSource", () => {
       }),
     });
     const situation = mergeSituation({
+      reachSourceIds: new Set<string>(),
       systemId: "s",
       evaluatedAt: t("2026-12-07T12:00:00Z"),
       parts: merged,
@@ -499,6 +535,7 @@ describe("applyStatusSource", () => {
       contributed: [down],
       statusOutcome: triage({
         sourceId: "triage",
+        label: "triage",
         outcome: "ok",
         value: {
           status: "degraded",
@@ -509,6 +546,7 @@ describe("applyStatusSource", () => {
       }),
     });
     const situation = mergeSituation({
+      reachSourceIds: new Set<string>(),
       systemId: "s",
       evaluatedAt: t("2026-12-07T12:00:00Z"),
       parts: merged,

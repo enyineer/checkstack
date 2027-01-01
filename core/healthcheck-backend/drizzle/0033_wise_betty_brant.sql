@@ -1,0 +1,4 @@
+DROP INDEX "health_check_runs_slice_recent_idx";--> statement-breakpoint
+CREATE INDEX "health_check_runs_slice_idx" ON "health_check_runs" USING btree ("system_id","configuration_id",coalesce("environment_id", ''),coalesce("source_id", ''),"timestamp");--> statement-breakpoint
+CREATE INDEX "health_check_runs_slice_healthy_idx" ON "health_check_runs" USING btree ("system_id","configuration_id",coalesce("environment_id", ''),coalesce("source_id", ''),"timestamp") WHERE "health_check_runs"."status" = 'healthy';--> statement-breakpoint
+CREATE INDEX "health_check_state_transitions_system_time_idx" ON "health_check_state_transitions" USING btree ("system_id","transitioned_at");

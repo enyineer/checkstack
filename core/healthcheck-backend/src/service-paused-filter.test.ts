@@ -1,5 +1,6 @@
 import { withEmptyStatusTables } from "./empty-status-tables";
-import { describe, it, expect, mock, beforeEach } from "bun:test";
+import { describe, it, expect, mock, beforeEach, afterEach } from "bun:test";
+import { stubRunReads, type StubSlice } from "./run-reads-stub";
 import { withTransactionMock } from "@checkstack/test-utils-backend";
 import { HealthCheckService } from "./service";
 
@@ -35,10 +36,20 @@ describe("HealthCheckService - paused configuration filtering", () => {
    * query returns for that config (already in DESC timestamp order, as the
    * real query is ordered).
    */
-  let runsByConfig: Record<string, { status: string; timestamp: Date }[]> =
+  let runsByConfig: Record<string, StubSlice["runs"]> =
     {};
 
+  afterEach(() => {
+    mock.restore();
+  });
+
   function createMockDb() {
+    stubRunReads({
+      slicesOf: ({ configurationId }) => {
+        const runs = runsByConfig[configurationId] ?? [];
+        return runs.length === 0 ? [] : [{ environmentId: null, sourceId: null, runs }];
+      },
+    });
     /**
      * The associations query: select({...}).from(systemHealthChecks)
      *   .innerJoin(healthCheckConfigurations, ...)
@@ -75,43 +86,8 @@ describe("HealthCheckService - paused configuration filtering", () => {
       innerJoin: mock(() => innerJoinResult),
     });
 
-    /**
-     * Per-check runs query: select({status, timestamp}).from(healthCheckRuns)
-     *   .where(and(eq(systemId, ?), eq(configurationId, ?), ...?))
-     *   .orderBy(desc).limit(N)
-     */
-    const runsWhereResult = Object.assign(Promise.resolve([]), {
-      orderBy: mock(() => ({
-        limit: mock(() => Promise.resolve([])),
-      })),
-      limit: mock(() => Promise.resolve([])),
-    });
-    const runsWhere = mock(() => runsWhereResult);
-    const runsFrom = Object.assign(Promise.resolve([]), {
-      where: runsWhere,
-      orderBy: mock(() => ({
-        limit: mock(() => Promise.resolve([])),
-      })),
-    });
-
-    // Distinct env keys query (rollup): resolves to no env slices for these
-    // fixtures (runs are empty), so the rollup has nothing to evaluate.
-    const distinctFrom = Object.assign(Promise.resolve([]), {
-      where: mock(() => Promise.resolve([])),
-    });
-
-    let selectCallCount = 0;
     return {
-      select: mock(() => {
-        selectCallCount += 1;
-        // First select() is the associations query; subsequent are the
-        // per-check runs queries.
-        if (selectCallCount === 1) {
-          return { from: mock(() => fromResult) };
-        }
-        return { from: mock(() => runsFrom) };
-      }),
-      selectDistinct: mock(() => ({ from: mock(() => distinctFrom) })),
+      select: mock(() => ({ from: mock(() => fromResult) })),
       insert: mock(() => ({
         values: mock(() => ({
           onConflictDoUpdate: mock(() => Promise.resolve()),
@@ -183,17 +159,19 @@ describe("HealthCheckService - paused configuration filtering", () => {
           stateThresholds: null,
         },
       ];
-      const failingRuns = Array.from({ length: 5 }, () => ({
-        status: "unhealthy",
-        timestamp: new Date(),
-      }));
+      stubRunReads({
+        slicesOf: () => [
+          {
+            environmentId: null,
+            sourceId: null,
+            runs: Array.from({ length: 5 }, () => ({
+              status: "unhealthy" as const,
+              timestamp: new Date(),
+            })),
+          },
+        ],
+      });
 
-      // Build a mock db where the FIRST select() is the associations query
-      // (returns the non-paused association after the filter), and EVERY
-      // subsequent select() is a per-check runs query that returns the
-      // canned failing runs for that check. The service awaits
-      // select(...).from(runs).where(...).orderBy(desc).limit(N), so the
-      // runs chain must resolve to `failingRuns`.
       const associationsWhere = mock(() => Promise.resolve(associations));
       const associationsInnerJoin = Object.assign(Promise.resolve([]), {
         where: associationsWhere,
@@ -202,29 +180,8 @@ describe("HealthCheckService - paused configuration filtering", () => {
         innerJoin: mock(() => associationsInnerJoin),
       });
 
-      const runsLimit = mock(() => Promise.resolve(failingRuns));
-      const runsOrderBy = mock(() => ({ limit: runsLimit }));
-      const runsWhere = mock(() => ({ orderBy: runsOrderBy, limit: runsLimit }));
-      const runsFrom = Object.assign(Promise.resolve(failingRuns), {
-        where: runsWhere,
-        orderBy: runsOrderBy,
-      });
-
-      // Distinct env keys: a single env-less (null) slice for this env-less check.
-      const distinctFrom = Object.assign(Promise.resolve([]), {
-        where: mock(() => Promise.resolve([{ environmentId: null }])),
-      });
-
-      let selectCallCount = 0;
       const mockDb = {
-        select: mock(() => {
-          selectCallCount += 1;
-          if (selectCallCount === 1) {
-            return { from: mock(() => associationsFrom) };
-          }
-          return { from: mock(() => runsFrom) };
-        }),
-        selectDistinct: mock(() => ({ from: mock(() => distinctFrom) })),
+        select: mock(() => ({ from: mock(() => associationsFrom) })),
         insert: mock(() => ({
           values: mock(() => ({
             onConflictDoUpdate: mock(() => Promise.resolve()),
@@ -349,8 +306,6 @@ describe("HealthCheckService - paused configuration filtering", () => {
           stateThresholds: null,
         },
       ];
-      const emptyRuns: { status: string; timestamp: Date }[] = [];
-
       const associationsInnerJoin = Object.assign(Promise.resolve([]), {
         where: mock(() => Promise.resolve(associations)),
       });
@@ -358,31 +313,10 @@ describe("HealthCheckService - paused configuration filtering", () => {
         innerJoin: mock(() => associationsInnerJoin),
       });
 
-      const runsLimit = mock(() => Promise.resolve(emptyRuns));
-      const runsOrderBy = mock(() => ({ limit: runsLimit }));
-      // getSystemHealthOverview also runs a `.where(...).groupBy(env)` aggregate
-      // for the last-successful-run stamp; return no groups here.
-      const runsWhere = mock(() => ({
-        orderBy: runsOrderBy,
-        limit: runsLimit,
-        groupBy: mock(() =>
-          Object.assign(Promise.resolve([]), { orderBy: mock(() => Promise.resolve([])) }),
-        ),
-      }));
-      const runsFrom = Object.assign(Promise.resolve(emptyRuns), {
-        where: runsWhere,
-        orderBy: runsOrderBy,
-      });
+      stubRunReads({ slicesOf: () => [] });
 
-      let selectCallCount = 0;
       const mockDb = {
-        select: mock(() => {
-          selectCallCount += 1;
-          if (selectCallCount === 1) {
-            return { from: mock(() => associationsFrom) };
-          }
-          return { from: mock(() => runsFrom) };
-        }),
+        select: mock(() => ({ from: mock(() => associationsFrom) })),
         insert: mock(() => ({
           values: mock(() => ({
             onConflictDoUpdate: mock(() => Promise.resolve()),

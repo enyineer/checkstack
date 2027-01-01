@@ -125,7 +125,7 @@ describe("System hub rail", () => {
         mockApi(CatalogApi, {
           getSystemActivity: async () => ({
             items: [],
-            coverage: { checkedSources: [], inaccessibleSources: [], failedSources: [] },
+            coverage: { checkedSources: [], inaccessibleSources: [], failedSources: [], sourceLabels: {} },
           }),
         }),
       ],
@@ -150,7 +150,7 @@ describe("System hub rail", () => {
         mockApi(CatalogApi, {
           getSystemActivity: async () => ({
             items: [],
-            coverage: { checkedSources: [], inaccessibleSources: [], failedSources: [] },
+            coverage: { checkedSources: [], inaccessibleSources: [], failedSources: [], sourceLabels: {} },
           }),
         }),
       ],

@@ -58,6 +58,8 @@ export function createSloHubContributor({
 }): SystemHubContributor {
   return {
     id: SLO_HUB_SOURCE_ID,
+    label: "SLOs",
+    feedsReach: false,
     access: { kind: "system", rule: sloAccess.slo.read },
     readSituation: async ({ systemId, user, auth }) => {
       // The trusted self-read returns every objective of the system; a

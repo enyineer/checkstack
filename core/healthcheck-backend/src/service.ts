@@ -1,3 +1,9 @@
+import {
+  readRecentRuns,
+  readRunPairs,
+  readRunSlices,
+  readSliceRuns,
+} from "./run-reads";
 import { unknownName } from "@checkstack/common";
 import type { StatusRunFilter } from "./status-run-scope";
 import {
@@ -100,7 +106,6 @@ import {
   isNotNull,
   inArray,
   asc,
-  max,
   count,
   countDistinct,
   lt,
@@ -2064,25 +2069,69 @@ export class HealthCheckService {
         const environmentsBySystem = await readSystemEnvironments({ db: tx, systemIds: [systemId] });
         const systemEnvironmentIds = environmentsBySystem.get(systemId);
 
-        // Environment filter for the per-check run window. `undefined` (rollup)
-        // adds no predicate; `null` filters to the env-less slice; a string
-        // filters to that environment. `health_check_runs_slice_recent_idx`
-        // (system_id, configuration_id, environment_id, timestamp) serves the
-        // env-scoped ORDER BY timestamp DESC LIMIT read as an index range scan.
-        //
-        // For the rollup, we deliberately do NOT apply a single envFilter to one
-        // flat run list — see the per-association branch below for why.
-        const envFilter =
-          environmentId === undefined
-            ? undefined
-            : environmentId === null
-              ? isNull(healthCheckRuns.environmentId)
-              : eq(healthCheckRuns.environmentId, environmentId);
+        // Which slices have runs, for every check in ONE read. A pinned
+        // environment (`null` = env-less) narrows them; the rollup takes all.
+        const allSlices = await readRunSlices({
+          db: tx,
+          pairs: associations.map(({ configurationId }) => ({ systemId, configurationId })),
+        });
+        const presentSlices = allSlices.filter(
+          (slice) => environmentId === undefined || slice.environmentId === environmentId,
+        );
 
+        // What each check is evaluated on: its effective slices and thresholds.
+        const plans = [];
         for (const assoc of associations) {
           // Extract and migrate thresholds from versioned config
           const thresholds = await this.effectiveThresholds(assoc);
+          // Keep only slices that are still EFFECTIVE for this assignment: a
+          // concrete environment removed from `environmentIds` (the reported
+          // "disable env for assignment" bug), one the system itself has left
+          // (`systemEnvironmentIds`), the stale env-less slice of a
+          // check that now fans out, and the runs of a DE-ASSIGNED satellite,
+          // are all dropped. Without this their last unhealthy runs keep
+          // dragging the rollup via worst-wins, because no health-change event
+          // fires for a slice that stopped producing runs, so the event-driven
+          // rollup consumer never recomputes it away. Every input is durable
+          // Postgres state (the assignment's selectors), so this is catalog-free
+          // and returns the same answer on every pod.
+          const effectiveSlices = selectEffectiveRunSlices({
+            environmentIds: assoc.environmentIds,
+            includeLocal: assoc.includeLocal,
+            satelliteIds: assoc.satelliteIds,
+            satelliteEnvironmentIds: assoc.satelliteEnvironmentIds,
+            presentSlices: presentSlices
+              .filter((slice) => slice.configurationId === assoc.configurationId)
+              .map(({ environmentId, sourceId }) => ({ environmentId, sourceId })),
+            systemEnvironmentIds,
+            // A pinned environment (the per-environment view) is the user's
+            // explicit choice, so it is not re-derived - but its sources are
+            // still split apart, or the masking bug simply reappears inside
+            // that one environment's view.
+            ...(environmentId === undefined
+              ? {}
+              : { environmentScope: environmentId }),
+          });
+          plans.push({ assoc, thresholds, effectiveSlices });
+        }
 
+        // The run window of every effective slice, again in ONE read. Each
+        // slice has its OWN limit (see below), as many runs as the thresholds
+        // need: a count the read cut off could never be reached.
+        const windows = await readSliceRuns({
+          db: tx,
+          slices: plans.flatMap(({ assoc, thresholds, effectiveSlices }) =>
+            effectiveSlices.map((slice) => ({
+              ...slice,
+              systemId,
+              configurationId: assoc.configurationId,
+              limit: evaluatedRunCount({ thresholds }),
+            })),
+          ),
+        });
+        let windowIndex = 0;
+
+        for (const { assoc, thresholds, effectiveSlices } of plans) {
           // Can be `unknown`: a check whose slices produced no runs.
           let status: SystemHealthStatus;
           let runsConsidered: number;
@@ -2124,49 +2173,6 @@ export class HealthCheckService {
             // consecutive threshold can miss a genuine per-slice streak once S
             // grows. Per-slice windows give every stream its full evaluation depth
             // regardless of how many siblings it has.
-            const distinctSliceRows = await tx
-              .selectDistinct({
-                environmentId: healthCheckRuns.environmentId,
-                sourceId: healthCheckRuns.sourceId,
-              })
-              .from(healthCheckRuns)
-              .where(
-                and(
-                  eq(healthCheckRuns.systemId, systemId),
-                  eq(healthCheckRuns.configurationId, assoc.configurationId),
-                  ...(envFilter ? [envFilter] : []),
-                ),
-              );
-
-            // Keep only slices that are still EFFECTIVE for this assignment: a
-            // concrete environment removed from `environmentIds` (the reported
-            // "disable env for assignment" bug), one the system itself has left
-            // (`systemEnvironmentIds`), the stale env-less slice of a
-            // check that now fans out, and the runs of a DE-ASSIGNED satellite,
-            // are all dropped. Without this their last unhealthy runs keep
-            // dragging the rollup via worst-wins, because no health-change event
-            // fires for a slice that stopped producing runs, so the event-driven
-            // rollup consumer never recomputes it away. Every input is durable
-            // Postgres state (the assignment's selectors), so this is catalog-free
-            // and returns the same answer on every pod.
-            const effectiveSlices = selectEffectiveRunSlices({
-              environmentIds: assoc.environmentIds,
-              includeLocal: assoc.includeLocal,
-              satelliteIds: assoc.satelliteIds,
-              satelliteEnvironmentIds: assoc.satelliteEnvironmentIds,
-              presentSlices: distinctSliceRows.map((r) => ({
-                environmentId: r.environmentId ?? null,
-                sourceId: r.sourceId ?? null,
-              })),
-              systemEnvironmentIds,
-              // A pinned environment (the per-environment view) is the user's
-              // explicit choice, so it is not re-derived - but its sources are
-              // still split apart, or the masking bug simply reappears inside
-              // that one environment's view.
-              ...(environmentId === undefined
-                ? {}
-                : { environmentScope: environmentId }),
-            });
 
             // Start from "no signal", NOT from healthy: a check whose slices
             // have produced no runs has measured nothing, and inventing health
@@ -2179,29 +2185,7 @@ export class HealthCheckService {
             sliceCount = Math.max(effectiveSlices.length, 1);
             failingSliceCount = 0;
             for (const slice of effectiveSlices) {
-              const sliceRuns = await tx
-                .select({
-                  status: healthCheckRuns.status,
-                  timestamp: healthCheckRuns.timestamp,
-                  sourceLabel: healthCheckRuns.sourceLabel,
-                })
-                .from(healthCheckRuns)
-                .where(
-                  and(
-                    eq(healthCheckRuns.systemId, systemId),
-                    eq(healthCheckRuns.configurationId, assoc.configurationId),
-                    slice.environmentId === null
-                      ? isNull(healthCheckRuns.environmentId)
-                      : eq(healthCheckRuns.environmentId, slice.environmentId),
-                    slice.sourceId === null
-                      ? isNull(healthCheckRuns.sourceId)
-                      : eq(healthCheckRuns.sourceId, slice.sourceId),
-                  ),
-                )
-                .orderBy(desc(healthCheckRuns.timestamp))
-                // As many as the thresholds need: a count the read cut off
-                // could never be reached.
-                .limit(evaluatedRunCount({ thresholds }));
+              const sliceRuns = windows[windowIndex++] ?? [];
 
               runsConsidered += sliceRuns.length;
               const newest = sliceRuns[0]?.timestamp;
@@ -2469,18 +2453,16 @@ export class HealthCheckService {
     const bySystem = new Map<string, string[]>();
     if (systemIds.length === 0) return bySystem;
     const known = await readSystemEnvironments({ db: this.db, systemIds });
-    const rows = await this.db
-      .selectDistinct({
-        systemId: healthCheckRuns.systemId,
-        environmentId: healthCheckRuns.environmentId,
-      })
-      .from(healthCheckRuns)
-      .where(
-        and(
-          inArray(healthCheckRuns.systemId, systemIds),
-          isNotNull(healthCheckRuns.environmentId),
-        ),
-      );
+    const slices = await readRunSlices({
+      db: this.db,
+      pairs: await readRunPairs({ db: this.db, systemIds }),
+    });
+    const rows = new Map(
+      slices.map(({ systemId, environmentId }) => [
+        `${systemId}|${environmentId}`,
+        { systemId, environmentId },
+      ]),
+    ).values();
     for (const { systemId, environmentId } of rows) {
       if (environmentId === null) continue;
       // An environment the system has left keeps its stored runs, not a status.
@@ -2546,75 +2528,78 @@ export class HealthCheckService {
         const environmentsBySystem = await readSystemEnvironments({ db: tx, systemIds: [systemId] });
         const systemEnvironmentIds = environmentsBySystem.get(systemId);
 
-        for (const assoc of associations) {
-          // Get last 25 runs for sparkline (newest first, then reverse for chronological display)
-          const runs = await tx
-            .select({
-              id: healthCheckRuns.id,
-              status: healthCheckRuns.status,
-              timestamp: healthCheckRuns.timestamp,
-              environmentId: healthCheckRuns.environmentId,
-              sourceId: healthCheckRuns.sourceId,
-            })
-            .from(healthCheckRuns)
-            .where(
-              and(
-                eq(healthCheckRuns.systemId, systemId),
-                eq(healthCheckRuns.configurationId, assoc.configurationId),
-              ),
-            )
-            .orderBy(desc(healthCheckRuns.timestamp))
-            .limit(sparklineLimit);
+        const pairs = associations.map(({ configurationId }) => ({ systemId, configurationId }));
+        // Three set-based reads serve every check: the newest runs, the slices
+        // (with when each last ran and last succeeded) and each slice's window.
+        const recentRuns = await readRecentRuns({ db: tx, pairs, limit: sparklineLimit });
+        const slicesWithRuns = await readRunSlices({ db: tx, pairs, withLastHealthy: true });
 
-          // Reverse to chronological order (oldest first) for sparkline display
-          const chronologicalRuns = runs.toReversed();
-
+        const plans = [];
+        for (const [index, assoc] of associations.entries()) {
           // Migrate and extract thresholds
           const thresholds = assoc.stateThresholds
             ? await stateThresholds.parse(assoc.stateThresholds)
             : undefined;
           const evaluated = await this.effectiveThresholds(assoc);
-
-          // Most recent HEALTHY run per slice, computed OUTSIDE the bounded
-          // sparkline window so "last successful run" stays correct even when a
-          // check has been failing for far longer than the last 25 runs. One
-          // grouped aggregate query per check (env-less and local = `null`).
-          // `health_check_runs_slice_recent_idx` (system_id, configuration_id,
-          // environment_id, timestamp) makes this a cheap max-per-group scan.
-          const lastHealthyRows = await tx
-            .select({
-              environmentId: healthCheckRuns.environmentId,
-              sourceId: healthCheckRuns.sourceId,
-              lastSuccessAt: max(healthCheckRuns.timestamp),
-            })
-            .from(healthCheckRuns)
-            .where(
-              and(
-                eq(healthCheckRuns.systemId, systemId),
-                eq(healthCheckRuns.configurationId, assoc.configurationId),
-                eq(healthCheckRuns.status, "healthy"),
-              ),
-            )
-            .groupBy(healthCheckRuns.environmentId, healthCheckRuns.sourceId);
-          const lastHealthyBySlice = new Map<string, Date>();
-          let checkLastSuccessfulRunAt: Date | undefined;
-          for (const row of lastHealthyRows) {
-            if (!row.lastSuccessAt) continue;
-            lastHealthyBySlice.set(runSliceKeyOf(row), row.lastSuccessAt);
-            if (
-              !checkLastSuccessfulRunAt ||
-              row.lastSuccessAt > checkLastSuccessfulRunAt
-            ) {
-              checkLastSuccessfulRunAt = row.lastSuccessAt;
-            }
-          }
-
           // Every SLICE - one (environment, source) pair - with stored runs, not
-          // only those among the newest runs above: a check that fans out widely
+          // only those among the newest runs: a check that fans out widely
           // has more slices than the sparkline has runs. Each slice is evaluated
           // on its own run window, then worst-wins across slices. This is the same
           // derivation `getSystemHealthStatus(systemId)` uses for the rollup; see
-          // that method for the rationale.
+          // that method for the rationale. Newest result first.
+          const slices = slicesWithRuns
+            .filter((slice) => slice.configurationId === assoc.configurationId)
+            .toSorted((a, b) => b.newestAt.getTime() - a.newestAt.getTime());
+          const sliceKeys: RunSliceKey[] = slices.map(
+            ({ environmentId, sourceId }) => ({ environmentId, sourceId }),
+          );
+          // If no runs at all, surface a single env-less local entry so UI can
+          // render an empty row rather than nothing.
+          if (sliceKeys.length === 0)
+            sliceKeys.push({ environmentId: null, sourceId: null });
+          plans.push({
+            assoc,
+            thresholds,
+            evaluated,
+            slices,
+            sliceKeys,
+            runs: recentRuns[index] ?? [],
+          });
+        }
+
+        const windows = await readSliceRuns({
+          db: tx,
+          slices: plans.flatMap(({ assoc, evaluated, sliceKeys }) =>
+            sliceKeys.map((slice) => ({
+              ...slice,
+              systemId,
+              configurationId: assoc.configurationId,
+              limit: evaluatedRunCount({ thresholds: evaluated }),
+            })),
+          ),
+        });
+        let windowIndex = 0;
+
+        for (const { assoc, thresholds, evaluated, slices, sliceKeys, runs } of plans) {
+          // Reverse to chronological order (oldest first) for sparkline display
+          const chronologicalRuns = runs.toReversed();
+
+          // Most recent HEALTHY run per slice, found OUTSIDE the bounded
+          // sparkline window so "last successful run" stays correct even when a
+          // check has been failing for far longer than the last 25 runs.
+          const lastHealthyBySlice = new Map<string, Date>();
+          let checkLastSuccessfulRunAt: Date | undefined;
+          for (const slice of slices) {
+            if (!slice.lastHealthyAt) continue;
+            lastHealthyBySlice.set(runSliceKeyOf(slice), slice.lastHealthyAt);
+            if (
+              !checkLastSuccessfulRunAt ||
+              slice.lastHealthyAt > checkLastSuccessfulRunAt
+            ) {
+              checkLastSuccessfulRunAt = slice.lastHealthyAt;
+            }
+          }
+
           const perEnvironment: {
             environmentId: string | null;
             sourceId: string | null;
@@ -2628,30 +2613,6 @@ export class HealthCheckService {
               timestamp: Date;
             }[];
           }[] = [];
-
-          // Newest result first.
-          const sliceRows = await tx
-            .select({
-              environmentId: healthCheckRuns.environmentId,
-              sourceId: healthCheckRuns.sourceId,
-              newest: max(healthCheckRuns.timestamp),
-            })
-            .from(healthCheckRuns)
-            .where(
-              and(
-                eq(healthCheckRuns.systemId, systemId),
-                eq(healthCheckRuns.configurationId, assoc.configurationId),
-              ),
-            )
-            .groupBy(healthCheckRuns.environmentId, healthCheckRuns.sourceId)
-            .orderBy(desc(max(healthCheckRuns.timestamp)));
-          const sliceKeys: RunSliceKey[] = sliceRows.map(
-            ({ environmentId, sourceId }) => ({ environmentId, sourceId }),
-          );
-          // If no runs at all, surface a single env-less local entry so UI can
-          // render an empty row rather than nothing.
-          if (sliceKeys.length === 0)
-            sliceKeys.push({ environmentId: null, sourceId: null });
 
           // The slices that currently CONTRIBUTE to this check's rollup status: a
           // concrete env removed from `environmentIds` (disabled for the
@@ -2673,28 +2634,7 @@ export class HealthCheckService {
 
           let aggregateStatus: HealthCheckStatus = "healthy";
           for (const slice of sliceKeys) {
-            const envRuns = await tx
-              .select({
-                id: healthCheckRuns.id,
-                status: healthCheckRuns.status,
-                timestamp: healthCheckRuns.timestamp,
-                sourceLabel: healthCheckRuns.sourceLabel,
-              })
-              .from(healthCheckRuns)
-              .where(
-                and(
-                  eq(healthCheckRuns.systemId, systemId),
-                  eq(healthCheckRuns.configurationId, assoc.configurationId),
-                  slice.environmentId === null
-                    ? isNull(healthCheckRuns.environmentId)
-                    : eq(healthCheckRuns.environmentId, slice.environmentId),
-                  slice.sourceId === null
-                    ? isNull(healthCheckRuns.sourceId)
-                    : eq(healthCheckRuns.sourceId, slice.sourceId),
-                ),
-              )
-              .orderBy(desc(healthCheckRuns.timestamp))
-              .limit(evaluatedRunCount({ thresholds: evaluated }));
+            const envRuns = windows[windowIndex++] ?? [];
 
             const envStatus = evaluateHealthStatus({
               runs: envRuns,
@@ -2992,10 +2932,8 @@ export class HealthCheckService {
    * owning team sees every run of that system).
    */
   async getRunSystemIds(): Promise<string[]> {
-    const rows = await this.db
-      .selectDistinct({ systemId: healthCheckRuns.systemId })
-      .from(healthCheckRuns);
-    return rows.map((r) => r.systemId);
+    const pairs = await readRunPairs({ db: this.db });
+    return [...new Set(pairs.map((pair) => pair.systemId))];
   }
 
   async getDetailedHistory(props: {
@@ -4111,6 +4049,7 @@ export class HealthCheckService {
         configurationId: configId,
         systemId,
         environmentId,
+        newRunAt: executedAt,
       });
       const [inserted] = await tx
         .insert(healthCheckRuns)

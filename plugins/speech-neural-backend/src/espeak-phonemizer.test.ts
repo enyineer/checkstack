@@ -176,6 +176,28 @@ describe("espeak IPA -> Kokoro phonemes, per language", () => {
     expect(espeakIpaToKokoro({ ipa: "ˈola\nmˈuj" })).toBe("ˈola mˈuj");
   });
 
+  it("never says eSpeak NG's language marks, which carry ties as well", () => {
+    for (const language of ["de", "es", "fr-fr", "it", "hi", "pt-br"])
+      expect(
+        espeakIpaToKokoro({
+          ipa: "fɔn (^e^n)ʃˈɪft(^d^e) zɪnt (^e^n-^u^s)bˈɛst(^f^r-^f^r) (en)tˈɛst",
+          language,
+        }),
+      ).toBe("fɔn ʃˈɪft zɪnt bˈɛst tˈɛst");
+  });
+
+  it("says words eSpeak NG reads as English with German sounds, in German only", () => {
+    // Output of eSpeak NG 1.52 for "Schwifty", "Website", "Network Weather Workflow".
+    const ipa =
+      "(^e^n)ʃwˈɪfti(^d^e) ʊnt (^e^n)wˈɛbsa^ɪt(^d^e) (^e^n)nˈɛtwɜːk wˈɛðə wˈɜːkflə^ʊ(^d^e)";
+    expect(espeakIpaToKokoro({ ipa, language: "de" })).toBe(
+      "ʃvˈɪftiː ʊnt vˈɛbsIt nˈɛtvœɾk vˈɛzə vˈœɾkfloː",
+    );
+    expect(
+      espeakIpaToKokoro({ ipa: "(^e^n)wˈɛbsa^ɪt(^f^r)", language: "fr-fr" }),
+    ).toBe("wˈɛbsIt");
+  });
+
   it("keeps a precomposed nasal vowel as its vowel once the tilde is dropped by the vocabulary", () => {
     const decomposed = espeakIpaToKokoro({ ipa: "nˈʌhĩ" });
     expect(decomposed.startsWith("nˈʌhi")).toBe(true);

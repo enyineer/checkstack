@@ -7,9 +7,12 @@ import { isValidTimeZone } from "../prompt-sections";
  * and, when the person's zone is known, their local time. Pure.
  */
 
-/** A full RFC 3339 instant: date, time and an offset. Nothing else is touched. */
+/**
+ * A full RFC 3339 instant: date, time and an offset, alone or inside a longer
+ * text (a title, a result that was cut to a preview). Nothing else is touched.
+ */
 const INSTANT =
-  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/;
+  /(?<![\p{L}\d-])\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})(?![\p{L}\d])/gu;
 /** Bounds what one tool result can add to the prompt. */
 const MAX_ANNOTATIONS = 100;
 const MAX_DEPTH = 12;
@@ -63,7 +66,7 @@ function wallClock({ at, timeZone }: { at: Date; timeZone: string }) {
   };
 }
 
-/** "11:51 today", "23:30 yesterday", "11:00 on Tuesday". */
+/** "11:51 today", "23:30 yesterday", "11:00 on Tuesday 29 December". */
 function localTime({
   at,
   now,
@@ -84,7 +87,7 @@ function localTime({
         : days === 1
           ? "tomorrow"
           : Math.abs(days) < 7
-            ? `on ${then.weekday}`
+            ? `on ${then.weekday} ${then.dayAndMonth}`
             : then.year === today.year
               ? `on ${then.dayAndMonth}`
               : `on ${then.dayAndMonth} ${then.year}`;
@@ -117,9 +120,9 @@ export function annotateInstants({
   const walk = (node: unknown, depth: number): unknown => {
     if (depth > MAX_DEPTH) return node;
     if (typeof node === "string")
-      return INSTANT.test(node)
-        ? note({ text: node, at: new Date(node) })
-        : node;
+      return node.replaceAll(INSTANT, (text) =>
+        note({ text, at: new Date(text) }),
+      );
     if (node instanceof Date)
       return Number.isNaN(node.getTime())
         ? node
@@ -147,7 +150,12 @@ export function currentTimeLine({
   if (!zone)
     return `${utc} The time zone of the person on the call is not known. Only when they ask what time it is, give that time and say that it is UTC ("in UTC ist es ..." in German). Otherwise name no clock time and no part of the day; say how long ago instead.`;
   const clock = wallClock({ at: now, timeZone: zone });
-  return `${utc} The person on the call is in ${zone}, where it is ${clock.time} on ${clock.weekday} ${clock.dayAndMonth}.`;
+  // Noon of the calendar day before, so a clock change cannot skip a day.
+  const before = wallClock({
+    at: new Date((clock.dayNumber - 1) * DAY + DAY / 2),
+    timeZone: "UTC",
+  });
+  return `${utc} The person on the call is in ${zone}, where it is ${clock.time} on ${clock.weekday} ${clock.dayAndMonth}. Yesterday was ${before.weekday} ${before.dayAndMonth}: what happened before 00:00 is not "today".`;
 }
 
 const HOUR_WORD =

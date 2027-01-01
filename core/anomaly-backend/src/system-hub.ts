@@ -69,6 +69,8 @@ export function createAnomalyHubContributor({
 }): SystemHubContributor {
   return {
     id: ANOMALY_HUB_SOURCE_ID,
+    label: "anomalies",
+    feedsReach: false,
     access: { kind: "system", rule: anomalyAccess.feed.read },
     readSituation: async ({ systemId, environmentId }) => ({
       accessible: true,

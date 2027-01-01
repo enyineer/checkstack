@@ -29,6 +29,11 @@ const NAMES = [
   "wait-2",
   "wait-3",
 ];
+/**
+ * What the two schedules of the fixture send. The yearly one ("0 3 1 1 *") was
+ * due on 1 January 2027: since then it is overdue and rightly runs once.
+ */
+const SCHEDULED = new Set(["tick", "cron"]);
 
 describe.skipIf(!process.env.CHECKSTACK_IT).each(["v0.149.0", "v1.0.0-rc.18"])(
   "upgrade from %s",
@@ -85,7 +90,11 @@ describe.skipIf(!process.env.CHECKSTACK_IT).each(["v0.149.0", "v1.0.0-rc.18"])(
       return {
         jobs,
         once: () =>
-          jobs.map((job) => job.data.n).filter((n) => n !== "tick").toSorted(),
+          jobs
+            .map((job) => job.data.n)
+            .filter((n) => !SCHEDULED.has(n))
+            .toSorted(),
+        yearly: () => jobs.filter((job) => job.data.n === "cron").length,
         ticks: () => jobs.filter((job) => job.data.n === "tick").length,
       };
     }
@@ -102,6 +111,9 @@ describe.skipIf(!process.env.CHECKSTACK_IT).each(["v0.149.0", "v1.0.0-rc.18"])(
       await new Promise((resolve) => setTimeout(resolve, 500));
       expect(a.once()).toEqual(NAMES);
       expect(b.once()).toEqual(NAMES);
+      // An overdue schedule is made up for once, not once per missed time.
+      const overdue = Date.now() >= Date.UTC(2027, 0, 1, 3) ? 1 : 0;
+      expect([a.yearly(), b.yearly()]).toEqual([overdue, overdue]);
       expect(a.jobs.find((job) => job.data.n === "colons")!.id).toBe("a:b:c");
       expect(a.jobs.find((job) => job.data.n === "prio-900")!.priority).toBe(900);
 
@@ -186,7 +198,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT).each(["v0.149.0", "v1.0.0-rc.18"])(
       for (const n of sent) await queue.enqueue({ data: { n } });
       const expected = [...NAMES, ...sent].toSorted();
       const all = () =>
-        [...once(), ...old.filter((n) => n !== "tick")].toSorted();
+        [...once(), ...old.filter((n) => !SCHEDULED.has(n))].toSorted();
       await waitFor({ check: () => all().length >= expected.length });
       await oldPod.close();
       await new Promise((resolve) => setTimeout(resolve, 300));

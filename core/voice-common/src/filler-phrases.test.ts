@@ -16,6 +16,13 @@ describe("filler phrases", () => {
     }
   });
 
+  it("has only words with a vowel: a voice spells 'Mhm' or 'Hm' letter by letter", () => {
+    for (const { text } of fillerTexts()) {
+      for (const word of text.match(/\p{L}+/gu) ?? [])
+        expect(word).toMatch(/[aeiouyäöü]/iu);
+    }
+  });
+
   it("has none for a language without a translation", () => {
     expect(fillerPhrases({ locale: "fr" })).toBeUndefined();
   });

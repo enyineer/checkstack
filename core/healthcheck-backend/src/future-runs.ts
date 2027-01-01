@@ -7,8 +7,8 @@ import * as schema from "./schema";
 const CLOCK_TOLERANCE_MS = 60_000;
 
 /**
- * Move the stored runs of one slice that lie in the future to just before now,
- * keeping their order.
+ * Move the stored runs of one slice that lie in the future to just before the
+ * run that is about to be stored, keeping their order.
  *
  * Runs used to be stamped in the database's own time zone, so on a database
  * east of UTC the newest ones carry a time up to that offset ahead. Status is
@@ -22,12 +22,20 @@ export async function settleFutureRuns({
   configurationId,
   systemId,
   environmentId,
+  newRunAt,
   now = new Date(),
 }: {
   db: SafeDatabase<typeof schema>;
   configurationId: string;
   systemId: string;
   environmentId: string | null;
+  /**
+   * The time the new run is stored with; undefined when the column's default
+   * stamps it. The clock of this pod will not do: the default is the start of
+   * the transaction and a satellite's run is seconds old, so runs moved to
+   * "just before now" would still outrank the new one.
+   */
+  newRunAt: Date | undefined;
   now?: Date;
 }): Promise<void> {
   const inFuture = and(
@@ -41,7 +49,10 @@ export async function settleFutureRuns({
   // Dates in raw SQL go through the column's type, never through the session's
   // time zone. A thousandth of the distance to the latest of them keeps their
   // order and puts a whole day of them within a minute and a half.
-  const before = sql`${sql.param(now, healthCheckRuns.timestamp)}::timestamp - interval '1 millisecond'`;
+  const stored = newRunAt
+    ? sql`${sql.param(newRunAt, healthCheckRuns.timestamp)}::timestamp`
+    : sql`now()::timestamp`;
+  const before = sql`${stored} - interval '1 millisecond'`;
   const latest = sql`(select max(${healthCheckRuns.timestamp}) from ${healthCheckRuns} where ${inFuture})`;
   await db
     .update(healthCheckRuns)

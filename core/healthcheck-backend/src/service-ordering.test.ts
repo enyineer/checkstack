@@ -1,5 +1,6 @@
 import { withEmptyStatusTables } from "./empty-status-tables";
-import { describe, it, expect, mock, beforeEach } from "bun:test";
+import { describe, it, expect, mock, beforeEach, afterEach } from "bun:test";
+import { stubRunReads, type StubSlice } from "./run-reads-stub";
 import type { InferSelectModel } from "drizzle-orm";
 import { withTransactionMock } from "@checkstack/test-utils-backend";
 import { HealthCheckService } from "./service";
@@ -66,13 +67,6 @@ describe("HealthCheckService data ordering", () => {
     const whereMock = mock(() => ({
       orderBy: orderByMock,
       limit: mock(createLimitResult),
-      // getSystemHealthOverview's "last successful run" query terminates in
-      // `.where(...).groupBy(environmentId)` (a max-per-env aggregate). These
-      // ordering tests don't assert last-success, so return no groups.
-      groupBy: mock(() =>
-        // The slices are read with the same shape, ordered by their newest run.
-        Object.assign(Promise.resolve([]), { orderBy: mock(() => Promise.resolve([])) }),
-      ),
     }));
     const innerJoinMock = mock(() => ({
       where: mock(() => Promise.resolve([...mockAssociations])),
@@ -92,7 +86,17 @@ describe("HealthCheckService data ordering", () => {
     }));
   }
 
+  afterEach(() => {
+    mock.restore();
+  });
+
   beforeEach(() => {
+    stubRunReads({
+      slicesOf: () =>
+        mockRuns.length === 0
+          ? []
+          : [{ environmentId: null, sourceId: null, runs: mockRuns as StubSlice["runs"] }],
+    });
     mockAssociations = [];
     mockRuns = [];
     mockRegistry = createMockRegistry();

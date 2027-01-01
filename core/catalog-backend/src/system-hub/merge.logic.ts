@@ -35,10 +35,18 @@ import type {
  */
 
 /** How one source answered. */
-export type SourceOutcome<T> =
-  | { sourceId: string; outcome: "ok"; value: T }
-  | { sourceId: string; outcome: "inaccessible" }
-  | { sourceId: string; outcome: "failed"; error: string };
+export type SourceOutcome<T> = SourceName &
+  (
+    | { outcome: "ok"; value: T }
+    | { outcome: "inaccessible" }
+    | { outcome: "failed"; error: string }
+  );
+
+/** A source's id and what it reads, in plain words. */
+export interface SourceName {
+  sourceId: string;
+  label: string;
+}
 
 /** Default per-source time budget. */
 export const SOURCE_TIMEOUT_MS = 2000;
@@ -59,10 +67,12 @@ function isAccessDenied(error: unknown): boolean {
  */
 export async function runSource<T>({
   sourceId,
+  label,
   read,
   timeoutMs = SOURCE_TIMEOUT_MS,
 }: {
   sourceId: string;
+  label: string;
   read: () => Promise<SystemHubResult<T>>;
   timeoutMs?: number;
 }): Promise<SourceOutcome<T>> {
@@ -75,11 +85,11 @@ export async function runSource<T>({
   });
   try {
     const result = await Promise.race([read(), timeout]);
-    if (!result.accessible) return { sourceId, outcome: "inaccessible" };
-    return { sourceId, outcome: "ok", value: result.value };
+    if (!result.accessible) return { sourceId, label, outcome: "inaccessible" };
+    return { sourceId, label, outcome: "ok", value: result.value };
   } catch (error) {
-    if (isAccessDenied(error)) return { sourceId, outcome: "inaccessible" };
-    return { sourceId, outcome: "failed", error: extractErrorMessage(error) };
+    if (isAccessDenied(error)) return { sourceId, label, outcome: "inaccessible" };
+    return { sourceId, label, outcome: "failed", error: extractErrorMessage(error) };
   } finally {
     if (timer) clearTimeout(timer);
   }
@@ -99,6 +109,9 @@ export function buildCoverage(
     checkedSources: pick("ok"),
     inaccessibleSources: pick("inaccessible"),
     failedSources: pick("failed"),
+    sourceLabels: Object.fromEntries(
+      outcomes.map((o) => [o.sourceId, o.label]),
+    ),
   };
 }
 
@@ -210,6 +223,7 @@ export function mergeSituation({
   parts,
   environmentNames,
   statusPages,
+  reachSourceIds,
 }: {
   systemId: string;
   evaluatedAt: Date;
@@ -217,6 +231,8 @@ export function mergeSituation({
   environmentNames: ReadonlyMap<string, string>;
   /** Platform status-page source (read by catalog-backend itself). */
   statusPages?: SourceOutcome<SystemStatusPageComponent[]>;
+  /** The sources that feed `reach` (see `SystemHubContributor.feedsReach`). */
+  reachSourceIds: ReadonlySet<string>;
 }): SystemSituation {
   const values = okValues(parts);
 
@@ -305,6 +321,10 @@ export function mergeSituation({
         )
       : [];
 
+  const coverage = buildCoverage(
+    statusPages ? [...parts, statusPages] : parts,
+  );
+
   return {
     systemId,
     evaluatedAt,
@@ -318,9 +338,12 @@ export function mergeSituation({
       downstream: downstream.items,
       hiddenDownstreamCount: downstream.hiddenCount,
       statusPageComponents,
+      failedSources: coverage.failedSources.filter((id) =>
+        reachSourceIds.has(id),
+      ),
     },
     sections,
-    coverage: buildCoverage(statusPages ? [...parts, statusPages] : parts),
+    coverage,
   };
 }
 
@@ -444,6 +467,7 @@ export function applyStatusSource({
     ),
     {
       sourceId: statusOutcome.sourceId,
+      label: statusOutcome.label,
       outcome: "ok",
       value: {
         status: {

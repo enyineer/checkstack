@@ -42,7 +42,7 @@ type CatalogAccessCaller = { type: "user" | "application"; id: string; accessRul
 
 ### CatalogApi
 ```ts
-const CatalogApi: ClientDefinition<{ getEntities: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ systems: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; metadata: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; createdAt: z.ZodDate; updatedAt: z.ZodDate; }, z.core.$strip>>; groups: z.ZodArray<z.ZodObject<{ id ...[len=30695 sha1=cd29e2675aca]
+const CatalogApi: ClientDefinition<{ getEntities: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ systems: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; metadata: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; createdAt: z.ZodDate; updatedAt: z.ZodDate; }, z.core.$strip>>; groups: z.ZodArray<z.ZodObject<{ id ...[len=30841 sha1=ce2e30a64738]
 ```
 
 ### CatalogBrowseDataBoundarySlot
@@ -252,7 +252,7 @@ type SystemActivityPage = z.infer<typeof SystemActivityPageSchema>;
 
 ### SystemActivityPageSchema
 ```ts
-const SystemActivityPageSchema: z.ZodObject<{ items: z.ZodArray<z.ZodObject<{ id: z.ZodString; sourceId: z.ZodString; kind: z.ZodEnum<{ status: "status"; maintenance: "maintenance"; incident: "incident"; dependency: "dependency"; "automation-run": "automation-run"; "gitops-sync": "gitops-sync"; "config-change": "config-change"; "catalog-change": "catalog-change"; }>; at: z.ZodDate; title: z.ZodString; status: z.ZodNullable<z.ZodEnum<{ maintenance: "maintenance"; up: "up"; degraded: "degraded"; down: "down"; nodata: "nodata"; paused: "paused"; }>>; actor: z.ZodNullable<z.ZodString>; href: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; coverage: z.ZodObject<{ checkedSources: z.ZodArray<z.ZodString>; inaccessibleSources: z.ZodArray<z.ZodString>; failedSources: z.ZodArray<z.ZodString>; }, z.core.$strip>; }, z.core.$strip>
+const SystemActivityPageSchema: z.ZodObject<{ items: z.ZodArray<z.ZodObject<{ id: z.ZodString; sourceId: z.ZodString; kind: z.ZodEnum<{ status: "status"; maintenance: "maintenance"; incident: "incident"; dependency: "dependency"; "automation-run": "automation-run"; "gitops-sync": "gitops-sync"; "config-change": "config-change"; "catalog-change": "catalog-change"; }>; at: z.ZodDate; title: z.ZodString; status: z.ZodNullable<z.ZodEnum<{ maintenance: "maintenance"; up: "up"; degraded: "degraded"; down: "down"; nodata: "nodata"; paused: "paused"; }>>; actor: z.ZodNullable<z.ZodString>; href: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; coverage: z.ZodObject<{ checkedSources: z.ZodArray<z.ZodString>; inaccessibleSources: z.ZodArray<z.ZodString>; failedSources: z.ZodArray<z.ZodString>; sourceLabels: z.ZodRecord<z.ZodString, z.ZodString>; }, z.core.$strip>; }, z.core.$strip>
 ```
 
 ### SystemContact
@@ -307,7 +307,7 @@ type SystemHubCoverage = z.infer<typeof SystemHubCoverageSchema>;
 
 ### SystemHubCoverageSchema
 ```ts
-const SystemHubCoverageSchema: z.ZodObject<{ checkedSources: z.ZodArray<z.ZodString>; inaccessibleSources: z.ZodArray<z.ZodString>; failedSources: z.ZodArray<z.ZodString>; }, z.core.$strip>
+const SystemHubCoverageSchema: z.ZodObject<{ checkedSources: z.ZodArray<z.ZodString>; inaccessibleSources: z.ZodArray<z.ZodString>; failedSources: z.ZodArray<z.ZodString>; sourceLabels: z.ZodRecord<z.ZodString, z.ZodString>; }, z.core.$strip>
 ```
 
 ### SystemLinkSchema
@@ -377,7 +377,7 @@ const SystemSituationMaintenanceSchema: z.ZodObject<{ id: z.ZodString; title: z.
 
 ### SystemSituationSchema
 ```ts
-const SystemSituationSchema: z.ZodObject<{ systemId: z.ZodString; evaluatedAt: z.ZodDate; status: z.ZodEnum<{ maintenance: "maintenance"; up: "up"; degraded: "degraded"; down: "down"; nodata: "nodata"; paused: "paused"; }>; since: z.ZodNullable<z.ZodDate>; sinceEnvironmentId: z.ZodNullable<z.ZodString>; environments: z.ZodArray<z.ZodObject<{ environmentId: z.ZodString; name: z.ZodString; status: z ...[len=2998 sha1=3c7c0f5dfa1c]
+const SystemSituationSchema: z.ZodObject<{ systemId: z.ZodString; evaluatedAt: z.ZodDate; status: z.ZodEnum<{ maintenance: "maintenance"; up: "up"; degraded: "degraded"; down: "down"; nodata: "nodata"; paused: "paused"; }>; since: z.ZodNullable<z.ZodDate>; sinceEnvironmentId: z.ZodNullable<z.ZodString>; environments: z.ZodArray<z.ZodObject<{ environmentId: z.ZodString; name: z.ZodString; status: z ...[len=3091 sha1=432e10e8f7e0]
 ```
 
 ### SystemSituationSection
@@ -532,7 +532,7 @@ function catalogConfigureHref({ create, created, }?: { create?: boolean; created
 
 ### catalogContract
 ```ts
-const catalogContract: { getEntities: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ systems: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; metadata: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; createdAt: z.ZodDate; updatedAt: z.ZodDate; }, z.core.$strip>>; groups: z.ZodArray<z.ZodObject<{ id: z.ZodStrin ...[len=30682 sha1=07bead0cb41b]
+const catalogContract: { getEntities: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ systems: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; metadata: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; createdAt: z.ZodDate; updatedAt: z.ZodDate; }, z.core.$strip>>; groups: z.ZodArray<z.ZodObject<{ id: z.ZodStrin ...[len=30828 sha1=02990a4563f4]
 ```
 
 ### catalogCreateEnvironmentHref

@@ -8,6 +8,7 @@
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import { resolve } from "node:path";
+import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { SYSTEM_ACTOR, Versioned, secret, type InferClient } from "@checkstack/common";
 import {
@@ -43,6 +44,7 @@ import {
   createEnvironmentDeletedListener,
   createSystemEnvironmentsChangedListener,
 } from "./catalog-changes";
+import { settleFutureRuns } from "./future-runs";
 import { createHealthEntityRead, type HealthEntityState } from "./health-entity";
 import { setHealthProblemHandle } from "./problem-reporter";
 import {
@@ -331,9 +333,29 @@ describe.skipIf(!isIntegrationEnabled())("from a run to the health status (real 
         result: {},
         sourceId: "sat-1",
         sourceLabel: "Berlin",
-        executedAt: new Date(),
+        // Reported a few seconds after it ran, as satellites do.
+        executedAt: new Date(Date.now() - 5000),
       });
       expect((await query("SELECT source_id FROM health_check_runs ORDER BY timestamp DESC"))[0].source_id).toBe("sat-1");
+    });
+
+    it("places runs from the future before the new one, however late in the transaction", async () => {
+      await assign();
+      await query(
+        `INSERT INTO health_check_runs (id, configuration_id, system_id, status, timestamp)
+         VALUES (gen_random_uuid(), $1, $2, 'healthy', now() + interval '1 hour')`,
+        [CHECK, SYSTEM],
+      );
+      const key = { configurationId: CHECK, systemId: SYSTEM, environmentId: null };
+      await testDb.db.transaction(async (tx) => {
+        await tx.execute(sql`select 1`);
+        // A busy pod: the default timestamp is the start of the transaction.
+        await Bun.sleep(30);
+        await settleFutureRuns({ db: tx, ...key, newRunAt: undefined });
+        await tx.insert(schema.healthCheckRuns).values({ ...key, status: "unhealthy" });
+      });
+      const rows = await query("SELECT status FROM health_check_runs ORDER BY timestamp DESC");
+      expect(rows.map((row) => row.status)).toEqual(["unhealthy", "healthy"]);
     });
 
     it("an environment the system has left no longer counts", async () => {

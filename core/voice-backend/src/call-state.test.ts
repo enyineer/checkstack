@@ -242,11 +242,28 @@ describe("applyCallEvent: spoken answers", () => {
     let call = listening();
     for (const event of [
       ev({ type: "answered" }),
-      speech({ reply: { kind: "intent", intent: "acknowledge" } }),
+      speech({
+        text: "I'll take care of it",
+        reply: { kind: "intent", intent: "acknowledge" },
+      }),
     ]) {
       call = { ...call, ...applyCallEvent({ call, event, nodes }) };
     }
     expect(call.outcome).toBe("acknowledge");
+  });
+
+  it("notes on the timeline that it asked before taking the alert", () => {
+    let call = listening();
+    for (const event of [
+      ev({ type: "answered" }),
+      speech({ reply: { kind: "intent", intent: "acknowledge" } }),
+    ]) {
+      call = { ...call, ...applyCallEvent({ call, event, nodes }) };
+    }
+    expect(call.outcome).toBeNull();
+    expect(call.timeline.at(-1)?.detail).toBe(
+      "asked whether to take the alert before taking it",
+    );
   });
 
   it("ignores an assistant decision for an intent the node does not offer", () => {

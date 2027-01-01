@@ -7,6 +7,8 @@ import { createSystemHubRegistry } from "./registry";
 const plugin = (pluginId: string) =>
   ({ pluginId }) as unknown as PluginMetadata;
 const contributor = (sourceId: string): SystemHubContributor => ({
+  label: sourceId,
+  feedsReach: false,
   id: sourceId,
   access: { kind: "delegated" },
 });

@@ -112,6 +112,8 @@ export function createDependencyHubContributor({
 }): SystemHubContributor {
   return {
     id: DEPENDENCY_HUB_SOURCE_ID,
+    label: "dependencies",
+    feedsReach: true,
     // The per-system dependency endpoints are `parent` on catalog.system.
     access: { kind: "system", rule: dependencyAccess.dependency.read },
     readSituation: async ({ systemId, environmentId, user, auth }) => {

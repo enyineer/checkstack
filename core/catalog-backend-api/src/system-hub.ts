@@ -131,6 +131,18 @@ export interface SystemHubContributor {
    * registration, so a plugin can never squat another's source).
    */
   id: string;
+  /**
+   * What this source reads, in plain words as used inside a sentence ("health
+   * checks", "SLOs"). The hub sends it in `coverage.sourceLabels`, and the UI
+   * says "Could not read <label>." when the source fails.
+   */
+  label: Text;
+  /**
+   * Whether this source returns `downstream` entries (the "Used by" list). When
+   * it fails, the hub names it in `reach.failedSources`, so that list is never
+   * read as complete.
+   */
+  feedsReach: boolean;
   /** How the hub gates this source (see {@link SystemHubSourceAccess}). */
   access: SystemHubSourceAccess;
   /**

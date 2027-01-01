@@ -43,6 +43,14 @@ export const PLATFORM_SOURCE_IDS = {
   triage: "triage",
 } as const;
 
+/** What each platform source reads, in plain words (`coverage.sourceLabels`). */
+export const PLATFORM_SOURCE_LABELS = {
+  statusPages: "status pages",
+  automations: "automation runs",
+  gitops: "GitOps syncs",
+  triage: "open issues",
+} as const;
+
 /** The GitOps kind catalog registers for systems. */
 export const GITOPS_SYSTEM_KIND = "System";
 
@@ -266,6 +274,7 @@ export async function readTriageVerdicts({
 export function createTriageStatusSource(): SituationStatusSource {
   return {
     sourceId: PLATFORM_SOURCE_IDS.triage,
+    label: PLATFORM_SOURCE_LABELS.triage,
     read: ({ systemId, environmentId, clients }) =>
       readTriageStatus({ client: clients.triage, systemId, environmentId }),
     readVerdicts: ({ systemIds, environmentId, clients }) =>

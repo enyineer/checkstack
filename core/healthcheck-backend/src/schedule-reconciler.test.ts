@@ -1,4 +1,5 @@
-import { afterEach, describe, it, expect, mock } from "bun:test";
+import { afterEach, describe, it, expect, mock, spyOn } from "bun:test";
+import * as runReads from "./run-reads";
 import {
   closeUnwatchedHealthCheckProblems,
   computeStartDelay,
@@ -14,6 +15,10 @@ import {
   encodeHealthCheckJobId,
   type HealthCheckJobPayload,
 } from "./queue-executor";
+
+afterEach(() => {
+  mock.restore();
+});
 
 function desiredJob(props: {
   configId: string;
@@ -230,6 +235,15 @@ function makeDb(props: {
     maxTimestamp: Date | null;
   }>;
 }) {
+  // The newest run of each slice is a raw query (`run-reads.ts`, tested against
+  // real Postgres): stubbed here with one slice per given row.
+  spyOn(runReads, "readRunSlices").mockImplementation(async () =>
+    (props.lastRuns ?? []).flatMap(({ maxTimestamp, ...slice }) =>
+      maxTimestamp
+        ? [{ ...slice, sourceId: null, newestAt: maxTimestamp, lastHealthyAt: null }]
+        : [],
+    ),
+  );
   let call = 0;
   const db = {
     select: mock(() => {
@@ -254,11 +268,7 @@ function makeDb(props: {
           }),
         };
       }
-      return {
-        from: () => ({
-          where: () => ({ groupBy: () => Promise.resolve(props.lastRuns ?? []) }),
-        }),
-      };
+      throw new Error("unexpected select");
     }),
   };
   return db as unknown as Parameters<typeof reconcileHealthCheckJobs>[0]["db"];

@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, lt, ne } from "drizzle-orm";
+import { and, desc, eq, inArray, lt } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import {
   defineSystemHubChangeHook,
@@ -9,6 +9,8 @@ import { summarizeRunFailure } from "../run-failure-summary";
 import * as schema from "../schema";
 import { listConfigChangesForSystem } from "../config-change-log";
 import { statusVisibleCheckIds } from "../system-read-filter";
+import { latestTransitionPerEnvironment } from "../state-transitions";
+import { latestFailureSql } from "../run-verdict-filters";
 import { healthCheckHooks } from "@checkstack/healthcheck-backend-api";
 import {
   buildHealthcheckActivity,
@@ -28,9 +30,10 @@ import { HEALTHCHECK_HUB_SOURCE_ID } from "./source-id";
  * there every entry that names a check is narrowed to the checks the caller may
  * see (`statusVisibleCheckIds`). The status of the system counts all of them.
  * Everything reads the shared Postgres tables: the overview is the same
- * single-transaction read the system page uses; the extra reads are indexed
- * per-system queries (`health_check_state_transitions_system_recent_idx`,
- * `health_check_runs_check_recent_idx`, the change-log indexes).
+ * single-transaction read the system page uses; the extra reads are one index
+ * lookup per environment or per check (`latestTransitionPerEnvironment`,
+ * `latestFailureSql`) and the change-log indexes. None of them may walk the run
+ * or transition history (see `run-reads.ts`).
  */
 export function createHealthcheckHubContributor({
   db,
@@ -48,21 +51,14 @@ export function createHealthcheckHubContributor({
 }): SystemHubContributor {
   return {
     id: HEALTHCHECK_HUB_SOURCE_ID,
+    label: "health checks",
+    feedsReach: false,
     access: { kind: "system", rule: healthCheckAccess.status },
     readSituation: async ({ systemId, environmentId, user, auth }) => {
-      const transitions = schema.healthCheckStateTransitions;
       const runs = schema.healthCheckRuns;
       const [{ checks }, latestTransitions] = await Promise.all([
         getSystemHealthOverview(systemId),
-        db
-          .selectDistinctOn([transitions.environmentId], {
-            environmentId: transitions.environmentId,
-            toStatus: transitions.toStatus,
-            at: transitions.transitionedAt,
-          })
-          .from(transitions)
-          .where(eq(transitions.systemId, systemId))
-          .orderBy(transitions.environmentId, desc(transitions.transitionedAt)),
+        latestTransitionPerEnvironment({ db, systemId }),
       ]);
 
       const visibleIds = await statusVisibleCheckIds({
@@ -83,20 +79,21 @@ export function createHealthcheckHubContributor({
         failingIds.length === 0
           ? []
           : await db
-              .selectDistinctOn([runs.configurationId], {
+              .select({
                 configurationId: runs.configurationId,
                 result: runs.result,
                 timestamp: runs.timestamp,
               })
               .from(runs)
+              // The newest failing run of each check, one index lookup per check.
               .where(
-                and(
-                  eq(runs.systemId, systemId),
-                  inArray(runs.configurationId, failingIds),
-                  ne(runs.status, "healthy"),
-                ),
-              )
-              .orderBy(runs.configurationId, desc(runs.timestamp));
+                latestFailureSql({
+                  checks: failingIds.map((configurationId) => ({
+                    configurationId,
+                    systemId,
+                  })),
+                }),
+              );
 
       const explained = await explainRuns(
         failingRuns.map((run) => ({ ...run, result: run.result ?? {} })),

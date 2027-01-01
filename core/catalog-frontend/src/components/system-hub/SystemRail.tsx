@@ -146,13 +146,16 @@ const DownstreamSection: React.FC<{
   const situation = situationRead.data;
   const { hiddenDownstreamCount, statusPageComponents } = situation.reach;
   const downstream = situation.reach.downstream;
+  // A source of this list did not answer: an empty list is not "nothing".
+  const incomplete = situation.reach.failedSources.length > 0;
   const empty =
     downstream.length === 0 &&
     hiddenDownstreamCount === 0 &&
     statusPageComponents.length === 0;
   return (
     <RailSection title="Used by">
-      {empty && <Muted>Nothing depends on this system</Muted>}
+      {empty && !incomplete && <Muted>Nothing depends on this system</Muted>}
+      {incomplete && <Muted>This list may be incomplete.</Muted>}
       {downstream.length > 0 && (
         <ul className="space-y-1.5">
           {downstream.map((item) => (

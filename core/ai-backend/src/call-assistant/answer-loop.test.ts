@@ -296,19 +296,34 @@ describe("the terminal answer tool", () => {
       script: [
         reply({ lookup: "problems_listProblems" }),
         reply({ lookup: "problems_listProblems" }),
-        reply({ lookup: "problems_listProblems" }),
         reply({ answer: { kind: "speak", text: ANSWER } }),
       ],
     });
     const result = await engine.respond(ask());
     expect(result).toEqual({ kind: "speak", text: ANSWER });
     expect(requests).toHaveLength(CALL_ASSISTANT_MAX_STEPS);
-    expect(ran).toHaveLength(3);
+    // Two rounds of lookups, then the answer is required.
+    expect(CALL_ASSISTANT_MAX_STEPS).toBe(3);
+    expect(ran).toHaveLength(2);
     expect(toolNames(requests.at(-1)!)).toEqual([ANSWER_TOOL_NAME]);
     expect(requests.at(-1)!.toolChoice).toEqual({ type: "required" });
     // Every step before it too, but there with the lookups to choose from.
     expect(requests[0]!.toolChoice).toEqual({ type: "required" });
     expect(toolNames(requests[0]!)).toContain("problems_listProblems");
+  });
+});
+
+describe("a model that only ever looks things up", () => {
+  it("is cut off after two rounds, and the last request allows only the answer", async () => {
+    const lookup = reply({ lookup: "problems_listProblems" });
+    const { engine, requests } = setup({
+      script: [lookup, lookup, lookup, lookup, lookup],
+    });
+    await engine.respond(ask());
+    // Two rounds, the required answer, and one more request for it: never more.
+    expect(requests.length).toBeLessThanOrEqual(CALL_ASSISTANT_MAX_STEPS + 1);
+    expect(toolNames(requests.at(-1)!)).toEqual([ANSWER_TOOL_NAME]);
+    expect(requests.at(-1)!.toolChoice).toEqual({ type: "required" });
   });
 });
 
@@ -426,7 +441,6 @@ describe("a model that does not call the answer tool", () => {
     const lookup = reply({ lookup: "problems_listProblems" });
     const { engine, requests } = setup({
       script: [
-        lookup,
         lookup,
         lookup,
         rejected,

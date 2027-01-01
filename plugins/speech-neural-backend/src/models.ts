@@ -369,6 +369,8 @@ async function readStyleTable({
 export const kokoroSpec: OnnxTtsSpec = {
   id: KOKORO_ENTRY_ID,
   label: "Kokoro",
+  // 2: the language marks of eSpeak NG are no longer spoken.
+  soundVersion: "2",
   precedence: 20,
   defaultVoice: "af_heart",
   voiceIds: KOKORO_VOICES.map((voice) => voice.id),
@@ -386,6 +388,8 @@ export const kokoroSpec: OnnxTtsSpec = {
 export const kokoroGermanSpec: OnnxTtsSpec = {
   id: KOKORO_GERMAN_ENTRY_ID,
   label: "Kokoro (German)",
+  // 2: no language marks, and English words with German sounds.
+  soundVersion: "2",
   precedence: 15,
   defaultVoice: KOKORO_GERMAN_VOICES[0].id,
   voiceIds: KOKORO_GERMAN_VOICES.map((voice) => voice.id),

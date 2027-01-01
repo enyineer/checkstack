@@ -158,6 +158,8 @@ export function createIncidentHubContributor({
 }): SystemHubContributor {
   return {
     id: INCIDENT_HUB_SOURCE_ID,
+    label: "incidents",
+    feedsReach: false,
     access: { kind: "system", rule: incidentAccess.incident.read },
     readSituation: async ({ systemId, user, auth }) => {
       // Private incidents stay hidden from callers who cannot read them.

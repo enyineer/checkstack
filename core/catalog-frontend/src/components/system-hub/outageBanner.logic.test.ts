@@ -59,9 +59,9 @@ function situation(overrides: Partial<SystemSituation> = {}): SystemSituation {
       hiddenDownstreamCount: 3,
       statusPageComponents: [
         { statusPageId: "p1", statusPageName: "Public", label: "Checkout", published: true },
-      ],
+      ], failedSources: []
     },
-    coverage: { checkedSources: [], inaccessibleSources: [], failedSources: [] },
+    coverage: { checkedSources: [], inaccessibleSources: [], failedSources: [], sourceLabels: {} },
     ...overrides,
   };
 }
@@ -162,7 +162,7 @@ describe("buildOutageBanner", () => {
         since: null,
         failing: [],
         response: { incidents: [], maintenances: [] },
-        reach: { downstream: [], hiddenDownstreamCount: 0, statusPageComponents: [] },
+        reach: { downstream: [], hiddenDownstreamCount: 0, statusPageComponents: [], failedSources: [] },
       }),
       issues: [
         { title: "orders-db is degraded", status: "degraded", causedBySystemId: "db" },
@@ -186,7 +186,7 @@ describe("buildOutageBanner", () => {
       since: null,
       failing: [],
       response: { incidents: [], maintenances: [] },
-      reach: { downstream: [], hiddenDownstreamCount: 0, statusPageComponents: [] },
+      reach: { downstream: [], hiddenDownstreamCount: 0, statusPageComponents: [], failedSources: [] },
     });
     expect(buildOutageBanner({ status: "degraded", situation: bare, now, formatTime })).toEqual({
       status: "degraded",

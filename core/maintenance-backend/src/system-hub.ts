@@ -128,6 +128,8 @@ export function createMaintenanceHubContributor({
 }): SystemHubContributor {
   return {
     id: MAINTENANCE_HUB_SOURCE_ID,
+    label: "maintenance windows",
+    feedsReach: false,
     access: { kind: "system", rule: maintenanceAccess.maintenance.read },
     readSituation: async ({ systemId, user, auth }) => ({
       accessible: true,

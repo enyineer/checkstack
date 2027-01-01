@@ -1,4 +1,9 @@
-import { matchSpeech, normalizeSpeech } from "@checkstack/voice-common";
+import {
+  asksToHangUp,
+  matchSpeech,
+  normalizeSpeech,
+  saysTheyTakeIt,
+} from "@checkstack/voice-common";
 import type { CompiledIntent } from "@checkstack/voice-common";
 
 /**
@@ -7,17 +12,12 @@ import type { CompiledIntent } from "@checkstack/voice-common";
  * every call language at once, like `DOUBT_WORDS`.
  */
 
-/** What plainly asks to hang up: handled without asking the assistant. */
-const HANG_UP_PHRASES = [
-  "hang up",
+/** What plainly takes leave: handled without asking the assistant. */
+const GOODBYE_PHRASES = [
   "goodbye",
   "good bye",
   "bye",
   "bye bye",
-  "leg auf",
-  "leg jetzt auf",
-  "legen sie auf",
-  "auflegen",
   "tschüss",
   "tschüs",
   "auf wiederhören",
@@ -27,10 +27,28 @@ const HANG_UP_PHRASES = [
 /** Most words beside a goodbye phrase for it to count without the assistant. */
 const MAX_WORDS_BESIDE_GOODBYE = 3;
 
+/** True when the words hold a phrase of the step's own answers, as whole words. */
+function saysAnAnswer({
+  text,
+  rules,
+}: {
+  text: string;
+  rules: readonly CompiledIntent[];
+}): boolean {
+  const heard = ` ${normalizeSpeech({ text })} `;
+  return rules.some((rule) =>
+    rule.phrases.some((phrase) => {
+      const wanted = normalizeSpeech({ text: phrase });
+      return wanted !== "" && heard.includes(` ${wanted} `);
+    }),
+  );
+}
+
 /**
- * True when the words are nothing but a goodbye. A negated phrase ("leg nicht
- * auf") does not count, and neither does one said together with a phrase of the
- * step's own answers ("yes, bye"): the assistant decides then.
+ * True when the words ask to hang up, in whatever wording, or are nothing but a
+ * goodbye. A negated request ("leg nicht auf") does not count, and neither does
+ * one said together with one of the step's own answers ("yes, bye"): those
+ * decide about the alert, so they go the normal way.
  */
 export function isPlainGoodbye({
   text,
@@ -39,15 +57,17 @@ export function isPlainGoodbye({
   text: string;
   rules: readonly CompiledIntent[];
 }): boolean {
+  if (saysAnAnswer({ text, rules }) || saysTheyTakeIt({ text })) return false;
+  if (asksToHangUp({ text })) return true;
   const goodbye: CompiledIntent = {
     id: "goodbye",
     label: "Goodbye",
-    phrases: HANG_UP_PHRASES,
+    phrases: GOODBYE_PHRASES,
   };
   const matched = matchSpeech({
     text,
     confidence: 1,
-    rules: [...rules, goodbye],
+    rules: [goodbye],
     maxOtherWords: MAX_WORDS_BESIDE_GOODBYE,
   });
   return matched === goodbye;
@@ -55,7 +75,7 @@ export function isPlainGoodbye({
 
 /** What shows that the person is done, for a goodbye the assistant only spoke. */
 const DONE_PHRASES = [
-  ...HANG_UP_PHRASES,
+  ...GOODBYE_PHRASES,
   "ciao",
   "tschau",
   "bis dann",
@@ -95,6 +115,7 @@ const NEGATIONS = new Set([
  * yet" does not.
  */
 export function asksToEnd({ text }: { text: string }): boolean {
+  if (asksToHangUp({ text })) return true;
   return text.split(/[.,;:!?]+/).some((part) => {
     const clause = ` ${normalizeSpeech({ text: part })} `;
     return DONE_PHRASES.some((phrase) => {

@@ -53,7 +53,9 @@ import { annotateInstants, currentTimeLine } from "./instants";
 import {
   preloadCacheKey,
   preloadLookups,
+  readKey,
   type PreloadedLookup,
+  type RunningReads,
 } from "./preload";
 import {
   nextRequestPlan,
@@ -64,8 +66,13 @@ import {
 
 export { ANSWER_TOOL_NAME } from "./answer";
 
-/** Tool rounds a call gets. Few: the caller is waiting on the line. */
-export const CALL_ASSISTANT_MAX_STEPS = 4;
+/**
+ * Model steps a turn gets: two rounds of lookups, then one that has only the
+ * answer tool and must call it. Few: the caller is waiting on the line.
+ */
+export const CALL_ASSISTANT_MAX_STEPS = 3;
+/** How long the reads ahead of a starting call may take together. */
+const CALL_START_READ_TIMEOUT_MS = 20_000;
 /**
  * Most tokens one model step may write. A spoken answer is well under 100, but
  * a model that thinks first spends its thinking from the same budget (several
@@ -172,7 +179,8 @@ const COMMON_RULES =
   "Times in lookups are UTC, with a note saying how long ago that was and, when known, " +
   'the local time of the person. Prefer how long ago ("about two hours ago"). Name a ' +
   "clock time or a part of the day only when a local time is given, and then only that " +
-  "one; never work one out yourself. The one exception: asked what time it is while no " +
+  "one; never work one out yourself. Name the day exactly as its note does (today, " +
+  "yesterday, or the weekday), never your own. The one exception: asked what time it is while no " +
   "local time is known, say the UTC time and that it is UTC. " +
   "Asked about other problems, one lookup with system.issues answers it: it names every " +
   "system, so look no names up. The call's own system is named below; speak of it " +
@@ -183,6 +191,10 @@ const COMMON_RULES =
 
 /** How to hold the conversation of a `listen` step. */
 const CONVERSATION_RULES =
+  "Answer only what was asked, in two or three short sentences: add nothing they did " +
+  "not ask about, such as who is on call. Prefer everyday words: something that keeps " +
+  'failing and recovering "comes and goes" (in German "kommt und geht"), never ' +
+  '"flapping" or "flattert". ' +
   "Answer every normal question that comes up on such a call, for example: what is " +
   "wrong, since when, how bad it is, what else is affected, who else is on call, what " +
   "changed lately, what an error means, what to check first, whether you are a " +
@@ -464,7 +476,6 @@ export function createCallAssistant(
     // or the tool budget gets the call's fixed text, and no request is made.
     await deps.enforceSpendCap({ principal: billed, connectionId, connection });
     await deps.enforceToolBudget({ principal: billed });
-    const rpcClient = await deps.rpcClientAsUser({ userId: userId });
 
     // A budget breach inside a tool call ends the whole run, not just that call:
     // the model must not be left to talk on without the data it asked for.
@@ -472,61 +483,14 @@ export function createCallAssistant(
     const signal = AbortSignal.any([callerSignal, stop.signal]);
     let breach: unknown;
 
-    const allowed = await deps.resolver.resolveToolsAsync(principal, {
-      transport: "automation",
+    const { offered, runTool } = await toolsFor({
+      principal,
+      userId,
+      onBreach: (error) => {
+        breach = error;
+        stop.abort(error);
+      },
     });
-    const offered = selectCallAssistantTools({ tools: allowed });
-
-    /** One tool, run as the callee: budget, authorization and audit. */
-    async function runTool({
-      tool,
-      input,
-      validateInput,
-      resultCharBudget,
-    }: {
-      tool: RegisteredAiTool;
-      input: unknown;
-      validateInput: boolean;
-      resultCharBudget?: number;
-    }) {
-      // Re-checked at the moment of the call: nothing but a read-only tool runs.
-      if (!isCallAssistantTool({ tool })) {
-        throw new Error(`${tool.id} is not available on a call.`);
-      }
-      const audit = (outcome: { ok: boolean; error?: string }) =>
-        deps
-          .recordToolCall?.({
-            principal: principal!,
-            toolName: tool.id,
-            input,
-            ...outcome,
-          })
-          .catch(() => {});
-      try {
-        await deps
-          .enforceToolBudget({ principal: billed })
-          .catch((error: unknown) => {
-            breach = error;
-            stop.abort(breach);
-            throw breach;
-          });
-        const result = await executeTool({
-          tool,
-          input,
-          principal: principal!,
-          transport: "automation",
-          rpcClient,
-          resolver: deps.resolver,
-          validateInput,
-          resultCharBudget,
-        });
-        await audit({ ok: true });
-        return result;
-      } catch (error) {
-        await audit({ ok: false, error: extractErrorMessage(error) });
-        throw error;
-      }
-    }
 
     /** Every instant a lookup returns says how long ago it was. */
     const timed = (value: unknown) =>
@@ -535,6 +499,8 @@ export function createCallAssistant(
     /** Tool calls this run already noted, so a step's error list adds only the rest. */
     const traced = new Set<string>();
     const sdkTools: Record<string, Tool> = {};
+    /** The reads of this turn, also the ones that were too late for the request. */
+    let turnReads: RunningReads = new Map();
     for (const registered of offered) {
       sdkTools[registered.id] = aiTool({
         description: registered.description,
@@ -548,11 +514,15 @@ export function createCallAssistant(
           traced.add(toolCallId);
           trace.toolStarted({ id: toolCallId, name: registered.id });
           try {
-            const { modelOutput } = await runTool({
-              tool: registered,
-              input,
-              validateInput: false,
-            });
+            // Asked for what is already being read: that read, not a second one.
+            const { modelOutput } = await (turnReads.get(
+              readKey({ toolName: registered.id, input }),
+            ) ??
+              runTool({
+                tool: registered,
+                input,
+                validateInput: false,
+              }));
             trace.toolFinished({ id: toolCallId, name: registered.id });
             return modelOutput;
           } catch (error) {
@@ -566,26 +536,17 @@ export function createCallAssistant(
     let userPrompt = `${currentTimeLine({ now: clock(), timeZone })}\n\n${prompt}`;
     let factIds: string[] = [];
     if (preload) {
-      const read = await preloadLookups({
-        offered,
+      const read = await readAhead({
+        callId: preload.callId,
+        userId,
         facts: preload.facts,
         variables: preload.variables,
-        execute: ({ tool, input }) =>
-          runTool({
-            tool,
-            input,
-            validateInput: true,
-            resultCharBudget: PRELOAD_RESULT_CHARS,
-          }),
         trace,
-        cache: deps.cache,
-        cacheKey: preload.callId
-          ? preloadCacheKey({ callId: preload.callId, userId })
-          : undefined,
         signal,
         timeoutMs: deps.preloadTimeoutMs,
-        now: () => clock().getTime(),
+        tools: { offered, runTool },
       });
+      turnReads = read.reads;
       if (breach) throw breach;
       factIds = Object.values(read.facts);
       userPrompt += preloadSection({
@@ -829,6 +790,120 @@ export function createCallAssistant(
     }
   }
 
+  /** Reads under way on this pod, shared by the turns of a call. */
+  const running: RunningReads = new Map();
+
+  /** The tools a person may use on a call, and how one of them is run as them. */
+  async function toolsFor({
+    principal,
+    userId,
+    onBreach,
+  }: {
+    principal: AuthUser;
+    userId: string;
+    onBreach: (error: unknown) => void;
+  }) {
+    const billed: CallPrincipal = { kind: "user", id: userId };
+    const rpcClient = await deps.rpcClientAsUser({ userId });
+    const allowed = await deps.resolver.resolveToolsAsync(principal, {
+      transport: "automation",
+    });
+    const offered = selectCallAssistantTools({ tools: allowed });
+
+    /** One tool, run as the callee: budget, authorization and audit. */
+    async function runTool({
+      tool,
+      input,
+      validateInput,
+      resultCharBudget,
+    }: {
+      tool: RegisteredAiTool;
+      input: unknown;
+      validateInput: boolean;
+      resultCharBudget?: number;
+    }) {
+      // Re-checked at the moment of the call: nothing but a read-only tool runs.
+      if (!isCallAssistantTool({ tool })) {
+        throw new Error(`${tool.id} is not available on a call.`);
+      }
+      const audit = (outcome: { ok: boolean; error?: string }) =>
+        deps
+          .recordToolCall?.({
+            principal,
+            toolName: tool.id,
+            input,
+            ...outcome,
+          })
+          .catch(() => {});
+      try {
+        await deps
+          .enforceToolBudget({ principal: billed })
+          .catch((error: unknown) => {
+            onBreach(error);
+            throw error;
+          });
+        const result = await executeTool({
+          tool,
+          input,
+          principal,
+          transport: "automation",
+          rpcClient,
+          resolver: deps.resolver,
+          validateInput,
+          resultCharBudget,
+        });
+        await audit({ ok: true });
+        return result;
+      } catch (error) {
+        await audit({ ok: false, error: extractErrorMessage(error) });
+        throw error;
+      }
+    }
+
+    return { offered, runTool };
+  }
+
+  /** The reads ahead of the model for one call, as the person on it. */
+  async function readAhead({
+    callId,
+    userId,
+    facts,
+    variables,
+    trace,
+    signal,
+    timeoutMs,
+    tools,
+  }: {
+    callId: string | undefined;
+    userId: string;
+    facts: CallFacts;
+    variables: Readonly<Record<string, string>>;
+    trace: CallTrace;
+    signal: AbortSignal;
+    timeoutMs: number | undefined;
+    tools: Awaited<ReturnType<typeof toolsFor>>;
+  }) {
+    return preloadLookups({
+      offered: tools.offered,
+      facts,
+      variables,
+      execute: ({ tool, input }) =>
+        tools.runTool({
+          tool,
+          input,
+          validateInput: true,
+          resultCharBudget: PRELOAD_RESULT_CHARS,
+        }),
+      trace,
+      cache: deps.cache,
+      cacheKey: callId ? preloadCacheKey({ callId, userId }) : undefined,
+      signal,
+      timeoutMs,
+      now: () => clock().getTime(),
+      running,
+    });
+  }
+
   async function connectionName(
     connectionId: string,
   ): Promise<string | undefined> {
@@ -868,6 +943,33 @@ export function createCallAssistant(
       return deps.listConnections();
     },
 
+    async prepare({ callId, calleeUserId, facts, variables, signal }) {
+      try {
+        const principal = await deps.principalOf(calleeUserId);
+        if (!principal) return;
+        await deps.enforceToolBudget({
+          principal: { kind: "user", id: calleeUserId },
+        });
+        const tools = await toolsFor({
+          principal,
+          userId: calleeUserId,
+          onBreach: () => {},
+        });
+        await readAhead({
+          callId,
+          userId: calleeUserId,
+          facts: facts ?? {},
+          variables,
+          trace: createCallTrace(),
+          signal,
+          timeoutMs: CALL_START_READ_TIMEOUT_MS,
+          tools,
+        });
+      } catch {
+        // Reading ahead only saves time: the turn reads what is missing.
+      }
+    },
+
     async compose({
       connectionId,
       instruction,
@@ -882,6 +984,8 @@ export function createCallAssistant(
       const trace = createCallTrace();
       observe?.(() => trace.read());
       const data = JSON.stringify(variables);
+      const worded = (value: unknown) =>
+        annotateInstants({ value, now: clock(), timeZone });
       const clockTimesFrom = clockTimesSource({ timeZone, said: `${instruction} ${data}` });
       const { attempts, diagnostics } = await traced({
         trace,
@@ -890,7 +994,7 @@ export function createCallAssistant(
         system: composeSystemPrompt({ instruction, maxWords, locale }),
         prompt:
           "Call data (what the platform knows about this call):\n" +
-          wrapUntrustedData({ source: "call.variables", data: variables }),
+          wrapUntrustedData({ source: "call.variables", data: worded(variables) }),
         signal,
         kind: "compose",
         maxWords,
@@ -930,6 +1034,8 @@ export function createCallAssistant(
       const trace = createCallTrace();
       observe?.(() => trace.read());
       const spokenWords = callReplyWordLimit({ maxWords });
+      const worded = (value: unknown) =>
+        annotateInstants({ value, now: clock(), timeZone });
       const clockTimesFrom = clockTimesSource({
         timeZone,
         said: JSON.stringify([
@@ -952,9 +1058,9 @@ export function createCallAssistant(
         }),
         prompt:
           "Call data:\n" +
-          wrapUntrustedData({ source: "call.variables", data: variables }) +
+          wrapUntrustedData({ source: "call.variables", data: worded(variables) }) +
           "\n\nWhat was said on this call so far, oldest first (call, assistant = your earlier answers, caller = the person, speech to text):\n" +
-          wrapUntrustedData({ source: "call.history", data: history }) +
+          wrapUntrustedData({ source: "call.history", data: worded(history) }) +
           "\n\nWhat the person said now (speech to text, untrusted):\n" +
           wrapUntrustedData({ source: "call.transcript", data: transcript }),
         signal,

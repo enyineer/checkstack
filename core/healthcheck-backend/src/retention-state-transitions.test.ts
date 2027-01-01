@@ -1,5 +1,4 @@
 import { describe, it, expect, mock } from "bun:test";
-import { sql } from "drizzle-orm";
 import { pruneStateTransitions } from "./retention-job";
 
 // Which rows survive is proven against real Postgres in
@@ -7,10 +6,14 @@ import { pruneStateTransitions } from "./retention-job";
 describe("pruneStateTransitions", () => {
   it("prunes with one delete statement", async () => {
     const where = mock(() => Promise.resolve());
+    const newest = {
+      id: "t-newest",
+      environment_id: null,
+      to_status: "healthy",
+      transitioned_at: "2026-01-01 00:00:00",
+    };
     const db = {
-      selectDistinctOn: mock(() => ({
-        from: () => ({ where: () => ({ orderBy: () => sql`select 1` }) }),
-      })),
+      execute: mock(async () => ({ rows: [newest] })),
       delete: mock(() => ({ where })),
     };
     await pruneStateTransitions({
