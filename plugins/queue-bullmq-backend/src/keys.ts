@@ -37,6 +37,21 @@ export function groupRegistryKey({
   return `${keyPrefix}:${queueName}:consumer-groups`;
 }
 
+/**
+ * Set while jobs that were queued before the first group registered wait for
+ * the rest of the groups, by whichever pod came first. Every pod reads it: a
+ * registered group alone does not say that the others registered as well.
+ */
+export function heldJobsKey({
+  keyPrefix,
+  queueName,
+}: {
+  keyPrefix: string;
+  queueName: string;
+}): string {
+  return `${keyPrefix}:${queueName}:held-jobs`;
+}
+
 /** Held by the pod that moves a queue's jobs to another backend. */
 export function moveLockKey({
   keyPrefix,
