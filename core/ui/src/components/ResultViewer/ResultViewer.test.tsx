@@ -8,7 +8,7 @@ import { ResultValue } from "./ResultValue";
 
 // happy-dom has no layout; give scroll containers a size so the virtualizer
 // mounts rows.
-const sizeProps = ["offsetHeight", "offsetWidth"] as const;
+const sizeProps = ["offsetHeight", "offsetWidth", "clientHeight", "clientWidth"] as const;
 const originals = sizeProps.map((prop) => Object.getOwnPropertyDescriptor(HTMLElement.prototype, prop));
 beforeAll(() => {
   for (const prop of sizeProps) {

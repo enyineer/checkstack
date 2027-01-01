@@ -2,7 +2,6 @@ import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import {
   APICallError,
   wrapLanguageModel,
-  type LanguageModel,
   type LanguageModelMiddleware,
 } from "ai";
 import { createBoundedFetch } from "@checkstack/backend-api";
@@ -18,6 +17,8 @@ import {
  * hostile endpoint reaches it.
  */
 export const MAX_MODEL_ANSWER_BYTES = 64 * 1024 * 1024;
+
+type WrappedModel = ReturnType<typeof wrapLanguageModel>;
 
 /**
  * A read that fails in the middle of a streamed answer (the size bound, a
@@ -108,7 +109,7 @@ export function buildLanguageModel({
   model?: string;
   /** Lowered by tests only. */
   maxAnswerBytes?: number;
-}): LanguageModel {
+}): WrappedModel {
   const provider = createOpenAICompatible({
     name: "checkstack-openai-compatible",
     baseURL: connection.baseUrl,
@@ -140,6 +141,29 @@ export function buildLanguageModel({
   return wrapLanguageModel({
     model: provider.chatModel(modelId),
     middleware: readErrorsAsParts,
+  });
+}
+
+/**
+ * `model`, asked to answer with a tool call. The service is told so, and the
+ * SDK is not: given `toolChoice: "required"` itself, the SDK throws away an
+ * answer without a tool call, together with its text and its token usage. The
+ * caller has to see both, to use or retry the answer and to count the tokens.
+ */
+export function requiringToolCall({
+  model,
+}: {
+  model: WrappedModel;
+}): WrappedModel {
+  return wrapLanguageModel({
+    model,
+    middleware: {
+      specificationVersion: "v3",
+      transformParams: async ({ params }) => ({
+        ...params,
+        toolChoice: { type: "required" },
+      }),
+    },
   });
 }
 

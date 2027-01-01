@@ -157,10 +157,10 @@ function setup({
     principalOf: async () => callee,
     rpcClientAsUser: async () => createMockRpcClient() as RpcClient,
     modelFns: {
+      buildLanguageModel: () => model,
       generateText: ((args: Parameters<typeof generateText>[0]) =>
         generateText({
           ...args,
-          model,
           maxRetries: 0,
         } as Parameters<typeof generateText>[0])) as typeof generateText,
     },

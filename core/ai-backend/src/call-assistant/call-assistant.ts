@@ -22,7 +22,7 @@ import {
 import { extractErrorMessage, type CallFacts } from "@checkstack/common";
 import { toModelSchema } from "../chat/model-schema";
 import { isValidTimeZone } from "../prompt-sections";
-import { buildLanguageModel } from "../chat/llm-provider";
+import { buildLanguageModel, requiringToolCall } from "../chat/llm-provider";
 import type { AiToolResolver } from "../resolver";
 import { executeTool } from "../tool-executor";
 import { createActivationPrepareStep } from "../tools/activation.logic";
@@ -135,7 +135,10 @@ export interface CallAssistantDeps {
     ok: boolean;
     error?: string;
   }) => Promise<void>;
-  modelFns?: { generateText?: typeof generateText };
+  modelFns?: {
+    generateText?: typeof generateText;
+    buildLanguageModel?: typeof buildLanguageModel;
+  };
   maxSteps?: number;
   /**
    * The shared platform cache, where what was read ahead of one turn waits for
@@ -417,6 +420,7 @@ export function createCallAssistant(
   deps: CallAssistantDeps,
 ): CallConversationEngine {
   const generate = deps.modelFns?.generateText ?? generateText;
+  const buildModel = deps.modelFns?.buildLanguageModel ?? buildLanguageModel;
   const maxSteps = deps.maxSteps ?? CALL_ASSISTANT_MAX_STEPS;
   const clock = deps.now ?? (() => new Date());
 
@@ -575,7 +579,9 @@ export function createCallAssistant(
       persistedNames: [],
       availableNames,
     });
-    const model = buildLanguageModel({ connection });
+    const model = buildModel({ connection });
+    const askedWith = ({ toolChoice }: Pick<RequestPlan, "toolChoice">) =>
+      toolChoice === "required" ? requiringToolCall({ model }) : model;
     const diagnostics: CallConversationDiagnostics = { steps: 0, tools: [] };
     const target = { connectionId, model: connection.defaultModel };
     let plan = await readRequestPlan({ cache: deps.cache, ...target });
@@ -586,14 +592,13 @@ export function createCallAssistant(
     async function attempt(
       request: Pick<
         Parameters<typeof generateText>[0],
-        "tools" | "stopWhen" | "prepareStep" | "toolChoice"
+        "tools" | "stopWhen" | "prepareStep" | "model"
       > &
         ({ prompt: string } | { messages: ModelMessage[] }),
     ): Promise<Attempt> {
       let reported = false;
       const { prepareStep } = request;
       const result = await generate({
-        model,
         system,
         abortSignal: signal,
         maxOutputTokens: CALL_ASSISTANT_MAX_OUTPUT_TOKENS,
@@ -677,6 +682,7 @@ export function createCallAssistant(
     /** The tool loop: every step looks something up or hands over the answer. */
     const loop = ({ toolChoice }: Pick<RequestPlan, "toolChoice">) =>
       attempt({
+        model,
         prompt: userPrompt,
         tools: { ...sdkTools, [ANSWER_TOOL_NAME]: answerTool },
         stopWhen: [stepCountIs(maxSteps), hasToolCall(ANSWER_TOOL_NAME)],
@@ -687,11 +693,11 @@ export function createCallAssistant(
           return step.system === undefined
             ? {
                 activeTools: [...step.activeTools, ANSWER_TOOL_NAME],
-                toolChoice,
+                model: askedWith({ toolChoice }),
               }
             : {
                 activeTools: [ANSWER_TOOL_NAME],
-                toolChoice: "required",
+                model: askedWith({ toolChoice: "required" }),
                 system: `${system}\n\n${CALL_FINAL_STEP_NOTE}`,
               };
         },
@@ -763,7 +769,9 @@ export function createCallAssistant(
               tools: { [ANSWER_TOOL_NAME]: answerTool },
               stopWhen: stepCountIs(1),
               // Not required of a server that just rejected a request.
-              toolChoice: rejected === undefined ? plan.toolChoice : "auto",
+              model: askedWith({
+                toolChoice: rejected === undefined ? plan.toolChoice : "auto",
+              }),
             }),
           );
         } catch (error) {

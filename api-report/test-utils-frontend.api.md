@@ -245,7 +245,7 @@ function waitFor<T>(callback: () => Promise<T> | T, options?: waitForOptions): P
 
 ### BrowserContext
 ```ts
-interface BrowserContext { exposeBinding(name: string, playwrightBinding: (source: BindingSource, ...args: any[]) => any): Promise<Disposable>; addInitScript<Arg>(script: PageFunction<Arg, any> | { path?: string; content?: string; }, arg?: Arg, options?: { exposeFunctions?: boolean; }): Promise<Disposable>; removeAllListeners(type?: string): this; removeAllListeners(type: string | undefined, optio ...[len=14879 sha1=7cd5eed7b44d]
+interface BrowserContext { exposeBinding(name: string, playwrightBinding: (source: BindingSource, ...args: any[]) => any): Promise<Disposable>; addInitScript<Arg>(script: PageFunction<Arg, any> | { path?: string; content?: string; }, arg?: Arg, options?: { exposeFunctions?: boolean; }): Promise<Disposable>; removeAllListeners(type?: string): this; removeAllListeners(type: string | undefined, optio ...[len=15697 sha1=3c378ca70387]
 ```
 
 ### DEV_PERSONAS
@@ -270,12 +270,12 @@ interface IdLeak { id: string; where: string; text: string; path: string; }
 
 ### Locator
 ```ts
-interface Locator { evaluate<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(pageFunction: PageFunctionOn<E, Arg, R>, arg?: Arg, options?: { timeout?: number; signal?: AbortSignal; exposeFunctions?: boolean; }): Promise<R>; evaluateHandle<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(pageFunction: PageFunctionOn<E, Arg, R>, arg?: Arg, options?: { tim ...[len=9199 sha1=e13bb169a7d1]
+interface Locator { evaluate<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(pageFunction: PageFunctionOn<E, Arg, R>, arg?: Arg, options?: { timeout?: number; signal?: AbortSignal; exposeFunctions?: boolean; }): Promise<R>; evaluateHandle<R, Arg, E extends SVGElement | HTMLElement = SVGElement | HTMLElement>(pageFunction: PageFunctionOn<E, Arg, R>, arg?: Arg, options?: { tim ...[len=9430 sha1=aaca36d9c469]
 ```
 
 ### Page
 ```ts
-interface Page { evaluate<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean; }): Promise<R>; evaluate<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: { exposeFunctions?: boolean; }): Promise<R>; evaluateHandle<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean; }): Promise<SmartHandle<R>>; evaluateHandl ...[len=28624 sha1=ccad9c6165b5]
+interface Page { evaluate<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean; }): Promise<R>; evaluate<R>(pageFunction: PageFunction<void, R>, arg?: any, options?: { exposeFunctions?: boolean; }): Promise<R>; evaluateHandle<R, Arg>(pageFunction: PageFunction<Arg, R>, arg: Arg, options?: { exposeFunctions?: boolean; }): Promise<SmartHandle<R>>; evaluateHandl ...[len=29541 sha1=97f9c5f42227]
 ```
 
 ### PersonaRoute

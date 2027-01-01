@@ -69,7 +69,7 @@ describe("TraceWaterfall", () => {
   });
 
   it("marks a failed step with a glyph and its name, not only with red", () => {
-    const sizes = (["offsetHeight", "offsetWidth"] as const).map((key) => {
+    const sizes = (["offsetHeight", "offsetWidth", "clientHeight", "clientWidth"] as const).map((key) => {
       const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, key);
       // The virtualizer reads these; without a height it mounts no rows.
       Object.defineProperty(HTMLElement.prototype, key, { configurable: true, get: () => 400 });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import path from "node:path";
+import { resolvePlaywrightVersion } from "./install-playwright";
 
 const ROOT = path.join(import.meta.dir, "..");
 
@@ -42,5 +43,11 @@ describe("dependency ranges of the workspace", () => {
         : [],
     );
     expect(pins).toEqual([]);
+  });
+
+  it("installs one Playwright, so the tests and the browser check share its browser", async () => {
+    // `playwright` and `@playwright/test` are one release under two names.
+    const lockfileText = await Bun.file(path.join(ROOT, "bun.lock")).text();
+    expect(resolvePlaywrightVersion({ lockfileText })).toMatch(/^\d/);
   });
 });

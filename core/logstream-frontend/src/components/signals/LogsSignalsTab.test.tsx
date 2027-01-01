@@ -21,7 +21,7 @@ import { LogsSignalsTab } from "./LogsSignalsTab";
 afterEach(() => cleanup());
 
 // happy-dom has no layout; the list needs a size to mount its rows.
-const sizeProps = ["offsetHeight", "offsetWidth"] as const;
+const sizeProps = ["offsetHeight", "offsetWidth", "clientHeight", "clientWidth"] as const;
 const originals = sizeProps.map((prop) =>
   Object.getOwnPropertyDescriptor(HTMLElement.prototype, prop),
 );
