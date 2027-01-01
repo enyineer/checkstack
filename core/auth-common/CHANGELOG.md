@@ -1,5 +1,1227 @@
 # @checkstack/auth-common
 
+## 1.0.0
+
+### Major Changes
+
+- fe5dedc: Capabilities for the platform plugins (access redesign, wave 2).
+
+  - New capabilities for auth ("View users", "Invite and manage users", "View roles", "Manage roles", "View teams", "Manage teams", "Manage sign-in settings", "Manage applications and API keys"), AI ("Use the AI assistant", "Manage AI memory", "Manage AI skills", "Manage AI settings"), queue, cache, plugin manager, API docs and usage reporting. Backends register them with `env.registerCapabilities`.
+  - AI: using the assistant is a `view` capability, so every Viewer can chat; `ai.chat.read`, `ai.skill.read` and `ai.memory.read` are now granted to signed-in users by default (the assistant can only use tools the person's own access allows). Saving memories and managing skills are `edit`.
+  - OAuth scope bundle `checkstack:write` now also expands to every `*.operate` rule, and narrowing honours level implication, so a token for a principal holding only `manage` still carries the implied `operate` and `read` rules.
+  - Frontend: a `parentScope` bulk read keyed by parent id (`recordKey`) is gated on the own rule held globally or a team grant on a parent object (new `recordScoped` gate kind), so `useGatedQuery` no longer fires a call the server answers with FORBIDDEN. The new `auth.myAccessibleTypes` (`{ action?, objectGrantsOnly? }`) answers that gate; `auth.myManageableTypes` is unchanged.
+  - Users tab: assigning roles is gated on `auth.users.manage` (the rule `updateUserRoles` enforces), not `auth.roles.manage`.
+
+  BREAKING CHANGES:
+
+  - `auth.users.create.manage` is removed. Use `auth.users.manage` (also covers deleting users, assigning roles and sessions).
+  - `auth.roles.create.manage`, `auth.roles.update.manage` and `auth.roles.delete.manage` are removed. Use `auth.roles.manage`, which now means "create, update and delete roles" (it previously described role assignment but guarded nothing). `authAccess.users.create` and `authAccess.roles.create/update/delete` are removed from `@checkstack/auth-common`.
+  - `ai.skill-create.manage` is removed. Use `ai.skill.manage` (create, edit and delete skills). `aiAccess.skillCreate` and the unused `aiAccess.mcpManage` are removed from `@checkstack/ai-common`.
+  - The unregistered, deprecated `cacheMemoryAccess`, `cacheRedisAccess`, `queueBullmqAccess` and `queueMemoryAccess` exports are removed; those packages now export only their plugin id.
+
+- fe5dedc: API applications can be in a team, as the documentation always said. Open the team under **Settings > Organization > Teams and access > Teams** and choose one under **Applications**. The application, and automations that run as it, then have the team's access, on private systems too. New procedures: `addApplicationToTeam` and `removeApplicationFromTeam`; `getTeam` also returns `applications`.
+
+  Only somebody who is in every team of an application (or an administrator) can change it, replace its secret or let an automation run as it. Creating an application now needs every permission of the default Applications role.
+
+  BREAKING CHANGES:
+
+  - `isApplicationBindable` also needs `appTeamIds` and `callerTeamIds`. Pass the `teamIds` of the application and of the caller.
+
+- fe5dedc: Sign-ins are never linked to an existing user by email. An LDAP, SAML or GitHub identity that is not connected yet but whose email belongs to an existing user creates an admin-approved link request (Settings > Organization > Teams and access > Link requests); users connect further sign-in methods themselves under Settings > Profile > Sign-in methods (OAuth via `linkSocial`, SAML via RelayState, LDAP via the connect form). Users an admin created who never signed in are connected on their first sign-in. Email addresses become verified when the identity provider asserts the stored address (never for `@ldap.local` placeholders), and admins can mark them verified (single and bulk). Approvals, denials, connects and verifications are recorded in an identity audit log. Disabling a sign-in strategy is refused when no administrator could sign in afterwards, and `bun run auth:break-glass` re-enables password login or approves a link request from the command line.
+
+  BREAKING CHANGES:
+
+  - `linkExistingAccountsByEmail` is removed from the LDAP (config v5) and SAML (config v4) strategy configs; stored configs are migrated and the field dropped.
+  - `upsertExternalUser` no longer accepts `linkExistingAccountsByEmail` and fails with `FORBIDDEN` when it creates a link request. Pass `linkIntent` from a Connect and `emailIsPlaceholder` for a synthesized email; the output adds `linked`.
+  - GitHub (better-auth) no longer links an OAuth account to an existing user implicitly.
+  - `getEnabledStrategies` returns the new required field `supportsConnect`; `getUsers` returns `emailVerified` and `invitedPending`; `getCurrentUserProfile` returns `emailVerified` and `emailIsPlaceholder`.
+  - `updateStrategy` fails with `PRECONDITION_FAILED` when disabling a strategy would lock every administrator out.
+  - `AuthStrategy` gains an optional `supportsLinkIntent`.
+  - `@checkstack/auth-ldap-backend` exports `ldapConfigV5` and `ldapStrategy` instead of `ldapConfigV4`; `@checkstack/auth-saml-backend` exports `samlConfigV4` and `samlStrategy` instead of `samlConfigV3`.
+
+- fe5dedc: Every test-connection RPC (integration, secrets, telemetry, auth strategy, storage probe) now returns `{ ok, message, details?, durationMs? }`.
+
+  BREAKING CHANGES:
+
+  - Integration `testConnection` / `testProviderConnection` return `ok` instead of `success`, and `message` is always present.
+  - The shared connection-test panel types come from `@checkstack/common`.
+
+- fe5dedc: Remove unused exports found by the 1.0 dead-code audit: runtime helpers, constants, signals and slots with no caller, and type-only aliases nobody imports. Each was verified unused across the monorepo before removal.
+
+  BREAKING CHANGES:
+
+  - `@checkstack/ai-backend`: `AgentToolDisposition` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/ai-backend`: `AiToolCalledPayload` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/ai-backend`: `disposeAgentTool` (function) is removed; it had no caller.
+  - `@checkstack/ai-backend`: `offeredTools` (function) is removed; it had no caller.
+  - `@checkstack/ai-common`: `AiContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/ai-common`: `AiMemory` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/ai-common`: `AiSkillSource` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/ai-common`: `CapabilityOutcome` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/ai-common`: `CapabilityRole` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/ai-common`: `DocSummary` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/ai-common`: `FoundTool` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/ai-common`: `GetCapabilitySchemaInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/ai-common`: `GetScriptContextInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/ai-common`: `ListCapabilitiesInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/ai-common`: `TestScriptInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/announcement-common`: `AnnouncementContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/announcement-common`: `AnnouncementsWidgetConfig` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/announcement-common`: `AnnouncementsWidgetItemDto` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/announcement-common`: `CreateAnnouncementInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/announcement-common`: `UpdateAnnouncementInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/anomaly-common`: `AnomalyContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/anomaly-common`: `AnomalyNotificationMuteDto` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/anomaly-common`: `AnomalyStateChange` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/api-docs-common`: `ApiDocsContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/api-docs-common`: `ApiPluginSummary` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/api-docs-common`: `SearchEndpointsInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/auth-backend`: `ScopeBundle` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/auth-common`: `AuthContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/auth-common`: `LinkedSignInMethod` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/auth-common`: `highestCapabilityLevel` (function) is removed; it had no caller.
+  - `@checkstack/automation-backend`: `EntityStateOf` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/automation-common`: `AUTOMATION_RUN_STARTED` (const) is removed; it had no caller.
+  - `@checkstack/automation-common`: `AUTOMATION_RUN_STEP_COMPLETED` (const) is removed; it had no caller.
+  - `@checkstack/automation-common`: `AutomationContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/automation-common`: `ListArtifactsInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/automation-common`: `ReplayScopeInputDto` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/automation-common`: `ReplayScopeResultDto` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/automation-common`: `RunRetentionSettings` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/automation-common`: `ScriptTestInputDto` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/automation-common`: `ScriptTestResultDto` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/automation-common`: `SearchTargetOptionsInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/automation-common`: `TargetDimensionExplanation` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/automation-common`: `ValidateDefinitionResult` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/automation-common`: `automationStatusToKind` (function) is removed; it had no caller.
+  - `@checkstack/automation-common`: `entityRefKindOf` (function) is removed; it had no caller.
+  - `@checkstack/automation-common`: `flattenScope` (function) is removed; it had no caller.
+  - `@checkstack/automation-common`: `getFieldHelp` (function) is removed; it had no caller.
+  - `@checkstack/automation-common`: `jsonSchemaHasEntityRef` (function) is removed; it had no caller.
+  - `@checkstack/automation-common`: `stepStatusToKind` (function) is removed; it had no caller.
+  - `@checkstack/cache-common`: `CacheConfigurationDto` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/cache-common`: `CacheContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/cache-common`: `CacheStatsScope` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/cache-common`: `ListCacheEntriesInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/cache-common`: `ListCacheEntriesResult` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/cache-common`: `UpdateCacheConfiguration` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/catalog-common`: `ContactType` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/catalog-common`: `CreateEnvironment` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/catalog-common`: `SetDefaultEnvironmentInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/catalog-common`: `SetDefaultEnvironmentOutput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/catalog-common`: `SystemActivityKind` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/catalog-common`: `SystemFailingKind` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/catalog-common`: `SystemLink` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/catalog-common`: `UpdateEnvironment` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/catalog-common`: `View` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/catalog-common`: `ViewSchema` (const) is removed; it had no caller.
+  - `@checkstack/catalog-common`: `WellKnownSystemTabId` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/catalog-common`: `catalogViewRules` (const) is removed; it had no caller.
+  - `@checkstack/catalog-frontend`: `View` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/command-backend`: `clearRegistry` (function) is removed; it had no caller.
+  - `@checkstack/command-backend`: `unregisterSearchProvider` (function) is removed; it had no caller.
+  - `@checkstack/command-common`: `CommandContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/dashboards-backend`: `DashboardBlockDefinition` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/dashboards-common`: `DashboardsContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/dashboards-common`: `SetHomePinsInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/dashboards-common`: `WIDGET_PANEL_SPEC` (const) is removed; it had no caller.
+  - `@checkstack/dashboards-common`: `WidgetPanelOptions` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/dependency-common`: `AffectedUpstream` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/dependency-common`: `DependencyContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/gitops-common`: `DeletionPolicy` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/gitops-common`: `EntityMetadata` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/gitops-common`: `GitOpsContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/gitops-common`: `KindDeprecation` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/gitops-common`: `KindExample` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/gitops-common`: `KindReference` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/healthcheck-common`: `AssertionCounts` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/healthcheck-common`: `CollectorAssertions` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/healthcheck-common`: `CollectorScriptTestInputDto` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/healthcheck-common`: `CollectorScriptTestResultDto` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/healthcheck-common`: `CreateAndAssignHealthCheck` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/healthcheck-common`: `GetBulkSystemHeartbeatOutput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/healthcheck-common`: `HealthCheckContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/healthcheck-common`: `SystemBinding` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/healthcheck-common`: `TestNowInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/healthcheck-common`: `TimingPhase` (interface) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/healthcheck-common`: `ValidateConfigurationResult` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/healthcheck-common`: `buildRunTimingPhases` (function) is removed; it had no caller.
+  - `@checkstack/healthcheck-common`: `hasGranularTimings` (function) is removed; it had no caller.
+  - `@checkstack/healthcheck-common`: `systemHealthCollapseKey` (const) is removed; it had no caller.
+  - `@checkstack/incident-common`: `BulkIncidentActionStatus` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/incident-common`: `BulkIncidentIdsInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/incident-common`: `BulkResolveIncidentsInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/incident-common`: `DeleteIncidentUpdateInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/incident-common`: `IncidentContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/incident-common`: `IncidentStatusSlot` (const) is removed; it had no caller.
+  - `@checkstack/incident-common`: `LinkIncidentProblemsInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/incident-common`: `ListIncidentsInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/incident-common`: `UnlinkIncidentProblemInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/incident-common`: `incidentHealthOverrideToKind` (function) is removed; it had no caller.
+  - `@checkstack/incident-common`: `incidentSeverityLabelOrRaw` (function) is removed; it had no caller.
+  - `@checkstack/incident-common`: `incidentStatusToKind` (function) is removed; it had no caller.
+  - `@checkstack/integration-common`: `ConnectionSummary` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/integration-common`: `CreateConnectionInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/integration-common`: `IntegrationContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/integration-common`: `UpdateConnectionInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/k8s-events-common`: `K8sEventList` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/k8s-events-common`: `K8sEventsPublicConfig` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/k8s-events-common`: `K8sObjectReference` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/logstream-common`: `ListPatternAlertsInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/logstream-common`: `ListPatternAlertsResult` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/logstream-common`: `ListPatternsAcrossStreams` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/logstream-common`: `ListPatternsAcrossStreamsResult` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/logstream-common`: `ListServiceNames` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/logstream-common`: `LogStreamConfigInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/logstream-common`: `LogStreamId` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/logstream-common`: `LogstreamContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/logstream-common`: `SearchEventsAcrossStreamsResult` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/logstream-common`: `SeverityBucketsAcrossStreams` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/logstream-common`: `SeverityBucketsAcrossStreamsResult` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/logstream-common`: `SeverityPatternOverride` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/maintenance-common`: `BulkCloseMaintenancesInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/maintenance-common`: `BulkMaintenanceActionStatus` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/maintenance-common`: `BulkMaintenanceIdsInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/maintenance-common`: `DeleteMaintenanceUpdateInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/maintenance-common`: `ListMaintenancesInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/maintenance-common`: `MaintenanceContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/maintenance-common`: `MaintenanceStatusSlot` (const) is removed; it had no caller.
+  - `@checkstack/metricstream-common`: `ListLabelKeysResult` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/metricstream-common`: `ListLabelValuesResult` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/metricstream-common`: `ListMetricNamesAcrossStreams` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/metricstream-common`: `ListMetricNamesAcrossStreamsResult` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/metricstream-common`: `ListMetricNamesResult` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/metricstream-common`: `ListMetricSeriesResult` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/metricstream-common`: `MetricStreamConfigInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/metricstream-common`: `MetricstreamContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/navigation-common`: `NavigationContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/notification-backend`: `escapeTelegramMarkdownV2` (function) is removed; it had no caller.
+  - `@checkstack/notification-common`: `CreateTeamChannelInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/notification-common`: `FollowMode` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/notification-common`: `IdentityCoverage` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/notification-common`: `IdentityLoginStatus` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/notification-common`: `IdentityStatus` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/notification-common`: `LinkedChatAccount` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/notification-common`: `NOTIFICATION_COUNT_CHANGED` (const) is removed; it had no caller.
+  - `@checkstack/notification-common`: `NotificationTargetResourceRecord` (interface) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/notification-common`: `RetentionSettings` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/pluginmanager-common`: `PluginManagerContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/problems-common`: `ListProblemsQuery` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/problems-common`: `ProblemEvent` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/problems-common`: `ProblemLink` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/problems-common`: `ProblemRetentionSettings` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/problems-common`: `ProblemsContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/queue-common`: `ListJobsInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/queue-common`: `ListJobsResultDto` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/queue-common`: `QueueContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/queue-common`: `QueueLagStatus` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/queue-common`: `QueueStatsDto` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/queue-common`: `StatsScope` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/queue-common`: `queueLagToKind` (function) is removed; it had no caller.
+  - `@checkstack/satellite-common`: `AuthFailedMessage` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/satellite-common`: `AuthenticateMessage` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/satellite-common`: `AuthenticatedMessage` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/satellite-common`: `CapabilityConfigMessage` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/satellite-common`: `CapabilitySecretResponseMessage` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/satellite-common`: `ConfigSecretsMessage` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/satellite-common`: `ConfigUpdatedMessage` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/satellite-common`: `CreateSatellite` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/satellite-common`: `HeartbeatMessage` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/satellite-common`: `RefreshScriptPackagesMessage` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/satellite-common`: `RequestConfigSecretsMessage` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/satellite-common`: `RequestRunSecretsMessage` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/satellite-common`: `RequestScriptPackageBlobMessage` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/satellite-common`: `RequestScriptPackageManifestMessage` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/satellite-common`: `RunSecretsMessage` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/satellite-common`: `SatelliteContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/satellite-common`: `SatelliteRunResult` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/satellite-common`: `ScriptPackageBlobMessage` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/satellite-common`: `ScriptPackageManifestMessage` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/satellite-common`: `ShutdownMessage` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/satellite-common`: `StrategyErrorMessage` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/script-packages-backend`: `resolveResolutionRootForHost` (function) is removed; it had no caller.
+  - `@checkstack/script-packages-common`: `AuditReport` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/script-packages-common`: `GetPackageVersionsInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/script-packages-common`: `GetPackageVersionsOutput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/script-packages-common`: `PackageTypeFile` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/script-packages-common`: `SCRIPT_PACKAGES_CHANGED_SIGNAL` (const) is removed; it had no caller.
+  - `@checkstack/script-packages-common`: `SandboxPolicyChangedPayload` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/script-packages-common`: `ScopedRegistry` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/script-packages-common`: `ScriptPackagesChangedPayload` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/script-packages-common`: `ScriptPackagesContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/script-packages-common`: `SdkTypesResponse` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/script-packages-common`: `SearchPackagesInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/script-packages-common`: `SearchPackagesOutput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/script-packages-common`: `SetRegistryConfigInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/script-packages-common`: `migrationStatusToKind` (function) is removed; it had no caller.
+  - `@checkstack/secrets-common`: `SecretEnvMapping` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/secrets-common`: `SecretsChangedPayload` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/secrets-common`: `SecretsContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/secrets-common`: `SetBackendConfigInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/secrets-common`: `TestBackendInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/secrets-common`: `TestBackendResult` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/signal-common`: `ClientToServerMessage` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/signal-common`: `SignalChannel` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/slo-common`: `BurnRateThresholds` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/slo-common`: `SloAttributionEntry` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/slo-common`: `SloContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/slo-common`: `deriveSloSignals` (function) is removed; it had no caller.
+  - `@checkstack/status-page-common`: `DividerDto` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/status-page-common`: `StatusPageBlockInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/status-page-common`: `StatusPageLayoutInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/telemetry-common`: `CountAcrossStreams` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/telemetry-common`: `CountAcrossStreamsResult` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/telemetry-common`: `LOG_TO_METRIC_SOURCE_TYPE_ID` (const) is removed; it had no caller.
+  - `@checkstack/telemetry-common`: `LOG_TO_TRACE_SOURCE_TYPE_ID` (const) is removed; it had no caller.
+  - `@checkstack/telemetry-common`: `StreamCountEntry` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/telemetry-common`: `TELEMETRY_RECORD_SCHEMAS` (const) is removed; it had no caller.
+  - `@checkstack/telemetry-common`: `TelemetryContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/telemetry-common`: `TelemetryCounterKind` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/telemetry-common`: `TelemetryMetricType` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/telemetry-common`: `TelemetryPullBatch` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/telemetry-common`: `TelemetryPullStatusEntry` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/telemetry-common`: `TestExistingSource` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/telemetry-common`: `TestSourceConfigInline` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/telemetry-common`: `chunkSystemIdsForStatusLookup` (function) is removed; it had no caller.
+  - `@checkstack/telemetry-common`: `isEmptySignalsFilters` (function) is removed; it had no caller.
+  - `@checkstack/telemetry-common`: `mergeLinkedStreamStatuses` (function) is removed; it had no caller.
+  - `@checkstack/telemetry-common`: `normalizedSpanToWire` (function) is removed; it had no caller.
+  - `@checkstack/theme-common`: `ThemeContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/tips-common`: `DismissedTip` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/tips-common`: `LocalTipId` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/tips-common`: `TipsContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/tips-common`: `WELCOME_MIN_CHAPTERS` (const) is removed; it had no caller.
+  - `@checkstack/tracestream-common`: `GetStreamOverview` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/tracestream-common`: `ListServicesAcrossStreams` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/tracestream-common`: `ListServicesAcrossStreamsResult` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/tracestream-common`: `SatelliteSpanEvent` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/tracestream-common`: `SatelliteTraceBatch` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/tracestream-common`: `SearchTracesAcrossStreamsResult` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/tracestream-common`: `TracestreamContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/triage-common`: `CreateWallLinkInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/triage-common`: `GetMyTasksInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/triage-common`: `SearchWallLinkSystemsInput` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/triage-common`: `TriageContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/triage-common`: `TriageOwnerTeam` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/triage-common`: `WallLinkSystemOption` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/usage-reporting-common`: `UsageReportCategory` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/usage-reporting-common`: `UsageReportingContract` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/usage-reporting-common`: `UsageSection` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/usage-reporting-common` (`./report`): `UsageReportCategory` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+  - `@checkstack/usage-reporting-common` (`./report`): `UsageSection` (type) is removed; it had no importer. Derive the type from its schema (`z.infer<typeof ...Schema>`) or contract where you need it.
+
+- fe5dedc: Declare access with `defineResource` / `defineAccessRule`. The hand-listed `*AccessRules` arrays are gone; the `*Access` and `*ResourceTypes` exports keep their names and values, and every rule id and resource type string is unchanged.
+
+  BREAKING CHANGES:
+
+  - The `<plugin>AccessRules` array exports are removed from every listed package. Register the plugin's resource with `env.registerResource(<plugin>Resource)`, or pass `flattenAccessRules(<plugin>Access)` to `env.registerAccessRules` for plain rules.
+  - The `isDefault` field on access rules is removed; use a `view` capability.
+
+- fe5dedc: `RealUser` declares every field it has. It used to accept any property, so a misspelled `user.accessRule` compiled as `unknown` and read as "not set" in authorization code. The one thing the platform kept in undeclared properties, which token signed a request in, is now the typed field `credential`.
+
+  BREAKING CHANGES:
+
+  - `RealUser` has no index signature. Reading or setting a field it does not declare is a type error, and the user record's other columns (`image`, `emailVerified`, `createdAt`, `updatedAt`) are no longer on the principal.
+  - `principal.viaOAuthToken` is `principal.credential?.kind === "oauth-token"` (with the granted `scopes`), and `principal.personalAccessTokenId` is the `tokenId` of `{ kind: "personal-access-token" }`.
+  - `MCP_WRITE_TOOLS_MARKER` is removed from `@checkstack/auth-common`. Use `writeToolsLevelFromScopes(credential.scopes)`.
+
+- fe5dedc: Add `auth.pickResources`, the caller-scoped search behind every resource picker: resources of one type the caller may `read` or `manage` (global rule or team grant), searched by name a page at a time, plus the state of the ids already selected (a selection the caller can no longer see is reported as not accessible instead of disappearing). auth-frontend renders every `field.resource(...)` field with it, and contributes the users options list.
+
+  BREAKING CHANGES:
+
+  - `AUTH_USER_OPTIONS_RESOLVER` is now a `defineOptionsResolver` reference (id `auth.users`). Reference it in a schema as `"x-options-resolver": AUTH_USER_OPTIONS_RESOLVER.id` or `field.options(AUTH_USER_OPTIONS_RESOLVER)`.
+
+- fe5dedc: A registration-time input-bounds audit replaces the 12 generated per-package `input-bounds.test.ts` files. Every string and array in a contract procedure input must be bounded: the plugin manager checks it at boot in development and test (`validateContractInputBounds`, like `enforceConfigBounds`), `bun run check:input-bounds` runs it over every `*-common` contract and is part of `bun run check`, and `auditContractInputBounds` is exported from `@checkstack/common`. The tests that pin exact limits and defaults (healthcheck, incident, maintenance, slo, anomaly and satellite list windows) stay.
+
+  The audit found about 80 unbounded inputs, now bounded (automation definitions, script test env maps, the plugin install source, notification registration and delivery schedule fields, sandbox network allow list, status page theme, telemetry bindings, link URLs, service-only auth inputs and more). `signal-backend` asks `auth.filterUsersByAccessRule` in chunks of 1000 ids to stay within the new bound.
+
+  BREAKING CHANGES:
+
+  - An input that used to pass with an oversized string or array (for example a link URL over 2000 characters, an automation condition list over 200 entries, a plugin source field over its limit) is rejected with `BAD_REQUEST`. Stored data is not affected: only the contract inputs are validated.
+
+- fe5dedc: Let the owner of an existing account approve a link request themselves with a code.
+
+  When a new LDAP, SAML or GitHub sign-in matches an existing user's email, the "Waiting for approval" page offers "Send me a code". It does so only if that account has a confirmed channel: a verified email that is not a placeholder, or a linked chat account. The code is never sent to an address the identity provider asserted.
+
+  Entering the code in the same browser:
+
+  - connects the sign-in;
+  - signs the user in;
+  - marks the request approved by `owner`;
+  - writes a `link-request-approved-by-owner` identity audit event.
+
+  The browser is identified by the HttpOnly `checkstack_link_flow` cookie, which lasts 30 minutes. Codes come from the platform verification service (purpose `auth.link-identity`): they last 10 minutes and get the service's attempt lock and request limits.
+
+  Every code message offers "This wasn't me" (`/auth/link-requests/:requestId/not-me`). It denies the request, voids the code and records a `link-request-reported-not-me` audit event. Without a confirmed channel, the request waits for an administrator as before.
+
+  Also added:
+
+  - Anonymous procedures `getPendingLinkByCode`, `sendLinkCode` and `confirmLinkCode`, identified only by the flow cookie.
+  - `getMyLinkRequest` and `reportLinkRequestNotMe`, open only to the user the request targets.
+  - Table `auth_account_link_flows`, which stores only hashed tokens.
+  - Extension point `linkCodeChannelExtensionPoint` in `@checkstack/auth-backend`, through which notification channels are contributed.
+  - `linkPendingResponse`, for auth strategies.
+
+  BREAKING CHANGES:
+
+  - `upsertExternalUser` (service) now returns a union on `outcome`:
+    - `{ outcome: "signed-in", userId, created, linked }`, or
+    - `{ outcome: "link-pending", linkFlowToken }`.
+  - A pending link request no longer throws `FORBIDDEN`. Answer it with `linkPendingResponse({ linkFlowToken, baseUrl })` from `@checkstack/auth-backend`, and do not create a session.
+  - A denied request still fails with `FORBIDDEN`.
+
+- fe5dedc: @checkstack/auth-common exports only what a plugin uses. The platform itself is unchanged, and nothing changes for the people who run it.
+
+  BREAKING CHANGES:
+
+  - No longer exported, because no plugin used them: `ACCESS_FACT_PROCEDURES`, `PRIVATE_OBJECT_IDS_CACHE_PREFIX`, `basePresetCapabilityIds`, `levelOfBasePreset`, `mcpOAuthSettingsForm`.
+
+  Plugin authors: run `checkstack-scripts compat`. It lists every import that needs a change. A plugin never imports `/host`. If you miss a name here, open an issue: a name can be added back without a breaking change.
+
+- fe5dedc: A new installation starts with registration off: only administrators create accounts until one turns it on under Settings > Organization > Sign-in > Registration. This also covers the first sign-in through GitHub, LDAP or SAML, and the setup page of such a method says so.
+
+  An installation that already has users and never saved the setting keeps it on. The first start stores that, so an upgrade changes nothing.
+
+  BREAKING CHANGES:
+
+  - The default of `registrationSettings` is `{ allowRegistration: false }`. Automated setups of a new installation that rely on open sign-up call `auth.setRegistrationStatus` first.
+
+- fe5dedc: Checkstack 1.0.0.
+
+  The platform release (`@checkstack/release`, the Docker tag, About page and
+  stamped SDK version) goes from 0.149 to 1.0.0. Every public package takes a
+  major bump for the 1.0 release: packages on 0.x
+  become 1.0.0, and the few packages already past 1.0 move to their next major.
+  From here on the RPC contracts, `*-common` exports, extension points, slots,
+  routes, GitOps kinds and the SDK follow semantic versioning and the API
+  stability policy (per-plugin contract versions at `/api/<plugin>/v<N>/...` and
+  `/rest/<plugin>/v<N>/...`, deprecation before removal, committed API
+  snapshots).
+
+  The breaking changes of this release are listed in the individual changesets
+  and consolidated in the "Upgrading to 1.0" guide
+  (`/checkstack/user-guide/installation/upgrading-to-1-0/`).
+
+  This release fixes three bugs that every 0.x version has. The upgrade repairs
+  what they left behind by itself:
+
+  - With the BullMQ queue, failed background work was tried once and then dropped,
+    and an event several parts of Checkstack waited for reached only one of them.
+  - A secret inside a group of settings could be stored unencrypted and returned
+    when the settings were read (the custom CA certificate of an LDAP sign-in, an
+    early Vault credential, the backup of integration connections).
+  - A plugin that changed its id started with empty tables next to its old data.
+
+  BREAKING CHANGES:
+
+  - Removed packages (no 1.0 release; stop depending on them): `@checkstack/infrastructure-common` and `@checkstack/infrastructure-frontend` are removed. The Queue and cache settings page lives in `@checkstack/queue-frontend` / `@checkstack/cache-frontend` (`/settings/queue-and-cache`); old `/infrastructure/config` URLs redirect.
+
+- fe5dedc: Remove the deprecated flat-rule-list role procedures from the auth v1 contract before 1.0.0 freezes it.
+
+  BREAKING CHANGES:
+
+  - `auth.createRole` is removed from `authContract` (REST, oRPC, SDK and AI tools). Use `createCustomRole` (`basePreset`, `addedCapabilities`, `removedCapabilities`, `extraRules`).
+  - `auth.updateRole` is removed from `authContract`. Use `updateCustomRole`.
+
+- fe5dedc: Harden account linking:
+
+  - **Connect is bound to the browser that started it.** A link intent token alone links nothing. The strategy binds it with the new `bindLinkIntent` service procedure, which checks the starting browser's signed-in session, and passes the bound `{ token, binding }` to `upsertExternalUser`. SAML keeps the binding in an HttpOnly, Secure, SameSite=None cookie between `/saml/login` and the ACS, so SAML Connect needs HTTPS. A Connect never syncs directory roles or profile fields.
+  - **Link approvals respect delegation.** `decideAccountLinkRequests` and `markEmailVerified` refuse (outcome `forbidden`) a target user who holds access rules the caller does not.
+  - **Admin-set passwords are retired.** They are removed, with the user's other sessions signed out, when the user gains an external sign-in: an invite link, a Connect, or roles added by directory sync. A password the user changed themselves is kept, and each removal is audited as `admin-set-password-removed`.
+  - **Email addresses are unique regardless of case.** A migration renames existing case-variant duplicates (audited as `email-deduplicated`) and adds a unique index on `lower(email)`. Lookups are case-insensitive.
+  - **`auth.explainAccess` hides what the caller cannot read.** It no longer names objects or attached systems the caller cannot read.
+
+  BREAKING CHANGES:
+
+  - `upsertExternalUser.linkIntent` is now `{ token, binding }` instead of a token string. Call `bindLinkIntent` with the request's `Cookie` header first.
+  - The outcome enums of `decideAccountLinkRequests` and `markEmailVerified` gain `forbidden`.
+
+- fe5dedc: The remaining fixed-id settings pairs move to `defineSettings`: notification retention, platform registration, MCP OAuth, the health-check notification defaults, the global sandbox default, the secrets backend and Vault configs, and the active queue and cache pointers. Persisted config ids, versions and encrypted secrets are unchanged, so every stored row keeps loading (`scripts/settings-stored-rows.test.ts` loads an old-shape row for each set). Raw `ConfigService` stays only for rows addressed by a dynamic id (per strategy, user or connection).
+
+  - `SettingsService.find(def)` and `findRedacted(def)` return `undefined` for a row that was never saved (`get` still returns the default).
+  - `defineSettings` takes `readScope: "type"` for a read that team-scoped users may use while only a global rule writes; generated redacted outputs keep their defaults.
+  - `toJsonSchema` and `toInputJsonSchema` live in `@checkstack/common` (still re-exported by `@checkstack/backend-api`).
+  - New `SettingsForm` in `@checkstack/ui` renders a plain settings section from the definition (the notification retention and the sign-in registration sections use it).
+
+  BREAKING CHANGES:
+
+  - `auth.getRegistrationSchema` and `notification.getRetentionSchema` are removed; render the form from the settings schema (`SettingsForm`).
+  - `auth.setRegistrationStatus`, `auth.setMcpOAuthSettings`, `notification.setRetentionSettings` and `healthcheck.setPlatformNotificationDefaults` return the saved settings instead of `{ success }` or nothing.
+  - `readGlobalSandboxDefault`, `writeGlobalSandboxDefault` and `createSandboxPolicyService` take `settings` instead of `configService`; `globalSandboxDefaultConfig`, `backendConfigVersioned` and `vaultConfigVersioned` are replaced by `globalSandboxDefaultSettings`, `backendConfigSettings` and `vaultConfigSettings`; `createBackendConfigStore` and `createVaultConfigStore` take `settings`.
+  - `HealthCheckService` takes a `SettingsService` as its fourth constructor argument (was `ConfigService`), and the health-check router option `configService` is now `settings`.
+
+- fe5dedc: 1.0.0 API sweep of the platform packages (auth, secrets, gitops, integration, notification, automation, ai, announcement, queue, cache, script-packages, plugin manager, api-docs).
+
+  Every caller in the repo (frontends, backends, SDK, screenshots, docs, AI guidance) is updated. Public inputs gained `.max` bounds, `.int().min()` counts and `.describe()` text; `meta.ai` is unchanged except where noted.
+
+  BREAKING CHANGES:
+
+  - auth: `accessRules` is renamed `getMyAccessRules` (REST path `/api/auth/getMyAccessRules`).
+  - auth: `deleteUser`, `deleteRole`, `deleteApplication`, `regenerateApplicationSecret` and `deleteTeam` take `{ id }` instead of a bare string.
+  - auth: `getEnabledStrategies` no longer returns the legacy `type` field; use `clientFlow`.
+  - auth: stricter input bounds (ids max 200, names max 100, descriptions max 500, passwords max 1024, relation and access-rule arrays capped).
+  - gitops: removed the deprecated secret proxies `listSecrets`, `createSecret`, `rotateSecret`, `deleteSecret`, `getSecretUsage` and the `gitopsAccess.secret` access rules; use `secrets.*`. Rotating or changing a secret still re-syncs referencing entities through `secretsChangedHook`.
+  - gitops-common: removed the `secret-field` compat re-exports; import them from `@checkstack/secrets-common`.
+  - integration: `getConnection`, `deleteConnection`, `testConnection` take `{ id }` and `updateConnection` takes `id` instead of `connectionId`.
+  - integration: provider info no longer carries `supportedEvents` / `configSchema`; removed the unused webhook subscription, delivery log, event info schemas, signals and status-kind exports from `@checkstack/integration-common`.
+  - announcement: `dismissAnnouncement` takes `{ id }` instead of `{ announcementId }`; stricter title (200) and message (5000) limits.
+  - pluginmanager: `events` is renamed `listEvents`.
+  - notification: removed the unused service procedures `createGroup`, `deleteGroup`, `getGroupSubscribers`, `bulkSubscribe` and the unused schemas for external payloads, preferences and transactional results.
+  - ai: `listConversations` takes an optional `{ limit }` (default and max 100/200) and is now bounded.
+  - cache: `listEntries` default limit 50 (max 200); queue: `listJobs` default limit 50.
+  - api-docs-frontend: removed the deprecated `apiDocsRoutes` re-export; import it from `@checkstack/api-docs-common`.
+  - gitops: `listProvenance` is paginated (`limit` 1-100 default 20, `offset`) and returns `{ items, total, limit, offset }` instead of an array; it gained a `kind` filter, and its input is no longer optional. A new `listSyncedProvenance` (not AI-exposed) returns the synced entries for editor lock indicators, capped at 5000 with a `truncated` flag.
+  - gitops: provider and provenance string fields are bounded (target 500, path pattern 1000, base URL a URL up to 2000, token 4096, sync interval 60-86400 seconds).
+  - integration: `updateConnection` validates the merged config against the provider schema (BAD_REQUEST with per-field issues) and only maps a genuine missing connection to NOT_FOUND; other errors are no longer reported as NOT_FOUND.
+  - notification: `markAsRead` and `deleteNotification` take `id` instead of `notificationId`.
+  - common: shared `ResourceIdSchema` (`z.string().min(1).max(255)`); every id input in the platform contracts now uses it, so ids longer than 255 characters or empty are rejected.
+
+- fe5dedc: One public id schema, and one status vocabulary in the UI kit.
+
+  Every id in a public contract input is now `ResourceIdSchema` from `@checkstack/common` (a non-empty string of at most 255 characters, `MAX_RESOURCE_ID_CHARS`). The per-package id schemas and ad-hoc `.max(200)` / `.max(255)` / `.max(300)` bounds are replaced, and a repo-wide test (`scripts/id-bounds.test.ts`) fails when any contract input accepts an unbounded id. The in-repo frontends move from the removed tone vocabulary to the status model (`StatusKind` / `StatusOrNeutral`) with unchanged visuals.
+
+  BREAKING CHANGES:
+
+  - @checkstack/common: removed `idSchema` and the `Id` type; use `ResourceIdSchema`.
+  - @checkstack/telemetry-common: no longer re-exports `ResourceIdSchema` / `MAX_RESOURCE_ID_CHARS`; import them from `@checkstack/common`.
+  - Every id input (`id`, `ids`, `*Id`, `*Ids`) is limited to 1-255 characters. Where a contract allowed up to 200 characters the limit is loosened to 255; an empty or longer id is rejected with `BAD_REQUEST`.
+  - @checkstack/ui: removed `StatusPillTone`, `pillToneKind` and `StatusTone` (`ok`, `warn`, `down`, `unknown`, `info`). `StatusPill` takes `status: StatusOrNeutral` instead of `tone` (`ok` -> `up`, `warn` -> `degraded`, `down` -> `down`, `unknown` -> `nodata`, `info` -> `neutral`), and a `DataTableFacetOption` colours its pill with `status?: StatusKind`.
+
+- fe5dedc: Auth 1.0 contract freeze: a sign-in method is a registry definition, and a new OAuth or OIDC provider needs no core edit.
+
+  - New `@checkstack/auth-backend-api` holds everything a strategy plugin imports: `AuthStrategy`, `authStrategyExtensionPoint`, `linkCodeChannelExtensionPoint` and its provider types, `runStrategyTest`, `oauthCallbackUrl`, and the helpers `linkPendingResponse`, `redirectToAuthError`, `resolveClientIp`, `trustedProxyHopsFromEnv`. Strategy plugins and notification-backend and triage-backend depend on it instead of `@checkstack/auth-backend`.
+  - `AuthStrategy` extends `RegistryDefinition`: `label`, `description`, `icon`, `order`, `category`, `docsUrl`, `keywords`, `deprecated` and a versioned `config`. Behaviour is declared, never decided by id: `kind` (`local-credential`, `oauth`, `external`), `defaultEnabled`, `requiresManualRegistration`, `supportsLinkIntent`. The platform has no `=== "credential"` branch left; `scripts/auth-strategy-contract.test.ts` guards it.
+  - Generic OAuth/OIDC: `oauth: { protocol: "generic", describe({ config }) }` describes any provider and the platform wires better-auth's generic OAuth plugin for it (sign-in, callback and Connect included).
+  - The client flow and its form fields are declared once in `@checkstack/auth-common` (`AuthClientFlow`, `AuthFormField`, labels are `Text`), served unchanged, and open: a field `type` is a string, a `custom` flow is rendered by a `SignInMethodSlot` filler of the strategy's frontend plugin, and the login page shows a flow it does not know as unavailable.
+  - `setup({ baseUrl })` replaces `setupUrls` (async, returns `{ urls, instructions? }`); new `onConfigChanged` and `dispose`; the strategy registry is an owned registry (a duplicate id throws naming both plugins, an uninstalled plugin's strategy leaves and is disposed). A new strategy id must be qualified `<pluginId>.<id>`; the persisted built-in ids `credential`, `github`, `ldap` and `saml` are unchanged and reserved for their own plugins, so stored configs, accounts and identity-provider callback URLs keep working. Stored configs are read through the strategy's `Versioned` config (the AI dry run now serves `configOf`).
+  - `upsertExternalUser` refuses a `providerId` the calling plugin did not register as an external strategy; `getOwnStrategyConfig` resolves the caller's strategy from the registry (new optional `strategyId`) instead of guessing it from the plugin id.
+  - Link-code delivery: providers have an `id`, channels declare `requiresVerifiedEmail` (the platform no longer special-cases `kind: "email"`), `kind` is an open string, failures are `{ ok: false, code, message? }`, message text is `Text`.
+  - `ResourceResolver.search` returns `{ items, total? }` (every resolver updated) and `auth.searchResources` serves `subtitle`, `icon`, `url`, `archived` and `total`; `ResourceResolver.readAccessRuleId` is `readAccess` (the `AccessRule`).
+  - Better-auth's password account provider id is the constant `PASSWORD_ACCOUNT_PROVIDER_ID` with `isPasswordAccountProvider` in `@checkstack/auth-common`; the platform no longer compares account provider ids to a literal.
+  - Settings search keywords for the sign-in pages are derived from the registered strategies; the static page definitions name no vendor.
+  - `AuthenticationStrategy` is `RequestAuthenticator` and `hostServices.authenticationStrategy` is the typed `hostServices.requestAuthenticator`.
+
+  BREAKING CHANGES:
+
+  - `@checkstack/auth-backend` no longer exports `authStrategyExtensionPoint`, `AuthStrategyExtensionPoint`, `linkCodeChannelExtensionPoint`, the link-code types, `linkPendingResponse`, `redirectToAuthError`, `buildAuthErrorUrl`, `encodeAuthError`, `resolveClientIp`, `trustedProxyHopsFromEnv`, `parseTrustedProxyHops`, `TRUSTED_PROXY_HOPS_ENV` or `authHooks`. Import them from `@checkstack/auth-backend-api` (`authAuditHooks.personalAccessTokenChanged` moved to `@checkstack/auth-common`; `auth.config.reload-requested` is internal). `redirectToAuthError`, `buildAuthErrorUrl` and `encodeAuthError` take one object argument.
+  - `AuthStrategy`, `AuthStrategySetupUrl`, `AuthStrategyRegistry`, `AuthStrategyMigrationChain` and `AuthClientFlow` left `@checkstack/backend-api`. `displayName` is `label`; `configVersion`, `configSchema` and `migrations` are `config: Versioned`; `requiresManualRegistration` is optional (default by `kind`); `kind` is required; the `credential` client flow is removed (a password method is `kind: "local-credential"`); `setupUrls` is `setup`; `adminInstructions` and labels are `Text`.
+  - `auth.getStrategies` and `auth.getEnabledStrategies` serve the shared registry fields: `displayName` is `label`, and every entry has `kind`. The client flow `oauth` carries no `credential` variant; form fields gained `description`, `autocomplete`, `required` and an open `type`. `auth.getOwnStrategyConfig` takes an optional input. `LinkCodeChannel.kind` is an open string.
+  - `LinkCodeChannelProvider` requires an `id`; `LinkCodeDeliveryResult` failures are `{ ok: false, code, message? }`; a channel that must be backed by the verified email declares `requiresVerifiedEmail`.
+  - A third-party strategy id must be `<pluginId>.<id>`; `upsertExternalUser` fails with `FORBIDDEN` for a provider the caller did not register. With no `local-credential` strategy installed, password sign-in is off (it used to default to on).
+  - `ResourceResolver.search` resolves `{ items, total? }` instead of an array; `ResourceResolver.readAccessRuleId` is `readAccess: AccessRule`. `AuthenticationStrategy` and `hostServices.authenticationStrategy` are renamed `RequestAuthenticator` and `hostServices.requestAuthenticator`.
+  - `auth.searchResources` and `auth.searchShareableResources` output items carry optional `subtitle`, `icon`, `url`, `archived` and the response an optional `total` (additive on the wire; accepted with `--accept-breaking` for the renamed strategy DTO fields).
+
+  Stored data is unchanged: strategy ids, config rows, `account.providerId` and identity-provider callback URLs are the same, so no migration is needed.
+
+- fe5dedc: A plugin can show its own logo without a core edit (H12).
+
+  BREAKING CHANGES:
+
+  - New `PluginIcon = IconName | { svg: string } | { url: string }`, `pluginIconSchema`, `sanitizeSvg({ svg })` and `isAllowedIconUrl({ url })` in `@checkstack/common`. `RegistryDefinition.icon`, `registryMetaDtoSchema.icon` and every registry, strategy, provider, kind, flow-node, problem-kind, AI tool and automation outcome `icon` field widen from the closed lucide/brand name (or a bare string) to `PluginIcon`; code that read these fields as an icon NAME must handle `{ svg }` / `{ url }` (render with `DynamicIcon`).
+  - `DynamicIcon` (`@checkstack/ui`) now takes a `PluginIcon`; `{ svg }` is sanitized and rendered inline, `{ url }` as an `<img>`. `ActionCard`, `ConnectorTypePicker`, `ProviderCard` and `ProviderTypeIcon` icon props are `PluginIcon`.
+  - The wire schema of the affected `icon` fields changed from a string to a string-or-object union; `api-snapshots` were regenerated with `--accept-breaking` (RC phase).
+
+- fe5dedc: Slot contracts are frozen for 1.0: slots live in the owning `*-common` package, ordering has one vocabulary, authoring helpers mint ids one way, and options resolvers return pages.
+
+  BREAKING CHANGES:
+
+  - `HealthCheckDiagramSlot`, `HealthCheckDiagramSlotContext`, `TypedAggregatedBucket`, `createDiagramExtensionFactory` and `diagramMatchesStrategy` moved from `@checkstack/healthcheck-frontend` to `@checkstack/healthcheck-common` (no re-export).
+  - `SubjectKindSlot`, `SubjectKindMetadata`, `SubjectKindRenderer`, `FollowDetailsSlot`, `followDetails`, `FollowDetailsMetadata` and `FollowDetailsComponent` moved from `@checkstack/notification-frontend` to `@checkstack/notification-common`. `SubjectKindRenderer.label` is `Text`, its `icon` is a component taking `className`.
+  - `TeamDetailSectionsSlot`, `TeamDetailSectionContext`, `SignInMethodSlot` and `SignInMethodContext` moved from `@checkstack/auth-frontend` to `@checkstack/auth-common`.
+  - Ordering: `priority` is `order` (lower first) in every slot metadata type (`SlotOrdering`); `rank` is `precedence` (higher wins) in `ResultViewerSlot` metadata; `SystemActionMetadata.priority` is split into `order` (menu position) and `precedence` (primary candidate, higher wins). Every metadata type now extends `SlotOrdering`.
+  - `defineStatusWidgetRenderer`, `defineStatusWidgetEditorPart`, `defineDashboardDataSource`, `defineDashboardVisualization`, `defineProblemEvidenceRenderer` and `defineFlowNodeEditor` take `scope: extensionScope(pluginMetadata)` (a local id; the scope prefixes it with the plugin id) instead of `pluginMetadata` / a full id / positional arguments. `defineProblemEvidenceRenderer({ scope, kind, component })` mints `<pluginId>.problem-evidence.<kindId>` (it was `problems.evidence.<kindId>`).
+  - `StatusWidgetManageLink.label` and `DashboardVisualizationMetadata.newPanelTitle` are `Text`.
+  - Options resolvers return `OptionsPage` (`{ items, nextCursor?, truncated? }`) and receive `query`, `cursor`, `limit` and `signal`; the `@checkstack/ui` `OptionsResolver` takes an optional request and may return an array or a page. Pickers search on the server for a partial list and offer "Load more".
+
+### Minor Changes
+
+- fe5dedc: Roles hold capabilities. A role is a base preset (none, viewer, responder, editor) plus added and removed capabilities plus optional raw extra rules; its effective rules are computed from the in-code capability registry and cached on the shared auth cache. The Viewer, Responder, Editor and Admin presets are built in, read-only and computed live. New users, admin-created users and first-time external logins get Viewer (`DEFAULT_ROLE_ID`); the pre-1.0 `users` role is gone.
+
+  Migration `0017_access_model_capabilities` renames the merged access-rule ids in role grants and the disabled-default markers (`auth.users.create.manage` to `auth.users.manage`, `auth.roles.{create,update,delete}.manage` to `auth.roles.manage`, `ai.skill-create.manage` to `ai.skill.manage`, `triage.acknowledgement.manage` to `triage.issues.operate`, `dependency.map.read` to `dependency.dependency.read`, `secrets.secret.use.manage` to `secrets.secret-reference.operate`, `notification.notification.send.manage` to `notification.notification.operate`). A one-time boot conversion (advisory lock plus a durable marker) then expresses every role as capabilities plus leftover rules without changing what it grants, replaces an uncustomized `users` role by Viewer (a customized one is kept as the custom role "Users"), and converts the Anonymous role exactly.
+
+  New API (additive): `getCapabilities`, `previewRoleChange`, `createCustomRole`, `updateCustomRole`, `getReplacedRoles`; `getRoles` also returns `kind`, `basePreset`, `capabilities` and `extraRules`. `createRole` and `updateRole` are deprecated and keep working. New AI tool `auth.proposeRole` with "Designing roles" guidance. `@checkstack/auth-common` exports the role model (`resolveRoleCapabilities`, `validateRoleDraft`, `diffRoleAccess`, `holdsCapability`), the role id constants and `GUEST_ACCESS_PRESETS`. Role changes are checked against what the caller holds, a role you hold cannot be changed, and the last administrator cannot be demoted. The Roles page shows presets as built in and read-only.
+
+- fe5dedc: Roles and access insight UI: a capability-matrix role editor with a diff review before saving, a Guest access page (presets, guest-safe matrix, preview as guest), a per-user access summary on the Users tab, an Access checker page, and an exported `ExplainAccessLink` / `ExplainAccessDialog` for "Why can't I?" links. New users start with Viewer. Adds the `guests` and `checker` settings sections.
+- fe5dedc: The Access checker gives advice that fits who is asked about. Guests cannot hold roles, so for a guest it says to turn the capability on under Guest access (naming the guest goal that includes it) or that it is not guest-safe; roles are told to add the capability to themselves; users and applications are told to give a role that includes it, naming the preset at its level. Summaries use capability names ("Guest access does not include View incidents") instead of raw rule ids; the ids move to an additive `advanced` field on sources, blockers and options, shown under Advanced.
+- fe5dedc: Real names instead of raw plugin ids in the access UI. A plugin's display name is now declared once as `title` on its metadata (`definePluginMetadata`) and flows through `defineCapabilities` (`CapabilityDefinition.pluginTitle`), `auth.getCapabilities` group titles, the Guest access page, the Access checker and AI output, so group headings read "Health checks" and "GitOps" instead of "Healthcheck" and "Gitops". Resource types get a `label` / `labelPlural` on their access rule pair (`accessPair(..., { label })`), served by `auth.getResourceKinds` (`labelPlural` is new and additive), so the team page lists "Health checks" instead of "Healthcheck (healthcheck)". `bun run check:capabilities` reports a plugin with capabilities but no title. The frontend keeps no label map.
+- fe5dedc: Deleting an object no longer leaves team grants behind. A procedure declares `deletes: { resourceType, idParam | resultsKey }` in its contract metadata and `autoAuthMiddleware` releases the grants after the handler succeeds, for every caller (users, applications, other plugins) and for bulk deletes (only ids reported `deleted` or `notFound`). It is declared on the delete procedures of every team-scoped type (systems, groups, environments, incidents, maintenances, health checks, SLOs, dependencies, dashboards, status pages, automations, telemetry sources, trace/log/metric streams, secrets); a conformance test fails when one is forgotten. `AuthService.deleteObjectRelations` is added to the S2S auth interface (mocked in test utils, a no-op in the dev auth fake).
+
+  The auth plugin also sweeps orphan grants at boot and every six hours under an advisory lock: only object types with a registered resolver are examined, only ids the owning plugin did not return are deleted, a resolver that is missing or throws never deletes anything, type-level grants and tuples younger than ten minutes are kept, and a second run finds nothing. Telemetry sources now register a resource resolver. `auth.resolveResourceNames` returns the unknown ids in an additive optional `missing` list, and the team page and the user access sheet show such a grant as "Deleted incident" (type-aware) with a remove button instead of a raw id.
+
+- fe5dedc: The Teams list has a sortable Systems column: `auth.getTeams` returns an additive `systemCount` (systems the team looks after), computed for the whole list in one grouped query. The user access sheet says "Not in any team" (and "No roles") instead of an empty heading. The system header, rail, preview drawer and Systems table now say "Looked after by Test (Editor)" with the team's real role and use "Owned by" only for a team that holds the Owner role (`ownershipPhrase`); the owner badge on groups, environments and secrets follows the same wording.
+- fe5dedc: Add `auth.myAccessibleTypes` (`{ action?: "read" | "manage", objectGrantsOnly?: boolean }`): the resource types the caller holds team grants on at a level, used by the `recordScoped` surface gate. `auth.myManageableTypes` keeps its v1 shape (no input). API snapshots for auth, dashboards and triage are regenerated.
+- fe5dedc: Teams own systems and attached things follow. The relation store evaluates four team roles (viewer, responder, editor, owner) and honours registered inheritance edges everywhere access is decided: `check`, `listAccessibleObjectIds`, `listObjectsForTeams` (new optional `inheritedAction`), `hasAnyTypeGrant`, `myAccessibleTypes`, `myManageableTypes`, `listMyAccessibleResources`, `canCreate` (new optional `parentAction`) and the anonymous private-id set. Everything is computed set-based on read from the shared database with no pod-local cache; the per-type private-id cache is invalidated when a contributor reports a link change or a system's privacy changes. A private system makes what is attached only to private systems private. Sharing (`writeRelation`, `removeRelation`, `setObjectPublic`) now needs the Owner role (or the global manage rule), and making a team owner demotes the previous owner to editor. Creating a child of an inheriting type no longer requires an owning team.
+
+  New API (additive): `explainAccess`, a read tool that explains why a user, application, guest, role or team can or cannot do something (capability, procedure or object action), with sources, blockers and the cheapest fix, plus the "Explaining and changing who can do what" AI guidance. `writeRelation` takes `responder`; relation outputs may return `responder`; `check`, `listAccessibleObjectIds`, `listMyAccessibleResources`, `hasAnyTypeGrant` and `myAccessibleTypes` accept `operate`. The Team access editors treat only Editor and Owner as able to manage.
+
+- fe5dedc: Add `meta.docs` (summary, description, side effects, errors) to procedures so the API reference, OpenAPI document and SDK explain every endpoint.
+- fe5dedc: Permissions and pickers stay complete.
+
+  - A plugin that does not load at one start no longer loses the detailed permissions that roles were given for it. They are only removed when the plugin is uninstalled, and the role can still be edited meanwhile without losing them.
+  - Pickers for systems, health checks and other things show every entry exactly once when you load more, also beyond 500 entries.
+
+- fe5dedc: Connecting an AI tool grants exactly what the approval page shows.
+
+  - **Allow** is available once the page knows what the connection may change. A read-only connection no longer holds permissions to change things, and the page lists what the app gets instead of what it asked for.
+  - An approval that does not name what it allows is refused, and a connection that holds no write level is read-only. An app connected before write levels existed that was granted single permissions by name has to be connected again to change things.
+  - Apps can only be added through the registration that administrators control.
+  - AI tools can no longer be turned on with a plain `http://` address that is not this machine; the message says which address to change. An installation that has them on already starts normally again and logs why AI tools cannot connect.
+
+- fe5dedc: Deleting a user or resetting a password ends every access at once.
+
+  - A user can be deleted whatever they created. API applications they created keep working and move to the administrator who deleted the user; replace the secret of any application whose key that person may still know.
+  - Deleting a user, signing out and resetting or changing a password take effect at once on every pod.
+  - A password reset also revokes personal access tokens and disconnects AI tools.
+  - People who sign in only through a provider such as LDAP, SAML or GitHub can no longer add a password with **Forgot password**, because it would outlive their account at the provider. Administrators can allow it with **Allow password for provider users** under **Settings > Organization > Sign-in > Registration**. Each password added this way is in the identity audit log.
+  - A reset message that cannot be delivered no longer disturbs the backend; the error is logged.
+
+- fe5dedc: LDAP sign-in recognizes people reliably.
+
+  - A person is the same account however they write their name. The **Username attribute** setting now has an effect: its value identifies the person, without regard to letter case. Existing accounts are found and keep working.
+  - A search filter that matches several people refuses the sign-in instead of trying the first one. If your filter is not unique, make it match a unique attribute.
+  - With **Create users when they first sign in** switched off, somebody who already has an account can sign in even when their email address in the directory changed.
+  - The limit on failed sign-ins (LDAP and email) also holds for attempts sent at the same moment. Custom sign-in plugins use `reserveLoginAttempt` and `releaseLoginAttempt` for this; the older procedures still work.
+  - `upsertExternalUser` accepts `createIfMissing` and `previousAccountIds`.
+  - A SAML response is accepted once in every server time zone.
+
+- fe5dedc: Only an administrator can change the settings of an external sign-in method (LDAP, SAML, GitHub or another provider). Somebody with **Manage sign-in settings** can still switch methods on and off.
+
+  Changing the LDAP server URL asks for the bind password again, for a connection test and for a save. A stored password is never sent to a server it was not entered for. The same password can be entered again, and a stored CA certificate is asked for too.
+
+  An administrator can save a sign-in method again when its stored settings can no longer be read, for example after a changed encryption key. The secret has to be entered again.
+
+- fe5dedc: The limits a user sets for a connected app now hold on every route, and an access token can no longer change the account it belongs to.
+
+  - A connected app (OAuth / MCP) may use what your teams give you only as far as the scopes you granted cover it, and its write level (read-only, create and change, everything) applies on the RPC and REST routes as it does over MCP. The administrator's limit is applied on every call.
+  - A connected app that was granted read access only can no longer be treated as allowed to write because it carries no write level.
+  - Your sessions and your tokens can no longer be listed with an access token or by a connected app. The Backstage team sync and the confirmation of Backstage identity matches need a signed-in person too; the previews stay open.
+  - Procedures that change sign-in credentials, the contact address, sessions, tokens, notification channels or the members of a team answer `403` to a personal access token or a connected app. Do these signed in to Checkstack. A script that manages team members needs an application (API key) with the right role. Personal access tokens work as before for everything else.
+  - A connected app opens the MCP server, not the chat of the app, and gets no private live updates.
+
+  For plugin authors: declare `interactiveOnly: true` on a procedure only the person themselves may call (`defineSettings` takes `updateInteractiveOnly`, a hand-written AI tool takes `interactiveOnly`). `context.auth` applies the limits of the token by itself. Code that asks the auth service directly calls `credentialCoversRule`, and an HTTP handler that writes calls `credentialAllowsEffect`, both from `@checkstack/backend-api`.
+
+- fe5dedc: Deleting a private system no longer makes what was attached to it visible. An incident, a maintenance, a health check or anything else that was private only through the system becomes private itself, and the teams of the system keep the role they had on it. If that cannot be stored, the system is not deleted.
+
+  The same now happens when an edit takes something off its last system: a health check that is unassigned, a log, metric or trace stream that is unlinked, or a status page that stops showing any system stays private and keeps its teams. Switch off **Private** in its **Access** section to make it visible.
+
+  A plugin that deletes an object other things are attached to calls the new service procedure `auth.keepChildrenPrivate` first. A plugin whose objects inherit access from a system calls `registration.beforeLinksChange({ id, parentIds })` before an edit that can remove a link.
+
+- fe5dedc: Deleting an application lists what runs as it first (`auth.getApplicationUsage`,
+  and `applicationUsageExtensionPoint` for plugins). An automation with an outcome
+  trigger whose service account was deleted records a failed run instead of doing
+  nothing.
+- fe5dedc: Administrators can disable and enable user accounts. A disabled account cannot
+  sign in by any method, and its sessions, API tokens and connected AI tools stop
+  working at once. They can also see and revoke another user's API tokens. Both
+  are recorded in the identity audit log. `getUsers` leaves disabled accounts out
+  unless `includeDisabled` is set.
+- fe5dedc: Team grants and roles stay consistent. Two changes to one team's role at the
+  same time leave one role, an object keeps one owner, a grant for a team that
+  does not exist is refused, and `writeRelation`, `removeRelation` and
+  `setObjectPublic` no longer accept `*` as an object id. The deletion of a user
+  or a team reaches other plugins even if the instance stops right after: a team
+  deletion is announced by the new `authGrantHooks.teamDeleted` hook.
+- fe5dedc: Add the service procedure `listUsersWithAccessRule({ accessRule, limit })`, which returns the ids of users whose roles grant an access rule. The problems platform uses it to notify admins about platform problems without a follow.
+- fe5dedc: Personal access tokens and the GitOps to Secrets grant migration.
+
+  - New `personal_access_token` table (migration). `Authorization: Bearer ckpat_<id>_<secret>` is accepted on the API and the MCP endpoint, independent of the MCP OAuth toggle. The token acts as its owner with the owner's live roles, rules and teams, so it never holds more than the owner does right now; expired and revoked tokens are rejected.
+  - New procedures `createPersonalAccessToken` (excluded from AI exposure, refused when the request itself uses a PAT or an OAuth token), `listPersonalAccessTokens` and `revokePersonalAccessToken`. Create and revoke emit the `auth.personal-access-token.changed` audit hook.
+  - Settings > Personal > API tokens descriptor (`apiTokensSettingsPage`).
+  - Migration copies every role grant of `gitops.secret.read` / `gitops.secret.manage` to `secrets.secret.read` / `secrets.secret.manage`.
+  - Principals authenticated by an OAuth access token are recognizable, so such a token cannot create another credential (`credential` on `RealUser`).
+
+- fe5dedc: The role editor is now a full page instead of a dialog. **New role** opens `/settings/access/role/new`, **Duplicate** opens it with a copy (`?from=<role id>`) and **Edit** opens `/settings/access/role/<role id>`, each gated by the procedure its save calls (`createCustomRole` / `updateCustomRole`). The page groups the editor into Basics, Starting point (with a preview of what the chosen preset is for and how many capabilities it includes), Capabilities (searchable matrix) and Extra access rules (collapsed unless the role has some), with a sticky save bar that summarizes the role, jumps to a missing name and still opens the diff review before anything is saved. Cancel and leaving with unsaved changes ask first, Ctrl or Cmd + S saves, and a saved role returns to the roles list. Opening a built-in preset offers to duplicate it, the Anonymous role points to Guest access, and an unknown role says so instead of showing an empty form.
+
+  `@checkstack/auth-common`: `accessSettingsPage` declares the `roleCreate` and `roleEdit` sub-routes.
+
+  `@checkstack/ai-backend`: the docs index reflects the updated "Teams and access" page (custom role editor).
+
+  Internal changes: `RoleDialog` (and `RoleDialogMode` / `RoleDialogProps`) is removed from `@checkstack/auth-frontend`, and `RolesTab` no longer takes `accessRulesList`; the editor page loads the access rules itself.
+
+- fe5dedc: Emit a generic `auth.team-grants.changed` hook when a team's grants on objects change.
+
+  - auth-common: new `authGrantHooks.teamGrantsChanged` (`{ teamIds, objectType?, objectIds }`).
+  - auth-backend: `writeRelation`, `removeRelation`, `setOwner` and `deleteTeam` emit it after the write.
+  - catalog-backend: subscribes (work-queue mode) and reports a `teams` target membership change for system and group grants, so automation outcome triggers and conditions targeting teams re-evaluate.
+
+- fe5dedc: The AI analysis step now requires its service account to hold the permission to use the assistant.
+
+  BREAKING CHANGES:
+
+  - A service account that runs `automation.ai_analyze` needs `ai.chat.read`. Accounts of automations that already have such a step are given the role "AI steps in automations" during the upgrade. Give the permission to accounts you set up for this step from now on.
+  - Saving an automation now refuses a step its service account may not run, as it already did for triggers.
+
+- fe5dedc: Identity audit from another plugin (phase P2b).
+
+  - `auth.recordIdentityAuditEvent` (service) appends one identity change to the durable audit trail, so a plugin that changes an identity through its own store (a Backstage admin-mapped link) shows up in `auth.getIdentityAuditLog` with everything else.
+  - Two new audit actions: `channel-identity-vouched` and `channel-identity-disconnected`.
+
+- fe5dedc: The identity audit trail records a directory team sync apply.
+
+  - `@checkstack/auth-common`: the `team-sync-applied` action, written through the existing `auth.recordIdentityAuditEvent` (a Backstage team sync apply appends one entry with the acting admin and what it did).
+  - `@checkstack/auth-frontend`: the audit list labels the new action "Applied a directory team sync".
+
+- fe5dedc: Add the service procedure `listUserIdentityFacts` (callable by the notification plugin only): pages through users with their email, whether it is verified or a directory placeholder, and their sign-in account ids per provider. Personal notification channels use it to match directory entries to people.
+- fe5dedc: Confirm cards of hand-written assistant tools no longer show ids either. "Unknown <thing>" now only means that a record does not exist or you may not see it: records on later pages of a list are found, and a lookup that failed says that the name could not be loaded.
+
+  Additive: `getTeamChannel` reads one team channel, `listPatterns` and `listAccountLinkRequests` accept `ids`, and `ai.names` supports `paging`, `partial` and `$ids`.
+
+- fe5dedc: The AI dry run now validates the opaque plugin configs a contract carries. `integration.createConnection` / `updateConnection`, `notification.updateDeliveryStrategy`, `auth.updateStrategy` and `telemetry.createSource` / `updateSource` mark their config with `registryConfig`, and the owning backends contribute a validator through the new `configRegistryValidatorExtensionPoint` (`@checkstack/backend-api`). A drafted config is checked against the provider, strategy or source type schema before the confirm card, and every issue (unknown type, unknown field, wrong type, out-of-range value) comes back at once with its path and a fix. New exports: `integrationProviderRegistry`, `notificationStrategyRegistry`, `authStrategyRegistry`, `telemetrySourceTypeRegistry`.
+- fe5dedc: Add the service-to-service `enrichUserPrincipal` procedure, which returns a user's current roles, access rules and teams.
+- fe5dedc: Caller-scoped resource pickers for every editor.
+
+  - `auth.pickResources` takes `excludeIds`: ids the form rules out (the edited object, what it already links) are never offered, and are left out on the server before paging so a page is never short.
+  - New `ScopedResourcePicker`, `usePickResourcesSource` and `useResourceNames` in `@checkstack/auth-frontend`: the shared `ResourcePicker` over `auth.pickResources` (read or manage), and name resolution for ids a page already holds without loading every resource.
+  - The Teams grant picker is now the shared `ResourcePicker` UI over the grant searches.
+  - The role editor, its review dialog, team access, team grants, team and application dialogs show validation and save errors inline instead of in toasts.
+
+- fe5dedc: The MCP server settings are rendered by `SettingsForm` from the `mcpOAuthSettings` schema: sections for the server, client registration and tokens, labelled write-tool policies, and duration inputs for the token lifetimes and the registration rate-limit window. Stored values are unchanged. The MCP section deep links now point at `allowDynamicClientRegistration` and `writeTools`.
+- fe5dedc: Export the procedures shared components read, for a slot filler's `reads` / `optionalReads`: `resourceManagedByReads`, `teamOwnershipPickerReads`, `resourceNamesReads` (auth-frontend), `systemBadgeDataReads` (dashboard-frontend) and `tipReads` (tips-frontend). auth-common exports `ACCESS_FACT_PROCEDURES`, the reads the access machinery makes ungated. A guest is refused every signed-in-only procedure, and a procedure without an access rule no longer makes the access check throw.
+- fe5dedc: Home's problem data names things a person can act on.
+
+  - Anomalies: an unconfirmed ("suspicious") anomaly is no longer a triage issue; `getIssues` counts the systems that have one as `earlySignals: { systemCount, href }` (a new optional `earlySignals` on `TriageIssueSource`, matching the silent notification policy). A confirmed anomaly is ONE issue per health check and environment, titled from the metric ("Response time above normal", "3 metrics unusual") with the detail "observed 412 ms vs normal 300 ms", and `since` is when it started. Anomaly problem titles and summaries use the same human label (the stored problem key is unchanged).
+  - `problemHref` on `TriageIssueDraft` / `TriageIssue`: the open problem page of an anomaly or a failing health check, looked up with ONE batched `findActiveMany` per read (new on `ProblemKindHandle`). The link is gated on the problem kind's rule (the anomaly feed rule, the health status rule) instead of `healthcheck.configuration.manage`, so read-only responders get a link.
+  - `parseFieldPath` moves from `@checkstack/anomaly-frontend` to `@checkstack/anomaly-common`, with new helpers for units, direction and headlines.
+  - Health-check issues always carry `since` (the failing-streak reader is now required; the open problem's start fills a gap).
+  - Groups fall back to an editor team when no team owns the system and report `ownerSource: "owner" | "editor" | null`, in one batched read (`auth.getObjectOwners` gains `fallbackToEditors`, and each owner reports its `relation`).
+  - `getIssues.outsideScope: { down, degraded } | null` counts the readable systems that are Down or Degraded outside the requested scope.
+  - Severity `info` is "Watch" in every description and doc.
+
+- fe5dedc: Adopt the `instanceAccess` union and the `listFilter` read scope.
+
+  Every list and search that used the `listKey` post-filter (34 endpoints) now applies the caller's read scope inside its query, so pages and totals count only readable rows. Health-check and dependency bulk reads keyed by system id (`getBulkRunStats`, `getBulkSystemHealthStatus`, `getBulkSystemHeartbeat`, `getBulkSystemHealthMatrix`, `getBulkWarnings`) now authorize on `catalog.system` read instead of a type nobody holds grants on, so team-scoped callers see their systems. Redundant `registerAccessRules` calls are gone (the router registers the rules its contract uses). The scaffold templates use the new API. Rule ids and persisted grants are unchanged.
+
+- fe5dedc: Team channels reach parity with personal channels.
+
+  - Edit a team channel in place (name, address, schedule). A changed address is unverified at once and a fresh code is sent to it, exactly like a new channel; secret fields left blank keep the stored value. `updateTeamChannel` now returns `{ code? }`.
+  - Each team channel has its own schedule: instant, hourly or daily digest, and quiet hours with a critical bypass. Held alerts reuse the personal digest machinery (`notification_digest_items`, the same flush job and decision).
+  - Alerts that offer an Acknowledge button carry it to team channels whose type supports buttons. A click acts as the Checkstack user linked to the clicking chat account; an unlinked click gets a link code bound to (and rate-limited per) the clicker, never per channel.
+  - Team members who are not managers see the Channels and Following cards read-only. `getTeamChannelAccess` returns `canView` next to `canManage`; `auth.isManagerOfTeam` returns `isMember`.
+  - The external-audience fan-out of `notifyFollowers` (status page email subscribers) is deduplicated by idempotency key across pods (`notification_audience_dispatches`).
+  - `notification.proposeTeamChannel` accepts a `schedule` and keeps blank secrets on an edit.
+
+- fe5dedc: The "Waiting for approval" page of an account link request now notices when the request is denied ("This wasn't me" or an administrator) and shows "This request was declined" with a way to start over, instead of waiting forever.
+
+  - `getPendingLinkByCode` returns `{ status: "none", denied: true }` while the browser's link flow is still valid and its request was denied. `denied` is a new optional output field; the existing shapes are unchanged.
+  - "This wasn't me" keeps the browser's link flow (it expires on its own) and clears its open code instead of deleting it, so the waiting browser can read the denial. Sending or confirming a code for a denied request still fails with `no-pending-link`.
+  - The waiting page polls `getPendingLinkByCode` every 5 seconds while the request is pending.
+
+- fe5dedc: MCP write tools are chosen per connection. The admin `writeTools` setting of `ai.mcp-oauth` is now a CEILING (the most any connection may change); on the OAuth consent screen the user picks the level for that one connection, from the levels at or below the ceiling, defaulting to `none` (read-only). The choice is stored with the grant as a write-level scope (`checkstack:write:none`, `checkstack:write:safe`, or `checkstack:write`) and enforced by the MCP server as `min(choice, ceiling)` on tool listing and tool calls. A token issued before this change carries no level scope, reads as `all`, and keeps its previous, ceiling-capped level. `getMcpConnectionInfo` now also returns `writeToolsCeiling`.
+- fe5dedc: A GitHub "Connect" started from an account still on its administrator-set password now lands on the auth error page with a readable reason instead of a raw 403 JSON body.
+
+  better-auth's explicit-link callback does not map a thrown `APIError` body `code` to an error redirect: it answers with the error as-is. The refusal is now shaped as the redirect itself (an `APIError("FOUND")` with its own `Location`, like the waiting-page redirect), sending the browser to the auth error page with the new `bootstrap_connect_refused` code. The error page maps that code to the shared `BOOTSTRAP_CONNECT_REFUSED_MESSAGE`, so the person sees what to do (sign in with that method from the sign-in page) rather than a JSON blob.
+
+  Every other `APIError` the account-linking hook throws now carries a body `code` too, so none of them can surface as raw JSON.
+
+- fe5dedc: Add the service-to-service auth procedures `listObjectsForTeams` (object ids a set of teams holds a viewer, editor or owner relation on) and `getObjectOwners` (owning teams per object), both read from the existing `relation_tuple` store. catalog-backend uses them to contribute the triage "My teams" scope (systems my teams own or edit) and the triage system directory (system names, links and owning team).
+
+  State and scale: both procedures query the shared relation-tuple table; nothing is cached pod-locally.
+
+- fe5dedc: Personal and organization settings pages for auth, secrets and appearance.
+
+  - Auth: Profile and API tokens (Personal), Teams and access (Teams, Users, Roles, API keys tabs) and Sign-in (strategies, registration, MCP server) (Organization). `/auth/settings?tab=*` redirects to the matching section via `authLegacyRedirects`.
+  - Secrets: one list with used-by chips, owner team, rotation status with a due filter (`?filter=`), a used-by filter (`?usedBy=`), mark rotated, rotation policy, and delete that lists the references and asks before force-deleting a secret still in use.
+  - Appearance (`/settings/appearance`): theme, density and motion; the tips plugin contributes "Show tips again".
+
+  Upgrade notes (not a breaking change to any package API):
+
+  - `AuthSettingsPage` and `TeamsPage` were replaced by `AccessSettingsPage` and `SignInSettingsPage`; the theme and tips user-menu toggle items were removed in favour of the Appearance page.
+
+- fe5dedc: Migrate to the single `Gate`, synthesized settings routes and typed route placement (route ids, paths and legacy redirects are unchanged; some settings pages gain a `:section` deep-link route).
+- fe5dedc: Information architecture as data: flat-noun URLs, IA placement on every route,
+  and permanent client-side redirects from the old URLs.
+
+  - `createRoutes(pluginId, routes, { mount })` accepts `RouteSpec` entries
+    (`{ path, ia, legacy }`). Every `RouteDefinition` now carries `fullPath`
+    (the mounted path), `ia` and `legacy`; `resolveRoute` returns `fullPath`.
+    New `mergeRoutes`, `IaNodes`, `IA_LEVEL1`, `IA_SETTINGS`,
+    `IA_SETTINGS_SECTIONS` and `RESERVED_MOUNTS` in `@checkstack/common`.
+  - The plugin registry builds the IA tree, throws a `RouteConflictError` on
+    duplicate paths or shadowing legacy paths, and registers a `replace`
+    redirect (query and hash preserved) for every legacy path and every
+    `FrontendPlugin.redirects` entry.
+  - The sidebar groups entries by IA node (Systems, Monitors, Incidents,
+    Explore, Automations, Settings: Personal / Organization / Platform) and
+    highlights the nearest listed IA ancestor of the current page.
+  - New `bun run check:ia` audit (also in CI) and `.claude/rules/ia-placement.md`.
+  - Read-only users can open the health-check index (`/health-checks`).
+  - Stream plugins and the notification OAuth callback resolve their URLs from
+    route definitions instead of hard-coded paths.
+
+  BREAKING CHANGES:
+
+  - Most app URLs moved. Examples: `/catalog/` -> `/systems`,
+    `/catalog/system/:id` -> `/systems/:id`, `/healthcheck/config` ->
+    `/health-checks`, `/incident/` -> `/incidents`, `/slo/` -> `/slos`,
+    `/automation/` -> `/automations`, `/ai/chat` -> `/assistant`,
+    `/auth/settings` -> `/settings/access`, `/notification/settings` ->
+    `/settings/notifications`, `/logstream/` -> `/signals/logs/streams`, and
+    every admin page under `/settings/<page>`. Old URLs redirect, but code that
+    compares `location.pathname` against hard-coded old paths must switch to
+    `resolveRoute`.
+  - `NavEntry` lost `group`, `label` and `order`; placement comes from
+    `RouteSpec.ia`. `NAV_GROUP_ORDER` and `NAV_GROUPS_COLLAPSED_BY_DEFAULT` were
+    removed and `NavGroups` is deprecated. A built plugin that still sets
+    `nav.group` is mapped to an IA node at runtime with a warning.
+  - `PluginRoute.title` and `PluginRoute.standalone` are deprecated (use
+    `ia.label` and `chrome: "none"`).
+  - `createRoutes` throws when a plugin mounts outside its default
+    `/<pluginId>` or a reserved noun listed for it.
+  - `@checkstack/queue-common`: `queueRoutes.routes.config` is removed. The queue
+    page is `queueRoutes.routes.settings` / `settingsSection`
+    (`/settings/queue-and-cache`, `/settings/queue-and-cache/:section`); the old
+    `/infrastructure/config?tab=*` URLs redirect.
+  - `about-frontend` and `api-docs-frontend` routes moved to
+    `@checkstack/about-common` / `@checkstack/api-docs-common` (the frontend
+    re-exports are deprecated).
+  - The plugin scaffold template places new plugins under Settings: Platform.
+
+  See the "Migrating a plugin to IA routes" developer guide page.
+
+- fe5dedc: Adopts the required plugin titles, access rule labels, automation categories, collector instance nouns and required problem stories (see the BREAKING CHANGES changeset `problem-story-required-names`): every plugin declares a title, a resource label and (where it contributes problems) a story on each bad report, and health-check stories name their entries in the collector's own noun. Stream health checks link to their stream from the problem story.
+- fe5dedc: Team members see the pages and commands their team role allows.
+
+  - A page, menu entry or settings section now opens for every team role that may use it: a Viewer sees pages that only read, a Responder pages that operate. Before, only Editors and Owners did, although the server already allowed the calls.
+  - Someone who may edit one object is no longer offered to create new ones when their team may not; the server refused that already.
+  - The command palette offers a command when its page opens for you, also through a team. Before, it looked at global access only.
+  - When the access service does not answer, a check for "any team access" fails instead of passing.
+  - The "You can call" filter of the API reference no longer lists create calls for a team that may only edit.
+
+  For plugin authors: `signalService.sendToAuthorizedUsers` takes `resourceId`. With it the signal goes to exactly the people who may read that object, team roles and private objects included.
+
+  BREAKING CHANGES:
+
+  - `CommandDefinition` and search results take `gate` (a `Gate`, usually the one of the page the command opens) instead of `requiredAccessRules` and `manageCapability`. `filterByAccessRules` is removed, and a result no longer tells the browser which rules it needs.
+  - `GatePrincipal.manageableTypes` is replaced by `teamGrants` (`{ read, operate, manage, create }`), built with `teamGrantTypes(...)`. `auth.myTeamGrantTypes` returns the caller's.
+  - A `{ procedure }` gate on a `create` procedure passes only for a creator grant, the declared parent or a declared sibling type. Give a page that also edits `{ any: [{ procedure: create }, { procedure: update }] }`.
+  - `sendToAuthorizedUsers` no longer takes `pluginMetadata`.
+  - `teamPersona({ roles })` in the frontend test kit sets the role a team holds.
+
+- fe5dedc: Admin screens say what things are, not how they are stored.
+
+  - The Plugins and About pages list features by their readable title, with package names and versions behind a disclosure. A new test fails if a package name or "monorepo" shows outside it.
+  - Secret detail validates the name before any request and shows "not found" for an invalid one. Secrets, backend setup and the phone layout use plain words.
+  - The offline bundle dedupes artifacts, shows the owning feature, a readable size and a title for every row.
+  - MCP settings, sessions, users, roles, teams, applications and sign-in copy are plain language. The sessions list is capped, people cannot be given the Applications role, and AI agent setup explains itself when MCP is off.
+  - GitOps provenance shows entity titles and kinds (new nullable `entityTitle` column, backfilled on the next sync) and plain deletion-policy labels.
+  - The command palette uses each page's own icon, hides repeated context and hides keyboard hints on touch screens.
+  - Password fields get a show/hide toggle. Appearance motion and settings section links behave consistently.
+
+- fe5dedc: An optional secret that was never saved no longer reads as "stored" on an edit page. Each read view now lists the secret fields that really hold a value, and only those are kept when a secret input is left blank. `@checkstack/backend-api` exports `storedSecretFieldsOf`.
+
+  Contract additions: `storedSecretFields` is a new field on the integration connection view, on `getDeliveryStrategies`, on `getStrategies` (sign-in methods) and on the storage adapter info; `storedAddressSecretFields` is new and required on a team channel.
+
+- fe5dedc: Every AI tool now has a REQUIRED, plugin-written human title, and the platform no longer guesses a tool's name from its id.
+
+  `ai.title` is required on every contract `ai` exposure (`AiReadTool` and `AiWriteTool`), `AiTool.title` and `AiToolDescriptor.title` are required, and every shipped tool (638 projected from contracts, 33 hand-authored) now names itself ("List systems", "Search documentation", "Propose a health check"). The chat status line, the confirm and applied cards and the MCP `title` show it. The chat resolves titles through the new `getToolTitles` read, and a tool the registry no longer knows (an old stored conversation) shows as "Unknown tool", never its id. Stored conversations still render.
+
+  `bun run check:ai-surface` and `scripts/display-name-required.test.ts` now fail on a tool with an empty title, a title that is just the id (or the id read as words), an identifier-looking title, or a title another tool already uses.
+
+  BREAKING CHANGES:
+
+  - `title` is required on `ai: { effect, ... }` (read, mutate and destructive tools) in every contract, on `AiTool` / `RegisteredAiTool`, and on `AiToolDescriptor`.
+  - `defineSettings({ ai })` takes `{ get: { title, description }, update: { title, description } }` instead of two description strings.
+  - ai-backend: `humanizeToolName` is removed; `describeMcpTool` uses the tool's own title.
+  - ai-frontend: the id-to-label tables (`toolActivityLabel`, `KNOWN_LABELS`, `ACTION_VERBS`) are removed; `ConfirmCardView` and `AppliedCardView` take a required `toolTitle`.
+  - ai-common: new `getToolTitles` RPC (`ai.chat.use`).
+
+- fe5dedc: People who may respond to a team's systems now find those systems when they report an incident. The form offered only systems they could manage, although saving accepts both.
+
+  `auth.pickResources` and `ScopedResourcePicker` accept `action: "operate"`.
+
+- fe5dedc: Administrators are told in the app what an upgrade changed for their instance. A single line appears once after the upgrade and leads to the list under Settings > Platform > Updates, section "What changed". Each administrator dismisses it for themselves. Only what affects the instance is listed, and an entry that needs a change in another system, such as an identity provider that sends a new identity at every SAML sign-in, says exactly which.
+
+  - New package `@checkstack/updates-backend-api` with `upgradeNoticeExtensionPoint`: a plugin contributes an entry with the release that made the change, a title, a text, a link and an optional condition.
+  - New procedure `updates.getUpgradeSummary` (platform administrators).
+  - An instance that was installed on a 1.0 candidate is told only what needs an action, not how 0.x behaved. The new service procedure `auth.hasPeopleFromBeforeAccessModel` tells the two apart.
+
+- fe5dedc: Settings show only what you can change. Organization and Platform settings pages (Teams and access, Secrets, Integrations, GitOps, Telemetry and its stream sections, Queue and cache, Plugins, Satellites, Script packages) now appear in the settings menu, settings search, the command palette, `command.findSettings`, the sidebar and the route guard only for a person who can change something on them: the manage-level rule (or `operate` for a GitOps sync) or a team capability (owner, editor or creator grant, team manager). Read-only callers such as a Viewer no longer see them, and every signed-in user no longer sees Secrets. Opening such a URL shows the standard "Access denied" state with one line saying who can change it, derived from the gate. Read rules and read procedures are unchanged, so secret pickers, integration pickers and sync status keep working.
+
+  - `@checkstack/common`: new `managesAnyTeam` gate clause and principal fact, and `auditSettingsChangeGates` (run by `bun run check:manage-capabilities`) that fails on a read-level, member-level or open gate on an Organization or Platform section.
+  - `@checkstack/auth-common`: `getMyAccessRules` also returns `managesAnyTeam`, `getMyTeams` also returns `managedTeams`, and a new service-only `isTeamManager` procedure lets the command palette and agents use the same team-manager gate. Teams and access is gated on managing a team instead of membership. Profile gains a read-only "Your teams" section listing the person's teams and role in each.
+  - `@checkstack/command-backend`: the settings principal includes `managesAnyTeam` so `findSettings` and palette settings results match the UI.
+  - `@checkstack/frontend-api`: `NavVisibilityContext` and `isNavEntryVisible` carry `managesAnyTeam`.
+  - Welcome tour: telemetry and GitOps steps that opened a settings page are now offered at the level that can change it.
+  - `@checkstack/common`: `describeWhoCanChange` and `describeWhoCanChangeRoute` derive that line from a settings gate or a route guard (global rule, team capability or procedure gate).
+  - `@checkstack/ui`: `AccessDenied` takes an optional `hint` line; new stories for `SchemaTree`, `TimeZoneBoundary`, `CaptionWithDelimiters` and the hinted denied state.
+
+- fe5dedc: Sign-in methods get a setup page each. Settings > Sign-in > Sign-in strategies is now a list of compact rows (icon, name, Enabled / Disabled / Not configured badge, how many accounts signed in with it, and a Set up or Edit link) instead of expandable cards with long inline forms. Each method opens `/settings/sign-in/strategy/<id>`, built on the shared connector setup kit: a collapsible "Before you start" section with the method's setup steps and the URLs to register at the identity provider (GitHub callback URL, SAML ACS and metadata URLs) with copy buttons, the method's settings in sections, a Test section and a Status switch that explains a disabled method cannot be used to sign in. Saving still refuses a change that would leave no administrator with a working sign-in method, and says so in full next to the Status switch.
+
+  - `@checkstack/auth-common`: new `auth.testStrategy({ id, config? })` procedure returning `{ ok, message, details?, durationMs? }`. It tests a DRAFT configuration without saving it (a blank secret uses the stored one) and has the same authorization as `auth.updateStrategy` (`auth.strategies` manage, global). `auth.getStrategies` now also returns `userCount` (one grouped query), `setupUrls` and `testable` per strategy. New settings sub-route `strategyEdit`.
+  - `@checkstack/backend-api`: `AuthStrategy` gains optional `test({ config })` (check a draft against the real system; resolve `ok: false` for a transport or handshake failure) and `setupUrls({ baseUrl })` (the URLs to register at the identity provider), plus the `AuthStrategyTestResult` and `AuthStrategySetupUrl` types.
+  - `@checkstack/auth-ldap-backend`: the test connects, binds with the service account and runs the user search once, reporting how many entries matched (never their data). Entry point: `testLdapConfig`.
+  - `@checkstack/auth-saml-backend`: the test fetches the IdP metadata URL fresh (or parses the pasted metadata, or checks the manual URL and certificate) and reports the entity ID and signing certificate expiry; an expired certificate fails. The ACS URL now comes from one shared helper used by the sign-in and the setup page. Entry point: `testSamlConfig`.
+  - `@checkstack/auth-github-backend`: the test checks the client ID and secret format only and says so (GitHub cannot verify them without a sign-in). Entry point: `testGithubConfig`.
+  - `@checkstack/ui`: `useConnectorSetup` / `ConnectorSetupLayout` accept `leadSections` and a `lead` slot for sections that come before the schema's (such as "Before you start").
+  - `@checkstack/auth-frontend`: the old expandable `AuthStrategyCard` is removed. It was an internal component, not part of the package's public API.
+
+- fe5dedc: The SLO health check picker offers only the checks assigned to the picked system.
+
+  - `field.resource` takes `within: "<sibling field>"`: the picker then lists only the children of the resource picked in that field, through the type's inheritance edge, and nothing until one is picked. `defineForm` rejects a `within` that names an unknown field or the field itself.
+  - `auth.pickResources` accepts an optional `withinParentIds` input that narrows the caller-scoped result to the children of those parents.
+  - `ScopedResourcePicker` takes a `withinParentIds` prop.
+  - `slo.createObjective` and the SLO GitOps kind reject a health check that is not assigned to the objective's system with a clear error. Before, any check id was accepted.
+
+- fe5dedc: Team read checks for notification delivery. `auth.filterTeamReadable` returns the objects a team can read through its grants, inherited links and public objects (never through one of its members), and `auth.filterTeamsVouchedByManagers` returns the teams with a current manager who holds a rule. `auth.isManagerOfTeam` also returns the team's name. Results are cached on the shared cache and invalidated on every grant, membership and role change.
+- fe5dedc: Add `getTeamCoverage` (what a team inherits through its systems) and `searchShareableResources` (type-ahead over resources the caller may share) to the auth contract, for the team page and the system Access section. Both are additive.
+- fe5dedc: The last administrator can no longer be deleted or lose the Admin role, whoever it is. The server checks it in the same transaction as the change, so two requests at the same time cannot remove both of the last two.
+
+  The texts of roles, access answers and the API reference say "for everyone whose role allows it" instead of "global permission", and `aiToolsSettingsPage` describes the new settings page "AI tools".
+
+- fe5dedc: A link can no longer put its own words on the sign-in error page. `redirectToAuthError` sends only a fixed code in the address. The message travels in a cookie that lives for one minute, and the page shows it once.
+
+  - Somebody who signs in with GitHub for the first time while registration is off now sees the error page instead of raw JSON.
+  - Sign up, setup and every other form with a new password mark the missing password rules on the first attempt, also when another field is empty.
+
+  BREAKING CHANGES:
+
+  - `buildAuthErrorUrl` and `encodeAuthError` are gone from `@checkstack/auth-backend-api`. Return `redirectToAuthError({ message })` instead. If you copy it into another response, copy its `Set-Cookie` header too.
+
+- fe5dedc: A sign-in method itself decides whether it is set up, like a notification channel does. A strategy can declare `isConfigured({ config })`, and `auth.getStrategies` returns the answer as `configured`. The list of sign-in methods no longer guesses from the filled-in fields: LDAP with only its example server, SAML without an identity provider and GitHub without its app count as "Not set up", even when they are switched on.
+
+  Refused LDAP sign-ins now say "Username or password is not right." and the setup and sign-up refusals of the server say what to do next.
+
+- fe5dedc: `myAccessibleTypes` takes an optional `actions` list and returns `byAction`, so the tour reads every action in one request instead of three.
+- fe5dedc: Guest presets carry `extraRules` next to `capabilityIds`: "Published pages only" is exactly what a new instance opens (public dashboards without the systems), and every preset keeps published pages, public dashboards and wall screens open. `getCapabilities` returns `extraRules` for each guest preset.
+
+  New `describeRuleAccess` (what a set of access rules opens, by capability), `grantSameAccess` and `coverRulesWithCapabilities`.
+
+- fe5dedc: Add the welcome tour: a per-person side panel of short chapters that say what the signed-in user can do, with a Home welcome card, a "new for you" prompt for features that became usable for them, a Help menu entry and assistant support (`tour.listMyChapters`). Every verdict (chapters, steps, actions) is derived from the contract and includes team-scoped access (team grants, creator grants, system inheritance), not just global rules. Each plugin contributes its own chapter; `check:tour` fails CI when a listed route has none. Replaces the Getting started checklist on Home with a First steps chapter.
+- fe5dedc: A connected app can change things with only the rules it names. It asks for `checkstack:level:safe` or
+  `checkstack:level:all` together with its rules (for example `catalog.system.manage`). Before, every level that allowed
+  changes also stood for every rule, so an app that asked for a few rules only got a read-only connection. The consent
+  page and the list of connected apps say that such an app is limited to what it named.
+
+### Patch Changes
+
+- fe5dedc: Every hand-written copy of the access-rule check now uses the shared `isRuleGranted`, so holding a higher level of a rule (for example `foo.bar.manage`) satisfies the lower ones (`foo.bar.read`) everywhere: delegation and service-account bind checks (a caller holding `x.manage` may hand out `x.read`), command search and guest commands, automation run-as checks, health check, secrets, dashboards, telemetry sink, navigation, usage-reporting and notification-strategy gates.
+- fe5dedc: Follow the new names of the plugin contracts
+
+  Built-in plugins register with the final names of the 1.0 contracts. Nothing changes for operators: ids, stored data and the API stay the same.
+
+- fe5dedc: Confirm cards show the fields a change clears.
+
+  A field that is set to nothing (an empty role list, a cleared description) now appears as "None" instead of being left out. The cards for changing a user's roles and an application show the roles before and after.
+
+- fe5dedc: The assistant asks before it tests something or takes something away.
+
+  - Tools that contact an address you did not configure, or that run code the assistant wrote, are no longer "reads" that run without a question: trying a health check draft, testing a connection, a sign-in method, a phone provider or a telemetry source, probing a URL and testing a script now show a card in approve mode. The assistant reads the outcome after you approve and continues with your question.
+  - A health check test that uses a stored secret, runs a script or tries a change to a saved check always needs your yes, also in auto mode.
+  - Changes that delete data, take access away or install code always need your yes, for example replacing a user's roles, shortening how long data is kept, installing a plugin or a script package, and replacing a secret's value. They are not available to unattended AI actions or to MCP connections limited to "Create and change".
+  - Plugin authors can mark single inputs of a tool this way with `destructiveWhen` on the `ai` metadata, built with `whenInput` from `@checkstack/common`; `aiCallEffect` gives the effect of one call. `defineSettings` accepts an `effect` for its update tool.
+  - An AI action in an automation no longer has the "Probe a URL" tool.
+
+- fe5dedc: A private resource always keeps a team that can open it. Deleting a team, or removing it from a resource, is refused while it is the only team that can open something private, and the message names what would be lost. Give another team access, or make it visible to everyone, and try again. Removing the last team in the **Access** section of a resource still ends its privacy first. If the team cannot be removed after that, the resource is private again.
+- fe5dedc: Migrate to the typed-object foundation helpers (`emitHook`, `onHook`, `eventBus`, `signalService`, `notFound`, `withScopedTransaction`, `rpcClientAs`, `withConfigMeta`, worker `enqueue`/`handler`) and the bound `coreServices.eventBus`; integration frontends no longer read `hasConnectionSchema`.
+- fe5dedc: The assistant's confirm cards name records instead of showing their ids. This covers every write tool: a missing record, or one you may not read, reads "Unknown <thing>". Incidents are named by reference and title, also in pickers and team grants.
+
+  A plugin can declare `ai.names` on a write procedure for id fields the platform cannot name by itself.
+
+- fe5dedc: The package has a README and a description on npm, and says whether plugin authors compile against it. CI reports a changed signature of every such package.
+- fe5dedc: Secrets, tokens and URLs are "replaced" everywhere; "rotate" is gone from messages and API descriptions. A refusal to use a secret names the permission as it is called on the role page and says who can help. `@checkstack/secrets-common` exports `SECRET_USE_PERMISSION_NAME` and `secretUseHint` for that text.
+- fe5dedc: `getUserById` is also callable by the `oncall` plugin (service scope), which resolves display names of the people on call.
+- fe5dedc: `listUserIdentityFacts` is also callable by the `oncall` plugin (service scope), which matches the people of an external on-call schedule (GoAlert, ...) to Checkstack users by verified email only.
+- fe5dedc: Backstage link P6 fixes: the annotation-link reporter, the identity-mapping
+  service scope, the home-widget identity resolution and the link-source
+  allow-list.
+
+  - `auth.listUserIdentityFacts` now admits the `backstage` service, and a scope
+    refusal is no longer swallowed as "no accounts" (a refusal surfaces loudly).
+  - The Backstage backend reports every entity carrying `checkstack.dev/system-id`
+    as an annotation link, on a schedule and after every catalog sync; systems an
+    import created get an `imported` provenance link. The provenance read pages
+    with the pagination contract's maximum (100) instead of asking for 500 in one
+    request, which the contract rejected at runtime so the post-sync hook stored no
+    imported link. A `home` widget resolves the
+    viewer's "my systems" from their Checkstack identity (the systems their teams
+    own or edit, plus the systems they follow, intersected with what they can
+    read) instead of a non-existent link on their user entity ref.
+  - The automatic post-sync team sync writes a `team-sync-applied` identity audit
+    entry with the `service:backstage` actor, exactly like the manual apply.
+  - `confirmIdentityMapping` re-runs the plan and drops a match the matcher would
+    call ambiguous, so "ambiguous never links" holds at write time.
+  - A link location and its rendered source URL are scheme-checked
+    (`http`/`https`/`mailto`) at write and at render.
+  - `backstageIdentityAuditEntrySchema` (dead, with an action enum that did not
+    match the real audit actions) is removed.
+
+- fe5dedc: Second admin polish pass.
+
+  - Auth pages (sign in, register, reset, consent, errors) share one card heading; sign-in errors say it once.
+  - Team members have text actions ("Make manager", "Remove") and the list grows instead of scrolling; role editor summary and capability order read better.
+  - Announcement dates use the shared picker; the list columns carry text beside their icons.
+  - Queue jobs show a readable queue name instead of a truncated id; the memory queue's test-only delay setting is advanced and plainly worded.
+  - Storage, outbound network, usage reporting, plugin install and satellite pages lose deployment jargon and duplicate text.
+
+- fe5dedc: A password an administrator set for a new user can no longer turn into the real person's access. The account stays in a bootstrap state (`user.admin_set_password`) until the real person takes it over: an invite's first external sign-in, an approved link request (by an administrator or by the owner with a code), or directory role sync adding roles. The takeover revokes every credential the account had: the password and other sign-in methods, every session, personal access tokens, OAuth grants, and OAuth clients the account registered. Changing or resetting the password no longer ends the bootstrap state, a bootstrap session cannot Connect another sign-in method, and owner code approval for such an account only goes to its verified email. Migration 0021 marks users invited before this release (an invite with a password) as bootstrap accounts; 0022 drops the old fingerprint column.
+- fe5dedc: Welcome tour: chapter levels are cumulative (higher levels add steps and keep the core purpose), the level badge is replaced by "You can view" only for read-only access, First steps detects an established instance (assigned check, connected channel) and leaves the Home card once done, the progress counter counts every step, "Open it" is dropped when the action goes to the same page, and the right-hand panel is full width on narrow screens.
+- fe5dedc: The tour finds every menu entry it points at, also while you are in Settings, where the Settings list stands in the place of the main menu. A chapter opens at its first step, and the panel scrolls the active step into view. Each step has one button, and only the one to do next is highlighted. The list starts with the chapters that fit you best; the rest is under "All chapters". The steps use plain words. The checklist on Home stays away while it is not known what is done.
+
+  New in `@checkstack/frontend-api`: `PANEL_SCROLL_ATTRIBUTE`, which marks the scroll area of the right panel.
+
+- fe5dedc: Times, durations, file sizes and names read the same on every page: "5 min ago", "1 min 30 s", "12.4 MB", the 12 or 24 hour clock of the viewer. Every background job of the platform has a readable name in the job table, and every kind of thing has a proper plural.
+- fe5dedc: Every extension point declares a description and the version it appeared in (`since`), so the extension catalog, the API report and the plugin manager can show them.
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+  - @checkstack/frontend-api@1.0.0
+  - @checkstack/common@1.0.0
+  - @checkstack/tips-common@1.0.0
+
 ## 0.21.0
 
 ### Minor Changes

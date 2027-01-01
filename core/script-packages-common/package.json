@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/script-packages-common",
-  "version": "0.5.0",
+  "version": "1.0.0",
   "description": "Contract of script packages: the npm packages scripts may use, and the sandbox policy.",
   "license": "Elastic-2.0",
   "type": "module",

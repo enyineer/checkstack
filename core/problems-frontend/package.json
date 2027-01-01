@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/problems-frontend",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "description": "Problems pages: the permalink page, the reusable problems list and the retention settings",
   "license": "Elastic-2.0",
   "type": "module",

@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/command-common",
-  "version": "0.4.2",
+  "version": "1.0.0",
   "description": "Contract of the command palette: commands, search results and page search.",
   "license": "Elastic-2.0",
   "type": "module",

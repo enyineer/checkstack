@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/triage-common",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "description": "Contract of triage: what needs attention, tasks, snoozes and wall screens.",
   "license": "Elastic-2.0",
   "type": "module",

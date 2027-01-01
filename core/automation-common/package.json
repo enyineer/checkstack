@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/automation-common",
-  "version": "0.12.1",
+  "version": "1.0.0",
   "description": "Contract of automations: the definition format, runs, triggers, actions and templates.",
   "license": "Elastic-2.0",
   "type": "module",

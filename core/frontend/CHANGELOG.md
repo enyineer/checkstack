@@ -1,5 +1,1358 @@
 # @checkstack/frontend
 
+## 1.0.0
+
+### Major Changes
+
+- fe5dedc: Porcelain redesign: Checkstack has a new look and a new navigation.
+
+  BREAKING CHANGES:
+
+  - The interface is redesigned in place: a flat, token-based visual language (`@checkstack/ui` 2.0.0), a new sidebar (Home, Systems, Monitors, Incidents, Explore, Automations, with Settings pinned at the bottom), a top bar with search, the environment picker, the Assistant and notifications, and breadcrumbs on every page. There is no switch back to the old interface.
+  - Pages moved to flat-noun URLs (`/systems`, `/health-checks`, `/incidents`, `/settings/...`). Every old URL redirects to its new location, so bookmarks and links in notifications keep working, with one redirect hop.
+  - All configuration lives under Settings, grouped as Personal, Organization and Platform.
+  - Each system has its own page with tabs (Overview, Checks, SLOs, Incidents, Signals, Dependencies, Dashboards, Settings); the old system detail page and its editor dialogs are gone.
+
+  Where things moved: see [Navigation changes](https://enyineer.github.io/checkstack/user-guide/reference/navigation-changes/) and the "Upgrading to the redesigned navigation" section of [Upgrading](https://enyineer.github.io/checkstack/user-guide/installation/upgrading/). Plugin authors: see [Information architecture](https://enyineer.github.io/checkstack/developer-guide/frontend/information-architecture/).
+
+- fe5dedc: Checkstack 1.0.0.
+
+  The platform release (`@checkstack/release`, the Docker tag, About page and
+  stamped SDK version) goes from 0.149 to 1.0.0. Every public package takes a
+  major bump for the 1.0 release: packages on 0.x
+  become 1.0.0, and the few packages already past 1.0 move to their next major.
+  From here on the RPC contracts, `*-common` exports, extension points, slots,
+  routes, GitOps kinds and the SDK follow semantic versioning and the API
+  stability policy (per-plugin contract versions at `/api/<plugin>/v<N>/...` and
+  `/rest/<plugin>/v<N>/...`, deprecation before removal, committed API
+  snapshots).
+
+  The breaking changes of this release are listed in the individual changesets
+  and consolidated in the "Upgrading to 1.0" guide
+  (`/checkstack/user-guide/installation/upgrading-to-1-0/`).
+
+  This release fixes three bugs that every 0.x version has. The upgrade repairs
+  what they left behind by itself:
+
+  - With the BullMQ queue, failed background work was tried once and then dropped,
+    and an event several parts of Checkstack waited for reached only one of them.
+  - A secret inside a group of settings could be stored unencrypted and returned
+    when the settings were read (the custom CA certificate of an LDAP sign-in, an
+    early Vault credential, the backup of integration connections).
+  - A plugin that changed its id started with empty tables next to its old data.
+
+  BREAKING CHANGES:
+
+  - Removed packages (no 1.0 release; stop depending on them): `@checkstack/infrastructure-common` and `@checkstack/infrastructure-frontend` are removed. The Queue and cache settings page lives in `@checkstack/queue-frontend` / `@checkstack/cache-frontend` (`/settings/queue-and-cache`); old `/infrastructure/config` URLs redirect.
+
+- fe5dedc: Frontend extension surface frozen for 1.0 (WP7 of the extensibility work).
+
+  BREAKING CHANGES:
+
+  - Slot ids follow ONE convention, `<pluginId>.<area>[.<name>]` (`core.<area>` for shell slots): the `plugin.` prefix is gone (`plugin.catalog.system-tabs` is `catalog.system-tabs`), camelCase ids are kebab-case (`dashboards.dataSource` is `dashboards.data-source`, `triage.wallLink.view` is `triage.wall-link.view`, `statuspage.widgetRenderer` is `statuspage.widget-renderer`, `voice.flowNodeEditor` is `voice.flow-node-editor`), the bare `dashboard` slot is `core.dashboard`, `core.home-section` is `core.home.section` and `forms.field-renderer` / `forms.options-resolver` are `core.forms.field-renderer` / `core.forms.options-resolver`. A plugin built against the old `*-common` carries the old id and must be rebuilt. Slot ids are not persisted in the database; the persisted dashboard widget ids (extension ids) are unchanged.
+  - One ordering vocabulary: `order` (lower first, `SlotOrdering`). `priority` is renamed `order` in `DashboardSectionMetadata`, `TopBarActionsMetadata`, `SidebarTopBandMetadata`, `UserMenuItemsMetadata`, `AboutSectionsSlot` and `defineDashboardWidget`. `rank` is renamed `precedence` where it means override (`FieldRendererMetadata`, `defineFieldRenderer`).
+  - `createSlot` defaults the metadata type to `SlotOrdering` instead of `undefined`; a filler may omit `metadata` whenever every field of the slot's metadata is optional, so adding an optional metadata field later is non-breaking. `SlotExtensionEntry.metadata` is `| undefined` for such slots.
+  - The registry returns a slot's fillers in a deterministic order (`order`, then plugin id, then extension id) and the per-slot sort in `ExtensionSlot` is gone.
+  - The registry rejects (throws) a duplicate plugin id (it used to warn and ignore), a duplicate `slot id + extension id`, a plugin installed at runtime whose extension ids, api refs, mention types or settings page ids are not prefixed with its plugin id, a plugin that provides a host-owned api (`core.logger`, `core.fetch`, `core.rpc`) or an api another plugin provides, and a runtime plugin whose routes sit under a reserved platform noun. `unregister` removes only the unregistering plugin's own extensions and its mention providers.
+  - Eager `component` fillers render inside the per-plugin error boundary, like lazy ones.
+  - `FrontendPlugin.apis` factories are resolved lazily and memoized (`createApiResolver`): `deps.get` works whichever plugin registered first and unrelated registrations no longer rebuild every API.
+  - `RESERVED_MOUNTS` (a table naming first-party plugin ids) is replaced by `RESERVED_MOUNT_NOUNS` (the nouns only) plus `isReservedMountPath`; `MountOf<P>` is `/<P>` or a reserved noun. Only plugins bundled with the host may mount under a noun, enforced by the registry.
+  - The `tour` field of `createFrontendPlugin` and `TOUR_CHAPTERS_SLOT_ID` / `PluginTour` are removed: list `defineTourChapters({ scope, contribution, stepDone })` (from `@checkstack/tips-common`) in `extensions`. `createFrontendPlugin` is the identity function.
+  - `UserMenuItemsContext` is `{ userId }`: the raw `accessRules` list and `hasCredentialAccount` are removed (gate with `reads` or `accessApi.useGateAccess`).
+  - `AppBannerSlot` (`core.shell.banner`) is added; the app shell no longer imports `@checkstack/announcement-frontend` (the announcement plugin fills the slot, and no longer re-exports `AnnouncementBanner`).
+  - `TopBarScopeMetadata.kind` is an open `string`; `PaletteSlotResult` takes `Text` labels and an `IconName`; `MentionProvider.displayName` is `Text`.
+  - The frontend loader takes the `default` export of a plugin module (or its single named plugin export) and fails on an ambiguous module instead of picking the first export; remote plugins load in parallel and register in a stable order; a remote that reuses a bundled plugin id is rejected loudly.
+  - A slot context may not declare `key` or `ref` (compile error in `createSlot`).
+
+### Minor Changes
+
+- fe5dedc: Single-package plugins: `checkstack.type: "plugin"` is ONE npm package whose `common`, `backend` and `frontend` parts live under `src/` and are exposed as the `./common`, `./backend` and `./frontend` entry points. The three-package form stays supported.
+
+  - `@checkstack/common`: `installPackageMetadataSchema` accepts the `plugin` type (requires the three `exports`, rejects `checkstack.bundle`); new pure helpers (`PLUGIN_PARTS`, `backendEntryFile`, `frontendEntryFile`, `hasBackendPart`, `hasFrontendPart`).
+  - `@checkstack/backend`: the loader imports a plugin's `./backend` entry point and the frontend asset route serves its built remote; one `plugins` row carries both, so no migration is needed and installed three-package plugins keep loading.
+  - `@checkstack/frontend`: in-monorepo single-package plugins are discovered.
+  - `@checkstack/scripts`: `doctor` audits the three parts of one package (new `layering` check), `plugin-pack` builds the frontend remote and writes one tarball to `.checkstack/pack/`, `bun run create --single`, and the single-package templates.
+  - `@checkstack/dev-server`: `checkstack-dev` runs a single-package plugin with backend and frontend hot reload and co-loads its dependencies.
+  - `@checkstack/drizzle-helper`: `checkstack-migrate-generate` reads `src/backend/schema.ts` of a single-package plugin.
+  - `create-checkstack-plugin`: scaffolds one package by default; `--packages` scaffolds the three-package form.
+
+- fe5dedc: Per-plugin API contract versions. Every plugin contract now carries its own version (default `1`, declared as `apiVersion` on the plugin metadata or `{ version }` on a second `createClientDefinition` / `rpc.registerRouter`) and is served at `/api/<pluginId>/v<N>/...` and `/rest/<pluginId>/v<N>/...`. The unversioned `/api/<pluginId>/...` and `/rest/<pluginId>/...` paths are a permanent alias of v1, so every existing client, 0.x URL and OAuth redirect URI keeps working. An unknown version returns a 404 that lists the versions the plugin serves.
+
+  - OpenAPI (`/api/openapi.json`) is one document with versioned paths and `deprecated: true` flags.
+  - The frontend client, backend `rpcClient.forPlugin`, the generated SDK and the AI/MCP tool calls address the versioned path of the contract they were built against.
+  - New `meta.deprecated` on procedures, surfaced in OpenAPI, the SDK (JSDoc `@deprecated`), the API docs page and AI tool descriptions.
+  - New `check:api-stability` / `generate:api-snapshots` guard (`api-snapshots/`) that fails when a procedure is removed or an incompatible schema change lands inside an existing contract version.
+  - New policy page `developer-guide/architecture/api-versioning` and rule `.claude/rules/api-stability.md`; changesets are major-bump after 1.0.
+
+- fe5dedc: A page you may not open offers a way back, like a page that does not exist: a button to the page above it (when you may open that one) and one to Home. `PageContextValue` has the new optional `parentPage` (`ParentPage`: label, address and gate) for it.
+- fe5dedc: Problems moves out from under Incidents and becomes its own level-1 entry in the sidebar, between Monitors and Incidents (`IaNodes.problems`, `IA_LEVEL1`). URLs do not change (`/problems`, `/problems/:problemId`), so no redirect is needed. Plugins that listed a route under `IaNodes.incidents` are unaffected.
+- fe5dedc: Home has two bands. The top band (the verdict, "Needs attention") is always shown; the lower band folds each section to one line while Home is red (any Down or Degraded system, or an active incident), hides the sections the user turned off, and ends with a "Customize home" menu. The shell reads the red state, the saved layout and the previous visit from small reporter hooks, so it imports no domain plugin.
+
+  `@checkstack/frontend-api` adds `HomeAttentionInsertSlot`, `HomeVerdictWarningSlot`, `useHomeAttention` / `useReportHomeAttention` / `useReportHomeAttentionState`, `useHomeLastVisit` / `useReportHomeLastVisit`, `useHomeLayout` / `useReportHomeLayout`, and an environment name directory (`useReportEnvironmentDirectory`, `useEnvironmentDirectory`; the catalog's environment picker reports it). `HomeSectionMetadata` gains `band`, `title` and `hideable`. `@checkstack/ui` adds `CollapsedSectionRow`, the one-line form of a collapsed section. The catalog fills the new `TriageOwnerAssignSlot` with the "Assign" link of an ownerless row.
+
+  BREAKING CHANGES:
+
+  - The context of `HomeSectionSlot` changes from `undefined` to `HomeSectionContext` (`{ collapsed: boolean; expand: () => void }`). A filler that declared no props keeps working; a filler that type-checks its props against the slot must accept the new context. Migration: a lower-band section reads `collapsed` and renders ONE `CollapsedSectionRow` (its `title`, a short summary, `onExpand={expand}`) instead of its body, and still renders nothing when it has nothing to say.
+  - Sections are in the top band by default. Declare `band: "lower"` (with a `title`) to be collapsible and hideable. Home's former top cards for announcements and the welcome tour are now lower-band sections; `HomeTopSlot` remains for cards that must sit under the title (the guest sign-in card).
+
+- fe5dedc: Save the Home view (Triage | Dashboard) and the triage scope (Starred / My teams / All) per user on the server instead of per browser.
+
+  - `triage.getHomePreferences` / `triage.setHomePreferences` (own row only, AI-exposed) backed by the new `triage_home_preferences` table (new migration, removed with the user).
+  - A `?view=` / `?scope=` link still overrides for that visit but no longer overwrites the saved choice; only the switches save.
+  - The first signed-in load imports the old localStorage choices once when nothing is saved, then stops reading localStorage.
+  - The Home sidebar badge and the favicon follow the SAVED scope (not the URL), so they agree across devices. Home renders a skeleton until the saved preference resolves, so the scope switch no longer flashes every scope.
+  - Not breaking relative to 0.x (new in 1.0): `checkstack.home.view` / `checkstack.home.scope` in localStorage are no longer read after the one-time import, `selectHomeView` takes `saved` instead of `stored`, and `@checkstack/frontend` now depends on `@checkstack/triage-common`.
+
+- fe5dedc: Home is one page instead of two views. It stacks every `HomeSectionSlot` section the visitor may see, ordered by `order`: what needs attention first (triage, order 0), then the dashboards the user pinned (order 100). Announcements set to show on the dashboard now appear as cards at the top of Home, and stay available as a dashboard widget.
+
+  BREAKING CHANGES:
+
+  - `HomeViewSlot`, `HomeViewMetadata` and `HomeViewContext` are removed from `@checkstack/frontend-api`, and with them the "Triage | Dashboard" switch and `?view=`. Contribute a `HomeSectionSlot` section (`{ id, order?, accessRule? }`) instead.
+
+- fe5dedc: Home (`/`) is now the triage queue: current problems grouped by system, worst first, with a Starred / My teams / All scope switch (kept in `?scope=` and per browser), the top bar's environment, folded counts ("3 checks · 18 alerts", "downstream of X"), maintenance-demoted issues dimmed, Open incident / Open system, Acknowledge (only for users who can manage the system, gated from the contract), a personal Snooze (1 h, 4 h, 24 h, until tomorrow 9:00), "Your tasks", a healthy-systems footer and a calm "All systems healthy" empty state. It updates live on `TRIAGE_ISSUES_CHANGED`.
+
+  - New `@checkstack/triage-frontend`: the Home triage view, the Home sidebar badge (unacknowledged systems via `triage.getIssueCount`) and the live favicon source (`getIssueCount().worstStatus`).
+  - `@checkstack/frontend-api`: new `HomeViewSlot` (metadata `{ id, title, order? }`, context `{ viewSwitch }`). The shell renders one view, chosen by `?view=<id>`, the user's last choice (per browser) or the lowest order, and hands it a "Triage | Dashboard" switch.
+  - `@checkstack/dashboards-frontend`: the configurable home dashboard is now Home's `dashboard` view (`/?view=dashboard`).
+  - `@checkstack/healthcheck-frontend`: removed the health-only favicon source; triage reports the favicon status across every issue source in one read.
+
+  Upgrade notes (not a breaking change to any package API):
+
+  - `HomePageSlot` is deprecated in favour of `HomeViewSlot`. A remaining filler still renders, as an extra Home view titled "Home page" listed after every `HomeViewSlot` view; it is removed in a later minor.
+  - `/` no longer opens the home dashboard by default; use `/?view=dashboard` (or the view switch, which is remembered).
+
+- fe5dedc: Settings shell: every settings page is registered through a settings descriptor.
+
+  - `createFrontendPlugin({ settings: { pages, sections } })` registers settings pages (`sectionLayout: "tabs" | "stack"`) and sections contributed to another plugin's page (with a lazy `load`, rendered by `SettingsContributedSections`, or owning their own route).
+  - New hooks `useSettingsPage()` and `useSettingsSectionShown(id)`; new `SettingsPageLayout` and `SettingsSection` in `@checkstack/ui`.
+  - The settings shell renders a left navigation with search over pages, sections and fields, grouped into Personal, Organization and Platform.
+  - The command palette's settings results link sections as path segments (`/settings/<page>/<section>`).
+  - `command-backend` registers the descriptors of host-owned pages without a backend plugin (Developer tools, Plugins).
+  - `RESERVED_MOUNTS["/settings"]` drops `infrastructure` and adds `queue`, `logstream`, `metricstream` and `tracestream`.
+
+  Not breaking relative to 0.x: `SettingsPageLayout`, the settings descriptors and `RESERVED_MOUNTS` are new in 1.0; the `/settings` list above is the final state.
+
+- fe5dedc: A page that loads shows the outline of its content instead of a spinner. `PageLayout` takes `loadingKind` ("table", "cards", "detail" or "form"; "table" is the default). When access cannot be checked because the server does not answer, the page says so and offers "Try again now".
+- fe5dedc: Switch the app shell to document (page) scrolling below the `lg` breakpoint (1024px) so mobile and tablet browsers collapse their toolbars, support tap-status-bar-to-top and pull-to-refresh, and restore scroll on back/forward. The shell is `min-h-dvh` there, `<main>` no longer scrolls, and the top bar is `position: sticky` (opaque, pinned under the top safe-area inset; `--shell-top-offset` is its bottom edge). From `lg` up the layout is unchanged (fixed sidebar, scrolling `<main>`). New `ShellScrollRestoration` remembers each history entry's position, restores it on back/forward once lazy content is tall enough and starts a new page at the top (BrowserRouter has no `<ScrollRestoration>`). Pages that fill the viewport (`PageLayout fillHeight`) get a definite height of the viewport minus the top bar below `lg`. The boot loader mirrors the new mobile layout so the hand-off does not jump. From `md` to `lg` the sidebar stays pinned beside the page (sticky, one screen tall, own scroll) and a docked right panel pins under the top bar. The top safe-area inset is applied once by the shell root (the pinned bar sticks at the inset over a fixed backdrop), so banners never double it. Kiosk mode keeps its fixed frame. Adds the `scripts/shell-scroll.guard.test.ts` guard and a Playwright spec for both contracts.
+- fe5dedc: Plugin authoring gets typed registration helpers.
+
+  New: `env.registerJob`, `env.registerWorker` (with a typed `enqueue`), `env.onUserDeleted`, `registerInit({ clients })` with `optional(...)`, `notFound` / `orThrow`, `meta.emits` with `emitsSignal`, and `createMockRpcClient` / `mockApi` / `mockClient` in `@checkstack/test-utils-backend`. Queue names, consumer groups, recurring-job keys, signal ids and hook ids are unchanged.
+
+  BREAKING CHANGES:
+
+  - `@checkstack/signal-common`: `createSignal` requires `scope` (`"plugin"` or `{ resourceKey }`). Add `scope: "plugin"` to keep today's behavior.
+  - `@checkstack/frontend-api`: the `signals:` registry on `createFrontendPlugin` is removed. Invalidation derives from the `resourceKey` in the signal envelope; delete the registry.
+  - `@checkstack/auth-backend`: `authHooks.userDeleted` is removed. Use `env.onUserDeleted(handler)`.
+  - `@checkstack/automation-backend`: `ActionDefinition.requiredAccessRules` takes access rule objects instead of qualified id strings, and `connectionProviderId` is typed `<pluginId>.<providerId>`.
+
+- fe5dedc: The host logs the plugin, package and both versions when a federated plugin was built against a shared dependency version the host does not provide. The host Vite config uses `defineFederationHost()`.
+- fe5dedc: Installed plugins can be upgraded and downgraded in place, and a broken one never stops the platform.
+
+  What operators notice, with nothing to do:
+
+  - Installing a newer or older version over an installed plugin replaces it on every instance without a restart. The preview says "Upgrade ... from 1.0.0 to 1.1.0", the data is kept, and the old version keeps running when the new one does not start.
+  - Events and jobs that arrive while a plugin is being replaced wait for the new version. An uninstall discards them and cancels the plugin's schedules. A version that renames the plugin takes the data along, and gives it back when it does not start.
+  - An id an installed plugin had before stays reserved while that plugin is installed, so nobody else can take over data an administrator still has to decide about.
+  - The Plugins page shows per plugin whether it runs on every instance, why not, and a link to the explanation. A success message appears only when the plugin really runs. The API says the same: `pluginmanager.install` answers `success: true` only when every running instance runs the new version, with `change`, `version`, `previousVersion`, `instances` and `pendingInstances` as the details.
+  - A plugin that cannot be restored, loaded, migrated or initialized is left out together with the plugins that need it. Before, some of these kept Checkstack from starting.
+  - A plugin can no longer take the id of a built-in or another installed plugin, and an uninstall never drops a schema that belongs to somebody else. When a release brings a built-in plugin with the id of an installed one, the installed plugin's tables are moved to a schema of their own, nothing is deleted, and the Plugins page says what to do.
+  - A plugin made of several packages is restored correctly after a container restart, and uploading a package again no longer damages the installed one.
+
+  BREAKING CHANGES:
+
+  - `registerCleanup` and the `pluginDeregistering` hook receive a third `reason`, `"upgrade"`: another version of the plugin takes over. Stop what runs in the process and keep shared data.
+  - `env.registerRouter` is removed. Use `rpc.registerRouter`. A second router for one API version is an error.
+  - `os` and `baseContractBuilder` are no longer exported from `@checkstack/backend-api`. Build routers with `implementContract`; the host refuses any other router, because its procedures would run without authorization.
+  - `registerExtensionPoint` must be called from `register()`.
+  - A plugin whose contract team-scopes a resource it never registers with `env.registerResource` no longer starts.
+  - `createTestPlugin` runs the same checks as the host, so a plugin that would not start fails its test.
+
+- fe5dedc: Porcelain app shell: the classic header and sidebar are replaced in place.
+
+  BREAKING CHANGES:
+
+  - `NavbarLeftSlot`, `NavbarCenterSlot` and `NavbarRightSlot` are removed from `@checkstack/frontend-api`. Mount headless components (synchronizers, guards, registrars) on the new `ShellHeadlessSlot`, the search trigger on `TopBarSearchSlot` and top bar controls on `TopBarActionsSlot` (`metadata: { position: "notifications" | "account", priority? }`).
+
+  Other changes:
+
+  - The account menu no longer holds the theme, reduce motion and density toggles; they moved to the new Settings > Personal > Appearance page (`/settings/appearance`, `themeRoutes` in `theme-common`). Signed-out visitors keep the theme / reduce motion toggles in the top bar. Account menu priorities are now Profile 10, Notification preferences 20, Appearance 30, Help 40 (now with the Documentation link), About 50, Sign out 100; "Logout" is renamed "Sign out".
+  - Incident and maintenance detail links carry the originating system as `?fromSystem=<id>` instead of `?from=<id>` (`from` belongs to the global time range). Old `?from=<id>` links are still read (`readFromSystemParam` / `FROM_SYSTEM_PARAM` in `catalog-common`).
+
+  New:
+
+  - Shell slots in `frontend-api`: `ShellHeadlessSlot`, `TopBarSearchSlot`, `TopBarScopeSlot`, `TopBarActionsSlot`, `ShellRightPanelSlot`, `SidebarTopBandSlot`, `IaBadgeSlot`, `NavItemDecoratorSlot`, `BreadcrumbActionsSlot`, `IaLandingStatSlot`.
+  - Route options `scope` (`{ environment?, time? }`), `kiosk` and `recent` (starrable / recorded in Recent).
+  - `useGlobalScope()` / `useGlobalScopeDefaults()` / `useReportDefaultEnvironment()`: environment and time range in the URL (`env`, `from`, `to`, `refresh`), sticky across navigation, with pause (signal-driven invalidations are buffered while paused). The time-range grammar (`TimeRangeSchema`, `resolveTimeRange`, presets, refresh intervals) moved to `@checkstack/common`; `dashboards-common` re-exports it.
+  - `usePageContext()`, `useBreadcrumbLabel()`, `useDeclarePageSubjects()`, `useCrossAreaLink()` and `readNavigationOrigin()` for IA breadcrumbs and "Back to" links; `useKioskMode()` / `KIOSK_PARAM` for wall mode.
+  - Shell: Starred / Recent band, six IA level-1 entries with an 88px labelled rail (icon above label, flyouts, `[` to toggle), top bar with search, freshness marker, environment picker (contributed by catalog), time range, Assistant panel toggle (`mod+J`), notifications and account menu; IA breadcrumbs; `/monitors`, `/explore` and `/settings` landing pages; `?kiosk` wall mode on Home and dashboards (forced dark theme via the new `ThemeProvider forcedTheme` prop, not persisted; clock; Esc exits; idle cursor hides).
+  - `signal-frontend`: `useSignalActivity()` (throttled time of the newest signal).
+  - `command-frontend`: the palette indexes every page the user can open (listed IA pages, param-less child pages, sections as `?tab=`) with their keywords; the exported `GlobalShortcuts` now navigates in-app instead of reloading.
+  - `ai-frontend`: an Assistant right-hand panel (placeholder that opens the full assistant).
+  - Catalog system, incident, maintenance and dashboard pages set their breadcrumb label and opt in to Starred / Recent.
+
+- fe5dedc: Porcelain app mark and live worst-status favicon.
+
+  - `@checkstack/frontend-api`: new `AppStatusSlot` (`core.layout.app-status`). Plugins render a filler that reports a `StatusKind` per source id; the host aggregates the reports into the favicon and title prefix.
+  - `@checkstack/frontend`: the header uses the new `AppMark`; the static favicon is the ink mark with a dark-mode variant; the shell swaps the favicon for the worst reported status (down, degraded, maintenance) and prefixes the document title.
+  - `@checkstack/healthcheck-frontend`: contributes the health-based `AppStatusSlot` filler (worst health across readable systems).
+  - `@checkstack/status-page-frontend`: public status pages without a custom logo show the overall status in the favicon.
+  - `@checkstack/about-frontend`: the About hero uses `AppMark`.
+
+  Upgrade notes (not a breaking change to any package API):
+
+  - the favicon and document title now change while the app is open when a system is degraded, down or in maintenance.
+
+- fe5dedc: Information architecture as data: flat-noun URLs, IA placement on every route,
+  and permanent client-side redirects from the old URLs.
+
+  - `createRoutes(pluginId, routes, { mount })` accepts `RouteSpec` entries
+    (`{ path, ia, legacy }`). Every `RouteDefinition` now carries `fullPath`
+    (the mounted path), `ia` and `legacy`; `resolveRoute` returns `fullPath`.
+    New `mergeRoutes`, `IaNodes`, `IA_LEVEL1`, `IA_SETTINGS`,
+    `IA_SETTINGS_SECTIONS` and `RESERVED_MOUNTS` in `@checkstack/common`.
+  - The plugin registry builds the IA tree, throws a `RouteConflictError` on
+    duplicate paths or shadowing legacy paths, and registers a `replace`
+    redirect (query and hash preserved) for every legacy path and every
+    `FrontendPlugin.redirects` entry.
+  - The sidebar groups entries by IA node (Systems, Monitors, Incidents,
+    Explore, Automations, Settings: Personal / Organization / Platform) and
+    highlights the nearest listed IA ancestor of the current page.
+  - New `bun run check:ia` audit (also in CI) and `.claude/rules/ia-placement.md`.
+  - Read-only users can open the health-check index (`/health-checks`).
+  - Stream plugins and the notification OAuth callback resolve their URLs from
+    route definitions instead of hard-coded paths.
+
+  BREAKING CHANGES:
+
+  - Most app URLs moved. Examples: `/catalog/` -> `/systems`,
+    `/catalog/system/:id` -> `/systems/:id`, `/healthcheck/config` ->
+    `/health-checks`, `/incident/` -> `/incidents`, `/slo/` -> `/slos`,
+    `/automation/` -> `/automations`, `/ai/chat` -> `/assistant`,
+    `/auth/settings` -> `/settings/access`, `/notification/settings` ->
+    `/settings/notifications`, `/logstream/` -> `/signals/logs/streams`, and
+    every admin page under `/settings/<page>`. Old URLs redirect, but code that
+    compares `location.pathname` against hard-coded old paths must switch to
+    `resolveRoute`.
+  - `NavEntry` lost `group`, `label` and `order`; placement comes from
+    `RouteSpec.ia`. `NAV_GROUP_ORDER` and `NAV_GROUPS_COLLAPSED_BY_DEFAULT` were
+    removed and `NavGroups` is deprecated. A built plugin that still sets
+    `nav.group` is mapped to an IA node at runtime with a warning.
+  - `PluginRoute.title` and `PluginRoute.standalone` are deprecated (use
+    `ia.label` and `chrome: "none"`).
+  - `createRoutes` throws when a plugin mounts outside its default
+    `/<pluginId>` or a reserved noun listed for it.
+  - `@checkstack/queue-common`: `queueRoutes.routes.config` is removed. The queue
+    page is `queueRoutes.routes.settings` / `settingsSection`
+    (`/settings/queue-and-cache`, `/settings/queue-and-cache/:section`); the old
+    `/infrastructure/config?tab=*` URLs redirect.
+  - `about-frontend` and `api-docs-frontend` routes moved to
+    `@checkstack/about-common` / `@checkstack/api-docs-common` (the frontend
+    re-exports are deprecated).
+  - The plugin scaffold template places new plugins under Settings: Platform.
+
+  See the "Migrating a plugin to IA routes" developer guide page.
+
+- fe5dedc: Porcelain: remove the aurora layer and glass effects.
+
+  - The app shell renders on the plain `ground` colour with an opaque `surface` header (no ambient aurora blobs, glow grid, header shadow or backdrop blur).
+  - Page headers no longer render the aurora-gradient icon or the gradient hairline; `PageHeader` / `PageLayout` `icon` is now optional and ignored (`leading` still renders before the title).
+  - `TimeSeriesChart` draws a flat cobalt line over a 10% area tint and a muted p95 envelope; dashboard series use the categorical chart tokens only (no status hues), status colours use the Porcelain status tokens, and log levels map fatal/error to down, warn to degraded and the rest to muted.
+  - Backdrop blur is gone from the command palette, the code editor's popout button, the search dialog footer and the dependency map (opaque `bg-card` panels instead). Violet / purple / teal literals are replaced with cobalt `link` or muted tokens (dependency handles and legend, API docs schema references, metric exemplar markers). The About hero is a flat bordered panel.
+
+  BREAKING CHANGES:
+
+  - `AmbientBackground` is removed from `@checkstack/ui` (no replacement: render on `bg-background`).
+  - `PageHeader` no longer renders `icon`.
+
+- fe5dedc: Porcelain foundation: new design tokens, Tailwind preset and self-hosted fonts.
+
+  - Token values are defined once in `@checkstack/ui`'s `src/tokens/porcelain.ts` (light and dark) and rendered into `themes.css` (`bun run --filter '@checkstack/ui' generate:tokens`; a test fails on drift). A contrast test asserts every text token reaches 4.5:1 and every graphic / input token 3:1 on surface, ground and inset in both themes.
+  - New token names: `ground`, `surface`, `inset`, `ink`, `ink-contrast`, `muted-ink`, `border`, `border-strong`, `input`, `link` (cobalt), `selection`, `hover`, `status-{up,degraded,down,maintenance,nodata,neutral}` with `-text` and `-foreground` variants, `chart-1..6`, `shadow-float`. Tailwind: `bg-ground`, `bg-inset`, `text-ink`, `text-ink-muted`, `text-link`, `bg-selection`, `border-border-strong`, `text-status-up-text`, `shadow-float`, `text-kpi`, `text-wall`, utilities `.numeric`, `.unit`, `.hatch`, `.focus-ring`.
+  - New exports: `focusRing`, `porcelainTokens`, `porcelainCssVariables`, `contrastRatio`, and the `@checkstack/ui/tailwind-preset` theme (the frontend preset now re-exports it with its plugins).
+  - Fonts: Atkinson Hyperlegible Next (UI) and Atkinson Hyperlegible Mono (identifiers, numbers, code - including the Monaco editor) are self-hosted from `@fontsource` (SIL OFL 1.1). The production build preloads only the latin 400 and 700 faces.
+
+  BREAKING CHANGES:
+
+  - Tokens change globally (there is no opt-in scope). Legacy names stay but are re-pointed: `--primary` is now ink (no longer violet), `--ring` is cobalt, `--accent` stays the neutral hover tint, `--info` / `--status-info` are neutral grey (never blue), `--success` / `--warning` / `--status-ok` / `--status-warn` use the AA text variants, `--surface-2` equals `--surface`.
+  - The `aurora` colours (`--aurora-1..3`, Tailwind `aurora-*`) and the `.aurora-blob`, `.ambient-grid*`, `.aurora-icon-stroke` and `aurora-float-*` CSS are removed.
+  - The preset overrides the type scale (`text-sm` 13/18, `text-base` 14/20, `text-2xl`/`text-3xl` 26/32), maps `font-semibold` to 700, clamps radius (`rounded` / `rounded-md` 4px, `rounded-lg` and larger 6px) and removes resting shadows (`shadow-sm`, `shadow`, `shadow-md` render nothing; `shadow-lg` and larger share one floating shadow). Every plugin built with `@checkstack/frontend/tailwind-preset` picks this up.
+  - Density tokens are re-based on the 4px grid (`--d-row` 40/32px, `--d-card-r` fixed at 6px).
+
+- fe5dedc: Adopts the required plugin titles, access rule labels, automation categories, collector instance nouns and required problem stories (see the BREAKING CHANGES changeset `problem-story-required-names`): every plugin declares a title, a resource label and (where it contributes problems) a story on each bad report, and health-check stories name their entries in the collector's own noun. Stream health checks link to their stream from the problem story.
+- fe5dedc: Final pre-1.0 UI QA sweep. Dialog footers use the shared `DialogCancel`; the health check and satellite lists keep one visible action and move the rest into a row menu; percentage charts are capped at 100; detail pages that cannot find their record name what is missing; the system health status-page widget now publishes its public system labels (`defineWidgetType` accepts and forwards `publicSystemLabels`).
+
+  Shared components: one clock convention everywhere (a 12-hour clock has no leading zero and a screen never mixes 12h and 24h; new `formatClockTime` and `formatWeekdayDateTime`), a date-only mode for `DateTimePicker`, `AccessDenied` with a clearer title and a way back to Home, a single-item breadcrumb trail is hidden, the save bar of a settings page built on the create kit reads "No changes" until something changes, the connector enable switch sits on the right, key-value rows stack on phones, sheet close buttons show a focus ring only on keyboard focus, and the Explore and Monitors hubs describe each card. `SettingsForm` no longer claims a never-saved secret is stored (new optional `storedSecretFields`).
+
+  `SettingsForm` shows a secret as stored only when it is listed in the new `storedSecretFields` prop; callers that relied on every secret reading as stored must pass the stored keys.
+
+- fe5dedc: Plugin-defined ids are shown by their display names everywhere. New display-name namespaces: `plugin` (pluginmanager-frontend, backed by the new `pluginmanager.getPluginTitles` procedure), `automationTrigger`, `automationAction` and `artifactType` (automation-frontend), `notificationStrategy` (notification-frontend), `resourceType`, `accessRule` and `authProvider` (auth-frontend).
+
+  Raw ids no longer appear in automation run details, the trigger and template owner badges, the role editor, linked-account requests, team resource grants and coverage, resource pickers, delivery attempts, log pattern chips, storage backend labels, dashboard "not installed" messages, satellite readiness and the cache runtime panel. Home sections require a title. The `checkstack/no-raw-id-display` lint rule now flags `IdText` used as a definition label and names guessed from ids, `renderProblemEvidence` fails when a renderer prints a plugin-defined id, and the E2E id-leak scanner flags `<pluginId>.<slug>` text.
+
+- fe5dedc: Settings is its own mode. Under `/settings` the app sidebar's contents are replaced by the settings navigation: "Back to app" on top (returns to the last location outside Settings, falling back to Home), the settings search, then the Personal / Organization / Platform page list. A phone's drawer shows the same list and the search moves to the top of the page body. The mode always draws docked (224px), whatever the saved docked or rail choice is.
+
+  - `@checkstack/frontend-api`: new `SidebarModeSlot` (context `{ mode: "docked" | "drawer", onNavigate?, backTo }`, metadata `{ pathPrefix, label }`) with `SidebarModeContext` and `SidebarModeMetadata`. The shell resolves the mode from the URL and never imports the plugin that fills it.
+  - `@checkstack/frontend`: the sidebar renders the active sidebar mode, remembers the last app location for "Back to app" and moves focus to the page when the mode changes. New pure helpers `resolveSidebarMode`, `isUnderPathPrefix`, `effectiveSidebarMode` and `nextBackTo`.
+  - `@checkstack/settings-frontend`: fills `SidebarModeSlot` for `/settings`. `SettingsShell` no longer renders its own side column (behaviour change: the page gets the full width); `SettingsNav` is always visible and takes `onNavigate`.
+
+- fe5dedc: Settings show only what you can change. Organization and Platform settings pages (Teams and access, Secrets, Integrations, GitOps, Telemetry and its stream sections, Queue and cache, Plugins, Satellites, Script packages) now appear in the settings menu, settings search, the command palette, `command.findSettings`, the sidebar and the route guard only for a person who can change something on them: the manage-level rule (or `operate` for a GitOps sync) or a team capability (owner, editor or creator grant, team manager). Read-only callers such as a Viewer no longer see them, and every signed-in user no longer sees Secrets. Opening such a URL shows the standard "Access denied" state with one line saying who can change it, derived from the gate. Read rules and read procedures are unchanged, so secret pickers, integration pickers and sync status keep working.
+
+  - `@checkstack/common`: new `managesAnyTeam` gate clause and principal fact, and `auditSettingsChangeGates` (run by `bun run check:manage-capabilities`) that fails on a read-level, member-level or open gate on an Organization or Platform section.
+  - `@checkstack/auth-common`: `getMyAccessRules` also returns `managesAnyTeam`, `getMyTeams` also returns `managedTeams`, and a new service-only `isTeamManager` procedure lets the command palette and agents use the same team-manager gate. Teams and access is gated on managing a team instead of membership. Profile gains a read-only "Your teams" section listing the person's teams and role in each.
+  - `@checkstack/command-backend`: the settings principal includes `managesAnyTeam` so `findSettings` and palette settings results match the UI.
+  - `@checkstack/frontend-api`: `NavVisibilityContext` and `isNavEntryVisible` carry `managesAnyTeam`.
+  - Welcome tour: telemetry and GitOps steps that opened a settings page are now offered at the level that can change it.
+  - `@checkstack/common`: `describeWhoCanChange` and `describeWhoCanChangeRoute` derive that line from a settings gate or a route guard (global rule, team capability or procedure gate).
+  - `@checkstack/ui`: `AccessDenied` takes an optional `hint` line; new stories for `SchemaTree`, `TimeZoneBoundary`, `CaptionWithDelimiters` and the hinted denied state.
+
+- fe5dedc: App shell follow-ups.
+
+  - Starred rows can be reordered by dragging a handle or by keyboard (Space, arrow keys, Space); rows jump instead of sliding under reduced motion.
+  - Starred and Recent systems show a status glyph (health-check plugin, `NavItemDecoratorSlot`). (Not breaking, new in 1.0: `NavItemDecoratorContext` gained a required `siblingIds` field; one shared bulk read serves every row.)
+  - The command palette lists Recent first when the query is empty (new `PaletteResultsSlot`, filled by the navigation plugin).
+  - The right panel opens as a sheet on narrow screens, and a panel can declare `accessRule` in its `ShellRightPanelSlot` metadata; the Assistant toggle, shortcut and panel now appear only for users who may use the assistant.
+  - `listStarred` and `listRecent` only return resources the caller can still read (read access is checked per resource type through the new `ResourceResolver.readAccessRuleId`). (Not breaking, the navigation plugin is new in 1.0: resource items whose type has no registered resolver, or whose resolver sets no `readAccessRuleId`, are no longer returned. Catalog systems, dashboards, incidents and maintenances set it.)
+  - Removed duplicated "Back to ..." / "All ..." links that repeated the breadcrumb on the log, metric and trace stream detail pages, provider connections, automation edit and run detail.
+
+- fe5dedc: System hub follow-ups.
+
+  - Automations tab on the system page: the automations that acted on the system and their latest runs, linking to the run page. It reads `automation.listRunsForSystem` (post-filtered per automation, so team-scoped readers only see automations they can read) and is only shown when there is something to see.
+  - Shared "add the first X" empty state for configurable hub tabs: `SystemTabMetadata.emptyState` (title, description and an `actionId` naming a `SystemActionsSlot` entry as the call to action, gated by that action's own access check). Health checks and SLOs declare it, so a manager never sees a blank tab.
+  - Breadcrumb names the system's group (Systems > group > system; the first group by browse order) through the new `useBreadcrumbInsert` hook. (Not breaking, new in 1.0: `PageContextController` gained a required `setInsertedCrumbs`.)
+  - `?kind=maintenance` on the Incidents tab scrolls to and focuses the Maintenance section.
+  - The hub's banner status now comes from triage on the backend too: `catalog.getSystemSituation` uses the system's triage group status when the caller may read it (contributors keep per-environment statuses and stay in charge when triage has no opinion or is denied). `SystemHubPlatformClients` gained `triage`; `SituationStatusSource.read` now receives `clients` and may return `null`.
+  - The Assistant receives a one-line situation summary (status, open incident, breaching SLOs) with the page subject (`PageSubject.summary`, `ChatPageSubject.summary`).
+
+- fe5dedc: The shell shows a right-hand panel that declares `mobilePresentation: "bottom-dock"` as an opaque, non-modal card at the bottom edge below `lg` (no backdrop, at most 45% of the viewport, safe-area aware, collapsible to one row, Escape closes), and pads the page by the dock's height so nothing hides behind it. It provides `useShellNavigation()`: revealing a sidebar entry opens the phone navigation drawer and unfolds the group that holds the entry (without touching the person's saved folds), and shows the full list instead of the 88px rail while the entry is revealed.
+- fe5dedc: Frontend half of opt-in usage reporting. `@checkstack/frontend-api` gains two tiny generic buses so the shell never imports the plugin that measures it: a navigation-source marker (`markNavigationSource`, `markNavigationSourceFromClick`, `consumeNavigationSource`: the sidebar, breadcrumbs and command palette tag the navigation they cause) and a caught-errors bus (`reportCaughtError`, `subscribeCaughtErrors`: the shell and plugin error boundaries report the render errors they contain). `FindabilityEvent` gains `page.legacyRedirect`, emitted by the shell's legacy redirect route; the navigation plugin ignores it. All of it is a no-op without a subscriber.
+
+  `@checkstack/ai-backend` contributes the "Usage reporting" guidance section (how an agent answers "what does Checkstack send?", always previews first and cannot change the level; consent is a human decision) with the other platform guidance, because `usage-reporting-backend` sits below it.
+
+  The consent dialog is a required choice: it has no "Decide later" and cannot be dismissed until an administrator picks a level or "Don't share". Cross-origin "Script error." events with no error object are no longer fingerprinted.
+
+- fe5dedc: A server that is away no longer looks like "signed out", and the app recovers by itself.
+
+  - While the session or the access rules cannot be loaded, the app keeps its loading frame. After five seconds it says "Checkstack cannot be reached. Trying again..." with "Try again now". It opens the page you were on as soon as the server is back. Only a real answer signs you out, and a read that is refused with a 401 makes the app check the session at once.
+  - Failed reads follow one policy: a 4xx is final, a server fault is asked once more, no answer twice. A section that is taken away and put back while its data fails no longer repeats the request many times a second.
+  - Pages that failed because the server was away load again on their own when it answers.
+  - A page whose code could not be fetched says that the server is away and loads by itself when it is back.
+  - The first request for the app's settings is repeated too, so a restart of the server no longer shows the setup screen for a wrong `BASE_URL`.
+  - The sign-in, sign-up and password pages show plain sentences instead of raw error text.
+
+  BREAKING CHANGES:
+
+  - `useAccessFactQuery` returns `{ data, isLoading, failure }` instead of the full query result. Read `failure` where you read `error`.
+  - `AuthApi.useSession` returns `failure` instead of `error`. Use `failure.error` and `failure.retry`.
+  - `RuntimeConfigContextValue.error` is only set for a wrong `BASE_URL`. A server that does not answer is `failure`.
+
+- fe5dedc: The shell shows no breadcrumb row on routes outside the IA (`ia: { exempt }`: the sign-in flow and public pages), so the login page no longer shows the raw route id `auth.login`. A route without an `ia.label` never renders its route id as a crumb: the crumb is dropped and a dev-only console warning names the route.
+- fe5dedc: The blocks of a public status page say each status once, with its own word and sign, keep numbers in line and wrap long names on a phone. Incidents and maintenances list the affected systems by the names the page shows, never by an id. The uptime block shows the current status and the days it covers, and a group is "Partial outage" when only some of its systems are down.
+
+  The public page loads the parts it needs again when a first try failed, instead of staying without its blocks.
+
+  A bar of the uptime block is one whole UTC day with today included, so it carries the right date. The block layout follows the width of the block, also in the narrow preview of the builder. The update category "Health & status changes" is called "Status changes".
+
+- fe5dedc: System page polish. The "Depends on" rail rows show how long each upstream has been down ("down for 12 m"). `automation.listAutomations` takes an optional `systemId`, the Automations list filters on `?system=` (alias `?systemId=`) with a removable chip, and the Automations tab links to it. The Dependencies tab gets an empty-state call to action that opens the add form, gated on the dependency create capability. The group crumb links to the Systems list filtered with `?group=`, lists further groups in a "+N" popover (`PageCrumb.more`), and inserted crumbs sit right after "Systems" on deeper routes.
+- fe5dedc: The platform frontends stop naming the plugins that contribute to them.
+
+  BREAKING CHANGES:
+
+  - `@checkstack/satellite-frontend`: `KNOWN_SATELLITE_CAPABILITIES` is removed and `toCapabilityBadges` takes `{ capabilities, described }`. Labels and explainers of advertised agent capabilities now come from the handlers that serve them.
+  - `@checkstack/satellite-backend`: `SatelliteCapabilityRouter` gains `listAdvertisedCapabilities()`.
+  - `@checkstack/status-page-frontend`: `PublicIncidentDetailView` and `PublicMaintenanceDetailView` are no longer exported; use `PublicEventDetailHost` (`kind` + `id`).
+
+  Additive: `SatelliteCapabilityHandler.advertises` and the `satellite.listCapabilityDescriptions` procedure; the outcome `noun` (`defineOutcome`, `TriggerOutcomeInfo.noun`) replaces the editor's `entityKind.includes("incident")` branch (the incident outcomes declare `noun: "incident"`); `PublicEventDetailSlot` lets a plugin contribute a public detail page for its own item kind. api-snapshots (automation, satellite) were regenerated (additive).
+
+### Patch Changes
+
+- fe5dedc: Guest Home: the "Sign in to see your systems" card is hidden for anonymous visitors whose role holds "View issues", because they get the triage Home view instead. Guests without it keep the card. Adds unit tests for the selection logic.
+- fe5dedc: Visitors who are not signed in see nothing by default: guest access is opt-in
+  through the Anonymous role. Guests get a sign-in card on Home, the sidebar
+  hides Settings when the visitor can open no settings page, and the
+  organization's default environment is only looked up by visitors who may read
+  environments. The command palette shows a guest only the commands whose rules
+  the Anonymous role holds (a command without rules is never offered to guests),
+  and "Manage SLOs" now requires the SLO read rule. `isNavEntryVisible` (sidebar,
+  settings nav and the palette's page results) hides an entry with neither an
+  `accessRule` nor an `isVisible` predicate from guests, since such pages need
+  an account.
+
+  BREAKING CHANGES:
+
+  - The read rules for systems, groups, environments, health check status,
+    incidents, maintenances, SLOs, anomalies and dependencies are no longer
+    public defaults. The Anonymous role no longer gets them automatically, and an
+    auth migration removes the grants the old default wrote, once. Add them back
+    to the Anonymous role to let guests see that data. Published status pages,
+    public dashboards and wall links stay public.
+  - Anonymous signal sockets only receive broadcasts whose signal declares an
+    `accessRule` (new optional field on `createSignal`) that the Anonymous role
+    holds. A signal without one no longer reaches anonymous visitors. The
+    health check, incident, maintenance, catalog, SLO, anomaly and dependency
+    data signals declare their read rule.
+  - The Explore > Signals and Settings > Queue and cache sidebar entries are only
+    listed for visitors who can read them (`canSeeSignalsExplorer` in
+    `@checkstack/telemetry-common`).
+
+- fe5dedc: Open pages refresh when the live connection comes back after an interruption, for example an update of the server or a proxy that closed it. Plugins installed or removed meanwhile appear or disappear without a reload.
+
+  `@checkstack/signal-frontend` has a new hook `useSignalReconnected`.
+
+- fe5dedc: Open pages keep refreshing on installations with very many health check runs. Before, a steady stream of runs could keep a health check or system page on its old state while it was marked as live. This also holds for a page whose data takes several seconds to load.
+- fe5dedc: A default environment that is deleted is cleared for everyone who chose it. Pages ignore an environment that no longer exists or that you may not see, so Home does not report that all is well while it hides the problems of the other environments.
+
+  `useReportEnvironmentDirectory` takes `undefined` while the list is not loaded.
+
+- fe5dedc: Faster first load on slow links: inline small shared chunks (about 570 boot requests become about 190, with a build guard that fails if a singleton module is duplicated), `modulepreload` the App chunk and start the session request at HTML parse time (reused by the auth client, one request), load `rehype-raw` (parse5), Ajv and `fast-xml-parser` on first use, and align `lucide-react` to one version.
+- fe5dedc: One seamless loader on page refresh. The static boot splash and the React `ShellSkeleton` used to be two unrelated loaders (a spinning ring, then a grey pulsing skeleton). Both now render the same markup and stylesheet from `src/boot/boot-shell.ts`: the real shell's frame (sidebar with the Checkstack brand row, top bar, page) with the Checkstack check drawing itself, over flat Porcelain placeholder bars. The handoff is pixel-identical, React continues the splash's animation phase, `prefers-reduced-motion` and the reduce-motion setting render it static, and `PageSkeleton` shares the same subtle pulse. `main.tsx` now flushes the first render synchronously before removing the splash.
+
+  Public status pages paint the loader without the admin sidebar and top bar from the very first frame (an inline script reads the server-inlined bootstrap before paint), and the in-app "Reduce motion" choice stops the static splash's animation too, not only the OS setting.
+
+- fe5dedc: Charts follow-up. `@checkstack/ui` gains `MultiSeriesChart` and `SeriesLegend` (any number of series, lines/areas/bars/stacked, threshold lines and bands, hover crosshair with a value-sorted tooltip, drag-to-zoom, one `<path>` per series with M4 decimation of huge series), a ten-hue categorical palette (`--chart-7..10`, `seriesStyle`, dashes past ten series) and `formatShare` (a non-zero share is never "0%"). The dashboard time series panel moves off Recharts onto it: round y ticks and round time ticks, a swatch per legend row and a keyboard-operable legend (buttons with `aria-pressed`, Show all). Health-check distribution tiles show the mini bar when collapsed, use thousands separators and `<0.1%`, and boolean tiles read "Yes · 98% of the time". The SLO trend gets a taller chart and a target label that stays readable over the line. Metrics signals charts format values with the metric unit. A display time zone (local, UTC or a named zone) applies to chart axes, tooltips and the shared date formatters (`useTimeZonePreference`, `TimeZoneBoundary`, `formatChartTimestamp`); the zone is named on every time axis.
+- fe5dedc: Small buttons, chips, presets and switches keep their compact look on phones and tablets instead of growing into tall boxes, and text links that stand alone are now as easy to tap as buttons.
+
+  For plugin authors, `@checkstack/ui` has three new classes: `touchTargetSmall` and `touchTargetTiny` for a small control with a border or fill, and `standaloneLinkClass` for a text link outside a sentence.
+
+- fe5dedc: Slot metadata gates with one serializable `Gate`, the `?system=` filter has one helper set in `@checkstack/common`, and no frontend hard-codes an app path (every link goes through `resolveRoute`).
+
+  BREAKING CHANGES:
+
+  - `@checkstack/frontend-api`: slot metadata that used `accessRule` (`HomeSectionSlot`, `ShellRightPanelSlot` and the other gated slots) now takes `gate?: Gate`. `createSlot` rejects a metadata type carrying a bare `AccessRule`. Pass `gate: { anyRule: [rule] }` or `{ procedure }`.
+  - `@checkstack/catalog-common`: system tab and `SystemSettingsSectionsSlot` metadata `readAccess` is renamed `readGate` and takes a `Gate`. `systemTabReadAccess` is removed; use the tab's `readGate`.
+  - `@checkstack/telemetry-common`: `SignalsExplorerTabMetadata.access` is replaced by `gate: Gate` (the `{ procedure }` of the tab's multi-stream read).
+  - `@checkstack/dashboards-common`: `EXPLORE_QUERY_PATH` is removed. Use `resolveRoute` with the dashboards explore route.
+  - `@checkstack/automation-frontend`: `automationsForSystemHref` is removed. Use `systemFilterHref` from `@checkstack/common` with the automations route.
+
+  `@checkstack/common` adds `SYSTEM_FILTER_PARAM`, `readSystemFilter`, `readSystemFilterName`, `writeSystemFilter`, `withoutSystemFilter` and `systemFilterHref`.
+
+- fe5dedc: Remove dead frontend code and unused dependencies, and move the hand-rolled system pickers to `ResourcePicker`.
+
+  - Helpers and components only tests or stories used are deleted, along with about 90 unused package dependencies.
+  - `variant="outline"` buttons use `variant="secondary"`.
+  - Stream system links, the status page environment filter, the wall-link system and team pickers and the automation state-entity picker are searchable `ResourcePicker`s. Stream links offer only the systems you may link, searched on the server.
+  - Every global-only or type-scoped read goes through `useGatedQuery`, so a team-scoped user no longer triggers a request that always returns 403 (automation editor registries and templates, status page widget types, secrets, platform notification defaults, trace stream picker, dashboards, telemetry source types and bindable streams).
+
+- fe5dedc: Runtime-installed plugins now load in the frontend dev server. Every plugin remote takes the code editor from the host, and the host only provided it in a production build, so in `vite serve` each remote failed with "Shared module '@checkstack/ui/code-editor' must be provided by host". In dev the host now registers its editor module at run time before the first remote loads. `FEDERATION_EDITOR_KEY` moves to the browser-safe `@checkstack/frontend-api/federation-shared` entry and is still re-exported from `./federation`.
+- fe5dedc: Reads and writes of the plugin client have Checkstack's own types. The library that keeps the cache is an implementation detail now, so a new major of it does not break a plugin. Caching, retries and invalidation work as before.
+
+  BREAKING CHANGES:
+
+  - `useGatedQuery` and the other gated reads take `GatedReadOptions` instead of TanStack Query's options: `keepPrevious: true` replaces `placeholderData`, `signalScope: "plugin"` replaces `meta: signalScopeMeta`, a `refetchInterval` function gets the last answer instead of the query object, and `retry` only accepts `false`.
+  - `useMutation` takes `MutationProcedureOptions` and returns `MutationResult`, without the fields only TanStack Query knows.
+  - `@checkstack/frontend-api` no longer exports `useQueryClient`, `QueryClient`, `QueryClientProvider`, `AppQueryClient`, `retryRead` and `retryReadOnMount`. Refresh another plugin's reads with `usePluginQueryInvalidation()`, and change a cached answer with `client.<procedure>.useCachedRead(input)`.
+  - `renderPlugin()` returns `refetchAll()` instead of `queryClient`.
+
+- fe5dedc: Everything the plugin scaffolder produces works the first time: `bun install`, `bun run dev`, `test`, `lint`, `typecheck`, `generate`, `doctor` and `pack`, for the plain plugin and every family. CI proves it with the published packages in an environment that has nothing but Bun and git.
+
+  - `bun run dev` runs the whole platform with its pages next to your plugin, so a health check type, a notification channel or a dashboard widget shows up where a user finds it. It needs no database, no encryption key and no `@checkstack/*-backend` of your own.
+  - An error on save is shown with its file and line, in the terminal and in the browser, and the next save that compiles brings everything back. Requests wait while the backend restarts.
+  - The scaffold asks for the author, the license and the repository (`--author`, `--license`, `--repository`) and no longer names Checkstack. It starts at version 0.1.0 and keeps its test files out of the package. Unknown options, an invalid scope and the id of a built-in plugin are refused with a clear message, and only Bun is needed (it used to call `npm`).
+  - The published scaffolder contains `.gitignore` and the test setup again. npm leaves files with these names out of a package.
+  - `doctor` also finds: Checkstack's author, license or repository on your plugin, the id of a built-in plugin, a second copy of React, zod or another shared package, an update schema that fills in defaults, every procedure that deletes a team-scoped resource without `deletes` (also `remove*`, bulk and global deletes), and contributions the host would refuse. A plugin in `devDependencies` is no finding any more.
+  - `checkstack-scripts plugin-build` builds the frontend of a plugin. It needs no Node.js, never downloads a package during the build, and does not use the Vite config loader that Vite 9 removes.
+  - `typeInto` in `@checkstack/test-utils-frontend` fills in a controlled field so React sees it, and test principals and personas accept access rule objects.
+  - `@checkstack/tracestream-frontend` and `@checkstack/voice-frontend` ship their sources.
+
+  This concerns plugin authors only; operators have nothing to do.
+
+  BREAKING CHANGES:
+
+  - `@checkstack/drizzle-helper` has no `drizzle.config.ts` any more. Use `"generate": "checkstack-migrate-generate"` as the script, as the scaffold does.
+  - The `build` script of a frontend is `checkstack-scripts plugin-build`. Replace `vite build --configLoader runner` with it.
+  - The dev server ignores `@checkstack/*-backend` packages your plugin lists to have a host. Remove them.
+  - `scaffoldStandaloneWorkspace` and the standalone mode of the scaffolding functions take `ownership`.
+  - Test principals and personas throw on an access rule id that is not qualified by its plugin.
+
+- fe5dedc: A new plugin always gets one copy of what it shares with the platform.
+
+  `react`, `react-dom`, `react-router` and `@tanstack/react-query` are peer dependencies with a caret range now, instead of dependencies pinned to one version. A plugin that installed a newer React 19 got a second copy, and its first test failed with "Invalid hook call". The `@orpc/*` and `better-auth` packages are pinned to the exact version the platform is tested with, so a new release of one of them cannot break new plugins.
+
+  For plugin authors: scaffolded plugins need no change. A package that imported React without declaring it has to add it to its own dependencies.
+
+- fe5dedc: Every link from the app to the docs is built by one helper, and a guard checks that its page and heading exist. The links behave the same for operators: the docs are served by every instance at `/checkstack/`, on the operator's own domain, and the "Which image do I need?" and "Learn more" links of the satellite dialog, the custom-domain link of the status page builder and the field-help "Learn more" links now open that same-origin copy (the docs of the running version) instead of the public site. Nothing needs to be done when upgrading.
+
+  Plugin authors: `docsPath({ slug, anchor? })` takes an object and a slug from `APP_DOC_SLUGS` (it took the slug as a plain argument); `docsUrl({ slug, anchor? })` is the absolute address on the public docs site, for text read outside the app (also available as `@checkstack/common/docs-links`). A field help `docsPath` (`x-help`) now holds the value of `docsPath(...)` (a same-origin `/checkstack/...` path) instead of a path below the docs root, and the field-help link no longer opens the public site. `bun run check:docs-links` fails when a docs link is written by hand or points at a page or heading that does not exist.
+
+- fe5dedc: Fix slow regular expressions on user- and config-supplied input (CodeQL js/polynomial-redos). `@checkstack/common` exports `trimTrailingSlashes`, a linear replacement for `value.replace(/\/+$/, "")`, now used everywhere that pattern was. `stripUnsafeMarkdownLinks` in notification-backend parses links with a linear scanner instead of a backtracking regex, with the same results.
+- fe5dedc: Build hand-made forms from `Label`, `FormRow` and `FormGrid` so side-by-side fields line up (shared control height, subgrid tracks): raw `<label>` elements, hand-rolled two-column grids, per-control `h-*` classes and native `<datalist>` inputs are replaced. The oncall time zone field is now a searchable picker and the HTTP header name field a suggestion input.
+- fe5dedc: A fresh install reaches onboarding again. Home rendered before the auth plugin registered and crashed the whole shell when the real access API replaced the startup placeholder; the app now remounts once below a placeholder boundary on that swap.
+- fe5dedc: Fix every RPC call failing in the browser with `net::ERR_ALPN_NEGOTIATION_FAILED` on an HTTP/1.1 origin. The client re-addresses requests to the versioned API path; it now buffers the request body instead of carrying it over as a stream, which browsers only send over HTTP/2.
+- fe5dedc: Register frontend plugins that contribute only settings pages or sections, or only legacy redirects. The plugin loader ignored them, so the Cache section was missing from Settings > Queue and cache (the page showed no section tabs and `/settings/queue-and-cache/cache` had no Cache content).
+- fe5dedc: Fix problems found while testing the new health check editor in the browser.
+
+  - Editor: a system shows the Unsaved dot while its sheet has unsaved plugin sections, such as an anomaly exception.
+  - Editor: deep links to a tall section, such as `#hc-section-more`, scroll its heading into view.
+  - Editor: Ctrl/Cmd+Enter in the Test drawer runs the test without also opening the focused system picker.
+  - Editor: the section reveal and the edited name survive a draft reset, and the Test panel docks with a bounded height.
+  - Anomaly exceptions: a system without its own exception now shows the check defaults instead of the platform defaults.
+  - Draft summary: reads "runs an HTTP/HTTPS check", uses a lowercase quantifier in the middle of a sentence, and marks Optional rules.
+  - Result viewer: the "Rules" header and the live announcement count an Any-of or None-of group once, by its outcome, so a passing run no longer reads "1 failing".
+  - Result viewer: switching sections with 1-6 moves focus to the section tab, so later shortcuts keep working.
+  - Result viewer: numbers in the value tree use the foreground color.
+  - App shell: the main area is a positioning context, so absolutely positioned overlays stay inside it.
+
+- fe5dedc: Nothing above the fold moves once the real app replaces the boot loader. The shell now mounts only after every bundled plugin has registered and the caller's access facts have arrived (the loader draws the same sidebar frame meanwhile, about 100 ms after the auth swap on a fast connection, about 0.5 to 1 s throttled), so the sidebar is complete in the first frame instead of showing "Home" and "Problems" and growing. Home shows its real header ("Home", the scope switch and facts line as frames) and the verdict and queue skeletons while the triage chunk loads, keeps the lower band ("Get started", ...) back until the top band is in, and the facts line no longer pushes the body down when the first answer lands. `HomeSectionMetadata` gains `fallback` and `ExtensionComponent` gains `fallback`, the frame a lazy contribution shows while its chunk loads.
+- fe5dedc: Every Home section now looks like it belongs to the same page. `@checkstack/ui` gains the shared section frame, `SectionCard`, with one header (icon, title, badge, one-line meta and ONE right-aligned action), one list row (`SectionCardRow`), sub-headings, one-line empty and error messages, a skeleton with the exact row height, a footer action row and `SectionCardIconButton` for compact controls. `CollapsedSectionRow` takes the same footprint, and `TerminalFeed` gets a `bare` variant for use inside a frame.
+
+  Verdict bar, Needs attention, For you, Platform problems, Reliability, Coverage gaps, Changed, Get started, the welcome tour, announcements, Your dashboards, System health and Recent activity all render through it, with one vertical rhythm between them and one footer row ("Add another dashboard", "Customize home"). "All clear" is now a calm one-line state of System health instead of a hero card; the Recent activity terminal keeps its monospace log inside the standard frame. Unpin on a pinned dashboard is now a compact icon button labelled "Unpin <dashboard>". `ProblemsList` accepts `embedded` to render as the body of a section.
+
+- fe5dedc: Home no longer shows "Access denied" to anonymous visitors. A Home view can
+  declare an `accessRule`; Home only offers the views the visitor may see, so a
+  guest without the triage rule gets the dashboard. The dashboard's home menu
+  ("Choose home dashboard…") is hidden from visitors who cannot read dashboards.
+- fe5dedc: The navigation rail's submenus close when you click a link in them. They were pure CSS (hover / focus-within), so the pointer still hovering and the focused link kept them open over the page. The new `HoverFlyout` in `@checkstack/ui` closes the flyout after a link is followed or on Escape, and opens it again on the next hover. The rail's section menus and its Starred / Recent menu both use it.
+- fe5dedc: Use the new prop names of `@checkstack/ui`. No change in look or behavior.
+- fe5dedc: Control characters in the source are written as escapes, so text search and the text checks no longer skip these files. No change in behavior.
+- fe5dedc: The last pages follow the shared patterns.
+
+  - All settings pages use one card style and two widths.
+  - Lists that scrolled sideways on a phone become cards: systems in the catalog, systems of a health check, results of an automation, wall links, search statistics and error codes. The details of a result open in a dialog.
+  - Everything that could not be loaded says so in the same words and offers "Try again".
+  - The settings page "Search and navigation statistics" is now called "Search statistics", so its name fits the sidebar.
+  - A page opened by its address starts at the top.
+
+- fe5dedc: Home's lower band no longer shifts when the queue's first answer lands: the shell holds it back until the top band reports its data settled (`useReportHomeTopSettled` / `useHomeTopSettled`, error and denial count as settled, with a 3 s timeout so a section that never reports cannot hide it forever), and the pinned-dashboards skeleton now matches its most common answer. Tip banners (the late-arriving "What an incident is" card that pushed `/incidents` and `/health-checks` down on a slow connection) reserve the height they took last time on this device, or a typical banner's height on a first visit, while their answers load. Markdown with embedded HTML leaves the raw HTML nodes out until the lazy parser is ready (never as literal text), and the incident, maintenance and status-page event pages preload the parser (`preloadMarkdownHtml`). The static-asset guard now also proves the immutable header and the hard 404 by behaviour.
+- fe5dedc: Fix the bottom of every page sitting under the browser toolbar on phones. On Firefox for Android (and other mobile browsers) the last row of a page, such as Home's "Customize home", was hidden behind the browser's bottom toolbar and the system gesture bar and was hard to reach. The app, kiosk, sign-in and status-page screens now size to the visible viewport instead of the full-height one, the page reaches under the system bars and keeps its content and the bottom bars (save footer, toasts, drawers, the Test panel) clear of them, and the loading screen matches. Desktop layout is unchanged.
+- fe5dedc: Following a link in the notification bell now closes it. On a phone the bell covers the whole screen, so the page changed behind it and you could not tell that you had moved.
+
+  The same fix applies to every dialog, sheet, popover and menu: when the app goes to another page (a link, a button, the browser's Back), an open overlay closes. It also closes when you tap a link to the page you are already on. Filters and tabs inside it, links that open a new tab and external links leave it open. `Dialog`, `Sheet` and `Popover` take `closeOnNavigate={false}` for the rare overlay whose open state is part of the address.
+
+  The developer docs describe the behavior, and the assistant's docs index reflects it.
+
+- fe5dedc: Remove the deprecated `HomePageSlot`.
+
+  BREAKING CHANGES:
+
+  - `@checkstack/frontend-api` no longer exports `HomePageSlot`, and Home no longer offers a filler of it as an extra "Home page" view. Contribute a `HomeViewSlot` view instead.
+
+- fe5dedc: Keep an open right-hand panel open while you navigate. Clicking the sidebar entry the tour highlights closed the tour, because the link's URL left out `?panel=`; the Assistant closed the same way. The shell now carries the open panel to the next page until you close it (Back and Forward still restore the page as it was), and closing it also removes the params it owns.
+
+  `ShellRightPanelMetadata` gains `keepParams`: other URL params a panel owns (the tour's `chapter`), carried and cleared together with `?panel=`.
+
+- fe5dedc: Consume the single `Gate` in the shell, palette and settings; regenerate the docs index for the updated plugin-authoring docs; scaffold templates use `gate` and `icon`.
+- fe5dedc: Migrate frontend plugins to scoped, branded extensions, the `tour` and `mentions` fields and slot-based registration; per-row slots declare a `contextKey`. Extension ids are unchanged except the status page tour contribution (`statuspage.tour`, non-persisted).
+- fe5dedc: Plugin UX hooks. `useMutation` / `useGatedMutation` take `toast: { ok?, fail }` and every in-repo mutation toast uses it. `@checkstack/ui` adds `useConfirm` with `ConfirmProvider` (mounted once by the host), `useEditorForm` and `QueryBoundary`; confirmation dialogs, editor pages and list ladders across the frontends are migrated to them, and redundant same-plugin `refetch()` calls after mutations are removed. `@checkstack/catalog-common` adds `defineSystemTab` and `defineSystemTabSection`, and every system hub declares its tab from one typed query procedure with the read access derived from the contract (the dependencies tab is now gated by its query's read rule). `@checkstack/frontend-api` exports `createRegisteredContext`, the mutation feedback context and the typed query procedure helpers. `@checkstack/ui` also adds `withToast`, `useUnsavedChangesGuard` and the `QueryBoundary` `queries` / `idle` / `isMissing` props; `toast.fail` is optional. Nothing public was removed or changed incompatibly (additive only), so the bumps are minor. `DashboardView` (not exported from the package) loses its unused `deleting` prop.
+- fe5dedc: Team members see the pages and commands their team role allows.
+
+  - A page, menu entry or settings section now opens for every team role that may use it: a Viewer sees pages that only read, a Responder pages that operate. Before, only Editors and Owners did, although the server already allowed the calls.
+  - Someone who may edit one object is no longer offered to create new ones when their team may not; the server refused that already.
+  - The command palette offers a command when its page opens for you, also through a team. Before, it looked at global access only.
+  - When the access service does not answer, a check for "any team access" fails instead of passing.
+  - The "You can call" filter of the API reference no longer lists create calls for a team that may only edit.
+
+  For plugin authors: `signalService.sendToAuthorizedUsers` takes `resourceId`. With it the signal goes to exactly the people who may read that object, team roles and private objects included.
+
+  BREAKING CHANGES:
+
+  - `CommandDefinition` and search results take `gate` (a `Gate`, usually the one of the page the command opens) instead of `requiredAccessRules` and `manageCapability`. `filterByAccessRules` is removed, and a result no longer tells the browser which rules it needs.
+  - `GatePrincipal.manageableTypes` is replaced by `teamGrants` (`{ read, operate, manage, create }`), built with `teamGrantTypes(...)`. `auth.myTeamGrantTypes` returns the caller's.
+  - A `{ procedure }` gate on a `create` procedure passes only for a creator grant, the declared parent or a declared sibling type. Give a page that also edits `{ any: [{ procedure: create }, { procedure: update }] }`.
+  - `sendToAuthorizedUsers` no longer takes `pluginMetadata`.
+  - `teamPersona({ roles })` in the frontend test kit sets the role a team holds.
+
+- fe5dedc: The platform imports its own names from the `/host` entries of the shared packages, and the code examples in the API documentation compile against the current API.
+- fe5dedc: Pre-1.0 visual QA fixes to the shared UI kit and shell.
+
+  Forms: the show/hide eye of a secret field is centered in the input (and uses the 16px icon like other in-input adornments); a stored secret's placeholder is just dots, the single helper line explains it; array rows are named by the singular noun ("Namespace 1", "Add namespace" instead of "Namespaces #1" / "Add item") with their Remove button inside the card; switch rows align label, description and toggle with the other fields; the required star sits next to the label everywhere; selects say "Select authentication protocol" instead of title-casing mid-sentence; "(stored in seconds)" is dropped from field descriptions; number hints never print the implicit 9,007,199,254,740,991 bound; acronyms in key-derived labels are cased right ("Local SIP port").
+
+  Editor pages: a pristine form no longer shows red "N to fix" badges (section headers and the index wait for the first edit or save attempt); the save bar is exactly as wide as the cards, puts the summary on its own row on a phone and the section header keeps its actions on the title row (icon-only on a phone, "Collapse" / "Expand").
+
+  Components: `SegmentedControl` keeps its natural width in a grid or column parent; `DialogHeader` is left-aligned on a phone and `DialogFooter` buttons have a gap; `ConfirmationModal` shows a check icon (not a warning triangle) for the `info` variant; `DurationInput` presets are 32px chips with full unit words and the echo is hidden when it only repeats the boxes; `Button` neutralizes a caller's `mr-2` icon margin so icon gaps are not doubled; `CountPill` shows one number when everything counted is a problem ("8", not "8/8"), explains itself on hover and accepts `problemNoun` / `totalNoun`; `TimeSeriesChart` reference lines and labels use `hsl(var(--x))` (they were invalid colors, so the SLO target line was invisible); `StatusUpdateTimeline` stacks the badge above the message on a phone and uses the shared date formatter; `DateTimePicker` orders its date fields by the viewer's locale; `LinksEditor` is titled "Links" and opens its add form on demand; `ResourcePicker` says "a user" / "an SLO" correctly; `NotFound` says "Page not found" and takes a `subject` ("System not found"); `.numeric` no longer turns zeros into slashed zeros in prose, and 12-hour times lose their leading zero.
+
+  `EmptyState` is the one empty-state pattern: it always shows an icon, takes a `reason` (why it is empty) next to `description` (what it is) and one primary action, and has an `embedded` mode for use inside an existing card.
+
+  Browser tab: pages built on `PageLayout` now name the tab ("Secrets · Checkstack") through the new `usePageTitle`, the base title is "Checkstack" (was "Checkstack Health Monitor"), and the live status prefix reads "Systems down · " instead of "(down) ".
+
+  Follow button: the instance-wide follow reads "Following everything" instead of "Following via Everything", and the header button uses the default 32px height and an outlined (not filled) not-yet-followed state so the page's create action stays the one primary button.
+
+  Follow-ups: `TimeSeriesChart` takes `maxValue` (100 for percentages) so an availability axis ends at 100% instead of 120%; the `DateTimePicker` clock follows the locale (12-hour with an AM/PM toggle in en-US) and its box, like `TimeOfDayInput`, uses the standard input surface; `Tabs` re-reveals the active tab once the overflow chevrons appear, with padding; the code editor's Expand button sits on its own row above the editor, and Monaco's overview-ruler bar and the touch keyboard glyph are gone; new `DialogCancel` (the one bordered Cancel), `RowActionMenu` ("..." menu; `RowAction` is a 40px target on a phone), `SchemaForm` `card` prop, `x-suggest` / key-inferred suggestions for time-zone and language fields; the run result header uses the shared status glyph + word and moves "Copy JSON" into a "..." menu; text-valued `KpiValue` / `StatTile` use the sans face; `MarkdownBlock` wraps long words and inline code.
+
+- fe5dedc: A change made while a list is still loading shows up in that list. When you created a team, a system or anything else before the page had finished loading its list, or when a live update arrived in that moment, the list could stay without the change until you reloaded the page. The page now shows the first answer and refreshes it once more.
+
+  Plugin authors: `@checkstack/frontend-api` exports `AppQueryClient`, the query client the app uses. Create it in tests that depend on this behavior.
+
+- fe5dedc: Fix runtime frontend hot-load after a plugin install or uninstall. The backend used to forward `PLUGIN_INSTALLED` / `PLUGIN_DEREGISTERED` only for plugin ids ending in `-frontend`, but the install hook fires only for backend packages (never for a bundle's frontend sibling) and carries package names, so no browser ever loaded a runtime plugin without a reload, for a single-package plugin or a three-package bundle, and the uninstall signal carried a package name where the registry expects a plugin id.
+
+  Now the decision comes from the shared `plugins` row (`checkstack.type` `frontend` or `plugin` on a runtime-installed package), not a name suffix, so every pod agrees. `pluginInstalled` is emitted by `hydrateAndLoadPlugin` for every package that is loaded or serves a frontend remote, and both hooks carry `hasFrontendRemote`. The signals carry the package name, the browser loads by package name and remembers which plugin id each remote registered so it can unload by package name.
+
+  BREAKING CHANGES:
+
+  - The `PLUGIN_INSTALLED` and `PLUGIN_DEREGISTERED` payload is `{ packageName }` instead of `{ pluginId }`.
+  - The frontend loader's `unloadPlugin` takes `{ packageName }` instead of a plugin id.
+
+- fe5dedc: Load the new code when a runtime plugin is reinstalled at another version, without a restart or a page reload.
+
+  - Every runtime install unpacks into its own store directory under `runtime_plugins/.store/`, linked from `runtime_plugins/node_modules/<package>`. The backend imports a runtime plugin through the link's real path, so a reinstalled version (and its own dependencies) is a fresh module instead of the cached old one. Unreferenced store directories are pruned.
+  - Frontend remotes are built and served under a versioned base, `/assets/plugins/<package>/@<version>/` (`pluginAssetBase` / `parsePluginAssetPath` in `@checkstack/common`). The unversioned path still serves remotes built before this change; a version that is no longer installed gets a 404.
+  - `/api/plugins`, the inlined boot list, the `pluginInstalled` hook and the `PLUGIN_INSTALLED` signal carry the installed `version`. `remoteEntryFor` and `loadSinglePlugin` take it, and the loader replaces an already registered remote (`registerRemotes(..., { force: true })`).
+  - Usage-report error fingerprints drop the version segment, so a release keeps the same fingerprint.
+  - `defineFederationRemote` builds a remote with that versioned base (from the plugin's `package.json` version). The helper it uses imports no other workspace package, so a plugin's `vite.config.ts` still loads.
+  - `getLazyContribution` caches a component per loader, not only per id, so a page of a reinstalled plugin renders the new version instead of the component cached for the old one.
+
+- fe5dedc: Updates dependencies with known security problems: mysql2, sanitize-html, cron-parser, Module Federation and several build tools. Saved schedules keep their times.
+
+  `@checkstack/queue-api` has a new `parseCron({ cronPattern, after, timezone })`, so plugins read cron patterns the same way as the platform.
+
+- fe5dedc: Adopt the shared `@checkstack/ui` components in place of hand-rolled equivalents (IconButton, Button, BackLink, Subheading, Panel, FormError, Spinner, QueryErrorState, ListboxOption, FactList, Disclosure, SegmentedControl, OptionCardGroup, RadioGroup, CodeBlock, CopyableValue, Table, DateTimeText), so these screens match the rest of the app. Announcement "created" times now follow the configured time zone. The theme and density pickers are toggle button groups (`aria-pressed`) instead of radio groups.
+- fe5dedc: Fix a crash on first load: the right-panel toggle, shortcut and panel now remount when the auth plugin replaces the default access API, so the shell no longer fails with "Rendered more hooks than during the previous render".
+- fe5dedc: Home's page title comes first for every visitor. A guest saw the "Sign in to see your systems" card above the "Home" title, and a signed-in user saw the welcome tour card above "Needs attention". A Home section that renders the page title now declares `pageTitle: true` in its `HomeSectionSlot` metadata and renders the `HomeTopSlot` cards under its header; with no such section the shell renders a "Home" title with the cards under it.
+- fe5dedc: Labels and descriptions on plugin definitions (routes and IA, settings pages and sections, slots, registry definitions, access resources, rules and capabilities, tour chapters, dashboard blocks, GitOps spec docs) are now `Text`: a plain string or a `MessageRef` made with the new plugin-scoped `defineMessages`. Adds `resolveText`, `resolveOptionalText` and `isMessageRef` to `@checkstack/common` and `useText` / `TextResolverProvider` to `@checkstack/frontend-api`. Consumers (sidebar, breadcrumbs, command palette, settings search, tour, API and AI output) resolve Text; persisted ids and API output stay unchanged. The incident, maintenance, catalog and navigation plugins declare their labels with `defineMessages`. The docs index is regenerated for the new Translatable labels sections.
+- fe5dedc: A custom time range reads as words ("30 days ago to 20 days ago", or two dates) in the top bar and on dashboards instead of "now-30d → now-20d". On a phone the button says "Custom".
+
+  BREAKING CHANGES:
+
+  - `describeTimeRange` needs `formatInstant`, which writes a fixed date. Pass `formatDateTime` from `@checkstack/ui` in a frontend.
+
+- fe5dedc: The top bar now fits a 320px screen with the environment picker and time range showing. The home mark hides below 360px (the navigation drawer links home) and the time-range button can shrink, truncating its label, instead of pushing the bar past the screen edge.
+- fe5dedc: The top bar no longer runs past the screen edge on a phone. On pages with a time range (Signals, health checks, ...) and an instance that has environments, the environment picker, time range, assistant, bell and account button were 6px wider than a 375px viewport, so the whole page scrolled sideways. On narrow screens the environment and time-range pickers now drop their chevrons, the time-range label is bounded, and the control cluster can shrink (`min-w-0`) instead of overflowing.
+- fe5dedc: Welcome tour: chapter levels are cumulative (higher levels add steps and keep the core purpose), the level badge is replaced by "You can view" only for read-only access, First steps detects an established instance (assigned check, connected channel) and leaves the Home card once done, the progress counter counts every step, "Open it" is dropped when the action goes to the same page, and the right-hand panel is full width on narrow screens.
+- fe5dedc: The app shell now obeys the same Porcelain lint rules as the other frontends: the backend-unreachable screen uses shared Card/Panel/InlineCode instead of a tinted destructive box, the instance-namespace banner uses a flat inset surface, the skip link uses the float shadow, and console messages no longer carry emoji.
+- fe5dedc: The sidebar shows a chevron on the active group too (group toggles use `useDisclosure`, so `aria-expanded` and `aria-controls` are real) and the active group can be folded for the current visit. Three settings pages no longer repeat their title in a section card (Announcements, Secrets, Wall links). A sortable dashboard table header is a real button with `aria-sort`, and the automation "Continue on error" toggle is a labelled checkbox. Every other clickable `div`/`tr`/`span` is either operable from the keyboard or carries a `clickable-ok:` justification, enforced by `bun run check:disclosure`.
+- fe5dedc: After the live connection returns, the page refreshes its data after a short random delay, and the top bar says "Stale" until that data is loaded again.
+- fe5dedc: Folding is one feature of `SectionCard`, and a section that folds can always be unfolded and folded again. `SectionCard` gains `collapsible` (with `collapsed`, `defaultCollapsed`, `onCollapsedChange` and `summary`): the title becomes the one toggle button, with a chevron, a real `aria-expanded` and `aria-controls`, and focus stays on it. A folded section is just its header (the summary replaces the meta line). Home keeps the user's fold choices in a map the data never rewrites, so a refetch or a new attention state no longer undoes them, and a section can be folded even while Home is green.
+
+  `@checkstack/ui` also adds `useDisclosure` and `Disclosure` (controlled or uncontrolled, always a way back to closed), `ClickableCard` (a named, focusable group; Enter and Space open it; nested controls keep their meaning) and `isOwnControl`. `DataTable`'s `onRowClick` no longer fires from a click on a link, button or field inside the row (nor from a portal'd menu), so rows need no `stopPropagation` wrappers. `PageLayout` gains `createAction` and `EmptyState` / `ListEmptyState` gain `ownsCreateAction`: while an empty state that carries the create call to action is on screen the header copy is hidden, so "Create X" is offered once (`useCreateActionScope` does the same for a section with its own header). The "More options" toggle of forms folds even when a hidden field has an error (it then says "Has errors"). A searchable options field is a combobox (`role="combobox"`, listbox of options), the action card's toggle label and state come from one value, and the triage table reuses the shared `isOwnControl`. The triage queue freezes each row's default expansion at first sight, so a refetch that moves the group count across the limit no longer flips rows nobody touched.
+
+  BREAKING CHANGES:
+
+  - `@checkstack/ui` no longer exports `CollapsedSectionRow` or `CollapsedSectionRowProps`. Render a `SectionCard` with `collapsible`, `collapsed`, `onCollapsedChange` and `summary` instead; it keeps the same footprint and its title is the toggle.
+  - `HomeSectionContext` (`@checkstack/frontend-api`) changes from `{ collapsed: boolean; expand: () => void }` to `{ collapsed: boolean; setCollapsed: (collapsed: boolean) => void }`. Pass `collapsed` and `onCollapsedChange={setCollapsed}` to a collapsible `SectionCard`; a section no longer renders a separate collapsed row.
+  - `HomeGetStartedView` (`@checkstack/tips-frontend`) takes `onCollapsedChange` instead of `onExpand`, and `DashboardAnnouncements` (`@checkstack/announcement-frontend`) takes `onCollapsedChange` instead of `onExpand`.
+
+- fe5dedc: Lists, links, buttons and settings pages look and read the same everywhere:
+
+  - Lists have the same columns in the same order, one pencil and one red bin, "Any status" in filters, "Search incidents" in search boxes and a count above the list. A list that is all a page shows has no card around it.
+  - Links are blue and underlined. No text is smaller than 12px.
+  - Settings pages end with one "Save changes" button, off until something changed.
+  - The environment switch in the top bar shows only on pages where it changes something.
+
+- fe5dedc: Home is one list of what needs attention: an incident has one row, a system has a row when it has a problem of its own, worst first. What somebody is handling sits in the closed group "Being handled". The bar above says it in one sentence ("1 critical incident, 2 systems down"), and a critical incident outside your scope is listed too. Before the first system exists, one welcome card says how to start. "Snooze" is now "Remind me later". SLOs show the downtime that is left, on two lines on a phone.
+
+  Changing the scope or a failed refresh no longer throws away what was opened below the list or loads everything again. A failed read says "Couldn't check, trying again".
+
+  Wall screens grow with the width of the screen, show dashes instead of zeros until the first answer, and offer nothing to click. The list of wall links shows the name of the dashboard instead of its id, and a new link is shown once in the shared dialog.
+
+  `DataTable` measures again when other rows are shown, so one long name no longer keeps a list narrow. New: `ShowMoreRow` and `PageLayout flushBottom` in `@checkstack/ui`, `useWallZoomStyle` in `@checkstack/frontend-api`, `TriageNoSystemsSlot` in `@checkstack/triage-common`, and `spanningIssues` in the answer of `triage.getIssues`.
+
+  On a phone the bar with the sentence scrolls with the page instead of covering its top. An address opened in the same tab starts at the top, not at the scroll position of the page before it.
+
+  BREAKING CHANGES:
+
+  - The slot `HomeAttentionInsertSlot` (`core.home.attention-insert`) was removed. Contribute an issue through `triageIssueSourceExtensionPoint`, so it appears in the one list.
+  - The metadata of a `WallLinkViewSlot` filler needs `TargetName`, a component that shows the name of a stored target. `onChange` of `TargetPicker` takes only `{ id }`.
+  - `outsideScope` of `triage.getIssues` no longer counts systems whose only problems are listed in `spanningIssues`.
+  - `SHELL_STICKY_TOP_CLASS` left the index of `@checkstack/ui`: write `top-[var(--shell-top-offset,0px)]`. `countGroupsByTone` left `@checkstack/triage-common`: use `countTones` with `groupTone`.
+
+- fe5dedc: The tour finds every menu entry it points at, also while you are in Settings, where the Settings list stands in the place of the main menu. A chapter opens at its first step, and the panel scrolls the active step into view. Each step has one button, and only the one to do next is highlighted. The list starts with the chapters that fit you best; the rest is under "All chapters". The steps use plain words. The checklist on Home stays away while it is not known what is done.
+
+  New in `@checkstack/frontend-api`: `PANEL_SCROLL_ATTRIBUTE`, which marks the scroll area of the right panel.
+
+- fe5dedc: A page load sends each read once. The runtime config is fetched once, plugin-client reads no longer take the abort signal (so the app's remount does not cancel and repeat them), and the account menu caches its account lookup.
+- fe5dedc: A hard load of `/`, onboarding or any deep link no longer crashes the shell. Host defaults that a plugin replaces later are marked with `placeholderApi(...)`, and `PlaceholderApiBoundary` remounts the app once when the real implementation arrives, so no component renders across the swap.
+- fe5dedc: App chrome, navigation and accessibility.
+
+  - Skip to content link, and every page has exactly one h1 (including the sign-in and onboarding screens, and an Access denied screen that replaces a whole page).
+  - Sign-in, sign-up and onboarding render with minimal chrome (brand only); the header button says "Sign in".
+  - No hook-order error on a deep link (RouteGuard remounts when the access API is swapped).
+  - Command palette: one row per page, commands grouped under Actions, unique shortcuts, settings breadcrumbs use ">".
+  - Settings search doubles as the page picker; the separate mobile picker is gone.
+  - Sentence case in buttons and headings; dates use the shared formatters.
+
+- fe5dedc: Fix the command palette (and any other shell chrome) losing its state right after page load. The shell mounted before the auth plugin replaced the placeholder AccessApi, and that swap remounts everything below `PlaceholderApiBoundary`, so a palette opened in that window closed itself. The shell now mounts only behind `AccessApiReady`, once the swap has happened. This also removes the vite pin: vite is back on `^8.4.0` (the pin was a workaround; vite 8.4's chunk timing only made the race frequent). The SSH test helper now trims command output like the production SSH client, so collectors parse the same output in integration tests as in a real run.
+- fe5dedc: Forms and editors say what they need and leave your data alone.
+
+  - After a failed save every empty field says what to enter or choose, and the save bar names the first one and goes there. Before that nothing is red.
+  - Opening a record no longer shows it as changed, and nothing is written until you save. This also covers records that were saved before a setting existed.
+  - A field that may stay empty shows "Optional" after its label, once, in the same way everywhere.
+  - Sign-in, registration, password and profile forms report a missing or wrong value in red text under the field, not in the browser's own message.
+
+- fe5dedc: The page frame is one set of parts with one order: name, status, facts, main button, further buttons, star, "...". New: `NotFound` with `subject` and `backTo`, `PageNotFound`, `PageBleed` (a block that runs to both edges of the page without making it wider), `SettingsLink` (the name of a settings page as a link), `usePageCreateAction` (a tab puts its button into the page header), `moreActions` on `PageLayout`, and `status` with the object's own word. Pages no longer scroll sideways on a phone, long names wrap, and there is no empty row above the title. A phone shows one link back to the parent instead of a shortened breadcrumb.
+
+  The freshness text looks only at the data the page uses now. When one part failed it says "Some data could not be loaded" and offers "Try again" instead of "Live". A page whose object is missing shows no star and no freshness.
+
+  BREAKING CHANGES:
+
+  - `NotFound` takes `subject` and a required `backTo` instead of a free title and text. It replaces the page: render it instead of `PageLayout`, not inside it. Use `PageNotFound` for an unknown address.
+  - `PageLayout` takes `allowed` only together with `loading`.
+  - `AccessDenied` takes `pageTitle`, `reason` and `ask`. `describeWhoCanOpen` from `@checkstack/common` gives the texts.
+  - The slot `core.shell.breadcrumb.actions` is now `core.page.actions` (`PageActionsSlot`), drawn in the title row.
+  - `SectionCard` and `SectionHeader` take no icon.
+  - `SettingsPageLayout` has two widths, `form` (default) and `table`.
+
+- fe5dedc: Links are blue and underlined without hovering. Status labels use `StatusBadge`, and long values wrap at a space where they can. On a phone, the incident and maintenance cards show Resolve and Complete as labeled buttons and keep Delete in the menu. Buttons that open a menu show a chevron. Run steps and test calls name their kind and status in words.
+- fe5dedc: Times, durations, file sizes and names read the same on every page: "5 min ago", "1 min 30 s", "12.4 MB", the 12 or 24 hour clock of the viewer. Every background job of the platform has a readable name in the job table, and every kind of thing has a proper plural.
+- fe5dedc: A control you tab or jump to no longer lands under a bar that is pinned to the bottom of the page.
+- fe5dedc: The same sentence reads the same everywhere.
+
+  - Questions: "Delete Payments?", what is lost, "This cannot be undone.", and a button that repeats the verb. Delete, Remove, Revoke and Disconnect are used for what they mean.
+  - "Could not load the systems.", "Enter a name.", "Choose a system.", "Changes saved.", "Team created." and "Could not delete the team" have one form each.
+  - "New" opens an editor, "Create" saves it, "Add" puts an existing thing on a list. An editor is titled with the name of the thing it edits.
+  - A missing value is a dash everywhere, with "No value" for screen readers.
+  - Error messages end with a full stop, and all text is American English.
+
+- fe5dedc: A page that fills the screen (the assistant, the dependency map) now really ends at the bottom of a phone screen, however much it shows. Before, long content pushed the message box of the assistant below the fold.
+- fe5dedc: 1.0 sweep of the plugin-author API (foundation packages): removes every deprecated or compatibility surface, narrows the package `exports` maps, closes Storybook gaps and brings the plugin scaffold in line with the final APIs. Call sites in the in-repo frontends and backends are updated.
+
+  BREAKING CHANGES:
+
+  - @checkstack/frontend-api: removed `PluginRoute.title` (the page name comes from `route.ia.label` on the `RouteSpec` in `*-common`).
+  - @checkstack/frontend-api: removed `PluginRoute.standalone` (use `chrome: "none"`) and the derived `AppRoute.standalone` (read `AppRoute.chrome === "none"`), plus `AppRoute.title`.
+  - @checkstack/frontend-api: removed `NavGroups`, `NavGroupName` and `legacyNavGroupToIaNode`, and the runtime mapping of a leftover `nav.group` / `nav.label` / `nav.order` to an IA node. A route without `ia` is no longer placed in the sidebar (`bun run check:ia` fails); declare `ia` on the `RouteSpec`.
+  - @checkstack/frontend-api: removed the `NavEntry` type alias (use `NavPresentation`) and `isScopePaused` (use `!isRelativeTimeRange({ range })` together with your explicit pause flag).
+  - @checkstack/frontend-api: `package.json` now has an `exports` map (`.` and `./package.json`); deep imports of internal files are no longer resolvable.
+  - @checkstack/ui: removed the `success`, `warning` and `info` variants of `Badge` (use `StatusBadge` for a status, or the `secondary` / `outline` variants for a plain label).
+  - @checkstack/ui: removed the ignored `icon` prop from `PageLayout` and `PageHeader`.
+  - @checkstack/ui: removed the ignored `surface` prop from `DetailCard`, `DetailCardProps` is now plain `HTMLAttributes<HTMLDivElement>`, and removed the duplicate export `detailCardSurfaceFlat` (use `detailCardSurface`).
+  - @checkstack/ui: removed `manualLowPower`, `toggleManualLowPower` and `setManualLowPower` from `usePerformance()` (use `reduceMotion` / `setReduceMotion`).
+  - @checkstack/ui: `chartCardChromeClass` no longer takes an options argument; call it as `chartCardChromeClass()`.
+  - @checkstack/ui: removed the `surface-2` colour token, the `--surface-2` CSS variable and the `bg-surface-2` / `surface.2` Tailwind class (use `surface`, which it always equalled).
+  - @checkstack/ui: the `exports` map no longer exposes `./src/*`; only `./src/fonts.css`, `./src/themes.css`, `./src/vite-monaco`, `./src/components/CodeEditor/generateTypeDefinitions`, `./code-editor`, `./tailwind-preset` and `./package.json` resolve.
+  - @checkstack/backend-api: removed `RouteOptions`, `getAggregatedFields`, `isChartMeta`, `validateRouter`, `isColorSchema`, `isHiddenSchema`, `isTemplatableSchema` and `getOptionsResolverMetadata`.
+  - @checkstack/backend-api: `createMockRpcContext` is no longer exported from the package root (which pulled `bun:test` into the production entry point); import it from `@checkstack/test-utils-backend`.
+  - @checkstack/backend-api, @checkstack/cache-api, @checkstack/cache-utils, @checkstack/test-utils-backend: `package.json` now has an `exports` map (`.` and `./package.json`, plus `./test-utils` on backend-api); deep imports of internal files are no longer resolvable.
+  - @checkstack/common: removed `ChartMetaAnomalyEnabled` (narrow against `ChartMetaAnomalyNumeric | ChartMetaAnomalyCategorical`), `ExtractOperationType`, `InferProcedureMetadata`, `isMentionHref` (use `parseMentionHref`), `assertValidPluginId` and `isStatusKind`.
+
+  Scaffold changes (`create-checkstack-plugin` / `@checkstack/scripts`, not breaking for existing plugins): the scaffolded contract renames `getItems` to `listItems` (paginated: `limit` default 50 max 200, `offset`), declares `meta.ai` on every procedure and throws `NOT_FOUND` as an `ORPCError`; the scaffolded frontend drops `title` and the `PageLayout` `icon`. The scaffolded standalone root now pins `@checkstack/eslint-plugin` at `^1.0.0` (was `^0.1.0`).
+
+  Also: every exported `@checkstack/ui` component now has a Storybook story (new stories for `CardHeaderRow`, `TableFooter`, `SearchShortcutHint`, `ReferencedItems`, `SystemMultiSelect` and `TemplateInput`) and every story file carries the `autodocs` tag; the backend services guide gains a complete `coreServices` reference.
+
+- fe5dedc: Plugin tooling and API-stability guards for 1.0.
+
+  - A declaration-level API report of the plugin-facing packages (`bun run generate:api-report`, `api-report/*.api.md`): the shape of every export of `frontend-api`, `backend-api`, `common`, `ui` and every `*-common` and `*-backend-api`, with `generate:api-report:check` in CI and an advisory base compare (`check:api-report`, enforced with `--enforce` once 1.0 is tagged).
+  - `checkstack.apiVersion` (`PLUGIN_API_VERSION`, 1): the plugin API generation a plugin was built against. The installer and the boot-time compatibility pass refuse a plugin that needs a newer one; `doctor` flags a missing or malformed value and unknown fields of the `checkstack` block.
+  - `checkstack.type` has one vocabulary, `CHECKSTACK_PACKAGE_TYPES`, including `tooling` (never installable; the install schema says so).
+  - `doctor` flags a `zod` range that cannot overlap the host's (`HOST_SHARED_DEPENDENCIES`) and a frontend whose derived Module Federation remote name collides with another package's; the installer refuses the collision (`remote-name-collision`).
+  - New `@checkstack/satellite-backend-api` holds the satellite capability and check-bridge contracts (`satelliteCapabilityExtensionPoint`, `satelliteCheckBridgeExtensionPoint` and their types), moved out of `@checkstack/satellite-backend`.
+  - Every extension point declares a description and `since`.
+  - The health-check automation actions `enable_assignment` and `disable_assignment` announce `core.resource.updated` in the write's transaction.
+  - `@checkstack/test-utils-backend` gains `createHookOutboxTable`, `createOutboxEmitHook` and `readHookOutbox` to prove write and outbox event commit or roll back together; IT coverage for the voice call flows and the automation writes.
+  - `check:migrations` has a `migrate:dry-run` mode that also validates uncommitted migration files.
+
+  BREAKING CHANGES:
+
+  - `@checkstack/satellite-backend` no longer exports `satelliteCapabilityExtensionPoint`, `satelliteCheckBridgeExtensionPoint`, `SatelliteCapabilityHandler`, `SatelliteCapabilityRegistry`, `AdvertisedCapability`, `SatelliteCheckBridge`, `SatelliteCheckBridgeRegistry` or `SatelliteConfigSecrets`; import them from `@checkstack/satellite-backend-api`.
+  - `mfRemoteName` moved from `@checkstack/frontend-api` to `@checkstack/common` (the derivation is unchanged).
+  - `new ToolValidationError({ message, issues })` takes one object (was `(message, issues)`).
+  - `BoundTelemetrySink.emit({ signal, records })` takes one object (was `(signal, records)`).
+
+- fe5dedc: The status-page domain widgets are now drawn by the plugin that owns each one, from that plugin's lean public Module Federation remote, instead of by `status-page-frontend`. status-page-frontend no longer contains any domain renderer, widget type id or DTO schema of a domain widget, and the lean public bundle (which loads no plugin up front, so also the custom-domain host) loads the owners' remotes on demand, exactly like a third-party widget.
+
+  - `incident-frontend` draws the `incidents` widget and the public `incident` detail page.
+  - `maintenance-frontend` draws the `maintenance` widget and the public `maintenance` detail page.
+  - `healthcheck-frontend` draws the banner, system health, group status and uptime widgets.
+  - Each of the three is now a public remote (`checkstack.publicRemote`, a `build` script, `vite.config.ts` and a lean `src/public-plugin.tsx`), and its backend widgets declare `rendererRemote`, so the published-page response lists the remote a page needs. The Dockerfile copies each remote's `dist/` and the CI build uploads it.
+  - Persisted widget type ids are unchanged (`statuspage.incidents`, `statuspage.maintenance`, `statuspage.banner`, `statuspage.systemHealth`, `statuspage.groupStatus`, `statuspage.uptime`), so no data migration is needed.
+  - A plugin that owns a `statuspage.*` widget passes the new `idNamespace` to `defineStatusWidgetRenderer`; it throws for a plugin that is not on `WIDGET_ID_NAMESPACE_ALIASES`, so a renderer can no longer shadow another plugin's widget.
+  - The public detail host loads the page's renderer remotes before it looks for the filler, so a detail page on a custom domain renders the owner's page.
+  - `@checkstack/status-page-frontend/public-kit` is the new entry plugin authors build renderers and public detail pages with (`Section`, `UpdatesTimeline`, `DetailShell`, `usePublicMentions`, ...).
+
+  BREAKING CHANGES:
+
+  - `StatusDetailLinkContext` and `StatusMentionContext` are removed from `@checkstack/status-page-frontend`. A renderer now receives the optional props `resolveMention` and `buildDetailHref` (`StatusWidgetRendererProps`), which `BlockRenderer` passes. A renderer from a plugin's remote cannot read the status-page bundle's React contexts, so a context-based renderer never saw a resolver.
+  - `BuildDetailHref` moved from `@checkstack/status-page-frontend` to `@checkstack/status-page-common` (with the new `PublicMentionResolver`).
+  - `PublicIncidentDetailView`, `PublicMaintenanceDetailView`, `severityStatus`, `incidentStatusKind`, `maintenanceStatusKind` and the built-in renderers of the six domain widgets are removed from `@checkstack/status-page-frontend`; they live in `incident-frontend`, `maintenance-frontend` and `healthcheck-frontend`.
+  - `pickPublicEventDetail` no longer takes `builtins`: status-page ships no built-in detail kind, every kind (including `incident` and `maintenance`) is a contributed `PublicEventDetailSlot` filler, and the first contributor in slot order wins.
+  - `statusPublicRoutes.routes.incident` and `.maintenance` are replaced by one generic `statusPublicRoutes.routes.event` (`/view/:slug/:kind/:id`); the public URLs are unchanged.
+  - `LoadRendererRemotes` may now return a promise, and `useStatusWidgetRenderers` no longer returns the domain renderers (they appear once the owner's remote registered).
+  - The extension id of a status-widget renderer is now `<pluginId>.widget-renderer.<id>` (was `<pluginId>.<id>.renderer`): a widget may share its plugin's name (`maintenance`), which the old form could not express.
+
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+  - @checkstack/ui@2.0.0
+  - @checkstack/frontend-api@1.0.0
+  - @checkstack/common@1.0.0
+  - @checkstack/triage-common@1.0.0
+  - @checkstack/auth-frontend@1.0.0
+  - @checkstack/status-page-frontend@1.0.0
+  - @checkstack/status-page-common@1.0.0
+  - @checkstack/signal-common@1.0.0
+  - @checkstack/command-frontend@1.0.0
+  - @checkstack/signal-frontend@1.0.0
+
 ## 0.18.1
 
 ### Patch Changes

@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/satellite",
-  "version": "0.9.10",
+  "version": "1.0.0",
   "description": "The satellite agent: runs health checks and collects telemetry from a remote network.",
   "license": "Elastic-2.0",
   "type": "module",

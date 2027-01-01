@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/backend-api",
-  "version": "0.38.0",
+  "version": "1.0.0",
   "description": "What a Checkstack backend plugin is built with: createBackendPlugin, services, extension points, jobs, versioned configs and the test-friendly host interfaces.",
   "license": "Elastic-2.0",
   "type": "module",

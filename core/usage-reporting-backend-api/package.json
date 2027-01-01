@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/usage-reporting-backend-api",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "license": "Elastic-2.0",
   "description": "Backend contract of the usage-reporting plugin: metric extension point.",
   "type": "module",

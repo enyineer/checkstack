@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/maintenance-common",
-  "version": "1.13.2",
+  "version": "2.0.0",
   "description": "Contract of maintenance windows: schedules, updates and affected systems.",
   "license": "Elastic-2.0",
   "type": "module",

@@ -1,5 +1,1724 @@
 # @checkstack/ui
 
+## 2.0.0
+
+### Major Changes
+
+- fe5dedc: Every test-connection RPC (integration, secrets, telemetry, auth strategy, storage probe) now returns `{ ok, message, details?, durationMs? }`.
+
+  BREAKING CHANGES:
+
+  - Integration `testConnection` / `testProviderConnection` return `ok` instead of `success`, and `message` is always present.
+  - The shared connection-test panel types come from `@checkstack/common`.
+
+- fe5dedc: One duration formatter for the whole platform: `formatDuration({ ms, style, smallest, maxParts, fractional })` in `@checkstack/common`. The per-plugin copies delegate to it.
+
+  BREAKING CHANGES:
+
+  - `@checkstack/ui`: `formatDuration` is removed. Import `formatDuration` from `@checkstack/common`.
+  - `@checkstack/automation-frontend`: `formatDuration` is removed. Use `runElapsed({ startedAt, finishedAt })` for a run's elapsed time, or `formatDuration` from `@checkstack/common`.
+
+- fe5dedc: Remove dead UI components, helpers and density tokens, drop the `outline` alias of `Button`, and give every exported component a typechecked story. Add `useLocalResourceSource`, `searchLocalResources` and `resolveLocalResources`, so a `ResourcePicker` can pick from a short list the caller already holds.
+
+  BREAKING CHANGES:
+
+  - `AccessGate` is removed. Gate with `useGatedMutation`, `accessApi.useProcedureAccess` or `PageLayout`'s `allowed` prop.
+  - `CommandPalette`, `SEARCH_TRIGGER_PLACEHOLDER`, `SEARCH_SHORTCUT_KEY` and `isMacPlatform` are removed. Use `SearchShortcutHint` and `SEARCH_TRIGGER_LABEL`.
+  - `EditableText`, `NavItem`, `PaginatedList`, `Slider`, `SubscribeButton`, `TemplateInput`, `TemplateInputToggle`, `RequestWaterfall` and `SkeletonTableRows` (and their props types) are removed. No product code used them.
+  - `SystemMultiSelect` is removed. Use `ScopedResourcePicker` from `@checkstack/auth-frontend` for resources on the server, or `ResourcePicker` with `useLocalResourceSource` for a list you already hold.
+  - `SelectScrollUpButton` and `SelectScrollDownButton` are no longer exported. `SelectContent` renders them.
+  - `layoutWaterfall`, `summarizeRibbon`, `semicircleGauge`, `clampFraction`, `filterRows`, `tightenSpaces`, `isNavRouteActive` and the `WaterfallPhase`, `LaidOutPhase`, `WaterfallLayout`, `RibbonSummary` and `GaugeArc` types are removed.
+  - `Button` no longer accepts `variant="outline"`. Use `variant="secondary"`.
+  - The density tokens `--d-control-h`, `--d-nav-row`, `--d-num`, `--d-title`, `--d-chip` and `--d-card-r` are removed. Use `rounded-lg` instead of `rounded-[var(--d-card-r)]`.
+
+- fe5dedc: One way to ask, one way to show a secret, and calmer dialogs.
+
+  - `useConfirm()` gains `confirmDelete({ type, name, loses })`, `confirmAction({ action, name, effect })` and `confirmDiscard()`. You pass facts; the title "Delete Payments?", the sentence and the button "Delete team" come from the kit. With `run` the work happens inside the dialog: spinner and "Deleting...", and an error in place.
+  - Discarding edits: "Keep editing" is the filled button with the focus, leaving is outlined in red, in every editor.
+  - `ShownOnceDialog` shows a token, secret or link that cannot be shown again, and asks before it is closed without a copy.
+  - `CancelButton` is the one outlined Cancel outside a dialog.
+  - A confirmation without a message no longer leaves a gap, an info confirmation shows an info sign instead of a check mark, and the X is off while the action runs.
+  - The hole above dialog buttons is gone. The buttons of a dialog over a dialog stand out, because the lower one is dimmed.
+  - A `Sheet` never starts with the focus on a button such as "Delete".
+  - A long address in a toast wraps, and its close button is a normal icon button.
+  - `CopyableValue` and `CodeBlock` are the same box with the copy button inside; long lines wrap on a phone.
+  - `DangerZone` takes delete facts in `confirm` and waits for a promise from `onConfirm`.
+
+  BREAKING CHANGES:
+
+  - `PopoverContent` is padded (`p-3`). Pass `flush` when the content brings its own rows; a `p-*` class still wins.
+  - `confirmButtonVariant` takes `{ variant, mainAction }`, and `confirmationVariantStyles` has no `confirmClassName`.
+  - `DialogCancel` accepts only the `secondary` and `primary` variants.
+  - The default discard prompt reads "Your changes are not saved." with the button "Discard changes".
+
+- fe5dedc: `Badge` renders a `span`, so it is valid inside a paragraph or a heading. It looks the same as before.
+
+  BREAKING CHANGES:
+
+  - `Badge` no longer takes `as`. Remove the prop; it always renders a `span`.
+
+- fe5dedc: Every picker uses `null` for "nothing selected", so the state of one picker fits the next.
+
+  BREAKING CHANGES:
+
+  - `ResourcePicker`, `DateTimePicker` and `ConnectorTypePicker` in `@checkstack/ui` take `null` instead of `undefined` while nothing is selected, and `ResourcePicker` and `DateTimePicker` report it the same way in `onChange`.
+  - `ScopedResourcePicker` in `@checkstack/auth-frontend` does the same when it picks one resource.
+  - The wall-link environment and target pickers (`WallLinkEnvironmentPickerProps`, `WallLinkTargetPickerProps`) take and report `null`.
+
+- fe5dedc: The props of `Dialog`, `Sheet`, `Popover`, `Select`, `Accordion` and `Toast` and the icon props are Checkstack's own types, so a new major of the headless library behind them does not break a plugin.
+
+  BREAKING CHANGES:
+
+  - Dialog, Sheet, Popover, Select and Accordion parts take `DialogProps`, `PopoverProps`, `SelectProps` and the other prop types exported from `@checkstack/ui`. A prop that only the library behind them knows no longer compiles.
+  - `buttonVariants` is a plain function that returns the class names; `ButtonProps` no longer extends the variant types of `class-variance-authority`.
+  - `loadAjv()` resolves to nothing; call `getAjv()` after it.
+
+- fe5dedc: A failed run reads well everywhere.
+
+  - The system page says why a check failed in the words of its rule ("Status code is 503, not 200") instead of "Assertion failed: statusCode equals 200". Runs from before this release read the same way.
+  - Run details show readable names and values ("Kind of failure: Connection") without the stored field name, and long values wrap instead of being cut.
+  - `SelectTrigger` has `wrap`: a long value is shown in full on several lines.
+  - `SaveChangesButton` is the save button of an edit dialog. It is off and reads "No changes" until something changed.
+  - The note in the save bar of an editor is no longer cut on a phone.
+
+  BREAKING CHANGES:
+
+  - The confirmation action `update` is gone. Use `saveChanges`, whose button says "Save changes".
+
+- fe5dedc: `SettingsForm` is built on `SchemaForm`: sections, durations, enum labels and bounds come from the schema's `field.*` hints, every problem is listed above the save bar instead of disabling Save, and Discard restores the loaded value. The `variant` prop is removed. `onSave` may return a promise, and `SchemaForm` takes `saving` for a save in flight outside the form.
+
+  The generic form renderer edits a plain number whose key names its unit (`timeoutMs`, `retentionDays`, `windowMinutes`) with the duration input, stored in the same unit, and shows a number field's schema bounds as a hint instead of native `min` / `max` attributes.
+
+  BREAKING CHANGES:
+
+  - The `variant` prop of `SettingsForm` is removed. Drop it; the form always renders the schema-driven layout.
+
+- fe5dedc: `QueryBoundary` renders a `GatedRead`: loading, then nothing for a denied read (or the `denied` slot), then the error state with retry, then idle, missing, empty (worded by the read's scope: "No X you can see" when filtered) and data. `ListEmptyState` takes a `scope`. `useEditorForm` seeds only from a ready, non-placeholder read and reports a failed or denied loader as an error (`isError`, new `isDenied`), so an editor never opens on its defaults over real settings.
+
+  BREAKING CHANGES:
+
+  - `QueryBoundary`'s `query` / `queries` take a `GatedRead` (from `useGatedQuery`), not a TanStack query result. Its `empty` may be a node, a preset or `({ scope }) => node`.
+  - `useEditorForm`'s `useLoader` returns a `GatedRead` (pass `client.<proc>.useGatedQuery(input, options)`); `EditorLoaderResult` is now `GatedRead`.
+
+- fe5dedc: Remove the IDE layout, which no editor uses any more (the health check editor is now one page).
+
+  BREAKING CHANGES:
+
+  - `IDELayout`, `IDETreeNode`, `IDETreeSection`, `IDEStatusBar`, `IDEValidationDot` and the `ValidationIssue` type are removed from `@checkstack/ui`. Lay an editor out as one page of sections (see the health check editor) and list Save blockers next to its Save button.
+
+- fe5dedc: Every component of the UI kit uses the same prop name for the same thing: `ariaLabel`, `value` with `onValueChange`, `mode`, `pending`, `tone` with one exported `Tone` type, `size="md"` and `headingLevel`. The deep source paths have stable names. How the components look and behave does not change.
+
+  BREAKING CHANGES:
+
+  - The old prop names, prop values and type names are gone. Replace each with the 1.0 name from the table below.
+  - The compiler reports almost all of them. It accepts any attribute with a hyphen, so search by hand for `aria-label`, `aria-labelledby` and `aria-describedby` on the controls in the second row and write the `aria...` prop instead.
+  - "Nothing selected" is `null`. Compare with `null`, not with `undefined` or `""`.
+  - Import the Monaco Vite helper, the type generator, the fonts and the themes from the new paths in the last row.
+
+  | Topic                                                                                                                                                | Before                                                                                                                                                                                                                                                                                                                                                                          | 1.0                                                                                                         |
+  | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+  | Name only a screen reader reads                                                                                                                      | `label` (`ClickableCard`, `HoverFlyout`, `ListView`, `LocaleTabs`, `MenuList`, `ProgressBar`, `SchemaViewer`, `SectionCardSkeletonRows`, `TableScroller`, `VirtualList`, `ChartNoData`), `srLabel` (`NoValue`), `accessibleLabel` (`StepBadgeDescription`), `scrollLabel` (`Table`)                                                                                             | `ariaLabel`, on `Table` `scrollAriaLabel`                                                                   |
+  | ARIA props of the kit's own controls (`Toggle`, `NumberInput`, `DurationInput`, `ResourcePicker`, `TemplateValueInput`, `SectionCardRow`, `Spinner`) | `aria-label`, `aria-labelledby`, `aria-describedby`                                                                                                                                                                                                                                                                                                                             | `ariaLabel`, `ariaLabelledBy`, `ariaDescribedBy`                                                            |
+  | What a copy button copies                                                                                                                            | `label` (`CopyButton`, `CopyableValue`, `useCopyToClipboard`), `copyLabel` (`CodeBlock`)                                                                                                                                                                                                                                                                                        | `noun`, on `CodeBlock` `copyNoun`                                                                           |
+  | A value goes out                                                                                                                                     | `onChange` (`NumberInput`, `DurationInput`, `TimeOfDayInput`, `DateTimePicker`, `SuggestInput`, `ColorPicker`, `MarkdownEditor`, `CodeEditor`, `TemplateValueInput`, `ResourcePicker`, `KeyValueEditor`, `SecretEnvEditor`, `ContextSampleEditor`, `LocaleTabs`, `DynamicForm`, `SchemaForm`, `SchemaFormSections`, `MultiTypeEditorField`), `onSelect` (`ConnectorTypePicker`) | `onValueChange`                                                                                             |
+  | `ConnectorTypePicker`, the "Change" button                                                                                                           | `onChange`                                                                                                                                                                                                                                                                                                                                                                      | `onChangeClick`                                                                                             |
+  | `Tabs`                                                                                                                                               | `activeTab`, `onTabChange`                                                                                                                                                                                                                                                                                                                                                      | `value`, `onValueChange`                                                                                    |
+  | `DateRangeFilter`                                                                                                                                    | `onCustomChange`                                                                                                                                                                                                                                                                                                                                                                | `onCustomValueChange`                                                                                       |
+  | `Stepper`, `useStepList`, `ListSelection`, `StatTile`                                                                                                | `onStepSelect`, `onChange`, `onChange`, `onToggleExpand()`                                                                                                                                                                                                                                                                                                                      | `onActiveStepChange`, `onStepsChange`, `onSelectedChange`, `onExpandedChange(expanded)`                     |
+  | How many can be picked: `SegmentedControl`                                                                                                           | `allowDeselect`, `multiple`                                                                                                                                                                                                                                                                                                                                                     | `mode="optional"`, `mode="multiple"`                                                                        |
+  | `OptionCardGroup`                                                                                                                                    | `mode="toggle"` with `values`, `onValuesChange`                                                                                                                                                                                                                                                                                                                                 | `mode="multiple"` with `value`, `onValueChange`                                                             |
+  | `Accordion`                                                                                                                                          | `type="single" collapsible`, `type="multiple"`                                                                                                                                                                                                                                                                                                                                  | `mode="optional"`, `mode="multiple"`                                                                        |
+  | `ResourcePicker`, `ScopedResourcePicker`                                                                                                             | `multiple`                                                                                                                                                                                                                                                                                                                                                                      | `mode="multiple"`                                                                                           |
+  | Nothing selected or entered (`Select`, `RadioGroup`, `OptionCardGroup`, `Accordion`, `NumberInput`, `DurationInput`, `TimeOfDayInput`)               | `""` or `undefined`                                                                                                                                                                                                                                                                                                                                                             | `null`                                                                                                      |
+  | An action runs                                                                                                                                       | `isLoading` (`ConfirmationModal`), `saving` (`SchemaForm`, `SettingsForm`, `EditorSaveBar`), `busy` (`LinksEditor`), `running` (`ResultViewer`)                                                                                                                                                                                                                                 | `pending`                                                                                                   |
+  | `ConfirmationModal`                                                                                                                                  | `isOpen`, `onClose`, `message`, `confirmText`, `cancelText`, `loadingText`, `variant`                                                                                                                                                                                                                                                                                           | `open`, `onOpenChange`, `description`, `confirmLabel`, `cancelLabel`, `pendingLabel`, `tone`                |
+  | `useConfirm()` options                                                                                                                               | `runningLabel`, `variant`                                                                                                                                                                                                                                                                                                                                                       | `pendingLabel`, `tone`                                                                                      |
+  | `ShownOnceDialog`                                                                                                                                    | `onClose`                                                                                                                                                                                                                                                                                                                                                                       | `onOpenChange(open)`                                                                                        |
+  | Color by meaning: `Alert`, `Toast`, `useToast().show`, terminal entries                                                                              | `variant`                                                                                                                                                                                                                                                                                                                                                                       | `tone`                                                                                                      |
+  | Tone words                                                                                                                                           | `default`, `primary`; `ok`; `warn`, `degraded`; `down`, `error`, `destructive`; `unknown`                                                                                                                                                                                                                                                                                       | `neutral`; `success`; `warning`; `danger`; `muted`                                                          |
+  | `StatTile` delta, and its helper                                                                                                                     | `sentiment: "good"`, `deltaSentiment`                                                                                                                                                                                                                                                                                                                                           | `tone: "success"`, `deltaTone`                                                                              |
+  | Tone types                                                                                                                                           | `AlertVariant`, `ChipTone`, `ProgressTone`, `SparklineTone`, `StatTileTone`, `ChartTooltipTone`                                                                                                                                                                                                                                                                                 | `Tone`                                                                                                      |
+  | Not a tone                                                                                                                                           | `Panel tone`, `Subheading tone`, `SectionCardMessage tone`                                                                                                                                                                                                                                                                                                                      | `surface`, `variant`, `kind`                                                                                |
+  | Middle size                                                                                                                                          | `size="default"`, `size="base"`                                                                                                                                                                                                                                                                                                                                                 | `size="md"`                                                                                                 |
+  | `NumberInput` height                                                                                                                                 | `size`                                                                                                                                                                                                                                                                                                                                                                          | `controlSize`                                                                                               |
+  | Heading level                                                                                                                                        | `Subheading level={3}`, `CardTitle as="h2"`                                                                                                                                                                                                                                                                                                                                     | `headingLevel={3}`, `headingLevel={2}`                                                                      |
+  | Import paths                                                                                                                                         | `@checkstack/ui/src/vite-monaco`, `@checkstack/ui/src/components/CodeEditor/generateTypeDefinitions`, `@checkstack/ui/src/fonts.css`, `@checkstack/ui/src/themes.css`                                                                                                                                                                                                           | `@checkstack/ui/host/vite-monaco` (for the platform only), `/type-definitions`, `/fonts.css`, `/themes.css` |
+
+- fe5dedc: Smaller fixes in the shared components.
+
+  - `PageLayout` keeps the "..." menu beside the buttons on a phone, also at 320 px.
+  - `EditorSaveBar` shows Cancel, Discard and Save in one row on a phone.
+  - `NoResultsState` and the filter bar of `DataTable` name what they clear: "Clear search", "Clear filters" or "Clear search and filters".
+  - A `DataTable` inside a section with padding lines up with that section.
+  - The hover line of `MultiSeriesChart` follows the pointer in a zoomed layout.
+  - A closed form section says what is missing: "Not filled in yet: ...".
+  - `SettingsSection keepTitle` shows the title also when the section is alone on its page.
+  - `QueryErrorState` takes a `hint`, and `SectionCardError` is the failed read of a `SectionCard`. Options that could not be loaded offer "Try again".
+
+  BREAKING CHANGES:
+
+  - `CopyableValue` no longer takes `shownOnce` and `warningMessage`. Show a value that appears once with `ShownOnceDialog`.
+  - `NoResultsState` needs `active` together with `onClear`: `active={{ search, filters }}`.
+  - `DataTable surface={false}` adds no distance of its own any more. Inside a card without padding pass `surface="flush"`.
+  - `SectionCardMessage` no longer takes `kind`. Use `SectionCardError` with `error`, `resource` and `onRetry` for a failed read.
+  - `onOptionsLoaded` of the dynamic options field reports `failure: { error, retry }` instead of `error: string`.
+
+- fe5dedc: Fix every Storybook accessibility violation in the components: `FormRow` gives its control an id and label automatically, scrollable `VirtualList` regions can be named and focused, the result viewer's text and tree views have accessible names and an empty value is no longer an empty tree, and the multi-type editor's format select is labelled.
+
+  BREAKING CHANGES:
+
+  - `PickableValue` no longer takes `tabIndex`. Pass `trigger: "inline"` for a value inside a row that manages focus itself (the result tree); the default `trigger: "button"` renders a focusable button as before.
+
+- fe5dedc: Remove the deprecated `pillToneStyles` table and the `useAnimatedNumber` hook.
+
+  BREAKING CHANGES:
+
+  - `@checkstack/ui` no longer exports `pillToneStyles` or `useAnimatedNumber`. For status colours, map a `StatusPillTone` to its Porcelain status kind with `pillToneKind` and read `statusKindStyles[kind].text` / `.fill`, or render `StatusPill` / `StatusBadge`. `StatusPillTone` and `pillToneKind` stay. `neutralToneStyle` is also removed (see the sentence-case sweep changeset).
+
+  Every core consumer now reads the Porcelain status tokens. Accent stripes that had already been flattened to a neutral rule are dropped where they carried nothing (public status page event cards, the automation run header). The status page's `severityStripeClass` helper is removed.
+
+- fe5dedc: Porcelain: remove the aurora layer and glass effects.
+
+  - The app shell renders on the plain `ground` colour with an opaque `surface` header (no ambient aurora blobs, glow grid, header shadow or backdrop blur).
+  - Page headers no longer render the aurora-gradient icon or the gradient hairline; `PageHeader` / `PageLayout` `icon` is now optional and ignored (`leading` still renders before the title).
+  - `TimeSeriesChart` draws a flat cobalt line over a 10% area tint and a muted p95 envelope; dashboard series use the categorical chart tokens only (no status hues), status colours use the Porcelain status tokens, and log levels map fatal/error to down, warn to degraded and the rest to muted.
+  - Backdrop blur is gone from the command palette, the code editor's popout button, the search dialog footer and the dependency map (opaque `bg-card` panels instead). Violet / purple / teal literals are replaced with cobalt `link` or muted tokens (dependency handles and legend, API docs schema references, metric exemplar markers). The About hero is a flat bordered panel.
+
+  BREAKING CHANGES:
+
+  - `AmbientBackground` is removed from `@checkstack/ui` (no replacement: render on `bg-background`).
+  - `PageHeader` no longer renders `icon`.
+
+- fe5dedc: Sentence-case the remaining Title Case UI labels (dialog titles, buttons, form labels, card titles, assertion operators, command palette titles, notification action labels, health-check strategy names for log, metric and trace streams) and update the docs, e2e specs and unit tests that match on them. The Satellites settings section is titled "Satellites" instead of "Fleet". Check-location wording is consistent ("location", not "vantage point"). The status-model docs list the values that stay neutral (plugin runtime and core, queue pending, audit moderate and low, announcement scheduled and expired, info and monitoring). The leftover grey-stripe comments are removed.
+
+  BREAKING CHANGES:
+
+  - `@checkstack/ui` no longer exports `neutralToneStyle` (it was unused and carried the grey `bg-border` accent stripe class). The health-check strategy display names are now "Log stream", "Metric stream" and "Trace stream".
+
+- fe5dedc: Porcelain foundation: new design tokens, Tailwind preset and self-hosted fonts.
+
+  - Token values are defined once in `@checkstack/ui`'s `src/tokens/porcelain.ts` (light and dark) and rendered into `themes.css` (`bun run --filter '@checkstack/ui' generate:tokens`; a test fails on drift). A contrast test asserts every text token reaches 4.5:1 and every graphic / input token 3:1 on surface, ground and inset in both themes.
+  - New token names: `ground`, `surface`, `inset`, `ink`, `ink-contrast`, `muted-ink`, `border`, `border-strong`, `input`, `link` (cobalt), `selection`, `hover`, `status-{up,degraded,down,maintenance,nodata,neutral}` with `-text` and `-foreground` variants, `chart-1..6`, `shadow-float`. Tailwind: `bg-ground`, `bg-inset`, `text-ink`, `text-ink-muted`, `text-link`, `bg-selection`, `border-border-strong`, `text-status-up-text`, `shadow-float`, `text-kpi`, `text-wall`, utilities `.numeric`, `.unit`, `.hatch`, `.focus-ring`.
+  - New exports: `focusRing`, `porcelainTokens`, `porcelainCssVariables`, `contrastRatio`, and the `@checkstack/ui/tailwind-preset` theme (the frontend preset now re-exports it with its plugins).
+  - Fonts: Atkinson Hyperlegible Next (UI) and Atkinson Hyperlegible Mono (identifiers, numbers, code - including the Monaco editor) are self-hosted from `@fontsource` (SIL OFL 1.1). The production build preloads only the latin 400 and 700 faces.
+
+  BREAKING CHANGES:
+
+  - Tokens change globally (there is no opt-in scope). Legacy names stay but are re-pointed: `--primary` is now ink (no longer violet), `--ring` is cobalt, `--accent` stays the neutral hover tint, `--info` / `--status-info` are neutral grey (never blue), `--success` / `--warning` / `--status-ok` / `--status-warn` use the AA text variants, `--surface-2` equals `--surface`.
+  - The `aurora` colours (`--aurora-1..3`, Tailwind `aurora-*`) and the `.aurora-blob`, `.ambient-grid*`, `.aurora-icon-stroke` and `aurora-float-*` CSS are removed.
+  - The preset overrides the type scale (`text-sm` 13/18, `text-base` 14/20, `text-2xl`/`text-3xl` 26/32), maps `font-semibold` to 700, clamps radius (`rounded` / `rounded-md` 4px, `rounded-lg` and larger 6px) and removes resting shadows (`shadow-sm`, `shadow`, `shadow-md` render nothing; `shadow-lg` and larger share one floating shadow). Every plugin built with `@checkstack/frontend/tailwind-preset` picks this up.
+  - Density tokens are re-based on the 4px grid (`--d-row` 40/32px, `--d-card-r` fixed at 6px).
+
+- fe5dedc: Porcelain status primitives and core component restyle.
+
+  New components and hooks in `@checkstack/ui`: `StatusGlyph` (one shape per
+  status: filled square, half-filled square, diamond, hatched square, dashed
+  outline, two bars; plus `statusGlyphSvg` for non-React targets), the new
+  `StatusBadge` (glyph + word, no tinted fill), `HeartbeatStrip` (status encoded
+  as tick height, with `HeartbeatAxis`), `GraduatedScale` and `SloScale` (a flat
+  graduated ruler), `SystemChip`, `FreshnessIndicator`, `KpiValue`, `CountPill`,
+  `AppMark` (with `appMarkSvg` / `appMarkDataUri`), `useNow` (one shared ticker
+  per interval) and `useDocumentStatusIcon` (live favicon and title prefix).
+
+  Restyled to Porcelain: `Button` (ink primary, bordered secondary, 32px, 4px
+  radius, new `destructiveSolid` variant; `destructive` is now outlined),
+  `Card` (flat, no shadow, compact header/title/content padding), `Badge` (4px
+  radius, coloured variants are text-only and deprecated), `Tabs` (underline
+  tabs with a cobalt active underline, new `count` and `align` item fields),
+  `PageHeader` / `PageLayout` (new `status` and `meta` props), `StatusPill`
+  (glyph + word), `pillToneStyles` (no tinted fills, borders or stripes;
+  deprecated), `DetailCard` (flat), `Alert` (flat, status border, no stripe),
+  `Toast` (one floating surface, no coloured glows), `Dialog` / `Sheet` /
+  `Popover` / `Tooltip` / `Select` menus (`shadow-float`, ink scrim, no blur),
+  `Input` / `Textarea` / `Select` (32px, 4px radius, `border-input`),
+  `ConfirmationModal` (no tinted icon circle; danger confirms with
+  `destructiveSolid`) and `NotFound` (the app mark, no glow).
+
+  BREAKING CHANGES:
+
+  - `StatusBadge` has a new API (`{ status, label?, size?, bordered? }`). The
+    old icon-chip component (`{ tone, icon, label }`) is gone: it was renamed
+    to `StatusIconChip` during the redesign, which was removed again before 1.0.
+    Use `StatusGlyph`, `StatusBadge` or `CountPill`.
+  - Removed `StatusCard`, `MetricTile`, `AnimatedNumber`, `HealthBadge` (use
+    `StatusBadge` with `healthStatusToKind`), `RadialGauge` (use `KpiValue` +
+    `GraduatedScale` / `SloScale`) and `UptimeRibbon` (use `HeartbeatStrip`).
+  - `confirmationVariantStyles` no longer has `iconBg` / `confirmClassName`, and
+    `confirmButtonVariant("danger")` returns `"destructiveSolid"`.
+  - `Button` `outline` is now an alias of `secondary`; `Card`, `Badge`, `Tabs`
+    and `StatusPill` look different (flat, smaller, no fills).
+
+- fe5dedc: Clearer failures, and small fixes to what plugins build on.
+
+  - A failed database query is logged with its reason, and a rejected request names the field that was wrong.
+  - A system's Overview no longer stays blank for eight seconds because of one card that does not report its state.
+  - Switching the cache backend is saved before it takes effect, so a failed save leaves every server on the old one.
+  - A readiness probe that hangs is reported as failed after five seconds.
+  - The id of a request (`x-correlation-id`) follows it into other plugins. An id that is not a plain token of at most 128 characters is replaced.
+  - Refreshing a read you may not see, or that is switched off, sends nothing.
+
+  BREAKING CHANGES:
+
+  - `instanceAccess: { by: "id", param }` is now `{ by: "id", idParam }`, the name every other mode uses.
+  - `useInitOnceForKey` takes one object: `{ value, key, onInit }`.
+  - `<Tip>` and `<TipBanner>` require `gate`.
+  - `CORRELATION_ID_HEADER` is exported by `@checkstack/common`, not `@checkstack/backend-api`.
+  - `enabled` of a gated query is a boolean; a function never worked.
+  - A `clear` problem report no longer needs `severity`.
+
+- fe5dedc: @checkstack/ui exports only what a plugin uses. The platform itself is unchanged, and nothing changes for the people who run it.
+
+  BREAKING CHANGES:
+
+  - Moved to `@checkstack/ui/host/vite-monaco`, which is for the platform only: `MonacoViteConfig`, `monacoViteConfig`.
+  - Moved to `@checkstack/ui/host`, which is for the platform only: `SHELL_MAIN_ID`, `hasBreadcrumbTrail`, `porcelainTokens`, `useShowErrorDetails`.
+  - No longer exported, because no plugin used them: `APP_TITLE`, `AccessDeniedPanel`, `CONNECTOR_SECTION_IDS`, `DISTRIBUTION_OTHER_ID`, `DialogOverlay`, `EDITOR_TYPE_LABELS`, `EXPRESSION_DELIMITER_ERROR`, `EditorSelection`, `ExprStage`, `FLEX_COLUMN_MIN`, `GLYPH_PARTS`, `GenerateTypesOptions`, `HeartbeatCounts`, `LaidOutDistributionSlice`, `MASKED_VALUE`, `MAX_MENTION_QUERY_LENGTH`, `MAX_VISIBLE_TOASTS`, `MIN_SECTIONS_FOR_INDEX`, `MarkdownAction`, `MentionQuery`, `MenuCloseContext`, `NO_VALUE`, `OWN_CONTROL_SELECTOR`, `PANEL_WIDTH_STORAGE_KEY`, `PLACEHOLDER_TEXT`, `PLACEHOLDER_URL`, `PlotBox`, `PopupPlacement`, `PopupPlacementInput`, `PorcelainPalette`, `QueryBoundaryState`, `SECTION_ROW_HEIGHT_CLASS`, `SERIES_TOKEN_ORDER`, `SHELL_BOTTOM_BAR_ATTR`, `SHELL_BOTTOM_OFFSET_VAR`, `SHELL_DESKTOP_QUERY`, `SHELL_FILL_HEIGHT_ATTR`, `SHELL_SCROLL_ATTR`, `SHELL_TOPBAR_ATTR`, `STATE_FOOTPRINT_CLASS`, `SheetOverlay`, `SheetPortal`, `StableKeyState`, `THIN_SPACE`, `TIMELINE_RAIL_LEFT`, `TIME_ZONE_STORAGE_KEY`, `TraceTree`, `TraceTreeNode`, `VariableRow`, `VariableSection`, `WaterfallRow`, `activeNowTickerCount`, `activeSectionAt`, `analyzeExpression`, `anchorScrollBlock`, `appMarkDataUri`, `appMarkSvg`, `applyMarkdownAction`, `applyMentionSelection`, `applyTableFilters`, `assignStableKeys`, `autoHeartbeatAxis`, `bandIndexAtX`, `barBudget`, `barSlots`, `brandIcons`, `breakAtGaps`, `buildTraceTree`, `buildVariableSections`, `buttonVariants`, `clampPercent`, `collectParentSpanIds`, `columnDerivedFacets`, `compareSortValues`, `composeDocumentTitle`, `computePopupPlacement`, `confirmButtonVariant`, `confirmationVariantStyles`, `connectorSectionDefs`, `connectorSetupIssues`, `connectorTypeAnchor`, `containsTemplateDelimiters`, `contrastRatio`, `controlHeightFor`, `controlHeightSm`, `copyText`, `countHeartbeat`, `countPillIsProblem`, `countPillText`, `defaultPickSentence`, `deriveClientFieldErrors`, `deriveFacetOptions`, `detailCardSurface`, `detectEditorType`, `detectTemplateContext`, `diffValues`, `displayVariableValue`, `downsampleM4`, `downsampleStacked`, `editorSaveState`, `envCompletionFields`, `extentOf`, `fieldLabel`, `filterParamKey`, `findExampleLabel`, `findMentionQuery`, `findSecretEnvSibling`, `flattenVisibleRows`, `formatClockParts`, `formatStepDuration`, `formatZonedClock`, `freshnessText`, `generateTypeDefinitions`, `getShellMain`, `groupNeighbours`, `hasActiveTableFilters`, `hasRowActions`, `heartbeatAriaSummary`, `heartbeatTickHeight`, `highlightsFromRules`, `integrationScriptContext`, `isConfirmPhraseSatisfied`, `isSameMentionQuery`, `isSaveShortcut`, `isScrollableOverflow`, `isShellPageScroll`, `isValidIanaZone`, `layoutDistribution`, `mayContainHtml`, `mergeCompletionFields`, `mergeOptionPages`, `moveAnnouncement`, `moveAvailability`, `moveItem`, `nearestIndexByFraction`, `nextOptionIndex`, `nextSegmentedSelection`, `normalizeTimeZonePreference`, `padRange`, `pageSizeOptions`, `parseFieldHelp`, `parseFormData`, `parseStoredReduceMotion`, `pointIndexAtX`, `progressPercent`, `projectSeries`, `resolveCompletionFields`, `resolveDensity`, `resolveDocsUrl`, `resolveHighlightedIndex`, `resolveIsLowPower`, `resolveLocalResources`, `resolveQueryBoundaryState`, `rowMatchesSearch`, `scaleLinear`, `schemaFieldAnchor`, `scrollEdges`, `scrollLeftToReveal`, `searchesOnServer`, `sectionOfAnchor`, `sectionOfFieldPath`, `segmentedFits`, `selectKeptPrevious`, `selectTriggerClass`, `selectVisibleToasts`, `serializeFormData`, `serverFieldIssues`, `serviceStyles`, `setDocumentIcon`, `setDocumentStatusPrefix`, `shortenAtWord`, `shouldBlockNavigation`, `shouldInitForKey`, `shouldSeedOnOpen`, `shouldShowSectionIndex`, `stackFractions`, `stateFootprintClass`, `statusSummary`, `stepHighlightedKey`, `storedSettingsSecrets`, `stripTemplateDelimiters`, `subscribeNow`, `subscribeTimeZonePreference`, `suggestOperator`, `summarizeCategories`, `timeZoneLabel`, `toAreaPaths`, `toMs`, `toPolylineSegments`, `toSortValue`, `useBarBudget`, `useFormHost`, `useStepPanelOpen`, `uses12Hour`, `usesTwelveHourClock`, `usualGap`, `variableTemplateText`, `verdictSentence`, `visibleProblems`, `waitForResolver`, `wheelToStripScroll`, `withFacetValue`, `withIndefiniteArticle`, `withQuery`, `withTitlePrefix`, `zoneAbbreviation`, `zoneOffsetMs`.
+  - `jsonSchemaToTypeScript` is in `@checkstack/ui/type-definitions`, which loads no React. The entries under `@checkstack/ui/src/...` are gone.
+  - Instead of `buttonVariants` use `<Button asChild>`, instead of `brandIcons` use `DynamicIcon`, instead of `copyText` use `useCopyToClipboard`, instead of `AccessDeniedPanel` use `AccessDenied`, instead of `resolveQueryBoundaryState` use `QueryBoundary`, instead of `resolveIsLowPower` use `usePerformance`, and instead of `subscribeNow` use `useNow`.
+  - `generateTypeDefinitions` and `integrationScriptContext` are deleted: they described a script context the platform no longer passes. The automation editor derives its types from the automation.
+
+  Plugin authors: run `checkstack-scripts compat`. It lists every import that needs a change. A plugin never imports `/host`. If you miss a name here, open an issue: a name can be added back without a breaking change.
+
+- fe5dedc: Add helpers for bulk actions over more ids than one call takes (`chunk`, `runBulkAction`), and let the label of a system link be cleared.
+
+  BREAKING CHANGES:
+
+  - `LinksEditor` calls `onEdit` with `label: string | null`. Pass `null` on to remove the label.
+
+- fe5dedc: Checkstack 1.0.0.
+
+  The platform release (`@checkstack/release`, the Docker tag, About page and
+  stamped SDK version) goes from 0.149 to 1.0.0. Every public package takes a
+  major bump for the 1.0 release: packages on 0.x
+  become 1.0.0, and the few packages already past 1.0 move to their next major.
+  From here on the RPC contracts, `*-common` exports, extension points, slots,
+  routes, GitOps kinds and the SDK follow semantic versioning and the API
+  stability policy (per-plugin contract versions at `/api/<plugin>/v<N>/...` and
+  `/rest/<plugin>/v<N>/...`, deprecation before removal, committed API
+  snapshots).
+
+  The breaking changes of this release are listed in the individual changesets
+  and consolidated in the "Upgrading to 1.0" guide
+  (`/checkstack/user-guide/installation/upgrading-to-1-0/`).
+
+  This release fixes three bugs that every 0.x version has. The upgrade repairs
+  what they left behind by itself:
+
+  - With the BullMQ queue, failed background work was tried once and then dropped,
+    and an event several parts of Checkstack waited for reached only one of them.
+  - A secret inside a group of settings could be stored unencrypted and returned
+    when the settings were read (the custom CA certificate of an LDAP sign-in, an
+    early Vault credential, the backup of integration connections).
+  - A plugin that changed its id started with empty tables next to its old data.
+
+  BREAKING CHANGES:
+
+  - Removed packages (no 1.0 release; stop depending on them): `@checkstack/infrastructure-common` and `@checkstack/infrastructure-frontend` are removed. The Queue and cache settings page lives in `@checkstack/queue-frontend` / `@checkstack/cache-frontend` (`/settings/queue-and-cache`); old `/infrastructure/config` URLs redirect.
+
+- fe5dedc: Removes `StrategyConfigCard`: notification channels and sign-in methods now use the connector setup pages.
+
+  BREAKING CHANGES:
+
+  - `StrategyConfigCard` is removed from `@checkstack/ui`. Build connector settings with `ConnectorSetupLayout`, `useConnectorSetup` and `SchemaFormSections` instead.
+
+- fe5dedc: `SettingsPageLayout` gains a structural `createAction` prop, forwarded to `PageLayout`: the page's "Create x" call to action goes there, and while an `EmptyState` with `ownsCreateAction` is mounted the header copy is hidden, so "Create satellite" appears once and returns as soon as the list has a row. Applied to Satellites, Announcements (the single button reads "New announcement"), provider connections, Installed plugins and Telemetry sources, replacing the local hacks the last two used.
+
+  BREAKING CHANGES:
+
+  - `SettingsPageLayout`'s `emptyStateOwnsActions` prop is removed (no deprecation). Move the create button from `actions` to `createAction` and set `ownsCreateAction` on the empty state that carries the same button.
+
+- fe5dedc: Add the shared components the UI-kit consistency sweep needs, and extend existing ones so frontends stop hand-rolling them.
+
+  New components: `RadioGroup` / `RadioGroupItem`, `OptionCardGroup` / `OptionCard` (single and toggle modes), `SearchInput`, `IconButton` (the one icon-only button API: sizes md, sm, xs), `CopyButton` and the `useCopyToClipboard` hook, `Kbd`, `CodeBlock` / `InlineCode`, `ProgressBar`, `Subheading`, `Panel`, `EmptyHint`, `DangerZone`, `Chip` (removable, toggle, dashed add) and `ListboxOption`.
+
+  Extended: `FactList` (size, layout, columns, divided, mono, labelWidth, node labels), `Badge` (size, mono, truncate, as), `Button` (`size="inline"` for link-in-a-sentence), `DropdownMenuItem` (disabled, disabledReason, tone, dense, selected), `QueryErrorState` (compact), `Spinner` (icon, label), `SegmentedControl` (multiple, allowDeselect, wrap, count, icon), `Disclosure` (variant row, trailing), `Table` (density compact, bare), `BackLink` (asChild), `CopyableValue` (truncate, maxHeight, inline), `KpiValue` (size lg).
+
+  Dates: `DateTimeText` gains modes `datetime-seconds`, `date` and `time`, a `liveMs` option, and always renders in the user's display time zone; the new `useDateFormatters()` hook returns the same formatters for strings (aria-labels, toasts). `formatDateTimeSeconds` is exported.
+
+  BREAKING CHANGES:
+
+  - `SegmentedControl` props are now a discriminated union (`multiple`, `allowDeselect`, or plain single). Pass the props of the mode you use; the plain single mode is unchanged.
+  - `Fact.label` is a `ReactNode`. Give a fact with a node label a `key`.
+  - `Badge` takes explicit props instead of extending `HTMLAttributes<HTMLDivElement>`. Pass `title`, `size`, `mono`, `truncate` or `as` instead of arbitrary div attributes.
+  - `DropdownMenuItem` with `selected` renders `role="menuitemradio"` instead of `menuitem`.
+  - `BackLink` renders `type="button"`; wrap a router link with `asChild` instead of nesting a `Link` in a button.
+  - `CopyableValue` copies through `CopyButton`; its button accessible name is now "Copy <label>".
+
+- fe5dedc: Folding is one feature of `SectionCard`, and a section that folds can always be unfolded and folded again. `SectionCard` gains `collapsible` (with `collapsed`, `defaultCollapsed`, `onCollapsedChange` and `summary`): the title becomes the one toggle button, with a chevron, a real `aria-expanded` and `aria-controls`, and focus stays on it. A folded section is just its header (the summary replaces the meta line). Home keeps the user's fold choices in a map the data never rewrites, so a refetch or a new attention state no longer undoes them, and a section can be folded even while Home is green.
+
+  `@checkstack/ui` also adds `useDisclosure` and `Disclosure` (controlled or uncontrolled, always a way back to closed), `ClickableCard` (a named, focusable group; Enter and Space open it; nested controls keep their meaning) and `isOwnControl`. `DataTable`'s `onRowClick` no longer fires from a click on a link, button or field inside the row (nor from a portal'd menu), so rows need no `stopPropagation` wrappers. `PageLayout` gains `createAction` and `EmptyState` / `ListEmptyState` gain `ownsCreateAction`: while an empty state that carries the create call to action is on screen the header copy is hidden, so "Create X" is offered once (`useCreateActionScope` does the same for a section with its own header). The "More options" toggle of forms folds even when a hidden field has an error (it then says "Has errors"). A searchable options field is a combobox (`role="combobox"`, listbox of options), the action card's toggle label and state come from one value, and the triage table reuses the shared `isOwnControl`. The triage queue freezes each row's default expansion at first sight, so a refetch that moves the group count across the limit no longer flips rows nobody touched.
+
+  BREAKING CHANGES:
+
+  - `@checkstack/ui` no longer exports `CollapsedSectionRow` or `CollapsedSectionRowProps`. Render a `SectionCard` with `collapsible`, `collapsed`, `onCollapsedChange` and `summary` instead; it keeps the same footprint and its title is the toggle.
+  - `HomeSectionContext` (`@checkstack/frontend-api`) changes from `{ collapsed: boolean; expand: () => void }` to `{ collapsed: boolean; setCollapsed: (collapsed: boolean) => void }`. Pass `collapsed` and `onCollapsedChange={setCollapsed}` to a collapsible `SectionCard`; a section no longer renders a separate collapsed row.
+  - `HomeGetStartedView` (`@checkstack/tips-frontend`) takes `onCollapsedChange` instead of `onExpand`, and `DashboardAnnouncements` (`@checkstack/announcement-frontend`) takes `onCollapsedChange` instead of `onExpand`.
+
+- fe5dedc: One look and one wording for actions, columns, search, settings forms and figures. New: `ActionIcon`, `SettingsSaveBar`, `kind` on row actions, `searchValue` and `identifier` on the name of a list, `count` on `DataTableFilterBar`, `note` and `variant="plain"` on `StatTile`. `DataTable` writes the search box, the filters, the count and the empty text from its `noun`. Every focusable element shows the same ring, and a switch that cannot be moved no longer looks like one that is off. A `SegmentedControl` that does not fit turns into a dropdown on touch screens too, also beside other controls in a row. `SettingsForm` no longer counts as edited when another section saves the same settings.
+
+  BREAKING CHANGES:
+
+  - `DataTable` takes `columns` as `ListColumns` only. The array of `DataTableColumn` with `renderMobileCard` is gone, and so is the type `DataTableColumn`. Saved sorts and filter links are kept by column id, so keep your ids.
+  - `DataTable` has no `searchPlaceholder`, and a filter has no `anyLabel` or `filterAnyLabel`. The words come from `noun` and `label`; `DataTableFilterBar` needs `noun` too.
+  - The name and status columns have no `header`. A row that shows the name of something else says so with `nameOf`.
+  - `RowAction`, the actions of a list and the "..." menu take `kind` ("edit", "delete", ...), or `label` with `icon`. `RowAction` needs `name`, and its `label` is the bare verb. A menu item takes `disabledReason` instead of `disabled`.
+  - `SearchInput` takes `what="systems"` instead of `ariaLabel` and `placeholder`; a tab of `StepTypePicker` takes `searchFor` instead of `searchPlaceholder`.
+  - `SettingsForm` has no `saveLabel` and `SchemaForm` no `submitLabel`: the button says "Save changes". `EditorPage` takes `nextStepLabel`, only for a save that leads on to another step.
+  - `Alert` colors an icon only inside `AlertIcon`.
+
+- fe5dedc: Home is one list of what needs attention: an incident has one row, a system has a row when it has a problem of its own, worst first. What somebody is handling sits in the closed group "Being handled". The bar above says it in one sentence ("1 critical incident, 2 systems down"), and a critical incident outside your scope is listed too. Before the first system exists, one welcome card says how to start. "Snooze" is now "Remind me later". SLOs show the downtime that is left, on two lines on a phone.
+
+  Changing the scope or a failed refresh no longer throws away what was opened below the list or loads everything again. A failed read says "Couldn't check, trying again".
+
+  Wall screens grow with the width of the screen, show dashes instead of zeros until the first answer, and offer nothing to click. The list of wall links shows the name of the dashboard instead of its id, and a new link is shown once in the shared dialog.
+
+  `DataTable` measures again when other rows are shown, so one long name no longer keeps a list narrow. New: `ShowMoreRow` and `PageLayout flushBottom` in `@checkstack/ui`, `useWallZoomStyle` in `@checkstack/frontend-api`, `TriageNoSystemsSlot` in `@checkstack/triage-common`, and `spanningIssues` in the answer of `triage.getIssues`.
+
+  On a phone the bar with the sentence scrolls with the page instead of covering its top. An address opened in the same tab starts at the top, not at the scroll position of the page before it.
+
+  BREAKING CHANGES:
+
+  - The slot `HomeAttentionInsertSlot` (`core.home.attention-insert`) was removed. Contribute an issue through `triageIssueSourceExtensionPoint`, so it appears in the one list.
+  - The metadata of a `WallLinkViewSlot` filler needs `TargetName`, a component that shows the name of a stored target. `onChange` of `TargetPicker` takes only `{ id }`.
+  - `outsideScope` of `triage.getIssues` no longer counts systems whose only problems are listed in `spanningIssues`.
+  - `SHELL_STICKY_TOP_CLASS` left the index of `@checkstack/ui`: write `top-[var(--shell-top-offset,0px)]`. `countGroupsByTone` left `@checkstack/triage-common`: use `countTones` with `groupTone`.
+
+- fe5dedc: `ActionCard` keeps the name on its own line on a phone; the badge sits below it. New: `EditorSectionJump`, one "Go to section" button for the sections of a long editor on a phone, `warningAnchor` on `EditorSaveBar`, which turns the warning into a link to where it is solved, and `findFieldElement`. In a result, check items that failed for the same reason share one line ("All 5 requests failed: connection refused"), and only a rule that failed is marked as the one that decided. The step panel keeps its header in place on a phone.
+
+  A result envelope can say that a rule comes from a check item's own settings (`derived`), how many check items ran (`itemCount`) and what several of them are called (`itemErrors[].itemNoun`).
+
+  BREAKING CHANGES:
+
+  - `ItemErrorsPanel` takes the `result` instead of `itemErrors`.
+  - `describeStepBadge` and `StepBadgeDescription` are no longer exported. Use `StepBadge`.
+
+- fe5dedc: A table filter can be a searchable list (`kind: "search"`), and a disabled filter shows its reason next to it. A `FactList` with a wide label column puts the label above its value on a phone. The result diff compares two runs in one sentence. While a tip banner is visible, the light bulbs of single tips stay away. Links inside the app no longer carry the "opens in a new tab" icon.
+
+  BREAKING CHANGES:
+
+  - `Pagination` requires `noun`, so a total never reads "3 items".
+  - `TimingChange` is no longer exported, and `diffResultEnvelopes` returns no `timings`.
+
+- fe5dedc: `Tabs` and `CountPill` can say what they count: `problemWord` shows "54 errors", `totalNoun` explains a plain total. `ShownOnceDialog` is wide when it holds snippets.
+
+  `TestGlobalScope` in `@checkstack/test-utils-frontend` gives a page under test the time range and environment of the top bar.
+
+  BREAKING CHANGES:
+
+  - `DateRangeFilter` is one list with the ranges and the words of the top bar ("Last 24 hours"), plus a range of your own. `PRESETS`, `detectPreset` and `getPresetRange` use the short ids of those ranges, and `DateRangePreset` holds only the ranges code names itself.
+
+- fe5dedc: One way to say that something could not be loaded, and one look of a page that is loading.
+
+  - `QueryErrorState` says what failed ("Could not load the systems.") and one plain sentence. The raw text is under "Details", for signed-in people only. A refusal (403) shows "Access denied" with the way back and no button that cannot help. The button is "Try again". `title` replaces the whole title.
+  - `ErrorDetailsProvider` and `useShowErrorDetails` decide who may read raw text. The default is nobody.
+  - `LoadingSkeleton` and `QueryBoundary kind="table | cards | detail | form"` bring the loading frame. After three seconds it says "Still loading...". `StillLoading` adds that line to a frame of your own.
+
+  BREAKING CHANGES:
+
+  - `ErrorState` is removed. Use `QueryErrorState` for a failed read and `EmptyState` for something that does not exist.
+  - The title of `QueryErrorState` gets "the" and a full stop: pass the bare name, for example `resource="systems"`.
+  - "Retry" is now "Try again". Update tests that look for the button by its name.
+
+- fe5dedc: Lists now look at their own width. Low-priority columns go first while the actions stay at the right edge, and below 900 px, or as soon as a list does not fit, every row becomes a card with its name, status, up to three facts, one labeled button and a "..." menu. A list never scrolls sideways.
+
+  - `DataTable` takes columns by meaning: `columns={{ name, status, facts, actions }}` (`ListColumns`). The card comes from the same columns. A list without a name, or a fact without `priority` or `card`, does not compile. `teamColumn` and `timeColumn` cover the facts most lists share.
+  - New props: `view` (the view switch, first in the filter row), `selection` (checkboxes in table and cards), `narrowed`, `noResultsHint` and `sortable`.
+  - A filter that matches nothing says "No systems match" with "Clear filters", never "yet". The new `NoResultsState` shows the same outside a table.
+  - Without a row and without a filter, the search box and the filters are gone.
+  - A list sorts from two rows up, and cards can be sorted too.
+  - `Pagination` shows the current page size even when it is not one of the offered sizes, and counts what it lists (`noun`).
+  - `RowActionCluster` draws one primary action and a menu from data, the same in every list.
+  - The body of a `Table` has its own background, so a page backdrop does not show through.
+
+  BREAKING CHANGES:
+
+  - `DataTable` needs `noun`: pass `noun={{ singular: "system", plural: "systems" }}`.
+  - `noResultsState` is gone. The table shows "No systems match" by itself; use `noResultsHint` for one extra line.
+  - The column field `desktopOnly` is gone. Use `priority: "low"`.
+  - The "Clear" button of the filter row is now called "Clear filters". Change tests that look for the old name.
+
+- fe5dedc: One row for every field, one way to report a problem, and opening a record changes nothing.
+
+  - `FormRow` draws the label line, one sentence of help, the control and the error. `optional` puts a muted "Optional" after the label, `more` holds longer help behind the "i".
+  - `DynamicForm` shows each problem at its field after a save attempt (`revealAllErrors`, set by `EditorSaveBar` on editor pages) or when the person changed and left the field. `onProblemsChange` reports every problem with the DOM id to jump to.
+  - Defaults and constants of a schema go through `onDefaultsFilled`, never through `onChange`. `useEditorForm` has `fillDefaults` for it.
+  - `EditorSaveBar` has a `publish` slot. A `SchemaForm` with a sticky save bar keeps the focused control above the bar, too, and several pinned bars on one page no longer undo each other.
+  - `useEditorSections` fails in development when a section has no title, instead of naming it "this section".
+  - `SecretEnvEditor` and `DurationInput` fit a 320 px phone.
+  - An option card shows its badge beside the title, so the description keeps the whole width. A fixed connector type wraps its badge and button on a phone.
+  - The text editor of a structured field says a problem once, with its place.
+  - `Input` and `PasswordField` have `leadingIcon`, `SelectItem` has `description`, `SchemaForm` has `requireChanges`, and `useFormErrors` replaces the browser's own messages in hand-written forms.
+  - Long options in a `Select` wrap and stay on the screen. Radio buttons look like checkboxes. An empty list says so in one line.
+
+  BREAKING CHANGES:
+
+  - `DynamicForm`, `PluginConfigForm`, `SchemaFormSections` and the `form` of `ConnectorSetupLayout` require `onDefaultsFilled`. Apply the function it passes to the draft and to the saved copy.
+  - `showInlineErrors` is removed. Use `revealAllErrors`.
+  - `FormRow` has no `help`. Use `hint` for one sentence and `more` for the rest.
+  - `LabelWithHelp`, `resolveSchemaAnchor`, `schemaAnchorChain`, `shouldRevealIssues`, `nextRadioIndex`, `tabStopIndex`, `formatSecondsShort` and `formatTestDuration` are removed. Use `FormRow` with `more`, the `fieldId` of a problem, `formatDuration` from `@checkstack/common` and `testDurationNote`.
+  - `DynamicForm` renders nothing for a schema without fields. Say so on the page if it matters.
+  - The switch text of `ConnectorSetupLayout` is your `status.label`; there is no default.
+  - The save button of `EditorSaveBar` in edit mode says "Save changes" unless you pass `saveLabel`. Update tests that look for it by name.
+
+- fe5dedc: Charts that never hide data and stay readable for everyone.
+
+  - New series palette: nine hues and ink, measured for light, dark and every kind of color blindness. Dashes make 40 series unique, and the line, legend and tooltip always match; bars and slices use the dash as a stripe pattern. "Other" has its own gray `--chart-other`.
+  - A line breaks only where a gap is much longer than usual, so a metric with one value every five minutes is a line and not loose dots. A single sample is always a visible dot.
+  - Any number of points draws: ribbons, strips, bars and timelines merge what does not fit (the worst status wins), and an empty chart says "No data".
+  - Round axis steps per `unit` (bytes, seconds), a gutter that fits the time zone, areas that close at zero, and labels on every threshold line that keep off the data.
+  - `SeriesLegend` shows whole rows, and "+N more" opens the full list.
+  - `StackedTimeline` names its highest value and follows the display time zone.
+  - `TraceWaterfall` gives every service of a trace its own color, marks failed steps with a glyph, keeps step names readable on a phone and shows fewer time labels there.
+  - Stronger loading blocks (`--skeleton`), quiet status ticks with at least 3:1 (`--status-up-quiet`, `--status-paused-quiet`), long `StatTile` values wrap, and `DateTimeText` has a `datetime-ms` mode.
+
+  BREAKING CHANGES:
+
+  - `StackedTimeline` needs `unit`, the singular noun of what it counts (`unit="run"`).
+  - `TraceWaterfall` takes `maxHeightClassName` instead of `heightClassName`.
+  - The "Other" slice of `DistributionBar` is labeled `Other (N)`.
+  - `--chart-1` to `--chart-10` have new colors. Use `seriesStyle({ index })` and pass on its `dash`.
+  - `serviceColorIndex` and `SERVICE_PALETTE_SIZE` are removed. Use `serviceStyles({ spans })`.
+
+- fe5dedc: The page frame is one set of parts with one order: name, status, facts, main button, further buttons, star, "...". New: `NotFound` with `subject` and `backTo`, `PageNotFound`, `PageBleed` (a block that runs to both edges of the page without making it wider), `SettingsLink` (the name of a settings page as a link), `usePageCreateAction` (a tab puts its button into the page header), `moreActions` on `PageLayout`, and `status` with the object's own word. Pages no longer scroll sideways on a phone, long names wrap, and there is no empty row above the title. A phone shows one link back to the parent instead of a shortened breadcrumb.
+
+  The freshness text looks only at the data the page uses now. When one part failed it says "Some data could not be loaded" and offers "Try again" instead of "Live". A page whose object is missing shows no star and no freshness.
+
+  BREAKING CHANGES:
+
+  - `NotFound` takes `subject` and a required `backTo` instead of a free title and text. It replaces the page: render it instead of `PageLayout`, not inside it. Use `PageNotFound` for an unknown address.
+  - `PageLayout` takes `allowed` only together with `loading`.
+  - `AccessDenied` takes `pageTitle`, `reason` and `ask`. `describeWhoCanOpen` from `@checkstack/common` gives the texts.
+  - The slot `core.shell.breadcrumb.actions` is now `core.page.actions` (`PageActionsSlot`), drawn in the title row.
+  - `SectionCard` and `SectionHeader` take no icon.
+  - `SettingsPageLayout` has two widths, `form` (default) and `table`.
+
+- fe5dedc: Links, touch size and the small parts of the UI kit.
+
+  - Links look like links without hovering: `linkClass` is blue and always underlined, and `Button variant="link"` and `Markdown` use it.
+  - Controls give a finger at least 44 by 44 px where the pointer is a finger. The desktop layout does not change. New: `touchTarget`, `touchTargetHeight`, `touchHitArea`.
+  - New `DeleteIconButton`, `trailingIcon` on `Chip` and `visibilityLabel`.
+  - `Toggle` has the same colors in both themes, without green.
+  - `Tabs` shows its scroll arrows when a label or count grows later.
+  - A running step has its own mark in `StepBadge`.
+  - A destructive `IconButton` is red. It was gray.
+  - The code editor uses the app's colors in both themes, and its Expand button no longer covers code.
+  - The history of a status update shows words for the status and the audience.
+  - Long words wrap at a space where they can (`[overflow-wrap:anywhere]` in place of `break-all`).
+
+  BREAKING CHANGES:
+
+  - `StatusPill` is removed. Use `<StatusBadge status={status} size="sm" label="..." />`.
+  - `StatusUpdateTimeline` requires `renderStatusBadge`.
+
+- fe5dedc: One way to write a time. "5 min ago" in tables and labels and "5 minutes ago" in sentences come from one formatter that never counts seconds, durations read "1 min 30 s" everywhere, file sizes say KB and MB, and every time follows the viewer's 12 or 24 hour clock, in charts and in the time field too.
+
+  New in `@checkstack/ui`: `OnOffBadge` (On or Off, never green), `NoValue` (a word, or a hyphen that a screen reader can read) and `formatMeasuredValue`. New in `@checkstack/common`: `GLOSSARY` with `forbiddenWordsIn`, `requiredMessage`, `loadErrorText`, and `MeasuredValue` with `measuredValueText` for a value that is stored with its type.
+
+  BREAKING CHANGES:
+
+  - `formatCompactAgo` and `formatCompactSpan` are gone from `@checkstack/ui`. Use `formatRelativeTime`, with `{ style: "long" }` in a sentence, or `formatDuration` for a length of time.
+  - `formatRelativeTime` takes `{ style, now }` as its options.
+  - `InstanceScopeBanner` is gone. Say in the text of the page that the numbers come from one server.
+  - The compact style of `formatDuration` writes "1 min 30 s", not "1m 30s".
+
+- fe5dedc: A failed script test always says "Failed", and wide content stays inside its box on a phone.
+
+  - `ScriptTestPanel` shows "Failed" for an exit code other than 0, also when the result has no `error`. Before, it said "Passed".
+  - `ActionCard` moves its controls under the title on a narrow screen. Before, they covered the title and ran out of the card.
+  - `MenuList` goes around the `DropdownMenuItem`s of a popover: screen readers announce a named menu, and the arrow keys, Home and End move in it.
+  - `LoadingSpinner` and a `QueryBoundary` without `kind` tell screen readers "Loading".
+  - Options of `Select`, `SuggestInput` and `ResourcePicker`, the rows of `VariablePicker`, the calendar of `DateTimePicker` and the names in a list are large enough for a finger. A day in the calendar is announced with the number it shows.
+  - A control you tab or jump to in an editor no longer lands under the save bar. A pinned bar of your own does the same with `useShellBottomBar`.
+  - `Stepper`, `SchemaViewer`, `DistributionBar` and `KpiValue` break long words and numbers instead of growing wider than the page.
+
+  BREAKING CHANGES:
+
+  - `ScriptTestPanel` has no `toEnvelope`, `outcomeNote` and `onPick` any more. Nothing used them. Show a result of your own with `ResultViewer`.
+
+- fe5dedc: Every question a page asks comes from a helper, so its words cannot differ from page to page.
+
+  - `confirmAction` knows more actions: `approve`, `link`, `invite`, `lower`, `stopTrusting`, `markVerified`, `pause`, `leaveUnfinished`, `closeUncopied`, `upgrade`, `downgrade`, `reinstall` and `sendDestructive`.
+  - `actionWording` is exported for a dialog that has its own body.
+
+  BREAKING CHANGES:
+
+  - `useConfirm()` returns only `confirmDelete`, `confirmAction` and `confirmDiscard`. The free-form call `confirm({ title, description, ... })` and the types `ConfirmFn` and `ConfirmOptions` are gone. The type is now `ConfirmHelpers`.
+  - `useUnsavedChangesGuard` has no `prompt`. Pass `unfinished: { name, effect }` when everything is saved but a last step is open; otherwise pass nothing.
+  - `useUnsavedChanges` has no `message`, and `DEFAULT_DISCARD_MESSAGE` is gone.
+  - `shownOnceCloseQuestion` is gone; `ShownOnceDialog` asks by itself.
+  - `ConfirmationModal` has no `confirmPhraseLabel` and no `confirmPhrasePlaceholder`: the instruction reads the same everywhere.
+  - `groupNeighbours` is now `groupNeighbors`.
+
+- fe5dedc: Dashboards moved to `useUnsavedChangesGuard`, so the older hook has no user left.
+
+  BREAKING CHANGES:
+
+  - `useUnsavedChanges` and its types `UseUnsavedChangesOptions` and `UseUnsavedChangesResult` are gone. Use `useUnsavedChangesGuard({ dirty })` with `EditorSaveBar`, which also asks before a navigation inside the app.
+
+  Charts on a wall screen that is zoomed or scaled fit their panel; before, the newest values were cut off on a TV.
+
+- fe5dedc: 1.0 sweep of the plugin-author API (foundation packages): removes every deprecated or compatibility surface, narrows the package `exports` maps, closes Storybook gaps and brings the plugin scaffold in line with the final APIs. Call sites in the in-repo frontends and backends are updated.
+
+  BREAKING CHANGES:
+
+  - @checkstack/frontend-api: removed `PluginRoute.title` (the page name comes from `route.ia.label` on the `RouteSpec` in `*-common`).
+  - @checkstack/frontend-api: removed `PluginRoute.standalone` (use `chrome: "none"`) and the derived `AppRoute.standalone` (read `AppRoute.chrome === "none"`), plus `AppRoute.title`.
+  - @checkstack/frontend-api: removed `NavGroups`, `NavGroupName` and `legacyNavGroupToIaNode`, and the runtime mapping of a leftover `nav.group` / `nav.label` / `nav.order` to an IA node. A route without `ia` is no longer placed in the sidebar (`bun run check:ia` fails); declare `ia` on the `RouteSpec`.
+  - @checkstack/frontend-api: removed the `NavEntry` type alias (use `NavPresentation`) and `isScopePaused` (use `!isRelativeTimeRange({ range })` together with your explicit pause flag).
+  - @checkstack/frontend-api: `package.json` now has an `exports` map (`.` and `./package.json`); deep imports of internal files are no longer resolvable.
+  - @checkstack/ui: removed the `success`, `warning` and `info` variants of `Badge` (use `StatusBadge` for a status, or the `secondary` / `outline` variants for a plain label).
+  - @checkstack/ui: removed the ignored `icon` prop from `PageLayout` and `PageHeader`.
+  - @checkstack/ui: removed the ignored `surface` prop from `DetailCard`, `DetailCardProps` is now plain `HTMLAttributes<HTMLDivElement>`, and removed the duplicate export `detailCardSurfaceFlat` (use `detailCardSurface`).
+  - @checkstack/ui: removed `manualLowPower`, `toggleManualLowPower` and `setManualLowPower` from `usePerformance()` (use `reduceMotion` / `setReduceMotion`).
+  - @checkstack/ui: `chartCardChromeClass` no longer takes an options argument; call it as `chartCardChromeClass()`.
+  - @checkstack/ui: removed the `surface-2` colour token, the `--surface-2` CSS variable and the `bg-surface-2` / `surface.2` Tailwind class (use `surface`, which it always equalled).
+  - @checkstack/ui: the `exports` map no longer exposes `./src/*`; only `./src/fonts.css`, `./src/themes.css`, `./src/vite-monaco`, `./src/components/CodeEditor/generateTypeDefinitions`, `./code-editor`, `./tailwind-preset` and `./package.json` resolve.
+  - @checkstack/backend-api: removed `RouteOptions`, `getAggregatedFields`, `isChartMeta`, `validateRouter`, `isColorSchema`, `isHiddenSchema`, `isTemplatableSchema` and `getOptionsResolverMetadata`.
+  - @checkstack/backend-api: `createMockRpcContext` is no longer exported from the package root (which pulled `bun:test` into the production entry point); import it from `@checkstack/test-utils-backend`.
+  - @checkstack/backend-api, @checkstack/cache-api, @checkstack/cache-utils, @checkstack/test-utils-backend: `package.json` now has an `exports` map (`.` and `./package.json`, plus `./test-utils` on backend-api); deep imports of internal files are no longer resolvable.
+  - @checkstack/common: removed `ChartMetaAnomalyEnabled` (narrow against `ChartMetaAnomalyNumeric | ChartMetaAnomalyCategorical`), `ExtractOperationType`, `InferProcedureMetadata`, `isMentionHref` (use `parseMentionHref`), `assertValidPluginId` and `isStatusKind`.
+
+  Scaffold changes (`create-checkstack-plugin` / `@checkstack/scripts`, not breaking for existing plugins): the scaffolded contract renames `getItems` to `listItems` (paginated: `limit` default 50 max 200, `offset`), declares `meta.ai` on every procedure and throws `NOT_FOUND` as an `ORPCError`; the scaffolded frontend drops `title` and the `PageLayout` `icon`. The scaffolded standalone root now pins `@checkstack/eslint-plugin` at `^1.0.0` (was `^0.1.0`).
+
+  Also: every exported `@checkstack/ui` component now has a Storybook story (new stories for `CardHeaderRow`, `TableFooter`, `SearchShortcutHint`, `ReferencedItems`, `SystemMultiSelect` and `TemplateInput`) and every story file carries the `autodocs` tag; the backend services guide gains a complete `coreServices` reference.
+
+- fe5dedc: One public id schema, and one status vocabulary in the UI kit.
+
+  Every id in a public contract input is now `ResourceIdSchema` from `@checkstack/common` (a non-empty string of at most 255 characters, `MAX_RESOURCE_ID_CHARS`). The per-package id schemas and ad-hoc `.max(200)` / `.max(255)` / `.max(300)` bounds are replaced, and a repo-wide test (`scripts/id-bounds.test.ts`) fails when any contract input accepts an unbounded id. The in-repo frontends move from the removed tone vocabulary to the status model (`StatusKind` / `StatusOrNeutral`) with unchanged visuals.
+
+  BREAKING CHANGES:
+
+  - @checkstack/common: removed `idSchema` and the `Id` type; use `ResourceIdSchema`.
+  - @checkstack/telemetry-common: no longer re-exports `ResourceIdSchema` / `MAX_RESOURCE_ID_CHARS`; import them from `@checkstack/common`.
+  - Every id input (`id`, `ids`, `*Id`, `*Ids`) is limited to 1-255 characters. Where a contract allowed up to 200 characters the limit is loosened to 255; an empty or longer id is rejected with `BAD_REQUEST`.
+  - @checkstack/ui: removed `StatusPillTone`, `pillToneKind` and `StatusTone` (`ok`, `warn`, `down`, `unknown`, `info`). `StatusPill` takes `status: StatusOrNeutral` instead of `tone` (`ok` -> `up`, `warn` -> `degraded`, `down` -> `down`, `unknown` -> `nodata`, `info` -> `neutral`), and a `DataTableFacetOption` colours its pill with `status?: StatusKind`.
+
+- fe5dedc: Slot contracts are frozen for 1.0: slots live in the owning `*-common` package, ordering has one vocabulary, authoring helpers mint ids one way, and options resolvers return pages.
+
+  BREAKING CHANGES:
+
+  - `HealthCheckDiagramSlot`, `HealthCheckDiagramSlotContext`, `TypedAggregatedBucket`, `createDiagramExtensionFactory` and `diagramMatchesStrategy` moved from `@checkstack/healthcheck-frontend` to `@checkstack/healthcheck-common` (no re-export).
+  - `SubjectKindSlot`, `SubjectKindMetadata`, `SubjectKindRenderer`, `FollowDetailsSlot`, `followDetails`, `FollowDetailsMetadata` and `FollowDetailsComponent` moved from `@checkstack/notification-frontend` to `@checkstack/notification-common`. `SubjectKindRenderer.label` is `Text`, its `icon` is a component taking `className`.
+  - `TeamDetailSectionsSlot`, `TeamDetailSectionContext`, `SignInMethodSlot` and `SignInMethodContext` moved from `@checkstack/auth-frontend` to `@checkstack/auth-common`.
+  - Ordering: `priority` is `order` (lower first) in every slot metadata type (`SlotOrdering`); `rank` is `precedence` (higher wins) in `ResultViewerSlot` metadata; `SystemActionMetadata.priority` is split into `order` (menu position) and `precedence` (primary candidate, higher wins). Every metadata type now extends `SlotOrdering`.
+  - `defineStatusWidgetRenderer`, `defineStatusWidgetEditorPart`, `defineDashboardDataSource`, `defineDashboardVisualization`, `defineProblemEvidenceRenderer` and `defineFlowNodeEditor` take `scope: extensionScope(pluginMetadata)` (a local id; the scope prefixes it with the plugin id) instead of `pluginMetadata` / a full id / positional arguments. `defineProblemEvidenceRenderer({ scope, kind, component })` mints `<pluginId>.problem-evidence.<kindId>` (it was `problems.evidence.<kindId>`).
+  - `StatusWidgetManageLink.label` and `DashboardVisualizationMetadata.newPanelTitle` are `Text`.
+  - Options resolvers return `OptionsPage` (`{ items, nextCursor?, truncated? }`) and receive `query`, `cursor`, `limit` and `signal`; the `@checkstack/ui` `OptionsResolver` takes an optional request and may return an array or a page. Pickers search on the server for a partial list and offer "Load more".
+
+### Minor Changes
+
+- fe5dedc: `DataTable` gains `fixedLayout`, which sizes columns from each column's `headClassName` width instead of the cell contents, so tables stacked one per group line up. The automations list uses it, so its columns no longer change width from one group to the next.
+- fe5dedc: The "Script safety" page keeps your unsaved changes when it loads its data again in the background, for example after a package security check or when the network is back.
+
+  For plugin authors: `@checkstack/ui` exports `followLoaded`, which updates a form after its stored value changed and keeps the edited fields.
+
+- fe5dedc: The automation editor no longer loses edits:
+
+  - A save from the YAML mode that is blocked keeps the YAML you wrote, and placeholders you filled in there count as filled in.
+  - The settings under "Advanced" are saved from the YAML mode too, and Discard goes back to the last saved version.
+  - What you change while a save runs stays marked as unsaved. A new automation cannot be changed while it is created.
+  - Clearing the description clears it (`updateAutomation` takes `description: null`).
+
+  "Run now" starts the trigger you chose, also when the triggers have no ids.
+
+  `useEditorForm`: `markSaved(value)` takes the value that was sent.
+
+- fe5dedc: An answer of the assistant no longer loads images from other servers by itself. An image shows as a link you can open.
+
+  `Markdown` and `MarkdownBlock` take `images="link"` for text that nobody in your team wrote.
+
+- fe5dedc: Config forms save what you see:
+
+  - Form data bodies keep `{{ }}` templates, and their values are encoded when the request is sent, with the new template filter `urlencode`. A template saved in the form data editor before was sent as plain text: open the step or check and change the body once to repair it. Update your satellites before you change the form data body of a check that runs on them: an older satellite does not know the filter. A body such as `progress=100%` no longer breaks the form.
+  - The JSON, YAML and XML editors insert template references that exist when the automation runs (`artifacts.x`, not `artifact.x`).
+  - JSON that does not parse, or has the wrong shape (a number where a text belongs), blocks the save instead of quietly keeping the old value.
+  - Several ids can be typed with commas into a resource field whose picker is not loaded.
+  - A choice that depends on another field (a Jira project of a connection) is cleared when you change that field and the new list does not have it.
+
+  `JsonField` takes `onInvalid` and `storedSecretPaths`, `DynamicOptionsField` takes `allowsUnlisted`.
+
+- fe5dedc: An open editor stays on the page when a background refresh fails, for example while the server restarts. It was replaced by an error before, and what you had typed was lost. The same holds for the settings of a system and of a log, metric or trace stream, for a half-written update of an incident or maintenance, for a secret you are replacing, and for a dependency you are editing. The page says that what it shows could not be refreshed and offers to try again.
+
+  What you type in the settings of a system or in your profile while a save is running stays an unsaved edit. It was thrown away or shown as saved before.
+
+  Plugins: set `keepOnError: true` next to `gcTime: 0` on a read that seeds a form. `useEditorForm` does it for you. The failure of the last refresh stands in `refreshError` of the ready read. `QueryBoundary` shows it; elsewhere use the new `RefreshFailedNotice` of `@checkstack/ui`.
+
+- fe5dedc: Date and time fields show and take times in the display time zone you chose under **Settings > Personal > Appearance**, and name that zone. They used the browser's zone before, so a maintenance window or an on-call override planned in another zone was saved for the wrong time. If your display time zone differs from your browser's, check windows and overrides you planned that have not started yet.
+- fe5dedc: Holding or double-pressing Ctrl/Cmd+S on a "New ..." page creates one record, not several.
+
+  `useSaveShortcut` needs a `pending` value: whether a save is running, the same value the save bar gets.
+
+- fe5dedc: Some fields changed what you typed while you typed it:
+
+  - The value of a health rule takes decimals. Typing 99.9 stored 999.
+  - The phrases of a spoken answer can hold spaces and commas.
+  - A numeric condition of an automation stays "below" while you replace its number.
+
+  `useTextDraft` keeps the typed text of an input whose stored value is a number or a list.
+
+- fe5dedc: Administrators can disable and enable user accounts. A disabled account cannot
+  sign in by any method, and its sessions, API tokens and connected AI tools stop
+  working at once. They can also see and revoke another user's API tokens. Both
+  are recorded in the identity audit log. `getUsers` leaves disabled accounts out
+  unless `includeDisabled` is set.
+- fe5dedc: Add `FieldHelp` and `LabelWithHelp`: a small "i" toggletip next to a field label that opens a short popover with a summary, details, an example and a docs link (keyboard accessible, no animation in low-power mode). `DynamicForm` renders it for any field that declares the new `x-help` schema extension, and `configString({ "x-help": { ... } })` carries it through `toJsonSchema`. Fix the expression field hint so `{{ }}` never wraps apart, and add a one-click "Remove them for me" fix when `{{ }}` is typed into an expression.
+- fe5dedc: The phone call assistant answers faster and tells the right time.
+
+  - It reads the situation of the system, the problem and who is on call before it answers, so most questions take one model request. A read tool takes part by declaring `callAssistantFacts` in its `ai` metadata.
+  - It is told the current time, and lookup results say how long ago something happened and the local time of the person called. Set your time zone in the phone channel settings.
+  - It no longer adds "Anything else?" to an answer that ends with a question, and it says statuses in natural words.
+  - A notification can carry `references` and a `timeZone` for channels that look things up.
+
+- fe5dedc: Chart review. `TimeSeriesChart` now draws round y ticks and a local-time x axis, shows a legend when it has a second series, draws a lone sample as a dot, and takes `integerTicks` and `formatTooltipY`; it no longer clips negative data. New `formatMetricUnitValue` scales ms/s/bytes and compacts counts, and the health-check tiles, metric, log-pattern and latency charts use it (125000ms reads 2.1min). `Sparkline` strokes are true screen pixels and a single sample renders. `StackedTimeline` gains a legend and date-only tooltips for day buckets. The SLO availability trend moves from Recharts (spline + gradient) to the shared honest chart and drops the `recharts` dependency; the dashboard time-series panel uses straight segments instead of monotone splines. Storybook gains edge-case stories for every chart and the automatic health-check tiles.
+- fe5dedc: Charts follow-up. `@checkstack/ui` gains `MultiSeriesChart` and `SeriesLegend` (any number of series, lines/areas/bars/stacked, threshold lines and bands, hover crosshair with a value-sorted tooltip, drag-to-zoom, one `<path>` per series with M4 decimation of huge series), a ten-hue categorical palette (`--chart-7..10`, `seriesStyle`, dashes past ten series) and `formatShare` (a non-zero share is never "0%"). The dashboard time series panel moves off Recharts onto it: round y ticks and round time ticks, a swatch per legend row and a keyboard-operable legend (buttons with `aria-pressed`, Show all). Health-check distribution tiles show the mini bar when collapsed, use thousands separators and `<0.1%`, and boolean tiles read "Yes · 98% of the time". The SLO trend gets a taller chart and a target label that stays readable over the line. Metrics signals charts format values with the metric unit. A display time zone (local, UTC or a named zone) applies to chart axes, tooltips and the shared date formatters (`useTimeZonePreference`, `TimeZoneBoundary`, `formatChartTimestamp`); the zone is named on every time axis.
+- fe5dedc: A contributed field renderer can change its siblings in the same update: `FieldRendererProps.onFormChange({ patch })` replaces several top-level fields of the form at once (so a renderer that keeps a derived field in step no longer drops an edit by calling `onChange` twice), and `FieldRendererProps.secretNames` lists the stored secrets the host knows. `StepPanelLayout` takes `dockMinWidth` for an editor nested in a page that already has columns. The step card header no longer grows past its card on a narrow screen (the Move and menu buttons were cut off).
+
+  A field renderer can also report problems the schema cannot express with `FieldRendererProps.reportIssues`: while any are reported the form is invalid (`onValidChange` is false and Save is blocked), in `DynamicForm` and `SchemaForm`. `FieldRendererProps.completionProvider` hands the host form's template completion (`environment.*` and so on) to a renderer's own template inputs, and `TemplateValueInput` takes an `inputRef` so a caller can read the caret.
+
+- fe5dedc: `ResultViewer` draws captured pictures (binary `image/*` body sections) as one labelled strip with a lightbox instead of a hex dump per picture. New `createFlowCompletionProvider` and `envCompletionFields` (moved here from the HTTP flow editor): the `${{ steps.<id>.<name> }}` / `${{ env.<NAME> }}` completion for any step editor, merged with the host form's own template completion.
+- fe5dedc: Button groups sit on the same line as the search box, dropdowns and switches beside them, in every filter row. The view switch of a list has the same height as the other controls of its row, and the endpoint filters of the API reference use the shared filter bar.
+
+  The button beside the package fields, the chat account field and the call flow steps is on their line too. A filter with a deselectable choice, such as the health filter on Home, wraps on a narrow phone instead of being cut off. `FormRowAction` puts a button on the line of the fields before it.
+
+- fe5dedc: One copy of every shared module: `VisibilityBadge` moves to `@checkstack/ui`, the ingest response builders (`jsonResponse`, `badRequest`, ...) to `@checkstack/ingest-utils`, the stream environment check to `catalogEnvironmentExists` in `@checkstack/catalog-common`, and the late-bound hook pattern to `createLateBoundHook` in `@checkstack/backend-api`.
+- fe5dedc: Data tables no longer squeeze their columns on narrow screens. A `DataTable` column declares its width as data (`width: "14rem"`) instead of a `w-*` class, and the table derives a minimum width from it: declared widths plus at least 12rem for every flexible column. Below that width the table scrolls sideways. This covers fixed-layout tables and tables with a truncating column, which could otherwise collapse a column to one word per line or to nothing. On the automations list, the Triggers, Mode and Updated columns now show from `md` up.
+- fe5dedc: `DialogContent` gains `flush` for edge-to-edge dialogs. It drops the padding and the body's focus-ring gutter, which previously hung outside a `p-0` dialog. The automation Add trigger / Add step dialog no longer resizes when a long event description is highlighted (the list and the detail pane each scroll inside a fixed-height row) and no longer scrolls sideways. The command palette and the dashboard panel editor no longer clip 8px off each side of their content.
+- fe5dedc: Config forms show the "A value is stored" state for secrets at any depth: in groups, list items, record entries and variants. The state follows a list item that moves, and disappears where saving a blank field would not keep the secret. A record of secrets is edited with one masked field per entry instead of a JSON editor. The AI confirmation card hides a secret in every variant of a config.
+- fe5dedc: Every link from the app to the docs is built by one helper, and a guard checks that its page and heading exist. The links behave the same for operators: the docs are served by every instance at `/checkstack/`, on the operator's own domain, and the "Which image do I need?" and "Learn more" links of the satellite dialog, the custom-domain link of the status page builder and the field-help "Learn more" links now open that same-origin copy (the docs of the running version) instead of the public site. Nothing needs to be done when upgrading.
+
+  Plugin authors: `docsPath({ slug, anchor? })` takes an object and a slug from `APP_DOC_SLUGS` (it took the slug as a plain argument); `docsUrl({ slug, anchor? })` is the absolute address on the public docs site, for text read outside the app (also available as `@checkstack/common/docs-links`). A field help `docsPath` (`x-help`) now holds the value of `docsPath(...)` (a same-origin `/checkstack/...` path) instead of a path below the docs root, and the field-help link no longer opens the public site. `bun run check:docs-links` fails when a docs link is written by hand or points at a page or heading that does not exist.
+
+- fe5dedc: Polish the remaining editor and dialog error handling.
+
+  - `SchemaForm` takes an optional `formId`, set as the `id` of its `<form>`. A submit button outside the form (a dialog footer with `saveBar="none"`) submits it with `<Button type="submit" form={formId}>`, running the form's validation, and Enter in a single-line field submits as in any form.
+  - The shared create-stream dialog (log, metric and trace streams) submits through `formId` instead of a manual Enter handler.
+  - Adding a user no longer shows a failure toast on top of the inline error in the dialog.
+  - Rotating a secret and saving its rotation policy show a failure inside the dialog instead of a toast; the error clears when the dialog closes.
+  - The GitOps provider editor's blockers jump to the nested field that is invalid (or its nearest rendered parent) instead of the top-level field.
+  - The docs index reflects the `formId` note on the forms and fields page.
+
+- fe5dedc: Add `FactList`: a compact label/value `<dl>` that skips falsy entries, usable on any surface. Replaces `EvidenceFacts` from `@checkstack/problems-frontend`.
+- fe5dedc: Add the shared field system for config forms.
+
+  - `@checkstack/common`: `field.*` builders (`text`, `textarea`, `number`, `percent`, `boolean`, `color`, `duration`, `enum`, `secret`, `code`, `keyValue`, `resource`, `options`, `custom`, `ui`) that attach labels, sections, More options, order, labelled enums, placeholders, examples and help to plain zod schemas; `defineForm` for sections and a summary line; duration helpers (`formatDuration`, `parseDurationLiteral`, `storedDurationToMs`, `msToStoredDuration`, ...) so `field.duration({ storedAs })` edits existing stored values without a data migration; `defineFieldKind`, `defineOptionsResolver`, `defineConfigRegistry` and the `registryConfig` contract marker.
+  - `@checkstack/frontend-api`: the typed, ranked `FieldRendererSlot` (`defineFieldRenderer`), the `OptionsResolverSlot` (`defineOptionsResolverExtension`) and `useOptionalApi`.
+  - `@checkstack/ui`: `SchemaForm` (error summary on submit, inline errors after the first submit then live, format errors on blur, sticky save bar, More options that lists changed values and opens on an error), the caller-scoped `ResourcePicker`, `FormHostProvider` for host values, and a unit-aware `DurationInput` with presets, a custom value and min/max validation. `DynamicForm` renders the new hints too and keeps its API.
+
+- fe5dedc: Small layout fixes in shared components.
+
+  - `Pagination`: on a phone "Page 9 of 24" stands between the arrows. The numbers were wider than the screen, so the page moved sideways.
+  - `CountPill` and tab counts say what they count, for example "2 failing", instead of a fraction such as "2/5". `problemWord` sets the word.
+  - `RowActionCluster`: two buttons in a table row stay side by side.
+  - `Disclosure`: a long label and its summary wrap as two units instead of breaking the summary.
+  - `PageHeader`: a page whose only action is the "..." menu shows it next to the title on a phone, not in a row of its own.
+
+- fe5dedc: A page you may not open offers a way back, like a page that does not exist: a button to the page above it (when you may open that one) and one to Home. `PageContextValue` has the new optional `parentPage` (`ParentPage`: label, address and gate) for it.
+- fe5dedc: One inline error model and caller-scoped pickers across the editors.
+
+  - Incident and maintenance editors pick affected systems with the caller-scoped `ScopedResourcePicker`; the maintenance editor gains a duration field that keeps start and end in step. Save errors show in the dialog.
+  - Catalog system, group and environment editors show name, custom field and save errors inline; custom fields use the shared `KeyValueEditor`, and the contact user picker searches the directory instead of listing every user.
+  - Satellite create and edit dialogs validate inline against the contract schemas (now exported from `@checkstack/satellite-common`), and the offline tolerance is a `DurationInput` with presets.
+  - `KeyValueEditor` takes `keyLabel`, `valueLabel`, `addLabel` and `emptyText`, labels each row for screen readers, and marks a duplicate key inline.
+  - The skill editor shows missing fields inline instead of in a toast.
+
+- fe5dedc: A text field whose `FormRow` shows an error now gets the red border and `aria-invalid` by itself. Before, only password fields and generated forms did.
+- fe5dedc: Secrets backends are a registry with their own connection forms. Each backend registers:
+
+  - a label and a description;
+  - optionally, a `config` with a zod form (credentials as `field.secret`).
+
+  The storage settings drawer renders the chosen backend's form, and the platform packages no longer know about any concrete backend. The Vault form (address, mount, namespace, auth method, role, auth mount and credential) now lives in `secrets-backend-vault`.
+
+  Contract changes:
+
+  - `getBackendConfig` returns `backends` (with `configured` and `configSchema`) and, for managers, `configs` (stored values and `storedSecretFields`, never a credential).
+  - `setBackendConfig` takes `{ activeBackend, config? }`, validated against the backend's form, with every issue reported on its field.
+  - `testBackend` with a `config` is a dry run that tests the draft without saving it.
+  - Stored backend config is unchanged.
+
+  `@checkstack/ui` adds `prepareConfigSubmit` and `configSaveErrors` for editors that render a server-served config form.
+
+- fe5dedc: Add shared form primitives to `@checkstack/ui`: `NumberInput` (a text input with numeric keyboard that commits on blur or Enter, with bounds, integer mode and a unit suffix) and `FormRow` / `FieldGroup` (a labelled row with hint and inline error, and a titled group).
+
+  The dashboards panel editor and the built-in visualization option editors use these primitives instead of their private `Field`, `NumberField` and `OptionGroup` helpers; number options no longer accept a time-like value through a raw number input.
+
+- fe5dedc: Home has two bands. The top band (the verdict, "Needs attention") is always shown; the lower band folds each section to one line while Home is red (any Down or Degraded system, or an active incident), hides the sections the user turned off, and ends with a "Customize home" menu. The shell reads the red state, the saved layout and the previous visit from small reporter hooks, so it imports no domain plugin.
+
+  `@checkstack/frontend-api` adds `HomeAttentionInsertSlot`, `HomeVerdictWarningSlot`, `useHomeAttention` / `useReportHomeAttention` / `useReportHomeAttentionState`, `useHomeLastVisit` / `useReportHomeLastVisit`, `useHomeLayout` / `useReportHomeLayout`, and an environment name directory (`useReportEnvironmentDirectory`, `useEnvironmentDirectory`; the catalog's environment picker reports it). `HomeSectionMetadata` gains `band`, `title` and `hideable`. `@checkstack/ui` adds `CollapsedSectionRow`, the one-line form of a collapsed section. The catalog fills the new `TriageOwnerAssignSlot` with the "Assign" link of an ownerless row.
+
+  BREAKING CHANGES:
+
+  - The context of `HomeSectionSlot` changes from `undefined` to `HomeSectionContext` (`{ collapsed: boolean; expand: () => void }`). A filler that declared no props keeps working; a filler that type-checks its props against the slot must accept the new context. Migration: a lower-band section reads `collapsed` and renders ONE `CollapsedSectionRow` (its `title`, a short summary, `onExpand={expand}`) instead of its body, and still renders nothing when it has nothing to say.
+  - Sections are in the top band by default. Declare `band: "lower"` (with a `title`) to be collapsible and hideable. Home's former top cards for announcements and the welcome tour are now lower-band sections; `HomeTopSlot` remains for cards that must sit under the title (the guest sign-in card).
+
+- fe5dedc: Plain-language copy and type names across health checks.
+
+  - Health check types use sentence-case names without "health check": "HTTP or HTTPS", "Script", "TLS certificate", "TCP port", "Game server (RCON)", "DNS", "SSH" and so on, with plain descriptions. The list's "Strategy" column and "All strategies" filter are now "Type" and "All types". The review summary reads "runs a script check every minute" (not "a Script check every 1 minute"); `everyInterval` is exported from `@checkstack/healthcheck-common`.
+  - Config fields carry plain titles and descriptions (also served to AI agents as JSON Schema): "Blocked IP ranges", "Proxy URL", "Send a trace header", "Working directory", "Environment variables", "Secret environment variables", "Server name (SNI)", "Reject untrusted certificates" and more. Timeouts are titled by scope: the inherited strategy timeout is "Check timeout", item timeouts "Request timeout", "Script timeout", "Ping timeout", "Greeting timeout". No "collector", "assertable" or "whitelist" in UI copy.
+  - Code fields: "Start from a template..." always shows its placeholder, is offered on a script you wrote too, and replacing that script shows an inline Undo (`applyStarterChoice`). The trigger text truncates. A script field's long how-to description folds under a collapsed "How scripts work", rendered as markdown.
+  - `ResourcePicker` renders its list in a portal anchored to the search field, so a dialog's scroll area no longer clips it (the quick start's system picker).
+  - The result tree leads a labelled field with its label ("Status code (statusCode)").
+  - Anomaly per-metric settings name each metric by its label and check item ("Status code (HTTP request)") with the stored path secondary, and the copy no longer says "template" or "assignment".
+  - The owning-team picker's no-team choice is "No team (access by role)" and says who can see and edit such an item, instead of "created as a global resource".
+  - Settings > Health checks shows the built-in status thresholds (2/5) and run history retention (7/30/365) read-only with where a check sets its own (`builtInHealthCheckDefaults`, `describeRetention`), and says "every check uses these unless it sets its own".
+  - Quick start: "Create check" is the one primary entry; Quick start is the quieter shorter path. "Create and start" is always shown, disabled with a hint until a system is picked (`createAndStartBlocker`). The empty state offers the quick start and the full editor.
+
+- fe5dedc: ResultViewer pick mode: clicking a pickable value now opens a small popover anchored to it with the suggested rule sentence and "Add rule"; Shift+click adds the rule directly. In the JSON tree (an ARIA tree with roving focus), Enter on a value opens the popover and Shift+Enter adds directly; focus returns to the tree row when the popover closes.
+
+  - New optional `describePick?: (pick: ResultPick) => string` on `ResultViewer` and `ResultValue` supplies the sentence; without it the popover shows `defaultPickSentence(pick)` ("<label> <operator> <value>").
+  - New exports: `PickableValue` (the value button with its popover, for custom viewers) and `defaultPickSentence`.
+  - `resolveTreeKey` takes `shiftKey` and returns `activateDirect` for Shift+Enter.
+
+- fe5dedc: Rules read the same everywhere, picks of timings suggest a sensible bound, and new rules no longer show errors right away.
+
+  - `ruleSentence`, `ruleSubject`, `readableJsonPath` and `ruleValueText` in `@checkstack/common` are now the one rule-sentence implementation. `describeRule` (editor, review and AI summaries), the pick popover and the result viewer's rules panel all use it. Numbers are never quoted (`Status code is less than 400`). A JSONPath reads as a field (`Field completed in the response body is false`). A multi-value path always says its quantifier.
+  - A picked measurement (a duration, size, percentage or number with a unit) suggests `is less than` a rounded headroom bound (`Execution time is less than 60 ms` for 22 ms) instead of equality with one reading. New helpers: `suggestMeasuredBound`, `niceCeiling` and `isMeasuredField`. `suggestRuleForValue` now takes `{ value, field }`.
+  - Run outcomes now record the type of the configured value and the rule's match mode (`valueType`, `match` and `index`, all optional). The result envelope's rule outcomes carry `unit`, `match`, `index` and a typed `value`, so the rules panel shows the rule as it was written.
+  - The rules panel shows each outcome in one sentence plus what was seen (`Got 200 (number).`), without repeating the rule or saying "mismatch".
+  - Group members read in their group's terms, both in the rules panel and in the editor's live verdicts:
+    - In a None of group, a member that holds shows as Matched / Matches (counts against), and one that does not as Did not match / Does not match. Both are neutral.
+    - A miss inside a passing Any of group is not flagged.
+  - The rule editor keeps a rule or group added after the latest Save or Test attempt neutral until its fields are left or the next attempt. New props: `attemptCount`, and `onShownValidChange`, which drives the issue counts. `onValidChange` still reports every issue.
+
+- fe5dedc: Script health checks: the editor shows a script run the way a real run grades it.
+
+  - The collector script test (`testCollectorScript`) no longer reports a non-zero shell exit as an error. A non-zero exit is a completed run whose `exitCode` the rules grade, exactly like the real shell collector; only a script that cannot start or times out is an error. Regression tests cover exit 3 with the default `exitCode equals 0` rule, a spawn failure and a timeout.
+  - `testCollectorScript` accepts the full run context: `system.metadata` and `environment` (`{ id, name, fields }`), so `context.environment` and the `CHECKSTACK_ENV_*` / `CHECKSTACK_SYSTEM_*` variables can be tried in the editor. Additive, optional input fields.
+  - The health-check script test panel sends the item's shell `env`, `cwd`, `secretEnv` (placeholders or test overrides, never real secrets) and timeout (capped at 30 s), seeds a placeholder environment, and shows a verdict line (exit code, or the returned `success` and message, or why the run could not complete), a pickable **Result** section with the fields a real run records, the raw returned value, and stdout / stderr as separate sections, with one line explaining what fails a run versus what the rules grade.
+  - `ScriptTestPanel` takes `toEnvelope`, `outcomeNote` and `onPick` (pick mode), derives its collapsed badge from the envelope, and has an opaque surface.
+  - `healthcheckScriptContext` takes `secretEnv`: mapped secret names are typed on `process.env` and offered after `$`. The result type documents the verdict semantics.
+  - Starter templates can be named choices (`StarterTemplateChoice[]` per language): the first seeds an empty field and a **Start from a template** menu offers the rest while the script is empty or an unchanged starter. Health-check scripts ship **Return success**, **Fetch a URL and check JSON** and **Read a value** (TypeScript) and **Check an exit code**, **Fetch a URL** and **Read a value** (shell).
+  - The shell collector's `script` description no longer says "exit non-zero to fail the check"; it describes the `exitCode` metric and the default rule.
+  - `createCollectorScriptTestRenderer` takes `{ config, onPick? }`.
+
+- fe5dedc: - `useUnsavedChanges` takes `blockNavigation`: while dirty, an in-app navigation to another page is held and the discard prompt shows (`confirmDiscard` continues it, `cancelDiscard` stays). `useUnsavedChangesGuard` turns it on, so its editors now ask before an in-app link leaves them, not only on tab close.
+  - `DynamicForm` takes `part: "essential" | "rest"` to render only the required fields without a default, or everything else (flat). `describeFormPart` reports a part's field count and whether a value in it differs from its default.
+  - `ResourcePicker` accepts an `aria-label` for its search field.
+- fe5dedc: Every Home section now looks like it belongs to the same page. `@checkstack/ui` gains the shared section frame, `SectionCard`, with one header (icon, title, badge, one-line meta and ONE right-aligned action), one list row (`SectionCardRow`), sub-headings, one-line empty and error messages, a skeleton with the exact row height, a footer action row and `SectionCardIconButton` for compact controls. `CollapsedSectionRow` takes the same footprint, and `TerminalFeed` gets a `bare` variant for use inside a frame.
+
+  Verdict bar, Needs attention, For you, Platform problems, Reliability, Coverage gaps, Changed, Get started, the welcome tour, announcements, Your dashboards, System health and Recent activity all render through it, with one vertical rhythm between them and one footer row ("Add another dashboard", "Customize home"). "All clear" is now a calm one-line state of System health instead of a hero card; the Recent activity terminal keeps its monospace log inside the standard frame. Unpin on a pinned dashboard is now a compact icon button labelled "Unpin <dashboard>". `ProblemsList` accepts `embedded` to render as the body of a section.
+
+- fe5dedc: Home's "Needs attention" is one scannable table instead of a card per system. Each row shows the status, the system, up to three issue chips ("+N" for the rest, "+N downstream"), how long the problem has been going on and the owning team or who acknowledged it. Click a row or its chevron to expand it in place into the issue list and the Acknowledge, Snooze and Open incident / Open system actions; with one or two systems the rows start expanded, and on phones the rows become compact cards. A summary strip above the table counts the systems as critical, degraded, watch and healthy; click a count to show only that bucket. Triage contributes the list as a Home section (`HomeSectionSlot`, order 0) and kiosk mode still shows the wall.
+
+  Plugins can extend the table from the frontend through three new slots in `@checkstack/triage-common`: `TriageSummarySlot` (items in the summary strip, context `{ scope, environmentId }`), `TriageGroupActionsSlot` (buttons in an expanded row, context `{ group }`) and `TriageGroupDetailSlot` (content at the bottom of an expanded row, context `{ group }`). The Critical / Degraded / Watch buckets are shared: `TRIAGE_TONE_BUCKETS`, `countTones` and `countGroupsByTone` in `@checkstack/triage-common`, which the dashboard System health widget now reads too. `@checkstack/ui` exports `tableMinWidth` and `FLEX_COLUMN_MIN` for hand-built tables.
+
+  Home preferences keep only the triage scope. A migration drops the `triage_home_preferences.view` column; saved scopes are kept.
+
+  BREAKING CHANGES:
+
+  - `triage.getHomePreferences` and `triage.setHomePreferences` no longer have a `view` field. `setHomePreferences` now takes `{ scope }` (required). Home stacks its sections, so there is no view to save.
+  - `HomeViewIdSchema`, `parseHomeView` and `LEGACY_HOME_VIEW_STORAGE_KEY` are removed from `@checkstack/triage-common`. `resolveStoredHomePreferences`, `resolveEffectiveHomePreferences` and `planHomePreferencesImport` no longer take or return a view (`view`, `urlView`, `legacyView`).
+  - The triage Home extension id is now `triage.home-section` (was `triage.home-view` on the removed `HomeViewSlot`).
+
+- fe5dedc: The navigation rail's submenus close when you click a link in them. They were pure CSS (hover / focus-within), so the pointer still hovering and the focused link kept them open over the page. The new `HoverFlyout` in `@checkstack/ui` closes the flyout after a link is followed or on Escape, and opens it again on the next hover. The rail's section menus and its Starred / Recent menu both use it.
+- fe5dedc: Adopt the `instanceAccess` union and the `listFilter` read scope.
+
+  Every list and search that used the `listKey` post-filter (34 endpoints) now applies the caller's read scope inside its query, so pages and totals count only readable rows. Health-check and dependency bulk reads keyed by system id (`getBulkRunStats`, `getBulkSystemHealthStatus`, `getBulkSystemHeartbeat`, `getBulkSystemHealthMatrix`, `getBulkWarnings`) now authorize on `catalog.system` read instead of a type nobody holds grants on, so team-scoped callers see their systems. Redundant `registerAccessRules` calls are gone (the router registers the rules its contract uses). The scaffold templates use the new API. Rule ids and persisted grants are unchanged.
+
+- fe5dedc: Upgrade lucide-react to 1.91.0 (pinned exactly in `@checkstack/common`).
+
+  BREAKING CHANGES:
+
+  - The `LucideIconName` / `IconName` types follow lucide 1.91. 57 icons were renamed, for example `Trash2` is now `Trash`, `CircleAlert` is now `CircleExclamationPoint`, `TriangleAlert` is now `TriangleExclamationPoint`, `ShieldAlert` is now `ShieldExclamationPoint` and `Link2` is now `LinkHorizontal`. Plugins that name an icon in a route, setting, problem kind or alert type must use the new name.
+  - Stored and authored names keep working: `DynamicIcon` maps an old name to its current one through the new `legacyLucideIconNames` / `resolveIconName` exports, so saved alert types, GitOps files and older plugins still show their icon.
+  - New plugin scaffolds depend on lucide-react `^1.91.0`.
+
+- fe5dedc: Modal backdrops are a dark veil in both themes: a new `scrim` token replaces `ink` at 40%, which turned near-white in dark mode. When dialogs or sheets stack, only the bottom one tints the page, so the screen no longer darkens with each layer.
+
+  `Input` gains `appearance="bare"` for a borderless field inside its own framed row. The command palette search, the resource and user pickers and the health-check "assign to system" search use it. Zeroing only the ring width by hand left the 2px focus-ring offset painting a frame around the palette's search field.
+
+- fe5dedc: Add `IdText`, the sanctioned way to show a raw identifier (request id, trace id, client id) to the user. It renders a monospace `<code data-id-display>`, which the `checkstack/no-raw-id-display` lint rule reads as intentional and the E2E id-leak guard exempts. `CopyableValue` carries the same `data-id-display` marker. `EditorPage` and `ResultViewer` no longer fall back to an id as a label.
+- fe5dedc: Following a link in the notification bell now closes it. On a phone the bell covers the whole screen, so the page changed behind it and you could not tell that you had moved.
+
+  The same fix applies to every dialog, sheet, popover and menu: when the app goes to another page (a link, a button, the browser's Back), an open overlay closes. It also closes when you tap a link to the page you are already on. Filters and tabs inside it, links that open a new tab and external links leave it open. `Dialog`, `Sheet` and `Popover` take `closeOnNavigate={false}` for the rare overlay whose open state is part of the address.
+
+  The developer docs describe the behavior, and the assistant's docs index reflects it.
+
+- fe5dedc: Add `SegmentedControl`: a bordered group of two to four mutually exclusive choices (selected segment filled ink, `aria-pressed` toggles). Used by Home's scope switch and the Triage | Dashboard view switch.
+- fe5dedc: Settings shell: every settings page is registered through a settings descriptor.
+
+  - `createFrontendPlugin({ settings: { pages, sections } })` registers settings pages (`sectionLayout: "tabs" | "stack"`) and sections contributed to another plugin's page (with a lazy `load`, rendered by `SettingsContributedSections`, or owning their own route).
+  - New hooks `useSettingsPage()` and `useSettingsSectionShown(id)`; new `SettingsPageLayout` and `SettingsSection` in `@checkstack/ui`.
+  - The settings shell renders a left navigation with search over pages, sections and fields, grouped into Personal, Organization and Platform.
+  - The command palette's settings results link sections as path segments (`/settings/<page>/<section>`).
+  - `command-backend` registers the descriptors of host-owned pages without a backend plugin (Developer tools, Plugins).
+  - `RESERVED_MOUNTS["/settings"]` drops `infrastructure` and adds `queue`, `logstream`, `metricstream` and `tracestream`.
+
+  Not breaking relative to 0.x: `SettingsPageLayout`, the settings descriptors and `RESERVED_MOUNTS` are new in 1.0; the `/settings` list above is the final state.
+
+- fe5dedc: Add opt-in findability telemetry (Settings > Platform > Findability, `/settings/findability`): aggregate, on-instance counters for search-then-navigate, dead ends (not found, quick back, empty-state exits) and time to reach a page from app start or Home, with an admin report.
+
+  - Off by default. While off, browsers record and send nothing, and the server drops any batch.
+  - Only per-day counters per route id are stored; no user id, session, raw URL or raw search text. Normalized search terms are kept only when the admin turns that on. Retention 7-365 days (default 90), swept hourly; "Delete collected data" clears everything.
+  - `@checkstack/frontend-api`: new generic findability event bus (`emitFindabilityEvent`, `subscribeFindabilityEvents`, `useFindabilityPageEvent`). `NotFound` and `EmptyState` in `@checkstack/ui` and the command palette emit into it; with no subscriber emitting is a no-op.
+  - `@checkstack/navigation-common`: new access rule `navigation.findability.manage` (not granted by default), routes `navigationRoutes`, settings descriptor `findabilitySettingsPage`, and procedures `getFindabilityStatus`, `recordFindability`, `getFindabilitySettings`, `setFindabilitySettings`, `getFindabilityReport`, `clearFindabilityData` (admin ones exposed to AI agents).
+  - `@checkstack/common`: `navigation` may mount under `/settings`; new docs slug `findabilityTelemetry`.
+
+  State and scale: counters live in the navigation plugin's `findability_daily` Postgres table (new migration) and are written with one atomic upsert-increment per key, so every pod reads and writes the same rows; settings live in the shared plugin config table. Nothing is duplicated and there is no pod-local state (the client-side buffer is per browser tab only).
+
+- fe5dedc: A page that loads shows the outline of its content instead of a spinner. `PageLayout` takes `loadingKind` ("table", "cards", "detail" or "form"; "table" is the default). When access cannot be checked because the server does not answer, the page says so and offers "Try again now".
+- fe5dedc: Add the shell-scroll helper (`getShellScrollElement`, `getShellScrollMetrics`, `getShellStickyTopInset`, `scrollShellTo`, `subscribeShellScroll`, `isShellAtBottom`, `useShellScrollContainer` and the `SHELL_*` constants) as the one place that knows which element scrolls the app shell: the document below `lg`, the shell's `<main>` from `lg` up. `EditorPage`'s section index and active-section tracking, the result viewer's sticky verdict header (pins below the sticky top bar), `PageLayout fillHeight` (marks `data-fill-height` so the shell can size it on a phone) and `TableScroller`'s dev check now go through it. `Sheet` and `Dialog` reset `--shell-top-offset` because they are their own scrollport.
+- fe5dedc: A job or cache list that shrinks while you are on a later page takes you back to a page with entries, instead of saying the list is empty.
+- fe5dedc: An installed plugin runs on the platform's own copy of the `@checkstack/*` packages, `zod`, `drizzle-orm` and `@orpc/*`.
+
+  Security: before, an installed plugin could bring its own copy, and the platform then did not know which of its settings are secret. Such values were stored in plain text and returned to the browser. Values that were stored that way are encrypted automatically once the platform and the plugin have started. A package that would load another copy is refused.
+
+  State that has to be one per process (registries, React contexts, brands) is now shared between copies in the backend and in the browser, and every error about a plugin carries a stable code such as `[CSP410]`, explained on the "Boot rules and errors" page.
+
+  BREAKING CHANGES:
+
+  - Ids are checked where they are written. `definePluginMetadata`, `defineHook`, `createSlot`, `createExtensionPoint`, `createServiceRef`, `createApiRef`, `defineFieldKind`, `defineOptionsResolver` and `defineConfigRegistry` throw on an id that is not `<pluginId>.<name>`.
+  - `defineFieldKind` throws when the id exists with another value schema.
+  - The result viewer kinds are renamed: `tlsCertificateChain`, `dnsRecords` and `sqlResultGrid` to `healthcheck.<same name>`, `browserSteps` to `healthcheck-browser.steps`, `httpSteps` to `healthcheck-http.steps`.
+  - A hook payload schema that transforms to another type no longer compiles, and emitting a payload the schema rejects is an error in development.
+  - `DEFINED_ACTION`, `DEFINED_TRIGGER`, `DEFINED_OUTCOME` and `DEFINED_ENTITY_TRIGGER` are strings, so the compiler says `use defineAction()` for a plain object.
+  - Display-name namespaces of an installed plugin start with its plugin id.
+
+- fe5dedc: Plugin UX hooks. `useMutation` / `useGatedMutation` take `toast: { ok?, fail }` and every in-repo mutation toast uses it. `@checkstack/ui` adds `useConfirm` with `ConfirmProvider` (mounted once by the host), `useEditorForm` and `QueryBoundary`; confirmation dialogs, editor pages and list ladders across the frontends are migrated to them, and redundant same-plugin `refetch()` calls after mutations are removed. `@checkstack/catalog-common` adds `defineSystemTab` and `defineSystemTabSection`, and every system hub declares its tab from one typed query procedure with the read access derived from the contract (the dependencies tab is now gated by its query's read rule). `@checkstack/frontend-api` exports `createRegisteredContext`, the mutation feedback context and the typed query procedure helpers. `@checkstack/ui` also adds `withToast`, `useUnsavedChangesGuard` and the `QueryBoundary` `queries` / `idle` / `isMissing` props; `toast.fail` is optional. Nothing public was removed or changed incompatibly (additive only), so the bumps are minor. `DashboardView` (not exported from the package) loses its unused `deleting` prop.
+- fe5dedc: Porcelain app shell: the classic header and sidebar are replaced in place.
+
+  BREAKING CHANGES:
+
+  - `NavbarLeftSlot`, `NavbarCenterSlot` and `NavbarRightSlot` are removed from `@checkstack/frontend-api`. Mount headless components (synchronizers, guards, registrars) on the new `ShellHeadlessSlot`, the search trigger on `TopBarSearchSlot` and top bar controls on `TopBarActionsSlot` (`metadata: { position: "notifications" | "account", priority? }`).
+
+  Other changes:
+
+  - The account menu no longer holds the theme, reduce motion and density toggles; they moved to the new Settings > Personal > Appearance page (`/settings/appearance`, `themeRoutes` in `theme-common`). Signed-out visitors keep the theme / reduce motion toggles in the top bar. Account menu priorities are now Profile 10, Notification preferences 20, Appearance 30, Help 40 (now with the Documentation link), About 50, Sign out 100; "Logout" is renamed "Sign out".
+  - Incident and maintenance detail links carry the originating system as `?fromSystem=<id>` instead of `?from=<id>` (`from` belongs to the global time range). Old `?from=<id>` links are still read (`readFromSystemParam` / `FROM_SYSTEM_PARAM` in `catalog-common`).
+
+  New:
+
+  - Shell slots in `frontend-api`: `ShellHeadlessSlot`, `TopBarSearchSlot`, `TopBarScopeSlot`, `TopBarActionsSlot`, `ShellRightPanelSlot`, `SidebarTopBandSlot`, `IaBadgeSlot`, `NavItemDecoratorSlot`, `BreadcrumbActionsSlot`, `IaLandingStatSlot`.
+  - Route options `scope` (`{ environment?, time? }`), `kiosk` and `recent` (starrable / recorded in Recent).
+  - `useGlobalScope()` / `useGlobalScopeDefaults()` / `useReportDefaultEnvironment()`: environment and time range in the URL (`env`, `from`, `to`, `refresh`), sticky across navigation, with pause (signal-driven invalidations are buffered while paused). The time-range grammar (`TimeRangeSchema`, `resolveTimeRange`, presets, refresh intervals) moved to `@checkstack/common`; `dashboards-common` re-exports it.
+  - `usePageContext()`, `useBreadcrumbLabel()`, `useDeclarePageSubjects()`, `useCrossAreaLink()` and `readNavigationOrigin()` for IA breadcrumbs and "Back to" links; `useKioskMode()` / `KIOSK_PARAM` for wall mode.
+  - Shell: Starred / Recent band, six IA level-1 entries with an 88px labelled rail (icon above label, flyouts, `[` to toggle), top bar with search, freshness marker, environment picker (contributed by catalog), time range, Assistant panel toggle (`mod+J`), notifications and account menu; IA breadcrumbs; `/monitors`, `/explore` and `/settings` landing pages; `?kiosk` wall mode on Home and dashboards (forced dark theme via the new `ThemeProvider forcedTheme` prop, not persisted; clock; Esc exits; idle cursor hides).
+  - `signal-frontend`: `useSignalActivity()` (throttled time of the newest signal).
+  - `command-frontend`: the palette indexes every page the user can open (listed IA pages, param-less child pages, sections as `?tab=`) with their keywords; the exported `GlobalShortcuts` now navigates in-app instead of reloading.
+  - `ai-frontend`: an Assistant right-hand panel (placeholder that opens the full assistant).
+  - Catalog system, incident, maintenance and dashboard pages set their breadcrumb label and opt in to Starred / Recent.
+
+- fe5dedc: Sentence-case the backend-registered display names that users see: automation trigger, action and event names ("Create incident", "System created"), health-check strategy, collector and chart metric names ("Avg response time"), access-rule descriptions, notification group titles and email action labels. The fallback label for an unannotated collector field is sentence case too. The public status page hero and status rows show the status as glyph plus word instead of a coloured stripe or tinted fill. A new unit test (`scripts/check-display-name-case.test.ts`) fails when a backend registers a Title Case display name.
+
+  Upgrade notes (not a breaking change to any package API):
+
+  - display text only; ids, keys and stored values are unchanged. Anything that matches on the old display text (for example automation action names such as "Create Incident", collector names or chart labels) must use the sentence-case text.
+
+- fe5dedc: Light-mode status contrast: `border-strong` now reaches 3:1 on every surface (light #87887F, dark #6A7077) and status words use the `-text` tokens (`text-status-down-text`). A new `themes.contrast.test.ts` parses `themes.css` and fails when a status text token is below 4.5:1 or `border-strong` below 3:1 on any surface.
+
+  Upgrade notes (not a breaking change to any package API):
+
+  - `border-strong` is darker in both themes (secondary borders), which breaks pixel-exact visual comparisons.
+
+- fe5dedc: Server-stored interface preferences: layout density and "Reduce motion".
+
+  - `theme-common`: new `getUiPreferences` / `setUiPreferences` procedures (user-scoped like `getTheme` / `setTheme`, both exposed to the AI assistant and MCP as read / write tools). The preferences are `{ density: "comfortable" | "compact", reduceMotion: boolean }`; `setUiPreferences` takes a partial update and returns the resolved values, and `getUiPreferences` also reports `saved` (false = defaults). New exports: `UiPreferencesSchema`, `UiPreferencesUpdateSchema`, `UiDensitySchema`, `DEFAULT_UI_PREFERENCES`, `resolveStoredUiPreferences`.
+  - `theme-backend`: the `user_theme_preference` table gains nullable `density` and `reduce_motion` columns (migration `0001`). NULL means "never saved" and resolves to the default. Rows are removed with the user as before.
+  - `theme-frontend`: new `useUiPreferences()` hook (apply locally at once, save to the server for signed-in users, revert on a failed save) and a headless `UiPreferencesSynchronizer` that applies the server values once per sign-in. On the first load it imports this browser's existing localStorage density / low-power values once, then the server is the source of truth and localStorage is only a first-paint cache. The user-menu and navbar toggles now use the hook; the "Low Power Mode" toggle is renamed **Reduce motion**.
+  - `ui`: `PerformanceProvider` gains `reduceMotion`, `prefersReducedMotion` and `setReduceMotion`, reads its cache synchronously (no first-paint flash) and exports `REDUCE_MOTION_STORAGE_KEY`, `parseStoredReduceMotion` and `resolveIsLowPower`. `isLowPower` keeps its name and is true when Reduce motion is on OR `prefers-reduced-motion: reduce` matches. `DensityProvider` exports `DENSITY_STORAGE_KEY`, `densitySchema` and `resolveDensity`.
+
+  Upgrade notes (not a breaking change to any package API):
+
+  - The automatic FPS probe in `PerformanceProvider` is removed. Devices are no longer switched to low-power mode automatically (and the "Low power mode was automatically activated" toast is gone); motion is reduced only when the user turns on Reduce motion or the OS asks for it. Existing localStorage values (including ones the probe wrote) are kept and imported once for signed-in users.
+  - `PerformanceProvider` no longer uses `useToast`, so it no longer needs to sit inside a `ToastProvider`.
+  - `manualLowPower`, `toggleManualLowPower` and the new `setManualLowPower` on `usePerformance()` are deprecated aliases of `reduceMotion` / `setReduceMotion`. They change only the local value; use `useUiPreferences()` from `@checkstack/theme-frontend` to save the preference for a signed-in user.
+  - For signed-in users, density and Reduce motion now come from the server and override the browser's cached value after load.
+
+  State and scale:
+
+  1. Where does the state live? In Postgres, `user_theme_preference.density` / `reduce_motion`, one row per user (the same row as the theme). localStorage holds only a first-paint cache plus a one-time import flag.
+  2. Does a read return the same answer on every pod? Yes: `getUiPreferences` reads the shared table directly, with no pod-local cache.
+  3. Is it duplicated? The localStorage copy is a cache that the server value overwrites on every sign-in; the only write path to the source of truth is `setUiPreferences`.
+
+- fe5dedc: Not breaking relative to 0.x: `StatusIconChip` and the `formatAgo` alias were interim additions of this release and are removed again before 1.0 (use `StatusBadge`, `StatusGlyph` or `CountPill`, and `formatCompactAgo`). `SystemRail` and `WallView` now call `formatCompactAgo` directly.
+
+  `AccessDenied` drops its tinted destructive card for the flat Porcelain card (4.5:1 text contrast). The Storybook a11y runner waits for animations to finish before measuring and the axe baseline shrank from 57 to 54 stories (colour-contrast entries 20 to 2).
+
+- fe5dedc: Problem story foundation: the problem page now leads with what is wrong in plain language and never shows a raw id.
+
+  - `@checkstack/common`: `StoredText` (`StoredTextSchema`, `toStoredText({ ref, params })`, `resolveStoredText`) for text that is persisted as JSON and still translatable.
+  - `@checkstack/frontend-api`: `useText()` resolves `StoredText`; the `DisplayNameRegistry` (`registerDisplayNameNamespace`, `FrontendPlugin.displayNames`, `useDefinitionNameLookup`) lets the owning plugin name its ids with a batched, deduplicated lookup; `usePluginClientFactory`.
+  - `@checkstack/ui`: `DefinitionName`, `useDefinitionName(s)` (stored label, then registry, then "Unknown {noun}", skeleton while loading, raw id only as a tooltip).
+  - `@checkstack/problems-common`: `ProblemStorySchema` (findings, groups, items, facts, links), `diffStories`, `defineStoryLinkResolver` and `resolveStoryLinks`; `ProblemDetail` gains `story`, `storyAtOpen` and `hasStory`, `ProblemSummary` gains `trend`.
+  - `@checkstack/problems-backend-api` / `@checkstack/problems-backend`: `report()` accepts an optional `story`; stored in three new nullable columns (new migration), recomputed on every report and at close, with `trend`. Old rows read back a default story built from title and summary. An unknown kind shows "Unknown problem type" instead of its id.
+  - `@checkstack/problems-frontend`: the problem page is rebuilt: headline and trend, action bar, grouped findings with then-to-now deltas, "Where to look" links resolved through their owners, timeline and technical details folded away; kinds without a story keep their evidence renderer in the findings position.
+  - `@checkstack/healthcheck-backend`: test fixtures follow the new snapshot shape.
+
+  BREAKING CHANGES:
+
+  - `ProblemSnapshot` and `ProblemDetail` carry a required `story`; `DisplayNameNamespace.noun` is required.
+  - `useText()` now accepts `Text | StoredText`.
+
+- fe5dedc: Adopts the required plugin titles, access rule labels, automation categories, collector instance nouns and required problem stories (see the BREAKING CHANGES changeset `problem-story-required-names`): every plugin declares a title, a resource label and (where it contributes problems) a story on each bad report, and health-check stories name their entries in the collector's own noun. Stream health checks link to their stream from the problem story.
+- fe5dedc: Final pre-1.0 UI QA sweep. Dialog footers use the shared `DialogCancel`; the health check and satellite lists keep one visible action and move the rest into a row menu; percentage charts are capped at 100; detail pages that cannot find their record name what is missing; the system health status-page widget now publishes its public system labels (`defineWidgetType` accepts and forwards `publicSystemLabels`).
+
+  Shared components: one clock convention everywhere (a 12-hour clock has no leading zero and a screen never mixes 12h and 24h; new `formatClockTime` and `formatWeekdayDateTime`), a date-only mode for `DateTimePicker`, `AccessDenied` with a clearer title and a way back to Home, a single-item breadcrumb trail is hidden, the save bar of a settings page built on the create kit reads "No changes" until something changes, the connector enable switch sits on the right, key-value rows stack on phones, sheet close buttons show a focus ring only on keyboard focus, and the Explore and Monitors hubs describe each card. `SettingsForm` no longer claims a never-saved secret is stored (new optional `storedSecretFields`).
+
+  `SettingsForm` shows a secret as stored only when it is listed in the new `storedSecretFields` prop; callers that relied on every secret reading as stored must pass the stored keys.
+
+- fe5dedc: Last pre-1.0 QA pass of the interface. The problems list gets system and kind filters kept in the URL and a total count. The Home reliability list says how fast the error budget burns in words ("2.7x too fast"). The system Checks tab groups the environment rows under each check and labels the last run. The status page builder no longer repeats a block's title and truncates it on phones. An empty error-budget bar reads as used up. The Add system link has a plus icon, the Embeds nav item has its own icon, and empty-state descriptions no longer contain spaced hyphens. The group editor uses the same "Who can change this" control when adding and editing. A denied system or environment page tells you who can grant access.
+- fe5dedc: Pre-1.0 visual QA fixes to the shared UI kit and shell.
+
+  Forms: the show/hide eye of a secret field is centered in the input (and uses the 16px icon like other in-input adornments); a stored secret's placeholder is just dots, the single helper line explains it; array rows are named by the singular noun ("Namespace 1", "Add namespace" instead of "Namespaces #1" / "Add item") with their Remove button inside the card; switch rows align label, description and toggle with the other fields; the required star sits next to the label everywhere; selects say "Select authentication protocol" instead of title-casing mid-sentence; "(stored in seconds)" is dropped from field descriptions; number hints never print the implicit 9,007,199,254,740,991 bound; acronyms in key-derived labels are cased right ("Local SIP port").
+
+  Editor pages: a pristine form no longer shows red "N to fix" badges (section headers and the index wait for the first edit or save attempt); the save bar is exactly as wide as the cards, puts the summary on its own row on a phone and the section header keeps its actions on the title row (icon-only on a phone, "Collapse" / "Expand").
+
+  Components: `SegmentedControl` keeps its natural width in a grid or column parent; `DialogHeader` is left-aligned on a phone and `DialogFooter` buttons have a gap; `ConfirmationModal` shows a check icon (not a warning triangle) for the `info` variant; `DurationInput` presets are 32px chips with full unit words and the echo is hidden when it only repeats the boxes; `Button` neutralizes a caller's `mr-2` icon margin so icon gaps are not doubled; `CountPill` shows one number when everything counted is a problem ("8", not "8/8"), explains itself on hover and accepts `problemNoun` / `totalNoun`; `TimeSeriesChart` reference lines and labels use `hsl(var(--x))` (they were invalid colors, so the SLO target line was invisible); `StatusUpdateTimeline` stacks the badge above the message on a phone and uses the shared date formatter; `DateTimePicker` orders its date fields by the viewer's locale; `LinksEditor` is titled "Links" and opens its add form on demand; `ResourcePicker` says "a user" / "an SLO" correctly; `NotFound` says "Page not found" and takes a `subject` ("System not found"); `.numeric` no longer turns zeros into slashed zeros in prose, and 12-hour times lose their leading zero.
+
+  `EmptyState` is the one empty-state pattern: it always shows an icon, takes a `reason` (why it is empty) next to `description` (what it is) and one primary action, and has an `embedded` mode for use inside an existing card.
+
+  Browser tab: pages built on `PageLayout` now name the tab ("Secrets · Checkstack") through the new `usePageTitle`, the base title is "Checkstack" (was "Checkstack Health Monitor"), and the live status prefix reads "Systems down · " instead of "(down) ".
+
+  Follow button: the instance-wide follow reads "Following everything" instead of "Following via Everything", and the header button uses the default 32px height and an outlined (not filled) not-yet-followed state so the page's create action stays the one primary button.
+
+  Follow-ups: `TimeSeriesChart` takes `maxValue` (100 for percentages) so an availability axis ends at 100% instead of 120%; the `DateTimePicker` clock follows the locale (12-hour with an AM/PM toggle in en-US) and its box, like `TimeOfDayInput`, uses the standard input surface; `Tabs` re-reveals the active tab once the overflow chevrons appear, with padding; the code editor's Expand button sits on its own row above the editor, and Monaco's overview-ruler bar and the touch keyboard glyph are gone; new `DialogCancel` (the one bordered Cancel), `RowActionMenu` ("..." menu; `RowAction` is a 40px target on a phone), `SchemaForm` `card` prop, `x-suggest` / key-inferred suggestions for time-zone and language fields; the run result header uses the shared status glyph + word and moves "Copy JSON" into a "..." menu; text-valued `KpiValue` / `StatTile` use the sans face; `MarkdownBlock` wraps long words and inline code.
+
+- fe5dedc: Freeze the queue and cache backend contracts for 1.0. `api-snapshots/queue.v1.json` and `api-snapshots/cache.v1.json` were regenerated with `--accept-breaking` (the queue and cache RPC shapes below changed inside the unreleased v1).
+
+  New: backends declare what they are. `QueuePlugin.capabilities` (`distributed`, `persistent`, `recurring`, `delay`, `priority`) and `CachePlugin.capabilities` (`distributed`, `persistent`, `stats`, `listEntries`) are required, and the in-process backend declares `isDefault`. The platform never branches on a backend id any more: the settings pages warn for any backend whose `capabilities.distributed` is `false`, the managers start a fresh install on the backend that declares `isDefault` (at most one, and its config must parse `{}`; a second one throws naming both plugins), and the cache runtime panel offers stats and entries from the declared `stats` / `listEntries`. The ids `memory`, `bullmq` and `redis` are persisted data and stay as they are, so stored configuration keeps working.
+
+  New: declared lifecycle and connection tests. `CacheProvider.close?()` replaces the `"stop" in provider` duck typing; `CacheProvider.testConnection?()` and `Queue.testConnection()` answer with a `ConnectionTestOutcome`. New `queue.testConnection` and `cache.testConnection` RPCs and a Test panel on both settings tabs check a draft before it is saved; `setActiveBackend` refuses to switch when the check fails. When the plugin that contributed the ACTIVE backend is uninstalled, the managers close and drop what they built from it, log an error and report `unavailable` (`getActiveState()`, `status` / `unavailableReason` on `getConfiguration`) instead of serving a dead backend; reinstalling the plugin rebuilds it from the stored configuration. A contributor that forgets `contributes: [queueBackendExtensionPoint]` / `[cacheBackendExtensionPoint]` now fails its boot with a clear message (`scripts/extension-point-ordering.test.ts` checks it statically).
+
+  BREAKING CHANGES:
+
+  - `QueuePlugin.createQueue({ name, config, logger })` (was `createQueue(name, config, logger)`) and `CachePlugin.createProvider({ config, logger })` (was `createProvider(config, logger)`). `CreateQueueArgs` and `CreateProviderArgs` are exported.
+  - `QueuePlugin` and `CachePlugin` require `capabilities`; `label` and `description` are `Text`, `icon` is optional.
+  - `Queue.enqueue({ data, options })`, `consume({ consumer, options })`, `scheduleRecurring({ data, options })`, `cancelRecurring({ jobId })`, `getRecurringJobDetails({ jobId })` take one object. `EnqueueOptions` and `ScheduleRecurringOptions` are exported. `Queue.testConnection()` returns `Promise<ConnectionTestOutcome>` (was `Promise<void>` that threw).
+  - `CacheProvider.get({ key })`, `set({ key, value, ttlMs })`, `delete({ key })`, `deleteByPrefix({ prefix })`, `has({ key })`. `getStats` and `listEntries` are implemented if and only if the plugin declares `capabilities.stats` / `capabilities.listEntries`. `stop()` is replaced by `close()`.
+  - `CachedScope` (`@checkstack/cache-utils`): `wrap({ key, loader, ttlMs })`, `wrapMany({ ids, keyFor, loader, ttlMs })`, `wrapManyBatched({ ids, keyFor, load, ttlMs })`, `invalidate({ key })`, `invalidatePrefix({ prefix })` and `onError({ op, error })`.
+  - `QueueManager.setActiveBackend({ pluginId, config })` and `CacheManager.setActiveBackend({ pluginId, config })`; both managers gain `testBackend({ pluginId, config })` and `getActiveState()`.
+  - `UnrecoverableJobError({ message, cause })` takes one object.
+  - `queue.getPlugins` and `cache.getPlugins` answer the shared registry metadata (`label`, `description`, `icon`, ...) plus `capabilities` and `isDefault`: `displayName` is now `label`. `getConfiguration` and `updateConfiguration` add `status` (`active` or `unavailable`) and `unavailableReason`. `PluginConfigForm` in `@checkstack/ui` takes `label` instead of `displayName`.
+  - `createMockQueueManager` (`@checkstack/test-utils-backend`) follows the new `Queue` and `QueueManager` shapes.
+
+- fe5dedc: Add `ResultValue`, the value tree without a verdict, for payloads and data that are not test results. Custom result views now receive the standard sections as `standard`. `ScriptTestPanel` renders its result in `ResultViewer`: return value, stdout and stderr appear as sections, with a verdict and a run-again action.
+- fe5dedc: A failed health-check run now explains itself.
+
+  - Each check item has its own name. `CollectorStrategy.describeInstance` names one instance from its config and result (`GET https://api/health`, `“Player <*> joined the game” pattern`, `A example.com`, a script's first comment), implemented by every multi-instance collector. Items that would still read alike are numbered. Tabs, rule groups, the headline and the AI run tools use these names.
+  - Rules are said in field labels, attributed to their item: `“Player <*> was kicked from the game” pattern: occurrences 1, expected less than 1`. New `explainRun` (healthcheck-common) builds the headline, item names and rule texts; `getRunById` and `getDetailedHistory` return it as the optional `explanation` field, and the run list rows and the rule filter use it.
+  - The run detail groups rules under their check item when a check has several; a click on the item or a rule selects that item's tab. The headline wraps instead of being cut off.
+  - The pattern-occurrence collector records the evidence: `pattern`, `lastMatchedLine` (credentials redacted, at most 500 characters) and `lastMatchedAt`. The pattern-metric collector records `pattern`. Older runs still parse and render.
+  - Run-list rows no longer show a bare "None" for a run without an environment.
+  - The result viewer's filter box appears only for a large or nested result.
+  - New helpers: `ruleFailureClause` and `expectedPhrase` (common), `quoteInstanceValue`, `firstScriptLine` and `urlForInstanceName` (backend-api).
+
+- fe5dedc: A save pressed while a form of the page is still loading waits for it. A quick click on "Create health check" could miss the empty URL, because the form of the check item was not there yet. Editor pages say so with the new `settling` prop of `EditorSaveBar` and `useSaveShortcut`.
+- fe5dedc: A configuration saved before a limit was tightened keeps working and can be saved again. Before, a health check whose timeout was above the new 10 minute limit failed every run after the upgrade, and other over-limit settings logged "save the config to fix" on every read while the save was refused.
+
+  - A limit applies to new values only. A run, a delivery and an automation step use the stored value; an edit is refused only for the field that was changed to something above the limit. The same holds for a manifest in a Git repository that nobody touched.
+  - New in `@checkstack/common` (and re-exported by `@checkstack/backend-api`): `parseConfigUpdate`, `isUnchangedStoredValue`, and `Versioned.validateUpdate`, `validateStored` and `parseStrictUpdateAssumingV1`. `parseStoredConfig` also tolerates a stored fraction of a field that is an integer now.
+  - `prepareConfigSubmit`, `useConnectorSetup` and `useSchemaFormSections` in `@checkstack/ui` take the saved config as `stored`.
+  - `validateDefinition` takes an optional `automationId`, the automation being edited.
+
+- fe5dedc: A page shows at most two navigation columns and one tab row.
+
+  - `@checkstack/ui`: `EditorBody` hides the section index when an editor has fewer than three sections (`shouldShowSectionIndex`, `MIN_SECTIONS_FOR_INDEX`); editors with three or more sections look exactly as before. `SettingsPageLayout` no longer renders the page's section tabs on a sub-route of the page (the role editor under Teams and access). `EditorSectionIndex` carries `data-nav-column`.
+  - Queue, Cache and Developer tools replace the second tab row inside their page tabs with a segmented control (job state, entry sort, API view, snippet language).
+  - Every `<aside>` and `<nav>` now says what it is with `data-nav-column` or `data-nav-ok`, enforced by `scripts/nav-columns-tagged.test.ts`.
+
+- fe5dedc: The remaining fixed-id settings pairs move to `defineSettings`: notification retention, platform registration, MCP OAuth, the health-check notification defaults, the global sandbox default, the secrets backend and Vault configs, and the active queue and cache pointers. Persisted config ids, versions and encrypted secrets are unchanged, so every stored row keeps loading (`scripts/settings-stored-rows.test.ts` loads an old-shape row for each set). Raw `ConfigService` stays only for rows addressed by a dynamic id (per strategy, user or connection).
+
+  - `SettingsService.find(def)` and `findRedacted(def)` return `undefined` for a row that was never saved (`get` still returns the default).
+  - `defineSettings` takes `readScope: "type"` for a read that team-scoped users may use while only a global rule writes; generated redacted outputs keep their defaults.
+  - `toJsonSchema` and `toInputJsonSchema` live in `@checkstack/common` (still re-exported by `@checkstack/backend-api`).
+  - New `SettingsForm` in `@checkstack/ui` renders a plain settings section from the definition (the notification retention and the sign-in registration sections use it).
+
+  BREAKING CHANGES:
+
+  - `auth.getRegistrationSchema` and `notification.getRetentionSchema` are removed; render the form from the settings schema (`SettingsForm`).
+  - `auth.setRegistrationStatus`, `auth.setMcpOAuthSettings`, `notification.setRetentionSettings` and `healthcheck.setPlatformNotificationDefaults` return the saved settings instead of `{ success }` or nothing.
+  - `readGlobalSandboxDefault`, `writeGlobalSandboxDefault` and `createSandboxPolicyService` take `settings` instead of `configService`; `globalSandboxDefaultConfig`, `backendConfigVersioned` and `vaultConfigVersioned` are replaced by `globalSandboxDefaultSettings`, `backendConfigSettings` and `vaultConfigSettings`; `createBackendConfigStore` and `createVaultConfigStore` take `settings`.
+  - `HealthCheckService` takes a `SettingsService` as its fourth constructor argument (was `ConfigService`), and the health-check router option `configService` is now `settings`.
+
+- fe5dedc: Settings show only what you can change. Organization and Platform settings pages (Teams and access, Secrets, Integrations, GitOps, Telemetry and its stream sections, Queue and cache, Plugins, Satellites, Script packages) now appear in the settings menu, settings search, the command palette, `command.findSettings`, the sidebar and the route guard only for a person who can change something on them: the manage-level rule (or `operate` for a GitOps sync) or a team capability (owner, editor or creator grant, team manager). Read-only callers such as a Viewer no longer see them, and every signed-in user no longer sees Secrets. Opening such a URL shows the standard "Access denied" state with one line saying who can change it, derived from the gate. Read rules and read procedures are unchanged, so secret pickers, integration pickers and sync status keep working.
+
+  - `@checkstack/common`: new `managesAnyTeam` gate clause and principal fact, and `auditSettingsChangeGates` (run by `bun run check:manage-capabilities`) that fails on a read-level, member-level or open gate on an Organization or Platform section.
+  - `@checkstack/auth-common`: `getMyAccessRules` also returns `managesAnyTeam`, `getMyTeams` also returns `managedTeams`, and a new service-only `isTeamManager` procedure lets the command palette and agents use the same team-manager gate. Teams and access is gated on managing a team instead of membership. Profile gains a read-only "Your teams" section listing the person's teams and role in each.
+  - `@checkstack/command-backend`: the settings principal includes `managesAnyTeam` so `findSettings` and palette settings results match the UI.
+  - `@checkstack/frontend-api`: `NavVisibilityContext` and `isNavEntryVisible` carry `managesAnyTeam`.
+  - Welcome tour: telemetry and GitOps steps that opened a settings page are now offered at the level that can change it.
+  - `@checkstack/common`: `describeWhoCanChange` and `describeWhoCanChangeRoute` derive that line from a settings gate or a route guard (global rule, team capability or procedure gate).
+  - `@checkstack/ui`: `AccessDenied` takes an optional `hint` line; new stories for `SchemaTree`, `TimeZoneBoundary`, `CaptionWithDelimiters` and the hinted denied state.
+
+- fe5dedc: The JSON Schema tree builder (`buildSchemaTree`, `schemaToExample`, `parseJsonSchema`, ...) moves from `@checkstack/api-docs-common` to `@checkstack/common`, and the schema viewer (`SchemaViewer`, `SchemaTree`) moves to `@checkstack/ui`, so the API reference and the GitOps Kind registry share one viewer. Schema nodes can carry an `x-added-by` badge.
+- fe5dedc: Sign-in methods get a setup page each. Settings > Sign-in > Sign-in strategies is now a list of compact rows (icon, name, Enabled / Disabled / Not configured badge, how many accounts signed in with it, and a Set up or Edit link) instead of expandable cards with long inline forms. Each method opens `/settings/sign-in/strategy/<id>`, built on the shared connector setup kit: a collapsible "Before you start" section with the method's setup steps and the URLs to register at the identity provider (GitHub callback URL, SAML ACS and metadata URLs) with copy buttons, the method's settings in sections, a Test section and a Status switch that explains a disabled method cannot be used to sign in. Saving still refuses a change that would leave no administrator with a working sign-in method, and says so in full next to the Status switch.
+
+  - `@checkstack/auth-common`: new `auth.testStrategy({ id, config? })` procedure returning `{ ok, message, details?, durationMs? }`. It tests a DRAFT configuration without saving it (a blank secret uses the stored one) and has the same authorization as `auth.updateStrategy` (`auth.strategies` manage, global). `auth.getStrategies` now also returns `userCount` (one grouped query), `setupUrls` and `testable` per strategy. New settings sub-route `strategyEdit`.
+  - `@checkstack/backend-api`: `AuthStrategy` gains optional `test({ config })` (check a draft against the real system; resolve `ok: false` for a transport or handshake failure) and `setupUrls({ baseUrl })` (the URLs to register at the identity provider), plus the `AuthStrategyTestResult` and `AuthStrategySetupUrl` types.
+  - `@checkstack/auth-ldap-backend`: the test connects, binds with the service account and runs the user search once, reporting how many entries matched (never their data). Entry point: `testLdapConfig`.
+  - `@checkstack/auth-saml-backend`: the test fetches the IdP metadata URL fresh (or parses the pasted metadata, or checks the manual URL and certificate) and reports the entity ID and signing certificate expiry; an expired certificate fails. The ACS URL now comes from one shared helper used by the sign-in and the setup page. Entry point: `testSamlConfig`.
+  - `@checkstack/auth-github-backend`: the test checks the client ID and secret format only and says so (GitHub cannot verify them without a sign-in). Entry point: `testGithubConfig`.
+  - `@checkstack/ui`: `useConnectorSetup` / `ConnectorSetupLayout` accept `leadSections` and a `lead` slot for sections that come before the schema's (such as "Before you start").
+  - `@checkstack/auth-frontend`: the old expandable `AuthStrategyCard` is removed. It was an internal component, not part of the package's public API.
+
+- fe5dedc: Shared UI kit gaps closed and their workarounds removed. `@checkstack/ui`: `SegmentedControl` (plain single choice) is a real radio group (`role="radiogroup"`/`radio`, one tab stop, arrow keys) with a per-option `ariaLabel`; `ListboxOption` is keyboard reachable and operable (click, Enter, Space), takes `trailing`, `onHover`, `multiline` and `managedFocus`; `FormError` gets `live={false}` for error values in table cells; `OptionCardGroup` gets an `action` mode, `descriptionAs` and keeps a group whose value matches none of its cards tabbable; `Chip` gets `tone`, a non-toggle `onClick` (popover trigger) and forwards its ref and props; `Subheading` takes `id` and `tabIndex`; `Panel` can render as `article`; `RadioGroupItem` takes `id`; `Disclosure` takes `disabled`; `DropdownMenuItem` takes `ariaLabel`; `Button variant="link" size="inline"` is inline-flex when it holds an icon; new `RowButton` for list rows that are one button. Call sites in the command palette, automation, secrets, health checks, catalog, dashboards, logs, voice, tips, triage, the maintenance and announcement editors now use them. Maintenance window labels and the announcement schedule summary render in the display time zone, and the UI-kit guard now also scans plain `.ts` logic modules for date-fns formatting and hard-coded locales.
+- fe5dedc: System hub Overview matches the Porcelain mockup. The outage banner is a box with a 3px status-coloured top rule and a two-column fact grid (Down for, Failing, Response with an incident link, Reach). The Overview "Health checks - last 24 hours" card shows one row per check with a 96-tick heartbeat strip (tall coloured ticks for degraded and down, hatched for maintenance), the uptime and a shared time axis, fed by the new bulk `healthcheck.getSystemCheckHeartbeats` read (no per-row requests). SLOs are cards side by side with the large availability number, the error-budget `SloScale` ruler and a note ("31% of budget left, burning 2.4x too fast, empty in ~4 days"). The rail rows (Depends on, Affected downstream, Recent changes) carry a status glyph and a right-aligned mono meta through the new `StatusRow` and `statusMetaText` in `@checkstack/ui`; recent changes are single truncated lines.
+
+  The per-environment words in the header meta line now agree with the system status: a system-wide cause (forcing incident, breaching SLO, maintenance, triage) that no environment explains is folded into every environment (`foldSystemWideStatus`), so a Down header no longer sits next to "production up".
+
+  Not breaking relative to 0.x (new in 1.0): `buildOutageBanner` in catalog-frontend returns `{ status, facts }` instead of the `headline` / `failing` / `response` / `reach` strings.
+
+- fe5dedc: Wide tables are easier to scroll sideways. Every table scrolls inside the new `TableScroller`: its horizontal scrollbar sticks to the bottom of the screen while the table continues below, the scroll area can be focused and scrolled with the arrow keys, and an edge line shows that more columns are hidden. `Table` takes an optional `scrollLabel` that names the scroll region.
+- fe5dedc: Add `TightText` to `@checkstack/ui`: renders a short value ("9 s", "04:21 PM") with a narrow gap also in a monospace face, where a thin space alone still rendered as a wide gap. The system page's "Down for" value and the wall clock use it. The Home tasks strip no longer shows a grey block in an unfilled last-row slot. The docs index reflects the new theming note.
+- fe5dedc: Accessibility: clear the Storybook axe baseline (54 entries to 0).
+
+  - `Toggle` accepts `id`, so a `<Label htmlFor>` names it; `DynamicForm` boolean fields pass it.
+  - `DurationInput` gets `unitAriaLabel` (default "Duration unit"); the `Pagination` page-size select is named "Rows per page"; the `DateTimePicker` calendar button, `StrategyConfigCard` expander, `KeyValueEditor` / `SecretEnvEditor` remove buttons and the secret visibility toggle now have accessible names (the toggle also a 24px target).
+  - `Slider` forwards `aria-label` / `aria-labelledby` to its thumb.
+  - `Tabs` only sets `aria-controls` when the active tab's `TabPanel` is mounted.
+  - `TraceWaterfall` rows are no longer a button wrapping a button: the span name is the keyboard-focusable select control and the expand chevron is a 24px target.
+  - `ColorPicker` no longer nests the native color input in its swatch button; `Markdown` renders images with an empty `alt` when none is given; `CopyableValue` multiline blocks are keyboard-scrollable; `DropdownMenuSeparator` has `role="separator"`; the `fx` toggles carry "fx" in their accessible name.
+  - `CodeEditor` switches to accessible `checkstack-light` / `checkstack-dark` Monaco themes (replacing the pure-red `attribute.name` token) once the editor services are ready.
+
+  No breaking changes for consumers. A `Select` trigger without a visible label still needs its own `aria-label`, because combobox roles are not named from their content.
+
+- fe5dedc: Add the connector setup kit to `@checkstack/ui`, so notification channels, sign-in methods, secrets backends and team channels can share one setup page on the editor kit: `splitSchemaSections` / `mergeSectionValue` (a config schema cut into its `x-sections`, generalised from the GitOps provider editor), `SchemaFormSections` / `useSchemaFormSections` (one editor section with a form per schema section, issues mapped to their section), `ConnectorTypePicker` (a keyboard-accessible radiogroup of type cards, or a fixed read-only row), `ConnectionTestPanel` (the Test step with a result that clears on edits), and `ConnectorSetupLayout` / `useConnectorSetup` (Type, schema sections, Test and Status in the standard order).
+
+  `@checkstack/gitops-frontend` now uses the shared helpers and drops its private copies.
+
+- fe5dedc: Add the `EditorPage` kit to `@checkstack/ui`: `EditorSection`, `EditorSectionIndex`, `EditorBody`, `EditorSaveBar`, `useEditorSections`, `useSaveShortcut` and their pure rules (`editorSaveState`, `issueCountsBySection`, `editorSectionAnchor`). Rich create and edit forms use it to become full-page editors with sections, a section index and one sticky Save, like the health-check editor. The docs index now includes the new "Editor pages" developer guide.
+
+  `EditorBody` draws the section index itself and its `index` prop (the `indexProps` of `useEditorSections`) is required, so every full-page editor shows the same section sidebar.
+
+- fe5dedc: Make form alignment structural. Every single-line control (`Input`, the `Select` trigger, `NumberInput`, `DurationInput`, `TemplateValueInput`, `ResourcePicker`, `TimeOfDayInput`, `DateTimePicker`, `ColorPicker`) now shares one height (`controlHeight`), with `controlSize="sm"` as the dense variant on `Input`, `SelectTrigger` and `NumberInput`. New `FormGrid` lays `FormRow`s out on shared subgrid tracks (label line, hint, control, help or error), `FormRow` gains `icon`, `help`, `labelId` and `errorId` and a fixed-height label line, and `FormGridAction` puts a button on the control line. New `SuggestInput` is a free-text field with suggestions, the replacement for a native `<datalist>`.
+
+  Controls no longer take a height override: remove `h-*` classes from `Input` / `SelectTrigger` and pass `controlSize="sm"` for the dense height. `ColorPicker` is now the shared control height (it was 40px).
+
+- fe5dedc: Finish the Porcelain restyle of the UI primitives.
+
+  - Table, DataTable, Accordion, IDELayout, EmptyState, Skeleton, Stepper and the status update timeline use flat token surfaces, 1px borders, `bg-hover` / `bg-selection`, and square 4px step indicators. Clickable `DataTable` rows are now keyboard reachable (Enter).
+  - `StatTile` renders its value through `KpiValue`; a tone now adds a status glyph next to the coloured number.
+  - Every interactive primitive (Button, Badge, Input, Textarea, Select, Toggle, SegmentedControl, Slider, Tabs, Tooltip, Dialog and Sheet close buttons, menus, links, clickable rows) uses the shared `focusRing`.
+  - `TabItem.href` renders a tab as a link (`<a role="tab">`) with the same keyboard and ARIA behaviour.
+  - New `formatCompactAgo` in the shared formatting module; `FreshnessIndicator` uses it. `formatAgo` stays as a deprecated alias.
+  - New Storybook "Foundations" page showing the design tokens.
+  - The AI tool card shell is flat (no gradient or shadow).
+  - Docs index regenerated for the theming page.
+
+- fe5dedc: Problems, incidents, maintenance and announcements read the same way.
+
+  - The page of an incident and the page of a maintenance have one layout: summary, status updates, links, affected systems, and last who can manage it. The name stands once, and the page keeps its place while it loads or fails.
+  - A problem page has "Acknowledge" as its main button, says who handles it once, and a closed problem tells what happened. The list of problems has a search.
+  - Incidents are sorted by urgency, maintenance by what runs and what comes next. Lists name two affected systems and count the rest.
+  - The switch "Suppress notifications" is called "Hold back alerts". The editors mark each field that is missing, and their summary leaves the systems out until one is chosen.
+  - Announcements use the same words in the list and in the editor: "Shown in", "Who sees it", and "Showing now", "Scheduled", "Ended", "Off".
+  - A maintenance that is running shows the maintenance mark everywhere, also on public status pages. Lists show descriptions without Markdown signs, and a problem counts whole seconds.
+  - New in `@checkstack/ui`: `EventDetailLayout`, `MetaLine`, `systemsColumn`, `shortSystemNames`, and `invalid` with `ariaDescribedBy` on `MarkdownEditor`.
+
+- fe5dedc: - The picker for a new step shows names in normal type, and each description in full on a phone.
+  - A card names its problem in normal type, and shows its kind only when that says more than its title.
+  - The variable list no longer cuts names while there is room.
+  - The "Open" icon is an arrow to the right, as the page opens in the same tab.
+  - `resolveLocalResources` is exported for pickers that look names up themselves.
+  - Long lines in the code editor wrap on a phone.
+- fe5dedc: An `Alert` with a title and a description as direct children keeps them in one block, so a title no longer wraps after every word. A `VariableChip` can have a `label` that is shown instead of its name.
+- fe5dedc: `confirmAction` knows four more questions: `makeTeamManager`, `changeRole`, `makePrivate` and `endPrivate`.
+
+  A `Disclosure` row can put its badges under the label on a phone, with the new `stackTrailing`.
+
+- fe5dedc: `ShownOnceDialog` takes `command.note`, shown right under the command, and wraps long lines of the command. `useConnectorSetup` takes `typeTitle`, the title of the first section when "Type" says too little.
+- fe5dedc: Every switch has a name, the health-check notification default saves itself, and picked rules warn before they fail.
+
+  - `Toggle` now requires an accessible name: `aria-label`, `aria-labelledby` or an `id` that a `<label htmlFor>` points at (new `aria-labelledby` prop). The switches that had none (strategy cards, script packages, automation dwell, rate, stop and wait options, anomaly settings, telemetry sources) are named after their visible text.
+  - Settings > Health checks: the single notification default is a switch that saves on change (no "Save defaults" button) and reads "Do not notify when a system gets better but is not yet healthy" instead of "Suppress de-escalation notifications". `SettingsForm` gains an `autoSave` prop for this: it saves every valid change at once and renders no save bar (`SchemaForm` accepts `saveBar="none"`).
+  - Rules: an empty number value shows the placeholder "number" instead of "0", so a new rule no longer reads as "Status code is 0". Picking a number from a response body or output (a counter such as `uptime`) adds a note that it will likely change between runs.
+
+- fe5dedc: `useUnsavedChangesGuard` returns `markSaved()`. Editors call it after a successful save, so creating an incident opens it without a "Discard changes?" prompt, and scheduling maintenance opens the new window.
+- fe5dedc: UI kit additions and fixes.
+
+  - `NavBadge`: the one sidebar count badge (status glyph plus count; a glyph on the rail).
+  - `Toggle` requires an accessible name by type; `CardTitle` takes `as`; `AccessDenied` takes `titleAs`; `useAnyModalOpen`.
+  - `Tabs` scroll sideways on a narrow screen (`scrollLeftToReveal`); `DialogFooter` is sticky.
+  - `ResourcePicker` placeholders use the right article ("Search for an environment").
+  - `DynamicForm` applies schema defaults only when a key is missing (it fired on key order alone and dirtied pristine editors); new `applySchemaDefaults`.
+  - `hexToHslTriple` and `hslTripleToHex` are exported.
+
+- fe5dedc: `SheetContent` gains `side="bottom"`: a sheet that rises from the bottom edge, bounded to 88% of the visible viewport, for phone layouts. The default remains the right-hand drawer. New Storybook story.
+- fe5dedc: Add `LocaleTabs` (the language strip of an editor whose texts exist once per language, keyboard navigable) and `VariableChips` (chips that insert a template variable at the caret), with Storybook stories.
+- fe5dedc: `ColorPicker` shows an empty swatch and "Default" while no color is chosen, instead of black. `contrastRatio` is exported.
+
+  The summary of an `EditorSaveBar` with a `publish` button gets a row of its own when the bar is too narrow for both.
+
+- fe5dedc: A delivery channel says whether it works.
+
+  - Notification routing shows **Working**, **Not working** with the reason, **Not set up**, **Off** or **On, not used lately**, read from the last deliveries. A channel that is on but lacks its server address no longer looks ready.
+  - A strategy can say whether a valid config has all it needs, with the optional `isConfigured`. Email and Backstage do.
+  - Adding a team channel asks for one thing at a time: no errors before you typed, one button for the code, and leaving asks only when something would be lost.
+  - `ConnectionTestPanel`: `idleHint` takes JSX, and the button moves below the text on a phone. `EditorPage`: the next step of a wizard starts without errors.
+
+  BREAKING CHANGES:
+
+  - Each entry of `getDeliveryStrategies` has the new required fields `configured` and `delivery`. Add them where you build such entries yourself, for example in test data.
+
+- fe5dedc: Add the shared step editor platform: `useStepList` / `StepList` (sortable list with stable keys, pointer and keyboard drag, Move up / Move down, duplicate, delete and screen reader announcements), `StepTypePicker` (searchable, tabbed listbox), `StepPanelProvider` / `StepPanelLayout` / `StepPanelPortal` (docked panel or bottom sheet), `StepTestDrawer`, `StepBadge` and `StepVariablesPanel`. The `${{ }}` template completion (`createTemplateCompletionProvider`, `createFieldCompletionProvider`) moves here with a pluggable field source and `stepVariableCompletionFields` for `${{ steps.<id>.<name> }}`. `ActionCard` gains `reorder`, `trailing` and `selected`. `DynamicForm` shows a validating JSON/YAML text editor for a plugin field kind with no renderer and passes the nested validation issues to contributed renderers.
+- fe5dedc: A plugin can show its own logo without a core edit (H12).
+
+  BREAKING CHANGES:
+
+  - New `PluginIcon = IconName | { svg: string } | { url: string }`, `pluginIconSchema`, `sanitizeSvg({ svg })` and `isAllowedIconUrl({ url })` in `@checkstack/common`. `RegistryDefinition.icon`, `registryMetaDtoSchema.icon` and every registry, strategy, provider, kind, flow-node, problem-kind, AI tool and automation outcome `icon` field widen from the closed lucide/brand name (or a bare string) to `PluginIcon`; code that read these fields as an icon NAME must handle `{ svg }` / `{ url }` (render with `DynamicIcon`).
+  - `DynamicIcon` (`@checkstack/ui`) now takes a `PluginIcon`; `{ svg }` is sanitized and rendered inline, `{ url }` as an `<img>`. `ActionCard`, `ConnectorTypePicker`, `ProviderCard` and `ProviderTypeIcon` icon props are `PluginIcon`.
+  - The wire schema of the affected `icon` fields changed from a string to a string-or-object union; `api-snapshots` were regenerated with `--accept-breaking` (RC phase).
+
+- fe5dedc: Label-like fields of slot metadata, IA nodes, settings groups and field hints are now `Text` (a plain string or a `defineMessages` ref), so a translation provider can be added after 1.0 without another definition change. Readers resolve with `resolveText` / `useText`.
+
+  BREAKING CHANGES:
+
+  - `@checkstack/common`: `IaLevel1Node.label`, `IaSettingsSection.label`, `SettingsGroupMeta.label` and the return type of `iaNodeLabel()` are `Text` (were `string`). `FieldUi.label/description/placeholder` and `FieldHelp.summary/details/example` are `Text`. The served JSON Schema keeps resolved strings; a message ref also records its key in the new `x-messages` hint.
+  - `@checkstack/catalog-common`: `SystemTabMetadataBase.label`, `SystemTabEmptyState.title/description`, `SystemTabGlobalLink.label`, `SystemTabSectionMetadata.title`, `SystemActionState.label` and the `title` of the system settings and rail section slots are `Text`.
+  - `@checkstack/healthcheck-common`: `EditorSavePart.label` and the `label` of `useEditorPartRegistration` are `Text`.
+  - `@checkstack/triage-common`: `WallLinkViewMetadata.label` is `Text`.
+  - `@checkstack/telemetry-common`: `SignalsExplorerTab.label` and `StreamSystemLinksSlotContext.title/description` are `Text`.
+  - A plugin that reads these fields and renders them as a React child must call `resolveText(value)` first.
+
+### Patch Changes
+
+- fe5dedc: Add `renderPlugin` to `@checkstack/test-utils-frontend`: it mounts a frontend plugin's route, extension or any element with the app-shell providers (query client, router, API registry with mocked RPC clients, gate evaluation, `ConfirmProvider`, toasts, text resolver) and renders it as a persona (`adminPersona`, `userPersona`, `teamPersona`, `guestPersona`). `mockApi` supplies typed procedure mocks and `result.calls` records what the page called.
+
+  The DOM test setup moves to the new leaf package `@checkstack/test-dom-setup` so `@checkstack/ui` and `@checkstack/frontend-api` can keep using it without a dependency cycle; `@checkstack/test-utils-frontend/setup` still works.
+
+  The backend, frontend and common scaffold templates each ship one real test that uses the harness.
+
+- fe5dedc: Add `HIDDEN_SYSTEM_LABEL` and `resolveSystemLabel` for pages that reference systems the viewer cannot read.
+- fe5dedc: Follow the new names of the plugin contracts
+
+  Built-in plugins register with the final names of the 1.0 contracts. Nothing changes for operators: ids, stored data and the API stay the same.
+
+- fe5dedc: You can see that an outbound proxy is stored, and remove it. After saving, the address with its password leaves the form and the page no longer says "Unsaved changes". An emptied "Bypass proxy for" list is saved as empty.
+
+  For plugin authors: the read procedure of settings that have a secret field also returns `storedSecretFields`, the names of the secrets that hold a value. Pass it to `SettingsForm`, which then offers to keep, replace or clear each one.
+
+- fe5dedc: A list that gets shorter than the page you are on shows its last page instead of no rows. The runs of health checks start at the first page when you change the environment, the source or the time range, and the drawer always shows its "Recent runs".
+- fe5dedc: The limits of a trace stream hold, and very large traces open.
+
+  - "Steps to keep per trace" holds over all deliveries of a trace, not for each one alone. The first step and the first failed step are always kept. Steps above the limit are not stored, but still count in the charts, the error state of the trace and the health checks.
+  - Numbers of services and operations above their limits are counted together as "(other)", so totals stay exact and storage stays bounded. A check on one operation above the limit reads no data; raise the limit to see it on its own.
+  - `getTrace` returns a bounded number of steps, with the first step and failed steps first. `spanLimit` says how many when the trace had more, and the trace view shows a note.
+  - The waterfall draws traces of any depth.
+
+- fe5dedc: Add contextual help to the config fields of every built-in automation action.
+
+  - Each action field that needs more than its label now carries `x-help` (what it does, an example, how `{{ }}` templates apply, a common mistake). The automation editor shows it behind the "i" button and AI agents read the same text from `automation.getCapabilitySchema`.
+  - `DynamicForm` now renders the help button for every field kind: pickers (with or without the template toggle), multi-type editors, secrets, booleans, arrays and JSON records, not only plain text, enum and number fields.
+  - `getConfigMeta` merges metadata registered on an `.optional()` / `.default()` wrapper over the inner schema's metadata, so `withConfigMeta(requestTimeoutMs(), { ... })` no longer drops it.
+  - The docs index reflects the extended `x-help` section of the config schema guide.
+
+- fe5dedc: The automation editor no longer greets a brand-new draft with red errors. Field, trigger, condition and action errors appear only after the field or card was touched or after a save attempt (which reveals them all and focuses the first). The save-blockers button reads "N things to finish before saving" until then, then becomes a warning. Placeholders are prefixed "e.g." and `Input`/`Textarea` placeholders render in italic so they never look like entered values. `ActionCard` exposes `data-has-errors`.
+- fe5dedc: Understand and test automations without leaving the editor.
+
+  - Run page: a plain-language "What happened" panel (`explainRun`): trigger, filter with actual values, stopping condition, failed steps with a reason and a suggested fix, plus "Explain with the assistant" and "Check this event".
+  - "Check an event" (`checkEvent`) shows why an event would or would not start an automation, using the last real event or a schema example.
+  - Variable picker and `{{` completion show example values from the last run (redacted) or from the trigger schema, with a label saying which (`getExampleScope`).
+  - "Test this step" (`testStep`): preview rendered inputs, dry run (actions declare `dryRun`, surfaced as `supportsDryRun`), or run for real after explicit confirmation. Runs as the automation's service account with operate access.
+  - `useOpenAssistant()` in `@checkstack/ai-frontend` opens the assistant panel with a prefilled prompt and context; used by the empty state and "Ask the assistant to change this".
+  - AI parity: the four new procedures declare `meta.ai`, with an "Explaining and testing automations" guidance section.
+
+- fe5dedc: Shorten the expression-field hint to "Type a field path, no {{ }}." so it fits on one line under narrow condition fields.
+- fe5dedc: Harden stored automation step credentials.
+
+  - Changing a step's destination (the **Send webhook** step's URL) while keeping its stored secret now needs the global automation manage permission or `secrets.secret-reference.operate`; otherwise re-enter the secret. This matches the health-check rule.
+  - A GitOps `Automation` spec with a literal secret value is still applied, but its sync status shows a warning to move the value to a `${{ secrets.<name> }}` reference. Kinds can report such warnings with the new optional `context.addWarning`.
+  - Secret form fields show a stored secret as **Stored secret** with **Replace** and **Clear** instead of the internal marker (`isStoredSecretMarker` in `@checkstack/common`).
+  - The AI assistant is told to keep stored-secret markers as they are and to use secret references instead of literal tokens.
+
+- fe5dedc: Faster first load on slow links: inline small shared chunks (about 570 boot requests become about 190, with a build guard that fails if a singleton module is duplicated), `modulepreload` the App chunk and start the session request at HTML parse time (reused by the auth client, one request), load `rehype-raw` (parse5), Ajv and `fast-xml-parser` on first use, and align `lucide-react` to one version.
+- fe5dedc: The result viewer's screenshot strip draws a placeholder tile (same size as a picture, with the reason, e.g. "No screenshot: larger than the 180 KB limit") for a screenshot that was not kept, instead of leaving it out. The lightbox steps over placeholders.
+- fe5dedc: The editor save bar no longer opens with "Fix before saving" on an untouched form (connector setup pages and every other editor on the kit); blockers list once something is edited or a save was attempted. Adds DateTimeText, and the heartbeat strip shrinks and clips instead of overflowing its row.
+- fe5dedc: Found by running the browser check editor against the real `checkstack-browser` image.
+
+  - A run with per-step screenshots failed with "Output validation failed": a screenshot's result-section id carried its (up to 200 character) caption, past the 100 character id cap. The id is now short (`<item>:screenshots:<n>`) and the caption stays in the label.
+  - The browser image deleted every `test` folder in `node_modules`, including Playwright's own `lib/mcp/test`, so every browser run failed with "Cannot find module './mcp/test/browserBackend'". The strip now skips Playwright.
+  - An acting step's element box is measured before the action, so the step drawer now draws it on the page BEFORE the step (and shows the page after it) instead of on the page after.
+  - The editor shows why a test could not run next to the Test steps button, and exports the check's device as the recording's viewport (the device presets now live in `@checkstack/healthcheck-browser-common`, one table for the backend and the editor).
+  - The result viewer's number keys now select display entries (a screenshot strip is one tab).
+
+- fe5dedc: Small buttons, chips, presets and switches keep their compact look on phones and tablets instead of growing into tall boxes, and text links that stand alone are now as easy to tap as buttons.
+
+  For plugin authors, `@checkstack/ui` has three new classes: `touchTargetSmall` and `touchTargetTiny` for a small control with a border or fill, and `standaloneLinkClass` for a text link outside a sentence.
+
+- fe5dedc: Pin lucide-react in `@checkstack/common` to the exact version again (1.33.0). Its published icon-name type comes from lucide's icon list, so a range let external plugins resolve a newer lucide with renamed icons and fail to typecheck. A repo test now requires an exact pin. Also make the validator-loading test independent of which test loaded Ajv first.
+- fe5dedc: `ConfirmationModal` (and `useConfirm`) render a rich `message` / `description` in a `<div>` instead of the dialog's `<p>`, so paragraphs, lists and checkboxes in it are valid HTML and React no longer warns about nesting. A plain-text message still renders as a paragraph.
+- fe5dedc: Never deliver a notification to the literal contact "undefined". A user-config channel whose field was never filled (for example a Telegram chat id) is now skipped instead of sent to a stringified missing value. Backstage users who never saved an entity ref are no longer skipped: the Backstage channel falls back to the user's email, so its email-derived entity ref is used.
+
+  SAML sign-in no longer turns a null or object attribute value into the text "null" or "[object Object]". Three UI spots with the same pattern are fixed, and a repo-wide guard test forbids `String()` of a possibly-missing value.
+
+- fe5dedc: Count nouns are now pluralised through `countLabel` instead of a hard-coded
+  plural, so the UI never prints "1 runs", "Delete 1 systems", "1 spans" or
+  "1 records".
+
+  `@checkstack/common` exports `countLabel({ count, singular, plural? })`, which
+  returns "1 run" / "3 runs" (the plural defaults to the singular plus "s";
+  irregular nouns such as "series" pass `plural` explicitly). Every frontend,
+  common and backend surface that interpolated a count before a plural noun now
+  uses it, and the delete-confirm dialogs read "Delete this system?" instead of
+  "these 1 systems". A new `scripts/count-plurals.test.ts` guard fails on any
+  count interpolation followed by a plural noun in a frontend or common source.
+
+- fe5dedc: Count wording and shared test helpers: counts in the secrets backend switch notice, the anomaly headline and the sign-in method user count use `countLabel`, and the connection test duration uses the shared `formatDuration` (so 1250 ms reads "1.2 s"). `@checkstack/test-utils-backend` now exports `runProbe` (drives a strategy and collector the way the executor does) and `createVendorRedirect` (test-only fetch origin redirect) instead of per-plugin copies.
+- fe5dedc: Client-side ids (chat messages, dashboard panels, toasts, in-memory queue job ids) come from the CSPRNG instead of `Math.random`.
+- fe5dedc: The chart series legend and the result viewer timing tables scroll sideways through `TableScroller`, like every other table.
+- fe5dedc: Saving or testing the queue or cache settings with the password field left empty uses the stored password. Before, the connection test failed, or the running instance switched to a connection without the password. The settings page now says that a password is stored, and the API no longer sends the submitted password back.
+- fe5dedc: A new plugin always gets one copy of what it shares with the platform.
+
+  `react`, `react-dom`, `react-router` and `@tanstack/react-query` are peer dependencies with a caret range now, instead of dependencies pinned to one version. A plugin that installed a newer React 19 got a second copy, and its first test failed with "Invalid hook call". The `@orpc/*` and `better-auth` packages are pinned to the exact version the platform is tested with, so a new release of one of them cannot break new plugins.
+
+  For plugin authors: scaffolded plugins need no change. A package that imported React without declaring it has to add it to its own dependencies.
+
+- fe5dedc: When you save an editor with a missing value, the cursor reliably lands in that field, also when its section is still opening. It no longer jumps back there while you type in another field.
+- fe5dedc: Editor fixes found while verifying the SLO, dependency, incident and maintenance editors.
+
+  - `DurationInput` no longer offers units finer than its `min`: the maintenance window duration (at least one minute) is typed in minutes, hours or days, not milliseconds or seconds.
+  - The add-dependency form drops a "Circular dependency detected" panel once another upstream system is picked, instead of blaming the new choice for the old rejection.
+
+- fe5dedc: Forms and editors fit a phone, and lists look alike.
+
+  - The save button of an editor always shows its whole label; "Create source" was cut on a 320 px wide phone.
+  - The buttons of a status page block stand below its name on a phone, so the name is no longer broken into syllables.
+  - "Learn more" in a help text no longer leaves a gap between two lines on a phone.
+  - "Send code" keeps its icon and its width beside the channel user field.
+  - The list of connections has the same frame as every other list.
+  - The label of the tile "With errors (24h)" of a trace stream fits its tile.
+
+- fe5dedc: Small visual fixes from the last look at the whole app.
+
+  - A dialog with a form no longer has an empty strip below its buttons.
+  - The chosen tab is fully visible on a phone; the arrow at the edge no longer covers it.
+  - The outline that shows where a settings link leads goes away when you follow the next link.
+  - Assistant memories stand on cards like other lists, and their labels are readable.
+  - A job that is about to run says "now" instead of "just now".
+  - A clean-up that found no files says "nothing to delete".
+  - The description of an on-call schedule or an escalation policy says that it is optional.
+
+- fe5dedc: When you choose another type on a settings page, such as another store for secrets, the settings of that type are open right away. Before, you had to expand every section first.
+- fe5dedc: Lists and editors fit a 320 px wide phone.
+
+  - The toolbar of a Markdown field takes a line of its own instead of four short ones beside "Write" and "Preview".
+  - A long group name in the systems list is cut inside its card; it ran past the edge of the screen.
+  - The number of systems in a group no longer touches "1 down, 2 degraded", and the group name keeps its width.
+  - The time labels under a health check strip do not overlap: a phone shows every second one.
+  - The reason why "Edit" is disabled stands below the buttons of a card, not in a column of two words.
+  - The time range of a maintenance window wraps inside its card.
+
+- fe5dedc: Pages no longer contradict themselves in a few places.
+
+  - "Check an event" says that the last event started the automation when it did. Before, it could say that "Incident opened" did not match an incident that had just started a run.
+  - A check that has not run yet shows "No data" on the Overview of a system, not "Up".
+  - The settings of a health check on one system name the anomaly switch by what it does: "Watch this system for anomalies".
+  - Section headings in that panel have the same size as the ones around them.
+  - The settings of the "AI analysis" step have plain names: "AI connection", "Model", "Skill" and "Rounds at most".
+  - A check that runs once a day says "about 1 run a day".
+
+- fe5dedc: The search field above a list is wide enough for "Search maintenance windows", which was cut off. In the header of a run, the "More actions" button stays next to "Run again" instead of wrapping onto a line of its own.
+
+  The title of an editor section without a description stands level with its toggle.
+
+- fe5dedc: The first click on "Create" or "Save" in an editor always counts. Before, a field that showed its error at that moment could push the button away from under the mouse, and nothing happened.
+- fe5dedc: Two short texts say what they mean.
+
+  - The times next to the steps of a check read alike: "10 s" under "1.2 s", not "10 seconds".
+  - An on-call alert at the last step of a policy that repeats says "Starts over in 6 min". Before, it promised a next step that the policy does not have.
+
+- fe5dedc: Fix slow regular expressions on user- and config-supplied input (CodeQL js/polynomial-redos). `@checkstack/common` exports `trimTrailingSlashes`, a linear replacement for `value.replace(/\/+$/, "")`, now used everywhere that pattern was. `stripUnsafeMarkdownLinks` in notification-backend parses links with a linear scanner instead of a backtracking regex, with the same results.
+- fe5dedc: `DurationInput` ignores an empty unit choice from its select. Inside a form the select could report an empty value while the form seeded its defaults, which wiped the value (the GitOps provider editor opened with an empty "Sync every"). The sandbox policy's "When a layer can't be enforced" and "Network egress" descriptions are plain sentences now; the choices carry their own labels.
+- fe5dedc: `registryConfig` accepts `typeKey` (a sibling key naming the part) for configs inside array items, and the AI dry run validates such configs per item. `field.duration` accepts `integer: true` to keep a whole-unit field whole. `DynamicForm` accepts `idPrefix`.
+- fe5dedc: Step run times in the step editor badge now come from the shared duration formatter, so they read like every other duration (for example "12 seconds" and "2 minutes" instead of "12 s" and "2 min").
+- fe5dedc: Fix problems found while testing the new health check editor in the browser.
+
+  - Editor: a system shows the Unsaved dot while its sheet has unsaved plugin sections, such as an anomaly exception.
+  - Editor: deep links to a tall section, such as `#hc-section-more`, scroll its heading into view.
+  - Editor: Ctrl/Cmd+Enter in the Test drawer runs the test without also opening the focused system picker.
+  - Editor: the section reveal and the edited name survive a draft reset, and the Test panel docks with a bounded height.
+  - Anomaly exceptions: a system without its own exception now shows the check defaults instead of the platform defaults.
+  - Draft summary: reads "runs an HTTP/HTTPS check", uses a lowercase quantifier in the middle of a sentence, and marks Optional rules.
+  - Result viewer: the "Rules" header and the live announcement count an Any-of or None-of group once, by its outcome, so a passing run no longer reads "1 failing".
+  - Result viewer: switching sections with 1-6 moves focus to the section tab, so later shortcuts keep working.
+  - Result viewer: numbers in the value tree use the foreground color.
+  - App shell: the main area is a positioning context, so absolutely positioned overlays stay inside it.
+
+- fe5dedc: Fix test and result surfaces found in a browser pass.
+
+  - `extractErrorMessage` never returns a blank string. An error with an empty message (an SMTP connect refused on both `::1` and `127.0.0.1`) now falls back to its inner errors, cause or code, so a failed notification test shows why.
+  - The notification channel card shows a failed test even when the channel returns a blank error.
+  - Telemetry "Test connection" hides its verdict once the tested config is edited.
+  - The pattern builder labels its samples "Example matches (3 of 6)" when there are more matches than samples.
+  - Result viewer headers wrap the summary onto its own line in a narrow panel instead of truncating it to one letter.
+  - A templated JSON body (`{ "title": {{ x | json }} }`) reopens in the JSON editor, not as plain text.
+  - "Test this step" is shown for actions with a multi-type body, such as the webhook.
+  - `createAutomation` and `updateAutomation` reject a step config that breaks its action's schema, listing every issue, as `validateDefinition` reports it.
+
+- fe5dedc: HeartbeatStrip carries `data-testid="heartbeat-strip"` so layout guards can find it.
+- fe5dedc: `HoverFlyout` no longer closes when the pointer crosses the small gap between a rail entry and its submenu. The gap is now transparent padding of the flyout instead of a margin, so the hover never breaks on the way across.
+- fe5dedc: "No owning team" is now the one label for something no team owns, on every page. `@checkstack/common` exports it as `NO_TEAM_LABEL`, with `owningTeamSummary` for the closed "Owning team" section of an editor. The owner badge stays empty while the owner is still loading or could not be read, instead of claiming that there is none.
+- fe5dedc: Home's lower band no longer shifts when the queue's first answer lands: the shell holds it back until the top band reports its data settled (`useReportHomeTopSettled` / `useHomeTopSettled`, error and denial count as settled, with a 3 s timeout so a section that never reports cannot hide it forever), and the pinned-dashboards skeleton now matches its most common answer. Tip banners (the late-arriving "What an incident is" card that pushed `/incidents` and `/health-checks` down on a slow connection) reserve the height they took last time on this device, or a typical banner's height on a first visit, while their answers load. Markdown with embedded HTML leaves the raw HTML nodes out until the lazy parser is ready (never as literal text), and the incident, maintenance and status-page event pages preload the parser (`preloadMarkdownHtml`). The static-asset guard now also proves the immutable header and the hard 404 by behaviour.
+- fe5dedc: On a phone, a list row leaves out a fact it has no value for, for example the reason of a run that passed.
+- fe5dedc: A list row on a phone has no empty strip when the reader may use none of its actions.
+- fe5dedc: A "Learn more" link that stands alone above a field has the full height for a finger, so a tap no longer lands on the field.
+- fe5dedc: A stored secret that is a web address can be removed in a form. The removal was reported as a badly formatted address, so the form could not be saved.
+- fe5dedc: A list option's highlight is no longer moved by a `mouseenter` the author did not cause. A browser also delivers `mouseenter` for an option that merely comes to sit under a pointer that has not moved, which happens routinely: a popover opens under the cursor left on the button that opened it. The `#` mention picker, `ResourcePicker` and the secret-name combobox in `SecretEnvEditor` all honoured that event, so they silently highlighted a record nobody had pointed at - and the next `Enter` inserted that record instead of the first suggestion. All three now move the highlight on `mousemove`, which fires only for real pointer movement, so hover-to-highlight still works. `scripts/no-hover-highlight.test.ts` guards the pattern repo-wide.
+- fe5dedc: Selects show their placeholder muted, like every other empty field, and generated forms no longer mark a switch as required.
+- fe5dedc: Integrate the result viewer with the 1.0 line.
+
+  - `defineCollectorResult` types the EXPLICITLY declared assertable fields: a default rule or a `contract.rule({ ... })` on a field that is not declared assertable does not compile, and `AssertableFieldOf<typeof contract>` names the declared fields.
+  - One rule validator for every path (editor, `validateConfiguration`, `healthcheck.propose`, GitOps `Healthcheck`, create and update): it also rejects an operator that does not fit the field's kind and points to the JSON field for an unknown field.
+  - `getDetailedHistory` takes `verdictFilter` (`failed` or `transport`) and `failingRuleKey`, applied in SQL, so the runs viewer's verdict and failing-rule filters count and paginate on the server.
+  - Health-check problem evidence lists only the rules that decided the verdict, tagged when degraded; a degraded verdict opens a warning problem.
+  - The result viewer's body-parser web worker is bundled again in production builds (its URL keeps the `./` prefix Vite needs).
+
+- fe5dedc: Fix the bottom of every page sitting under the browser toolbar on phones. On Firefox for Android (and other mobile browsers) the last row of a page, such as Home's "Customize home", was hidden behind the browser's bottom toolbar and the system gesture bar and was hard to reach. The app, kiosk, sign-in and status-page screens now size to the visible viewport instead of the full-height one, the page reaches under the system bars and keeps its content and the bottom bars (save footer, toasts, drawers, the Test panel) clear of them, and the loading screen matches. Desktop layout is unchanged.
+- fe5dedc: Porcelain visual sweep of the shared primitives: popovers use the one floating shadow (`shadow-float`), resting surfaces lose their shadows, and pills become 4px boxes. `ChartCard` / `chartCardChromeClass` render a flat card (no gradient, no layered shadow; the `isLowPower` option is kept but no longer changes the result). `TerminalFeed` becomes a theme-aware inset well with status-token symbols (info is neutral) instead of the hard-coded dark window. `LoadingSpinner` and the `SubscribeButton` loading state use the open-ring spinner icon, the IDE tree's validation dot is a `StatusGlyph`, the selected IDE tree node uses the selection tint instead of a left stripe, Markdown blockquotes use a 1px rule, `Toggle` and `Slider` use square-cornered tracks and thumbs, the user menu marks its avatar with `data-avatar`, and the remaining uppercase eyebrows (menu labels, script test panel, IDE tree sections, waterfall headers, template suggestions) become sentence-case muted labels; the request waterfall's "Slowest" marker is a degraded-text word instead of a tinted chip. No prop or export changes.
+- fe5dedc: The phone call channel shows the field for your number again. A setting whose value is tidied up after typing (`.transform()`) kept its label but lost its input. A form now says so when it cannot draw a setting, instead of leaving it out.
+- fe5dedc: Accessibility: `VirtualList`'s scroll region is keyboard-focusable, and `GraduatedScale` / `SloScale` render as a labelled image instead of a `meter` when there is no data (a meter requires a value).
+- fe5dedc: Accessibility: `Tabs` buttons carry `id="tab-<id>"` so `TabPanel`'s `aria-labelledby` resolves, and `SettingsPageLayout` wraps a tabbed page's content in the `TabPanel` its tabs point to.
+- fe5dedc: The per-system state badges (incident, anomaly, maintenance, health, SLO, dependency) now render the Porcelain `StatusBadge` (glyph plus word) driven by `StatusKind` instead of the icon-only `StatusIconChip`. `@checkstack/catalog-common` gains `systemBadgeOrderClass` so the most urgent badge stays leftmost. Grey status stripes are gone from incident and maintenance cards and rows, and the status page section headers and the announcements widget heading are sentence case. `StatusIconChip` is marked `@deprecated` (no in-repo consumers left).
+
+  Upgrade notes (not a breaking change to any package API):
+
+  - `getIncidentSeverityAccentClass` (incident-frontend), `getMaintenanceToneAccentClass` (maintenance-frontend), `resolveSectionTone` and `SectionTone` (catalog-frontend) are removed; `getBadgeTone` (dependency-frontend) is replaced by `getBadgeStatus`, which returns a `StatusKind` or `neutral`; `resolveHealthBadge` (healthcheck-frontend) returns `status: "degraded" | "down"` instead of `tone`.
+
+- fe5dedc: Porcelain visual-rule cleanup (new eslint checks): Class-only Porcelain cleanup: tinted primary fills on the slider track, dynamic option selection and user menu become neutral tokens; terminal warning symbol is plain text; documented the colour-input default. Eyebrow labels on AI cards are sentence case at normal tracking. Field override editor labels are sentence case at normal tracking. HTTP method tokens are marked monospace. Editor eyebrow labels are sentence case at normal tracking. Incident detail section heading is sentence case at normal tracking. Metric detail section labels are sentence case at normal tracking. Footer text no longer uses an emoji. Execution panel warning no longer uses an emoji glyph. OAuth shared-target warning no longer uses an emoji. Achievement badges and the milestone feed use lucide icons instead of emoji, labels are sentence case, and streak flames use status tokens. Getting started card uses a neutral surface instead of a tinted primary fill. Selected states use neutral hover fills instead of tinted primary fills. Lock banner uses a neutral surface instead of a tinted primary fill. Pattern chips and selected rows use neutral fills instead of tinted primary fills. Upcoming maintenance panels drop the hand-rolled shadow. Banner uses rounded-lg and the legend dot uses a neutral token.
+- fe5dedc: Harden regular expressions against polynomial ReDoS (CodeQL js/polynomial-redos). Every regex that could backtrack super-linearly on long user or external input (chat titles, template spans, filter expressions, markdown links and tags, email checks, GitHub `Link` headers, YAML comment lines, syslog and log-number parsing, update messages, stack frames, RCON status lines, Telegram markdown, base64 padding and slugs) is rewritten as an equivalent linear regex or a small scanner. Results are unchanged for the input each call site receives; each rewrite is pinned against the original regex by differential tests and guarded by a timing test on a long adversarial input.
+
+  `@checkstack/common` adds `trimChars`, `trimCharsStart`, `trimCharsEnd` (linear trimming of a character set) and `replaceMarkdownLinks` (a linear `[label](target)` replacer). `@checkstack/usage-reporting-common` adds linear stack-frame helpers (`lineColumnTailStart`, `lastLineTerminatorBefore`, `isRegexWhitespace`, `isLineTerminator`).
+
+- fe5dedc: Opening a health check run keeps the run history as it was: its filters, page, date range and scroll. Routes that render one page now share a page component (the shell reuses it for routes that pass the same `load`), so moving between them no longer remounts it; the runs list also keeps its page in the URL. Tab strips that overflow get scroll chevrons and scroll sideways with the mouse wheel, and the result viewer shows numbers without floating-point noise (`407.4`, not `407.3999999999995`).
+- fe5dedc: Four upgrade steps that lost something on a real 0.149.0 database now move everything over:
+
+  - Script package archives stored in Postgres are imported. The import looked for the old table under a wrong name, so every package had to be downloaded again, which fails without internet access.
+  - Every notification subscription becomes a follow. The alert types converted at the same time and could deadlock; the one that lost kept no followers until the next start. The conversion is one statement per alert type now and runs one at a time across instances.
+  - The members of an untouched "Users" role move to Viewer, as announced. The role counted as customized because it held the permission of the removed catalog views. An instance that went through a release candidate is repaired on its next start.
+  - A script step that returns `{ externalId }` reports its reference again.
+
+  An upgrade that is rolled out pod by pod disturbs less:
+
+  - Several pods of the new release can start at the same moment. Before, they could collide while creating the built-in roles or the plugin list, and all but one exited and had to be restarted.
+  - Pods that start together wait until the script package archives are moved. Before, a pod that did not wait could stay without its packages until the next start, and scripts failed on it.
+  - As long as a pod of the old release still runs, people keep their access and their messages on it. The converted grants stay readable for it, somebody who registers through it gets the Viewer role, and a stored setting keeps its old version until somebody saves it.
+
+  Found on the way:
+
+  - The queue and cache settings show the stored connection again instead of an empty form.
+  - The example automations for health checks, maintenances and catalog metadata are offered again. They were checked before the actions they use existed.
+  - A problem of a check that could not run names its environment instead of showing an id.
+  - A plugin installed for an older release appears in the list of what changed, with the way to fix it.
+
+- fe5dedc: Security: bump vite to ^8.3.7 (CVE-2026-140097) and semver to ^7.8.6 (CVE-2026-137201). bullmq moves to ^6.7.14, which depends on the fixed semver, so no override is needed. New plugin scaffolds pin the fixed vite.
+- fe5dedc: `SegmentedControl` is never wider than its container. When its segments do not fit the available width (a phone, a narrow column) it renders the same choice as a dropdown with the same options, disabled state, titles, accessible name and `onValueChange`, and returns to segments once they fit again. It measures the segment row (with a few pixels of hysteresis against resize loops) before paint, and keeps segments where there is no layout (tests, no `ResizeObserver`). `segmentedFits` is exported as the pure fit decision. `LocaleTabs` now scrolls sideways instead of overflowing when it has more languages than room.
+- fe5dedc: Selecting an option no longer changes a selection control's size, so nothing around it reflows. The Backstage "Links" card's "Claimed by annotation | Suggested | Rejected" switch jumped between its own row and the title's row because the selected segment was bold (and so wider) and the section header wrapped at that width.
+
+  - `SegmentedControl`, `Tabs`, `DurationInput` presets and `Stepper` (titles and indicators) keep one font weight in every state; selection is shown by fill, colour, underline or border colour only.
+  - `DataTableFilterBar` pills: unselected pills carry a transparent 1px border, so selecting one no longer widens it by 2px.
+  - `SettingsSection` header: the title block has a fixed 16rem flex basis, so whether the actions share the title's row depends only on the card width, not on the description length or the actions' content.
+  - New guard `selection-stable-size.test.tsx` (with `sizeAffectingClassDiff`) asserts that selecting an option adds or removes no font-weight, padding, margin, border-width, text-size or size utility in any of these controls.
+
+- fe5dedc: Use sentence case for the remaining Title Case labels ("Affected systems", "Keep current", "Add update", "Add item", "Auth token"), and call the satellite list's token action "Rotate token", matching its dialog and the GitOps kind docs.
+- fe5dedc: Settings sub-routes keep their own title. A page under a settings page that is not one of its sections (for example `/settings/plugins/install`, `/settings/plugins/events` or `/settings/integrations/<provider>`) showed the parent page's title and description, so the plugin install wizard read as "Plugins" and a provider's connections page lost the provider name. `SettingsPageView` gains an optional `subRoute` flag, set by the settings shell, and `SettingsPageLayout` then shows the title and description the sub-page passes.
+- fe5dedc: Fix three layout problems in shared components:
+
+  - `Alert`: text placed directly inside it stays one block. Before, a sentence with a link or inline code broke into one narrow column per element.
+  - `CodeBlock`: a long line scrolls inside the block instead of widening the dialog around it.
+  - `SegmentedControl`: status glyphs keep their own size, so the icons in one control match.
+
+- fe5dedc: Slim the account menu to a single column: Settings, Help (Open the tour, Documentation), About and Sign out. Profile, Notification preferences and Appearance are reached through Settings (the menu header still links your profile). The tour chapters are listed in the tour panel instead of the menu, and the lightbulb and tooltip legend moved to Settings > Appearance > Tips, next to "Show tips again".
+- fe5dedc: Fix wide gaps in mono text ("Down for 6 s", "04:21 PM") with a new `tightenSpaces` helper, drop the empty line under the wall-link Name field (the error is now out of flow), and add a `TopAnchored` Dialog story.
+- fe5dedc: The date and time picker follows its value: clearing it or choosing a preset updates the fields, and a rejected value is taken back when you leave the field. A year still being typed no longer produces a date. Days outside the minimum and maximum are disabled, and a typed date outside them is flagged.
+- fe5dedc: A key-value row you are still typing stays when the form renders again. In the resource picker, Enter does nothing until the list matches the text you typed.
+- fe5dedc: `IdText` takes a `kind` (`quote` by default, `key` for a human-readable key that is never a UUID). The id-leak guard flags a UUID inside a `key`.
+- fe5dedc: The sidebar shows a chevron on the active group too (group toggles use `useDisclosure`, so `aria-expanded` and `aria-controls` are real) and the active group can be folded for the current visit. Three settings pages no longer repeat their title in a section card (Announcements, Secrets, Wall links). A sortable dashboard table header is a real button with `aria-sort`, and the automation "Continue on error" toggle is a labelled checkbox. Every other clickable `div`/`tr`/`span` is either operable from the keyboard or carries a `clickable-ok:` justification, enforced by `bun run check:disclosure`.
+- fe5dedc: One name per check type and schedule, a hint for systems without checks, and a run detail without repeats.
+
+  - New `checkTypeLabel` and `scheduleLabel` (healthcheck-common): a check is named after the type the user picked ("Website or API", "TypeScript script", "Shell script") in the editor title, the check list, its type filter and the system drawer (which showed the raw strategy id), and schedules read "Every minute" everywhere instead of "Every 60s".
+  - Systems list and configure mode: a system without a health check says "No health checks", with an "Add check" link (prefilled with the system) for callers who may add one, instead of a bare "No data".
+  - Run detail: the timing shows each phase once (bar and duration on one line, then the total) instead of bars followed by a table of the same numbers, and the value tiles that repeated every field below the result are gone.
+  - `ResultViewer` names each check item that failed (could not run, or returned its own failure) with its message (`itemErrors`), above the rules.
+
+- fe5dedc: The health-check test panel fits a laptop screen.
+
+  - Below 1536px the test drawer starts at 40% of the window, can be resized by dragging (or arrow keys on) its top edge and maximised, and keeps its system, environment, "Run from" and Test now on one row. The "graded live" hint is one dismissible line instead of a box.
+  - While the drawer is open the save bar shrinks to one row, so the editor keeps its room.
+  - The "Add rule" popover of a picked value flips above the value instead of opening below the screen edge.
+  - A saved check's per-system status list scrolls after a few rows instead of pushing the editor down.
+
+- fe5dedc: Test now no longer says "Passed" for a script check that returned `success: false`, threw or did not compile. A check item that could not complete now fails the test with its own message, exactly like a real run.
+
+  - New shared `gradeCheckItem` / `collectorErrorOf` / `COLLECTOR_ERROR_KEY` in `@checkstack/healthcheck-common`: the run executor, satellite ingest and the editor's live re-grade all grade a check item through it.
+  - `ResultEnvelope` gains an optional `itemErrors` list (items that could not complete, with their why); the health-check run envelope fills it.
+  - The test panel says "Check completed" instead of "Request completed" for every check type, and the rule verdict chip no longer puts a space before its comma ("Passes, got 200").
+  - The inline script starter no longer greets an empty system name in a test without a system.
+
+- fe5dedc: The automation editor shows "General" once, the dependency map legend starts collapsed, a value in a test result opens its rule popover on the first click, and a dialog's sticky footer covers the bottom padding.
+- fe5dedc: `StrategyConfigCard` lays out for its own width: on a narrow card (a phone, or beside the tour panel) the badges and description wrap and Set up and the switch move to their own row.
+- fe5dedc: `VisibilityBadge` keeps its label on the foreground colour so the 10px text meets AA contrast on the tinted chip in both themes; the glyph carries the status hue.
+- fe5dedc: Fix the command palette (and any other shell chrome) losing its state right after page load. The shell mounted before the auth plugin replaced the placeholder AccessApi, and that swap remounts everything below `PlaceholderApiBoundary`, so a palette opened in that window closed itself. The shell now mounts only behind `AccessApiReady`, once the swap has happened. This also removes the vite pin: vite is back on `^8.4.0` (the pin was a workaround; vite 8.4's chunk timing only made the race frequent). The SSH test helper now trims command output like the production SSH client, so collectors parse the same output in integration tests as in a real run.
+- fe5dedc: A generated form no longer says "Optional" on a field that only some choices show. The API key of "Sign in with: API key" is needed there, but was marked optional.
+- fe5dedc: Save pressed right after a form opens no longer does nothing: it waits until the form can be checked, then saves or jumps to the first problem.
+- fe5dedc: Queue and cache settings say how things are, in plain words:
+
+  - One line shows the state ("Working, 12 jobs waiting") and at most one notice follows.
+  - Before you save, one sentence says what happens to waiting jobs or to cached data.
+  - The chosen queue and cache are shown by name instead of by their technical id.
+  - Failed jobs fit a tablet without scrolling sideways. Entries and tips are under "Advanced".
+  - "Queue lag" is now called "Too many waiting jobs".
+
+  `registryEntryName` in `@checkstack/common` gives the readable name of a registered option.
+
+  BREAKING CHANGES:
+
+  - `@checkstack/queue-frontend` no longer exports `QueueLagAlert`. The queue page and the chip on Home show the same information.
+
+- fe5dedc: A `Disclosure` whose label wraps to a second line on a phone is aligned left, not centered.
+- fe5dedc: Fix the "Create a wall link" dialog swallowing the Home/Dashboard switch. The name field's validation message appeared on blur and a centred dialog re-centred as its pickers loaded, so the segment moved between mouse-down and mouse-up and the click was lost. The error line now reserves its space and the dialog is top-anchored (new `DialogContent` `anchor="top"` option for dialogs whose content grows after opening).
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+- Updated dependencies [fe5dedc]
+  - @checkstack/frontend-api@1.0.0
+  - @checkstack/common@1.0.0
+  - @checkstack/template-engine@1.0.0
+
 ## 1.36.0
 
 ### Minor Changes

@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/healthcheck-ldap-backend",
-  "version": "0.0.1",
+  "version": "1.0.0",
   "type": "module",
   "main": "src/index.ts",
   "checkstack": {
