@@ -20,7 +20,7 @@
     "@checkstack/healthcheck-backend-api": "workspace:*",
     "@checkstack/healthcheck-common": "workspace:*",
     "@checkstack/net-probe-utils": "workspace:*",
-    "mysql2": "^3.26.5",
+    "mysql2": "^3.25.0",
     "zod": "^4.2.1"
   },
   "devDependencies": {

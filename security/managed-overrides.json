@@ -120,6 +120,14 @@
       "reason": "mermaid 11 asks for katex ^0.16; it only calls renderToString. Docs site only.",
       "addedAt": "2026-12-31",
       "removeWhen": "No dependency resolves katex below 0.18.2 without this override."
+    },
+    "@isaacs/nonrecursive-glob-match": {
+      "safeFloor": "1.1.11",
+      "severity": "MEDIUM",
+      "advisory": "CVE-2026-162208",
+      "reason": "Auto-remediated by Security Maintenance: @isaacs/nonrecursive-glob-match 1.1.0 had fixable advisories; pinned to the fixed 1.x line.",
+      "addedAt": "2027-01-01",
+      "removeWhen": "No dependency resolves below 1.1.11 without this override."
     }
   },
   "intentional": {
