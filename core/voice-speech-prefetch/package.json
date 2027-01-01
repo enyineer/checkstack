@@ -38,7 +38,7 @@
     "@checkstack/voice-common": "workspace:*",
     "@types/pg": "^8.20.0",
     "drizzle-orm": "^0.45.0",
-    "pg": "8.23.0",
+    "pg": "^8.21.0",
     "zod": "^4.2.1"
   },
   "devDependencies": {

@@ -1,0 +1,46 @@
+import { describe, expect, it } from "bun:test";
+import path from "node:path";
+
+const ROOT = path.join(import.meta.dir, "..");
+
+interface Use {
+  file: string;
+  range: string;
+}
+
+/** Every external dependency of the workspace packages with the ranges asked for. */
+async function usesByDependency(): Promise<Map<string, Use[]>> {
+  const uses = new Map<string, Use[]>();
+  const files = [
+    ...new Bun.Glob("{core,plugins}/*/package.json").scanSync({ cwd: ROOT }),
+  ].toSorted();
+  for (const file of files) {
+    const manifest = (await Bun.file(path.join(ROOT, file)).json()) as Record<
+      "dependencies" | "devDependencies",
+      Record<string, string> | undefined
+    >;
+    for (const ranges of [manifest.dependencies, manifest.devDependencies]) {
+      for (const [name, range] of Object.entries(ranges ?? {})) {
+        if (range.startsWith("workspace:")) continue;
+        uses.set(name, [...(uses.get(name) ?? []), { file, range }]);
+      }
+    }
+  }
+  return uses;
+}
+
+describe("dependency ranges of the workspace", () => {
+  it("pins no version exactly that other packages take a range of", async () => {
+    // The lockfile decides the version. One exact pin next to ranges installs a
+    // second copy as soon as the lockfile moves on, and libraries that take it
+    // as a peer (drizzle-orm takes pg) exist twice, with types that do not match.
+    const pins = [...(await usesByDependency())].flatMap(([name, uses]) =>
+      uses.some(({ range }) => !/^\d/.test(range))
+        ? uses
+            .filter(({ range }) => /^\d/.test(range))
+            .map(({ file, range }) => `${file}: ${name} ${range}`)
+        : [],
+    );
+    expect(pins).toEqual([]);
+  });
+});

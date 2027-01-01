@@ -980,7 +980,7 @@
       "dependencies": {
         "@orpc/contract": "1.15.0",
         "jsonpath-plus": "^10.4.0",
-        "lucide-react": "1.91.0",
+        "lucide-react": "^1.91.0",
         "zod": "^4.0.0",
       },
       "devDependencies": {
@@ -3220,7 +3220,7 @@
     },
     "core/sdk": {
       "name": "@checkstack/sdk",
-      "version": "0.149.1",
+      "version": "1.0.0",
       "dependencies": {
         "@checkstack/ai-common": "workspace:*",
         "@checkstack/announcement-common": "workspace:*",
@@ -4633,7 +4633,7 @@
         "@checkstack/voice-common": "workspace:*",
         "@types/pg": "^8.20.0",
         "drizzle-orm": "^0.45.0",
-        "pg": "8.23.0",
+        "pg": "^8.21.0",
         "zod": "^4.2.1",
       },
       "devDependencies": {
@@ -5217,7 +5217,7 @@
         "@checkstack/net-probe-utils": "workspace:*",
         "@types/nodemailer": "^8.0.0",
         "imapflow": "2.15.0",
-        "nodemailer": "10.6.7",
+        "nodemailer": "^10.0.14",
         "zod": "^4.2.1",
       },
       "devDependencies": {

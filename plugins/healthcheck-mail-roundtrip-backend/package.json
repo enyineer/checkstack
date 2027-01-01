@@ -22,7 +22,7 @@
     "@checkstack/net-probe-utils": "workspace:*",
     "@types/nodemailer": "^8.0.0",
     "imapflow": "2.15.0",
-    "nodemailer": "10.6.7",
+    "nodemailer": "^10.0.14",
     "zod": "^4.2.1"
   },
   "devDependencies": {
