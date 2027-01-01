@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
 /**
  * Matches everything BELOW Tailwind's `md` (768px).
@@ -12,20 +12,24 @@ import { useEffect, useState } from "react";
  */
 const MOBILE_BREAKPOINT_QUERY = "(max-width: 767px)";
 
-export function useIsMobile() {
-  const [isMobile, setIsMobile] = useState(false);
+const mobileQuery = (): MediaQueryList | undefined =>
+  globalThis.matchMedia?.(MOBILE_BREAKPOINT_QUERY);
 
-  useEffect(() => {
-    const mql = globalThis.matchMedia(MOBILE_BREAKPOINT_QUERY);
-    setIsMobile(mql.matches);
-    const handler = (e: MediaQueryListEvent) => {
-      setIsMobile(e.matches);
-    };
-    mql.addEventListener("change", handler);
-    return () => {
-      mql.removeEventListener("change", handler);
-    };
-  }, []);
+function subscribe(onChange: () => void): () => void {
+  const query = mobileQuery();
+  query?.addEventListener("change", onChange);
+  return () => query?.removeEventListener("change", onChange);
+}
 
-  return isMobile;
+/**
+ * Right from the first render. Starting with "not mobile" and correcting it
+ * after mount replaces the control a menu opens from, and a press that lands
+ * in between is lost.
+ */
+export function useIsMobile(): boolean {
+  return useSyncExternalStore(
+    subscribe,
+    () => mobileQuery()?.matches ?? false,
+    () => false,
+  );
 }
