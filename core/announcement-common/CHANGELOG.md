@@ -1,5 +1,13 @@
 # @checkstack/announcement-common
 
+## 1.0.1
+
+### Patch Changes
+
+- Updated dependencies [20d9252]
+  - @checkstack/common@1.0.1
+  - @checkstack/signal-common@1.0.1
+
 ## 1.0.0
 
 ### Major Changes

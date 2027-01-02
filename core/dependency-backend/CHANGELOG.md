@@ -1,5 +1,31 @@
 # @checkstack/dependency-backend
 
+## 2.0.1
+
+### Patch Changes
+
+- Updated dependencies [20d9252]
+  - @checkstack/common@1.0.1
+  - @checkstack/automation-backend-api@1.0.1
+  - @checkstack/automation-common@1.0.1
+  - @checkstack/backend-api@1.0.1
+  - @checkstack/catalog-backend-api@1.0.1
+  - @checkstack/catalog-common@3.0.1
+  - @checkstack/command-backend-api@1.0.1
+  - @checkstack/dependency-common@2.0.1
+  - @checkstack/gitops-backend-api@1.0.1
+  - @checkstack/gitops-common@1.0.1
+  - @checkstack/healthcheck-backend-api@1.0.1
+  - @checkstack/healthcheck-common@2.0.1
+  - @checkstack/incident-common@2.0.1
+  - @checkstack/maintenance-common@2.0.1
+  - @checkstack/notification-backend-api@1.0.1
+  - @checkstack/notification-common@2.0.1
+  - @checkstack/signal-common@1.0.1
+  - @checkstack/tips-backend-api@1.0.1
+  - @checkstack/triage-backend-api@1.0.1
+  - @checkstack/triage-common@1.0.1
+
 ## 2.0.0
 
 ### Major Changes

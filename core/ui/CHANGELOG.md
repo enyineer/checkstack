@@ -1,5 +1,16 @@
 # @checkstack/ui
 
+## 2.0.1
+
+### Patch Changes
+
+- 20d9252: Draw the phone layout from the first render. A menu button was replaced right
+  after the page appeared, so a press in that moment was lost.
+- Updated dependencies [20d9252]
+  - @checkstack/common@1.0.1
+  - @checkstack/frontend-api@1.0.1
+  - @checkstack/template-engine@1.0.1
+
 ## 2.0.0
 
 ### Major Changes

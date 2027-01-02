@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/problems-backend",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Problems platform: lifecycle engine, notification outbox and storage",
   "license": "Elastic-2.0",
   "type": "module",

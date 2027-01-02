@@ -1,5 +1,27 @@
 # @checkstack/automation-frontend
 
+## 1.0.1
+
+### Patch Changes
+
+- Updated dependencies [20d9252]
+- Updated dependencies [20d9252]
+  - @checkstack/common@1.0.1
+  - @checkstack/ui@2.0.1
+  - @checkstack/ai-common@1.0.1
+  - @checkstack/ai-frontend@1.0.1
+  - @checkstack/auth-common@1.0.1
+  - @checkstack/auth-frontend@1.0.1
+  - @checkstack/automation-common@1.0.1
+  - @checkstack/frontend-api@1.0.1
+  - @checkstack/gitops-frontend@1.0.1
+  - @checkstack/integration-common@1.0.1
+  - @checkstack/problems-common@1.0.1
+  - @checkstack/script-packages-frontend@1.0.1
+  - @checkstack/secrets-frontend@1.0.1
+  - @checkstack/template-engine@1.0.1
+  - @checkstack/tips-common@1.0.1
+
 ## 1.0.0
 
 ### Major Changes

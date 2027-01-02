@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/storage-local-backend",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Storage adapter that keeps objects in a folder on this host or a shared mount",
   "author": "Checkstack contributors",
   "license": "Elastic-2.0",

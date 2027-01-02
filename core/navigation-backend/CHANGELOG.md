@@ -1,5 +1,17 @@
 # @checkstack/navigation-backend
 
+## 1.0.1
+
+### Patch Changes
+
+- Updated dependencies [20d9252]
+  - @checkstack/common@1.0.1
+  - @checkstack/ai-backend-api@1.0.1
+  - @checkstack/backend-api@1.0.1
+  - @checkstack/command-backend-api@1.0.1
+  - @checkstack/navigation-common@1.0.1
+  - @checkstack/triage-backend-api@1.0.1
+
 ## 1.0.0
 
 ### Major Changes

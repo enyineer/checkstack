@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/notification-backend-api",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "license": "Elastic-2.0",
   "description": "Backend contract of the notification platform: the strategy (channel) definition and its extension point, audience, follow, resource-access and acknowledge extension points, the delivery hooks, and the helpers channel plugins render with.",
   "type": "module",

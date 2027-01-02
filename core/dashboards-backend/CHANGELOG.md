@@ -1,5 +1,31 @@
 # @checkstack/dashboards-backend
 
+## 1.0.1
+
+### Patch Changes
+
+- Updated dependencies [6ffa508]
+- Updated dependencies [20d9252]
+- Updated dependencies [20d9252]
+- Updated dependencies [20d9252]
+  - @checkstack/ai-backend@1.0.1
+  - @checkstack/common@1.0.1
+  - @checkstack/ai-backend-api@1.0.1
+  - @checkstack/ai-common@1.0.1
+  - @checkstack/auth-common@1.0.1
+  - @checkstack/backend-api@1.0.1
+  - @checkstack/cache-utils@1.0.1
+  - @checkstack/catalog-backend-api@1.0.1
+  - @checkstack/catalog-common@3.0.1
+  - @checkstack/command-backend-api@1.0.1
+  - @checkstack/dashboards-backend-api@1.0.1
+  - @checkstack/dashboards-common@1.0.1
+  - @checkstack/embed-backend-api@1.0.1
+  - @checkstack/tips-backend-api@1.0.1
+  - @checkstack/triage-backend-api@1.0.1
+  - @checkstack/triage-common@1.0.1
+  - @checkstack/usage-reporting-backend-api@1.0.1
+
 ## 1.0.0
 
 ### Major Changes

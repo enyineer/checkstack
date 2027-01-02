@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/ui",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "The Checkstack UI kit: page layout, tables, forms from a schema, dialogs, charts and the code editor.",
   "license": "Elastic-2.0",
   "type": "module",

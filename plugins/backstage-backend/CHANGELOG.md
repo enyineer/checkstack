@@ -1,5 +1,23 @@
 # @checkstack/backstage-backend
 
+## 1.0.1
+
+### Patch Changes
+
+- Updated dependencies [20d9252]
+  - @checkstack/common@1.0.1
+  - @checkstack/ai-backend-api@1.0.1
+  - @checkstack/auth-common@1.0.1
+  - @checkstack/backend-api@1.0.1
+  - @checkstack/catalog-backend-api@1.0.1
+  - @checkstack/catalog-common@3.0.1
+  - @checkstack/embed-backend-api@1.0.1
+  - @checkstack/embed-common@1.0.1
+  - @checkstack/gitops-backend-api@1.0.1
+  - @checkstack/gitops-common@1.0.1
+  - @checkstack/notification-common@2.0.1
+  - @checkstack/backstage-common@1.0.1
+
 ## 1.0.0
 
 ### Major Changes

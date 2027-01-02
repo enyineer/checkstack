@@ -1,5 +1,30 @@
 # @checkstack/ai-backend
 
+## 1.0.1
+
+### Patch Changes
+
+- 6ffa508: Refresh the bundled docs index with the Backstage plugin documentation at @checkstack/backstage-plugin-catalog-backend-module@0.1.2 (commit e0d8b5505093 of enyineer/checkstack-backstage).
+- 20d9252: Record the types a test helper passes on from Playwright or Testing Library by
+  name in the API report, so that an update of those libraries is not reported as
+  a breaking change. The docs index covers this too. The migration check of the
+  plugin doctor no longer leaves `drizzle-kit`'s additions visible on arrays.
+- 20d9252: Work with the current versions of the AI SDK and samlify. A call keeps the
+  answer and the token count of a model that replies without the requested tool
+  call. A model answer that is cut off while it is read names the reason again. A
+  SAML sign-in whose assertion also confirms another endpoint stays accepted.
+- Updated dependencies [20d9252]
+  - @checkstack/common@1.0.1
+  - @checkstack/ai-backend-api@1.0.1
+  - @checkstack/ai-common@1.0.1
+  - @checkstack/auth-common@1.0.1
+  - @checkstack/backend-api@1.0.1
+  - @checkstack/cache-api@1.0.1
+  - @checkstack/integration-backend-api@1.0.1
+  - @checkstack/secrets-common@1.0.1
+  - @checkstack/usage-reporting-backend-api@1.0.1
+  - @checkstack/voice-backend-api@1.0.1
+
 ## 1.0.0
 
 ### Major Changes

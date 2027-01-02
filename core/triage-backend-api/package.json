@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/triage-backend-api",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "license": "Elastic-2.0",
   "description": "Backend contract of the triage plugin: the extension points (issue sources, scopes, system directory, responders, tasks, timelines, wall views, coverage gaps, acknowledge), their definition types, the change notifier and the gate helpers that domain plugins contribute through.",
   "type": "module",

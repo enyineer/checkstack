@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/outbound-proxy-backend-api",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Backend contract of outbound connections: the extension point for files an instance downloads on request.",
   "license": "Elastic-2.0",
   "type": "module",

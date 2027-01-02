@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/voice-twilio-backend",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Twilio Programmable Voice provider: places calls through the REST API and serves signed TwiML webhooks",
   "author": "Checkstack contributors",
   "license": "Elastic-2.0",

@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/about-common",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Contract of the About page: version, license and build information of an instance.",
   "license": "Elastic-2.0",
   "type": "module",

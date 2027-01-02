@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/updates-backend-api",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "license": "Elastic-2.0",
   "description": "Backend contract of the updates plugin: the upgrade notice extension point, where a plugin tells administrators what an upgrade changed for their instance.",
   "type": "module",

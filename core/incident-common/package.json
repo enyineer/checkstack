@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/incident-common",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Contract of incidents: incidents, updates, links and affected systems.",
   "license": "Elastic-2.0",
   "type": "module",

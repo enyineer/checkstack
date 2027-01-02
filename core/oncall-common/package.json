@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/oncall-common",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Contract of on-call: schedules, escalation policies, shifts and pages.",
   "license": "Elastic-2.0",
   "type": "module",

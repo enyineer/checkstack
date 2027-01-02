@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/storage-frontend",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Settings > Platform > Storage: adapters, usage, moves and clean-up",
   "author": "Checkstack contributors",
   "license": "Elastic-2.0",

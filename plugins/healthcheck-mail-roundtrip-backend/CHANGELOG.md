@@ -1,5 +1,19 @@
 # @checkstack/healthcheck-mail-roundtrip-backend
 
+## 1.0.1
+
+### Patch Changes
+
+- 20d9252: Take version ranges of `nodemailer`, `pg` and Playwright like the other
+  packages, so that an update never installs a second copy of them, and pin
+  `lucide-react` to 1.96.0.
+- Updated dependencies [20d9252]
+  - @checkstack/common@1.0.1
+  - @checkstack/backend-api@1.0.1
+  - @checkstack/healthcheck-backend-api@1.0.1
+  - @checkstack/healthcheck-common@2.0.1
+  - @checkstack/net-probe-utils@1.0.1
+
 ## 1.0.0
 
 ### Major Changes

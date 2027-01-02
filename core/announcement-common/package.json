@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/announcement-common",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Contract of announcements: the messages an operator shows to everybody who is signed in.",
   "license": "Elastic-2.0",
   "type": "module",

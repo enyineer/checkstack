@@ -1,5 +1,32 @@
 # @checkstack/voice-speech-prefetch
 
+## 1.0.1
+
+### Patch Changes
+
+- 20d9252: Take version ranges of `nodemailer`, `pg` and Playwright like the other
+  packages, so that an update never installs a second copy of them, and pin
+  `lucide-react` to 1.96.0.
+- Updated dependencies [20d9252]
+  - @checkstack/common@1.0.1
+  - @checkstack/backend-api@1.0.1
+  - @checkstack/outbound-proxy-backend@1.0.1
+  - @checkstack/outbound-proxy-common@1.0.1
+  - @checkstack/secrets-backend@1.0.1
+  - @checkstack/storage-backend@1.0.1
+  - @checkstack/storage-common@1.0.1
+  - @checkstack/voice-backend@1.0.1
+  - @checkstack/voice-backend-api@1.0.1
+  - @checkstack/voice-common@1.0.1
+  - @checkstack/secrets-backend-local@1.0.1
+  - @checkstack/speech-espeak-backend@1.0.1
+  - @checkstack/speech-flite-backend@1.0.1
+  - @checkstack/speech-neural-backend@1.0.1
+  - @checkstack/speech-tinyasr-backend@1.0.1
+  - @checkstack/speech-whisper-backend@1.0.1
+  - @checkstack/storage-local-backend@1.0.1
+  - @checkstack/storage-s3-backend@1.0.1
+
 ## 1.0.0
 
 ### Major Changes

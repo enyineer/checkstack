@@ -1,5 +1,16 @@
 # @checkstack/healthcheck-domain-backend
 
+## 1.0.1
+
+### Patch Changes
+
+- Updated dependencies [20d9252]
+  - @checkstack/common@1.0.1
+  - @checkstack/backend-api@1.0.1
+  - @checkstack/cache-api@1.0.1
+  - @checkstack/healthcheck-backend-api@1.0.1
+  - @checkstack/healthcheck-common@2.0.1
+
 ## 1.0.0
 
 ### Major Changes

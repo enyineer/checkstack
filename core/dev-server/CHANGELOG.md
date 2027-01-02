@@ -1,5 +1,109 @@
 # @checkstack/dev-server
 
+## 3.0.1
+
+### Patch Changes
+
+- Updated dependencies [6ffa508]
+- Updated dependencies [20d9252]
+- Updated dependencies [20d9252]
+- Updated dependencies [20d9252]
+- Updated dependencies [20d9252]
+  - @checkstack/ai-backend@1.0.1
+  - @checkstack/common@1.0.1
+  - @checkstack/ui@2.0.1
+  - @checkstack/automation-backend@1.0.1
+  - @checkstack/dashboards-backend@1.0.1
+  - @checkstack/healthcheck-backend@2.0.1
+  - @checkstack/status-page-backend@1.0.1
+  - @checkstack/telemetry-backend@1.0.1
+  - @checkstack/tracestream-backend@1.0.1
+  - @checkstack/about-frontend@1.0.1
+  - @checkstack/ai-frontend@1.0.1
+  - @checkstack/announcement-backend@1.0.1
+  - @checkstack/announcement-frontend@1.0.1
+  - @checkstack/anomaly-backend@2.0.1
+  - @checkstack/anomaly-frontend@1.0.1
+  - @checkstack/api-docs-backend@1.0.1
+  - @checkstack/api-docs-frontend@1.0.1
+  - @checkstack/auth-backend@1.0.1
+  - @checkstack/auth-frontend@1.0.1
+  - @checkstack/automation-frontend@1.0.1
+  - @checkstack/backend@1.0.1
+  - @checkstack/cache-backend@1.0.1
+  - @checkstack/cache-frontend@1.0.1
+  - @checkstack/catalog-backend@2.0.1
+  - @checkstack/catalog-frontend@1.0.1
+  - @checkstack/command-backend@1.0.1
+  - @checkstack/command-frontend@1.0.1
+  - @checkstack/dashboard-frontend@1.0.1
+  - @checkstack/dashboards-frontend@1.0.1
+  - @checkstack/dependency-backend@2.0.1
+  - @checkstack/dependency-frontend@1.0.1
+  - @checkstack/embed-backend@1.0.1
+  - @checkstack/embed-frontend@1.0.1
+  - @checkstack/frontend@1.0.1
+  - @checkstack/frontend-api@1.0.1
+  - @checkstack/gitops-backend@1.0.1
+  - @checkstack/gitops-frontend@1.0.1
+  - @checkstack/healthcheck-frontend@1.0.1
+  - @checkstack/incident-backend@2.0.1
+  - @checkstack/incident-frontend@1.0.1
+  - @checkstack/integration-backend@1.0.1
+  - @checkstack/integration-frontend@1.0.1
+  - @checkstack/logstream-backend@1.0.1
+  - @checkstack/logstream-frontend@1.0.1
+  - @checkstack/maintenance-backend@2.0.1
+  - @checkstack/maintenance-frontend@1.0.1
+  - @checkstack/metricstream-backend@1.0.1
+  - @checkstack/metricstream-frontend@1.0.1
+  - @checkstack/navigation-backend@1.0.1
+  - @checkstack/navigation-frontend@1.0.1
+  - @checkstack/notification-backend@2.0.1
+  - @checkstack/notification-frontend@1.0.1
+  - @checkstack/oncall-backend@1.0.1
+  - @checkstack/oncall-frontend@1.0.1
+  - @checkstack/outbound-proxy-backend@1.0.1
+  - @checkstack/outbound-proxy-frontend@1.0.1
+  - @checkstack/pluginmanager-frontend@1.0.1
+  - @checkstack/problems-backend@1.0.1
+  - @checkstack/problems-frontend@1.0.1
+  - @checkstack/queue-backend@1.0.1
+  - @checkstack/queue-frontend@1.0.1
+  - @checkstack/satellite-backend@1.0.1
+  - @checkstack/satellite-frontend@1.0.1
+  - @checkstack/script-packages-backend@1.0.1
+  - @checkstack/script-packages-frontend@1.0.1
+  - @checkstack/secrets-backend@1.0.1
+  - @checkstack/secrets-frontend@1.0.1
+  - @checkstack/settings-frontend@1.0.1
+  - @checkstack/slo-backend@1.0.1
+  - @checkstack/slo-frontend@1.0.1
+  - @checkstack/status-page-frontend@1.0.1
+  - @checkstack/storage-backend@1.0.1
+  - @checkstack/storage-frontend@1.0.1
+  - @checkstack/telemetry-frontend@1.0.1
+  - @checkstack/theme-backend@1.0.1
+  - @checkstack/theme-frontend@1.0.1
+  - @checkstack/tips-backend@1.0.1
+  - @checkstack/tips-frontend@1.0.1
+  - @checkstack/tracestream-frontend@1.0.1
+  - @checkstack/triage-backend@1.0.1
+  - @checkstack/triage-frontend@1.0.1
+  - @checkstack/updates-backend@1.0.1
+  - @checkstack/updates-frontend@1.0.1
+  - @checkstack/usage-reporting-backend@1.0.1
+  - @checkstack/usage-reporting-frontend@1.0.1
+  - @checkstack/voice-backend@1.0.1
+  - @checkstack/voice-frontend@1.0.1
+  - @checkstack/cache-memory-backend@1.0.1
+  - @checkstack/healthcheck-http-backend@1.0.1
+  - @checkstack/healthcheck-http-frontend@1.0.1
+  - @checkstack/queue-memory-backend@1.0.1
+  - @checkstack/secrets-backend-local@1.0.1
+  - @checkstack/storage-local-backend@1.0.1
+  - @checkstack/auth-credential-backend@1.0.1
+
 ## 3.0.0
 
 ### Major Changes

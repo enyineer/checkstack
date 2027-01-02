@@ -1,5 +1,20 @@
 # @checkstack/healthcheck-push-backend
 
+## 1.0.1
+
+### Patch Changes
+
+- Updated dependencies [20d9252]
+  - @checkstack/common@1.0.1
+  - @checkstack/auth-backend-api@1.0.1
+  - @checkstack/backend-api@1.0.1
+  - @checkstack/catalog-backend-api@1.0.1
+  - @checkstack/catalog-common@3.0.1
+  - @checkstack/healthcheck-backend-api@1.0.1
+  - @checkstack/healthcheck-common@2.0.1
+  - @checkstack/queue-api@1.0.1
+  - @checkstack/healthcheck-push-common@1.0.1
+
 ## 1.0.0
 
 ### Major Changes

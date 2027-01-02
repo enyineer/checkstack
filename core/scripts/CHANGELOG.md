@@ -1,5 +1,18 @@
 # @checkstack/scripts
 
+## 1.0.1
+
+### Patch Changes
+
+- 20d9252: Record the types a test helper passes on from Playwright or Testing Library by
+  name in the API report, so that an update of those libraries is not reported as
+  a breaking change. The docs index covers this too. The migration check of the
+  plugin doctor no longer leaves `drizzle-kit`'s additions visible on arrays.
+- Updated dependencies [20d9252]
+  - @checkstack/common@1.0.1
+  - @checkstack/backend-api@1.0.1
+  - @checkstack/frontend-api@1.0.1
+
 ## 1.0.0
 
 ### Major Changes

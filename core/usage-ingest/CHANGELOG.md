@@ -1,5 +1,13 @@
 # @checkstack/usage-ingest
 
+## 0.0.2
+
+### Patch Changes
+
+- Updated dependencies [20d9252]
+  - @checkstack/common@1.0.1
+  - @checkstack/usage-reporting-common@1.0.1
+
 ## 0.0.1
 
 ### Patch Changes

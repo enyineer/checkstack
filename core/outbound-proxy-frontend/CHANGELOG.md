@@ -1,5 +1,17 @@
 # @checkstack/outbound-proxy-frontend
 
+## 1.0.1
+
+### Patch Changes
+
+- Updated dependencies [20d9252]
+- Updated dependencies [20d9252]
+  - @checkstack/common@1.0.1
+  - @checkstack/ui@2.0.1
+  - @checkstack/frontend-api@1.0.1
+  - @checkstack/outbound-proxy-common@1.0.1
+  - @checkstack/secrets-frontend@1.0.1
+
 ## 1.0.0
 
 ### Major Changes

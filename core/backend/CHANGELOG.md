@@ -1,5 +1,23 @@
 # @checkstack/backend
 
+## 1.0.1
+
+### Patch Changes
+
+- Updated dependencies [20d9252]
+  - @checkstack/common@1.0.1
+  - @checkstack/api-docs-common@1.0.1
+  - @checkstack/auth-common@1.0.1
+  - @checkstack/backend-api@1.0.1
+  - @checkstack/cache-api@1.0.1
+  - @checkstack/cache-utils@1.0.1
+  - @checkstack/pluginmanager-common@1.0.1
+  - @checkstack/queue-api@1.0.1
+  - @checkstack/secrets-common@1.0.1
+  - @checkstack/signal-backend@1.0.1
+  - @checkstack/signal-common@1.0.1
+  - @checkstack/updates-backend-api@1.0.1
+
 ## 1.0.0
 
 ### Major Changes

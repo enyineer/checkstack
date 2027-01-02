@@ -1,5 +1,13 @@
 # @checkstack/common
 
+## 1.0.1
+
+### Patch Changes
+
+- 20d9252: Take version ranges of `nodemailer`, `pg` and Playwright like the other
+  packages, so that an update never installs a second copy of them, and pin
+  `lucide-react` to 1.96.0.
+
 ## 1.0.0
 
 ### Major Changes

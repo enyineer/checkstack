@@ -1,5 +1,18 @@
 # @checkstack/storage-backend
 
+## 1.0.1
+
+### Patch Changes
+
+- Updated dependencies [20d9252]
+  - @checkstack/common@1.0.1
+  - @checkstack/backend-api@1.0.1
+  - @checkstack/command-backend-api@1.0.1
+  - @checkstack/secrets-backend-api@1.0.1
+  - @checkstack/secrets-common@1.0.1
+  - @checkstack/storage-backend-api@1.0.1
+  - @checkstack/storage-common@1.0.1
+
 ## 1.0.0
 
 ### Major Changes

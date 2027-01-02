@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/command-backend-api",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "license": "Elastic-2.0",
   "description": "Backend contract of the command plugin: command and search-provider extension points.",
   "type": "module",

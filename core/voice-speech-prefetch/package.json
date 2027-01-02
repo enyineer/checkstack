@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/voice-speech-prefetch",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Init-container command that installs the speech library's engines and models into a pod's data volume with the platform's own network settings and storage",
   "author": "Checkstack contributors",
   "license": "Elastic-2.0",

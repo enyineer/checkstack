@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/healthcheck-execution",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Runs a health check strategy and its collectors, the way the platform and the satellites do. Use it to test a strategy end to end.",
   "license": "Elastic-2.0",
   "type": "module",

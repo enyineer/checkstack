@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/gitops-common",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Contract of GitOps: providers, entity kinds, sync results and provenance.",
   "license": "Elastic-2.0",
   "type": "module",

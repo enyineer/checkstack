@@ -1,5 +1,12 @@
 # @checkstack/signal-frontend
 
+## 1.0.1
+
+### Patch Changes
+
+- @checkstack/frontend-api@1.0.1
+- @checkstack/signal-common@1.0.1
+
 ## 1.0.0
 
 ### Major Changes

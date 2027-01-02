@@ -1,5 +1,20 @@
 # @checkstack/problems-backend
 
+## 1.0.1
+
+### Patch Changes
+
+- Updated dependencies [20d9252]
+  - @checkstack/common@1.0.1
+  - @checkstack/ai-backend-api@1.0.1
+  - @checkstack/auth-common@1.0.1
+  - @checkstack/backend-api@1.0.1
+  - @checkstack/embed-backend-api@1.0.1
+  - @checkstack/problems-backend-api@1.0.1
+  - @checkstack/problems-common@1.0.1
+  - @checkstack/tips-backend-api@1.0.1
+  - @checkstack/triage-backend-api@1.0.1
+
 ## 1.0.0
 
 ### Major Changes
