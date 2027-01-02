@@ -1,5 +1,37 @@
 # @checkstack/anomaly-backend
 
+## 2.0.1
+
+### Patch Changes
+
+- Updated dependencies [20d9252]
+  - @checkstack/common@1.0.1
+  - @checkstack/automation-backend@1.0.1
+  - @checkstack/ai-backend-api@1.0.1
+  - @checkstack/anomaly-common@2.0.1
+  - @checkstack/auth-common@1.0.1
+  - @checkstack/automation-backend-api@1.0.1
+  - @checkstack/automation-common@1.0.1
+  - @checkstack/backend-api@1.0.1
+  - @checkstack/cache-api@1.0.1
+  - @checkstack/cache-utils@1.0.1
+  - @checkstack/catalog-backend-api@1.0.1
+  - @checkstack/catalog-common@3.0.1
+  - @checkstack/embed-backend-api@1.0.1
+  - @checkstack/gitops-backend-api@1.0.1
+  - @checkstack/gitops-common@1.0.1
+  - @checkstack/healthcheck-backend-api@1.0.1
+  - @checkstack/healthcheck-common@2.0.1
+  - @checkstack/notification-backend-api@1.0.1
+  - @checkstack/notification-common@2.0.1
+  - @checkstack/problems-backend-api@1.0.1
+  - @checkstack/problems-common@1.0.1
+  - @checkstack/signal-common@1.0.1
+  - @checkstack/tips-backend-api@1.0.1
+  - @checkstack/triage-backend-api@1.0.1
+  - @checkstack/triage-common@1.0.1
+  - @checkstack/updates-backend-api@1.0.1
+
 ## 2.0.0
 
 ### Major Changes

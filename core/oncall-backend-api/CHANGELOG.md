@@ -1,5 +1,14 @@
 # @checkstack/oncall-backend-api
 
+## 1.0.1
+
+### Patch Changes
+
+- Updated dependencies [20d9252]
+  - @checkstack/common@1.0.1
+  - @checkstack/backend-api@1.0.1
+  - @checkstack/oncall-common@1.0.1
+
 ## 1.0.0
 
 ### Major Changes

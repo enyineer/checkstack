@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/problems-backend-api",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "license": "Elastic-2.0",
   "description": "Backend contract of the problems platform: the kind, link-type and mute-source extension points, the kind handle and the deferred-registration helper that domain plugins use to report problems.",
   "type": "module",

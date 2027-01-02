@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/voice-common",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Contract of voice calls: call flows, providers, voices, pronunciations and calls.",
   "author": "Checkstack contributors",
   "license": "Elastic-2.0",

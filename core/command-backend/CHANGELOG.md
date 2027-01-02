@@ -1,5 +1,18 @@
 # @checkstack/command-backend
 
+## 1.0.1
+
+### Patch Changes
+
+- Updated dependencies [20d9252]
+  - @checkstack/common@1.0.1
+  - @checkstack/api-docs-common@1.0.1
+  - @checkstack/auth-common@1.0.1
+  - @checkstack/backend-api@1.0.1
+  - @checkstack/command-backend-api@1.0.1
+  - @checkstack/command-common@1.0.1
+  - @checkstack/pluginmanager-common@1.0.1
+
 ## 1.0.0
 
 ### Major Changes

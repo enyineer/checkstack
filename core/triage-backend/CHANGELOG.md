@@ -1,5 +1,22 @@
 # @checkstack/triage-backend
 
+## 1.0.1
+
+### Patch Changes
+
+- Updated dependencies [20d9252]
+  - @checkstack/common@1.0.1
+  - @checkstack/ai-backend-api@1.0.1
+  - @checkstack/auth-backend-api@1.0.1
+  - @checkstack/auth-common@1.0.1
+  - @checkstack/backend-api@1.0.1
+  - @checkstack/cache-utils@1.0.1
+  - @checkstack/command-backend-api@1.0.1
+  - @checkstack/notification-backend-api@1.0.1
+  - @checkstack/tips-backend-api@1.0.1
+  - @checkstack/triage-backend-api@1.0.1
+  - @checkstack/triage-common@1.0.1
+
 ## 1.0.0
 
 ### Major Changes

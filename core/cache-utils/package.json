@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/cache-utils",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Helpers to cache a read on the shared platform cache: scoped keys, single-flight loads and invalidation.",
   "license": "Elastic-2.0",
   "checkstack": {

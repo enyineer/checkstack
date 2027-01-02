@@ -1,5 +1,19 @@
 # @checkstack/automation-common
 
+## 1.0.1
+
+### Patch Changes
+
+- Updated dependencies [20d9252]
+  - @checkstack/common@1.0.1
+  - @checkstack/frontend-api@1.0.1
+  - @checkstack/integration-common@1.0.1
+  - @checkstack/notification-common@2.0.1
+  - @checkstack/problems-common@1.0.1
+  - @checkstack/signal-common@1.0.1
+  - @checkstack/template-engine@1.0.1
+  - @checkstack/tips-common@1.0.1
+
 ## 1.0.0
 
 ### Major Changes

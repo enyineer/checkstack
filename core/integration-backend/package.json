@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/integration-backend",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "The integrations platform: stores connections and serves the registered integration providers.",
   "license": "Elastic-2.0",
   "type": "module",

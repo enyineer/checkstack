@@ -1,5 +1,28 @@
 # @checkstack/script-packages-backend
 
+## 1.0.1
+
+### Patch Changes
+
+- Updated dependencies [20d9252]
+  - @checkstack/common@1.0.1
+  - @checkstack/auth-common@1.0.1
+  - @checkstack/backend-api@1.0.1
+  - @checkstack/command-backend-api@1.0.1
+  - @checkstack/notification-backend-api@1.0.1
+  - @checkstack/notification-common@2.0.1
+  - @checkstack/problems-backend-api@1.0.1
+  - @checkstack/problems-common@1.0.1
+  - @checkstack/satellite-common@1.0.1
+  - @checkstack/script-packages-backend-api@1.0.1
+  - @checkstack/script-packages-common@1.0.1
+  - @checkstack/sdk@1.0.1
+  - @checkstack/secrets-backend@1.0.1
+  - @checkstack/secrets-common@1.0.1
+  - @checkstack/storage-backend-api@1.0.1
+  - @checkstack/storage-common@1.0.1
+  - @checkstack/updates-backend-api@1.0.1
+
 ## 1.0.0
 
 ### Major Changes

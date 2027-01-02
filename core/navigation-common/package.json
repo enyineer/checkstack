@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/navigation-common",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Contract of navigation preferences: starred and recent items.",
   "license": "Elastic-2.0",
   "type": "module",

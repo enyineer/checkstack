@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/ai-backend-api",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "license": "Elastic-2.0",
   "description": "Backend contract of the ai plugin: tool, skill, guidance, script-context and system-scope extension points.",
   "type": "module",

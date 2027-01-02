@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/secrets-backend-api",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Backend contract of the Secrets platform: secret backend and secret reference extension points",
   "author": "Checkstack contributors",
   "license": "Elastic-2.0",

@@ -1,5 +1,26 @@
 # @checkstack/voice-backend
 
+## 1.0.1
+
+### Patch Changes
+
+- Updated dependencies [20d9252]
+  - @checkstack/common@1.0.1
+  - @checkstack/auth-common@1.0.1
+  - @checkstack/backend-api@1.0.1
+  - @checkstack/cache-utils@1.0.1
+  - @checkstack/integration-backend-api@1.0.1
+  - @checkstack/notification-backend-api@1.0.1
+  - @checkstack/notification-common@2.0.1
+  - @checkstack/outbound-proxy-backend-api@1.0.1
+  - @checkstack/problems-backend-api@1.0.1
+  - @checkstack/problems-common@1.0.1
+  - @checkstack/secrets-backend-api@1.0.1
+  - @checkstack/secrets-common@1.0.1
+  - @checkstack/storage-backend-api@1.0.1
+  - @checkstack/voice-backend-api@1.0.1
+  - @checkstack/voice-common@1.0.1
+
 ## 1.0.0
 
 ### Major Changes

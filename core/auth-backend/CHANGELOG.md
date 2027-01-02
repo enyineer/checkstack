@@ -1,5 +1,24 @@
 # @checkstack/auth-backend
 
+## 1.0.1
+
+### Patch Changes
+
+- Updated dependencies [20d9252]
+  - @checkstack/common@1.0.1
+  - @checkstack/ai-backend-api@1.0.1
+  - @checkstack/ai-common@1.0.1
+  - @checkstack/auth-backend-api@1.0.1
+  - @checkstack/auth-common@1.0.1
+  - @checkstack/backend-api@1.0.1
+  - @checkstack/cache-api@1.0.1
+  - @checkstack/cache-utils@1.0.1
+  - @checkstack/command-backend-api@1.0.1
+  - @checkstack/notification-common@2.0.1
+  - @checkstack/secrets-common@1.0.1
+  - @checkstack/updates-backend-api@1.0.1
+  - @checkstack/usage-reporting-backend-api@1.0.1
+
 ## 1.0.0
 
 ### Major Changes

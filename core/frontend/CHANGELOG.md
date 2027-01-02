@@ -1,5 +1,22 @@
 # @checkstack/frontend
 
+## 1.0.1
+
+### Patch Changes
+
+- Updated dependencies [20d9252]
+- Updated dependencies [20d9252]
+  - @checkstack/common@1.0.1
+  - @checkstack/ui@2.0.1
+  - @checkstack/auth-frontend@1.0.1
+  - @checkstack/command-frontend@1.0.1
+  - @checkstack/frontend-api@1.0.1
+  - @checkstack/signal-common@1.0.1
+  - @checkstack/signal-frontend@1.0.1
+  - @checkstack/status-page-common@1.0.1
+  - @checkstack/status-page-frontend@1.0.1
+  - @checkstack/triage-common@1.0.1
+
 ## 1.0.0
 
 ### Major Changes

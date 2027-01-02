@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/telemetry-backend-api",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "license": "Elastic-2.0",
   "author": "Checkstack contributors",
   "description": "Backend contract of the telemetry plugin: source-type, sink and deriveTap extension points.",

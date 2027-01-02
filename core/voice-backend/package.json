@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/voice-backend",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Voice call platform: call flows, call builder, interpreter, speech and voice provider extension points",
   "author": "Checkstack contributors",
   "license": "Elastic-2.0",

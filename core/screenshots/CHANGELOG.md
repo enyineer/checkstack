@@ -1,5 +1,39 @@
 # @checkstack/screenshots
 
+## 0.0.24
+
+### Patch Changes
+
+- Updated dependencies [6ffa508]
+- Updated dependencies [20d9252]
+- Updated dependencies [20d9252]
+- Updated dependencies [20d9252]
+  - @checkstack/ai-backend@1.0.1
+  - @checkstack/common@1.0.1
+  - @checkstack/automation-backend@1.0.1
+  - @checkstack/healthcheck-backend@2.0.1
+  - @checkstack/telemetry-backend@1.0.1
+  - @checkstack/tracestream-backend@1.0.1
+  - @checkstack/anomaly-backend@2.0.1
+  - @checkstack/dashboards-common@1.0.1
+  - @checkstack/gitops-backend@1.0.1
+  - @checkstack/healthcheck-common@2.0.1
+  - @checkstack/logstream-backend@1.0.1
+  - @checkstack/metricstream-backend@1.0.1
+  - @checkstack/notification-backend@2.0.1
+  - @checkstack/oncall-backend@1.0.1
+  - @checkstack/oncall-common@1.0.1
+  - @checkstack/problems-common@1.0.1
+  - @checkstack/queue-backend@1.0.1
+  - @checkstack/satellite-backend@1.0.1
+  - @checkstack/script-packages-backend@1.0.1
+  - @checkstack/sdk@1.0.1
+  - @checkstack/slo-backend@1.0.1
+  - @checkstack/triage-common@1.0.1
+  - @checkstack/voice-common@1.0.1
+  - @checkstack/backstage-common@1.0.1
+  - @checkstack/integration-webhook-backend@1.0.1
+
 ## 0.0.23
 
 ### Patch Changes

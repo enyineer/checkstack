@@ -1,5 +1,32 @@
 # @checkstack/oncall-backend
 
+## 1.0.1
+
+### Patch Changes
+
+- Updated dependencies [20d9252]
+  - @checkstack/common@1.0.1
+  - @checkstack/auth-common@1.0.1
+  - @checkstack/automation-backend-api@1.0.1
+  - @checkstack/automation-common@1.0.1
+  - @checkstack/backend-api@1.0.1
+  - @checkstack/cache-utils@1.0.1
+  - @checkstack/catalog-backend-api@1.0.1
+  - @checkstack/catalog-common@3.0.1
+  - @checkstack/command-backend-api@1.0.1
+  - @checkstack/incident-common@2.0.1
+  - @checkstack/integration-backend-api@1.0.1
+  - @checkstack/notification-backend-api@1.0.1
+  - @checkstack/notification-common@2.0.1
+  - @checkstack/oncall-backend-api@1.0.1
+  - @checkstack/oncall-common@1.0.1
+  - @checkstack/problems-common@1.0.1
+  - @checkstack/secrets-common@1.0.1
+  - @checkstack/tips-backend-api@1.0.1
+  - @checkstack/triage-backend-api@1.0.1
+  - @checkstack/triage-common@1.0.1
+  - @checkstack/voice-backend-api@1.0.1
+
 ## 1.0.0
 
 ### Major Changes

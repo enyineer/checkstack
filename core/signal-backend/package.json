@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/signal-backend",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "The websocket service behind live updates: sends signals to signed-in browsers across all instances.",
   "license": "Elastic-2.0",
   "type": "module",

@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/anomaly-common",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Contract of anomaly detection: baselines, detected anomalies, mutes and tuning.",
   "license": "Elastic-2.0",
   "type": "module",

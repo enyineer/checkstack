@@ -1,5 +1,13 @@
 # @checkstack/theme-backend
 
+## 1.0.1
+
+### Patch Changes
+
+- @checkstack/backend-api@1.0.1
+- @checkstack/command-backend-api@1.0.1
+- @checkstack/theme-common@1.0.1
+
 ## 1.0.0
 
 ### Major Changes

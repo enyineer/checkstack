@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/ingest-utils",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Helpers for endpoints that receive a lot of data: bounded bodies, decompression, batching and backpressure.",
   "license": "Elastic-2.0",
   "checkstack": {

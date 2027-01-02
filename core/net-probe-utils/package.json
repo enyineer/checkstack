@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/net-probe-utils",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Helpers for network probes: DNS, TCP and TLS stages with timings and clear failures.",
   "license": "Elastic-2.0",
   "checkstack": {

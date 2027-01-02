@@ -1,5 +1,19 @@
 # @checkstack/auth-saml-backend
 
+## 1.0.1
+
+### Patch Changes
+
+- 20d9252: Work with the current versions of the AI SDK and samlify. A call keeps the
+  answer and the token count of a model that replies without the requested tool
+  call. A model answer that is cut off while it is read names the reason again. A
+  SAML sign-in whose assertion also confirms another endpoint stays accepted.
+- Updated dependencies [20d9252]
+  - @checkstack/common@1.0.1
+  - @checkstack/auth-backend-api@1.0.1
+  - @checkstack/auth-common@1.0.1
+  - @checkstack/backend-api@1.0.1
+
 ## 1.0.0
 
 ### Major Changes

@@ -1,5 +1,12 @@
 # @checkstack/script-packages-backend-api
 
+## 1.0.1
+
+### Patch Changes
+
+- @checkstack/backend-api@1.0.1
+- @checkstack/script-packages-common@1.0.1
+
 ## 1.0.0
 
 ### Major Changes

@@ -1,5 +1,25 @@
 # @checkstack/incident-frontend
 
+## 1.0.1
+
+### Patch Changes
+
+- Updated dependencies [20d9252]
+- Updated dependencies [20d9252]
+  - @checkstack/common@1.0.1
+  - @checkstack/ui@2.0.1
+  - @checkstack/auth-frontend@1.0.1
+  - @checkstack/catalog-common@3.0.1
+  - @checkstack/frontend-api@1.0.1
+  - @checkstack/incident-common@2.0.1
+  - @checkstack/notification-common@2.0.1
+  - @checkstack/notification-frontend@1.0.1
+  - @checkstack/problems-common@1.0.1
+  - @checkstack/status-page-common@1.0.1
+  - @checkstack/status-page-frontend@1.0.1
+  - @checkstack/tips-common@1.0.1
+  - @checkstack/tips-frontend@1.0.1
+
 ## 1.0.0
 
 ### Major Changes

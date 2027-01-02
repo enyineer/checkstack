@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/status-page-common",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Contract of status pages: pages, blocks, publishing and the slot a widget renders in.",
   "license": "Elastic-2.0",
   "type": "module",

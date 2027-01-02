@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/scripts",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Checkstack tooling: plugin scaffolding helpers and the plugin-pack CLI used by external plugin authors.",
   "license": "Elastic-2.0",
   "type": "module",

@@ -1,5 +1,21 @@
 # @checkstack/integration-webhook-backend
 
+## 1.0.1
+
+### Patch Changes
+
+- Updated dependencies [20d9252]
+  - @checkstack/common@1.0.1
+  - @checkstack/automation-backend-api@1.0.1
+  - @checkstack/automation-common@1.0.1
+  - @checkstack/backend-api@1.0.1
+  - @checkstack/integration-common@1.0.1
+  - @checkstack/notification-backend-api@1.0.1
+  - @checkstack/notification-common@2.0.1
+  - @checkstack/problems-backend-api@1.0.1
+  - @checkstack/problems-common@1.0.1
+  - @checkstack/integration-webhook-common@1.0.1
+
 ## 1.0.0
 
 ### Major Changes

@@ -1,6 +1,6 @@
 {
   "name": "@checkstack/satellite-backend-api",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "license": "Elastic-2.0",
   "description": "Backend contract of the satellite plugin: the capability extension point (telemetry and capability handlers) and the check bridge extension point other plugins' backends contribute to.",
   "type": "module",
