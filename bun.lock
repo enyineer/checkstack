@@ -6296,7 +6296,6 @@
     "katex": "^0.18.2",
     "lucide-react": "1.96.0",
     "minimatch": "^11.0.25",
-    "parse5": "^8.1.1",
     "postcss-selector-parser": "^7.1.8",
     "react": "19.2.7",
     "react-dom": "19.2.7",

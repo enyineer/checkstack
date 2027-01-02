@@ -141,7 +141,6 @@
     "@orpc/standard-server-peer": "1.15.0",
     "@better-auth/oauth-provider": "1.7.29",
     "domutils": "^4.1.2",
-    "parse5": "^8.1.1",
     "katex": "^0.18.2",
     "lucide-react": "1.96.0"
   },
@@ -170,7 +169,6 @@
     "@orpc/standard-server-peer": "1.15.0",
     "@better-auth/oauth-provider": "1.7.29",
     "domutils": "^4.1.2",
-    "parse5": "^8.1.1",
     "katex": "^0.18.2",
     "lucide-react": "1.96.0"
   }
