@@ -81,14 +81,6 @@
       "addedAt": "2026-12-24",
       "removeWhen": "No dependency resolves domutils below 4.1.0 without this override."
     },
-    "parse5": {
-      "safeFloor": "8.1.1",
-      "severity": "HIGH",
-      "advisory": "CVE-2026-133245",
-      "reason": "The hast-util packages of the docs build resolve parse5 7.x, which has no fixed release.",
-      "addedAt": "2026-12-24",
-      "removeWhen": "No dependency resolves parse5 below 8.1.1 without this override."
-    },
     "katex": {
       "safeFloor": "0.18.2",
       "severity": "LOW",
